@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono } from 'hono';
 // Import domain operations only from this module's service:
 // import * as service from "./service.js";
 // Import zod input schemas from this module's validation:

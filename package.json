@@ -11,6 +11,8 @@
     "dev": "pnpm --filter web --filter server run dev",
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
     "test": "pnpm -r run test",
     "e2e": "pnpm --filter web run e2e",
     "seed": "pnpm --filter server run seed",
@@ -18,6 +20,14 @@
     "db:down": "docker compose -f compose/dev.yml down"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
   }
 }

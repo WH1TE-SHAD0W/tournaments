@@ -14,6 +14,7 @@ test('I18N-001 AC1: i18n defaults to Slovak and resolves strings from locales/sk
 });
 
 // Compile-time guard: missing keys and unknown namespaces must fail `tsc --noEmit`.
+// eslint-disable-next-line no-constant-condition
 if (false) {
   // @ts-expect-error missing key in default namespace must fail typecheck
   void i18n.t('nonexistent.key');
