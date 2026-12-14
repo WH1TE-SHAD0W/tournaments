@@ -173,8 +173,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-008 The whole factory is described in one place
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`
 - **Acceptance:**
   1. Every agent, skill, guard and rule in `factory/` and `.agents/skills/` is described in this file, and a test fails when
      one is missing.
