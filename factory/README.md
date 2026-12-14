@@ -66,6 +66,8 @@ and through the generated OpenCode rules. Add a case there with every guard chan
 4. When a roadmap wave closes: `/retro <wave>` files the lessons, you approve them, and the steward
    opens fix PRs.
 
+Parallel batches are capped at 4–6 non-overlapping issues (never >1 PR adding dependencies or touching shared hot files in parallel), with mechanical work routed to `fast` (`flash`/`sonnet`); see `docs/workflow.md`.
+
 ## Origin
 
 Translated from the Copilot structure of the *AI Agent Engineering Workshop*, carried over from the
