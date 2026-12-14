@@ -11,6 +11,7 @@
     "e2e": "echo \"no e2e tests yet\""
   },
   "dependencies": {
+    "@tournaments/rules": "workspace:*",
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-router": "^1.0.0",
     "i18next": "^24.0.0",
