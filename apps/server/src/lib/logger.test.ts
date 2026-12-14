@@ -1,61 +1,61 @@
-import assert from "node:assert/strict";
-import { describe, it } from "vitest";
-import { Hono } from "hono";
-import { createApp } from "../app.js";
-import { createLogger, requestLogger } from "./logger.js";
-import { redact, redactObject } from "./redact.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'vitest';
+import { Hono } from 'hono';
+import { createApp } from '../app.js';
+import { createLogger, requestLogger } from './logger.js';
+import { redact, redactObject } from './redact.js';
 
-describe("redact and structured request logger (PRV-005)", () => {
-  it("PRV-005 AC3: redact masks emails, phone numbers, query tokens and path tokens while keeping Slovak diacritics intact", () => {
+describe('redact and structured request logger (PRV-005)', () => {
+  it('PRV-005 AC3: redact masks emails, phone numbers, query tokens and path tokens while keeping Slovak diacritics intact', () => {
     const input =
-      "Hráč Ján Novák (jan.novak@example.test, +421 903 123 456 / 0903 123 456) " +
-      "opened https://turnaj.example.test/p/tok-abc-123?t=win-key-1&token=tok-xyz-2&key=reg-key-3 " +
-      "and /r/reg-key-path-4 on 2026-12-14 — Príliš žltý kôň úpel ďábelské ódy";
+      'Hráč Ján Novák (jan.novak@example.test, +421 903 123 456 / 0903 123 456) ' +
+      'opened https://turnaj.example.test/p/tok-abc-123?t=win-key-1&token=tok-xyz-2&key=reg-key-3 ' +
+      'and /r/reg-key-path-4 on 2026-12-14 — Príliš žltý kôň úpel ďábelské ódy';
 
     const out = redact(input);
 
-    assert.equal(out.includes("jan.novak@example.test"), false);
-    assert.equal(out.includes("+421 903 123 456"), false);
-    assert.equal(out.includes("0903 123 456"), false);
-    assert.equal(out.includes("tok-abc-123"), false);
-    assert.equal(out.includes("win-key-1"), false);
-    assert.equal(out.includes("tok-xyz-2"), false);
-    assert.equal(out.includes("reg-key-3"), false);
-    assert.equal(out.includes("reg-key-path-4"), false);
+    assert.equal(out.includes('jan.novak@example.test'), false);
+    assert.equal(out.includes('+421 903 123 456'), false);
+    assert.equal(out.includes('0903 123 456'), false);
+    assert.equal(out.includes('tok-abc-123'), false);
+    assert.equal(out.includes('win-key-1'), false);
+    assert.equal(out.includes('tok-xyz-2'), false);
+    assert.equal(out.includes('reg-key-3'), false);
+    assert.equal(out.includes('reg-key-path-4'), false);
 
     assert.match(out, /\[redacted-email\]/);
     assert.match(out, /\[redacted-phone\]/);
     assert.match(out, /\/p\/\[redacted\]/);
     assert.match(out, /\/r\/\[redacted\]/);
     assert.match(out, /\?t=\[redacted\]&token=\[redacted\]&key=\[redacted\]/);
-    assert.equal(out.includes("2026-12-14"), true);
-    assert.equal(out.includes("Príliš žltý kôň úpel ďábelské ódy"), true);
+    assert.equal(out.includes('2026-12-14'), true);
+    assert.equal(out.includes('Príliš žltý kôň úpel ďábelské ódy'), true);
   });
 
-  it("PRV-005 AC3: redactObject strips and masks all sensitive keys recursively", () => {
+  it('PRV-005 AC3: redactObject strips and masks all sensitive keys recursively', () => {
     const payload = {
       id: 42,
       matchId: 17,
-      name: "Ján Novák",
-      fullName: "Mária Kováčová",
-      firstName: "Peter",
-      lastName: "Novák",
-      refereeName: "Martin Tóth",
-      token: "personal-token-123",
-      key: "secret-key-456",
-      registrationKey: "reg-key-789",
-      pin: "4321",
-      password: "secret-password",
-      email: "maria.kovacova@example.test",
-      phone: "+421 903 555 666",
-      cookie: "sid=cookie-secret",
-      authorization: "Bearer auth-secret",
-      query: "token=query-secret",
+      name: 'Ján Novák',
+      fullName: 'Mária Kováčová',
+      firstName: 'Peter',
+      lastName: 'Novák',
+      refereeName: 'Martin Tóth',
+      token: 'personal-token-123',
+      key: 'secret-key-456',
+      registrationKey: 'reg-key-789',
+      pin: '4321',
+      password: 'secret-password',
+      email: 'maria.kovacova@example.test',
+      phone: '+421 903 555 666',
+      cookie: 'sid=cookie-secret',
+      authorization: 'Bearer auth-secret',
+      query: 'token=query-secret',
       nested: [
         {
           playerId: 7,
-          fullName: "Lucia Szabová",
-          note: "call +421 902 111 222 or lucia@example.test",
+          fullName: 'Lucia Szabová',
+          note: 'call +421 902 111 222 or lucia@example.test',
         },
       ],
     };
@@ -65,41 +65,41 @@ describe("redact and structured request logger (PRV-005)", () => {
 
     assert.equal(safe.id, 42);
     assert.equal(safe.matchId, 17);
-    assert.equal(safe.name, "[redacted]");
-    assert.equal(safe.fullName, "[redacted]");
-    assert.equal(safe.firstName, "[redacted]");
-    assert.equal(safe.lastName, "[redacted]");
-    assert.equal(safe.refereeName, "[redacted]");
-    assert.equal(safe.token, "[redacted]");
-    assert.equal(safe.key, "[redacted]");
-    assert.equal(safe.registrationKey, "[redacted]");
-    assert.equal(safe.pin, "[redacted]");
-    assert.equal(safe.password, "[redacted]");
-    assert.equal(safe.email, "[redacted]");
-    assert.equal(safe.phone, "[redacted]");
-    assert.equal(safe.cookie, "[redacted]");
-    assert.equal(safe.authorization, "[redacted]");
-    assert.equal(safe.query, "[redacted]");
+    assert.equal(safe.name, '[redacted]');
+    assert.equal(safe.fullName, '[redacted]');
+    assert.equal(safe.firstName, '[redacted]');
+    assert.equal(safe.lastName, '[redacted]');
+    assert.equal(safe.refereeName, '[redacted]');
+    assert.equal(safe.token, '[redacted]');
+    assert.equal(safe.key, '[redacted]');
+    assert.equal(safe.registrationKey, '[redacted]');
+    assert.equal(safe.pin, '[redacted]');
+    assert.equal(safe.password, '[redacted]');
+    assert.equal(safe.email, '[redacted]');
+    assert.equal(safe.phone, '[redacted]');
+    assert.equal(safe.cookie, '[redacted]');
+    assert.equal(safe.authorization, '[redacted]');
+    assert.equal(safe.query, '[redacted]');
 
     for (const secret of [
-      "Ján Novák",
-      "Mária Kováčová",
-      "Peter",
-      "Novák",
-      "Martin Tóth",
-      "Lucia Szabová",
-      "personal-token-123",
-      "secret-key-456",
-      "reg-key-789",
-      "4321",
-      "secret-password",
-      "maria.kovacova@example.test",
-      "lucia@example.test",
-      "+421 903 555 666",
-      "+421 902 111 222",
-      "cookie-secret",
-      "auth-secret",
-      "query-secret",
+      'Ján Novák',
+      'Mária Kováčová',
+      'Peter',
+      'Novák',
+      'Martin Tóth',
+      'Lucia Szabová',
+      'personal-token-123',
+      'secret-key-456',
+      'reg-key-789',
+      '4321',
+      'secret-password',
+      'maria.kovacova@example.test',
+      'lucia@example.test',
+      '+421 903 555 666',
+      '+421 902 111 222',
+      'cookie-secret',
+      'auth-secret',
+      'query-secret',
     ]) {
       assert.equal(
         serialized.includes(secret),
@@ -109,118 +109,115 @@ describe("redact and structured request logger (PRV-005)", () => {
     }
   });
 
-  it("PRV-005 AC3: createLogger redacts messages and metadata while preserving safe IDs and UUIDs", () => {
+  it('PRV-005 AC3: createLogger redacts messages and metadata while preserving safe IDs and UUIDs', () => {
     const lines: string[] = [];
     const logger = createLogger((line) => lines.push(line));
-    const reqId = "550e8400-e29b-41d4-a716-446655440000";
+    const reqId = '550e8400-e29b-41d4-a716-446655440000';
 
-    logger.info("player.registered id=42 email=jan.novak@example.test", {
+    logger.info('player.registered id=42 email=jan.novak@example.test', {
       id: 42,
       requestId: reqId,
-      name: "Ján Novák",
-      token: "tok-999",
+      name: 'Ján Novák',
+      token: 'tok-999',
     });
 
     assert.equal(lines.length, 1);
     const parsed = JSON.parse(lines[0]!) as Record<string, unknown>;
-    assert.equal(parsed.level, "info");
+    assert.equal(parsed.level, 'info');
     assert.equal(parsed.id, 42);
     assert.equal(parsed.requestId, reqId);
-    assert.equal(parsed.name, "[redacted]");
-    assert.equal(parsed.token, "[redacted]");
-    assert.equal(
-      parsed.msg,
-      "player.registered id=42 email=[redacted-email]",
-    );
-    assert.equal(lines[0]!.includes("Ján Novák"), false);
-    assert.equal(lines[0]!.includes("tok-999"), false);
-    assert.equal(lines[0]!.includes("jan.novak@example.test"), false);
+    assert.equal(parsed.name, '[redacted]');
+    assert.equal(parsed.token, '[redacted]');
+    assert.equal(parsed.msg, 'player.registered id=42 email=[redacted-email]');
+    assert.equal(lines[0]!.includes('Ján Novák'), false);
+    assert.equal(lines[0]!.includes('tok-999'), false);
+    assert.equal(lines[0]!.includes('jan.novak@example.test'), false);
   });
 
-  it("PRV-005 AC3: requestLogger omits query strings, cookies, bodies, names, tokens, keys and PIN", async () => {
+  it('PRV-005 AC3: requestLogger omits query strings, cookies, bodies, names, tokens, keys and PIN', async () => {
     const lines: string[] = [];
     const logger = createLogger((line) => lines.push(line));
     const app = new Hono()
-      .use("*", requestLogger(logger))
-      .post("/api/register", async (c) => {
+      .use('*', requestLogger(logger))
+      .post('/api/register', async (c) => {
         await c.req.json();
         return c.json({ ok: true }, 201);
       })
-      .get("/p/:token", (c) => c.json({ ok: true }))
-      .get("/r/:key", (c) => c.json({ ok: true }));
+      .get('/p/:token', (c) => c.json({ ok: true }))
+      .get('/r/:key', (c) => c.json({ ok: true }));
 
     await app.request(
-      "http://localhost/api/register?t=win-key-111&token=personal-tok-222&key=reg-key-333&pin=4321&name=J%C3%A1n+Nov%C3%A1k",
+      'http://localhost/api/register?t=win-key-111&token=personal-tok-222&key=reg-key-333&pin=4321&name=J%C3%A1n+Nov%C3%A1k',
       {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "content-type": "application/json",
-          cookie: "ref_pin=4321; sid=cookie-secret-555",
-          authorization: "Bearer auth-secret-666",
-          "x-request-id": "req-103-register",
+          'content-type': 'application/json',
+          cookie: 'ref_pin=4321; sid=cookie-secret-555',
+          authorization: 'Bearer auth-secret-666',
+          'x-request-id': 'req-103-register',
         },
         body: JSON.stringify({
-          name: "Ján Novák",
-          fullName: "Ján Novák",
-          email: "jan.novak@example.test",
-          phone: "+421 903 123 456",
-          pin: "4321",
-          registrationKey: "reg-key-333",
-          token: "personal-tok-222",
+          name: 'Ján Novák',
+          fullName: 'Ján Novák',
+          email: 'jan.novak@example.test',
+          phone: '+421 903 123 456',
+          pin: '4321',
+          registrationKey: 'reg-key-333',
+          token: 'personal-tok-222',
         }),
       },
     );
 
-    await app.request("http://localhost/p/tok-player-secret-999?token=tok-q", {
-      headers: { "x-request-id": "req-103-player" },
+    await app.request('http://localhost/p/tok-player-secret-999?token=tok-q', {
+      headers: { 'x-request-id': 'req-103-player' },
     });
 
-    await app.request("http://localhost/r/reg-key-secret-888?key=key-q", {
-      headers: { "x-request-id": "req-103-reg" },
+    await app.request('http://localhost/r/reg-key-secret-888?key=key-q', {
+      headers: { 'x-request-id': 'req-103-reg' },
     });
 
     assert.equal(lines.length, 3);
 
     const registerLog = JSON.parse(lines[0]!) as Record<string, unknown>;
     assert.deepEqual(Object.keys(registerLog).sort(), [
-      "durationMs",
-      "level",
-      "method",
-      "path",
-      "requestId",
-      "status",
-      "ts",
+      'durationMs',
+      'level',
+      'method',
+      'path',
+      'requestId',
+      'status',
+      'ts',
     ]);
-    assert.equal(registerLog.level, "info");
-    assert.equal(registerLog.method, "POST");
-    assert.equal(registerLog.path, "/api/register");
+    assert.equal(registerLog.level, 'info');
+    assert.equal(registerLog.method, 'POST');
+    assert.equal(registerLog.path, '/api/register');
     assert.equal(registerLog.status, 201);
-    assert.equal(registerLog.requestId, "req-103-register");
-    assert.equal(typeof registerLog.durationMs, "number");
-    assert.equal(typeof registerLog.ts, "string");
+    assert.equal(registerLog.requestId, 'req-103-register');
+    assert.equal(typeof registerLog.durationMs, 'number');
+    assert.equal(typeof registerLog.ts, 'string');
 
     const playerLog = JSON.parse(lines[1]!) as Record<string, unknown>;
-    assert.equal(playerLog.path, "/p/[redacted]");
+    assert.equal(playerLog.path, '/p/[redacted]');
 
     const regLog = JSON.parse(lines[2]!) as Record<string, unknown>;
-    assert.equal(regLog.path, "/r/[redacted]");
+    assert.equal(regLog.path, '/r/[redacted]');
 
-    const combinedLogs = lines.join("\n");
+    const combinedLogs = lines.join('\n');
     for (const forbidden of [
-      "Ján Novák",
-      "J%C3%A1n",
-      "win-key-111",
-      "personal-tok-222",
-      "reg-key-333",
-      "4321",
-      "cookie-secret-555",
-      "auth-secret-666",
-      "jan.novak@example.test",
-      "+421 903 123 456",
-      "tok-player-secret-999",
-      "tok-q",
-      "reg-key-secret-888",
-      "key-q",
+      'Ján Novák',
+      'J%C3%A1n',
+      'win-key-111',
+      'personal-tok-222',
+      'reg-key-333',
+      '4321',
+      'cookie-secret-555',
+      'auth-secret-666',
+      'jan.novak@example.test',
+      '+421 903 123 456',
+      'tok-player-secret-999',
+      'tok-q',
+      'reg-key-secret-888',
+      'key-q',
     ]) {
       assert.equal(
         combinedLogs.includes(forbidden),
@@ -230,17 +227,17 @@ describe("redact and structured request logger (PRV-005)", () => {
     }
   });
 
-  it("PRV-005 AC3: createApp wires requestLogger and logs safe metadata for API requests", async () => {
+  it('PRV-005 AC3: createApp wires requestLogger and logs safe metadata for API requests', async () => {
     const lines: string[] = [];
     const logger = createLogger((line) => lines.push(line));
     const app = createApp({ logger });
 
     const res = await app.request(
-      "http://localhost/api/missing?token=secret-tok-123&name=J%C3%A1n+Nov%C3%A1k",
+      'http://localhost/api/missing?token=secret-tok-123&name=J%C3%A1n+Nov%C3%A1k',
       {
         headers: {
-          cookie: "sid=secret-cookie",
-          "x-request-id": "req-app-404",
+          cookie: 'sid=secret-cookie',
+          'x-request-id': 'req-app-404',
         },
       },
     );
@@ -249,13 +246,13 @@ describe("redact and structured request logger (PRV-005)", () => {
     assert.equal(lines.length, 1);
 
     const entry = JSON.parse(lines[0]!) as Record<string, unknown>;
-    assert.equal(entry.level, "warn");
-    assert.equal(entry.method, "GET");
-    assert.equal(entry.path, "/api/missing");
+    assert.equal(entry.level, 'warn');
+    assert.equal(entry.method, 'GET');
+    assert.equal(entry.path, '/api/missing');
     assert.equal(entry.status, 404);
-    assert.equal(entry.requestId, "req-app-404");
-    assert.equal(lines[0]!.includes("secret-tok-123"), false);
-    assert.equal(lines[0]!.includes("secret-cookie"), false);
-    assert.equal(lines[0]!.includes("Ján Novák"), false);
+    assert.equal(entry.requestId, 'req-app-404');
+    assert.equal(lines[0]!.includes('secret-tok-123'), false);
+    assert.equal(lines[0]!.includes('secret-cookie'), false);
+    assert.equal(lines[0]!.includes('Ján Novák'), false);
   });
 });

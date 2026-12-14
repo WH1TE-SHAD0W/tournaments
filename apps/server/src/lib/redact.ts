@@ -1,6 +1,6 @@
-const REDACTED = "[redacted]";
-const REDACTED_EMAIL = "[redacted-email]";
-const REDACTED_PHONE = "[redacted-phone]";
+const REDACTED = '[redacted]';
+const REDACTED_EMAIL = '[redacted-email]';
+const REDACTED_PHONE = '[redacted-phone]';
 
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/g;
@@ -10,42 +10,40 @@ const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SENSITIVE_KEYS = new Set([
-  "name",
-  "fullname",
-  "firstname",
-  "lastname",
-  "refereename",
-  "playername",
-  "token",
-  "key",
-  "registrationkey",
-  "pin",
-  "refereepin",
-  "password",
-  "email",
-  "phone",
-  "cookie",
-  "setcookie",
-  "authorization",
-  "query",
-  "querystring",
-  "age",
-  "sex",
+  'name',
+  'fullname',
+  'firstname',
+  'lastname',
+  'refereename',
+  'playername',
+  'token',
+  'key',
+  'registrationkey',
+  'pin',
+  'refereepin',
+  'password',
+  'email',
+  'phone',
+  'cookie',
+  'setcookie',
+  'authorization',
+  'query',
+  'querystring',
+  'age',
+  'sex',
 ]);
 
 const SENSITIVE_KEY_SUFFIX_RE =
   /(?:token|password|secret|cookie|authorization|apikey|registrationkey|refereepin)$/;
 
 function normalizeKey(key: string): string {
-  return key.toLowerCase().replace(/[-_]/g, "");
+  return key.toLowerCase().replace(/[-_]/g, '');
 }
 
 /** Return true when an object property name holds personal data or a secret. */
 export function isSensitiveKey(key: string): boolean {
   const normalized = normalizeKey(key);
-  return (
-    SENSITIVE_KEYS.has(normalized) || SENSITIVE_KEY_SUFFIX_RE.test(normalized)
-  );
+  return SENSITIVE_KEYS.has(normalized) || SENSITIVE_KEY_SUFFIX_RE.test(normalized);
 }
 
 /** Mask personal identifiers and secrets in free text before it is logged. */
@@ -64,9 +62,7 @@ export function redact(input: string): string {
 
   return step1.replace(PHONE_RE, (match, offset: number) => {
     const end = offset + match.length;
-    const insideUuid = uuidRanges.some(
-      ([uStart, uEnd]) => offset >= uStart && end <= uEnd,
-    );
+    const insideUuid = uuidRanges.some(([uStart, uEnd]) => offset >= uStart && end <= uEnd);
     if (insideUuid || ISO_DATE_RE.test(match)) {
       return match;
     }
@@ -75,18 +71,15 @@ export function redact(input: string): string {
 }
 
 /** Recursively mask sensitive keys and redact strings within an arbitrary value. */
-export function redactValue(
-  value: unknown,
-  seen: WeakSet<object> = new WeakSet(),
-): unknown {
-  if (typeof value === "string") {
+export function redactValue(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+  if (typeof value === 'string') {
     return redact(value);
   }
   if (
     value === null ||
     value === undefined ||
-    typeof value === "number" ||
-    typeof value === "boolean"
+    typeof value === 'number' ||
+    typeof value === 'boolean'
   ) {
     return value;
   }
@@ -100,11 +93,11 @@ export function redactValue(
       ...(value.stack ? { stack: redact(value.stack) } : {}),
     };
   }
-  if (typeof value !== "object") {
+  if (typeof value !== 'object') {
     return String(value);
   }
   if (seen.has(value)) {
-    return "[circular]";
+    return '[circular]';
   }
   seen.add(value);
 
@@ -124,8 +117,6 @@ export function redactValue(
 }
 
 /** Return a copy of an object with sensitive keys masked and strings redacted. */
-export function redactObject(
-  obj: Record<string, unknown>,
-): Record<string, unknown> {
+export function redactObject(obj: Record<string, unknown>): Record<string, unknown> {
   return redactValue(obj) as Record<string, unknown>;
 }

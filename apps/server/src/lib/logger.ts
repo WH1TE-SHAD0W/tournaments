@@ -1,7 +1,7 @@
-import type { MiddlewareHandler } from "hono";
-import { redact, redactObject } from "./redact.js";
+import type { MiddlewareHandler } from 'hono';
+import { redact, redactObject } from './redact.js';
 
-export type LogLevel = "debug" | "info" | "warn" | "error";
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export type LogSink = (line: string) => void;
 
@@ -34,16 +34,16 @@ export function createLogger(sink: LogSink = defaultSink): Logger {
 
   return {
     debug(message, fields) {
-      log("debug", { ...(fields ?? {}), msg: redact(message) });
+      log('debug', { ...(fields ?? {}), msg: redact(message) });
     },
     info(message, fields) {
-      log("info", { ...(fields ?? {}), msg: redact(message) });
+      log('info', { ...(fields ?? {}), msg: redact(message) });
     },
     warn(message, fields) {
-      log("warn", { ...(fields ?? {}), msg: redact(message) });
+      log('warn', { ...(fields ?? {}), msg: redact(message) });
     },
     error(message, fields) {
-      log("error", { ...(fields ?? {}), msg: redact(message) });
+      log('error', { ...(fields ?? {}), msg: redact(message) });
     },
     log,
   };
@@ -54,12 +54,10 @@ export function createLogger(sink: LogSink = defaultSink): Logger {
  * `method`, redacted `path` without query string, `status`, `durationMs`,
  * `requestId`) and omits query strings, cookies, and bodies.
  */
-export function requestLogger(
-  logger: Logger = createLogger(),
-): MiddlewareHandler {
+export function requestLogger(logger: Logger = createLogger()): MiddlewareHandler {
   return async (c, next) => {
     const start = performance.now();
-    const rawRequestId = c.req.header("x-request-id")?.trim();
+    const rawRequestId = c.req.header('x-request-id')?.trim();
     const requestId =
       rawRequestId && rawRequestId.length > 0
         ? redact(rawRequestId)
@@ -70,9 +68,8 @@ export function requestLogger(
     } finally {
       const durationMs = Math.round((performance.now() - start) * 100) / 100;
       const status = c.res?.status ?? 500;
-      const level: LogLevel =
-        status >= 500 ? "error" : status >= 400 ? "warn" : "info";
-      const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? "/";
+      const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+      const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
       const path = redact(pathWithoutQuery);
 
       logger.log(level, {
