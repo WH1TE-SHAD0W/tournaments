@@ -2,20 +2,24 @@
   "name": "@tournaments/server",
   "private": true,
   "version": "0.0.0",
+  "type": "module",
   "description": "Hono on Node server",
   "scripts": {
-    "dev": "echo \"no dev server yet\"",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
     "test": "echo \"no tests yet\"",
     "seed": "echo \"no seed yet\"",
     "db:up": "echo \"no db yet\""
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "hono": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0"
   }
 }
