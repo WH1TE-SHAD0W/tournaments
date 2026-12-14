@@ -1,7 +1,7 @@
 # Move issue status:* labels with pull requests and issue closures (FAC-013 items 3, 5).
 name: issue-status
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, closed]
   issues:
     types: [closed]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Safe with pull_request_target: checks out the trusted base branch, never PR head code.
+      # Same-repo PRs receive issues: write on pull_request without triggering GitHub's public-repo restriction on pull_request_target.
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
