@@ -100,7 +100,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-009 CI on every pull request
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** Playwright WebKit setup at phone and TV sizes: `e2e/` (#87); CI workflow waits for its issue
 - **Acceptance:**
   1. Every pull request runs lint, type check, unit tests (rules and server, against a Postgres service
      container), the schema-matches-migrations check and the build; a failure blocks the merge.
