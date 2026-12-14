@@ -137,7 +137,7 @@ answers (ADR 0013).
 
 ### FAC-005 The public docs always describe the app as it is today
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `README.md` capability list (items 1, 4 — #80); guide pages (item 2), roadmap view (item 3), and README coverage CI check (item 4) wait for their issues
 - **Acceptance:**
   1. The README lists everything the app can do today, by module and requirement, and links to the
      guide, the roadmap and the specs.

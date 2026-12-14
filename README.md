@@ -18,8 +18,25 @@ i18next) · Hono on Node with WebSockets · PostgreSQL with Drizzle, live events
 pure rules in `packages/rules` · Docker Compose behind Cloudflare Tunnel.
 
 ## What it can do
-Nothing yet: the scaffold is wave 1. Each delivered requirement is listed here by module and ID
-(FAC-005).
+Each delivered requirement is listed below by module and requirement ID; each feature PR keeps this
+list current ([`FAC-005`](docs/specs/factory.md)). See the [user guide](docs/guide/README.md),
+[roadmap](docs/roadmap.md), and [module specs](docs/specs/README.md) for usage, planned waves, and
+full acceptance criteria.
+
+### Application modules
+Nothing built yet — the monorepo scaffold and application modules (`RUL`, `REG`, `DIV`, `SCO`,
+`LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`, `I18N`, `PLT`) await Wave 1+.
+
+### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
+- **Implemented:**
+  - `FAC-008`: The whole factory is described in one place (`factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`).
+  - `FAC-014`: The factory files describe this repository (`factory/scripts/check-factory-drift.mjs`, `.github/workflows/factory.yml`).
+- **Partially delivered (remaining items await their issues):**
+  - `FAC-003` (item 2): PR template requires test-to-requirement mapping (`.github/pull_request_template.md`).
+  - `FAC-005` (items 1, 4 — README capability list): this list in `README.md`, kept current by each feature PR; guide pages, roadmap updates, and the README CI check await their issues.
+  - `FAC-006` (item 1): PR template includes a **Lessons** section (`.github/pull_request_template.md`).
+  - `FAC-013` (items 1, 3, 4, 5): ticket gatherer script (`factory/scripts/gather-ticket.mjs`) and automated `status:*` issue labels (`.github/workflows/issue-status.yml`, `factory/scripts/issue-status-labels.mjs`); PR-body CI check (item 2) awaits its issue.
+  - `FAC-016` (item 1): secrets guard blocks committing, printing, or copying `.env` files or real secrets (`factory/guards/secrets-guard.mjs`); tracked-`.env` CI check (item 2) awaits its issue.
 
 ## Quick start
 Arrives with the scaffold: [`docs/guide/quick-start.md`](docs/guide/README.md).
