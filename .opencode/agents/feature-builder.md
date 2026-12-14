@@ -76,16 +76,17 @@ for any of them. Your only capability is delegation, and that is deliberate.
 
 ## Workflow
 1. **Gather — by delegation, because you cannot read.** Delegate a *read-only gather* to
-   `issue-manager`: fetch the issue and return the requirement IDs it cites, each requirement's
-   acceptance items verbatim from `docs/specs/` (ADR 0002), the issue URL and ambiguities, writing
-   nothing on GitHub. A cited requirement that is not `accepted` or still has an **Open:** line is
-   an ambiguity: have `spec-writer` settle it in a spec PR. Restate what comes back as a numbered
-   list. Sort every ambiguity by `AGENTS.md` §1: a routine gap (implementation detail) is settled at
-   the recommended option and passed on to `developer` as a stated default; **stop and ask the
-   human only** for a gap under its *Ask only when* list, and then once, in one batch, after
-   searching the spec, issue comments and ADRs for an existing answer. Never re-ask something the
-   owner already answered. If the issue cannot be fetched, stop and say so; never substitute your
-   own recollection of the ticket.
+   `issue-manager`: run `node factory/scripts/gather-ticket.mjs <N>` to fetch the issue, cited
+   requirement IDs, and verbatim acceptance items from `docs/specs/` (ADR 0002) in one call, plus
+   the issue URL and ambiguities, writing nothing on GitHub. A cited requirement that is not
+   `accepted` or still has an **Open:** line is an ambiguity: have `spec-writer` settle it in a
+   spec PR. Restate what comes back as a numbered list and pass those gathered requirements
+   downstream so later agents do not re-read full spec files. Sort every ambiguity by `AGENTS.md` §1:
+   a routine gap (implementation detail) is settled at the recommended option and passed on to
+   `developer` as a stated default; **stop and ask the human only** for a gap under its *Ask only
+   when* list, and then once, in one batch, after searching the spec, issue comments and ADRs for
+   an existing answer. Never re-ask something the owner already answered. If the issue cannot be
+   fetched, stop and say so; never substitute your own recollection of the ticket.
 2. **Mark in progress.** Ask `issue-manager` to set `status:in-progress` on the issue.
 3. **Implement.** Delegate to `developer` with the issue number and the numbered criteria. One
    coherent slice at a time; do not hand over a ticket that spans unrelated concerns — ask
@@ -125,6 +126,19 @@ for any of them. Your only capability is delegation, and that is deliberate.
    returned; if there is no test runner yet, say so plainly.
 3. **Surface every assumption.** The human gate is your report, so a hidden assumption is a gate
    that did not happen.
+
+## Token efficiency & routing
+1. **Model routing:** `issue-manager`, `documenter`, `pr-manager`, and `pr-reviewer` run on
+   `model: fast` (`flash` in Antigravity, `sonnet` in Claude Code); reserve `inherit` for planning,
+   complex `developer` features, `spec-writer`, `tester`, and `reviewer`. When fanning out or
+   delegating mechanical chores (conflict resolution, docs, templates, small utilities), route them
+   to `fast` / `flash` (`flash_lite` for trivial edits).
+2. **Parallel batching:** When coordinating multiple issues, cap parallel PR batches at **4–6
+   non-overlapping issues**. Never run more than one PR in parallel that edits
+   `package.json` + `pnpm-lock.yaml` or shared hot files (`apps/server/src/app.ts`,
+   `docs/specs/factory.md`, `.github/workflows/factory.yml`).
+3. **Context hygiene:** Never instruct subagents to re-read `AGENTS.md`; pass the
+   `gather-ticket.mjs <N>` output instead of asking them to read entire spec files.
 
 ## In OpenCode
 - You delegate with the subagent tool; the agents you may start are listed in your permissions.

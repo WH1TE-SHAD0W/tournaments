@@ -16,5 +16,8 @@
     "seed": "pnpm --filter server run seed",
     "db:up": "docker compose -f compose/dev.yml up -d",
     "db:down": "docker compose -f compose/dev.yml down"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

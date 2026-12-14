@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { type Logger, requestLogger } from "./lib/logger.js";
+import { securityHeaders } from "./lib/security-headers.js";
 
 export interface CreateAppOptions {
   /** Override the built SPA directory (defaults to `apps/web/dist`). */
@@ -39,6 +40,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const app = new Hono()
     .use("*", requestLogger(options.logger))
+    .use("*", securityHeaders())
     .all("/api", (c) => c.json({ error: "NOT_FOUND" }, 404))
     .route("/api", api);
 
