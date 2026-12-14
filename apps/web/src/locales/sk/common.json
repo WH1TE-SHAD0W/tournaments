@@ -1,0 +1,27 @@
+{
+  "app": {
+    "title": "Turnaj v stolnom tenise"
+  },
+  "actions": {
+    "back": "Späť"
+  },
+  "terms": {
+    "tournament": "Turnaj",
+    "group": "Skupina",
+    "division": "Kategória",
+    "match": "Zápas",
+    "set": "Set",
+    "point": "Bod",
+    "table": "Stôl",
+    "referee": "Rozhodca",
+    "bracket": "Pavúk",
+    "standings": "Tabuľka",
+    "qualifier": "Postupujúci",
+    "walkover": "Kontumácia",
+    "retirement": "Vzdanie",
+    "serve": "Podanie",
+    "timeout": "Oddychový čas",
+    "undo": "Späť",
+    "diploma": "Diplom"
+  }
+}

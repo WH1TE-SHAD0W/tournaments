@@ -48,3 +48,85 @@ on staging, then production (ADR 0004)
 - Names anything explicitly **out of scope**.
 - Leaves no open design choice. If one exists, decide it in the issue first, or say "propose
   options in the PR".
+
+## Agent execution & PR recipe
+
+Resolve the repository from `origin` (`gh repo view --json nameWithOwner -q .nameWithOwner`) and follow this end-to-end flow for one issue `<N>`:
+
+```bash
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+
+# 1. Gather ticket + cited spec sections in one script run (or inspect comments)
+node factory/scripts/gather-ticket.mjs <N>
+gh issue view <N> --repo "$REPO" --comments
+
+# 2. Start from an up-to-date main
+git fetch origin && git checkout main && git pull --ff-only origin main
+
+# 3. Branch: <type>/<N>-<short-slug>
+#    types: feat, fix, refactor, docs, test, ci, chore
+git checkout -b feat/<N>-<slug>
+
+# 4. Work in small commits (Conventional Commits, issue in the body)
+git add <only the files you changed>          # never `git add -A` / `git add .`
+git commit -m "feat(rules): add Berger fixtures" -m "Refs #<N>"
+
+# 5. Verify locally (see Verification commands below); everything must pass
+
+# 6. Push your branch and open the PR
+git push -u origin HEAD
+gh pr create --repo "$REPO" --base main \
+  --title "feat(rules): add Berger fixtures" \
+  --body-file <file with the sections below>
+
+# 7. Watch CI; fix failures caused by your change (max 3 attempts, then comment and stop)
+gh pr checks --watch
+
+# 8. Comment the PR link on the issue, then STOP
+gh issue comment <N> --repo "$REPO" --body "PR: <url>, CI: <green|red, why>"
+```
+
+**PR title:** a Conventional Commit, `<type>(<scope>): <what>`, scope one of `rules`, `server`, `web`, `db`, `i18n`, `infra`, `docs`, `agents`. It becomes the squash commit on `main`.
+
+**PR body sections**, in this order:
+```markdown
+## Problem        what the issue asks, in one or two sentences
+## Approach       what you changed and why; files touched; Decisions taken
+## Tests          one line per requirement ID → the test that names it; the test summary line
+## Risk           what could break; migrations generated (yes/no, reviewed?)
+## Exclusions     what you deliberately did not do
+## Questions      open points for the owner (or "none")
+## Lessons        what the factory should learn (or "none"): retries, re-asked questions,
+                  wrong assumptions, hook/CI/tool friction, and the fix you would suggest
+
+Closes #<N>
+```
+
+## Verification commands
+
+The app commands exist once the scaffold issue (wave 1) has landed. Until then, the scaffold issue you are working on defines them.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm lint && pnpm typecheck
+pnpm db:up && pnpm test           # Vitest: packages/rules + apps/server against Postgres
+pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
+pnpm build
+pnpm e2e                          # when apps/web changed: Playwright WebKit, phone and TV size
+```
+
+Useful dev commands:
+```bash
+pnpm install
+pnpm db:up                       # local Postgres in Docker
+pnpm --filter server db:migrate  # apply migrations locally
+pnpm seed                        # Slovak sample data
+pnpm dev                         # server on :3000, Vite on :5173 (proxies /api and /ws)
+```
+
+## Token efficiency: parallel batching & model routing
+
+1. **Parallel batching:** Cap parallel PR batches to **4–6 non-overlapping issues**. Never run more than one PR in parallel that adds npm dependencies (`package.json` + `pnpm-lock.yaml`) or modifies shared hot files (`apps/server/src/app.ts`, `docs/specs/factory.md`, `.github/workflows/factory.yml`). Prefer disjoint modules (`packages/rules`, separate `apps/server/src/modules/*`, separate `apps/web/src/features/*`, `docs/`).
+2. **Model routing:** Use `model: fast` (`flash` in Antigravity, `sonnet` in Claude Code) — or `flash_lite` for trivial edits — for mechanical tasks (conflict resolution, docs/ADR/README updates, templates, small utilities, PR management). Reserve `inherit` for planning, rules/schema design, complex features, and security reviews.
+3. **Context hygiene:** Never re-read `AGENTS.md` (already injected into every session). Use `node factory/scripts/gather-ticket.mjs <N>` or targeted `StartLine`/`EndLine` slices instead of full spec files. Run `/compact` between merge batches.
+

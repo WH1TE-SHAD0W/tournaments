@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { EnvValidationError, loadEnv, parseEnv } from "./env.js";
+
+const VALID_DATABASE_URL =
+  "postgres://tournaments:tournaments@localhost:5432/tournaments";
+
+describe("server environment configuration", () => {
+  it("PLT-008 AC4: parses minimal valid configuration with defaults", () => {
+    const env = parseEnv({
+      DATABASE_URL: VALID_DATABASE_URL,
+    });
+
+    assert.equal(env.NODE_ENV, "development");
+    assert.equal(env.PORT, 3000);
+    assert.equal(env.DATABASE_URL, VALID_DATABASE_URL);
+    assert.equal(env.APP_ORIGIN, undefined);
+    assert.equal(env.BETTER_AUTH_SECRET, undefined);
+    assert.equal(env.REFEREE_COOKIE_SECRET, undefined);
+    assert.equal(env.TURNSTILE_SITE_KEY, undefined);
+    assert.equal(env.TURNSTILE_SECRET_KEY, undefined);
+    assert.equal(env.SENTRY_DSN, undefined);
+  });
+
+  it("PLT-008 AC4: accepts full valid configuration and coerces PORT", () => {
+    const env = parseEnv({
+      NODE_ENV: "production",
+      PORT: "4100",
+      DATABASE_URL: "postgresql://app:localpass@postgres:5432/tournaments",
+      APP_ORIGIN: "https://rally.example.invalid",
+      BETTER_AUTH_SECRET: "local-dev-better-auth-secret-32-chars",
+      REFEREE_COOKIE_SECRET: "local-dev-referee-cookie-secret-32ch",
+      TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+      SENTRY_DSN: "https://examplePublicKey@o0.ingest.sentry.io/0",
+    });
+
+    assert.equal(env.NODE_ENV, "production");
+    assert.equal(env.PORT, 4100);
+    assert.equal(env.APP_ORIGIN, "https://rally.example.invalid");
+    assert.equal(env.SENTRY_DSN, "https://examplePublicKey@o0.ingest.sentry.io/0");
+  });
+
+  it("PLT-008 AC4: fails when DATABASE_URL is missing and names only the variable", () => {
+    assert.throws(
+      () => parseEnv({}),
+      (err: unknown) => {
+        assert.ok(err instanceof EnvValidationError);
+        assert.match(err.message, /\bDATABASE_URL\b/);
+        assert.ok(err.issues.some((i) => i.variable === "DATABASE_URL"));
+        return true;
+      },
+    );
+  });
+
+  it("PLT-008 AC4: rejects invalid DATABASE_URL without leaking its value", () => {
+    const secretLikeValue = "mysql://user:doNotLeakThisSecretValue@localhost:3306/db";
+    assert.throws(
+      () => parseEnv({ DATABASE_URL: secretLikeValue }),
+      (err: unknown) => {
+        assert.ok(err instanceof EnvValidationError);
+        assert.match(err.message, /\bDATABASE_URL\b/);
+        assert.equal(err.message.includes("doNotLeakThisSecretValue"), false);
+        assert.equal(err.message.includes(secretLikeValue), false);
+        return true;
+      },
+    );
+  });
+
+  it("PLT-008 AC4: rejects invalid PORT and NODE_ENV without leaking raw values", () => {
+    const badPort = "notAPortSecret99";
+    const badNodeEnv = "customSecretStage";
+
+    for (const badPortCase of [badPort, "", "0", "65536", "3.14"]) {
+      assert.throws(
+        () =>
+          parseEnv({
+            DATABASE_URL: VALID_DATABASE_URL,
+            PORT: badPortCase,
+            NODE_ENV: badNodeEnv,
+          }),
+        (err: unknown) => {
+          assert.ok(err instanceof EnvValidationError);
+          assert.match(err.message, /\bPORT\b/);
+          assert.match(err.message, /\bNODE_ENV\b/);
+          assert.equal(err.message.includes(badPort), false);
+          assert.equal(err.message.includes(badNodeEnv), false);
+          return true;
+        },
+      );
+    }
+  });
+
+  it("PLT-008 AC4: validates optional fields when provided and never leaks their values", () => {
+    const secretShort = "short-secret-never-leak";
+    const badOrigin = "ftp://invalid-origin-never-leak/path";
+    const badDsn = "not-a-sentry-dsn-never-leak";
+
+    assert.throws(
+      () =>
+        parseEnv({
+          DATABASE_URL: VALID_DATABASE_URL,
+          APP_ORIGIN: badOrigin,
+          BETTER_AUTH_SECRET: secretShort,
+          REFEREE_COOKIE_SECRET: secretShort,
+          TURNSTILE_SITE_KEY: "   ",
+          TURNSTILE_SECRET_KEY: "",
+          SENTRY_DSN: badDsn,
+        }),
+      (err: unknown) => {
+        assert.ok(err instanceof EnvValidationError);
+        for (const name of [
+          "APP_ORIGIN",
+          "BETTER_AUTH_SECRET",
+          "REFEREE_COOKIE_SECRET",
+          "TURNSTILE_SITE_KEY",
+          "TURNSTILE_SECRET_KEY",
+          "SENTRY_DSN",
+        ]) {
+          assert.match(err.message, new RegExp(`\\b${name}\\b`));
+        }
+        assert.equal(err.message.includes("never-leak"), false);
+        assert.equal(err.message.includes(secretShort), false);
+        assert.equal(err.message.includes(badOrigin), false);
+        assert.equal(err.message.includes(badDsn), false);
+        return true;
+      },
+    );
+  });
+
+  it("PLT-008 AC4: loadEnv reads process.env and ignores unrelated OS env variables", () => {
+    const prevDatabaseUrl = process.env.DATABASE_URL;
+    const prevUnrelated = process.env.UNRELATED_TEST_VAR;
+    try {
+      process.env.DATABASE_URL = VALID_DATABASE_URL;
+      process.env.UNRELATED_TEST_VAR = "unrelated-value";
+      const env = loadEnv();
+      assert.equal(env.DATABASE_URL, VALID_DATABASE_URL);
+    } finally {
+      if (prevDatabaseUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = prevDatabaseUrl;
+      }
+      if (prevUnrelated === undefined) {
+        delete process.env.UNRELATED_TEST_VAR;
+      } else {
+        process.env.UNRELATED_TEST_VAR = prevUnrelated;
+      }
+    }
+  });
+
+  it("PLT-008 AC4: server entrypoint exits non-zero cleanly when env is invalid without leaking values", () => {
+    const isBuiltJs = import.meta.url.endsWith(".js");
+    const targetPath = fileURLToPath(
+      new URL(isBuiltJs ? "../index.js" : "../index.ts", import.meta.url),
+    );
+
+    const leakedToken = "invalid-db-secret-token-xyz";
+    const result = spawnSync(process.execPath, [...process.execArgv, targetPath], {
+      env: {
+        ...process.env,
+        DATABASE_URL: leakedToken,
+      },
+      encoding: "utf8",
+    });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /\bDATABASE_URL\b/);
+    assert.equal(result.stderr.includes(leakedToken), false);
+    assert.equal(result.stdout.includes(leakedToken), false);
+  });
+});
