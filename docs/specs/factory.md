@@ -91,6 +91,12 @@ answers (ADR 0013).
 | drift guard (not built yet; FAC-014) | will fail CI when a factory file describes another product or cites a file that does not exist |
 | `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched; `web.md` also carries the v0 porting rules (ADR 0012) |
 
+## Scripts (`factory/scripts/`)
+
+| Script / check | Step (FAC-013) | What it does |
+|---|---|---|
+| `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
+
 ## Requirements
 
 ### FAC-001 Every change is specified before it is built
@@ -226,7 +232,7 @@ answers (ADR 0013).
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); items 2, 3, 5 wait for their issues
 - **Acceptance:**
   1. Gathering a ticket is one script run. It returns the issue's body and comments, the
      requirement IDs it cites, and each requirement's full text from the specs, and it flags a cited
