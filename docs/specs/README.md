@@ -6,19 +6,19 @@ cite IDs; tests name them; the PR that delivers one sets its status. Owned by `s
 ## Modules
 | Spec | Prefix | Covers | Epic |
 |---|---|---|---|
-| [rules.md](rules.md) | RUL | pure tournament rules in `packages/rules` | none yet |
-| [registration.md](registration.md) | REG | QR registration, personal link, shared pool | none yet |
-| [divisions.md](divisions.md) | DIV | divisions, groups, shuffle, pinning, starting a division, match formats | none yet |
-| [scoring.md](scoring.md) | SCO | referee PIN, match list, lock, tap-to-score, prompts, undo, timeout, corrections | none yet |
-| [live.md](live.md) | LIV | live state, events, channels, ordering, reconnect, load | none yet |
-| [tables.md](tables.md) | TAB | tables, per-table queues, calling players, control room | none yet |
-| [playoffs.md](playoffs.md) | BRK | advancing, qualifiers, tie decider, bracket, placings | none yet |
-| [dashboard.md](dashboard.md) | DSH | public tabs, player view, TV mode | none yet |
-| [admin.md](admin.md) | ADM | admin sign-in, setup, players, PIN, audit, results, exports, diplomas | none yet |
-| [privacy.md](privacy.md) | PRV | public fields, retention, deleting a player, hashed secrets | none yet |
-| [i18n.md](i18n.md) | I18N | Slovak strings, plurals, formats, collation, search | none yet |
-| [platform.md](platform.md) | PLT | API conventions, headers, rate limits, health, monitoring, backups, deploy, CI, theme, seed | none yet |
-| [factory.md](factory.md) | FAC | how a change is specified, built, reviewed and merged | none |
+| [rules.md](rules.md) | RUL | pure tournament rules in `packages/rules` | [#9](https://github.com/WH1TE-SHAD0W/tournaments/issues/9), [#10](https://github.com/WH1TE-SHAD0W/tournaments/issues/10), [#11](https://github.com/WH1TE-SHAD0W/tournaments/issues/11), [#12](https://github.com/WH1TE-SHAD0W/tournaments/issues/12), [#13](https://github.com/WH1TE-SHAD0W/tournaments/issues/13) |
+| [registration.md](registration.md) | REG | QR registration, personal link, shared pool | [#17](https://github.com/WH1TE-SHAD0W/tournaments/issues/17), [#18](https://github.com/WH1TE-SHAD0W/tournaments/issues/18) |
+| [divisions.md](divisions.md) | DIV | divisions, groups, shuffle, pinning, starting a division, match formats | [#19](https://github.com/WH1TE-SHAD0W/tournaments/issues/19), [#20](https://github.com/WH1TE-SHAD0W/tournaments/issues/20), [#14](https://github.com/WH1TE-SHAD0W/tournaments/issues/14) |
+| [scoring.md](scoring.md) | SCO | referee PIN, match list, lock, tap-to-score, prompts, undo, timeout, corrections | [#22](https://github.com/WH1TE-SHAD0W/tournaments/issues/22), [#23](https://github.com/WH1TE-SHAD0W/tournaments/issues/23), [#24](https://github.com/WH1TE-SHAD0W/tournaments/issues/24), [#25](https://github.com/WH1TE-SHAD0W/tournaments/issues/25) |
+| [live.md](live.md) | LIV | live state, events, channels, ordering, reconnect, load | [#21](https://github.com/WH1TE-SHAD0W/tournaments/issues/21), [#37](https://github.com/WH1TE-SHAD0W/tournaments/issues/37) |
+| [tables.md](tables.md) | TAB | tables, per-table queues, calling players, control room | [#26](https://github.com/WH1TE-SHAD0W/tournaments/issues/26), [#27](https://github.com/WH1TE-SHAD0W/tournaments/issues/27) |
+| [playoffs.md](playoffs.md) | BRK | advancing, qualifiers, tie decider, bracket, placings | [#29](https://github.com/WH1TE-SHAD0W/tournaments/issues/29) |
+| [dashboard.md](dashboard.md) | DSH | public tabs, player view, TV mode | [#30](https://github.com/WH1TE-SHAD0W/tournaments/issues/30), [#28](https://github.com/WH1TE-SHAD0W/tournaments/issues/28) |
+| [admin.md](admin.md) | ADM | admin sign-in, setup, players, PIN, audit, results, exports, diplomas | [#15](https://github.com/WH1TE-SHAD0W/tournaments/issues/15), [#16](https://github.com/WH1TE-SHAD0W/tournaments/issues/16), [#31](https://github.com/WH1TE-SHAD0W/tournaments/issues/31), [#32](https://github.com/WH1TE-SHAD0W/tournaments/issues/32) |
+| [privacy.md](privacy.md) | PRV | public fields, retention, deleting a player, hashed secrets | [#33](https://github.com/WH1TE-SHAD0W/tournaments/issues/33) |
+| [i18n.md](i18n.md) | I18N | Slovak strings, plurals, formats, collation, search | [#8](https://github.com/WH1TE-SHAD0W/tournaments/issues/8) |
+| [platform.md](platform.md) | PLT | API conventions, headers, rate limits, health, monitoring, backups, deploy, CI, theme, seed | [#4](https://github.com/WH1TE-SHAD0W/tournaments/issues/4), [#5](https://github.com/WH1TE-SHAD0W/tournaments/issues/5), [#6](https://github.com/WH1TE-SHAD0W/tournaments/issues/6), [#7](https://github.com/WH1TE-SHAD0W/tournaments/issues/7), [#34](https://github.com/WH1TE-SHAD0W/tournaments/issues/34), [#35](https://github.com/WH1TE-SHAD0W/tournaments/issues/35), [#36](https://github.com/WH1TE-SHAD0W/tournaments/issues/36) |
+| [factory.md](factory.md) | FAC | how a change is specified, built, reviewed and merged | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) |
 
 ## Format
 ```markdown

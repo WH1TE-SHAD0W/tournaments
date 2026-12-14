@@ -1,6 +1,6 @@
 # Spec: platform
 
-- **Module:** cross-cutting server conventions, operations and delivery; `apps/server/src/lib`, `compose/`, `Dockerfile`, `.github/workflows/` · **Prefix:** PLT · **Epic:** none yet
+- **Module:** cross-cutting server conventions, operations and delivery; `apps/server/src/lib`, `compose/`, `Dockerfile`, `.github/workflows/` · **Prefix:** PLT · **Epic:** #4, #5, #6, #7, #34, #35, #36
 - **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0005, 0006, 0010 · **Design:** `docs/03-data-and-api.md`, `docs/roadmap.md`
 
 ## Purpose

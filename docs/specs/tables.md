@@ -1,6 +1,6 @@
 # Spec: tables and queues
 
-- **Module:** tables, per-table match queues, calling players and the live control room; `apps/server/src/modules/tables`, `apps/web/src/features/control-room` · **Prefix:** TAB · **Epic:** none yet
+- **Module:** tables, per-table match queues, calling players and the live control room; `apps/server/src/modules/tables`, `apps/web/src/features/control-room` · **Prefix:** TAB · **Epic:** #26, #27
 - **Intent:** `context.md` §4 item 6 · **ADRs:** 0006 · **Design:** `docs/01-rules.md` (Per-table queues), `docs/02-flows.md` (Live control room)
 
 ## Purpose

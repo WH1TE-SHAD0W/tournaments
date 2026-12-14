@@ -1,6 +1,6 @@
 # Spec: playoffs
 
-- **Module:** qualification, the bracket and its progression; `apps/server/src/modules/playoffs`, `apps/web/src/features/playoffs` · **Prefix:** BRK · **Epic:** none yet
+- **Module:** qualification, the bracket and its progression; `apps/server/src/modules/playoffs`, `apps/web/src/features/playoffs` · **Prefix:** BRK · **Epic:** #29
 - **Intent:** `context.md` §4 item 4 · **ADRs:** 0005 · **Design:** `docs/01-rules.md` (Qualification and brackets)
 
 ## Purpose

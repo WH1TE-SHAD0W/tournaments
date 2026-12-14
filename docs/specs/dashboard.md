@@ -1,6 +1,6 @@
 # Spec: dashboard and TV mode
 
-- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** none yet
+- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** #30, #28
 - **Intent:** `context.md` §2, §4 item 7 · **ADRs:** 0006 · **Design:** `docs/02-flows.md` (Dashboard and TV mode)
 
 ## Purpose

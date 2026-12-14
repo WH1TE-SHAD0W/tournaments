@@ -1,6 +1,6 @@
 # Spec: factory
 
-- **Module:** the software factory: everything in `.claude/`, plus `CLAUDE.md` and `AGENTS.md` · **Prefix:** FAC · **Epic:** none
+- **Module:** the software factory: everything in `.claude/`, plus `CLAUDE.md` and `AGENTS.md` · **Prefix:** FAC · **Epic:** #38
 - **Intent:** `CLAUDE.md`, `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012
 
 ## Purpose

@@ -1,6 +1,6 @@
 # Spec: rules engine
 
-- **Module:** pure tournament rules in `packages/rules`, shared by the phone and the server · **Prefix:** RUL · **Epic:** none yet
+- **Module:** pure tournament rules in `packages/rules`, shared by the phone and the server · **Prefix:** RUL · **Epic:** #9, #10, #11, #12, #13
 - **Intent:** `context.md` §4, §5 · **ADRs:** 0005, 0011 · **Design:** `docs/01-rules.md`
 
 ## Purpose
