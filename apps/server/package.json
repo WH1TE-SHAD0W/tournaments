@@ -4,6 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Hono on Node server",
+  "exports": {
+    ".": {
+      "types": "./src/app.ts",
+      "default": "./dist/index.js"
+    },
+    "./rpc": {
+      "types": "./src/rpc.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -12,16 +21,22 @@
     "test": "vitest run",
     "seed": "echo \"no seed yet\"",
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
-    "db:down": "docker compose -f ../../compose/dev.yml down"
+    "db:down": "docker compose -f ../../compose/dev.yml down",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@tournaments/rules": "workspace:*",
     "@hono/node-server": "^2.1.11",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.0.0",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^5.7.0"
   }

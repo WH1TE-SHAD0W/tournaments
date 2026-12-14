@@ -1,6 +1,6 @@
-import type { Context } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import type { CookieOptions } from "hono/utils/cookie";
+import type { Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { CookieOptions } from 'hono/utils/cookie';
 
 /**
  * Baseline cookie attributes required across the server (PLT-003 item 2).
@@ -8,14 +8,14 @@ import type { CookieOptions } from "hono/utils/cookie";
 export const SECURE_COOKIE_ATTRIBUTES = {
   httpOnly: true,
   secure: true,
-  sameSite: "Lax",
-  path: "/",
+  sameSite: 'Lax',
+  path: '/',
 } as const;
 
 export type EnforcedCookieOptions = CookieOptions & {
   readonly httpOnly: true;
   readonly secure: true;
-  readonly sameSite: "Lax";
+  readonly sameSite: 'Lax';
   readonly path: string;
 };
 
@@ -24,9 +24,7 @@ export type EnforcedCookieOptions = CookieOptions & {
  * Callers may customize attributes such as `maxAge`, `expires`, `domain`, or `path`,
  * but `httpOnly: true`, `secure: true`, and `sameSite: "Lax"` are always enforced.
  */
-export function getCookieOptions(
-  overrides: CookieOptions = {},
-): EnforcedCookieOptions {
+export function getCookieOptions(overrides: CookieOptions = {}): EnforcedCookieOptions {
   return {
     ...overrides,
     path: overrides.path ?? SECURE_COOKIE_ATTRIBUTES.path,
