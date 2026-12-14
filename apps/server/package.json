@@ -4,12 +4,21 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Hono on Node server",
+  "exports": {
+    ".": {
+      "types": "./src/app.ts",
+      "default": "./dist/index.js"
+    },
+    "./rpc": {
+      "types": "./src/rpc.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
-    "test": "echo \"no tests yet\"",
+    "test": "tsx --test src/rpc.test.ts",
     "seed": "echo \"no seed yet\"",
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
     "db:down": "docker compose -f ../../compose/dev.yml down"
