@@ -1,7 +1,7 @@
 # Spec: factory
 
 - **Module:** the software factory: its tool-neutral source in `factory/` and `.agents/skills/`, `AGENTS.md`, `CLAUDE.md`, and the tool configs generated from them (`.claude/`, `.opencode/`, `opencode.json`, the rest of `.agents/`) · **Prefix:** FAC · **Epic:** #38
-- **Intent:** `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012, 0013
+- **Intent:** `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012, 0013, 0014
 
 ## Purpose
 This app is built by a software factory of AI agents working under one human owner. This
@@ -262,7 +262,7 @@ answers (ADR 0013).
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79); the refresh script and workflow wait for #93
 - **Acceptance:**
   1. The roadmap's status view is produced by a script from the GitHub issues: each issue's state
      and labels, its "blocked by" links, whether a cited requirement still has an **Open:** line,
@@ -281,7 +281,9 @@ answers (ADR 0013).
      request, and to the status view. The refresh pull request merges itself under the exception in
      FAC-012 item 6.
 - **History:** 2026-12-14: carried over from the source factory, where ADRs recorded CI's write
-  access; this repository has no such ADR yet, so building it needs one.
+  access; this repository has no such ADR yet, so building it needs one. 2026-12-14: ADR 0014
+  (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79) proposed for owner acceptance to
+  record the refresh branch, pull request, marker boundary, and minimal workflow permissions.
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
