@@ -128,12 +128,14 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. All colours are CSS variables in one file: a dark theme with a warm orange accent, and a TV type
-     scale.
+  1. All colours are CSS variables in one file: a dark theme (the default) and a light theme, both
+     with the warm orange accent, a light/dark toggle, and a TV type scale.
   2. The app never uses the WTT name, logo or artwork.
   3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/` (`app/globals.css`)
      (ADR 0012); agents do not choose colours.
-- **Open:** `context.md` §8 item 7: app name, logo and exact hex values (they arrive with the v0
-  theme export).
+  4. The app is named "Rally — Slovenský pohár" and uses the logo from the v0 export
+     (`public/icon.svg`); the toggle is ported from the v0 design.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
-  owner: the frontend design, theme included, comes only from v0.
+  owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
+  `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
+  theme and toggle. Items 1 and 4 changed.

@@ -71,10 +71,11 @@ projector.
      time (from server timestamps, SCO-014), a timeout countdown (SCO-009), and the next few games of
      that table's own queue.
   3. With more than 6 tables, the cards are split evenly over two pages that alternate.
-  4. When playoffs exist, the screen periodically shows the bracket diagram (DSH-005), then returns
-     to the tables.
+  4. The screen rotates: the tables (with two pages, they alternate every 15 s); every 2 minutes the
+     group standings for 20 s, then, when playoffs exist, the bracket diagram (DSH-005) for 20 s;
+     then back to the tables.
   5. Full names are shown. No sound.
   6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
-- **Open:** `context.md` §8 item 12: does TV mode also rotate through the group standings (spec §11.1),
-  or only tables and the bracket (`docs/02-flows.md`)? Page and rotation timings are not specified.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`. 2026-12-14:
+  owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
+  bracket, with the proposed timings. Item 4 changed.

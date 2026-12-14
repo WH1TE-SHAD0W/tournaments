@@ -91,6 +91,6 @@ Everything needed to set up, run and close the event, for two admin accounts.
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.
   2. Default: the top three per division get one; A4 portrait.
-- **Open:** `context.md` §8 item 4: layout, text, paper size and who gets one.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
-  spec's stated assumption.
+  spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
+  items 1 and 2 confirmed; the layout comes from a v0 design.
