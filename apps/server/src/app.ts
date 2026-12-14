@@ -3,10 +3,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { type Logger, requestLogger } from "./lib/logger.js";
 
 export interface CreateAppOptions {
   /** Override the built SPA directory (defaults to `apps/web/dist`). */
   staticDir?: string;
+  /** Override the request logger (defaults to structured stdout JSON logger). */
+  logger?: Logger;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(
@@ -35,6 +38,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .all("*", (c) => c.json({ error: "NOT_FOUND" }, 404));
 
   const app = new Hono()
+    .use("*", requestLogger(options.logger))
     .all("/api", (c) => c.json({ error: "NOT_FOUND" }, 404))
     .route("/api", api);
 
