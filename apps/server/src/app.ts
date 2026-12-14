@@ -1,21 +1,19 @@
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
-import { securityHeaders } from "./lib/security-headers.js";
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { securityHeaders } from './lib/security-headers.js';
 
 export interface CreateAppOptions {
   /** Override the built SPA directory (defaults to `apps/web/dist`). */
   staticDir?: string;
 }
 
-const DEFAULT_STATIC_DIR = fileURLToPath(
-  new URL("../../web/dist", import.meta.url),
-);
+const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 function isApiPath(path: string): boolean {
-  return path === "/api" || path.startsWith("/api/");
+  return path === '/api' || path.startsWith('/api/');
 }
 
 /**
@@ -23,9 +21,7 @@ function isApiPath(path: string): boolean {
  * the built SPA with an `index.html` history fallback when available.
  */
 export function createApp(options: CreateAppOptions = {}) {
-  const staticDir = options.staticDir
-    ? resolve(options.staticDir)
-    : DEFAULT_STATIC_DIR;
+  const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
 
   const api = new Hono()
     // Module routers mount here as modules land (ADR 0011), e.g.:
@@ -33,29 +29,26 @@ export function createApp(options: CreateAppOptions = {}) {
     // .route("/register", registrationRoutes)
     // .route("/referee", scoringRoutes)
     // .route("/admin", adminRoutes)
-    .all("*", (c) => c.json({ error: "NOT_FOUND" }, 404));
+    .all('*', (c) => c.json({ error: 'NOT_FOUND' }, 404));
 
   const app = new Hono()
-    .use("*", securityHeaders())
-    .all("/api", (c) => c.json({ error: "NOT_FOUND" }, 404))
-    .route("/api", api);
+    .use('*', securityHeaders())
+    .all('/api', (c) => c.json({ error: 'NOT_FOUND' }, 404))
+    .route('/api', api);
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });
-    const spaIndex = serveStatic({ root: staticDir, path: "index.html" });
+    const spaIndex = serveStatic({ root: staticDir, path: 'index.html' });
 
-    app.use("*", (c, next) => {
+    app.use('*', (c, next) => {
       if (isApiPath(c.req.path)) {
         return next();
       }
       return staticAssets(c, next);
     });
 
-    app.get("*", (c, next) => {
-      if (
-        isApiPath(c.req.path) ||
-        !existsSync(join(staticDir, "index.html"))
-      ) {
+    app.get('*', (c, next) => {
+      if (isApiPath(c.req.path) || !existsSync(join(staticDir, 'index.html'))) {
         return next();
       }
       return spaIndex(c, next);
