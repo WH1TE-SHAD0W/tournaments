@@ -226,7 +226,7 @@ answers (ADR 0013).
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, #75); ticket gatherer and PR-body check wait for their issues
 - **Acceptance:**
   1. Gathering a ticket is one script run. It returns the issue's body and comments, the
      requirement IDs it cites, and each requirement's full text from the specs, and it flags a cited
