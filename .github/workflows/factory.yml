@@ -29,3 +29,5 @@ jobs:
         run: node --test factory/scripts/check-factory-docs.test.mjs
       - name: PR body check tests pass
         run: node --test factory/scripts/check-pr-body.test.mjs
+      - name: Roadmap refresh tests pass
+        run: node --test factory/scripts/refresh-roadmap.test.mjs

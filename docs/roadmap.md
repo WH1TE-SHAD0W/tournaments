@@ -8,23 +8,251 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Updated from live GitHub Issues on 14 December 2026: **406 wave/factory tasks** across 37 epics (**19 done**, **28 unblocked**, **359 blocked**), plus Phase 7 ([#449](https://github.com/WH1TE-SHAD0W/tournaments/issues/449), [#450](https://github.com/WH1TE-SHAD0W/tournaments/issues/450), open after the event) and closed factory chore [#446](https://github.com/WH1TE-SHAD0W/tournaments/issues/446).
+Generated from live GitHub Issues: **406 wave/factory tasks** across **37 epics** (**25 done**, **2 startable**, **21 needs the owner's decision**, **358 locked**).
 
-| Wave | Milestone | Total | Done | Unblocked | Blocked |
-|---|---|---|---|---|---|
-| 0 | [Wave 0 · owner](https://github.com/WH1TE-SHAD0W/tournaments/milestone/1) | 32 | 12 | 20 | 0 |
-| 1 | [Wave 1 · 14–15 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/2) | 79 | 2 | 1 | 76 |
-| 2 | [Wave 2 · 16–17 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/3) | 105 | 1 | 0 | 104 |
-| 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 66 | 0 | 0 | 66 |
-| 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 32 | 0 | 0 | 32 |
-| 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 39 | 2 | 0 | 37 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 | 0 | 1 | 35 |
-| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 5 | 0 | 0 | 5 |
-| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 12 | 2 | 6 | 4 |
-| **Total** | **Waves 0–7 + Factory** | **406** | **19** | **28** | **359** |
+| Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
+|---|---|---|---|---|---|---|
+| 0 | [Wave 0 · owner](https://github.com/WH1TE-SHAD0W/tournaments/milestone/1) | 32 | 12 | 0 | 20 | 0 |
+| 1 | [Wave 1 · 14–15 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/2) | 79 | 2 | 1 | 0 | 76 |
+| 2 | [Wave 2 · 16–17 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/3) | 105 | 1 | 0 | 0 | 104 |
+| 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 66 | 0 | 0 | 0 | 66 |
+| 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 32 | 0 | 0 | 0 | 32 |
+| 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 39 | 2 | 0 | 0 | 37 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 | 0 | 0 | 1 | 35 |
+| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 5 | 0 | 0 | 0 | 5 |
+| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 12 | 8 | 1 | 0 | 3 |
+| **Total** | **Waves 0–7 + Factory** | **406** | **25** | **2** | **21** | **358** |
 
-- **Unblocked agent tasks (7):** Wave 1 scaffold [#70](https://github.com/WH1TE-SHAD0W/tournaments/issues/70) (blocks the rest of Wave 1) and 6 Factory tasks under [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) ([#74](https://github.com/WH1TE-SHAD0W/tournaments/issues/74), [#76](https://github.com/WH1TE-SHAD0W/tournaments/issues/76), [#77](https://github.com/WH1TE-SHAD0W/tournaments/issues/77), [#79](https://github.com/WH1TE-SHAD0W/tournaments/issues/79), [#80](https://github.com/WH1TE-SHAD0W/tournaments/issues/80), [#92](https://github.com/WH1TE-SHAD0W/tournaments/issues/92)).
-- **Wave 0 owner status:** All 12 owner decisions in [#2](https://github.com/WH1TE-SHAD0W/tournaments/issues/2) are closed (`12/12`). Remaining Wave 0 owner items (20 unblocked): 4 owner actions under [#2](https://github.com/WH1TE-SHAD0W/tournaments/issues/2) ([#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54)), 15 missing v0 designs under [#3](https://github.com/WH1TE-SHAD0W/tournaments/issues/3) ([#55](https://github.com/WH1TE-SHAD0W/tournaments/issues/55)–[#69](https://github.com/WH1TE-SHAD0W/tournaments/issues/69)), and VM provisioning [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) under [#5](https://github.com/WH1TE-SHAD0W/tournaments/issues/5). In Wave 6, Sentry setup [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) under [#34](https://github.com/WH1TE-SHAD0W/tournaments/issues/34) is also unblocked for the owner.
+- **Startable (2):**
+  - Wave 1: [#70](https://github.com/WH1TE-SHAD0W/tournaments/issues/70) chore: scaffold the pnpm workspace with apps/web, apps/server and packages/rules
+  - Factory: [#93](https://github.com/WH1TE-SHAD0W/tournaments/issues/93) chore(ci): generate the roadmap status view from the issues
+- **Needs the owner's decision (21):**
+  - Wave 0 (20): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`; open: PRV-006), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#55](https://github.com/WH1TE-SHAD0W/tournaments/issues/55) (`owner:action`), [#56](https://github.com/WH1TE-SHAD0W/tournaments/issues/56) (`owner:action`), [#57](https://github.com/WH1TE-SHAD0W/tournaments/issues/57) (`owner:action`), [#58](https://github.com/WH1TE-SHAD0W/tournaments/issues/58) (`owner:action`), [#59](https://github.com/WH1TE-SHAD0W/tournaments/issues/59) (`owner:action`), [#60](https://github.com/WH1TE-SHAD0W/tournaments/issues/60) (`owner:action`), [#61](https://github.com/WH1TE-SHAD0W/tournaments/issues/61) (`owner:action`), [#62](https://github.com/WH1TE-SHAD0W/tournaments/issues/62) (`owner:action`), [#63](https://github.com/WH1TE-SHAD0W/tournaments/issues/63) (`owner:action`), [#64](https://github.com/WH1TE-SHAD0W/tournaments/issues/64) (`owner:action`), [#65](https://github.com/WH1TE-SHAD0W/tournaments/issues/65) (`owner:action`), [#66](https://github.com/WH1TE-SHAD0W/tournaments/issues/66) (`owner:action`), [#67](https://github.com/WH1TE-SHAD0W/tournaments/issues/67) (`owner:action`), [#68](https://github.com/WH1TE-SHAD0W/tournaments/issues/68) (`owner:action`), [#69](https://github.com/WH1TE-SHAD0W/tournaments/issues/69) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
+  - Wave 6 (1): [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) (`owner:action`)
+- **Done (25):** Wave 0 (12): [#39](https://github.com/WH1TE-SHAD0W/tournaments/issues/39), [#40](https://github.com/WH1TE-SHAD0W/tournaments/issues/40), [#41](https://github.com/WH1TE-SHAD0W/tournaments/issues/41), [#42](https://github.com/WH1TE-SHAD0W/tournaments/issues/42), [#43](https://github.com/WH1TE-SHAD0W/tournaments/issues/43), [#44](https://github.com/WH1TE-SHAD0W/tournaments/issues/44), [#45](https://github.com/WH1TE-SHAD0W/tournaments/issues/45), [#46](https://github.com/WH1TE-SHAD0W/tournaments/issues/46), [#47](https://github.com/WH1TE-SHAD0W/tournaments/issues/47), [#48](https://github.com/WH1TE-SHAD0W/tournaments/issues/48), [#49](https://github.com/WH1TE-SHAD0W/tournaments/issues/49), [#51](https://github.com/WH1TE-SHAD0W/tournaments/issues/51); Wave 1 (2): [#73](https://github.com/WH1TE-SHAD0W/tournaments/issues/73), [#180](https://github.com/WH1TE-SHAD0W/tournaments/issues/180); Wave 2 (1): [#253](https://github.com/WH1TE-SHAD0W/tournaments/issues/253); Wave 5 (2): [#411](https://github.com/WH1TE-SHAD0W/tournaments/issues/411), [#425](https://github.com/WH1TE-SHAD0W/tournaments/issues/425); Factory (8): [#74](https://github.com/WH1TE-SHAD0W/tournaments/issues/74), [#75](https://github.com/WH1TE-SHAD0W/tournaments/issues/75), [#76](https://github.com/WH1TE-SHAD0W/tournaments/issues/76), [#77](https://github.com/WH1TE-SHAD0W/tournaments/issues/77), [#78](https://github.com/WH1TE-SHAD0W/tournaments/issues/78), [#79](https://github.com/WH1TE-SHAD0W/tournaments/issues/79), [#80](https://github.com/WH1TE-SHAD0W/tournaments/issues/80), [#92](https://github.com/WH1TE-SHAD0W/tournaments/issues/92)
+- **Locked (358):** Wave 1 (76), Wave 2 (104), Wave 3 (66), Wave 4 (32), Wave 5 (37), Wave 6 (35), Wave 7 (5), Factory (3)
+
+<details>
+<summary>Dependency graph (generated from live blocked-by links)</summary>
+
+```mermaid
+flowchart TB
+  subgraph W0["Wave 0 · owner"]
+    direction LR
+    g0["#2 Owner decisions and event preparation (wa... (12/16)"]
+    g1["#3 Screens and states still missing from the... · owner (15)"]
+    g2["#5 Build and deploy: image, Compose stacks,... · owner (1)"]
+  end
+  subgraph W1["Wave 1 · 14–15 Dec"]
+    direction LR
+    g3["#4 Monorepo scaffold and CI (11)<br/>#6 Server foundation: Hono app, database, er... (17)<br/>#36 Slovak sample data and the rehearsals (2)"]
+    g4["#5 Build and deploy: image, Compose stacks,... (6)"]
+    g5["#5 Build and deploy: image, Compose stacks,... · owner (2)"]
+    g6["#7 Web foundation: SPA, router, RPC client,... (7)<br/>#8 Slovak language throughout (5)"]
+    g7["#9 Rules: sets, matches, serve, undo, walkovers (12)"]
+    g8["#10 Rules: Berger fixtures, group sizes and t... (1/9)"]
+    g9["#11 Rules: standings and group ranking (6)"]
+    g10["#15 Admin sign-in with Better Auth · owner (1)"]
+    g11["#38 Factory automation (1/1)"]
+  end
+  subgraph W2["Wave 2 · 16–17 Dec"]
+    direction LR
+    g12["#5 Build and deploy: image, Compose stacks,... · owner (2)"]
+    g13["#7 Web foundation: SPA, router, RPC client,... (1)"]
+    g14["#8 Slovak language throughout (2)<br/>#16 Tournament setup and lifecycle (12)<br/>#17 QR registration and the personal link (24)<br/>#18 Player management in the admin console (17)<br/>#19 Divisions and the suggested split (15)<br/>#20 Groups: draw, pinning, swaps, lock and fi... (1/18)"]
+    g15["#14 Rules: suggested division split (1)"]
+    g16["#15 Admin sign-in with Better Auth (8)"]
+    g17["#15 Admin sign-in with Better Auth · owner (1)"]
+    g18["#17 QR registration and the personal link · owner (1)"]
+    g19["#26 Tables and per-table queues (3)"]
+  end
+  subgraph W3["Wave 3 · 18–19 Dec"]
+    direction LR
+    g20["#13 Rules: dealing matches into table queues (5)"]
+    g21["#21 Live system: transactional NOTIFY, WebSoc... (13)"]
+    g22["#22 Referee sign-in, match list, start and ta... (12)"]
+    g23["#23 Referee scoring: taps, prompts, undo, tim... (15)"]
+    g24["#24 Walkovers, retirements, issue flags, no-s... (11)"]
+    g25["#25 Offline taps on the referee phone (5)"]
+    g26["#26 Tables and per-table queues (4)"]
+    g27["#34 Operations: health, uptime monitor, Sentr... (1)"]
+  end
+  subgraph W4["Wave 4 · 20–21 Dec"]
+    direction LR
+    g28["#13 Rules: dealing matches into table queues (2)"]
+    g29["#26 Tables and per-table queues (4)"]
+    g30["#27 Live control room and the admin's match e... (11)"]
+    g31["#28 TV mode (9)"]
+    g32["#30 Public dashboard and player view (6)"]
+  end
+  subgraph W5["Wave 5 · 22–23 Dec"]
+    direction LR
+    g33["#12 Rules: qualifiers, tie deciders and brackets (14)"]
+    g34["#27 Live control room and the admin's match e... (2)"]
+    g35["#28 TV mode (1)"]
+    g36["#29 Playoffs: qualifiers, tie decider, bracke... (2/17)<br/>#30 Public dashboard and player view (5)"]
+  end
+  subgraph W6["Wave 6 · 24–25 Dec"]
+    direction LR
+    g37["#8 Slovak language throughout (1)"]
+    g38["#8 Slovak language throughout · owner (1)"]
+    g39["#30 Public dashboard and player view (5)"]
+    g40["#31 Audit log in the admin console (3)"]
+    g41["#32 Exports and diplomas (6)"]
+    g42["#33 Privacy: delete a player, remove age and... (6)"]
+    g43["#34 Operations: health, uptime monitor, Sentr... (4)"]
+    g44["#34 Operations: health, uptime monitor, Sentr... · owner (3)"]
+    g45["#35 Works on ordinary phones as a PWA (4)"]
+    g46["#37 Load test: 250 viewers and 10 referees (2)"]
+    g47["#37 Load test: 250 viewers and 10 referees · owner (1)"]
+  end
+  subgraph W7["Wave 7 · 26–27 Dec (freeze)"]
+    direction LR
+    g48["#5 Build and deploy: image, Compose stacks,... · owner (1)"]
+    g49["#34 Operations: health, uptime monitor, Sentr... · owner (1)"]
+    g50["#36 Slovak sample data and the rehearsals (1)"]
+    g51["#36 Slovak sample data and the rehearsals · owner (2)"]
+  end
+  subgraph WF["Factory (if it saves time)"]
+    direction LR
+    g52["#38 Factory automation (8/12)"]
+  end
+  g0 -.-> g3
+  g0 -.-> g10
+  g0 -.-> g18
+  g0 -.-> g38
+  g1 -.-> g16
+  g2 -.-> g5
+  g3 --> g4
+  g3 --> g6
+  g3 --> g7
+  g3 --> g52
+  g4 --> g5
+  g4 --> g43
+  g5 -.-> g12
+  g5 -.-> g44
+  g6 --> g13
+  g6 --> g16
+  g6 --> g37
+  g6 --> g43
+  g7 --> g8
+  g7 --> g9
+  g7 --> g15
+  g8 --> g14
+  g8 --> g20
+  g8 --> g33
+  g9 --> g33
+  g11 --> g52
+  g12 -.-> g17
+  g12 -.-> g47
+  g12 -.-> g48
+  g13 --> g14
+  g14 --> g19
+  g14 --> g40
+  g15 --> g14
+  g16 --> g14
+  g16 --> g17
+  g19 --> g21
+  g20 --> g26
+  g20 --> g28
+  g21 --> g26
+  g21 --> g27
+  g22 --> g23
+  g23 --> g24
+  g23 --> g25
+  g23 --> g31
+  g23 --> g46
+  g24 --> g30
+  g26 --> g22
+  g26 --> g29
+  g26 --> g32
+  g27 --> g44
+  g28 --> g29
+  g29 --> g30
+  g30 --> g34
+  g31 --> g35
+  g31 --> g45
+  g32 --> g31
+  g32 --> g36
+  g32 --> g46
+  g33 --> g34
+  g34 --> g36
+  g36 --> g35
+  g36 --> g39
+  g36 --> g41
+  g36 --> g42
+  g36 --> g50
+  g43 --> g49
+  g44 -.-> g49
+  g46 --> g47
+  g48 -.-> g51
+  g50 --> g51
+  click g0 "https://github.com/WH1TE-SHAD0W/tournaments/issues/2"
+  click g1 "https://github.com/WH1TE-SHAD0W/tournaments/issues/3"
+  click g2 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g3 "https://github.com/WH1TE-SHAD0W/tournaments/issues/4"
+  click g4 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g5 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g6 "https://github.com/WH1TE-SHAD0W/tournaments/issues/7"
+  click g7 "https://github.com/WH1TE-SHAD0W/tournaments/issues/9"
+  click g8 "https://github.com/WH1TE-SHAD0W/tournaments/issues/10"
+  click g9 "https://github.com/WH1TE-SHAD0W/tournaments/issues/11"
+  click g10 "https://github.com/WH1TE-SHAD0W/tournaments/issues/15"
+  click g11 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
+  click g12 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g13 "https://github.com/WH1TE-SHAD0W/tournaments/issues/7"
+  click g14 "https://github.com/WH1TE-SHAD0W/tournaments/issues/8"
+  click g15 "https://github.com/WH1TE-SHAD0W/tournaments/issues/14"
+  click g16 "https://github.com/WH1TE-SHAD0W/tournaments/issues/15"
+  click g17 "https://github.com/WH1TE-SHAD0W/tournaments/issues/15"
+  click g18 "https://github.com/WH1TE-SHAD0W/tournaments/issues/17"
+  click g19 "https://github.com/WH1TE-SHAD0W/tournaments/issues/26"
+  click g20 "https://github.com/WH1TE-SHAD0W/tournaments/issues/13"
+  click g21 "https://github.com/WH1TE-SHAD0W/tournaments/issues/21"
+  click g22 "https://github.com/WH1TE-SHAD0W/tournaments/issues/22"
+  click g23 "https://github.com/WH1TE-SHAD0W/tournaments/issues/23"
+  click g24 "https://github.com/WH1TE-SHAD0W/tournaments/issues/24"
+  click g25 "https://github.com/WH1TE-SHAD0W/tournaments/issues/25"
+  click g26 "https://github.com/WH1TE-SHAD0W/tournaments/issues/26"
+  click g27 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
+  click g28 "https://github.com/WH1TE-SHAD0W/tournaments/issues/13"
+  click g29 "https://github.com/WH1TE-SHAD0W/tournaments/issues/26"
+  click g30 "https://github.com/WH1TE-SHAD0W/tournaments/issues/27"
+  click g31 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
+  click g32 "https://github.com/WH1TE-SHAD0W/tournaments/issues/30"
+  click g33 "https://github.com/WH1TE-SHAD0W/tournaments/issues/12"
+  click g34 "https://github.com/WH1TE-SHAD0W/tournaments/issues/27"
+  click g35 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
+  click g36 "https://github.com/WH1TE-SHAD0W/tournaments/issues/29"
+  click g37 "https://github.com/WH1TE-SHAD0W/tournaments/issues/8"
+  click g38 "https://github.com/WH1TE-SHAD0W/tournaments/issues/8"
+  click g39 "https://github.com/WH1TE-SHAD0W/tournaments/issues/30"
+  click g40 "https://github.com/WH1TE-SHAD0W/tournaments/issues/31"
+  click g41 "https://github.com/WH1TE-SHAD0W/tournaments/issues/32"
+  click g42 "https://github.com/WH1TE-SHAD0W/tournaments/issues/33"
+  click g43 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
+  click g44 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
+  click g45 "https://github.com/WH1TE-SHAD0W/tournaments/issues/35"
+  click g46 "https://github.com/WH1TE-SHAD0W/tournaments/issues/37"
+  click g47 "https://github.com/WH1TE-SHAD0W/tournaments/issues/37"
+  click g48 "https://github.com/WH1TE-SHAD0W/tournaments/issues/5"
+  click g49 "https://github.com/WH1TE-SHAD0W/tournaments/issues/34"
+  click g50 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
+  click g51 "https://github.com/WH1TE-SHAD0W/tournaments/issues/36"
+  click g52 "https://github.com/WH1TE-SHAD0W/tournaments/issues/38"
+  classDef done fill:#16A34A,color:#FFFFFF,stroke:#15803D
+  classDef startable fill:#2563EB,color:#FFFFFF,stroke:#1D4ED8
+  classDef needsOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
+  classDef locked fill:#334155,color:#CBD5E1,stroke:#475569
+  classDef lockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
+  class g11 done
+  class g3,g52 startable
+  class g0,g1,g2,g44 needsOwner
+  class g4,g6,g7,g8,g9,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g39,g40,g41,g42,g43,g45,g46,g50 locked
+  class g5,g10,g12,g17,g18,g38,g47,g48,g49,g51 lockedOwner
+```
+
+</details>
 <!-- roadmap-status:end -->
 
 ## Wave 0 — start immediately, not code (owner)

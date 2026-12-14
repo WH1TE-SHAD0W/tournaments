@@ -97,6 +97,7 @@ answers (ADR 0013).
 |---|---|---|
 | `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
 | `factory/scripts/check-pr-body.mjs` (`.github/workflows/pr-body.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6), or a test line in `## Tests` for every requirement ID its linked issue cites |
+| `factory/scripts/refresh-roadmap.mjs` (`.github/workflows/roadmap-refresh.yml`) | FAC-015 (roadmap refresh) | Generates and checks the roadmap status view between `<!-- roadmap-status:start -->` and `<!-- roadmap-status:end -->` in `docs/roadmap.md` from live GitHub Issues and spec **Open:** lines |
 
 ## Requirements
 
@@ -263,7 +264,7 @@ answers (ADR 0013).
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
 - **Status:** accepted
-- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79); the refresh script and workflow wait for #93
+- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93); auto-merge gate waits for FAC-012
 - **Acceptance:**
   1. The roadmap's status view is produced by a script from the GitHub issues: each issue's state
      and labels, its "blocked by" links, whether a cited requirement still has an **Open:** line,
