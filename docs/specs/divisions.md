@@ -1,0 +1,119 @@
+# Spec: divisions and groups
+
+- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** none yet
+- **Intent:** `context.md` §4 items 2–3 · **ADRs:** 0011 · **Design:** `docs/01-rules.md` (Divisions, Groups)
+
+## Purpose
+The admin splits the shared pool into divisions, starts each division on its own, builds balanced
+groups by draw with pinning and manual swaps, and locks them to generate the fixtures.
+
+## Requirements
+
+### DIV-001 Default divisions with editable rules
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A new tournament has the divisions kids, men 18–35, men 36–65, men 65+ and women, each with an
+     age range and a sex rule.
+  2. Every age boundary and sex rule is editable per tournament.
+  3. Age is taken as typed; there is no cut-off date and no birth date.
+- **Open:** `context.md` §8 item 1: is "kids" everyone under 18, and are women split by age?
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1.
+
+### DIV-002 The app suggests how to split the pool
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. For the players in the pool, the app suggests a division for each from the age and sex rules and
+     shows the count per division.
+  2. The admin accepts, edits or ignores the suggestion; nothing is assigned until accepted.
+  3. A later suggestion never overwrites a manual move.
+  4. A division with too few players for a group stage (fewer than 3) is flagged so the admin can
+     merge it into another.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
+  default from RUL-005.
+
+### DIV-003 The admin reshapes divisions until groups lock
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
+     while that division's groups are not locked.
+  2. After groups lock, a player who has not played a match can still be moved to another division
+     or group; a player who has played cannot.
+  3. Every change writes an audit entry.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1.
+
+### DIV-004 Each division moves through its stages independently
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
+     forward only by an explicit admin action.
+  2. Each move shows a confirmation screen listing what will be locked.
+  3. Starting a division (generating its groups) closes registration for that division and records
+     its start time; the pool stays open for the others.
+  4. One division can be in the playoffs while another is still in the pool.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §5 and `docs/01-rules.md`.
+
+### DIV-005 Groups are generated with balanced sizes
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
+     RUL-005.
+  2. Sizes are recalculated when players join, leave or move, until the groups lock.
+  3. A division with fewer than 6 players offers one group or going straight to the bracket.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+
+### DIV-006 Shuffle, pre-assign and pin
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin runs a random or seeded draw (RUL-006) and can re-run it as often as needed before the
+     groups lock.
+  2. Before shuffling, the admin can place chosen players in a group on purpose and pin a player or a
+     whole group; pinned players stay put on every re-shuffle.
+  3. The admin can set and change seeds by hand for the seeded draw.
+- **Open:** `context.md` §8 item 13 (does item 3 exist, given "seeding" is out of scope?).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+
+### DIV-007 Manual swaps and moves with a preview
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin swaps two players between groups by tap or drag, or moves one player to another group.
+  2. Uneven sizes after a move show a warning but are allowed.
+  3. The preview shows every change since the last saved state before it is saved.
+  4. Every manual change writes an audit entry.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+
+### DIV-008 Locking the groups generates the fixtures
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Locking a division's groups numbers each group's players by draw or seed position and creates
+     its matches in Berger order (RUL-004), status `scheduled`, stage `group`, with the round.
+  2. The new matches enter the dealing order for table queues (TAB-002).
+  3. After the lock, group membership changes only as DIV-003 item 2 allows.
+- **History:** 2026-12-14: imported from `docs/01-rules.md` and `docs/03-data-and-api.md`.
+
+### DIV-009 Withdrawals before and after the lock
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A player withdrawn before groups lock is taken out of their group and division.
+  2. After groups lock, a withdrawn player's remaining matches become walkovers to the opponents
+     (RUL-014), and their played matches stand.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5.
+
+### DIV-010 Match format per stage and round
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
+     round; the default is best of 3.
+  2. A division can override any of these.
+  3. Each match stores its best-of when it is created; a later settings change does not alter a
+     match already started.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default.

@@ -1,0 +1,74 @@
+# Spec: playoffs
+
+- **Module:** qualification, the bracket and its progression; `apps/server/src/modules/playoffs`, `apps/web/src/features/playoffs` · **Prefix:** BRK · **Epic:** none yet
+- **Intent:** `context.md` §4 item 4 · **ADRs:** 0005 · **Design:** `docs/01-rules.md` (Qualification and brackets)
+
+## Purpose
+When a division's group stage ends, the admin previews a fair bracket, settles any tie for the last
+spot, confirms, and the winners advance round by round to a final and a third-place match.
+
+## Requirements
+
+### BRK-001 Advancing to the playoffs
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When all group matches of a division are complete, or the admin forces completion, the admin can
+     open the bracket preview.
+  2. Forcing completion lists the unplayed matches; the admin chooses to record them as walkovers or
+     cancel them before continuing.
+  3. Confirming the bracket moves the division to `playoffs` (DIV-004).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4a. Item 2 settled by default.
+
+### BRK-002 Qualifiers and the cut line
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
+     follow RUL-009.
+  2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
+     the admin preview.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
+
+### BRK-003 A tie for the last spot is decided before the bracket
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When RUL-009 reports a tie for the last spot, the preview shows it and the admin chooses the
+     decider (RUL-010).
+  2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
+     the bracket cannot be confirmed until it is decided.
+  3. A random draw is shown with its result and written to the audit log.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+
+### BRK-004 The bracket preview compares the modes
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
+     matches each player would play under each.
+  2. The admin can swap two seeds before confirming; the swap is audited.
+  3. Confirming creates the bracket's matches with their links (winner goes to match X, slot A or B),
+     each with its round's best-of (DIV-010).
+- **Open:** `context.md` §8 item 13 (seed swapping and "seeding" out of scope).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`.
+
+### BRK-005 Winners advance
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When a bracket match completes, its winner fills the linked slot of the next match; a match whose
+     two players are known becomes `scheduled` and enters the dealing order.
+  2. The semi-final losers fill the third-place match.
+  3. A correction that changes a winner (SCO-012) shows the matches it affects before confirming, and
+     resets those not yet started.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4, §7.
+
+### BRK-006 Final placings
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
+     and the admin can move the division to `completed`.
+  2. The placings feed the CSV export (ADM-007) and the diplomas (ADM-008).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/03-data-and-api.md`.

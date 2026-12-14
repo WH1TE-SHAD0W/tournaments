@@ -1,0 +1,135 @@
+# Spec: platform
+
+- **Module:** cross-cutting server conventions, operations and delivery; `apps/server/src/lib`, `compose/`, `Dockerfile`, `.github/workflows/` · **Prefix:** PLT · **Epic:** none yet
+- **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0005, 0006, 0010 · **Design:** `docs/03-data-and-api.md`, `docs/roadmap.md`
+
+## Purpose
+The conventions every module follows, and what it takes to run the app reliably on event day.
+
+## Requirements
+
+### PLT-001 Every mutation is a validated, idempotent, audited endpoint
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
+     with an error code and the failing field, never the input echoed back.
+  2. Every mutation carries a request id; repeating the same request id returns the first result and
+     changes nothing.
+  3. A mutation on a match carries the match's version; a stale version gets `409` with the current
+     state.
+  4. Every mutation writes an audit entry (ADM-005).
+  5. The SPA calls the API through Hono's typed RPC client.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+
+### PLT-002 Public read endpoints
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
+     the bracket per division, and the player by token.
+  2. They return public fields only (PRV-001) and need no login.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+
+### PLT-003 Security headers
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Every response sends `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and a
+     Content Security Policy that allows only the app's own origin and Cloudflare Turnstile.
+  2. Cookies are `Secure`, `HttpOnly` and `SameSite=Lax`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13. Items beyond `Referrer-Policy`
+  settled by default.
+
+### PLT-004 Rate limits
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
+     (default 10 per 10 minutes) and the referee PIN per device (SCO-001).
+  2. Over a limit the server answers `429` with the seconds to wait.
+  3. Cloudflare rate limiting at the edge is configured in front of `/register` and `/api`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. The registration limit settled by
+  default.
+
+### PLT-005 Health check and uptime monitor
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
+     `503` otherwise, with no personal data.
+  2. An external monitor outside DkIT checks the public address and `/health` and alerts a phone.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+
+### PLT-006 Error reporting without personal data
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Sentry (free tier) receives errors from the SPA and the server.
+  2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
+     (PRV-005).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+
+### PLT-007 Backups on event day
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
+  2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
+     `docs/development.md`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4.
+
+### PLT-008 Build and deploy
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
+     commit.
+  2. Staging and production are separate Compose stacks on separate VMs: app, Postgres with a named
+     volume, a one-off `migrate` container that runs before the app, and two `cloudflared` replicas.
+  3. Deploying is changing the image tag in Compose or Arcane; rollback is the previous tag.
+  4. Secrets live in a `.env` on each VM outside the repository; the repository has only
+     `.env.example`.
+  5. No inbound ports are open at DkIT.
+- **Open:** `context.md` §8 item 10: which subdomain.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7.
+
+### PLT-009 CI on every pull request
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Every pull request runs lint, type check, unit tests (rules and server, against a Postgres service
+     container), the schema-matches-migrations check and the build; a failure blocks the merge.
+  2. Playwright WebKit tests at phone and TV size run on every pull request that changes `apps/web`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.7. Item 2 settled by default.
+
+### PLT-010 Works on ordinary phones as a PWA
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Every screen works on current iOS Safari and Android Chrome with no install.
+  2. The app is installable to the home screen (web manifest, icons, service worker for the shell).
+  3. Tap targets are large (at least 44×44 CSS pixels) and TV mode has high contrast.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §3, §13.
+
+### PLT-011 Slovak sample data and an auto-played rehearsal
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. One seed script creates a tournament with synthetic players with Slovak names in every default
+     division, for development, tests and the rehearsal.
+  2. A rehearsal script auto-plays matches through the real endpoints (taps, set and match prompts) so
+     the TV, standings and bracket can be watched end to end.
+  3. Neither script runs against production unless a flag names it.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4 and `docs/roadmap.md`. Item 3 settled
+  by default.
+
+### PLT-012 Theme
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. All colours are CSS variables in one file: a dark theme with a warm orange accent, and a TV type
+     scale.
+  2. The app never uses the WTT name, logo or artwork.
+- **Open:** `context.md` §8 item 7: app name, logo and exact hex values.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.2.

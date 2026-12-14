@@ -1,0 +1,28 @@
+# Data model
+
+The schema **as built**, kept by `documenter` whenever a migration lands. Until the first migration
+(wave 1), the planned entities are the table in `docs/03-data-and-api.md` (*Entities*); every column
+name, type, nullability, index and stored enum value not written there is a gated decision (AGENTS.md
+§1 item 5), asked, not defaulted.
+
+## Conventions (ADR 0010)
+- Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`), combined in
+  `apps/server/src/db/schema.ts`; SQL migrations in `apps/server/migrations/`.
+- Player names use an ICU `sk` collation; name search goes through `unaccent` (I18N-005, I18N-006).
+- Secrets are stored as hashes only: registration key, referee PIN, personal-link tokens (PRV-005).
+- `LiveMatchState` is one row per match in play, overwritten on every tap and removed when the match
+  finishes; individual points are never stored as history (ADR 0006).
+- Referees have no table; the name typed at match start is a column on the match (ADR 0007).
+
+## Stored enum values (from the spec; changing one is a schema change)
+| Entity.field | Values |
+|---|---|
+| Division.stage | `pool`, `started`, `group_stage`, `playoffs`, `completed` |
+| Player.status | `active`, `withdrawn`, `waitlist`, `pending` |
+| Player.source | `qr`, `admin` |
+| Table.status | `free`, `in_play`, `out_of_service` |
+| Match.status | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` |
+| User.role | `admin` (Organiser later) |
+
+## Tables as built
+None yet.

@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Binding decisions (AGENTS.md §0). Written with the `adr` skill; never edit an accepted decision,
+supersede it with a new record.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-track-work-in-github-issues-owner-merges.md) | Work is tracked in GitHub Issues; one issue, one branch, one PR; only the owner merges | Accepted |
+| [0002](0002-living-module-specs-are-the-record-of-behaviour.md) | Living module specs with numbered requirements are the record of behaviour | Accepted |
+| [0003](0003-the-factory-learns-from-every-pr.md) | The factory learns from every pull request | Accepted |
+| [0004](0004-self-host-on-dkit-behind-cloudflare-tunnel.md) | Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later | Accepted |
+| [0005](0005-pnpm-typescript-monorepo-react-hono-rules.md) | One pnpm TypeScript monorepo: React SPA, Hono on Node, pure rules package | Accepted |
+| [0006](0006-postgres-is-the-source-of-truth-for-live-play.md) | Postgres is the single source of truth for live play; NOTIFY in the write's transaction | Accepted |
+| [0007](0007-admins-use-better-auth-referees-share-a-pin.md) | Admins sign in with Better Auth; referees share one PIN and have no records | Accepted |
+| [0008](0008-slovak-only-through-i18next.md) | The whole UI is Slovak, every string in i18next translation files | Accepted |
+| [0009](0009-player-data-is-deleted-on-request.md) | Player data is kept for the history, deleted on request; age and sex removed after the event | Accepted |
+| [0010](0010-drizzle-sql-migrations-none-after-the-freeze.md) | Drizzle with SQL migrations; never edit an applied one; none after the freeze | Accepted |
+| [0011](0011-server-split-by-module-rules-stay-pure.md) | Server code split by module; routes call services; rules stay in packages/rules | Proposed |

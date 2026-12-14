@@ -1,0 +1,80 @@
+# Spec: dashboard and TV mode
+
+- **Module:** the public live site and TV mode; `apps/web/src/features/dashboard`, `apps/web/src/features/tv`, public read endpoints in `apps/server/src/modules/public` · **Prefix:** DSH · **Epic:** none yet
+- **Intent:** `context.md` §2, §4 item 7 · **ADRs:** 0006 · **Design:** `docs/02-flows.md` (Dashboard and TV mode)
+
+## Purpose
+One public website with no login, updated live, for spectators on their phones and for the venue
+projector.
+
+## Requirements
+
+### DSH-001 One public site with tabs
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
+  2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
+  3. It shows full player names and never age or sex (PRV-001).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+
+### DSH-002 Tables tab
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. One card per table with its status (free, in play, out of service), the current match with live
+     sets and points, and the next match in that table's own queue.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+
+### DSH-003 Matches tab
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A list of matches filterable by now playing, upcoming and finished, and by division.
+  2. Search by player name ignores diacritics and case ("Kovac" finds "Kováčová") (I18N-006).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+
+### DSH-004 Groups tab
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
+  2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+
+### DSH-005 Playoffs tab shows a real bracket diagram
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. One bracket per division, drawn as a diagram: rounds as columns, connector lines from each match
+     to the match its winner goes to. Never a list of cards.
+  2. Live results; the match in play is highlighted, and so is each finalist's path to the final.
+  3. The third-place match is shown with the bracket.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11 and `docs/02-flows.md`.
+
+### DSH-006 Player view
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. From a personal link (REG-003), the player sees their group position, their matches with
+     results, their next match and table.
+  2. When called (TAB-005), a banner shows the table and opponent.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+
+### DSH-007 TV mode
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls.
+  2. One card per table: label, status, the players, the referee name once started, sets won, points
+     in the current set, every finished set's score and duration, a running set timer and total match
+     time (from server timestamps, SCO-014), a timeout countdown (SCO-009), and the next few games of
+     that table's own queue.
+  3. With more than 6 tables, the cards are split evenly over two pages that alternate.
+  4. When playoffs exist, the screen periodically shows the bracket diagram (DSH-005), then returns
+     to the tables.
+  5. Full names are shown. No sound.
+  6. If the connection drops, it keeps the last data and shows a small offline badge (LIV-006).
+- **Open:** `context.md` §8 item 12: does TV mode also rotate through the group standings (spec §11.1),
+  or only tables and the bracket (`docs/02-flows.md`)? Page and rotation timings are not specified.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11.1 and `docs/02-flows.md`.

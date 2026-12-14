@@ -1,0 +1,158 @@
+# Spec: referee scoring
+
+- **Module:** the referee's phone app and the match-scoring endpoints; `apps/server/src/modules/scoring`, `apps/web/src/features/referee` · **Prefix:** SCO · **Epic:** none yet
+- **Intent:** `context.md` §2, §4 item 5 · **ADRs:** 0006, 0007 · **Design:** `docs/02-flows.md` (Referee flow), `docs/04-live-system.md`
+
+## Purpose
+Referees sign in with one shared PIN, pick a match, type their name and score it by tapping large
+panels, never by typing numbers. One device scores a match at a time; every change is audited.
+
+## Requirements
+
+### SCO-001 Referees sign in with the shared PIN
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
+     PIN version.
+  2. When the admin changes the PIN (ADM-004), the version increases and every referee cookie stops
+     working at its next request (`401`, back to the PIN screen).
+  3. After 5 wrong attempts from a device within 10 minutes, that device is refused (`429`) until the
+     10 minutes from the first wrong attempt have passed. Attempts are counted in Postgres.
+  4. The PIN screen asks for nothing else: no name, no account.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5.
+
+### SCO-002 The match list shows each table's next matches first
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The referee's home screen lists the matches that can be scored: called or in play, and each
+     table's queued matches.
+  2. Each table's next matches come first, grouped by table; then the rest.
+  3. A live match locked by another device shows as live, with the referee name.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9.
+
+### SCO-003 Starting a match locks it to the device
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
+     **Start match**.
+  2. The first device to start locks the match: the lock device id and expiry are set in one atomic
+     update; a second device starting at the same time gets "already live" (`409`).
+  3. The match becomes `in_play`, the referee name is saved on the match only and shown wherever the
+     match appears, including TV mode, and the server stamps the first set's start.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9 and `docs/04-live-system.md`.
+
+### SCO-004 Lock expiry and takeover
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The lock expires after 2 minutes with no tap from the locking device.
+  2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
+     moves the lock to the new device and writes an audit entry.
+  3. The admin can always take over.
+  4. After a takeover, the old device's next tap is refused with the current state and a message that
+     another device now scores the match.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §2, §9.
+
+### SCO-005 Scoring by tapping a player's panel
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
+     that player in the current set. There is no number entry anywhere.
+  2. The screen shows the score, sets won, who serves (RUL-002), and an always-visible Undo button.
+  3. Each tap is applied by the server as LIV-001 and LIV-003 describe.
+  4. Tap targets are at least 44×44 CSS pixels; the panels fill most of the screen.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/02-flows.md`.
+
+### SCO-006 The app asks to finish a set
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
+  2. Confirming stores the set (points, start and end time) and opens the next one.
+  3. Cancelling keeps the set open so a mis-tap can be undone; no point can be added past a finished
+     score without undo.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+
+### SCO-007 The app asks to finish the match
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When a player has won the sets needed (2 of 3, 3 of 5, 4 of 7), a popup summarises the result in
+     sets and points.
+  2. Confirming completes the match (winner, status `completed`), frees the table, moves its queue up
+     and writes the rows and events as LIV-007 says.
+  3. After finishing, the app returns to the match list.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+
+### SCO-008 Undo
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Undo steps back as RUL-003 says, also reopening a confirmed set.
+  2. Every undo writes an audit entry.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+
+### SCO-009 Timeout
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The Timeout button starts a one-minute countdown shown full-screen on the referee's phone and on
+     that table's TV card.
+  2. The countdown can be cancelled early.
+  3. The timeout's end time exists only in the live state, set from the server clock.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+
+### SCO-010 Walkover, retirement and flagging an issue
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The referee can record a walkover for either player (RUL-014), after a confirmation.
+  2. The referee can record a retirement mid-match (RUL-014), after a confirmation.
+  3. The referee can flag an issue to the admin: injury, dispute or a table problem, with an optional
+     short note; it appears in the live control room (TAB-006).
+  4. Each of these writes an audit entry.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9.
+
+### SCO-011 The no-show timer prompts a walkover
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When a match is called, a no-show timer starts (default 5 minutes, configurable).
+  2. When it runs out with the match not started, the referee is prompted to record a walkover.
+- **Open:** `context.md` §8 item 5: does the match go back into the queue behind the next one, or
+  straight to a walkover?
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+
+### SCO-012 Corrections to completed matches
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A referee can edit a completed match until the admin finishes that stage; after that, only the
+     admin can.
+  2. Every correction records who, when, the old value and the new value.
+  3. If a correction changes who advances, the app shows the knock-on effect before confirming.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.
+
+### SCO-013 Taps survive a bad connection
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. While offline, the phone queues taps and shows a visible "not synced" badge.
+  2. On reconnect it replays them in order (LIV-003); the badge clears when all are applied.
+  3. If the admin edited the same match meanwhile, the phone shows a conflict warning and the server's
+     state wins.
+  4. A referee device that drops out resumes from the live state in Postgres (LIV-005).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13 and `docs/04-live-system.md`.
+
+### SCO-014 Set and match times come from the server
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The server stamps each set's start and end; the match's total time is from the first set's start
+     to the last set's end.
+  2. Screens compute running timers from these stamps, never from their own clocks.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.

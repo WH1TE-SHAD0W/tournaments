@@ -1,0 +1,74 @@
+# Spec: tables and queues
+
+- **Module:** tables, per-table match queues, calling players and the live control room; `apps/server/src/modules/tables`, `apps/web/src/features/control-room` · **Prefix:** TAB · **Epic:** none yet
+- **Intent:** `context.md` §4 item 6 · **ADRs:** 0006 · **Design:** `docs/01-rules.md` (Per-table queues), `docs/02-flows.md` (Live control room)
+
+## Purpose
+Each table has its own queue of upcoming matches, dealt automatically from the Berger order and
+shared across divisions; the admin can rearrange anything at any time.
+
+## Requirements
+
+### TAB-001 The admin defines the tables
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin defines 4 to 10 tables, each with a label (a name or number).
+  2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
+     service and back at any time.
+  3. A table marked out of service gets no new matches; its queued matches are dealt to other tables
+     and an event is sent on every affected channel.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 3 settled by default.
+
+### TAB-002 Matches are dealt into per-table queues
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says;
+     each queue holds the next matches up to its depth (default 3).
+  2. There is no shared queue anywhere in the UI.
+  3. A table freed by a finished group or division takes matches from any division.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+
+### TAB-003 Queues refill and move up by themselves
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. By default the app keeps each queue filled to its depth.
+  2. When a table finishes a match, its queue moves up and the next match is called.
+  3. If the first match in a queue is blocked by a busy player, the app swaps in a ready match as
+     RUL-013 says.
+  4. The admin can switch to tap-to-confirm: each refill or swap waits for the admin's confirmation.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+
+### TAB-004 The admin rearranges queues
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
+     matches, at any time.
+  2. A change that would put a player in two matches at once is refused with the reason.
+  3. Every queue change writes an audit entry and sends an event on each affected table's channel.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
+  item 3.
+
+### TAB-005 Players are called
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When a match becomes its table's current match, its status becomes `called` and the call shows
+     on the dashboard and TV card.
+  2. A player who has their personal link open sees a banner with the table and opponent.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+
+### TAB-006 The live control room
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin sees a board of all tables with status, the live match and each table's queue,
+     updated live.
+  2. The board lists open issue flags (SCO-010) with table, match, kind and time; the admin can mark
+     one resolved.
+  3. From the board the admin can take over a locked match (SCO-004), move matches between queues
+     (TAB-004) and mark a table out of service (TAB-001).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.

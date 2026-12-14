@@ -1,0 +1,73 @@
+# Spec: privacy
+
+- **Module:** what is public, retention and deletion; cuts across every module · **Prefix:** PRV · **Epic:** none yet
+- **Intent:** `context.md` §6 · **ADRs:** 0009 · **Design:** `docs/03-data-and-api.md` (Privacy)
+
+## Purpose
+GDPR applies (venue in Slovakia, server in Ireland) and some players are minors. Names are public;
+everything else is kept to the minimum and removed when no longer needed.
+
+## Requirements
+
+### PRV-001 Public screens and endpoints show names and results only
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Public pages, TV mode and public read endpoints show full player names and results.
+  2. They never return or show age, sex, phone, email, status other than withdrawn, or any token or
+     hash; a test checks every public endpoint's response fields.
+  3. Sex is visible in the admin console only.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+
+### PRV-002 The registration form explains the data use
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The form states the purpose of each field, that names and results are kept for the tournament
+     history, and how to ask for deletion (REG-002 item 2).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+
+### PRV-003 Age and sex are removed after the event
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
+     action that removes every player's age, sex, phone and email; it runs only with confirmation.
+  2. Names and results stay until a player asks for deletion (PRV-004).
+- **Open:** `context.md` §8 item 8: is age removed, or kept with the results?
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13. Phone and email added to item 1 by
+  default (they have no use after the event); an admin action rather than an automatic job settled by
+  default.
+
+### PRV-004 "Delete this player" removes everything about them
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. After a confirmation that names the player, the action removes or anonymises everything about
+     them: the player record, their personal-link hash, their name in matches, standings and exports
+     (shown as an anonymous placeholder so results stay consistent), and every audit entry that holds
+     their data.
+  2. Backups taken afterwards do not contain the player's data.
+  3. The action writes an audit entry that names no personal data.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+
+### PRV-005 Secrets are stored only as hashes and never leak
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Personal-link tokens, the registration key and the referee PIN are stored only as hashes.
+  2. Every page and response sends `Referrer-Policy: no-referrer`.
+  3. Logs and error reports (Sentry, PLT-006) never contain player names, tokens, keys or the PIN; a
+     test sends a request with a token and a name and checks what is logged.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+
+### PRV-006 The hosting is allowed to hold this data
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Before real registrations open, DkIT's written confirmation that its IT policy allows hosting
+     this event's personal data, including minors', on its cluster is recorded (date and who
+     confirmed, no copies of personal data) in `docs/development.md`.
+- **Open:** `context.md` §8 item 9.
+- **History:** 2026-12-14: added while importing, from the spec's open question §18, so the blocker is
+  tracked.

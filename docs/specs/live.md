@@ -1,0 +1,113 @@
+# Spec: live system
+
+- **Module:** live state, events and WebSocket delivery; `apps/server/src/lib/events`, `apps/server/src/modules/live`, `apps/web/src/lib/live` · **Prefix:** LIV · **Epic:** none yet
+- **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0006 · **Design:** `docs/04-live-system.md`
+
+## Purpose
+Every tap reaches the TV and phones within about 2 seconds, and a score is never shown that was not
+saved. Postgres is the only store; events leave with `NOTIFY` in the write's transaction.
+
+## Requirements
+
+### LIV-001 A tap is one transaction that writes the live state and sends the event
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A tap updates the match's single `LiveMatchState` row (current set, points, first server,
+     timeout end, last tap sequence number) and, in the same transaction, issues `NOTIFY` on that
+     table's channel with the table's next sequence number.
+  2. If the transaction rolls back, no event is sent and the table's sequence number does not move.
+  3. Individual points are not stored anywhere else.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+
+### LIV-002 Event shapes
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A score event carries the table, its sequence number, the match id and the new score (sets,
+     current set points, server, timeout end).
+  2. Every other change (match started or finished, queue changed, table out of service, stage
+     changed) sends a refresh event naming what to reload; the screen reloads that data.
+  3. Every queue change sends an event on each affected table's channel.
+  4. The event shape is documented in `docs/architecture.md` and stays the same when the transport
+     changes (ADR 0004).
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+
+### LIV-003 Taps are applied strictly in order, once
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Each tap carries the match id, a per-match sequence number and the device id.
+  2. The server applies a tap only if its sequence number is the next one for that match; an
+     out-of-order tap is answered with the current state (`409`) and changes nothing.
+  3. A repeated tap (same request id) is answered with the result it already had and is not applied
+     twice.
+  4. A tap from a device that does not hold the lock is refused with the current state (SCO-004).
+- **History:** 2026-12-14: imported from `docs/04-live-system.md` and `docs/03-data-and-api.md`.
+
+### LIV-004 Screens subscribe only to what they show
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. There is one channel per table.
+  2. A phone subscribes only to the tables on its screen and disconnects when the browser tab is
+     hidden; it resubscribes when the tab is visible again.
+  3. TV mode and the Groups and Playoffs views subscribe to all tables, so a finished match refreshes
+     standings and the bracket.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+
+### LIV-005 Reconnecting screens catch up from Postgres
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A screen that reconnects loads the current state from Postgres and continues from the next
+     sequence number; it ignores events with a sequence number it has already seen.
+  2. A screen that sees a gap in a table's sequence numbers reloads that table's state.
+  3. A referee device that drops out resumes from the live state.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`. Item 2 settled by default.
+
+### LIV-006 Polling fallback
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. While the WebSocket is down, the screen polls the same data every 3 seconds.
+  2. When the WebSocket reconnects, polling stops.
+  3. TV mode keeps showing the last data with a small offline badge while it has no connection.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md` and `docs/02-flows.md`.
+
+### LIV-007 Finishing a set or match persists it before the events go out
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Finishing a set writes its Game row (points, started at, ended at) and an audit entry in one
+     transaction with its events.
+  2. Finishing a match writes the match row (winner, status), the queue move-up and an audit entry,
+     removes the `LiveMatchState` row, and sends the events, all in one transaction.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+
+### LIV-008 Updates arrive within about 2 seconds
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. On staging under the LIV-010 load, 95% of score events reach a subscribed screen within 2 seconds
+     of the tap's request.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11. The 95th percentile settled by default.
+
+### LIV-009 The app server keeps no state of its own
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Two server instances against the same Postgres deliver every event to the screens connected to
+     either instance.
+  2. Restarting a server instance loses nothing but its open connections, which reconnect (LIV-005).
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+
+### LIV-010 Load: 250 viewers and 10 referees
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A load test on staging with 250 simulated viewers (TV and phone subscriptions) and 10 referees
+     tapping (about 1 to 3 events per second) runs for 15 minutes with no failed taps and meets
+     LIV-008.
+  2. The load test script and its last result are in the repository (`load/`).
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`. Duration settled by default.

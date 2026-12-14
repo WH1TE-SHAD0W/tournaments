@@ -1,0 +1,96 @@
+# Spec: admin console
+
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** none yet
+- **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
+
+## Purpose
+Everything needed to set up, run and close the event, for two admin accounts.
+
+## Requirements
+
+### ADM-001 Admins sign in with email and password
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Admins sign in with Better Auth (email + password), with email verification and password reset
+     by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
+  2. Every user record has a `role`; all accounts are `admin`. Every admin route refuses a request
+     without a valid admin session (`401`).
+  3. There is no public sign-up: admin accounts are created by a command run by the owner.
+- **Open:** `context.md` §8 item 10: who holds the two admin accounts.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
+  (two accounts do not need a sign-up page).
+
+### ADM-002 Tournament setup and lifecycle
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
+     tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
+     settings (REG-001, REG-005, optional phone or email fields).
+  2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
+     confirmation screen.
+  3. One tournament exists at a time.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10.
+
+### ADM-003 Players list
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin sees all players with name, age, sex, status, source and division, sorted with Slovak
+     collation (I18N-005).
+  2. Search by name ignores diacritics (I18N-006).
+  3. From the list the admin can edit, withdraw, merge duplicates (REG-004), move between divisions
+     (DIV-003), import (REG-007), export (ADM-007) and delete a player's data (PRV-004).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
+
+### ADM-004 Referee PIN
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
+  2. Changing it increases the PIN version and signs every referee out (SCO-001).
+  3. Each change writes an audit entry without the PIN.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
+
+### ADM-005 Audit log
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
+     email, or "referee" with the name typed on the match and the device id), what, before, after,
+     when.
+  2. The admin can view the log, newest first, filtered by match, player or kind.
+  3. The log never holds tokens, the PIN or the registration key.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md` and `CLAUDE.md`.
+
+### ADM-006 The admin can edit any match
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
+  2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
+  3. Every edit is audited with the old and new values.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10.
+
+### ADM-007 Exports
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
+     and winner; headers and values in Slovak, UTF-8 with diacritics intact.
+  2. A PDF of the results per division, in Slovak.
+  3. Exports hold names and results only; never age, sex, phone or email.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. Item 3 settled by default
+  (PRV-001).
+
+### ADM-008 Printable diplomas
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
+     date, division, placing and player name.
+  2. Default: the top three per division get one; A4 portrait.
+- **Open:** `context.md` §8 item 4: layout, text, paper size and who gets one.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
+  spec's stated assumption.

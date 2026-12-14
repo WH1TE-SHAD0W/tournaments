@@ -1,0 +1,30 @@
+# 0009. Player data is kept for the tournament history, deleted on request, and age and sex are removed after the event
+
+- **Status:** Accepted
+- **Date:** 2026-12-14
+- **Source:** Product Spec v0.3 §13 (Privacy); `docs/03-data-and-api.md`; `context.md` §6
+
+## Context
+The venue is in Slovakia and the server in Ireland, so GDPR applies, and some players are minors.
+Names are public on the dashboard and TV because players know each other.
+
+## Decision
+Names and results are kept for the tournament history until a player asks for deletion. Age and sex
+are removed once the event is over and its divisions are final. A "delete this player" admin action
+removes or anonymises everything about that player, including audit entries, and backups taken
+afterwards no longer contain them. Sex is visible to the admin only; age is never shown publicly.
+Personal-link tokens, the registration key and the referee PIN are stored only as hashes; pages send
+`Referrer-Policy: no-referrer`; names and tokens are stripped from logs and error reports (Sentry).
+This is the only deletion of records; everything else is withdrawn, cancelled or superseded.
+
+## Consequences
+The audit log is not append-only for player data: the delete action must reach it. Backups taken
+before a deletion still hold the data until they age out; the retention of backups must be short and
+stated. Whether DkIT may host this data at all is still open (`context.md` §8 item 9).
+
+## Verification
+No test result was provided.
+
+## Alternatives considered
+- **Keep everything forever:** not lawful for age and sex once the divisions are final.
+- **Anonymise everything after the event:** loses the tournament history the organisers want.

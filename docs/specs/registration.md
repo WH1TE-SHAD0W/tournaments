@@ -1,0 +1,97 @@
+# Spec: registration
+
+- **Module:** public QR registration and the player's personal link; `apps/server/src/modules/registration`, `apps/web/src/features/registration` · **Prefix:** REG · **Epic:** none yet
+- **Intent:** `context.md` §2, §4 item 1, §6 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Registration)
+
+## Purpose
+Players register themselves by scanning a QR code, with no login, into one shared pool; the admin
+can add anyone by hand. Each player gets a personal link that shows their group, matches and calls.
+
+## Requirements
+
+### REG-001 Registration opens and closes with a window key
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When the admin opens registration, the app generates a new random key, stores only its hash on
+     the tournament, and shows a QR code and short URL for `/register?t=<key>` to print or project.
+  2. The form loads and accepts a submission only while the window is open and the key matches.
+  3. When the admin closes the window, the key stops working at once: the page says registration is
+     closed and a submission is refused (`403`).
+  4. Reopening issues a new key; an old key never works again.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
+  (a new key per window keeps a leaked link from reopening registration).
+
+### REG-002 The registration form collects only what is needed
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
+     are optional.
+  2. The form states why the data is collected, that names and results are kept for the tournament
+     history, and how to ask for deletion.
+  3. A submission without a valid Cloudflare Turnstile token is refused.
+  4. Submissions are rate-limited per IP address, counted in Postgres (PLT-004); over the limit the
+     page says to try again later (`429`).
+  5. Name is required (1–80 characters after trimming), age is a whole number from 4 to 100, sex is
+     one of the listed options; invalid input is refused with the field named.
+- **Open:** `context.md` §8 item 2: parental consent or a minimum age for minors.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
+  default.
+
+### REG-003 A registered player gets a personal link
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
+     shown as a URL and a QR code, and the link is stored in the browser.
+  2. The token is 128 bits of randomness; only its hash is stored.
+  3. The link opens the player view (DSH-006): group, matches, table calls, and a banner when called
+     (TAB-005).
+  4. An unknown or deleted token shows a neutral "link not valid" page (`404`) that reveals nothing.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1 and `docs/02-flows.md`.
+
+### REG-004 Duplicates are flagged for the admin
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A registration with the same name (compared ignoring case and diacritics) and age as an existing
+     player of the tournament is accepted but flagged as a possible duplicate.
+  2. The admin sees flagged pairs and can merge them (keeping one record, with the other's matches,
+     if any) or delete one (PRV-004).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1. Comparison rule in item 1 settled
+  by default.
+
+### REG-005 Player cap, waitlist and approval mode
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
+     `waitlist`, otherwise they are refused with a "registration full" message.
+  2. In approval mode, new registrations get status `pending` and join the pool only when the admin
+     accepts them. The default is instant entry (`active`).
+  3. The player's confirmation page says which status they have.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.3.
+
+### REG-006 Everyone goes into one shared pool
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A new player has no division (the pool) until the admin accepts a split or moves them (DIV-002).
+  2. The pool stays open while divisions are running.
+  3. The system never places a late registrant into a division whose groups exist; only the admin
+     does, by hand.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.4.
+
+### REG-007 The admin adds, edits, withdraws and imports players
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
+     (status `withdrawn`, effects in DIV-009).
+  2. The admin can bulk-import players from a CSV file or a pasted list (one player per line: name,
+     age, sex); the preview shows each row as valid, invalid (with the reason) or a possible
+     duplicate before anything is saved.
+  3. Every add, edit, withdrawal and import writes an audit entry.
+- **Open:** `context.md` §8 item 3: can players edit or withdraw their own registration?
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.

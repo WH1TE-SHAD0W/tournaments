@@ -1,0 +1,12 @@
+# Language: Slovak (sk-SK)
+
+> Background and design, imported from the 14 December 2026 hand-over. The testable requirements are in `docs/specs/`: `i18n.md` (I18N). Where this page and a spec differ, the spec decides (ADR 0002).
+
+
+- Every screen, message, date, number format and export is in Slovak: registration form, player page, referee app, admin console, dashboard and TV mode.
+- All text lives in i18next translation files with Slovak as the default. Slovak plural forms (1 / 2 to 4 / 5+) are handled by the library. Other languages can be added later.
+- Seed and sample data use Slovak names (for example Jozef Horváth, Mária Kováčová, Peter Novák, Lucia Szabová, Martin Tóth, Zuzana Balážová, Ján Varga, Katarína Molnárová). Public screens show full names.
+- Diacritics must render in every font. Sort with `Intl.Collator('sk')` in the app and ICU collation in Postgres. Search ignores diacritics through the `unaccent` extension, so "Kovac" finds "Kováč".
+
+## Glossary (to be checked by a native speaker)
+turnaj (tournament), skupina (group), kategória (division), zápas (match), set (set), bod (point), stôl (table), rozhodca (referee), pavúk (bracket), play-off, finále, zápas o 3. miesto (third-place match), tabuľka (standings), postupujúci (qualifier), kontumácia (walkover), vzdanie (retirement), podanie (serve), oddychový čas (timeout), späť (undo), diplom (diploma).

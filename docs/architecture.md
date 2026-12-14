@@ -1,0 +1,92 @@
+# Architecture
+
+How the code is laid out and how a request travels. Decisions: ADRs 0004–0011. Behaviour:
+`docs/specs/`. Nothing is scaffolded yet (wave 1); this page is the target the scaffold builds, and
+`documenter` keeps it true as code lands.
+
+## The pieces
+
+```
+ Phone / TV browser ──HTTPS + WSS──▶ Cloudflare (proxy, edge cache, Turnstile, rate limit)
+                                         │  Cloudflare Tunnel (cloudflared × 2), no inbound ports
+                                         ▼
+                              apps/server  (Hono on Node, one process, no state of its own)
+                              ├─ serves the built SPA (apps/web/dist)
+                              ├─ /api/*  typed RPC endpoints, zod-validated
+                              ├─ /ws     WebSocket: per-table subscriptions
+                              └─ one LISTEN connection ◀── NOTIFY ──┐
+                                         │ pg pool                   │
+                                         ▼                           │
+                              PostgreSQL (named volume) ─────────────┘
+                              live state + NOTIFY in one transaction
+```
+
+Every screen is the React SPA in `apps/web`. The rules both sides need live in `packages/rules` and
+are imported by both.
+
+## Repository layout
+
+```
+apps/
+  server/
+    src/
+      index.ts                 Hono app: middleware, routes mounted per module, static SPA, /health
+      lib/                     db (pg pool, Drizzle), auth (Better Auth, referee cookie), audit,
+                               events (NOTIFY, LISTEN, WebSocket hub), rate-limit, errors, redact
+      db/schema.ts             combines every module's schema
+      modules/<module>/        routes.ts · service.ts · schema.ts · validation.ts   (ADR 0011)
+    migrations/                generated SQL (ADR 0010); never edit an applied one
+  web/
+    src/
+      routes/                  TanStack Router routes (typed query params: ?t=, ?token=)
+      features/<module>/       screens and hooks per module (registration, referee, admin,
+                               divisions, control-room, playoffs, dashboard, tv)
+      lib/                     RPC client, live subscription, offline tap queue
+      locales/sk/              i18next translation files (ADR 0008)
+      styles/theme.css         every colour as a CSS variable (PLT-012)
+packages/
+  rules/src/                   pure functions (RUL-*), tested with Vitest
+e2e/                           Playwright, WebKit, phone 390×844 and TV 1920×1080
+load/                          load test for 250 viewers + 10 referees (LIV-010)
+compose/                       staging and production Compose files, .env.example
+```
+
+Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`, `playoffs`,
+`public`, `admin`, `privacy`. A module uses another only through that module's `service.ts`.
+
+## Who may call what
+
+| Caller | How it is checked | Routes |
+|---|---|---|
+| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /health` |
+| Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
+| Player | token hash match | `GET /api/player?token=` (REG-003) |
+| Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
+| Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
+
+A new public route needs a spec requirement that asks for it.
+
+## A tap, end to end (LIV-001 to LIV-003)
+1. The phone sends `POST /api/referee/matches/:id/tap` with `{ player, seq, deviceId, requestId }`.
+2. The server checks the cookie, the lock (SCO-004) and that `seq` is the match's next one.
+3. In one transaction: compute the new score with `packages/rules`, update `LiveMatchState`, bump the
+   table's sequence number, `NOTIFY table_<id>` with the score event.
+4. On commit, every instance's `LISTEN` connection receives the event and pushes it to the WebSocket
+   clients subscribed to that table.
+
+## Event shape (LIV-002)
+```ts
+type LiveEvent =
+  | { kind: "score"; table: string; seq: number; match: string;
+      sets: [number, number]; points: [number, number]; server: "A" | "B";
+      setIndex: number; timeoutEndsAt: string | null }
+  | { kind: "refresh"; table: string; seq: number;
+      what: "match" | "queue" | "table" | "standings" | "bracket" | "stage" };
+```
+The shape is the contract with every screen and stays the same when the transport moves to Durable
+Objects (ADR 0004).
+
+## Decisions settled by default while setting up (veto in an ADR or spec PR)
+- Test runner Vitest; server tests against a real Postgres (a CI service container), never mocks.
+- Translations in `apps/web/src/locales/sk/`; the server sends error codes only.
+- Layout by module (ADR 0011, Proposed).

@@ -1,0 +1,184 @@
+# Spec: rules engine
+
+- **Module:** pure tournament rules in `packages/rules`, shared by the phone and the server · **Prefix:** RUL · **Epic:** none yet
+- **Intent:** `context.md` §4, §5 · **ADRs:** 0005, 0011 · **Design:** `docs/01-rules.md`
+
+## Purpose
+Every rule of play and every scheduling algorithm, as pure functions: no I/O, no clock, and
+randomness only through an injected generator, so the same inputs always give the same output. The
+server is the authority; the phone uses the same functions for prompts and offline taps.
+
+## Requirements
+
+### RUL-001 Sets and matches complete by the table tennis rules
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A set is finished when a player has at least 11 points and leads by at least 2: 11-7, 11-9,
+     12-10 and 15-13 are finished; 11-10 and 10-8 are not.
+  2. A match is best of 3, 5 or 7; it is won by the first player to win 2, 3 or 4 sets.
+  3. A score that cannot occur is rejected with a reason: a set that should already have ended
+     (12-9, 13-10), negative points, a set added after the match is won, more sets than best-of
+     allows.
+  4. Points cannot be added to a set that is finished and confirmed; the next set must be opened.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §7.1.
+
+### RUL-002 The current server is computed from the first server and the score
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Only the first server of the match is stored; the current server is a function of it, the set
+     index and the score.
+  2. The server changes every 2 points; from 10-10 it changes every point.
+  3. The first server alternates each set (set 2 is served first by the player who received first
+     in set 1).
+  4. After an undo the computed server is the one for the restored score, with nothing else stored.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+
+### RUL-003 Undo steps back one point at a time to the start of the match
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Undo removes the last point of the current set.
+  2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
+  3. Undo at 0-0 of the first set does nothing and says so.
+  4. Default: the score history the undo needs is held only in the live state of a match in play
+     (LIV-001); it is not kept after the match finishes.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
+  are not stored as history (CLAUDE.md), so the live state carries what undo needs.
+
+### RUL-004 Group fixtures follow the Berger tables
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Players are numbered 1..n by draw or seed position; an odd group gets a dummy player n+1, and a
+     match against the dummy is a bye (not a match).
+  2. Group of 4: round 1 is 1-4 and 2-3; round 2 is 4-3 and 1-2; round 3 is 2-4 and 3-1.
+  3. Group of 3 (dummy 4): round 1 is 2-3; round 2 is 1-2; round 3 is 3-1.
+  4. For every group size from 3 to 6: every pair meets exactly once, nobody plays twice in a round,
+     and in an odd group each player has exactly one bye.
+  5. The output lists matches round by round, in Berger order within each round.
+- **History:** 2026-12-14: imported from `docs/01-rules.md` (Fixtures).
+
+### RUL-005 Group sizes are balanced
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Given a player count and either a target group size (default 4) or a group count, the groups'
+     sizes differ by at most one: 14 players with target 4 give 4, 4, 3, 3.
+  2. No group has fewer than 3 players unless the whole division has fewer than 3.
+  3. A division with fewer than 6 players gets one group or no groups (straight to a bracket), as
+     the admin chooses.
+  4. Sizes are recalculated from the current player count each time they are asked for.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+
+### RUL-006 The group draw fills the places that are not pinned
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A random draw places every unpinned player; with the same random seed it gives the same result.
+  2. A seeded draw spreads seeded players across groups (seed 1 and seed 2 in different groups, and
+     so on, snake order) before placing the rest at random.
+  3. Pinned players and pinned groups are never moved by a draw; the draw fills only the remaining
+     places.
+  4. Pre-assigned players (placed on purpose, for example two players in the same group) stay where
+     they were placed.
+- **Open:** `context.md` §8 item 13: where seeds come from (set by hand by the admin, or not at all).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. Snake order in item 2 settled by
+  default as the usual way to spread seeds.
+
+### RUL-007 Standings points
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A win gives 2 points, a played loss 1, a walkover loss 0.
+  2. The three values are settings of the tournament; changing them recomputes the standings.
+  3. A retirement counts as a played loss for the player who retired.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default: a
+  retirement is a played match (its sets are kept, RUL-014).
+
+### RUL-008 Group ranking order
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Players are ranked by matches won, then set difference, then point difference, then
+     head-to-head, then the admin's decision or a coin draw.
+  2. The order of these criteria is configurable per tournament.
+  3. Head-to-head between more than two tied players uses only the matches among them.
+  4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
+     the function never breaks it silently.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
+  mini-table rule).
+
+### RUL-009 Qualifiers and the cross-group ranking
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Qualifiers are set either per group (default 2) or as a total for the division.
+  2. When groups differ in size or the total does not divide evenly, players who finished in the same
+     position are compared on win percentage, then set difference, then point difference, ignoring
+     their results against the last-placed player of larger groups.
+  3. The result names the qualifiers in seed order and any tie for the last spot (RUL-010).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+
+### RUL-010 A tie for the last qualifying spot is settled by a decider
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The admin chooses the decider: a play-in match (2 players), a mini round-robin (3 or more, with
+     Berger fixtures and the group ranking order) or a random draw.
+  2. A play-in or mini round-robin produces matches to schedule; its result settles the spot.
+  3. A random draw with the same seed gives the same result.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+
+### RUL-011 The playoff bracket is even and keeps group-mates apart
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Single elimination with a third-place match between the semi-final losers.
+  2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.
+  3. Mode **play-in**: the lowest-ranked qualifiers play a preliminary round so the main bracket is a
+     full power of two.
+  4. For a given set of qualifiers, the function returns how many matches each player would play
+     under each mode, so the admin can compare before confirming.
+  5. Cross-group seeding keeps players from the same group apart in round 1 wherever that is possible.
+  6. Worked examples are tests: 5 groups top 2 (10 qualifiers, bracket of 16); 3 groups top 2
+     (6 qualifiers); 7 groups top 2 with a tie for the last spot.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
+
+### RUL-012 Matches are dealt from the Berger order into per-table queues
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. The master order is round 1 of every group, then round 2, and so on, in Berger order within
+     each round, across every started division.
+  2. Each next match goes to the table that will be free soonest, as long as both players will be
+     free by then; otherwise it waits for the next table at which they will be.
+  3. A player is never in two matches at once (scheduled at overlapping times or both in play).
+  4. Until real durations exist, a match is assumed to take 15 minutes; with durations it uses them.
+  5. Each queue holds at most its depth (default 3) of upcoming matches; tables marked out of service
+     get none.
+  6. Tables form one pool across divisions: a table freed by a finished group or division takes
+     matches from any division.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`.
+
+### RUL-013 A blocked queue head is swapped for a ready match
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. When the first match in a table's queue has a player who is busy, a ready match (both players
+     free) from another table's queue takes its place, and the blocked match moves to that queue's
+     position.
+  2. When no ready match exists, the queue is left as it is and reported as blocked.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+
+### RUL-014 Walkovers and retirements produce a result
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A walkover is recorded either as 11-0 for every set needed or as a flagged win without points,
+     as configured; the default is a flagged win.
+  2. A retirement keeps the sets and points played and awards the match to the opponent.
+  3. Default: a flagged walkover counts the sets needed to win (2-0, 3-0 or 4-0) and no points.
+- **Open:** `context.md` §8 item 14 confirms item 3 for best of 5 and 7.
+- **History:** 2026-12-14: imported from `docs/01-rules.md` (Match format). Item 3 settled by default.
