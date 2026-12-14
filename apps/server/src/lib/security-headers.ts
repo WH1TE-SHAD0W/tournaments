@@ -1,6 +1,6 @@
-import type { MiddlewareHandler } from "hono";
+import type { MiddlewareHandler } from 'hono';
 
-const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 
 /**
  * Build the Content-Security-Policy header allowing only the app's own origin
@@ -17,7 +17,7 @@ export function buildCspHeader(): string {
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
-  ].join("; ");
+  ].join('; ');
 }
 
 /**
@@ -32,9 +32,9 @@ export function securityHeaders(): MiddlewareHandler {
       await next();
     } finally {
       if (c.finalized) {
-        c.res.headers.set("Referrer-Policy", "no-referrer");
-        c.res.headers.set("X-Content-Type-Options", "nosniff");
-        c.res.headers.set("Content-Security-Policy", csp);
+        c.res.headers.set('Referrer-Policy', 'no-referrer');
+        c.res.headers.set('X-Content-Type-Options', 'nosniff');
+        c.res.headers.set('Content-Security-Policy', csp);
       }
     }
   };

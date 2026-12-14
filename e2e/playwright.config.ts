@@ -4,8 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 const repoRoot = resolve(__dirname, '..');
 const baseURL = process.env.BASE_URL ?? 'http://127.0.0.1:4173';
 const databaseURL =
-  process.env.DATABASE_URL ??
-  'postgres://postgres:postgres@127.0.0.1:5432/tournaments_test';
+  process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5432/tournaments_test';
 
 export default defineConfig({
   testDir: '.',
