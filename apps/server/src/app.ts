@@ -3,6 +3,18 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import {
+  ERROR_CODES,
+  errorResponse,
+  registerErrorHandlers,
+} from "./lib/errors.js";
+
+export {
+  ERROR_CODES,
+  type ErrorCode,
+  type ErrorHttpStatus,
+  type ErrorResponse,
+} from "./lib/errors.js";
 
 export interface CreateAppOptions {
   /** Override the built SPA directory (defaults to `apps/web/dist`). */
@@ -32,10 +44,10 @@ export function createApp(options: CreateAppOptions = {}) {
     // .route("/register", registrationRoutes)
     // .route("/referee", scoringRoutes)
     // .route("/admin", adminRoutes)
-    .all("*", (c) => c.json({ error: "NOT_FOUND" }, 404));
+    .all("*", (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()
-    .all("/api", (c) => c.json({ error: "NOT_FOUND" }, 404))
+    .all("/api", (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
     .route("/api", api);
 
   if (existsSync(staticDir)) {
@@ -59,6 +71,8 @@ export function createApp(options: CreateAppOptions = {}) {
       return spaIndex(c, next);
     });
   }
+
+  registerErrorHandlers(app);
 
   return app;
 }
