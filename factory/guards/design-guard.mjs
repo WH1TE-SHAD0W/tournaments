@@ -1,4 +1,4 @@
-// Edit guard (`edit-guard: design` in .agents/agents/), for developer and tester (ADR 0012).
+// Edit guard (`edit-guard: design` in factory/agents/), for developer and tester (ADR 0012).
 // `design/` holds the owner's v0 exports: the only source of screen design. Agents port it into
 // apps/web/src/ and never change it. The main session is not gated, so the owner can still ask
 // Claude to drop a new v0 export in.

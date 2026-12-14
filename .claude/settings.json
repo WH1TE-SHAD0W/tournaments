@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/guards/block-dangerous-commands.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/block-dangerous-commands.mjs\"",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/guards/secrets-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/secrets-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/guards/verify-on-stop.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/guards/verify-on-stop.mjs\"",
             "timeout": 180
           }
         ]

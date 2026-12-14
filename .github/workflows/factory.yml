@@ -16,6 +16,6 @@ jobs:
         with:
           node-version: 22
       - name: Generated tool configs are up to date
-        run: node .agents/sync.mjs --check
+        run: node factory/sync.mjs --check
       - name: Guards and OpenCode permission rules agree
-        run: node .agents/guards/selftest.mjs
+        run: node factory/guards/selftest.mjs

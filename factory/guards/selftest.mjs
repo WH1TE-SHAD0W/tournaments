@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// Self-test for the factory guards (ADR 0013). For each case it runs the guard scripts, in both the
-// Claude Code and the neutral input shape, and evaluates the generated OpenCode permission rules
-// for the same agent; both must give the expected answer. Run: node .agents/guards/selftest.mjs
+// Self-test for the factory guards (ADR 0013). For each case it checks three tools:
+//   claude       the guard scripts, in Claude Code's and the neutral input shape (exit 2 blocks)
+//   antigravity  the guard scripts wired in the generated .agents/hooks.json and the agent's
+//                .agents/agent-hooks/<agent>.json, in Antigravity's input shape (JSON decision)
+//   opencode     the generated OpenCode permission rules for the agent
+// All must give the expected answer. Run: node factory/guards/selftest.mjs
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +16,14 @@ const ROOT = resolve(HERE, "../..");
 
 function guard(script, args, input) {
   const r = spawnSync(process.execPath, [join(HERE, script), ...args], { input: JSON.stringify(input), encoding: "utf8" });
-  return r.status === 2 ? "deny" : r.status === 0 ? "allow" : `error ${r.status}: ${r.stderr}`;
+  if (r.status === 2) return "deny";
+  if (r.status !== 0) return `error ${r.status}: ${r.stderr}`;
+  if (!r.stdout.trim()) return "allow";
+  try {
+    return JSON.parse(r.stdout).decision === "deny" ? "deny" : "allow";
+  } catch {
+    return `bad output: ${r.stdout}`;
+  }
 }
 function runGuards(list, kind, value) {
   const shapes =
@@ -33,6 +43,33 @@ function runGuards(list, kind, value) {
     results.add(res);
   }
   return results.size === 1 ? [...results][0] : "shapes disagree";
+}
+
+// Antigravity: the hooks whose matcher fits the tool, from the generated files, in its input shape.
+const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
+function antigravity(agent, kind, value) {
+  const files = [".agents/hooks.json"];
+  try {
+    readFileSync(join(ROOT, `.agents/agent-hooks/${agent}.json`));
+    files.push(`.agents/agent-hooks/${agent}.json`);
+  } catch {}
+  const tool = kind === "shell" ? "run_command" : "write_file";
+  const args = kind === "shell" ? { CommandLine: value } : { Path: value.path, Content: value.content ?? "" };
+  const input = { toolCall: { id: "t1", name: tool, args }, hookEventName: "PreToolUse", cwd: ROOT, workspacePaths: [ROOT] };
+  let res = "allow";
+  for (const f of files) {
+    for (const group of Object.values(readJson(f))) {
+      for (const entry of group.PreToolUse ?? []) {
+        if (!new RegExp(`^(${entry.matcher})$`).test(tool)) continue;
+        for (const h of entry.hooks) {
+          const [, script, ...rest] = h.command.split(" ");
+          const r = guard(script.replace(/^factory\/guards\//, ""), rest, input);
+          if (r !== "allow") res = r;
+        }
+      }
+    }
+  }
+  return res;
 }
 
 // OpenCode: the last matching rule wins; a shell pattern ending in " *" also matches the bare command.
@@ -68,7 +105,7 @@ const AGENT_GUARDS = {
 const GLOBAL = { shell: [["block-dangerous-commands.mjs"], ["secrets-guard.mjs"]], edit: [["secrets-guard.mjs"]] };
 
 // A fifth element "guard-only" marks a limit OpenCode's rules cannot express (they never see file
-// content); there the guard scripts and the CI secret scan are the enforcement.
+// content); there the guard scripts (Claude Code, Antigravity) and the CI secret scan enforce it.
 // Test data is built from pieces so this file does not trip the guards it tests.
 const RMRF = ["rm", "-rf"].join(" ");
 const TOKEN = "ghp" + "_" + "a".repeat(30);
@@ -121,7 +158,7 @@ const CASES = [
 let failed = 0;
 for (const [agent, kind, value, want, only] of CASES) {
   const list = [...GLOBAL[kind], ...(AGENT_GUARDS[agent][kind] ?? [])];
-  const got = { guard: runGuards(list, kind, value) };
+  const got = { claude: runGuards(list, kind, value), antigravity: antigravity(agent, kind, value) };
   if (only !== "guard-only") got.opencode = opencode(agent, kind, value);
   for (const [where, res] of Object.entries(got)) {
     if (res !== want) {
@@ -130,6 +167,6 @@ for (const [agent, kind, value, want, only] of CASES) {
     }
   }
 }
-const checks = CASES.reduce((n, c) => n + (c[4] === "guard-only" ? 1 : 2), 0);
+const checks = CASES.reduce((n, c) => n + (c[4] === "guard-only" ? 2 : 3), 0);
 console.log(`${CASES.length} cases, ${checks} checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);

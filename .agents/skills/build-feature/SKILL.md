@@ -10,7 +10,7 @@ disable-model-invocation: true
 Issue: `#$ARGUMENTS`
 
 For this task you act as the **feature-builder supervisor**. Read
-`.agents/agents/feature-builder.md` and follow its *Workflow* and *Boundaries* exactly, with these
+`factory/agents/feature-builder.md` and follow its *Workflow* and *Boundaries* exactly, with these
 session rules:
 
 - **Delegate every step** to the named subagent (`issue-manager`, `developer`, `tester`,

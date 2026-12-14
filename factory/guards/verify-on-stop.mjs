@@ -9,7 +9,7 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readInput } from "./lib.mjs";
+import { readInput, keepWorking } from "./lib.mjs";
 
 const input = await readInput();
 if (input.stopActive) process.exit(0);
@@ -53,10 +53,9 @@ for (const [name, cmd] of checks) {
     if (/ECONNREFUSED|connect ECONNREFUSED|database .* does not exist/i.test(raw)) {
       out += "\n\nNote: the tests could not reach Postgres. Run `pnpm db:up` and retry, or say plainly in your report that the server tests are unverified and why.";
     }
-    process.stderr.write(
-      `Verification failed in ${root} — ${name} (\`${cmd}\`). Fix it before finishing, or report the failure verbatim:\n${out}\n`,
+    keepWorking(
+      `Verification failed in ${root} — ${name} (\`${cmd}\`). Fix it before finishing, or report the failure verbatim:\n${out}`,
     );
-    process.exit(2);
   }
 }
 process.exit(0);

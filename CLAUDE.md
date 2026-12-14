@@ -8,6 +8,7 @@ the intent. Both are imported here.
 
 ## Claude Code specifics
 - `.claude/agents/`, `.claude/skills/`, `.claude/rules/` and `.claude/settings.json` are generated
-  from `.agents/` by `node .agents/sync.mjs`. Never edit them; edit `.agents/` and re-run it.
+  from `factory/` (and `.agents/skills/`) by `node factory/sync.mjs`. Never edit them; edit the
+  source and re-run it.
 - The hooks in `.claude/settings.json` and the agents' frontmatter run the guard scripts in
-  `.agents/guards/`.
+  `factory/guards/`.

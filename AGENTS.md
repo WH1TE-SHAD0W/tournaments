@@ -2,7 +2,8 @@
 
 The instructions for every coding agent and tool (Claude Code, OpenCode, Codex, …). Follow them
 exactly. When something here conflicts with your own default workflow, **this file wins**. The
-factory's agents, skills, path rules and guards live in `.agents/`, written once for every tool
+factory's agents, path rules and guards live in `factory/` and its skills in `.agents/skills/`,
+written once for every tool
 (ADR 0013); `CLAUDE.md` only imports this file.
 
 ## What this is
@@ -41,8 +42,9 @@ Compose behind Cloudflare Tunnel.
   `packages/rules/src/` (owned by `developer`). Tests: `**/*.test.ts`, `**/*.test.tsx`, `e2e/`,
   `load/` (owned by `tester`). Docs: `docs/` and the root `README.md` (owned by `documenter`),
   except `docs/specs/` (owned by `spec-writer`; an implementation PR changes only the Status and
-  Delivered by lines of what it delivers). Factory files: `AGENTS.md`, `CLAUDE.md`, `.agents/` (and what
-  `node .agents/sync.mjs` generates from it: `.claude/`, `.opencode/`, `opencode.json`),
+  Delivered by lines of what it delivers). Factory files: `AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/`
+  (and what `node factory/sync.mjs` generates: `.claude/`, `.opencode/`, `opencode.json`, the rest
+  of `.agents/`),
   `.github/workflows/`, `.github/ISSUE_TEMPLATE/` (owned by `factory-steward`, through approved
   `factory:lesson` issues, ADR 0003). Infrastructure: `compose/`, `Dockerfile`, `.github/workflows/`
   change only through an issue that says so.
@@ -137,8 +139,8 @@ Compose behind Cloudflare Tunnel.
 ## Destructive operations
 Never run `rm -rf`, `git reset --hard`, `git clean -f`, force pushes, `DROP`/`TRUNCATE`, `docker
 compose down -v`, `docker volume rm`, `drizzle-kit push` or `drizzle-kit drop`. A hook blocks the
-obvious ones (`.agents/guards/block-dangerous-commands.mjs`). Never print, copy or stage a `.env`
-file (`.agents/guards/secrets-guard.mjs`).
+obvious ones (`factory/guards/block-dangerous-commands.mjs`). Never print, copy or stage a `.env`
+file (`factory/guards/secrets-guard.mjs`).
 
 ## Out of scope for the first event
 Payments, native apps (PWA only; Capacitor later), doubles, rest time, cards and warnings, sound,

@@ -1,4 +1,4 @@
-// Per-agent shell guard, wired from the `shell:` field of the agent in .agents/agents/ (ADR 0013).
+// Per-agent shell guard, wired from the `shell:` field of the agent in factory/agents/ (ADR 0013).
 //
 //   node bash-guard.mjs gh-readonly   any command allowed, but `gh` may only READ
 //                                      (developer, tester — translation of the workshop's

@@ -17,4 +17,4 @@ supersede it with a new record.
 | [0010](0010-drizzle-sql-migrations-none-after-the-freeze.md) | Drizzle with SQL migrations; never edit an applied one; none after the freeze | Accepted |
 | [0011](0011-server-split-by-module-rules-stay-pure.md) | Server code split by module; routes call services; rules stay in packages/rules | Proposed |
 | [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted |
-| [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `.agents/`, generated configs per coding tool | Accepted |
+| [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `factory/`, generated configs per coding tool | Accepted |
