@@ -8,7 +8,7 @@
 Owner: decides the behaviour → spec-writer drafts a spec PR in docs/specs/ → owner merges it
    │
 Owner: files or approves an issue that cites the requirement IDs ("Implements: RUL-004")
-   │   "/build-feature N" in a Claude Code session, or "work on #N"
+   │   "/build-feature N" in an agent session (Claude Code, OpenCode, …), or "work on #N"
    ▼
 Agent: reads the issue + AGENTS.md + docs → branch <type>/<N>-<slug>
        → commits (Conventional Commits, "Refs #N") → local checks

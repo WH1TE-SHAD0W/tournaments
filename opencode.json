@@ -1,0 +1,244 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "context.md",
+    "factory/rules/*.md"
+  ],
+  "permissions": [
+    {
+      "action": "subagent",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*rm -rf*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*rm -fr*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*Remove-Item*-Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git push --force*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git push * --force*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git push -f*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git push * -f",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git push * -f *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git clean -*f*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git reset --hard*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*git branch -D*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*DROP TABLE*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*DROP DATABASE*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*TRUNCATE*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*dropdb*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*pg_restore*--clean*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker compose down*-v*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker-compose down*-v*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker compose down*--volumes*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker volume rm*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker volume prune*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*docker system prune*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*drizzle-kit push*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*drizzle-kit drop*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*cloudflared tunnel delete*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*cloudflared tunnel cleanup*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*gh repo delete*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*gh issue delete*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*gh release delete*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*npm publish*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*pnpm publish*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| sh",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| sh *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| bash*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*| iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*Invoke-Expression*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "* .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "* .env *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*/.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*/.env *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "* .env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*/.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*.env.example*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.example",
+      "effect": "allow"
+    }
+  ]
+}

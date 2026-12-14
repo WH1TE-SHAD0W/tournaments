@@ -1,9 +1,9 @@
-// PreToolUse gate for Bash and PowerShell, applied to the main session and every subagent.
+// Shell guard applied to the main session and every agent (ADR 0013).
 // Translated from the workshop's .github/hooks/scripts/block-dangerous-commands.{sh,ps1}.
 import { readInput, deny } from "./lib.mjs";
 
 const input = await readInput();
-const cmd = input?.tool_input?.command;
+const cmd = input.command;
 if (typeof cmd !== "string" || !cmd.trim()) process.exit(0);
 
 const rules = [
@@ -28,7 +28,7 @@ const rules = [
 for (const [re, what] of rules) {
   if (re.test(cmd)) {
     deny(
-      `Blocked by repository policy (CLAUDE.md, Destructive operations): ${what}. ` +
+      `Blocked by repository policy (AGENTS.md, Destructive operations): ${what}. ` +
         "Stop and explain to the human what you would run and why; prefer a reversible alternative.",
     );
   }

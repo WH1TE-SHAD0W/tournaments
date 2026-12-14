@@ -1,0 +1,21 @@
+# The factory's tool configs match their source and the guards behave as specified (ADR 0013).
+name: factory
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  factory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generated tool configs are up to date
+        run: node factory/sync.mjs --check
+      - name: Guards and OpenCode permission rules agree
+        run: node factory/guards/selftest.mjs

@@ -18,8 +18,8 @@ Workers (ADR 0004). Do
    `0004-hash-passwords-with-scrypt`, not `0004-passwords`.
 3. Fill every section of the template. No placeholders left behind.
 4. Cite the origin of the constraint — the GitHub issue (`owner/repo#N`), a requirement ID from
-   `docs/specs/`, `context.md`, or the relevant section of `CLAUDE.md` /
-   `.claude/rules/*.md`.
+   `docs/specs/`, `context.md`, or the relevant section of `AGENTS.md` /
+   `factory/rules/*.md`.
 5. Include the exact test result supplied by `tester` in Verification, attributed to that agent. If
    no result was supplied, state that no test result was provided; never invent one.
 

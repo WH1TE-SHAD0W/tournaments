@@ -1,4 +1,4 @@
-// Per-agent PreToolUse gate, wired from agent frontmatter.
+// Per-agent shell guard, wired from the `shell:` field of the agent in factory/agents/ (ADR 0013).
 //
 //   node bash-guard.mjs gh-readonly   any command allowed, but `gh` may only READ
 //                                      (developer, tester — translation of the workshop's
@@ -16,7 +16,7 @@ import { readInput, deny, segments } from "./lib.mjs";
 
 const mode = process.argv[2] ?? "gh-readonly";
 const input = await readInput();
-const cmd = input?.tool_input?.command;
+const cmd = input.command;
 if (typeof cmd !== "string" || !cmd.trim()) process.exit(0);
 
 const GH_READ = [
