@@ -1,6 +1,6 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import pg from "pg";
-import * as schema from "../db/schema.js";
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import * as schema from '../db/schema.js';
 
 /** Drizzle database instance bound to the combined module schema. */
 export type Db = NodePgDatabase<typeof schema> & {
@@ -13,7 +13,7 @@ export type Db = NodePgDatabase<typeof schema> & {
  */
 export function createPool(connectionString: string): pg.Pool {
   if (!connectionString) {
-    throw new Error("DATABASE_URL connection string is required");
+    throw new Error('DATABASE_URL connection string is required');
   }
   return new pg.Pool({ connectionString });
 }
