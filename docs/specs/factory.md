@@ -117,7 +117,7 @@ answers (ADR 0013).
 
 ### FAC-003 Every change is reviewed against its spec before the owner sees it
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `.github/pull_request_template.md` (item 2, #73); item 1 waits for its issue
 - **Acceptance:**
   1. A separate review agent checks each change against the requirements it cites, the security and
      privacy rules, and the docs, and blocks it when anything is missing or extra.
@@ -151,7 +151,7 @@ answers (ADR 0013).
 
 ### FAC-006 The factory learns after every phase
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `.github/pull_request_template.md` (item 1, #73); items 2–3 wait for their issues
 - **Acceptance:**
   1. Every PR records its lessons.
   2. When a roadmap wave closes, the delivered work is re-checked against the specs, and the
@@ -179,8 +179,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-008 The whole factory is described in one place
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`
 - **Acceptance:**
   1. Every agent, skill, guard and rule in `factory/` and `.agents/skills/` is described in this file, and a test fails when
      one is missing.
@@ -232,7 +232,7 @@ answers (ADR 0013).
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** accepted
-- **Delivered by:** `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); items 2, 3, 5 wait for their issues
+- **Delivered by:** ticket gatherer: `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, items 3, 5 — #75); PR-body check (item 2) waits for its issue
 - **Acceptance:**
   1. Gathering a ticket is one script run. It returns the issue's body and comments, the
      requirement IDs it cites, and each requirement's full text from the specs, and it flags a cited
