@@ -1,4 +1,4 @@
-// Stop / SubagentStop gate — translation of the workshop's agentStop `dotnet test` hook.
+// End-of-turn check (`verify-on-stop: true`): translation of the workshop's agentStop `dotnet test` hook.
 // Runs only when apps/ or packages/ have uncommitted changes and the workspace is scaffolded (a root
 // package.json). On failure it exits 2 so the agent is told to keep working; `stop_hook_active`
 // prevents an endless loop.
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { readInput } from "./lib.mjs";
 
 const input = await readInput();
-if (input.stop_hook_active) process.exit(0);
+if (input.stopActive) process.exit(0);
 
 const start = input.cwd || process.cwd();
 let root;

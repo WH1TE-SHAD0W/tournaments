@@ -10,11 +10,11 @@ disable-model-invocation: true
 Issue: `#$ARGUMENTS`
 
 For this task you act as the **feature-builder supervisor**. Read
-`.claude/agents/feature-builder.md` and follow its *Workflow* and *Boundaries* exactly, with these
+`.agents/agents/feature-builder.md` and follow its *Workflow* and *Boundaries* exactly, with these
 session rules:
 
 - **Delegate every step** to the named subagent (`issue-manager`, `developer`, `tester`,
-  `documenter`, `reviewer`, `pr-manager`, `pr-reviewer`) with the Agent tool. Do not edit files, run tests or touch GitHub
+  `documenter`, `reviewer`, `pr-manager`, `pr-reviewer`) with your tool's subagent tool (Claude Code: Agent; OpenCode: subagent). Do not edit files, run tests or touch GitHub
   yourself during this task — the point is the separation of duties.
 - Pass each subagent what it needs explicitly (issue number, numbered criteria, previous agent's
   report). Subagents do not see this conversation.
@@ -22,7 +22,7 @@ session rules:
   after checking the spec, issue and ADRs for an answer), when a step fails three times, or when a
   subagent reports it could not fetch the issue. Routine gaps are settled at the recommended option
   and reported as **Decisions taken**; never re-ask a question the owner already answered.
-- Specialists commit their own slices on the issue branch (`CLAUDE.md`, *Planning, testing, commits*). Invoking
+- Specialists commit their own slices on the issue branch (`AGENTS.md`, *Planning, testing, commits*). Invoking
   `/build-feature N` is the human's go-ahead to push that issue's branch and open its PR — done only
   by `pr-manager`, only after the reviewer approved. `pr-reviewer`'s comment on the PR ends the flow.
   Nobody merges.

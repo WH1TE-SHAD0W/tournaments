@@ -1,7 +1,7 @@
 # Spec: factory
 
-- **Module:** the software factory: everything in `.claude/`, plus `CLAUDE.md` and `AGENTS.md` · **Prefix:** FAC · **Epic:** none
-- **Intent:** `CLAUDE.md`, `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012
+- **Module:** the software factory: its tool-neutral source in `.agents/`, `AGENTS.md`, `CLAUDE.md`, and the tool configs generated from them (`.claude/`, `.opencode/`, `opencode.json`) · **Prefix:** FAC · **Epic:** none
+- **Intent:** `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012, 0013
 
 ## Purpose
 This app is built by a software factory of AI agents working under one human owner. This
@@ -36,14 +36,14 @@ end are the factory's promises, at the level you would show a customer.
 
 | Lane | When | How it reads the rules |
 |---|---|---|
-| Claude Code sessions | the owner works on the laptop, one session per issue | `CLAUDE.md`, `AGENTS.md`, `.claude/` |
+| Agent sessions | the owner works on the laptop, one session per issue, in any coding tool (Claude Code, OpenCode, …) | `AGENTS.md` and `.agents/`, through the tool's generated config (ADR 0013) |
 | `/build-feature` | one issue end to end, each step delegated to a subagent | the agents below |
 
 The factory was carried over from another project of the owner's on 2026-12-14 and retargeted to
 this stack. Its hooks and agents work from day one; the CI checks its requirements promise (FAC-002,
 FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 
-## Agents (`.claude/agents/`)
+## Agents (`.agents/agents/`)
 
 | Agent | Step | Writes | Limits |
 |---|---|---|---|
@@ -56,9 +56,9 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `pr-manager` | 7 | the PR (push + create) | runs only after the reviewer approves; never merges |
 | `pr-reviewer` | 7 | one verification comment on the PR | read-only otherwise |
 | `feature-builder` | 2–7 | nothing | supervisor: delegates every step, cannot edit |
-| `factory-steward` | 8 | the factory files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) | fixes only lessons the owner approved; never pushes or merges |
+| `factory-steward` | 8 | the factory files (`AGENTS.md`, `CLAUDE.md`, `.agents/` and what it generates, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) | fixes only lessons the owner approved; never pushes or merges |
 
-## Skills (`.claude/skills/`)
+## Skills (`.agents/skills/`)
 
 | Skill | What it does |
 |---|---|
@@ -72,7 +72,11 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `pii-sanitizer` | privacy rules and the redaction helper |
 | `tasteofux` | a short UX intake to help the owner prepare a v0 design brief, and a review of a ported screen; never used to design a screen (ADR 0012) |
 
-## Hooks (`.claude/hooks/`) and rules (`.claude/rules/`)
+## Guards (`.agents/guards/`) and rules (`.agents/rules/`)
+
+The guards are Node scripts with a tool-neutral contract (JSON on stdin; exit 2 blocks). Claude Code
+runs them as hooks; for OpenCode, `node .agents/sync.mjs` turns the same limits into permission
+rules, and `node .agents/guards/selftest.mjs` checks that both give the same answers (ADR 0013).
 
 | Guard | What it enforces |
 |---|---|
@@ -82,6 +86,7 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
 | `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
 | `verify-on-stop` | runs typecheck and tests when a session or agent stops with uncommitted changes in `apps/` or `packages/` |
+| `sync.mjs --check` | fails CI when a generated tool config (`.claude/`, `.opencode/`, `opencode.json`) no longer matches `.agents/` (ADR 0013) |
 | drift guard (not built yet; FAC-014) | will fail CI when a factory file describes another product or cites a file that does not exist |
 | `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched; `web.md` also carries the v0 porting rules (ADR 0012) |
 
@@ -155,22 +160,23 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 
 ### FAC-016 Secrets files are never committed, printed or copied
 - **Status:** accepted
-- **Delivered by:** the hook (`.claude/hooks/secrets-guard.mjs`) ships with the factory; the CI check waits for its issue
+- **Delivered by:** the guard (`.agents/guards/secrets-guard.mjs`) ships with the factory; the CI check waits for its issue
 - **Acceptance:**
-  1. A hook blocks every Claude Code agent from printing, copying, sending or staging a `.env` file
+  1. A guard blocks every agent, in every supported tool, from printing, copying, sending or staging a `.env` file
      (any `.env*` except `.env.example`), and from writing a value that looks like a real secret
      (a Sentry DSN, a Turnstile secret, a database URL with a password) into a committed file.
   2. CI fails when a `.env` file other than `.env.example` is tracked. This also covers people, who
      run no hook.
 - **History:** 2026-12-14: retargeted from the other project's local-login-bypass guard to this
-  project's secrets (`.env` on each VM, ADR 0004).
+  project's secrets (`.env` on each VM, ADR 0004). 2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `.agents/`.
 
 ### FAC-008 The whole factory is described in one place
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. Every agent, skill, hook and rule in `.claude/` is described in this file, and a test fails when
+  1. Every agent, skill, guard and rule in `.agents/` is described in this file, and a test fails when
      one is missing.
+- **History:** 2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `.agents/`.
 
 ### FAC-009 Running the app from its Compose files is documented
 - **Status:** accepted
@@ -192,7 +198,8 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
      commit; the reviewer's verdict on that same commit is approve; and it changes no gated area:
      schema or migrations, authentication or authorisation, a new public route, a deploy or
      infrastructure setting (`compose/`, `Dockerfile`, workflows), or the factory's own files
-     (`CLAUDE.md`, `AGENTS.md`, `.claude/`), so the gate cannot rewrite itself.
+     (`AGENTS.md`, `CLAUDE.md`, `.agents/` and the configs it generates), so the gate cannot rewrite
+     itself.
   2. Any other pull request, including every change that is only to the specs, waits for the owner
      to merge it. The spec lines an implementation pull request writes (**Status**, **Delivered by**,
      **History** and `Default:` entries) do not hold it back, and neither does its **Decisions
@@ -211,7 +218,7 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
   7. The reviewer's verdict is recorded as a check run on the head commit.
   8. The owner holds a pull request back by turning it into a draft.
 - **History:** 2026-12-14: carried over from the source factory; gated areas retargeted to this stack.
-  Not built: until it is, the owner merges every pull request (ADR 0001).
+  Not built: until it is, the owner merges every pull request (ADR 0001). 2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `.agents/`.
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** accepted
@@ -233,13 +240,14 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. No file in `.claude/`, `CLAUDE.md` or `AGENTS.md` names another project as the one it works on
+  1. No file in `.agents/`, `CLAUDE.md` or `AGENTS.md` names another project as the one it works on
      (command-center, džingel), describes another stack (Cloudflare Workers as today's runtime, D1,
      R2, Wrangler, Astro, Svelte, workerd), the rules of another product (habits, meals, recipes), or
-     cites a repository file, folder, ADR or `CLAUDE.md` section that does not exist. Cloudflare
+     cites a repository file, folder, ADR or `AGENTS.md` section that does not exist. Cloudflare
      Workers may be named as the later target (ADR 0004).
-- **History:** 2026-12-14: the list of stale names retargeted to what the source factory carried.
   2. A CI check fails on any of these and names the file and the stale text.
+- **History:** 2026-12-14: the list of stale names retargeted to what the source factory carried.
+  2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `.agents/`.
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
 - **Status:** accepted

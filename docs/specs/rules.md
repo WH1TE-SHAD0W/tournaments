@@ -45,7 +45,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
-  are not stored as history (CLAUDE.md), so the live state carries what undo needs.
+  are not stored as history (AGENTS.md), so the live state carries what undo needs.
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** accepted

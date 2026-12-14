@@ -17,4 +17,4 @@ Closes #
 - [ ] Checked at phone and TV size (Playwright WebKit) if screens changed
 - [ ] `docs/` updated if behaviour changed
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+<the attribution line your tool adds, if any>
