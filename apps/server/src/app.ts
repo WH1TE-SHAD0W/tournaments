@@ -8,6 +8,7 @@ import {
   errorResponse,
   registerErrorHandlers,
 } from "./lib/errors.js";
+import { securityHeaders } from "./lib/security-headers.js";
 
 export {
   ERROR_CODES,
@@ -47,6 +48,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .all("*", (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()
+    .use("*", securityHeaders())
     .all("/api", (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
     .route("/api", api);
 
