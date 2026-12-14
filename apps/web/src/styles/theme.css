@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: 'Geist', 'Geist Fallback', sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root, .dark {
+  color-scheme: dark;
+  --background: #0B0B10;
+  --surface: #15151D;
+  --surface-2: #1F1F2A;
+  --border: #2A2A38;
+  --foreground: #FFFFFF;
+  --muted-foreground: #A1A1B3;
+  --primary: #FF6A13;
+  --primary-foreground: #0B0B10;
+  --primary-gradient: linear-gradient(135deg, #FF8A1F, #FF4D12);
+  --success: #22C55E;
+  --warning: #FACC15;
+  --danger: #EF4444;
+  --radius: 0.75rem;
+}
+
+.light, .light-mode {
+  color-scheme: light;
+  --background: #F4F4F6;
+  --surface: #FFFFFF;
+  --surface-2: #EBEBEF;
+  --border: #D8D8E0;
+  --foreground: #15151D;
+  --muted-foreground: #656575;
+  --primary: #FF6A13;
+  --primary-foreground: #FFFFFF;
+  --primary-gradient: linear-gradient(135deg, #FF8A1F, #FF4D12);
+  --success: #22C55E;
+  --warning: #CA8A04;
+  --danger: #DC2626;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { background: var(--background); color: var(--foreground); }
+  body { @apply bg-background text-foreground font-sans; margin: 0; font-size: 14px; line-height: 1.5; }
+  button, a, select { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+}
