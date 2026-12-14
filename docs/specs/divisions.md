@@ -1,6 +1,6 @@
 # Spec: divisions and groups
 
-- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** none yet
+- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** #19, #20, #14
 - **Intent:** `context.md` §4 items 2–3 · **ADRs:** 0011 · **Design:** `docs/01-rules.md` (Divisions, Groups)
 
 ## Purpose

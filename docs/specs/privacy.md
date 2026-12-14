@@ -1,6 +1,6 @@
 # Spec: privacy
 
-- **Module:** what is public, retention and deletion; cuts across every module · **Prefix:** PRV · **Epic:** none yet
+- **Module:** what is public, retention and deletion; cuts across every module · **Prefix:** PRV · **Epic:** #33
 - **Intent:** `context.md` §6 · **ADRs:** 0009 · **Design:** `docs/03-data-and-api.md` (Privacy)
 
 ## Purpose

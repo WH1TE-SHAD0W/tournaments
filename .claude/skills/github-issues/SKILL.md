@@ -70,11 +70,20 @@ gh issue view N --repo "$REPO" --comments
 gh issue create --repo "$REPO" --title "…" --body-file /tmp/issue.md --label type:feature,status:triage,area:api
 gh issue edit N --repo "$REPO" --body-file /tmp/issue.md
 gh issue comment N --repo "$REPO" --body-file /tmp/comment.md
-gh issue edit N --repo "$REPO" --milestone "MVP"
-gh api repos/$REPO/milestones -f title="MVP" -f description="Everything the 29 Dec event needs; freeze 27 Dec" -f due_on="2026-12-27T00:00:00Z"
+gh issue edit N --repo "$REPO" --milestone "Wave 3 · 18–19 Dec"
 ```
 
 Write bodies to a temp file in the session scratchpad (or `$TMPDIR`), never inline multi-line text.
+
+## Milestones and owner issues
+
+- **One milestone per roadmap wave** (`docs/roadmap.md`), due on the wave's last day: `Wave 0 · owner`,
+  `Wave 1 · 14–15 Dec` … `Wave 7 · 26–27 Dec (freeze)`, and `Factory (if it saves time)` without a due
+  date. Every task has the milestone of its wave; epics have none.
+- **`owner:action`** marks what only the owner can do: a decision on an **Open:** line (title
+  `decide: …`, closed by the spec PR that records the answer), a missing v0 design (`design(v0): …`,
+  closed when the export is merged), or an account or infrastructure step (`owner: …`). Tasks that
+  need one are linked as blocked by it.
 
 ## Epics
 
@@ -124,6 +133,7 @@ mk area:i18n         F9D0C4 "Slovak strings, formats, collation"
 mk area:infra        555555 "Compose, Docker, Cloudflare Tunnel, CI"
 mk area:docs         0075CA "docs/ and context/"
 mk area:security     E99695 "Auth, privacy, hardening"
+mk owner:action      FF6A13 "Only the owner can do this: a decision, a v0 design, an account or infrastructure"
 ```
 
 `--force` updates an existing label instead of failing, so the script is safe to re-run.

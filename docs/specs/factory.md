@@ -1,6 +1,6 @@
 # Spec: factory
 
-- **Module:** the software factory: its tool-neutral source in `factory/` and `.agents/skills/`, `AGENTS.md`, `CLAUDE.md`, and the tool configs generated from them (`.claude/`, `.opencode/`, `opencode.json`, the rest of `.agents/`) · **Prefix:** FAC · **Epic:** none
+- **Module:** the software factory: its tool-neutral source in `factory/` and `.agents/skills/`, `AGENTS.md`, `CLAUDE.md`, and the tool configs generated from them (`.claude/`, `.opencode/`, `opencode.json`, the rest of `.agents/`) · **Prefix:** FAC · **Epic:** #38
 - **Intent:** `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012, 0013
 
 ## Purpose

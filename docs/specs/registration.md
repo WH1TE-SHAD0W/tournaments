@@ -1,6 +1,6 @@
 # Spec: registration
 
-- **Module:** public QR registration and the player's personal link; `apps/server/src/modules/registration`, `apps/web/src/features/registration` · **Prefix:** REG · **Epic:** none yet
+- **Module:** public QR registration and the player's personal link; `apps/server/src/modules/registration`, `apps/web/src/features/registration` · **Prefix:** REG · **Epic:** #17, #18
 - **Intent:** `context.md` §2, §4 item 1, §6 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Registration)
 
 ## Purpose

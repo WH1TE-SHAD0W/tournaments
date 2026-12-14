@@ -1,6 +1,6 @@
 # Spec: live system
 
-- **Module:** live state, events and WebSocket delivery; `apps/server/src/lib/events`, `apps/server/src/modules/live`, `apps/web/src/lib/live` · **Prefix:** LIV · **Epic:** none yet
+- **Module:** live state, events and WebSocket delivery; `apps/server/src/lib/events`, `apps/server/src/modules/live`, `apps/web/src/lib/live` · **Prefix:** LIV · **Epic:** #21, #37
 - **Intent:** `context.md` §3, §7 · **ADRs:** 0004, 0006 · **Design:** `docs/04-live-system.md`
 
 ## Purpose
