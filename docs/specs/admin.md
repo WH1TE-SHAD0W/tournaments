@@ -16,10 +16,13 @@ Everything needed to set up, run and close the event, for two admin accounts.
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
   2. Every user record has a `role`; all accounts are `admin`. Every admin route refuses a request
      without a valid admin session (`401`).
-  3. There is no public sign-up: admin accounts are created by a command run by the owner.
-- **Open:** `context.md` §8 item 10: who holds the two admin accounts.
+  3. There is no public sign-up: the admin accounts (email and initial password) are defined in the
+     `.env` on each VM, and the server creates any of them that does not exist yet when it starts.
+     The values are never logged and never committed (FAC-016).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
-  (two accounts do not need a sign-up page).
+  (two accounts do not need a sign-up page). 2026-12-14: owner's answer to `context.md` §8 item 10
+  (#51): the admin accounts are defined in the `.env`; item 3 changed. Paid sign-in for other users
+  is a later phase (Stripe subscriptions, phase 7), not part of this requirement.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
@@ -91,6 +94,6 @@ Everything needed to set up, run and close the event, for two admin accounts.
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.
   2. Default: the top three per division get one; A4 portrait.
-- **Open:** `context.md` §8 item 4: layout, text, paper size and who gets one.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
-  spec's stated assumption.
+  spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
+  items 1 and 2 confirmed; the layout comes from a v0 design.

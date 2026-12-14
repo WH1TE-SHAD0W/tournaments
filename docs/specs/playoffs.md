@@ -47,11 +47,12 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
      matches each player would play under each.
-  2. The admin can swap two seeds before confirming; the swap is audited.
+  2. Retired: there are no seed swaps. The bracket's seeds come only from the group results
+     (RUL-010, RUL-011).
   3. Confirming creates the bracket's matches with their links (winner goes to match X, slot A or B),
      each with its round's best-of (DIV-010).
-- **Open:** `context.md` §8 item 13 (seed swapping and "seeding" out of scope).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`. 2026-12-14:
+  owner's answer to `context.md` §8 item 13 (#48, option b): no seeds; item 2 retired.
 
 ### BRK-005 Winners advance
 - **Status:** accepted

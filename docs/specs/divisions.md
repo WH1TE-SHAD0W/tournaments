@@ -13,12 +13,12 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. A new tournament has the divisions kids, men 18–35, men 36–65, men 65+ and women, each with an
-     age range and a sex rule.
+  1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
+     men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
   2. Every age boundary and sex rule is editable per tournament.
   3. Age is taken as typed; there is no cut-off date and no birth date.
-- **Open:** `context.md` §8 item 1: is "kids" everyone under 18, and are women split by age?
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
+  `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** accepted
@@ -70,13 +70,15 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. The admin runs a random or seeded draw (RUL-006) and can re-run it as often as needed before the
-     groups lock.
+  1. The admin runs a random draw (RUL-006) and can re-run it as often as needed before the groups
+     lock.
   2. Before shuffling, the admin can place chosen players in a group on purpose and pin a player or a
      whole group; pinned players stay put on every re-shuffle.
-  3. The admin can set and change seeds by hand for the seeded draw.
-- **Open:** `context.md` §8 item 13 (does item 3 exist, given "seeding" is out of scope?).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+  3. Retired: there are no seeds. Only the players placed or pinned in item 2 stay put; everyone
+     else is shuffled.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-14: owner's answer to
+  `context.md` §8 item 13 (#48, option b): no seeds; pre-assigned players stay locked in their group
+  and only the others are shuffled. Item 1 is random only; item 3 retired.
 
 ### DIV-007 Manual swaps and moves with a preview
 - **Status:** accepted

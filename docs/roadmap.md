@@ -315,6 +315,22 @@ flowchart TB
 The factory requirements not listed (FAC-002, FAC-005, FAC-008, FAC-012–FAC-015) are improvements
 to the delivery process; schedule them only if they save time before the freeze.
 
+## Phase 7 — Stripe subscriptions (after the event)
+Once the app works after the 29 December event, users other than the event's admins sign in only
+with an active subscription paid through Stripe. Nothing here is built before the event: payments are
+out of scope for it (`context.md` §4), and the event's admins are defined in each VM's `.env`
+(ADM-001).
+
+1. The owner answers [#450](https://github.com/WH1TE-SHAD0W/tournaments/issues/450): who subscribes,
+   what stays free, plans and prices, what a lapsed subscription allows, checkout, invoices and VAT.
+2. `spec-writer` writes `docs/specs/billing.md` (prefix BIL) from the answers; the owner merges it.
+3. The tasks are filed under the epic [#449](https://github.com/WH1TE-SHAD0W/tournaments/issues/449),
+   citing the BIL requirements, in the milestone
+   [Phase 7 · Stripe subscriptions (after the event)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/10).
+
+Every step is gated (AGENTS.md §1): authentication and authorisation, a new public route (the Stripe
+webhook) and schema changes all go to the owner.
+
 ## Tests across the waves
 - Unit (`packages/rules`): Berger orders for 3 to 6, group balancing, ranking, tie decider, bracket
   modes with the worked examples in `docs/01-rules.md`, serve, set and match completion, undo.

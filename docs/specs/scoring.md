@@ -121,11 +121,11 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. When a match is called, a no-show timer starts (default 5 minutes, configurable).
+  1. When a match is called, a no-show timer starts (default 10 minutes, configurable).
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
-- **Open:** `context.md` §8 item 5: does the match go back into the queue behind the next one, or
-  straight to a walkover?
-- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
+  `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
+  of time to find the player").
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted

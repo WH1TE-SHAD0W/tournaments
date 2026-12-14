@@ -77,15 +77,15 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **Delivered by:** waits for its issue
 - **Acceptance:**
   1. A random draw places every unpinned player; with the same random seed it gives the same result.
-  2. A seeded draw spreads seeded players across groups (seed 1 and seed 2 in different groups, and
-     so on, snake order) before placing the rest at random.
+  2. Retired: there is no seeded draw.
   3. Pinned players and pinned groups are never moved by a draw; the draw fills only the remaining
      places.
   4. Pre-assigned players (placed on purpose, for example two players in the same group) stay where
      they were placed.
-- **Open:** `context.md` §8 item 13: where seeds come from (set by hand by the admin, or not at all).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. Snake order in item 2 settled by
-  default as the usual way to spread seeds.
+  default as the usual way to spread seeds. 2026-12-14: owner's answer to `context.md` §8 item 13
+  (#48, option b): no seeds; pre-assigned and pinned players stay, only the others are shuffled.
+  Item 2 retired.
 
 ### RUL-007 Standings points
 - **Status:** accepted
@@ -180,5 +180,6 @@ server is the authority; the phone uses the same functions for prompts and offli
      as configured; the default is a flagged win.
   2. A retirement keeps the sets and points played and awards the match to the opponent.
   3. Default: a flagged walkover counts the sets needed to win (2-0, 3-0 or 4-0) and no points.
-- **Open:** `context.md` §8 item 14 confirms item 3 for best of 5 and 7.
 - **History:** 2026-12-14: imported from `docs/01-rules.md` (Match format). Item 3 settled by default.
+  2026-12-14: owner's answer to `context.md` §8 item 14 (#49, option a): item 3 confirmed for best of
+  5 and 7.
