@@ -96,6 +96,7 @@ answers (ADR 0013).
 | Script / check | Step (FAC-013) | What it does |
 |---|---|---|
 | `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
+| `factory/scripts/check-pr-body.mjs` (`.github/workflows/pr-body.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6), or a test line in `## Tests` for every requirement ID its linked issue cites |
 
 ## Requirements
 
@@ -231,8 +232,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
-- **Status:** accepted
-- **Delivered by:** ticket gatherer: `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, items 3, 5 — #75); PR-body check (item 2) waits for its issue
+- **Status:** implemented
+- **Delivered by:** ticket gatherer: `factory/scripts/gather-ticket.mjs` (items 1, 4 — #76); PR-body check: `.github/workflows/pr-body.yml` (`factory/scripts/check-pr-body.mjs`, item 2 — #92); status labels: `.github/workflows/issue-status.yml` (`factory/scripts/issue-status-labels.mjs`, items 3, 5 — #75)
 - **Acceptance:**
   1. Gathering a ticket is one script run. It returns the issue's body and comments, the
      requirement IDs it cites, and each requirement's full text from the specs, and it flags a cited
