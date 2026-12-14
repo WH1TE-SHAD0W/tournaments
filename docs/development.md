@@ -1,9 +1,9 @@
 # Development and operations
 
-Commands arrive with the scaffold (wave 1); until then this page is the target.
+The pnpm workspace is scaffolded (commit `1ed1488`, Refs #70): three packages — `apps/web` (React SPA), `apps/server` (Hono on Node) and `packages/rules` (pure rules) — plus the root `package.json`, `pnpm-workspace.yaml` and `tsconfig.base.json`. Root scripts: `dev`, `build`, `typecheck`, `test`, `e2e`, `seed`, `db:up`; package scripts use `--filter` chains.
 
 ## Prerequisites
-Node 22 LTS, pnpm 9, Docker Desktop (local Postgres), the GitHub CLI.
+Node >=20, pnpm >=12 (engines in the root `package.json`), Docker Desktop (local Postgres), the GitHub CLI.
 
 ## Local
 ```
@@ -17,12 +17,12 @@ Configuration comes from `.env` (copy `.env.example`; never commit or print `.en
 
 ## Checks
 ```
-pnpm lint
 pnpm typecheck
 pnpm test                         # Vitest: packages/rules + apps/server (needs pnpm db:up)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
+`pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
 ## Environments (ADR 0004)
 | | Staging | Production |
@@ -48,3 +48,10 @@ migrations after 27 December. Agents never deploy.
 | Subdomain chosen; DNS moved from Websupport to Cloudflare (MX, SPF, DKIM copied, DNS only) | open |
 | Two admin accounts: who holds them | open |
 | iPhone for the 28 December rehearsal | open |
+
+## Scaffold verification (1ed1488, Refs #70)
+Results reported by `tester`; this agent does not run tests and does not re-verify them:
+- `pnpm install --frozen-lockfile`: clean, lockfile consistent, exit 0
+- `pnpm typecheck` (`pnpm -r run typecheck`): PASS — packages/rules, apps/server, apps/web all `tsc --noEmit` done, exit 0
+- `pnpm build` (`pnpm -r run build`): PASS — packages/rules tsc, apps/web vite build, apps/server tsc, exit 0
+- `pnpm test` (`pnpm -r run test`): no test files yet (placeholder echo), expected at scaffold stage, exit 0
