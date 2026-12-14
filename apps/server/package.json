@@ -4,6 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Hono on Node server",
+  "exports": {
+    ".": {
+      "types": "./src/app.ts",
+      "default": "./dist/index.js"
+    },
+    "./rpc": {
+      "types": "./src/rpc.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
