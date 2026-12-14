@@ -1,6 +1,6 @@
 # Development and operations
 
-The pnpm workspace is scaffolded (commit `1ed1488`, Refs #70): three packages — `apps/web` (React SPA), `apps/server` (Hono on Node) and `packages/rules` (pure rules) — plus the root `package.json`, `pnpm-workspace.yaml` and `tsconfig.base.json`. Root scripts: `dev`, `build`, `typecheck`, `test`, `e2e`, `seed`, `db:up`; package scripts use `--filter` chains.
+The pnpm workspace is scaffolded (commit `1ed1488`, Refs #70): three packages — `apps/web` (React SPA), `apps/server` (Hono on Node) and `packages/rules` (pure rules) — plus the root `package.json`, `pnpm-workspace.yaml` and `tsconfig.base.json`. Root scripts: `dev`, `build`, `typecheck`, `test`, `e2e`, `seed`, `db:up`, `db:down`; package scripts use `--filter` chains.
 
 ## Prerequisites
 Node >=20, pnpm >=12 (engines in the root `package.json`), Docker Desktop (local Postgres), the GitHub CLI.
@@ -8,12 +8,13 @@ Node >=20, pnpm >=12 (engines in the root `package.json`), Docker Desktop (local
 ## Local
 ```
 pnpm install
-pnpm db:up                        # Postgres 17 in Docker, with unaccent and ICU
+pnpm db:up                        # Postgres 16 in Docker (compose/dev.yml), with unaccent and ICU
 pnpm --filter server db:migrate
 pnpm seed                         # synthetic Slovak players (PLT-011)
 pnpm dev                          # server :3000, Vite :5173 (proxies /api and /ws)
+pnpm db:down                      # stop local Postgres without removing the volume
 ```
-Configuration comes from `.env` (copy `.env.example`; never commit or print `.env`, FAC-016).
+Configuration comes from `.env` (copy `.env.example`, which defines `DATABASE_URL` for local Postgres; never commit or print `.env`, FAC-016).
 
 ## Checks
 ```

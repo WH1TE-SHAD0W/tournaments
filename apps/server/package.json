@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "echo \"no tests yet\"",
     "seed": "echo \"no seed yet\"",
-    "db:up": "echo \"no db yet\""
+    "db:up": "docker compose -f ../../compose/dev.yml up -d",
+    "db:down": "docker compose -f ../../compose/dev.yml down"
   },
   "dependencies": {
     "hono": "^4.0.0"
