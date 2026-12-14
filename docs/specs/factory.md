@@ -88,7 +88,7 @@ answers (ADR 0013).
 | `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
 | `verify-on-stop` | runs typecheck and tests when a session or agent stops with uncommitted changes in `apps/` or `packages/` |
 | `sync.mjs --check` | fails CI when a generated tool config (`.claude/`, `.opencode/`, `opencode.json`, `.agents/` except skills) no longer matches its source (ADR 0013) |
-| drift guard (not built yet; FAC-014) | will fail CI when a factory file describes another product or cites a file that does not exist |
+| `scripts/check-factory-drift.mjs` | fails CI when a factory file names another project or stack, describes another product, or cites a missing file, folder, ADR or `AGENTS.md` section (FAC-014) |
 | `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched; `web.md` also carries the v0 porting rules (ADR 0012) |
 
 ## Requirements
@@ -241,8 +241,8 @@ answers (ADR 0013).
      `status:in-review`, and clears the status labels when the work closes.
 
 ### FAC-014 The factory files describe this repository
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** factory/scripts/check-factory-drift.mjs, .github/workflows/factory.yml
 - **Acceptance:**
   1. No file in `factory/`, `.agents/skills/`, `CLAUDE.md` or `AGENTS.md` names another project as the one it works on
      (command-center, džingel), describes another stack (Cloudflare Workers as today's runtime, D1,
