@@ -10,10 +10,15 @@
   "scripts": {
     "dev": "pnpm --filter web --filter server run dev",
     "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck",
+    "typecheck": "pnpm -r run typecheck && tsc -p e2e/tsconfig.json --noEmit",
     "test": "pnpm -r run test",
-    "e2e": "pnpm --filter web run e2e",
+    "e2e": "playwright test --config=e2e/playwright.config.ts",
     "seed": "pnpm --filter server run seed",
     "db:up": "pnpm --filter server run db:up"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
   }
 }

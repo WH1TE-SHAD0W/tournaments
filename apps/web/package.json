@@ -8,7 +8,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "echo \"no tests yet\"",
-    "e2e": "echo \"no e2e tests yet\""
+    "e2e": "playwright test --config=../../e2e/playwright.config.ts"
   },
   "dependencies": {
     "react": "^19.0.0",

@@ -24,8 +24,12 @@ list current ([`FAC-005`](docs/specs/factory.md)). See the [user guide](docs/gui
 full acceptance criteria.
 
 ### Application modules
-Nothing built yet — the monorepo scaffold and application modules (`RUL`, `REG`, `DIV`, `SCO`,
-`LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`, `I18N`, `PLT`) await Wave 1+.
+Application features (`RUL`, `REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`, `I18N`)
+await Wave 1+.
+
+#### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
+- **Partially delivered (remaining items await their issues):**
+  - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
