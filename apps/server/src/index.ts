@@ -1,10 +1,18 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
+import { loadEnv } from './lib/env.js';
 
-const port = Number(process.env.PORT ?? 3000);
+let env;
+try {
+  env = loadEnv();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
+  process.exit(1);
+}
+
 const app = createApp();
 
-const server = serve({ fetch: app.fetch, port }, (info) => {
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
 });
 

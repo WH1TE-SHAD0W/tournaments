@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { securityHeaders } from './lib/security-headers.js';
 
 export interface CreateAppOptions {
   /** Override the built SPA directory (defaults to `apps/web/dist`). */
@@ -30,7 +31,10 @@ export function createApp(options: CreateAppOptions = {}) {
     // .route("/admin", adminRoutes)
     .all('*', (c) => c.json({ error: 'NOT_FOUND' }, 404));
 
-  const app = new Hono().all('/api', (c) => c.json({ error: 'NOT_FOUND' }, 404)).route('/api', api);
+  const app = new Hono()
+    .use('*', securityHeaders())
+    .all('/api', (c) => c.json({ error: 'NOT_FOUND' }, 404))
+    .route('/api', api);
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });
