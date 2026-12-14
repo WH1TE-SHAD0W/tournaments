@@ -101,7 +101,7 @@ answers (ADR 0013).
 
 ### FAC-001 Every change is specified before it is built
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** issue templates: `.github/ISSUE_TEMPLATE/` (#74); spec-first and ticket-check enforcement wait for their issues
 - **Acceptance:**
   1. New or changed behaviour exists first as numbered requirements in a module spec, approved by
      the owner.
