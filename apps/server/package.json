@@ -1,0 +1,21 @@
+{
+  "name": "@tournaments/server",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Hono on Node server",
+  "scripts": {
+    "dev": "echo \"no dev server yet\"",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"no tests yet\"",
+    "seed": "echo \"no seed yet\"",
+    "db:up": "echo \"no db yet\""
+  },
+  "dependencies": {
+    "hono": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

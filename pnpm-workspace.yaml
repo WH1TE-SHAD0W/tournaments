@@ -1,0 +1,6 @@
+packages:
+  - apps/web
+  - apps/server
+  - packages/rules
+allowBuilds:
+  esbuild@0.25.12: true
