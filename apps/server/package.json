@@ -12,14 +12,20 @@
     "test": "echo \"no tests yet\"",
     "seed": "echo \"no seed yet\"",
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
-    "db:down": "docker compose -f ../../compose/dev.yml down"
+    "db:down": "docker compose -f ../../compose/dev.yml down",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "hono": "^4.0.0"
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.0.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
     "typescript": "^5.7.0"
   }
