@@ -8,21 +8,23 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Filed on 14 December 2026: **443 issues**, 37 epics and 406 tasks, all `status:triage`, one milestone per wave and every dependency as a GitHub "blocked by" link. Until the refresh script (FAC-015) exists, this view is written by hand.
+Updated from live GitHub Issues on 14 December 2026: **406 wave/factory tasks** across 37 epics (**19 done**, **28 unblocked**, **359 blocked**), plus Phase 7 ([#449](https://github.com/WH1TE-SHAD0W/tournaments/issues/449), [#450](https://github.com/WH1TE-SHAD0W/tournaments/issues/450), open after the event) and closed factory chore [#446](https://github.com/WH1TE-SHAD0W/tournaments/issues/446).
 
-| Wave | Milestone | Tasks |
-|---|---|---|
-| 0 | [Wave 0 · owner](https://github.com/WH1TE-SHAD0W/tournaments/milestone/1) | 32 |
-| 1 | [Wave 1 · 14–15 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/2) | 79 |
-| 2 | [Wave 2 · 16–17 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/3) | 105 |
-| 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 66 |
-| 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 32 |
-| 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 39 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 |
-| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 5 |
-| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 12 |
+| Wave | Milestone | Total | Done | Unblocked | Blocked |
+|---|---|---|---|---|---|
+| 0 | [Wave 0 · owner](https://github.com/WH1TE-SHAD0W/tournaments/milestone/1) | 32 | 12 | 20 | 0 |
+| 1 | [Wave 1 · 14–15 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/2) | 79 | 2 | 1 | 76 |
+| 2 | [Wave 2 · 16–17 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/3) | 105 | 1 | 0 | 104 |
+| 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 66 | 0 | 0 | 66 |
+| 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 32 | 0 | 0 | 32 |
+| 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 39 | 2 | 0 | 37 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 | 0 | 1 | 35 |
+| 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 5 | 0 | 0 | 5 |
+| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 12 | 2 | 6 | 4 |
+| **Total** | **Waves 0–7 + Factory** | **406** | **19** | **28** | **359** |
 
-**Start with wave 0.** The owner's decisions ([#2](https://github.com/WH1TE-SHAD0W/tournaments/issues/2)) and the missing v0 designs ([#3](https://github.com/WH1TE-SHAD0W/tournaments/issues/3)) block every task that cites a requirement with an **Open:** line or ports a screen the prototype lacks. Wave 1 tasks with no open blocker can start now.
+- **Unblocked agent tasks (7):** Wave 1 scaffold [#70](https://github.com/WH1TE-SHAD0W/tournaments/issues/70) (blocks the rest of Wave 1) and 6 Factory tasks under [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) ([#74](https://github.com/WH1TE-SHAD0W/tournaments/issues/74), [#76](https://github.com/WH1TE-SHAD0W/tournaments/issues/76), [#77](https://github.com/WH1TE-SHAD0W/tournaments/issues/77), [#79](https://github.com/WH1TE-SHAD0W/tournaments/issues/79), [#80](https://github.com/WH1TE-SHAD0W/tournaments/issues/80), [#92](https://github.com/WH1TE-SHAD0W/tournaments/issues/92)).
+- **Wave 0 owner status:** All 12 owner decisions in [#2](https://github.com/WH1TE-SHAD0W/tournaments/issues/2) are closed (`12/12`). Remaining Wave 0 owner items (20 unblocked): 4 owner actions under [#2](https://github.com/WH1TE-SHAD0W/tournaments/issues/2) ([#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54)), 15 missing v0 designs under [#3](https://github.com/WH1TE-SHAD0W/tournaments/issues/3) ([#55](https://github.com/WH1TE-SHAD0W/tournaments/issues/55)–[#69](https://github.com/WH1TE-SHAD0W/tournaments/issues/69)), and VM provisioning [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) under [#5](https://github.com/WH1TE-SHAD0W/tournaments/issues/5). In Wave 6, Sentry setup [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) under [#34](https://github.com/WH1TE-SHAD0W/tournaments/issues/34) is also unblocked for the owner.
 <!-- roadmap-status:end -->
 
 ## Wave 0 — start immediately, not code (owner)
@@ -98,7 +100,12 @@ Each epic lists its tasks; each task cites the requirement IDs it implements and
 | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) Factory automation | 1, — | 13 | FAC |
 
 ## Dependency graph
-Built from the issues' "blocked by" links on 14 December. A box is one epic's tasks in one wave, with the task count in brackets; boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Orange boxes and dotted arrows are the owner's work: decisions, v0 designs, accounts and infrastructure. Click a box to open its epic.
+Built from the issues' "blocked by" links on 14 December. A box is one epic's tasks in one wave, with the task count in brackets (`done/total` where any task is closed); boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Dotted arrows start at the owner's work. Click a box to open its epic.
+
+**Legend:**
+- **Done** (green): all tasks in the box are closed
+- **Unblocked** (blue; orange with blue border for owner): at least one open task has 0 open blockers
+- **Blocked** (slate; dark orange for owner): all open tasks have open blockers
 
 ```mermaid
 %% Generated from the issues' blocked-by links. A box is one epic's tasks in one wave (task count in brackets);
@@ -107,16 +114,16 @@ flowchart TB
   subgraph W0["Wave 0 · owner"]
     direction LR
     n31["#2 Owner actions (4)"]
-    n9["#2 Owner decisions (12)"]
+    n9["#2 Owner decisions (12/12)"]
     n15["#3 Missing v0 designs (15)"]
     n10["#5 Build and deploy · owner (1)"]
   end
   subgraph W1["Wave 1 · 14–15 Dec"]
     direction LR
-    n41["#10 Rules: groups (9)"]
+    n41["#10 Rules: groups (1/9)"]
     n43["#11 Rules: standings (6)"]
     n1["#15 Admin sign-in · owner (1)"]
-    n18["#38 Factory (1)"]
+    n18["#38 Factory (1/1)"]
     n44["#36 Seed and rehearsal (2)<br/>#4 Scaffold and CI (11)<br/>#6 Server foundation (17)"]
     n11["#5 Build and deploy (6)"]
     n12["#5 Build and deploy · owner (2)"]
@@ -129,7 +136,7 @@ flowchart TB
     n2["#15 Admin sign-in (8)"]
     n3["#15 Admin sign-in · owner (1)"]
     n36["#17 QR registration · owner (1)"]
-    n16["#16 Tournament setup (12)<br/>#17 QR registration (24)<br/>#18 Player management (17)<br/>#19 Divisions (15)<br/>#20 Groups (18)<br/>#8 Slovak language (2)"]
+    n16["#16 Tournament setup (12)<br/>#17 QR registration (24)<br/>#18 Player management (17)<br/>#19 Divisions (15)<br/>#20 Groups (1/18)<br/>#8 Slovak language (2)"]
     n47["#26 Tables and queues (3)"]
     n13["#5 Build and deploy · owner (2)"]
     n52["#7 Web foundation (1)"]
@@ -158,7 +165,7 @@ flowchart TB
     n37["#12 Rules: brackets (14)"]
     n6["#27 Control room (2)"]
     n51["#28 TV mode (1)"]
-    n4["#29 Playoffs (17)<br/>#30 Public dashboard (5)"]
+    n4["#29 Playoffs (2/17)<br/>#30 Public dashboard (5)"]
   end
   subgraph W6["Wave 6 · 24–25 Dec"]
     direction LR
@@ -182,7 +189,7 @@ flowchart TB
   end
   subgraph W9["Factory, if it saves time"]
     direction LR
-    n19["#38 Factory (12)"]
+    n19["#38 Factory (2/12)"]
   end
   n2 --> n3
   n2 --> n16
@@ -308,8 +315,16 @@ flowchart TB
   click n50 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
   click n51 "https://github.com/WH1TE-SHAD0W/tournaments/issues/28"
   click n52 "https://github.com/WH1TE-SHAD0W/tournaments/issues/7"
-  classDef owner fill:#FF6A13,color:#0B0B10,stroke:#FF6A13
-  class n1,n3,n9,n10,n12,n13,n14,n15,n24,n28,n29,n31,n36,n46 owner
+  classDef done fill:#16A34A,color:#FFFFFF,stroke:#15803D
+  classDef unblocked fill:#2563EB,color:#FFFFFF,stroke:#1D4ED8
+  classDef unblockedOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
+  classDef blocked fill:#334155,color:#CBD5E1,stroke:#475569
+  classDef blockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
+  class n9,n18 done
+  class n19,n44 unblocked
+  class n10,n15,n28,n31 unblockedOwner
+  class n0,n2,n4,n5,n6,n7,n8,n11,n16,n17,n20,n21,n22,n23,n25,n26,n27,n30,n32,n33,n34,n35,n37,n38,n39,n40,n41,n42,n43,n45,n47,n48,n49,n50,n51,n52 blocked
+  class n1,n3,n12,n13,n14,n24,n29,n36,n46 blockedOwner
 ```
 
 The factory requirements not listed (FAC-002, FAC-005, FAC-008, FAC-012–FAC-015) are improvements
