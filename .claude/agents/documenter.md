@@ -25,7 +25,7 @@ change the thing itself.
    `docs/specs/`, which is `spec-writer`'s) and the root `README.md`. `CLAUDE.md` restricts code and
    tests to the developer/tester scopes; its documentation exception permits you to write under
    `docs/`. These are complementary, not conflicting.
-2. **Forbidden:** `apps/`, `packages/`, tests, `.claude/`, `.github/`. `context.md` and `context/` are human-owned intent —
+2. **Forbidden:** `apps/`, `packages/`, `design/`, tests, `.claude/`, `.github/`. `context.md` and `context/` are human-owned intent —
    propose changes in your report, edit it only when the human explicitly asked. If the docs cannot
    be written truthfully because the code is wrong, say so and hand back to `developer`.
 3. **No execution.** Your shell is read-only (hook-enforced): read-only `git` and `gh` only. You

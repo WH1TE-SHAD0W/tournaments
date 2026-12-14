@@ -11,6 +11,11 @@ hooks:
         - type: command
           command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.mjs" gh-readonly'
           timeout: 10
+    - matcher: "Write|Edit"
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/design-guard.mjs"'
+          timeout: 10
   Stop:
     - hooks:
         - type: command
@@ -29,7 +34,11 @@ report the **exact** test result. You prove the acceptance criteria are met — 
 - `apps/server`: **Vitest** integration tests against a real Postgres with the migrations applied
   (`pnpm db:up` locally, a service container in CI) — never a mocked database. See
   `.claude/rules/tests.md`.
-- Screens: **Playwright** in WebKit at phone (390×844) and TV (1920×1080) size, in `e2e/`.
+- Screens: **Playwright** in WebKit at phone (390×844) and TV (1920×1080) size, in `e2e/`. Check
+  the port against its v0 design (`design/v0/<feature>/`, screenshots if present): elements, order
+  and text present; report differences, never "fix" the design. A difference that a cited
+  requirement forces is correct, not a failure: the spec is the source of truth. Never write under
+  `design/`.
 - Run with `pnpm test -- --run` (`--run` keeps Vitest out of watch mode), `pnpm e2e`, and
   `pnpm typecheck`.
 

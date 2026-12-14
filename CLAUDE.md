@@ -41,6 +41,9 @@ Compose behind Cloudflare Tunnel.
   `factory:lesson` issues, ADR 0003). Infrastructure: `compose/`, `Dockerfile`, `.github/workflows/`
   change only through an issue that says so.
 - `context.md` and `context/` are human-owned intent. Edit them only when the human asks.
+- **`design/v0/` is the owner's screen design, read-only for agents** (ADR 0012). Every screen is
+  ported from it; no agent designs a screen, component, state or copy that is not there. See
+  *Frontend design* below.
 - Never deploy, change a running stack, touch the DkIT VMs, Cloudflare (DNS, Tunnel, Turnstile) or
   GHCR tags, or run migrations against staging or production, unless the human explicitly asks.
 - Keep the architecture (ADRs 0005, 0006, 0010, 0011):
@@ -63,6 +66,23 @@ Compose behind Cloudflare Tunnel.
     typed RPC client, carrying a request id (idempotency) and, for a match, its version (optimistic
     locking). Every admin action, takeover, undo and score change writes an audit entry.
 
+## Frontend design comes from v0 (ADR 0012)
+- The owner designs every screen in v0 and exports it to `design/v0/<feature>/` with a `SOURCE.md`.
+  Agents **port** it into `apps/web/src/features/<feature>/`: same layout, components, Tailwind
+  classes, spacing, colours, icons and copy. Change only what cannot run here: Next.js APIs →
+  Vite/TanStack Router, mock data → typed RPC client + TanStack Query, fake handlers → real calls.
+- **Don't invent, translate.** Every visible string moves to `apps/web/src/locales/sk/`. Slovak text
+  is kept verbatim; English or placeholder text is translated into Slovak (glossary in
+  `docs/05-slovak.md`), keeping its meaning, never rewritten into new copy.
+- A screen task without its v0 design is **design pending** and does not start. A state, element or
+  string the design lacks (loading, empty, error, offline, a confirmation) is not designed by the
+  agent: reuse a pattern that already appears in a v0 design if it fits exactly, otherwise ask the
+  owner in the issue's one batch of questions.
+- **The spec is the source of truth; the v0 prototype is the look.** Where the prototype differs
+  from `docs/specs/`, the port follows the spec and changes only what the requirement forces; that
+  port is correct, not a design deviation. Prototype elements no requirement asks for are not built;
+  list them in the PR.
+
 ## Working rules
 1. No hard-coded user-facing text. Every string comes from the Slovak translation files
    (`apps/web/src/locales/sk/`); the server answers with error codes, never with prose.
@@ -71,8 +91,8 @@ Compose behind Cloudflare Tunnel.
 3. Referees have no records: one shared PIN. The name typed at match start is saved on that match only.
 4. Personal-link tokens, the registration key and the referee PIN are stored only as hashes; send
    `Referrer-Policy: no-referrer`; strip names and tokens from logs and error reports.
-5. Colours are CSS variables in one file (dark, warm orange accent). Never use the WTT name, logo
-   or artwork.
+5. Colours are CSS variables in one file, taken from the v0 theme export (`design/v0/theme/`);
+   dark with a warm orange accent. Never use the WTT name, logo or artwork.
 6. Sort names with `Intl.Collator('sk')` in the app and ICU collation in Postgres; search ignores
    diacritics through `unaccent`.
 7. Small commits, short-lived branches, CI green before merge.

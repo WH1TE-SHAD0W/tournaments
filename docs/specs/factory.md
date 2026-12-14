@@ -1,7 +1,7 @@
 # Spec: factory
 
 - **Module:** the software factory: everything in `.claude/`, plus `CLAUDE.md` and `AGENTS.md` · **Prefix:** FAC · **Epic:** none
-- **Intent:** `CLAUDE.md`, `AGENTS.md` · **ADRs:** 0001, 0002, 0003
+- **Intent:** `CLAUDE.md`, `AGENTS.md` · **ADRs:** 0001, 0002, 0003, 0012
 
 ## Purpose
 This app is built by a software factory of AI agents working under one human owner. This
@@ -70,7 +70,7 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `adr` | writes an Architecture Decision Record |
 | `github-issues` | issue, label and status conventions |
 | `pii-sanitizer` | privacy rules and the redaction helper |
-| `tasteofux` | a short UX intake before a new or materially changed screen or flow is designed or built, and a review of the result |
+| `tasteofux` | a short UX intake to help the owner prepare a v0 design brief, and a review of a ported screen; never used to design a screen (ADR 0012) |
 
 ## Hooks (`.claude/hooks/`) and rules (`.claude/rules/`)
 
@@ -80,9 +80,10 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `secrets-guard` | blocks printing, copying or staging a `.env` file, and putting real-looking secrets into committed config (FAC-016) |
 | `bash-guard` | per-agent shell modes: GitHub read-only, fully read-only, docs-only commits, branch push only, PR comments only |
 | `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
+| `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
 | `verify-on-stop` | runs typecheck and tests when a session or agent stops with uncommitted changes in `apps/` or `packages/` |
 | drift guard (not built yet; FAC-014) | will fail CI when a factory file describes another product or cites a file that does not exist |
-| `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched |
+| `rules/server.md`, `web.md`, `rules-package.md`, `migrations.md`, `tests.md` | path-scoped instructions loaded when those files are touched; `web.md` also carries the v0 porting rules (ADR 0012) |
 
 ## Requirements
 

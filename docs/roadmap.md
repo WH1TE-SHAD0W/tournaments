@@ -20,6 +20,10 @@ Slow-lead items, in parallel with wave 1:
 - Move the domain's DNS from Websupport to Cloudflare (free plan); copy MX, SPF and DKIM, DNS only.
 - Arrange an iPhone for the 28 December rehearsal (§8 item 11).
 - Answer the open questions in `context.md` §8; each unblocks the requirements it names.
+- **Design the screens in v0** and export them to `design/v0/<feature>/` (ADR 0012), in wave order:
+  the theme and registration before wave 2's screens, the referee app before wave 3, the control room
+  and TV before wave 4, the bracket before wave 5, the dashboard, player page and admin exports before
+  wave 6. A screen task stays **design pending** until its design is there; agents never design one.
 
 ## Waves
 | Wave | Days | Focus | Requirements |

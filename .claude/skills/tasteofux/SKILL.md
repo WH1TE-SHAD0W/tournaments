@@ -1,7 +1,11 @@
 ---
 name: tasteofux
-description: Guide product and UI feature generation with a short, interactive UX intake and a review of the result. Use when asked to design, prototype, or build a new or materially changed feature, screen, or user flow. Reuse answers from the brief and conversation, and ask only about relevant gaps.
+description: A short, interactive UX intake that helps the owner prepare a v0 prompt for a new or changed screen, and a review of a ported screen against its goals. In this repository screens are designed in v0 by the owner (ADR 0012); never use this skill to design or generate a screen yourself. Use when the owner asks for help preparing a v0 design brief, or to review a port.
 ---
+
+> **In this repository** (ADR 0012): the owner designs every screen in v0 and agents port it from
+> `design/v0/`. Use the checklist below only to help the owner write a v0 brief, or to review a port
+> against the problem it solves. Never generate a screen, layout or copy from it.
 
 # Taste of UX
 

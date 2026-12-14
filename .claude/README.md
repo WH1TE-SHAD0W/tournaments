@@ -41,6 +41,7 @@ CLAUDE.md                     repository instructions (root)
   rules/                      path-scoped instructions
   hooks/                      Node hook scripts
 context/                      the hand-over and brainstorm record (intent is `context.md`)
+design/v0/                    the owner's v0 screen designs; agents port, never design (ADR 0012)
 docs/                         how it works + ADRs
 ```
 
