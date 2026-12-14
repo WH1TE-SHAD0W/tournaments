@@ -14,7 +14,8 @@
     "test": "pnpm -r run test",
     "e2e": "playwright test --config=e2e/playwright.config.ts",
     "seed": "pnpm --filter server run seed",
-    "db:up": "pnpm --filter server run db:up"
+    "db:up": "docker compose -f compose/dev.yml up -d",
+    "db:down": "docker compose -f compose/dev.yml down"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

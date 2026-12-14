@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tournaments}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tournaments}
+      POSTGRES_DB: ${POSTGRES_DB:-tournaments}
+    ports:
+      - "5432:5432"
+    volumes:
+      - tournaments_pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tournaments} -d ${POSTGRES_DB:-tournaments}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  tournaments_pgdata:
