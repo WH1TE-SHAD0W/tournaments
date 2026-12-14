@@ -35,9 +35,11 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      page says to try again later (`429`).
   5. Name is required (1–80 characters after trimming), age is a whole number from 4 to 100, sex is
      one of the listed options; invalid input is refused with the field named.
-- **Open:** `context.md` §8 item 2: parental consent or a minimum age for minors.
+  6. When the age entered is under 16 (the age of digital consent in Slovakia), the form shows a
+     required checkbox confirming that a parent or guardian is registering the player; a submission
+     without it is refused with the field named.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
-  default.
+  default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
 
 ### REG-003 A registered player gets a personal link
 - **Status:** accepted
@@ -93,5 +95,6 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      age, sex); the preview shows each row as valid, invalid (with the reason) or a possible
      duplicate before anything is saved.
   3. Every add, edit, withdrawal and import writes an audit entry.
-- **Open:** `context.md` §8 item 3: can players edit or withdraw their own registration?
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
+  2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
+  withdraw their own registration; they ask at the desk and the admin does it here.

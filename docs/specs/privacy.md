@@ -34,10 +34,10 @@ everything else is kept to the minimum and removed when no longer needed.
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
   2. Names and results stay until a player asks for deletion (PRV-004).
-- **Open:** `context.md` §8 item 8: is age removed, or kept with the results?
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. Phone and email added to item 1 by
   default (they have no use after the event); an admin action rather than an automatic job settled by
-  default.
+  default. 2026-12-14: owner's answer to `context.md` §8 item 8 (#46, option a): age is removed with
+  sex, phone and email, as written.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** accepted
