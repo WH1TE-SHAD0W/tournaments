@@ -17,6 +17,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.26)
+      '@tournaments/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       hono:
         specifier: ^4.0.0
         version: 4.13.26
@@ -42,6 +45,9 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.0.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tournaments/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       i18next:
         specifier: ^24.0.0
         version: 24.2.3(typescript@5.9.3)
