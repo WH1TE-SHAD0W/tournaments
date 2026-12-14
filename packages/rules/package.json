@@ -1,0 +1,16 @@
+{
+  "name": "@tournaments/rules",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Pure tournament rules",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"no tests yet\""
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
