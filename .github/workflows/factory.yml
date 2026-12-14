@@ -27,3 +27,5 @@ jobs:
         run: node factory/scripts/check-factory-docs.mjs
       - name: Factory docs check tests pass
         run: node --test factory/scripts/check-factory-docs.test.mjs
+      - name: PR body check tests pass
+        run: node --test factory/scripts/check-pr-body.test.mjs
