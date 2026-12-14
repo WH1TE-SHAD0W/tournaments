@@ -1,4 +1,4 @@
-// Stop / SubagentStop gate — translation of the workshop's agentStop `dotnet test` hook.
+// End-of-turn check (`verify-on-stop: true`): translation of the workshop's agentStop `dotnet test` hook.
 // Runs only when apps/ or packages/ have uncommitted changes and the workspace is scaffolded (a root
 // package.json). On failure it exits 2 so the agent is told to keep working; `stop_hook_active`
 // prevents an endless loop.
@@ -9,10 +9,10 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readInput } from "./lib.mjs";
+import { readInput, keepWorking } from "./lib.mjs";
 
 const input = await readInput();
-if (input.stop_hook_active) process.exit(0);
+if (input.stopActive) process.exit(0);
 
 const start = input.cwd || process.cwd();
 let root;
@@ -53,10 +53,9 @@ for (const [name, cmd] of checks) {
     if (/ECONNREFUSED|connect ECONNREFUSED|database .* does not exist/i.test(raw)) {
       out += "\n\nNote: the tests could not reach Postgres. Run `pnpm db:up` and retry, or say plainly in your report that the server tests are unverified and why.";
     }
-    process.stderr.write(
-      `Verification failed in ${root} — ${name} (\`${cmd}\`). Fix it before finishing, or report the failure verbatim:\n${out}\n`,
+    keepWorking(
+      `Verification failed in ${root} — ${name} (\`${cmd}\`). Fix it before finishing, or report the failure verbatim:\n${out}`,
     );
-    process.exit(2);
   }
 }
 process.exit(0);

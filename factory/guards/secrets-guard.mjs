@@ -1,4 +1,4 @@
-// PreToolUse gate for Edit, Write, Bash and PowerShell (FAC-016). Secrets live in a `.env` file on
+// Shell and edit guard for every agent (FAC-016). Secrets live in a `.env` file on
 // each machine or VM, outside the repository (ADR 0004). Their contents must never be printed,
 // copied, sent or staged, and a real-looking secret must never be written into a committed file.
 // CI repeats the tracked-file check, because people do not run this hook.
@@ -22,19 +22,17 @@ const why = (what) =>
   "Secrets live only in a git-ignored .env on the machine or VM. Stop and tell the human what you need.";
 
 const input = await readInput();
-const tool = input?.tool_input ?? {};
 
-if (typeof tool.file_path === "string") {
-  const path = tool.file_path.replace(/\\/g, "/");
+if (input.path) {
+  const path = input.path.replace(/\\/g, "/");
   const isEnv = /(^|\/)\.env(\.[\w.-]+)?$/i.test(path) && !/\.env\.example$/i.test(path);
-  const text = [tool.content, tool.new_string].filter((t) => typeof t === "string").join("\n");
-  if (!isEnv && SECRET_VALUE.some((re) => re.test(text))) {
-    deny(why(`a real-looking secret must not be written into ${tool.file_path}; put a placeholder in .env.example`));
+  if (!isEnv && SECRET_VALUE.some((re) => re.test(input.text))) {
+    deny(why(`a real-looking secret must not be written into ${input.path}; put a placeholder in .env.example`));
   }
 }
 
-if (typeof tool.command === "string") {
-  for (const segment of segments(tool.command)) {
+if (input.command) {
+  for (const segment of segments(input.command)) {
     if (SECRETS_FILE.test(segment) && LEAKS.test(segment)) {
       deny(why("the contents of a .env file must not be printed, copied, sent or staged"));
     }

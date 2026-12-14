@@ -1,0 +1,16 @@
+{
+  "reviewer-guards": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node factory/guards/bash-guard.mjs readonly",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
