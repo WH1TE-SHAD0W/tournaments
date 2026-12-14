@@ -1,0 +1,25 @@
+# Move issue status:* labels with pull requests and issue closures (FAC-013 items 3, 5).
+name: issue-status
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, closed]
+  issues:
+    types: [closed]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+jobs:
+  status-labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Safe with pull_request_target: checks out the trusted base branch, never PR head code.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update issue status labels
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node factory/scripts/issue-status-labels.mjs
