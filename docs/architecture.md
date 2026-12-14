@@ -43,9 +43,12 @@ apps/
                                divisions, control-room, playoffs, dashboard, tv)
       lib/                     RPC client, live subscription, offline tap queue
       locales/sk/              i18next translation files (ADR 0008)
-      styles/theme.css         every colour as a CSS variable (PLT-012)
+      components/ui/           shadcn/ui components, as the v0 designs use them
+      styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
 packages/
   rules/src/                   pure functions (RUL-*), tested with Vitest
+design/v0/                     the owner's v0 exports, read-only: the only source of screen design
+                               (ADR 0012); ported into apps/web/src/features/<feature>/
 e2e/                           Playwright, WebKit, phone 390×844 and TV 1920×1080
 load/                          load test for 250 viewers + 10 referees (LIV-010)
 compose/                       staging and production Compose files, .env.example
@@ -90,3 +93,9 @@ Objects (ADR 0004).
 - Test runner Vitest; server tests against a real Postgres (a CI service container), never mocks.
 - Translations in `apps/web/src/locales/sk/`; the server sends error codes only.
 - Layout by module (ADR 0011, Proposed).
+
+## Screens are ported from v0 (ADR 0012)
+The owner designs each screen in v0 and exports it to `design/v0/` (see its screen map). A port keeps the
+markup, shadcn/ui components and Tailwind classes, and replaces only Next.js APIs (with Vite and
+TanStack Router), mock data (with the RPC client and TanStack Query) and text (with `t()` keys in
+`locales/sk/`, English translated into Slovak). Agents never design what the export lacks.

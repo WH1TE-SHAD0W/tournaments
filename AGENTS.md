@@ -12,7 +12,9 @@ your own default workflow, **this file wins**.
    The requirements are what you build; the issue only sets the scope.
 5. `docs/architecture.md`: the folder layout and which files belong to a module. The background
    pages `docs/01-rules.md` to `docs/05-slovak.md` for worked examples and context.
-6. `context/brainstorm-log.md`, only when you need to know *why* a decision was made.
+6. For any screen: its v0 design in `design/v0/`, found through the screen map in `design/v0/README.md`
+   (ADR 0012). It is the design you port; you never design.
+7. `context/brainstorm-log.md`, only when you need to know *why* a decision was made.
 
 ## 1. The owner decides; you implement
 
@@ -37,7 +39,11 @@ your own default workflow, **this file wins**.
   4. it exposes personal data or anything the repository must not hold;
   5. it touches the database schema in any way the spec or the issue does not already settle: a
      table, a column, its name, type, default or nullability, an index, a constraint, a stored enum
-     value or a migration.
+     value or a migration;
+  6. a screen needs anything visual that its v0 design does not have: a screen, component, state
+     (loading, empty, error, offline, confirmation), layout or copy, and no pattern already in a v0
+     design fits exactly (ADR 0012). List the missing pieces so the owner can make them in v0.
+- **Visual design is never a routine gap.** Never settle it by default.
 - **Never re-ask.** Before asking, search the spec, the issue and its comments, the ADRs and
   `context/brainstorm-log.md`; a question already answered there is not asked again. A message the
   owner typed instead of picking an option is the answer. Where two owner answers disagree, the
@@ -123,6 +129,9 @@ Closes #<N>
   (player names, ages, phone numbers, emails) in code, fixtures, commits, issues or PRs. Use
   synthetic data only: the Slovak sample names in `docs/05-slovak.md`.
 - No hard-coded user-facing text: every string comes from `apps/web/src/locales/sk/`.
+- **Never design the frontend** (ADR 0012). Port the v0 design in `design/v0/` faithfully; never edit
+  `design/`; translate English design text into Slovak instead of writing new copy; a screen without
+  a v0 design does not start.
 - Never weaken a test or a check to get CI green. If a check is wrong, say so in the PR.
 
 ## 4. Verify before you push
@@ -162,5 +171,5 @@ pnpm e2e                          # when apps/web changed: Playwright WebKit, ph
 
 Follow `docs/architecture.md`: tournament rules as pure functions in `packages/rules`; server code
 by module in `apps/server/src/modules/<module>/` (routes → service → db); screens by module in
-`apps/web/src/features/<module>/`. Routes only call services; services are the only place that
-queries; a module uses another only through its `service.ts`.
+`apps/web/src/features/<module>/`, ported from `design/v0/` (see its screen map). Routes only call services;
+services are the only place that queries; a module uses another only through its `service.ts`.
