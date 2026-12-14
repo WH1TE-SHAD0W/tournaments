@@ -103,16 +103,16 @@ Built from the issues' "blocked by" links on 14 December. A box is one epic's ta
 ```mermaid
 %% Generated from the issues' blocked-by links. A box is one epic's tasks in one wave (task count in brackets);
 %% boxes that depend on each other both ways are merged. Dotted arrows start at the owner's work.
-flowchart LR
+flowchart TB
   subgraph W0["Wave 0 · owner"]
-    direction TB
+    direction LR
     n31["#2 Owner actions (4)"]
     n9["#2 Owner decisions (12)"]
     n15["#3 Missing v0 designs (15)"]
     n10["#5 Build and deploy · owner (1)"]
   end
   subgraph W1["Wave 1 · 14–15 Dec"]
-    direction TB
+    direction LR
     n41["#10 Rules: groups (9)"]
     n43["#11 Rules: standings (6)"]
     n1["#15 Admin sign-in · owner (1)"]
@@ -124,7 +124,7 @@ flowchart LR
     n42["#9 Rules: scoring (12)"]
   end
   subgraph W2["Wave 2 · 16–17 Dec"]
-    direction TB
+    direction LR
     n40["#14 Rules: division split (1)"]
     n2["#15 Admin sign-in (8)"]
     n3["#15 Admin sign-in · owner (1)"]
@@ -135,7 +135,7 @@ flowchart LR
     n52["#7 Web foundation (1)"]
   end
   subgraph W3["Wave 3 · 18–19 Dec"]
-    direction TB
+    direction LR
     n38["#13 Rules: dealing (5)"]
     n22["#21 Live system (13)"]
     n35["#22 Referee sign-in and start (12)"]
@@ -146,7 +146,7 @@ flowchart LR
     n26["#34 Operations (1)"]
   end
   subgraph W4["Wave 4 · 20–21 Dec"]
-    direction TB
+    direction LR
     n39["#13 Rules: dealing (2)"]
     n49["#26 Tables and queues (4)"]
     n5["#27 Control room (11)"]
@@ -154,14 +154,14 @@ flowchart LR
     n7["#30 Public dashboard (6)"]
   end
   subgraph W5["Wave 5 · 22–23 Dec"]
-    direction TB
+    direction LR
     n37["#12 Rules: brackets (14)"]
     n6["#27 Control room (2)"]
     n51["#28 TV mode (1)"]
     n4["#29 Playoffs (17)<br/>#30 Public dashboard (5)"]
   end
   subgraph W6["Wave 6 · 24–25 Dec"]
-    direction TB
+    direction LR
     n8["#30 Public dashboard (5)"]
     n0["#31 Audit log (3)"]
     n17["#32 Exports and diplomas (6)"]
@@ -174,14 +174,14 @@ flowchart LR
     n21["#8 Slovak language (2)"]
   end
   subgraph W7["Wave 7 · 26–27 Dec, freeze"]
-    direction TB
+    direction LR
     n29["#34 Operations · owner (1)"]
     n45["#36 Seed and rehearsal (1)"]
     n46["#36 Seed and rehearsal · owner (2)"]
     n14["#5 Build and deploy · owner (1)"]
   end
   subgraph W9["Factory, if it saves time"]
-    direction TB
+    direction LR
     n19["#38 Factory (12)"]
   end
   n2 --> n3
