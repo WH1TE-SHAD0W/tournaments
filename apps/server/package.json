@@ -7,7 +7,7 @@
     "dev": "echo \"no dev server yet\"",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"no tests yet\"",
+    "test": "vitest run",
     "seed": "echo \"no seed yet\"",
     "db:up": "echo \"no db yet\""
   },
