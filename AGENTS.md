@@ -100,7 +100,8 @@ Compose behind Cloudflare Tunnel.
 4. Personal-link tokens, the registration key and the referee PIN are stored only as hashes; send
    `Referrer-Policy: no-referrer`; strip names and tokens from logs and error reports.
 5. Colours are CSS variables in one file, taken from the v0 theme export (`design/v0/` (`app/globals.css`));
-   dark with a warm orange accent. Never use the WTT name, logo or artwork.
+   a dark theme (default) and a light theme with a toggle, both with the warm orange accent. Never use
+   the WTT name, logo or artwork.
 6. Sort names with `Intl.Collator('sk')` in the app and ICU collation in Postgres; search ignores
    diacritics through `unaccent`.
 7. Small commits, short-lived branches, CI green before merge.
@@ -144,7 +145,8 @@ file (`factory/guards/secrets-guard.mjs`).
 
 ## Out of scope for the first event
 Payments, native apps (PWA only; Capacitor later), doubles, rest time, cards and warnings, sound,
-multi-day leagues, rankings across tournaments, an Organiser role, an admin diagnostics page.
+multi-day leagues, rankings across tournaments, an Organiser role, an admin diagnostics page,
+seeds, a language switch. Paid sign-in with Stripe subscriptions is phase 7, after the event.
 
 ## Commands (once scaffolded, wave 1)
 ```
