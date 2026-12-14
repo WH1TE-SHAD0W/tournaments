@@ -17,7 +17,7 @@ tournament at a time, one day. Reusable for later events and flexible to their n
 ## §2 Who it is for
 | Who | How they get in | What they need |
 |---|---|---|
-| **Admin** (two accounts on event day) | email + password | set up the event, manage players, divisions, groups, tables and the bracket, override any score, run the live control room, export results and diplomas, delete a player's data |
+| **Admin** (two accounts on event day, defined in the server's `.env`) | email + password | set up the event, manage players, divisions, groups, tables and the bracket, override any score, run the live control room, export results and diplomas, delete a player's data |
 | **Referee** (about 10) | one shared PIN, no account; types their name per match | pick a match, score it by tapping with big buttons, undo, timeout, walkover, retirement, hand over a match when a phone dies |
 | **Player** (about 70 at the first event, some minors) | no login; registers by QR code, keeps a personal link | know their group, their next match, their table, and when they are called |
 | **Spectator** (up to 250 at once) | no login | follow tables, matches, standings and the bracket live, on a phone or the venue TV |
@@ -36,23 +36,25 @@ The **owner** (the person who runs this repository) decides the product and merg
 ## §4 Scope
 **MVP (working by 27 December):**
 1. QR registration and admin add, with a shared registration pool and suggested division splits.
-2. Divisions (kids, men 18–35, 36–65, 65+, women) that start and finish independently.
-3. Flexible groups (balanced sizes, shuffle, pinning, manual swap) and round-robin standings.
+2. Divisions (kids under 18, men 18–35, 36–65, 65+, women of any age) that start and finish
+   independently.
+3. Flexible groups (balanced sizes, random shuffle, pre-assigning and pinning, manual swap) and
+   round-robin standings. No seeds.
 4. Fair qualification with a tie decider and an even single-elimination bracket.
 5. Tap-to-score referee scoring with undo, automatic set and match prompts, serve indicator and timeout.
 6. Per-table queues with automatic assignment and manual reassignment.
 7. Public dashboard and per-table TV mode with live WebSocket updates.
-8. Slovak language throughout.
+8. Slovak language throughout; another language can be added later as translation files only.
 9. Result export, printable diplomas, and deleting a player's data on request.
 
 **Later (after the first event):** separate Organiser and Admin roles; an admin diagnostics page;
 a Capacitor app; moving hosting to Cloudflare Workers; push or SMS notifications; double
-elimination or consolation brackets; doubles; payments; multi-tournament history and rankings;
-printable scoresheets.
+elimination or consolation brackets; doubles; paid sign-in with Stripe subscriptions (phase 7);
+multi-tournament history and rankings; printable scoresheets.
 
 **Out of scope for the first event:** payments, native apps (PWA only), doubles, rest time, cards
 and warnings, sound, multi-day leagues, rankings across tournaments, an Organiser role, an admin
-diagnostics page.
+diagnostics page, seeds, a language switch, players editing or withdrawing their own registration.
 
 ## §5 Modules
 Each module has a living spec in `docs/specs/` with numbered requirements (prefix in brackets).
@@ -77,9 +79,10 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
 - Player **names are public** on the website and TV (players know each other). **Sex is visible to
   the admin only. Age is never shown publicly.**
 - Collect only what is needed. The form states the purpose, that names and results are kept for the
-  tournament history, and how to ask for deletion.
-- Names and results are kept until a player asks for deletion. Age and sex are removed once the
-  event is over and its divisions are final.
+  tournament history, and how to ask for deletion. Under 16, a parent or guardian confirms the
+  registration with a checkbox.
+- Names and results are kept until a player asks for deletion. Age, sex, phone and email are removed
+  once the event is over and its divisions are final.
 - A "delete this player" action removes or anonymises everything about that player, including
   audit entries and backups taken afterwards.
 - Personal-link tokens, the registration key and the referee PIN are stored only as hashes. Pages
@@ -97,29 +100,36 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
 - Self-hosted in Docker Compose on the DkIT XCP-ng cluster behind Cloudflare Tunnel; images built by
   GitHub Actions and pushed to GHCR. Later target: Cloudflare Workers, so keep the event shape and
   the rules package transport-neutral.
-- Dark theme with a warm orange accent, colours as CSS variables in one file. Never the WTT name,
+- Dark theme (the default) and a light theme with a toggle, both with the warm orange accent, as in
+  the v0 export; colours as CSS variables in one file. Never the WTT name,
   logo or artwork.
 
 ## §8 Open questions
 Numbered as in the spec (§18), plus the disagreements found while importing it. The owner answers
-them; `spec-writer` records each answer in the spec that carries the matching **Open:** line.
-1. Is "kids" everyone under 18, and are women split by age? (DIV-001)
-2. Parental consent or a minimum age on the QR form? (REG-002)
-3. Can players edit or withdraw their own registration after submitting? (REG-007)
-4. Diploma layout, text, paper size, and who gets one (assumed: top three per division). (ADM-008)
-5. A called player does not show: back into the queue behind the next match, or straight to a
-   walkover after the no-show timer? (SCO-011)
-6. An English switch on the registration form? (I18N-001)
-7. App name and logo; exact brand hex values (dark and warm orange, without the WTT name or logo). (PLT-012)
-8. Is age removed after the event, or kept with the results? (Spec v0.3 says removed.) (PRV-003)
-9. Does DkIT's IT policy allow hosting this event's personal data, including minors', on its
-   cluster? (PRV-006)
-10. Which subdomain, and who holds the two admin accounts? (PLT-008, ADM-001)
-11. Who lends an iPhone for the 28 December rehearsal? (roadmap, wave 0)
-12. **TV rotation.** Spec §11.1 says TV mode rotates between tables, groups and playoffs; the flows
-    doc says it fades from tables to the bracket and back, with no groups view. Which? (DSH-007)
-13. **Seeding.** The out-of-scope list says "seeding", but the rules use a seeded draw for groups
-    and seed swapping for the bracket. Does "seeding" mean only player ratings or rankings carried
-    in from outside, with seeds set by hand by the admin? (DIV-006, BRK-004)
-14. **Walkover default.** "Flagged 2-0" fits best of 3. For best of 5 or 7, is the flagged win the
-    sets needed (3-0, 4-0)? (RUL-014)
+them; `spec-writer` records each answer in the spec that carries the matching **Open:** line. The
+numbers stay fixed because the specs' History lines cite them.
+
+**Still open:**
+- **9.** Does DkIT's IT policy allow hosting this event's personal data, including minors', on its
+  cluster? (PRV-006)
+- **11.** Who lends an iPhone for the 28 December rehearsal? (roadmap, wave 0)
+
+**Answered on 14 December 2026** (recorded in the specs by PR #448):
+- **1.** Kids are everyone under 18; women are one division, not split by age. (DIV-001, #39)
+- **2.** A required parent or guardian checkbox when the age is under 16. (REG-002, #40)
+- **3.** Players cannot edit or withdraw their own registration; they ask at the desk. (REG-007, #41)
+- **4.** Diplomas for the top three per division, A4 portrait, layout from v0. (ADM-008, #42)
+- **5.** A no-show goes straight to a walkover prompt; the timer defaults to 10 minutes. (SCO-011, #43)
+- **6.** No English switch: Slovak only; another language later is only its translation files.
+  (I18N-001, #44)
+- **7.** Name ("Rally — Slovenský pohár"), logo and colours from the v0 export, keeping its light theme
+  and toggle. (PLT-012, #45)
+- **8.** Age is removed after the event, with sex, phone and email. (PRV-003, #46)
+- **10.** The admin accounts are defined in each VM's `.env`. The staging host is chosen and kept in its
+  `.env` and Cloudflare Tunnel, not in the repository; production is chosen once staging runs.
+  (ADM-001, PLT-008, #51)
+- **12.** TV mode rotates tables, then group standings, then the bracket (15 s table pages; standings and
+  bracket 20 s every 2 minutes). (DSH-007, #47)
+- **13.** No seeds: a random draw; pre-assigned and pinned players stay locked in their group. Bracket
+  seeds come only from group results. (RUL-006, DIV-006, BRK-004, #48)
+- **14.** A flagged walkover counts the sets needed (2-0, 3-0, 4-0) and no points. (RUL-014, #49)
