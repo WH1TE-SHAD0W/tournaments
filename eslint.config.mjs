@@ -53,6 +53,18 @@ export default defineConfig([
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.{js,mjs,cjs}'],
     languageOptions: {
       globals: globals.node,
@@ -85,6 +97,13 @@ export default defineConfig([
   {
     files: ['apps/web/**/*.{ts,tsx}'],
     ...reactRefresh.configs.vite,
+  },
+  {
+    // TanStack Router route files export `Route = createFileRoute(...)` with local components.
+    files: ['apps/web/src/routes/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
   },
   {
     files: ['packages/rules/src/**/*.{ts,tsx}'],
