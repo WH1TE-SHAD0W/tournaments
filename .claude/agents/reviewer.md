@@ -54,7 +54,7 @@ hand-edited under `apps/server/migrations/meta/`; no migration at all after 27 D
 data deleted only by the privacy actions (PRV-003, PRV-004).
 **Slovak** (ADR 0008) — no hard-coded user-facing text; new keys exist in `apps/web/src/locales/sk/`;
 plurals use i18next forms; names sort with the Slovak collator.
-**Design** (ADR 0012) — every screen is a port of its `design/v0/<feature>/` source: same
+**Design** (ADR 0012) — every screen is a port of its `design/v0/` (see its screen map) source: same
 structure, components, classes and copy; only Next.js APIs, mock data and handlers replaced; English
 design text translated into Slovak, not rewritten; nothing designed that the source lacks (no new
 screens, sections, states or copy) unless the owner answered for it; every departure is forced by a

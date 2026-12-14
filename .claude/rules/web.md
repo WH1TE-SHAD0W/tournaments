@@ -10,8 +10,8 @@ The interface is Slovak, phone-first, with a TV mode for a 1920×1080 projector.
 the theme file (PLT-012).
 
 ## The design comes from v0; you port it, you never design (ADR 0012)
-0. **Source.** Every screen is in `design/v0/<feature>/` (read its `SOURCE.md` first). `design/` is
-   read-only: never edit, add or delete anything there (hook-enforced for developer and tester).
+0. **Source.** Every screen is in `design/v0/`; read the screen map and the known differences in
+   `design/v0/README.md` first. `design/` is read-only: never edit, add or delete anything there (hook-enforced for developer and tester).
 1. **Port faithfully.** Keep the structure, shadcn/ui components, Tailwind classes, spacing,
    colours, icons, order of elements and copy exactly as designed. Put the port in
    `apps/web/src/features/<feature>/`; shadcn components the design uses go in the shared

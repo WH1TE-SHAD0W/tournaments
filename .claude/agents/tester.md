@@ -35,7 +35,7 @@ report the **exact** test result. You prove the acceptance criteria are met — 
   (`pnpm db:up` locally, a service container in CI) — never a mocked database. See
   `.claude/rules/tests.md`.
 - Screens: **Playwright** in WebKit at phone (390×844) and TV (1920×1080) size, in `e2e/`. Check
-  the port against its v0 design (`design/v0/<feature>/`, screenshots if present): elements, order
+  the port against its v0 design (`design/v0/` (see its screen map), screenshots if present): elements, order
   and text present; report differences, never "fix" the design. A difference that a cited
   requirement forces is correct, not a failure: the spec is the source of truth. Never write under
   `design/`.

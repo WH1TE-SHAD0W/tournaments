@@ -44,7 +44,7 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
 2. Read `context.md` and the ADRs that touch the task, `docs/architecture.md` for the layout,
    `docs/data-model.md` when touching data, and the background page (`docs/01`–`05`) for worked
    examples.
-3. For a screen: read its v0 design in `design/v0/<feature>/` and `SOURCE.md` (ADR 0012). No design
+3. For a screen: read its v0 design in `design/v0/` via the screen map in `design/v0/README.md` (ADR 0012). No design
    there means **design pending**: stop and report it; never design the screen yourself.
 4. Output a short plan: files you will change, and which acceptance criterion each change serves.
 
@@ -85,7 +85,7 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
 - Issue fetched: `owner/repo#N — <title>` (URL).
 - Files changed, each mapped to the acceptance criterion it serves.
 - Result of `pnpm typecheck` — exact output summary.
-- For screens: the v0 source ported (`design/v0/<feature>/…`), every change from the design and the
+- For screens: the v0 source ported (`design/v0/…` file and component), every change from the design and the
   requirement that forced it, strings translated from English, and any missing design pieces you
   asked about.
 - **Decisions taken:** each default you chose, the alternative rejected, and why. Anything you could

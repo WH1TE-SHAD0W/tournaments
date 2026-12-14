@@ -131,7 +131,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. All colours are CSS variables in one file: a dark theme with a warm orange accent, and a TV type
      scale.
   2. The app never uses the WTT name, logo or artwork.
-  3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/theme/`
+  3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/` (`app/globals.css`)
      (ADR 0012); agents do not choose colours.
 - **Open:** `context.md` §8 item 7: app name, logo and exact hex values (they arrive with the v0
   theme export).

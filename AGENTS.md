@@ -12,7 +12,7 @@ your own default workflow, **this file wins**.
    The requirements are what you build; the issue only sets the scope.
 5. `docs/architecture.md`: the folder layout and which files belong to a module. The background
    pages `docs/01-rules.md` to `docs/05-slovak.md` for worked examples and context.
-6. For any screen: its v0 design in `design/v0/<feature>/` and that folder's `SOURCE.md`
+6. For any screen: its v0 design in `design/v0/`, found through the screen map in `design/v0/README.md`
    (ADR 0012). It is the design you port; you never design.
 7. `context/brainstorm-log.md`, only when you need to know *why* a decision was made.
 
@@ -171,5 +171,5 @@ pnpm e2e                          # when apps/web changed: Playwright WebKit, ph
 
 Follow `docs/architecture.md`: tournament rules as pure functions in `packages/rules`; server code
 by module in `apps/server/src/modules/<module>/` (routes → service → db); screens by module in
-`apps/web/src/features/<module>/`, ported from `design/v0/<feature>/`. Routes only call services;
+`apps/web/src/features/<module>/`, ported from `design/v0/` (see its screen map). Routes only call services;
 services are the only place that queries; a module uses another only through its `service.ts`.

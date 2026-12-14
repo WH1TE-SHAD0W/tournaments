@@ -44,7 +44,7 @@ apps/
       lib/                     RPC client, live subscription, offline tap queue
       locales/sk/              i18next translation files (ADR 0008)
       components/ui/           shadcn/ui components, as the v0 designs use them
-      styles/theme.css         every colour as a CSS variable, from design/v0/theme (PLT-012)
+      styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
 packages/
   rules/src/                   pure functions (RUL-*), tested with Vitest
 design/v0/                     the owner's v0 exports, read-only: the only source of screen design
@@ -95,7 +95,7 @@ Objects (ADR 0004).
 - Layout by module (ADR 0011, Proposed).
 
 ## Screens are ported from v0 (ADR 0012)
-The owner designs each screen in v0 and exports it to `design/v0/<feature>/`. A port keeps the
+The owner designs each screen in v0 and exports it to `design/v0/` (see its screen map). A port keeps the
 markup, shadcn/ui components and Tailwind classes, and replaces only Next.js APIs (with Vite and
 TanStack Router), mock data (with the RPC client and TanStack Query) and text (with `t()` keys in
 `locales/sk/`, English translated into Slovak). Agents never design what the export lacks.

@@ -67,7 +67,7 @@ Compose behind Cloudflare Tunnel.
     locking). Every admin action, takeover, undo and score change writes an audit entry.
 
 ## Frontend design comes from v0 (ADR 0012)
-- The owner designs every screen in v0 and exports it to `design/v0/<feature>/` with a `SOURCE.md`.
+- The owner designs every screen in v0 and exports it to `design/v0/` (screen map in `design/v0/README.md`).
   Agents **port** it into `apps/web/src/features/<feature>/`: same layout, components, Tailwind
   classes, spacing, colours, icons and copy. Change only what cannot run here: Next.js APIs →
   Vite/TanStack Router, mock data → typed RPC client + TanStack Query, fake handlers → real calls.
@@ -91,7 +91,7 @@ Compose behind Cloudflare Tunnel.
 3. Referees have no records: one shared PIN. The name typed at match start is saved on that match only.
 4. Personal-link tokens, the registration key and the referee PIN are stored only as hashes; send
    `Referrer-Policy: no-referrer`; strip names and tokens from logs and error reports.
-5. Colours are CSS variables in one file, taken from the v0 theme export (`design/v0/theme/`);
+5. Colours are CSS variables in one file, taken from the v0 theme export (`design/v0/` (`app/globals.css`));
    dark with a warm orange accent. Never use the WTT name, logo or artwork.
 6. Sort names with `Intl.Collator('sk')` in the app and ICU collation in Postgres; search ignores
    diacritics through `unaccent`.

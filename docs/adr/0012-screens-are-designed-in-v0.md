@@ -14,8 +14,8 @@ afterwards.
 
 ## Decision
 `design/v0/` is the only source of visual design. The owner exports each v0 design into
-`design/v0/<feature>/`, unchanged, with a `SOURCE.md` (v0 link, date, the screens and requirement
-IDs it covers). Agents treat these files as read-only and **port** them into `apps/web/src/`:
+`design/v0/`, unchanged, with a screen map in `design/v0/README.md` (which file holds which screen, and the
+known differences from the spec). Agents treat these files as read-only and **port** them into `apps/web/src/`:
 - keep the layout, components, Tailwind classes, spacing, colours, icons and copy as designed;
 - replace only what cannot run here: Next.js APIs (`next/link`, `next/image`, `next/navigation`,
   `"use client"`, server components) with the Vite and TanStack Router equivalents, mock data with

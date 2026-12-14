@@ -58,7 +58,7 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
    - one service task per behaviour group, with its audit entries
    - HTTP routes behind the right check (admin, referee or a public route the spec asks for)
    - live events, if the module changes what screens show (LIV-002)
-   - screens ported from their v0 design in `design/v0/<feature>/` (ADR 0012), with their Slovak
+   - screens ported from their v0 design in `design/v0/` (see its screen map) (ADR 0012), with their Slovak
      strings, checked at phone and TV size in Playwright WebKit. A screen whose design is not there
      yet is marked **design pending** and blocked on the owner; never plan an agent task to design it
 
