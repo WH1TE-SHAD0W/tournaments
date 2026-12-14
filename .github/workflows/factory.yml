@@ -19,6 +19,10 @@ jobs:
         run: node factory/sync.mjs --check
       - name: Guards and OpenCode permission rules agree
         run: node factory/guards/selftest.mjs
+      - name: Factory files describe this repository (FAC-014)
+        run: node factory/scripts/check-factory-drift.mjs
+      - name: Factory drift checker tests
+        run: node --test factory/scripts/check-factory-drift.test.mjs
       - name: Factory agents, skills, guards and rules are described in spec
         run: node factory/scripts/check-factory-docs.mjs
       - name: Factory docs check tests pass
