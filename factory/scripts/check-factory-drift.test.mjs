@@ -212,3 +212,16 @@ test("FAC-014 AC2: CLI exits 0 on clean repo and exits 1 printing file:line: rea
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("FAC-014 AC1: excludes *.test.mjs synthetic test fixtures from drift scanning", () => {
+  const dir = makeTempRepo({
+    ...BASE_REPO_FILES,
+    "factory/scripts/sample.test.mjs": 'const fake = "factory/agents/unlisted-agent.md";\n',
+  });
+  try {
+    const findings = checkFactoryDrift({ root: dir });
+    assert.deepEqual(findings, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

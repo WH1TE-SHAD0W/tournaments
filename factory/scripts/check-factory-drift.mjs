@@ -12,8 +12,11 @@ const DEFAULT_ROOT = resolve(HERE, "../..");
 
 const EXCLUDED_FILES = new Set([
   "factory/scripts/check-factory-drift.mjs",
-  "factory/scripts/check-factory-drift.test.mjs",
 ]);
+
+function isExcludedFile(relPath) {
+  return EXCLUDED_FILES.has(relPath) || /\.test\.[mc]?js$/.test(relPath);
+}
 
 // Existing top-level directories in this repository whose cited subpaths must exist.
 const EXISTING_ROOT_DIRS = new Set([
@@ -94,7 +97,7 @@ export function collectTargetFiles(root = DEFAULT_ROOT) {
   for (const dir of ["factory", ".agents/skills"]) {
     for (const full of walk(join(root, dir))) {
       const rel = toPosix(relative(root, full));
-      if (!EXCLUDED_FILES.has(rel)) files.push(rel);
+      if (!isExcludedFile(rel)) files.push(rel);
     }
   }
   return files.sort();
