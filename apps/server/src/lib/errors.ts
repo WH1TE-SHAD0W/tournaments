@@ -1,28 +1,28 @@
-import type { Context, Env, Hono, Schema } from "hono";
-import { ZodError } from "zod";
+import type { Context, Env, Hono, Schema } from 'hono';
+import { ZodError } from 'zod';
 
 /**
  * Catalogue of machine-readable error codes returned by the API (PLT-001, I18N-001).
  * The server never returns user-facing prose; the SPA maps these codes to Slovak copy.
  */
 export const ERROR_CODES = {
-  VALIDATION_ERROR: "VALIDATION_ERROR",
-  BAD_REQUEST: "BAD_REQUEST",
-  UNAUTHORIZED: "UNAUTHORIZED",
-  INVALID_PIN: "INVALID_PIN",
-  PIN_VERSION_MISMATCH: "PIN_VERSION_MISMATCH",
-  FORBIDDEN: "FORBIDDEN",
-  REGISTRATION_CLOSED: "REGISTRATION_CLOSED",
-  TURNSTILE_FAILED: "TURNSTILE_FAILED",
-  NOT_FOUND: "NOT_FOUND",
-  CONFLICT: "CONFLICT",
-  REGISTRATION_FULL: "REGISTRATION_FULL",
-  MATCH_ALREADY_LIVE: "MATCH_ALREADY_LIVE",
-  MATCH_LOCKED: "MATCH_LOCKED",
-  STALE_VERSION: "STALE_VERSION",
-  INVALID_STATE: "INVALID_STATE",
-  RATE_LIMITED: "RATE_LIMITED",
-  INTERNAL_ERROR: "INTERNAL_ERROR",
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  BAD_REQUEST: 'BAD_REQUEST',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  INVALID_PIN: 'INVALID_PIN',
+  PIN_VERSION_MISMATCH: 'PIN_VERSION_MISMATCH',
+  FORBIDDEN: 'FORBIDDEN',
+  REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
+  TURNSTILE_FAILED: 'TURNSTILE_FAILED',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  REGISTRATION_FULL: 'REGISTRATION_FULL',
+  MATCH_ALREADY_LIVE: 'MATCH_ALREADY_LIVE',
+  MATCH_LOCKED: 'MATCH_LOCKED',
+  STALE_VERSION: 'STALE_VERSION',
+  INVALID_STATE: 'INVALID_STATE',
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -45,17 +45,17 @@ export class AppError extends Error {
 
   constructor(status: ErrorHttpStatus, code: ErrorCode, field?: string) {
     super(code);
-    this.name = "AppError";
+    this.name = 'AppError';
     this.status = status;
     this.code = code;
-    if (field !== undefined && field !== "") {
+    if (field !== undefined && field !== '') {
       this.field = field;
     }
   }
 }
 
 function buildErrorBody(code: ErrorCode, field?: string): ErrorResponse {
-  if (field !== undefined && field !== "") {
+  if (field !== undefined && field !== '') {
     return { code, field };
   }
   return { code };
@@ -66,7 +66,7 @@ function extractZodField(err: ZodError): string | undefined {
   if (!firstIssue || firstIssue.path.length === 0) {
     return undefined;
   }
-  return firstIssue.path.map((segment) => String(segment)).join(".");
+  return firstIssue.path.map((segment) => String(segment)).join('.');
 }
 
 /**
@@ -85,23 +85,16 @@ export function errorResponse<S extends ErrorHttpStatus>(
  * Register Hono `onError` and `notFound` handlers so every failure produces a
  * `{ code, field? }` JSON payload without prose, stack traces, or echoed input.
  */
-export function registerErrorHandlers<
-  E extends Env,
-  S extends Schema,
-  BasePath extends string,
->(app: Hono<E, S, BasePath>): Hono<E, S, BasePath> {
+export function registerErrorHandlers<E extends Env, S extends Schema, BasePath extends string>(
+  app: Hono<E, S, BasePath>,
+): Hono<E, S, BasePath> {
   app.onError((err, c) => {
     if (err instanceof AppError) {
       return errorResponse(c, err.status, err.code, err.field);
     }
 
     if (err instanceof ZodError) {
-      return errorResponse(
-        c,
-        400,
-        ERROR_CODES.VALIDATION_ERROR,
-        extractZodField(err),
-      );
+      return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, extractZodField(err));
     }
 
     return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);

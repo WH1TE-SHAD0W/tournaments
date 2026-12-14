@@ -1,11 +1,10 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 function isPostgresUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return (
-      (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
-      url.hostname.length > 0
+      (url.protocol === 'postgres:' || url.protocol === 'postgresql:') && url.hostname.length > 0
     );
   } catch {
     return false;
@@ -15,10 +14,7 @@ function isPostgresUrl(value: string): boolean {
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      url.hostname.length > 0
-    );
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0;
   } catch {
     return false;
   }
@@ -28,11 +24,11 @@ function isHttpOrigin(value: string): boolean {
   try {
     const url = new URL(value);
     return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
       url.hostname.length > 0 &&
-      url.pathname === "/" &&
-      url.search === "" &&
-      url.hash === ""
+      url.pathname === '/' &&
+      url.search === '' &&
+      url.hash === ''
     );
   } catch {
     return false;
@@ -58,14 +54,14 @@ const portSchema = z
     if (value === undefined) {
       return 3000;
     }
-    if (typeof value === "number") {
+    if (typeof value === 'number') {
       return value;
     }
     const trimmed = value.trim();
     if (!/^\d+$/.test(trimmed)) {
       ctx.addIssue({
-        code: "invalid_type",
-        expected: "number",
+        code: 'invalid_type',
+        expected: 'number',
       });
       return z.NEVER;
     }
@@ -74,7 +70,7 @@ const portSchema = z
   .pipe(z.number().int().min(1).max(65535));
 
 export const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
   DATABASE_URL: z.string().trim().min(1).refine(isPostgresUrl),
   APP_ORIGIN: z.string().trim().min(1).refine(isHttpOrigin).optional(),
@@ -100,9 +96,9 @@ export class EnvValidationError extends Error {
   readonly issues: ReadonlyArray<EnvValidationIssue>;
 
   constructor(issues: ReadonlyArray<EnvValidationIssue>) {
-    const summary = issues.map((i) => `${i.variable} (${i.code})`).join(", ");
+    const summary = issues.map((i) => `${i.variable} (${i.code})`).join(', ');
     super(`Invalid server environment configuration: ${summary}`);
-    this.name = "EnvValidationError";
+    this.name = 'EnvValidationError';
     this.issues = issues;
   }
 }
@@ -116,8 +112,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerEnv {
   const seen = new Set<string>();
   const issues: EnvValidationIssue[] = [];
   for (const issue of result.error.issues) {
-    const variable =
-      issue.path.length > 0 ? String(issue.path[0]) : "ENVIRONMENT";
+    const variable = issue.path.length > 0 ? String(issue.path[0]) : 'ENVIRONMENT';
     const dedupeKey = `${variable}:${issue.code}`;
     if (!seen.has(dedupeKey)) {
       seen.add(dedupeKey);

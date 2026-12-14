@@ -1,0 +1,17 @@
+/**
+ * Combined Drizzle PostgreSQL schema (ADR 0010, ADR 0011).
+ *
+ * Each module defines its tables in `apps/server/src/modules/<module>/schema.ts`
+ * and is re-exported here so `drizzle(pool, { schema })` and `drizzle-kit`
+ * share a single view of the schema:
+ * - registration
+ * - divisions
+ * - scoring
+ * - live
+ * - tables
+ * - playoffs
+ * - public
+ * - admin
+ * - privacy
+ */
+export {};
