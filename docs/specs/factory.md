@@ -111,7 +111,7 @@ answers (ADR 0013).
 
 ### FAC-003 Every change is reviewed against its spec before the owner sees it
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `.github/pull_request_template.md` (item 2, #73); item 1 waits for its issue
 - **Acceptance:**
   1. A separate review agent checks each change against the requirements it cites, the security and
      privacy rules, and the docs, and blocks it when anything is missing or extra.
@@ -145,7 +145,7 @@ answers (ADR 0013).
 
 ### FAC-006 The factory learns after every phase
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `.github/pull_request_template.md` (item 1, #73); items 2–3 wait for their issues
 - **Acceptance:**
   1. Every PR records its lessons.
   2. When a roadmap wave closes, the delivered work is re-checked against the specs, and the
