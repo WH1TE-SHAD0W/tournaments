@@ -16,10 +16,13 @@ Everything needed to set up, run and close the event, for two admin accounts.
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
   2. Every user record has a `role`; all accounts are `admin`. Every admin route refuses a request
      without a valid admin session (`401`).
-  3. There is no public sign-up: admin accounts are created by a command run by the owner.
-- **Open:** `context.md` §8 item 10: who holds the two admin accounts.
+  3. There is no public sign-up: the admin accounts (email and initial password) are defined in the
+     `.env` on each VM, and the server creates any of them that does not exist yet when it starts.
+     The values are never logged and never committed (FAC-016).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
-  (two accounts do not need a sign-up page).
+  (two accounts do not need a sign-up page). 2026-12-14: owner's answer to `context.md` §8 item 10
+  (#51): the admin accounts are defined in the `.env`; item 3 changed. Paid sign-in for other users
+  is a later phase (Stripe subscriptions, phase 7), not part of this requirement.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted

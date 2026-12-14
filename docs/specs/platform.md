@@ -91,8 +91,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   4. Secrets live in a `.env` on each VM outside the repository; the repository has only
      `.env.example`.
   5. No inbound ports are open at DkIT.
-- **Open:** `context.md` §8 item 10: which subdomain.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7.
+  6. Host names are configuration, not code: each stack's public host is set in its `.env` and its
+     Cloudflare Tunnel by the owner, and the repository names none. The staging host is chosen; the
+     production host is chosen once staging runs.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7. 2026-12-14: owner's answer
+  to `context.md` §8 item 10 (#51): staging host chosen by the owner, production later; item 6
+  added.
 
 ### PLT-009 CI on every pull request
 - **Status:** accepted
