@@ -114,6 +114,8 @@ export function addPoint(state: MatchScoreState, player: 1 | 2): MatchScoreState
     ...state,
     player1CurrentPoints: player === 1 ? state.player1CurrentPoints + 1 : state.player1CurrentPoints,
     player2CurrentPoints: player === 2 ? state.player2CurrentPoints + 1 : state.player2CurrentPoints,
+    lastScorer: player,
+    pointHistory: [...(state.pointHistory ?? []), player],
   };
 }
 
@@ -142,6 +144,8 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
     player1CurrentPoints: 0,
     player2CurrentPoints: 0,
     setIndex: state.setIndex + 1,
+    lastScorer: undefined,
+    pointHistory: [],
   };
 }
 
@@ -172,10 +176,22 @@ export function undo(state: MatchScoreState): MatchScoreState {
       player2CurrentPoints: lastSet.player2Points,
       setIndex: state.setIndex - 1,
       lastScorer: undefined,
+      pointHistory: [],
     };
   }
 
-  const scorer = state.lastScorer ?? (state.player1CurrentPoints > 0 && state.player2CurrentPoints === 0 ? 1 : state.player2CurrentPoints > 0 && state.player1CurrentPoints === 0 ? 2 : 1);
+  // RUL-003 AC1 & RUL-002 AC4: Undo removes the last point of the current set.
+  const history = state.pointHistory ?? [];
+  let scorer: 1 | 2;
+  let newHistory: (1 | 2)[];
+
+  if (history.length > 0) {
+    scorer = history[history.length - 1];
+    newHistory = history.slice(0, history.length - 1);
+  } else {
+    scorer = state.lastScorer ?? (state.player1CurrentPoints > 0 && state.player2CurrentPoints === 0 ? 1 : state.player2CurrentPoints > 0 && state.player1CurrentPoints === 0 ? 2 : 1);
+    newHistory = [];
+  }
 
   if (scorer === 1 && state.player1CurrentPoints === 0) {
     throw new Error('Cannot undo: player 1 has no points in this set.');
@@ -188,7 +204,8 @@ export function undo(state: MatchScoreState): MatchScoreState {
     ...state,
     player1CurrentPoints: scorer === 1 ? state.player1CurrentPoints - 1 : state.player1CurrentPoints,
     player2CurrentPoints: scorer === 2 ? state.player2CurrentPoints - 1 : state.player2CurrentPoints,
-    lastScorer: undefined,
+    lastScorer: newHistory.length > 0 ? newHistory[newHistory.length - 1] : undefined,
+    pointHistory: newHistory,
   };
 }
 
