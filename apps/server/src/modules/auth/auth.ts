@@ -13,7 +13,7 @@ export function createAuth(
   customDb: NodePgDatabase<Record<string, unknown>> | NodePgDatabase<typeof schema> = dbInstance,
 ) {
   return betterAuth({
-    database: drizzleAdapter(customDb as any, {
+    database: drizzleAdapter(customDb as Parameters<typeof drizzleAdapter>[0], {
       provider: 'pg',
       schema: {
         user: schema.user,
