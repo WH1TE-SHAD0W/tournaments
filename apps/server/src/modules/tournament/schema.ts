@@ -15,6 +15,7 @@ export const tournaments = pgTable('tournaments', {
   status: text('status', { enum: ['Draft', 'Running', 'Completed'] }).notNull().default('Draft'),
   settings: text('settings').notNull().default('{}'), // Stored JSON configuration for divisions, match formats, tables, tiebreakers, registration settings
   registrationKeyHash: text('registration_key_hash'),
+  registrationOpen: boolean('registration_open').notNull().default(false),
   refereePinHash: text('referee_pin_hash').notNull(),
   pinVersion: integer('pin_version').notNull().default(1),
   singletonKey: boolean('singleton_key').notNull().default(true).unique(),

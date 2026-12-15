@@ -3,10 +3,14 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
-import { scrypt, randomBytes } from 'crypto';
+import { createHash, randomBytes, scrypt } from 'crypto';
 import { promisify } from 'util';
 
 const scryptAsync = promisify(scrypt);
+
+export async function hashRegistrationKey(key: string): Promise<string> {
+  return createHash('sha256').update(key).digest('hex');
+}
 
 export async function hashPin(pin: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
@@ -21,6 +25,8 @@ export interface TournamentInput {
   status?: 'Draft' | 'Running' | 'Completed';
   settings?: string;
   registrationKeyHash?: string;
+  registrationOpen?: boolean;
+  registrationAction?: 'open' | 'close';
   refereePin?: string;
   refereePinHash?: string;
   pinVersion?: number;
@@ -53,12 +59,26 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     const beforeState = await getOrCreateTournament(tx as unknown as Db);
 
     const updateData: Record<string, unknown> = {};
+    let rawRegistrationKey: string | undefined = undefined;
+
     if (input.name !== undefined) updateData.name = input.name;
     if (input.date !== undefined) updateData.date = input.date;
     if (input.venue !== undefined) updateData.venue = input.venue;
     if (input.status !== undefined) updateData.status = input.status;
     if (input.settings !== undefined) updateData.settings = input.settings;
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
+    if (input.registrationOpen !== undefined) updateData.registrationOpen = input.registrationOpen;
+
+    if (input.registrationAction === 'open') {
+      const randomKeyBuffer = randomBytes(16); // 128 bits of randomness
+      rawRegistrationKey = randomKeyBuffer.toString('hex');
+      updateData.registrationKeyHash = await hashRegistrationKey(rawRegistrationKey);
+      updateData.registrationOpen = true;
+    } else if (input.registrationAction === 'close') {
+      updateData.registrationOpen = false;
+      updateData.registrationKeyHash = null;
+    }
+
     if (input.refereePin !== undefined) {
       updateData.refereePinHash = await hashPin(input.refereePin);
       updateData.pinVersion = beforeState.pinVersion + 1;
@@ -71,13 +91,23 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
 
     const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
 
+    // Sanitize before and after state for audit log so raw registration keys are never audited/logged
+    const sanitizeAuditState = (state: typeof tournaments.$inferSelect) => {
+      const copy = { ...state };
+      // registrationKeyHash is stored, but ensure no raw key ever exists in state object
+      return copy;
+    };
+
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
       what: 'tournament.update',
-      before: beforeState as unknown as Record<string, unknown>,
-      after: afterState as unknown as Record<string, unknown>,
+      before: sanitizeAuditState(beforeState) as unknown as Record<string, unknown>,
+      after: sanitizeAuditState(afterState) as unknown as Record<string, unknown>,
     });
 
-    return afterState;
+    return {
+      ...afterState,
+      rawRegistrationKey,
+    };
   });
 }

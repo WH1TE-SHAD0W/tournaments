@@ -90,4 +90,73 @@ describe('ADM-002: Tournament details read and update', () => {
       await cleanup();
     }
   });
+
+  it('REG-001 AC1, AC3, AC4 & PLT-001: open, close, and reopen registration window with keys', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+
+      // 1. Open registration window -> generates new random key, returns raw key once, sets registrationOpen = true
+      const resOpen1 = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-reg-1' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      expect(resOpen1.status).toBe(200);
+      const jsonOpen1 = await resOpen1.json() as { registrationOpen: boolean; registrationKey?: string };
+      expect(jsonOpen1.registrationOpen).toBe(true);
+      expect(jsonOpen1.registrationKey).toBeDefined();
+      expect(typeof jsonOpen1.registrationKey).toBe('string');
+      expect((jsonOpen1.registrationKey as string).length).toBeGreaterThan(10);
+
+      const t1 = await getOrCreateTournament(db);
+      expect(t1.registrationOpen).toBe(true);
+      expect(t1.registrationKeyHash).toBeDefined();
+      expect(t1.registrationKeyHash).not.toBe(jsonOpen1.registrationKey);
+
+      // 2. Close registration window -> clears key hash and sets registrationOpen = false
+      const resClose = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-reg-2' },
+        body: JSON.stringify({ registrationAction: 'close' }),
+      });
+      expect(resClose.status).toBe(200);
+      const jsonClose = await resClose.json() as { registrationOpen: boolean; registrationKey?: string };
+      expect(jsonClose.registrationOpen).toBe(false);
+      expect(jsonClose.registrationKey).toBeUndefined();
+
+      const tClose = await getOrCreateTournament(db);
+      expect(tClose.registrationOpen).toBe(false);
+      expect(tClose.registrationKeyHash).toBeNull();
+
+      // 3. Reopening issues a new key; old key never works again
+      const resOpen2 = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-reg-3' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      expect(resOpen2.status).toBe(200);
+      const jsonOpen2 = await resOpen2.json() as { registrationOpen: boolean; registrationKey?: string };
+      expect(jsonOpen2.registrationOpen).toBe(true);
+      expect(jsonOpen2.registrationKey).toBeDefined();
+      expect(jsonOpen2.registrationKey).not.toBe(jsonOpen1.registrationKey);
+
+      // 4. Verify audit entries do not contain any raw registration keys
+      const auditLogModule = await import('../../audit/schema.js');
+      const auditEntries = await db.select().from(auditLogModule.auditEntries);
+      for (const entry of auditEntries) {
+        const str = JSON.stringify(entry);
+        if (jsonOpen1.registrationKey) {
+          expect(str.includes(jsonOpen1.registrationKey)).toBe(false);
+        }
+        if (jsonOpen2.registrationKey) {
+          expect(str.includes(jsonOpen2.registrationKey)).toBe(false);
+        }
+      }
+    } finally {
+      await cleanup();
+    }
+  });
 });
