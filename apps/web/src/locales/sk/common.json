@@ -27,5 +27,31 @@
     "timeout": "Oddychový čas",
     "undo": "Späť",
     "diploma": "Diplom"
+  },
+  "routes": {
+    "admin": {
+      "title": "Administrácia",
+      "loading": "Načítava sa administračná konzola..."
+    },
+    "index": {
+      "title": "Prehľad",
+      "loading": "Načítava sa turnaj..."
+    },
+    "player": {
+      "title": "Hráč",
+      "loading": "Načítava sa profil hráča..."
+    },
+    "referee": {
+      "title": "Rozhodca",
+      "loading": "Načítava sa rozhranie rozhodcu..."
+    },
+    "register": {
+      "title": "Registrácia",
+      "loading": "Načítava sa registračný formulár..."
+    },
+    "tv": {
+      "title": "TV režim",
+      "loading": "Načítava sa TV obrazovka..."
+    }
   }
 }
