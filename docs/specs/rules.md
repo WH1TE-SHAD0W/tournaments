@@ -173,8 +173,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
 
 ### RUL-014 Walkovers and retirements produce a result
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #176, #177
 - **Acceptance:**
   1. A walkover is recorded either as 11-0 for every set needed or as a flagged win without points,
      as configured; the default is a flagged win.

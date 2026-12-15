@@ -270,6 +270,35 @@ export function addPoint(state: MatchScoreState, player: 1 | 2): MatchScoreState
 }
 
 /**
+ * Computes a retirement result for a match (RUL-014 AC2).
+ * Keeps all completed sets plus the current set in-progress (if any points were played),
+ * and awards the match winner to the opponent of the retiring player.
+ */
+export function retirementResult(
+  state: MatchScoreState,
+  retiringPlayer: 1 | 2
+): { sets: readonly FinishedSet[]; winner: 1 | 2 } {
+  if (retiringPlayer !== 1 && retiringPlayer !== 2) {
+    throw new Error(`Invalid retiring player: ${retiringPlayer}. Must be 1 or 2.`);
+  }
+
+  const winner: 1 | 2 = retiringPlayer === 1 ? 2 : 1;
+  const sets: FinishedSet[] = [...state.sets];
+
+  if (state.player1CurrentPoints > 0 || state.player2CurrentPoints > 0) {
+    sets.push({
+      player1Points: state.player1CurrentPoints,
+      player2Points: state.player2CurrentPoints,
+    });
+  }
+
+  return {
+    sets,
+    winner,
+  };
+}
+
+/**
  * Confirms the current finished set, stores it in the match sets list,
  * and opens the next set (RUL-001 AC4).
  * Refuses if the current set is not finished or if the match is already won.
@@ -296,6 +325,35 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
     setIndex: state.setIndex + 1,
     lastScorer: undefined,
     pointHistory: [],
+  };
+}
+
+/**
+ * Computes a retirement result for a match (RUL-014 AC2).
+ * Keeps all completed sets plus the current set in-progress (if any points were played),
+ * and awards the match winner to the opponent of the retiring player.
+ */
+export function retirementResult(
+  state: MatchScoreState,
+  retiringPlayer: 1 | 2
+): { sets: readonly FinishedSet[]; winner: 1 | 2 } {
+  if (retiringPlayer !== 1 && retiringPlayer !== 2) {
+    throw new Error(`Invalid retiring player: ${retiringPlayer}. Must be 1 or 2.`);
+  }
+
+  const winner: 1 | 2 = retiringPlayer === 1 ? 2 : 1;
+  const sets: FinishedSet[] = [...state.sets];
+
+  if (state.player1CurrentPoints > 0 || state.player2CurrentPoints > 0) {
+    sets.push({
+      player1Points: state.player1CurrentPoints,
+      player2Points: state.player2CurrentPoints,
+    });
+  }
+
+  return {
+    sets,
+    winner,
   };
 }
 
@@ -356,6 +414,35 @@ export function undo(state: MatchScoreState): MatchScoreState {
     player2CurrentPoints: scorer === 2 ? state.player2CurrentPoints - 1 : state.player2CurrentPoints,
     lastScorer: newHistory.length > 0 ? newHistory[newHistory.length - 1] : undefined,
     pointHistory: newHistory,
+  };
+}
+
+/**
+ * Computes a retirement result for a match (RUL-014 AC2).
+ * Keeps all completed sets plus the current set in-progress (if any points were played),
+ * and awards the match winner to the opponent of the retiring player.
+ */
+export function retirementResult(
+  state: MatchScoreState,
+  retiringPlayer: 1 | 2
+): { sets: readonly FinishedSet[]; winner: 1 | 2 } {
+  if (retiringPlayer !== 1 && retiringPlayer !== 2) {
+    throw new Error(`Invalid retiring player: ${retiringPlayer}. Must be 1 or 2.`);
+  }
+
+  const winner: 1 | 2 = retiringPlayer === 1 ? 2 : 1;
+  const sets: FinishedSet[] = [...state.sets];
+
+  if (state.player1CurrentPoints > 0 || state.player2CurrentPoints > 0) {
+    sets.push({
+      player1Points: state.player1CurrentPoints,
+      player2Points: state.player2CurrentPoints,
+    });
+  }
+
+  return {
+    sets,
+    winner,
   };
 }
 

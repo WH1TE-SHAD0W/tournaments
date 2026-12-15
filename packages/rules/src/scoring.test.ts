@@ -9,6 +9,7 @@ import {
   undo,
   validateScore,
   walkoverResult,
+  retirementResult,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -336,6 +337,35 @@ describe('Walkover results (RUL-014 AC1, AC3)', () => {
       { player1Points: 0, player2Points: 11 },
       { player1Points: 0, player2Points: 11 },
       { player1Points: 0, player2Points: 11 },
+    ]);
+  });
+
+  it('RUL-014 AC2: retirement result keeps the sets and points played and awards the match to the opponent', () => {
+    let s = createMatchScoreState(5, 1);
+    // Complete set 1: 11-5 for player 1
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    for (let i = 0; i < 5; i++) s = addPoint(s, 2);
+    s = confirmSet(s);
+
+    // In-progress set 2: player 1 has 4 points, player 2 has 7 points
+    s = addPoint(s, 1);
+    s = addPoint(s, 1);
+    s = addPoint(s, 1);
+    s = addPoint(s, 1);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+    s = addPoint(s, 2);
+
+    // Player 1 retires
+    const result = retirementResult(s, 1);
+    expect(result.winner).toBe(2);
+    expect(result.sets).toEqual([
+      { player1Points: 11, player2Points: 5 },
+      { player1Points: 4, player2Points: 7 },
     ]);
   });
 });
