@@ -39,38 +39,67 @@ describe('Berger fixtures for even and odd groups (RUL-004 AC1, AC2, AC3, AC4, A
     expect(new Set([p1, p2])).toEqual(new Set([1, 3]));
   });
 
-  it('RUL-004 AC4 & AC5: generates valid Berger fixtures for group of 6 (every pair meets once, nobody plays twice in a round)', () => {
-    const n = 6;
-    const rounds = bergerRounds(n);
-    expect(rounds).toHaveLength(n - 1);
+  it('RUL-004 AC4: generates valid Berger properties for every group size from 3 to 6 (every pair meets once, nobody plays twice in a round, odd groups have one bye per player)', () => {
+    for (let n = 3; n <= 6; n++) {
+      const rounds = bergerRounds(n);
+      expect(rounds).toHaveLength(n % 2 === 0 ? n - 1 : n);
 
-    const allPairs = new Set<string>();
+      const allPairs = new Set<string>();
+      const playerByeCounts = new Map<number, number>();
+      for (let i = 1; i <= n; i++) {
+        playerByeCounts.set(i, 0);
+      }
 
-    rounds.forEach((round, rIndex) => {
-      const playersInRound = new Set<number>();
-      expect(round).toHaveLength(n / 2);
+      const playerRoundCounts = new Map<number, number>();
+      for (let i = 1; i <= n; i++) {
+        playerRoundCounts.set(i, 0);
+      }
 
-      round.forEach(([p1, p2]) => {
-        expect(p1).toBeGreaterThanOrEqual(1);
-        expect(p1).toBeLessThanOrEqual(n);
-        expect(p2).toBeGreaterThanOrEqual(1);
-        expect(p2).toBeLessThanOrEqual(n);
-        expect(p1).not.toBe(p2);
+      rounds.forEach((round) => {
+        const playersInRound = new Set<number>();
+        expect(round).toHaveLength(Math.floor(n / 2));
 
-        expect(playersInRound.has(p1)).toBe(false);
-        expect(playersInRound.has(p2)).toBe(false);
-        playersInRound.add(p1);
-        playersInRound.add(p2);
+        round.forEach(([p1, p2]) => {
+          expect(p1).toBeGreaterThanOrEqual(1);
+          expect(p1).toBeLessThanOrEqual(n);
+          expect(p2).toBeGreaterThanOrEqual(1);
+          expect(p2).toBeLessThanOrEqual(n);
+          expect(p1).not.toBe(p2);
 
-        const canonical = p1 < p2 ? `${p1}-${p2}` : `${p2}-${p1}`;
-        expect(allPairs.has(canonical)).toBe(false);
-        allPairs.add(canonical);
+          expect(playersInRound.has(p1)).toBe(false);
+          expect(playersInRound.has(p2)).toBe(false);
+          playersInRound.add(p1);
+          playersInRound.add(p2);
+
+          playerRoundCounts.set(p1, (playerRoundCounts.get(p1) || 0) + 1);
+          playerRoundCounts.set(p2, (playerRoundCounts.get(p2) || 0) + 1);
+
+          const canonical = p1 < p2 ? `${p1}-${p2}` : `${p2}-${p1}`;
+          expect(allPairs.has(canonical)).toBe(false);
+          allPairs.add(canonical);
+        });
+
+        if (n % 2 !== 0) {
+          const restingPlayers = [];
+          for (let i = 1; i <= n; i++) {
+            if (!playersInRound.has(i)) {
+              restingPlayers.push(i);
+            }
+          }
+          expect(restingPlayers).toHaveLength(1);
+          const restedPlayer = restingPlayers[0];
+          playerByeCounts.set(restedPlayer, (playerByeCounts.get(restedPlayer) || 0) + 1);
+        }
       });
 
-      expect(playersInRound.size).toBe(n);
-      expect(rIndex).toBeGreaterThanOrEqual(0);
-    });
+      const expectedPairs = (n * (n - 1)) / 2;
+      expect(allPairs.size).toBe(expectedPairs);
 
-    expect(allPairs.size).toBe(15);
+      if (n % 2 !== 0) {
+        for (let i = 1; i <= n; i++) {
+          expect(playerByeCounts.get(i)).toBe(1);
+        }
+      }
+    }
   });
 });
