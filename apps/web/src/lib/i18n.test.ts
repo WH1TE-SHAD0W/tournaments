@@ -20,6 +20,15 @@ test('I18N-002 AC1: Slovak plurals format correctly for 0, 1, 3, 5 matches', () 
   assert.equal(i18n.t('terms.match_count', { count: 5 }), '5 zápasov');
 });
 
+test('I18N-004 AC1: Slovak diacritics string completeness for fonts testing', () => {
+  const lowercase = 'á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž';
+  const uppercase = 'Á Ä Č Ď É Í Ĺ Ľ Ň Ó Ô Ŕ Š Ť Ú Ý Ž';
+  const diacriticsChars = [...lowercase, ...uppercase].filter(c => c !== ' ');
+  assert.equal(diacriticsChars.length, 32);
+  assert.ok(diacriticsChars.includes('á'));
+  assert.ok(diacriticsChars.includes('Ž'));
+});
+
 // Compile-time guard: missing keys and unknown namespaces must fail `tsc --noEmit`.
 // eslint-disable-next-line no-constant-condition
 if (false) {
