@@ -269,34 +269,7 @@ export function addPoint(state: MatchScoreState, player: 1 | 2): MatchScoreState
   };
 }
 
-/**
- * Computes a retirement result for a match (RUL-014 AC2).
- * Keeps all completed sets plus the current set in-progress (if any points were played),
- * and awards the match winner to the opponent of the retiring player.
- */
-export function retirementResult(
-  state: MatchScoreState,
-  retiringPlayer: 1 | 2
-): { sets: readonly FinishedSet[]; winner: 1 | 2 } {
-  if (retiringPlayer !== 1 && retiringPlayer !== 2) {
-    throw new Error(`Invalid retiring player: ${retiringPlayer}. Must be 1 or 2.`);
-  }
 
-  const winner: 1 | 2 = retiringPlayer === 1 ? 2 : 1;
-  const sets: FinishedSet[] = [...state.sets];
-
-  if (state.player1CurrentPoints > 0 || state.player2CurrentPoints > 0) {
-    sets.push({
-      player1Points: state.player1CurrentPoints,
-      player2Points: state.player2CurrentPoints,
-    });
-  }
-
-  return {
-    sets,
-    winner,
-  };
-}
 
 /**
  * Confirms the current finished set, stores it in the match sets list,
@@ -328,34 +301,7 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
   };
 }
 
-/**
- * Computes a retirement result for a match (RUL-014 AC2).
- * Keeps all completed sets plus the current set in-progress (if any points were played),
- * and awards the match winner to the opponent of the retiring player.
- */
-export function retirementResult(
-  state: MatchScoreState,
-  retiringPlayer: 1 | 2
-): { sets: readonly FinishedSet[]; winner: 1 | 2 } {
-  if (retiringPlayer !== 1 && retiringPlayer !== 2) {
-    throw new Error(`Invalid retiring player: ${retiringPlayer}. Must be 1 or 2.`);
-  }
 
-  const winner: 1 | 2 = retiringPlayer === 1 ? 2 : 1;
-  const sets: FinishedSet[] = [...state.sets];
-
-  if (state.player1CurrentPoints > 0 || state.player2CurrentPoints > 0) {
-    sets.push({
-      player1Points: state.player1CurrentPoints,
-      player2Points: state.player2CurrentPoints,
-    });
-  }
-
-  return {
-    sets,
-    winner,
-  };
-}
 
 /**
  * Undoes the last point or reopens the previous confirmed set (RUL-003, RUL-002 AC4).
@@ -445,5 +391,7 @@ export function retirementResult(
     winner,
   };
 }
+
+
 
 

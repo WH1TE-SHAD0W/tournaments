@@ -346,6 +346,7 @@ describe('Walkover results (RUL-014 AC1, AC3)', () => {
     for (let i = 0; i < 11; i++) s = addPoint(s, 1);
     for (let i = 0; i < 5; i++) s = addPoint(s, 2);
     s = confirmSet(s);
+    s = confirmSet(s);
 
     // In-progress set 2: player 1 has 4 points, player 2 has 7 points
     s = addPoint(s, 1);
