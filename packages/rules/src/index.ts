@@ -3,10 +3,7 @@
  * Pure functions in packages/rules take an implementation of this interface
  * instead of calling Math.random().
  */
-export interface Rng {
-  /** Returns a pseudo-random number in the range [0, 1). */
-  next(): number;
-}
+export * from './matchState';
 
 /**
  * Creates a simple deterministic pseudo-random number generator (e.g. Linear Congruential Generator)
