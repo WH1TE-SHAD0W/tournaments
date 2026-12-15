@@ -83,6 +83,7 @@ export const envSchema = z.object({
   SMTP_USER: z.string().trim().min(1).optional(),
   SMTP_PASS: z.string().trim().min(1).optional(),
   SMTP_FROM: z.string().trim().min(1).optional(),
+  SENTRY_DSN: z.string().trim().min(1).refine(isSentryDsn).optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
