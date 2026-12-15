@@ -30,7 +30,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       expect(setCookie).toContain('SameSite=Lax');
       expect(setCookie).toContain('Max-Age=43200'); // 12 hours in seconds
 
-      const data = (await res.json()) as { code?: string; field?: string };
+      const data = await res.json();
       expect(data).toEqual({ success: true, pinVersion: 1 });
     } finally {
       await cleanup();
@@ -79,15 +79,14 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
     }
   });
 
-  it('SCO-001 AC1: tampered cookie is rejected with 401', async () => {
+  it('SCO-001 AC1: tampered cookie is rejected with 401 and clears cookie', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const pinHash = await hashPin('1234');
       await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
 
       const app = new Hono()
-        .route('/api/referee', createRefereeAuthRoutes(db))
-        .get('/api/referee/protected', createRefereeAuthMiddleware(db), (c) => c.json({ ok: true }));
+        .route('/api/referee', createRefereeAuthRoutes(db));
       registerErrorHandlers(app);
 
       // Sign in validly
@@ -102,25 +101,27 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       // Tamper signature part
       const tamperedCookieVal = cookieVal.replace(/\.[a-f0-9]+$/, '.badsignature');
 
-      const res = await app.request('/api/referee/protected', {
+      const res = await app.request('/api/referee/session', {
         headers: { cookie: `referee_session=${tamperedCookieVal}` },
       });
 
       expect(res.status).toBe(401);
+      const setCookie = res.headers.get('set-cookie');
+      expect(setCookie).toBeDefined();
+      expect(setCookie).toContain('Max-Age=0');
     } finally {
       await cleanup();
     }
   });
 
-  it('SCO-001 AC2: changing PIN increases version and invalidates existing cookies', async () => {
+  it('SCO-001 AC2: GET /api/referee/session succeeds with valid cookie and fails with 401 after PIN change', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const pinHash = await hashPin('1234');
       await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
 
       const app = new Hono()
-        .route('/api/referee', createRefereeAuthRoutes(db))
-        .get('/api/referee/protected', createRefereeAuthMiddleware(db), (c) => c.json({ ok: true }));
+        .route('/api/referee', createRefereeAuthRoutes(db));
       registerErrorHandlers(app);
 
       // 1. Sign in with version 1
@@ -131,20 +132,25 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       });
       const cookie = signinRes.headers.get('set-cookie');
 
-      // 2. Verify protected route succeeds with cookie
-      const checkBefore = await app.request('/api/referee/protected', {
+      // 2. Verify /api/referee/session succeeds with cookie
+      const checkBefore = await app.request('/api/referee/session', {
         headers: { cookie: cookie! },
       });
       expect(checkBefore.status).toBe(200);
+      const sessionData = await checkBefore.json();
+      expect(sessionData.success).toBe(true);
 
       // 3. Admin changes PIN (increments pin version)
       await updateTournamentDetails(db, { refereePin: '5678' }, 'admin@tournaments.sk');
 
-      // 4. Verify protected route now returns 401 due to pin version mismatch
-      const checkAfter = await app.request('/api/referee/protected', {
+      // 4. Verify /api/referee/session now returns 401 due to pin version mismatch and clears cookie
+      const checkAfter = await app.request('/api/referee/session', {
         headers: { cookie: cookie! },
       });
       expect(checkAfter.status).toBe(401);
+      const clearCookieHeader = checkAfter.headers.get('set-cookie');
+      expect(clearCookieHeader).toBeDefined();
+      expect(clearCookieHeader).toContain('Max-Age=0');
     } finally {
       await cleanup();
     }
