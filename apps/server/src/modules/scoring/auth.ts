@@ -55,36 +55,6 @@ export async function verifyPin(storedHash: string, candidatePin: string): Promi
   }
 }
 
-export function createRefereeAuthRoutes(db: Db) {
-  const router = new Hono();
-
-  router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
-    const body = await c.req.json();
-    const tournament = await getOrCreateTournament(db);
-    const isValid = await verifyPin(tournament.refereePinHash, body.pin);
-
-    if (!isValid) {
-      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
-    }
-
-    const payload = JSON.stringify({ pinVersion: tournament.pinVersion });
-    const signedPayload = signCookieValue(payload);
-
-    setAppCookie(c, COOKIE_NAME, signedPayload, {
-      maxAge: 12 * 60 * 60, // 12 hours
-    });
-
-    return c.json({ success: true, pinVersion: tournament.pinVersion });
-  });
-
-  router.post('/signout', async (c) => {
-    clearAppCookie(c, COOKIE_NAME);
-    return c.json({ success: true });
-  });
-
-  return router;
-}
-
 export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
   return async (c: Context, next) => {
     const cookieHeader = c.req.header('cookie');
@@ -130,4 +100,44 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
   };
+}
+
+export function createRefereeAuthRoutes(db: Db) {
+  const router = new Hono();
+
+  router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+    const body = await c.req.json();
+    const tournament = await getOrCreateTournament(db);
+    const isValid = await verifyPin(tournament.refereePinHash, body.pin);
+
+    if (!isValid) {
+      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+    }
+
+    const payload = JSON.stringify({ pinVersion: tournament.pinVersion });
+    const signedPayload = signCookieValue(payload);
+
+    setAppCookie(c, COOKIE_NAME, signedPayload, {
+      maxAge: 12 * 60 * 60, // 12 hours
+    });
+
+    return c.json({ success: true, pinVersion: tournament.pinVersion });
+  });
+
+  router.post('/signout', async (c) => {
+    clearAppCookie(c, COOKIE_NAME);
+    return c.json({ success: true });
+  });
+
+  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
+  const protectedRouter = new Hono()
+    .use('*', createRefereeAuthMiddleware(db))
+    .get('/session', (c) => {
+      const session = c.get('refereeSession');
+      return c.json({ success: true, session });
+    });
+
+  router.route('/', protectedRouter);
+
+  return router;
 }
