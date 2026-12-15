@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { scrypt, timingSafeEqual } from 'crypto';
+import { scrypt, timingSafeEqual, createHmac } from 'crypto';
 import { promisify } from 'util';
 import type { Db } from '../../lib/db.js';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { validateRequest } from '../../lib/validator.js';
+import type { Context, MiddlewareHandler } from 'hono';
 
 const scryptAsync = promisify(scrypt);
 
@@ -13,9 +15,32 @@ const pinSigninSchema = z.object({
   pin: z.string().min(1, 'PIN is required'),
 });
 
-const failedAttempts = new Map<string, { count: number; firstAttemptTime: number }>();
-const ATTEMPT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-const MAX_FAILED_ATTEMPTS = 5;
+const COOKIE_NAME = 'referee_session';
+const SIGNING_SECRET = process.env.BETTER_AUTH_SECRET || process.env.SESSION_SECRET || 'tournaments-referee-secret-key';
+
+function signCookieValue(value: string): string {
+  const hmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+  return `${value}.${hmac}`;
+}
+
+function unsignCookieValue(signedValue: string): string | null {
+  const lastDot = signedValue.lastIndexOf('.');
+  if (lastDot === -1) return null;
+  const value = signedValue.slice(0, lastDot);
+  const signature = signedValue.slice(lastDot + 1);
+  const expectedHmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+
+  try {
+    const sigBuf = Buffer.from(signature, 'hex');
+    const expectedBuf = Buffer.from(expectedHmac, 'hex');
+    if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return value;
+}
 
 export async function verifyPin(storedHash: string, candidatePin: string): Promise<boolean> {
   try {
@@ -33,42 +58,19 @@ export async function verifyPin(storedHash: string, candidatePin: string): Promi
 export function createRefereeAuthRoutes(db: Db) {
   const router = new Hono();
 
-  router.post('/signin', async (c) => {
-    const clientIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip') || 'local-client';
-    const now = Date.now();
-
-    const record = failedAttempts.get(clientIp);
-    if (record) {
-      if (now - record.firstAttemptTime > ATTEMPT_WINDOW_MS) {
-        failedAttempts.delete(clientIp);
-      } else if (record.count >= MAX_FAILED_ATTEMPTS) {
-        return errorResponse(c, 429, ERROR_CODES.RATE_LIMIT_EXCEEDED);
-      }
-    }
-
-    const body = await c.req.json().catch(() => null);
-    const parsed = pinSigninSchema.safeParse(body);
-    if (!parsed.success) {
-      return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
-    }
-
+  router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+    const body = await c.req.json();
     const tournament = await getOrCreateTournament(db);
-    const isValid = await verifyPin(tournament.refereePinHash, parsed.data.pin);
+    const isValid = await verifyPin(tournament.refereePinHash, body.pin);
 
     if (!isValid) {
-      const currentRecord = failedAttempts.get(clientIp);
-      if (!currentRecord || now - currentRecord.firstAttemptTime > ATTEMPT_WINDOW_MS) {
-        failedAttempts.set(clientIp, { count: 1, firstAttemptTime: now });
-      } else {
-        currentRecord.count += 1;
-      }
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
 
-    failedAttempts.delete(clientIp);
+    const payload = JSON.stringify({ pinVersion: tournament.pinVersion });
+    const signedPayload = signCookieValue(payload);
 
-    const cookieValue = JSON.stringify({ pinVersion: tournament.pinVersion });
-    setAppCookie(c, 'referee_session', cookieValue, {
+    setAppCookie(c, COOKIE_NAME, signedPayload, {
       maxAge: 12 * 60 * 60, // 12 hours
     });
 
@@ -76,15 +78,15 @@ export function createRefereeAuthRoutes(db: Db) {
   });
 
   router.post('/signout', async (c) => {
-    clearAppCookie(c, 'referee_session');
+    clearAppCookie(c, COOKIE_NAME);
     return c.json({ success: true });
   });
 
   return router;
 }
 
-export function createRefereeAuthMiddleware(db: Db) {
-  return async (c: { req: { header: (name: string) => string | undefined }; set: (key: string, value: unknown) => void }, next: () => Promise<unknown>) => {
+export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
+  return async (c: Context, next) => {
     const cookieHeader = c.req.header('cookie');
     if (!cookieHeader) {
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
@@ -97,23 +99,34 @@ export function createRefereeAuthMiddleware(db: Db) {
       })
     );
 
-    const sessionRaw = cookies['referee_session'];
-    if (!sessionRaw) {
+    const signedRaw = cookies[COOKIE_NAME];
+    if (!signedRaw) {
+      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+    }
+
+    const unsignedRaw = unsignCookieValue(signedRaw);
+    if (!unsignedRaw) {
+      clearAppCookie(c, COOKIE_NAME);
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
 
     try {
-      const sessionData = JSON.parse(sessionRaw);
-      const tournament = await getOrCreateTournament(db);
+      const sessionData = JSON.parse(unsignedRaw);
+      if (typeof sessionData.pinVersion !== 'number') {
+        clearAppCookie(c, COOKIE_NAME);
+        return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+      }
 
-      if (!sessionData.pinVersion || sessionData.pinVersion !== tournament.pinVersion) {
-        clearAppCookie(c, 'referee_session');
+      const tournament = await getOrCreateTournament(db);
+      if (sessionData.pinVersion !== tournament.pinVersion) {
+        clearAppCookie(c, COOKIE_NAME);
         return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
       }
 
       c.set('refereeSession', sessionData);
       return next();
     } catch {
+      clearAppCookie(c, COOKIE_NAME);
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
   };

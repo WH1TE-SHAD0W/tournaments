@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createRefereeAuthRoutes, createRefereeAuthMiddleware } from '../auth.js';
 import { updateTournamentDetails, hashPin } from '../../tournament/service.js';
+import { registerErrorHandlers } from '../../../lib/errors.js';
 
 describe('Referee Sign-in (SCO-001, PLT-001)', () => {
   it('SCO-001 AC1 & PLT-001 AC1, AC2, AC4: correct PIN sets a signed cookie valid for 12 hours with pinVersion', async () => {
@@ -12,6 +13,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
 
       const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+      registerErrorHandlers(app);
 
       const res = await app.request('/api/referee/signin', {
         method: 'POST',
@@ -35,6 +37,27 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
     }
   });
 
+  it('SCO-001 AC1: validation error returns 400 with failing field', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+      registerErrorHandlers(app);
+
+      const res = await app.request('/api/referee/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: '' }),
+      });
+
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(data.code).toBe('VALIDATION_ERROR');
+      expect(data.field).toBe('pin');
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('SCO-001 AC1: incorrect PIN returns 401 Unauthorized', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -42,11 +65,45 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
 
       const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+      registerErrorHandlers(app);
 
       const res = await app.request('/api/referee/signin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: '9999' }),
+      });
+
+      expect(res.status).toBe(401);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-001 AC1: tampered cookie is rejected with 401', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const pinHash = await hashPin('1234');
+      await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
+
+      const app = new Hono()
+        .route('/api/referee', createRefereeAuthRoutes(db))
+        .get('/api/referee/protected', createRefereeAuthMiddleware(db), (c) => c.json({ ok: true }));
+      registerErrorHandlers(app);
+
+      // Sign in validly
+      const signinRes = await app.request('/api/referee/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: '1234' }),
+      });
+      const cookie = signinRes.headers.get('set-cookie')!;
+      const cookieVal = cookie.split(';')[0].split('=')[1];
+
+      // Tamper signature part
+      const tamperedCookieVal = cookieVal.replace(/\.[a-f0-9]+$/, '.badsignature');
+
+      const res = await app.request('/api/referee/protected', {
+        headers: { cookie: `referee_session=${tamperedCookieVal}` },
       });
 
       expect(res.status).toBe(401);
@@ -64,6 +121,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       const app = new Hono()
         .route('/api/referee', createRefereeAuthRoutes(db))
         .get('/api/referee/protected', createRefereeAuthMiddleware(db), (c) => c.json({ ok: true }));
+      registerErrorHandlers(app);
 
       // 1. Sign in with version 1
       const signinRes = await app.request('/api/referee/signin', {
