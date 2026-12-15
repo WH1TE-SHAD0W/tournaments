@@ -74,7 +74,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-006 The group draw fills the places that are not pinned
 - **Status:** accepted
-- **Delivered by:** #110 (item 1)
+- **Delivered by:** #110 (item 1), #135
 - **Acceptance:**
   1. A random draw places every unpinned player; with the same random seed it gives the same result.
   2. Retired: there is no seeded draw.
