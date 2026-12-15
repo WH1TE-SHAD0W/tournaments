@@ -25,7 +25,6 @@ export interface TournamentInput {
   status?: 'Draft' | 'Running' | 'Completed';
   settings?: string;
   registrationKeyHash?: string;
-  registrationOpen?: boolean;
   registrationAction?: 'open' | 'close';
   refereePin?: string;
   refereePinHash?: string;
@@ -67,15 +66,12 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.status !== undefined) updateData.status = input.status;
     if (input.settings !== undefined) updateData.settings = input.settings;
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
-    if (input.registrationOpen !== undefined) updateData.registrationOpen = input.registrationOpen;
 
     if (input.registrationAction === 'open') {
       const randomKeyBuffer = randomBytes(16); // 128 bits of randomness
       rawRegistrationKey = randomKeyBuffer.toString('hex');
       updateData.registrationKeyHash = await hashRegistrationKey(rawRegistrationKey);
-      updateData.registrationOpen = true;
     } else if (input.registrationAction === 'close') {
-      updateData.registrationOpen = false;
       updateData.registrationKeyHash = null;
     }
 

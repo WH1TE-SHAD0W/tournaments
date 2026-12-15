@@ -19,6 +19,7 @@ export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context,
       venue: tournament.venue,
       status: tournament.status,
       settings: JSON.parse(tournament.settings),
+      registrationOpen: tournament.registrationKeyHash !== null,
     });
   });
 
@@ -41,7 +42,7 @@ export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context,
         venue: updated.venue,
         status: updated.status,
         settings: JSON.parse(updated.settings),
-        registrationOpen: updated.registrationOpen,
+        registrationOpen: updated.registrationKeyHash !== null,
       };
       if ('rawRegistrationKey' in updated && typeof updated.rawRegistrationKey === 'string' && updated.rawRegistrationKey) {
         responseBody.registrationKey = updated.rawRegistrationKey;

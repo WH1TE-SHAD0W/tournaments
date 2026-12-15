@@ -64,13 +64,6 @@
       "when": 1797362705199,
       "tag": "0008_fresh_liz_osborn",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1797363500000,
-      "tag": "0009_registration_open",
-      "breakpoints": true
     }
   ]
 }

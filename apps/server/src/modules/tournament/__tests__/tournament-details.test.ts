@@ -112,7 +112,6 @@ describe('ADM-002: Tournament details read and update', () => {
       expect((jsonOpen1.registrationKey as string).length).toBeGreaterThan(10);
 
       const t1 = await getOrCreateTournament(db);
-      expect(t1.registrationOpen).toBe(true);
       expect(t1.registrationKeyHash).toBeDefined();
       expect(t1.registrationKeyHash).not.toBe(jsonOpen1.registrationKey);
 
@@ -128,7 +127,6 @@ describe('ADM-002: Tournament details read and update', () => {
       expect(jsonClose.registrationKey).toBeUndefined();
 
       const tClose = await getOrCreateTournament(db);
-      expect(tClose.registrationOpen).toBe(false);
       expect(tClose.registrationKeyHash).toBeNull();
 
       // 3. Reopening issues a new key; old key never works again
@@ -142,6 +140,27 @@ describe('ADM-002: Tournament details read and update', () => {
       expect(jsonOpen2.registrationOpen).toBe(true);
       expect(jsonOpen2.registrationKey).toBeDefined();
       expect(jsonOpen2.registrationKey).not.toBe(jsonOpen1.registrationKey);
+
+      // 4. PLT-001 AC1: Invalid registrationAction -> 400 with field named
+      const resInvalidAction = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-reg-invalid' },
+        body: JSON.stringify({ registrationAction: 'invalid_action' }),
+      });
+      expect(resInvalidAction.status).toBe(400);
+      const jsonInvalid = await resInvalidAction.json() as { code: string; field: string };
+      expect(jsonInvalid.code).toBe('VALIDATION_ERROR');
+      expect(jsonInvalid.field).toBe('registrationAction');
+
+      // 5. PLT-001 AC2: Idempotent replay (same x-request-id) returns first result without regenerating key
+      const resIdempotent = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-reg-3' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      expect(resIdempotent.status).toBe(200);
+      const jsonIdempotent = await resIdempotent.json() as { registrationOpen: boolean; registrationKey?: string };
+      expect(jsonIdempotent.registrationKey).toBe(jsonOpen2.registrationKey);
 
       // 4. Verify audit entries do not contain any raw registration keys
       const auditLogModule = await import('../../audit/schema.js');
