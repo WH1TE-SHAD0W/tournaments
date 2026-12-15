@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, swapPlayersSchema, movePlayerSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -170,6 +170,31 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     }
   );
 
+  // Admin get division group sizes and small division options (DIV-005)
+  app.get(
+    '/:id/group-sizes',
+    adminAuthMiddleware,
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const result = await service.getDivisionGroupSizes(db, id);
+      return c.json(result);
+    }
+  );
+
+  // Admin run or re-run group draw (DIV-006)
+  app.post(
+    '/:id/draw',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: runDrawSchema }),
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const input = await c.req.json();
+      const result = await service.runDivisionDraw(db, id, input);
+      return c.json(result);
+    }
+  );
+
   // Admin update division stage (DIV-004)
   app.patch(
     '/:id/stage',
@@ -199,6 +224,32 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
         },
         lockedSummary: result.lockedSummary,
       });
+    }
+  );
+
+  // Admin swap players between groups (DIV-007)
+  app.post(
+    '/swap',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: swapPlayersSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      const result = await service.swapPlayers(db, input);
+      return c.json(result);
+    }
+  );
+
+  // Admin move player between groups (DIV-007)
+  app.post(
+    '/move',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: movePlayerSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      const result = await service.movePlayer(db, input);
+      return c.json(result);
     }
   );
 
