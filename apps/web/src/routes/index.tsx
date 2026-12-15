@@ -1,12 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-export type IndexSearch = Record<string, never>;
-
-function IndexComponent() {
-  return <div />;
-}
-
 export const Route = createFileRoute('/')({
-  validateSearch: (_search: Record<string, unknown>): IndexSearch => ({}),
-  component: IndexComponent,
+  component: IndexSkeleton,
 });
+
+function IndexSkeleton() {
+  return (
+    <div className="p-6 text-foreground">
+      <h1 className="text-2xl font-bold">Rally — Slovenský pohár</h1>
+      <p className="text-muted-foreground mt-2">Vitajte. Načítava sa hlavná stránka...</p>
+    </div>
+  );
+}

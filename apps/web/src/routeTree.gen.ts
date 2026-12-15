@@ -10,11 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as FontsTestRouteImport } from './routes/fonts-test'
+import { Route as PlayerRouteImport } from './routes/player'
+import { Route as RefereeRouteImport } from './routes/referee'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as TvRouteImport } from './routes/tv'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FontsTestRoute = FontsTestRouteImport.update({
@@ -22,31 +32,93 @@ const FontsTestRoute = FontsTestRouteImport.update({
   path: '/fonts-test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayerRoute = PlayerRouteImport.update({
+  id: '/player',
+  path: '/player',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefereeRoute = RefereeRouteImport.update({
+  id: '/referee',
+  path: '/referee',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TvRoute = TvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
+  '/player': typeof PlayerRoute
+  '/referee': typeof RefereeRoute
+  '/register': typeof RegisterRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/fonts-test'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/fonts-test'
+    | '/player'
+    | '/referee'
+    | '/register'
+    | '/tv'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/fonts-test'
-  id: '__root__' | '/' | '/fonts-test'
+  to:
+    | '/'
+    | '/admin'
+    | '/fonts-test'
+    | '/player'
+    | '/referee'
+    | '/register'
+    | '/tv'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/fonts-test'
+    | '/player'
+    | '/referee'
+    | '/register'
+    | '/tv'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   FontsTestRoute: typeof FontsTestRoute
+  PlayerRoute: typeof PlayerRoute
+  RefereeRoute: typeof RefereeRoute
+  RegisterRoute: typeof RegisterRoute
+  TvRoute: typeof TvRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +130,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fonts-test': {
       id: '/fonts-test'
       path: '/fonts-test'
@@ -65,12 +144,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FontsTestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/player': {
+      id: '/player'
+      path: '/player'
+      fullPath: '/player'
+      preLoaderRoute: typeof PlayerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referee': {
+      id: '/referee'
+      path: '/referee'
+      fullPath: '/referee'
+      preLoaderRoute: typeof RefereeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tv': {
+      id: '/tv'
+      path: '/tv'
+      fullPath: '/tv'
+      preLoaderRoute: typeof TvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   FontsTestRoute: FontsTestRoute,
+  PlayerRoute: PlayerRoute,
+  RefereeRoute: RefereeRoute,
+  RegisterRoute: RegisterRoute,
+  TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
