@@ -2,6 +2,16 @@ import type { Db } from '../../lib/db.js';
 import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
+import { scrypt, randomBytes } from 'crypto';
+import { promisify } from 'util';
+
+const scryptAsync = promisify(scrypt);
+
+export async function hashPin(pin: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const derivedKey = (await scryptAsync(pin, salt, 64)) as Buffer;
+  return `${salt}:${derivedKey.toString('hex')}`;
+}
 
 export interface TournamentInput {
   name?: string;
@@ -10,6 +20,7 @@ export interface TournamentInput {
   status?: 'Draft' | 'Running' | 'Completed';
   settings?: string;
   registrationKeyHash?: string;
+  refereePin?: string;
   refereePinHash?: string;
   pinVersion?: number;
 }
@@ -46,8 +57,13 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.status !== undefined) updateData.status = input.status;
     if (input.settings !== undefined) updateData.settings = input.settings;
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
-    if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;
-    if (input.pinVersion !== undefined) updateData.pinVersion = input.pinVersion;
+    if (input.refereePin !== undefined) {
+      updateData.refereePinHash = await hashPin(input.refereePin);
+      updateData.pinVersion = beforeState.pinVersion + 1;
+    } else {
+      if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;
+      if (input.pinVersion !== undefined) updateData.pinVersion = input.pinVersion;
+    }
 
     await tx.update(tournaments).set(updateData).where(eq(tournaments.id, 'current'));
 
