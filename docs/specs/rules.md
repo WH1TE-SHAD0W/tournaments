@@ -48,8 +48,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   are not stored as history (AGENTS.md), so the live state carries what undo needs.
 
 ### RUL-004 Group fixtures follow the Berger tables
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #111 (even groups)
 - **Acceptance:**
   1. Players are numbered 1..n by draw or seed position; an odd group gets a dummy player n+1, and a
      match against the dummy is a bye (not a match).
@@ -58,7 +58,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. For every group size from 3 to 6: every pair meets exactly once, nobody plays twice in a round,
      and in an odd group each player has exactly one bye.
   5. The output lists matches round by round, in Berger order within each round.
-- **History:** 2026-12-14: imported from `docs/01-rules.md` (Fixtures).
+- **History:** 2026-12-14: imported from `docs/01-rules.md` (Fixtures). 2026-12-15: even group fixtures implemented via #111.
 
 ### RUL-005 Group sizes are balanced
 - **Status:** accepted
