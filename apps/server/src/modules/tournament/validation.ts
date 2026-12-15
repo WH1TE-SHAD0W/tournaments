@@ -8,11 +8,34 @@ export const registrationSettingsSchema = z.object({
   emailRequired: z.boolean().optional(),
 });
 
+export const matchFormatsSchema = z.object({
+  group: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(3),
+  playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional().default({}),
+});
+
+export const tournamentSettingsSchema = registrationSettingsSchema.extend({
+  matchFormats: matchFormatsSchema.optional(),
+  targetGroupSize: z.number().int().min(2).optional(),
+  groupCount: z.number().int().optional(),
+}).passthrough();
+
 export const updateTournamentSchema = z.object({
   name: z.string().min(1).optional(),
   date: z.string().min(1).optional(),
   venue: z.string().min(1).optional(),
-  settings: z.union([z.string(), registrationSettingsSchema]).optional(),
+  status: z.enum(['Draft', 'Running', 'Completed']).optional(),
+  settings: z.union([
+    z.string().refine((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        tournamentSettingsSchema.parse(parsed);
+        return true;
+      } catch {
+        return false;
+      }
+    }, { message: 'Invalid settings JSON or matchFormats' }),
+    tournamentSettingsSchema.transform((val) => JSON.stringify(val)),
+  ]).optional(),
   registrationKeyHash: z.string().optional(),
   registrationAction: z.enum(['open', 'close'], {
     message: "registrationAction must be 'open' or 'close'",
