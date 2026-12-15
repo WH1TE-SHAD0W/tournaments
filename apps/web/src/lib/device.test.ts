@@ -6,13 +6,13 @@ describe('SCO-001 / LIV-003: Stable Device ID', () => {
     vi.stubGlobal('localStorage', {
       store: {} as Record<string, string>,
       getItem(key: string) {
-        return this.store[key] ?? null;
+        return (this as unknown as { store: Record<string, string> }).store[key] ?? null;
       },
       setItem(key: string, value: string) {
-        this.store[key] = value;
+        (this as unknown as { store: Record<string, string> }).store[key] = value;
       },
       clear() {
-        this.store = {};
+        (this as unknown as { store: Record<string, string> }).store = {};
       }
     });
     vi.stubGlobal('crypto', {
