@@ -118,6 +118,38 @@ export function rankGroup(
   return { ranking, tiedGroups };
 }
 
+interface H2hMetrics {
+  readonly matchesWon: number;
+  readonly setDiff: number;
+  readonly pointDiff: number;
+}
+
+function getH2hMetrics(player: GroupPlayerStats, tiedIds: Set<string>): H2hMetrics {
+  let matchesWon = 0;
+  let setsWon = 0;
+  let setsLost = 0;
+  let pointsWon = 0;
+  let pointsLost = 0;
+
+  if (player.h2hAgainst) {
+    for (const [oppId, rec] of Object.entries(player.h2hAgainst)) {
+      if (tiedIds.has(oppId)) {
+        matchesWon += rec.matchesWon;
+        setsWon += rec.setsWon;
+        setsLost += rec.setsLost;
+        pointsWon += rec.pointsWon;
+        pointsLost += rec.pointsLost;
+      }
+    }
+  }
+
+  return {
+    matchesWon,
+    setDiff: setsWon - setsLost,
+    pointDiff: pointsWon - pointsLost,
+  };
+}
+
 function sortTierByCriterion(tier: readonly GroupPlayerStats[], criterion: RankingCriterion): GroupPlayerStats[] {
   const copy = [...tier];
   copy.sort((a, b) => {
@@ -154,26 +186,19 @@ function sortTierByCriterion(tier: readonly GroupPlayerStats[], criterion: Ranki
             return ptDiffB - ptDiffA;
           }
         } else if (tier.length > 2) {
-          // RUL-008 AC3: Head-to-head between more than two tied players uses only the matches among them.
+          // RUL-008 AC3: Head-to-head between more than two tied players uses only the matches among them (mini-table matches won, then set diff, then point diff).
           const tiedIds = new Set(tier.map(p => p.playerId));
-          let winsA = 0;
-          let winsB = 0;
-          if (a.h2hAgainst) {
-            for (const [oppId, rec] of Object.entries(a.h2hAgainst)) {
-              if (tiedIds.has(oppId)) {
-                winsA += rec.matchesWon;
-              }
-            }
+          const metricsA = getH2hMetrics(a, tiedIds);
+          const metricsB = getH2hMetrics(b, tiedIds);
+
+          if (metricsA.matchesWon !== metricsB.matchesWon) {
+            return metricsB.matchesWon - metricsA.matchesWon;
           }
-          if (b.h2hAgainst) {
-            for (const [oppId, rec] of Object.entries(b.h2hAgainst)) {
-              if (tiedIds.has(oppId)) {
-                winsB += rec.matchesWon;
-              }
-            }
+          if (metricsA.setDiff !== metricsB.setDiff) {
+            return metricsB.setDiff - metricsA.setDiff;
           }
-          if (winsA !== winsB) {
-            return winsB - winsA;
+          if (metricsA.pointDiff !== metricsB.pointDiff) {
+            return metricsB.pointDiff - metricsA.pointDiff;
           }
         }
         return 0;
@@ -230,19 +255,11 @@ function areEqualByCriterion(a: GroupPlayerStats, b: GroupPlayerStats, criterion
         return winsA === winsB && setDiffA === setDiffB && ptDiffA === ptDiffB;
       } else if (tier.length > 2) {
         const tiedIds = new Set(tier.map(p => p.playerId));
-        let winsA = 0;
-        let winsB = 0;
-        if (a.h2hAgainst) {
-          for (const [oppId, rec] of Object.entries(a.h2hAgainst)) {
-            if (tiedIds.has(oppId)) winsA += rec.matchesWon;
-          }
-        }
-        if (b.h2hAgainst) {
-          for (const [oppId, rec] of Object.entries(b.h2hAgainst)) {
-            if (tiedIds.has(oppId)) winsB += rec.matchesWon;
-          }
-        }
-        return winsA === winsB;
+        const metricsA = getH2hMetrics(a, tiedIds);
+        const metricsB = getH2hMetrics(b, tiedIds);
+        return metricsA.matchesWon === metricsB.matchesWon &&
+               metricsA.setDiff === metricsB.setDiff &&
+               metricsA.pointDiff === metricsB.pointDiff;
       }
       return true;
     default:
