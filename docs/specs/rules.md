@@ -24,8 +24,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §7.1. 2026-12-15: item 4 implemented via #157, item 2 implemented via #156.
 
 ### RUL-002 The current server is computed from the first server and the score
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #132
 - **Acceptance:**
   1. Only the first server of the match is stored; the current server is a function of it, the set
      index and the score.
@@ -33,7 +33,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   3. The first server alternates each set (set 2 is served first by the player who received first
      in set 1).
   4. After an undo the computed server is the one for the restored score, with nothing else stored.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. 2026-12-15: implemented via #132.
 
 ### RUL-003 Undo steps back one point at a time to the start of the match
 - **Status:** accepted
