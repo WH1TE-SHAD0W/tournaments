@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 
 export function PlayerRegistration() {
@@ -14,8 +14,27 @@ export function PlayerRegistration() {
   const [sex, setSex] = useState("");
   const [parentConsent, setParentConsent] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; form?: string }>({});
-  const [duplicateWarning, setDuplicateWarning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string }>({
+    name: "Rally Open",
+    venue: "Slovensko",
+    date: "2026-12-29",
+  });
+
+  useEffect(() => {
+    fetch('/api/tournament')
+      .then(res => res.json())
+      .then(data => {
+        if (data && typeof data === 'object' && 'name' in data) {
+          setTournamentInfo({
+            name: (data as { name: string }).name,
+            venue: (data as { venue: string }).venue || "Slovensko",
+            date: (data as { date: string }).date || "2026-12-29",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const numericAge = age ? Number(age) : NaN;
   const isUnder16 = !isNaN(numericAge) && numericAge < 16;
@@ -25,7 +44,7 @@ export function PlayerRegistration() {
     const nextErrors: typeof errors = {};
     const cleanName = name.trim().replace(/\s+/g, " ");
     
-    if (cleanName.split(" ").length < 2 || cleanName.length < 3) {
+    if (!cleanName || cleanName.length > 80) {
       nextErrors.name = t("errors.nameRequired");
     }
     if (!age || isNaN(numericAge) || !Number.isInteger(numericAge) || numericAge < 4 || numericAge > 100) {
@@ -62,19 +81,19 @@ export function PlayerRegistration() {
         if (errData && typeof errData === 'object' && 'code' in errData) {
           const code = (errData as { code: string }).code;
           if (code === 'REGISTRATION_CLOSED') {
-            setErrors({ form: "Registrácia na turnaj je momentálne uzavretá." });
+            setErrors({ form: t("errors.registrationClosed") });
           } else if (code === 'VALIDATION_ERROR' && 'field' in errData) {
             const field = (errData as { field: string }).field;
-            if (field === 'name') nextErrors.name = "Neplatné meno.";
-            else if (field === 'age') nextErrors.age = "Neplatný vek.";
-            else if (field === 'sex') nextErrors.sex = "Neplatné pohlavie.";
-            else if (field === 'parentConsent') nextErrors.parentConsent = "Vyžaduje sa súhlas zákonného zástupcu.";
+            if (field === 'name') nextErrors.name = t("errors.invalidName");
+            else if (field === 'age') nextErrors.age = t("errors.invalidAge");
+            else if (field === 'sex') nextErrors.sex = t("errors.invalidSex");
+            else if (field === 'parentConsent') nextErrors.parentConsent = t("errors.parentConsentRequiredApi");
             setErrors(nextErrors);
           } else {
-            setErrors({ form: "Nastala chybu pri registrácii. Skúste to znova." });
+            setErrors({ form: t("errors.registrationError") });
           }
         } else {
-          setErrors({ form: "Nastala chybu pri registrácii. Skúste to znova." });
+          setErrors({ form: t("errors.registrationError") });
         }
         setSubmitting(false);
         return;
@@ -83,7 +102,7 @@ export function PlayerRegistration() {
       await res.json();
       navigate({ to: "/player" });
     } catch (_err) {
-      setErrors({ form: "Chyba pripojenia. Skúste to znova." });
+      setErrors({ form: t("errors.connectionError") });
       setSubmitting(false);
     }
   };
@@ -101,9 +120,9 @@ export function PlayerRegistration() {
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">
           <div className="registration-edition flex items-center gap-3 text-sm font-semibold tracking-wider text-muted-foreground">
-            <span>{t("tournamentName")}</span>
+            <span>{tournamentInfo.name}</span>
             <span className="registration-edition-rule h-px w-12 bg-border" />
-            <span>{t("edition")}</span>
+            <span>{tournamentInfo.date.slice(0, 4)}</span>
           </div>
           <p className="player-eyebrow text-xs font-bold tracking-widest text-primary uppercase">{t("editionSubtitle")}</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-none">{t("headlineFirst")}<br /><span className="text-primary">{t("headlineSecond")}</span></h1>
@@ -123,7 +142,7 @@ export function PlayerRegistration() {
             <span className="absolute inset-y-0 left-1/2 border-r border-muted-foreground/30" />
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary/60 shadow-lg" />
           </div>
-          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{t("venue")}</span>
+          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo.venue}</span>
         </section>
 
         <section className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
@@ -146,7 +165,7 @@ export function PlayerRegistration() {
                 autoComplete="name"
                 placeholder={t("namePlaceholder")}
                 value={name}
-                onChange={(event) => { setName(event.target.value); setErrors((current) => ({ ...current, name: undefined })); setDuplicateWarning(false) }}
+                onChange={(event) => { setName(event.target.value); setErrors((current) => ({ ...current, name: undefined })) }}
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? "player-name-error" : "player-name-hint"}
                 className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
@@ -218,19 +237,8 @@ export function PlayerRegistration() {
               </div>
             )}
 
-            {duplicateWarning && (
-              <div className="duplicate-warning flex items-start gap-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20" role="alert">
-                <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                <div className="flex-1 text-sm">
-                  <strong className="block font-semibold">{t("duplicateWarningTitle")}</strong>
-                  <span className="text-muted-foreground">{t("duplicateWarningDesc")}</span>
-                </div>
-                <button type="button" aria-label={t("duplicateClose")} onClick={() => setDuplicateWarning(false)} className="text-muted-foreground hover:text-foreground">{t("duplicateClose")}</button>
-              </div>
-            )}
-
             <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting}>
-              {duplicateWarning ? <><Check className="w-5 h-5" /> {t("submitAnywayBtn")}</> : <><span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" /></>}
+              <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
           <div className="registration-security-note flex items-center gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
@@ -239,7 +247,7 @@ export function PlayerRegistration() {
           </div>
           <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground mt-4 gap-2">
             <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
-            <span>{t("tournamentName")} {t("tournamentYear")}</span>
+            <span>{tournamentInfo.name} {t("bulletSeparator")} {tournamentInfo.date.slice(0, 4)}</span>
           </div>
         </section>
       </div>
