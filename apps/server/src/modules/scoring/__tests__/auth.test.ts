@@ -79,6 +79,49 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
     }
   });
 
+  it('SCO-001 AC3: locks out device with 429 and Retry-After after 5 wrong PIN attempts, and blocks correct PIN thereafter', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const pinHash = await hashPin('1234');
+      await updateTournamentDetails(db, { refereePinHash: pinHash, pinVersion: 1 }, 'admin@tournaments.sk');
+
+      const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+      registerErrorHandlers(app);
+
+      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.168.1.100' };
+
+      // Make 5 wrong attempts
+      for (let i = 0; i < 5; i++) {
+        const res = await app.request('/api/referee/signin', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ pin: '0000' }),
+        });
+        expect(res.status).toBe(401);
+      }
+
+      // 6th attempt with correct PIN should also be rate limited (429) due to lockout pre-check
+      const resCorrect = await app.request('/api/referee/signin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ pin: '1234' }),
+      });
+
+      expect(resCorrect.status).toBe(429);
+      const retryAfter = resCorrect.headers.get('retry-after');
+      expect(retryAfter).toBeDefined();
+      const retrySec = parseInt(retryAfter || '0', 10);
+      expect(retrySec).toBeGreaterThan(0);
+      expect(retrySec).toBeLessThanOrEqual(600);
+
+      const data = (await resCorrect.json()) as { code?: string; retryAfter?: number };
+      expect(data.code).toBe('RATE_LIMITED');
+      expect(data.retryAfter).toBe(retrySec);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('SCO-001 AC1: tampered cookie is rejected with 401 and clears cookie', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

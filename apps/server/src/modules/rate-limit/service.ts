@@ -19,6 +19,12 @@ export interface RateLimitService {
     max: number,
     windowMs: number
   ): Promise<{ allowed: boolean; count: number; retryAfterSeconds: number }>;
+  check(
+    db: Db,
+    key: string,
+    max: number,
+    windowMs: number
+  ): Promise<{ allowed: boolean; count: number; retryAfterSeconds: number }>;
 }
 
 export function createRateLimitService(): RateLimitService {
@@ -27,11 +33,6 @@ export function createRateLimitService(): RateLimitService {
       const now = new Date();
       const windowStartThreshold = new Date(now.getTime() - windowMs);
 
-      // Upsert rate limit record atomically in Postgres
-      // If record exists and windowStart is within windowMs, increment count.
-      // If record exists but windowStart is older than windowMs, reset windowStart to now and count to 1.
-      // If record does not exist, insert with count = 1 and windowStart = now.
-      
       const res = await db.transaction(async (tx) => {
         const existing = await tx
           .select()
@@ -86,6 +87,42 @@ export function createRateLimitService(): RateLimitService {
       return {
         allowed,
         count: res.count,
+        retryAfterSeconds,
+      };
+    },
+
+    async check(db, key, max, windowMs) {
+      const now = new Date();
+      const windowStartThreshold = new Date(now.getTime() - windowMs);
+
+      const existing = await db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.key, key))
+        .limit(1);
+
+      if (existing.length === 0) {
+        return { allowed: true, count: 0, retryAfterSeconds: 0 };
+      }
+
+      const record = existing[0];
+      const recordWindowStart = new Date(record.windowStart);
+
+      if (recordWindowStart < windowStartThreshold) {
+        return { allowed: true, count: 0, retryAfterSeconds: 0 };
+      }
+
+      const allowed = record.count < max;
+      let retryAfterSeconds = 0;
+
+      if (!allowed) {
+        const resetTime = recordWindowStart.getTime() + windowMs;
+        retryAfterSeconds = Math.max(1, Math.ceil((resetTime - now.getTime()) / 1000));
+      }
+
+      return {
+        allowed,
+        count: record.count,
         retryAfterSeconds,
       };
     },

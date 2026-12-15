@@ -7,6 +7,7 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
+import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
 const scryptAsync = promisify(scrypt);
@@ -17,6 +18,7 @@ const pinSigninSchema = z.object({
 
 const COOKIE_NAME = 'referee_session';
 const SIGNING_SECRET = process.env.BETTER_AUTH_SECRET || process.env.SESSION_SECRET || 'tournaments-referee-secret-key';
+const rateLimitService = createRateLimitService();
 
 function signCookieValue(value: string): string {
   const hmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
@@ -123,11 +125,41 @@ export function createRefereeAuthRoutes(db: Db) {
   const router = new Hono();
 
   router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+    const clientIp = getClientIp(c);
+    const rateLimitKey = `pin-fail:${clientIp}`;
+    const MAX_ATTEMPTS = 5;
+    const WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+
+    // Pre-check rate limit status before verifying PIN (SCO-001 AC3, PLT-004)
+    const checkResult = await rateLimitService.check(db, rateLimitKey, MAX_ATTEMPTS, WINDOW_MS);
+    if (!checkResult.allowed) {
+      c.header('Retry-After', String(checkResult.retryAfterSeconds));
+      return c.json(
+        {
+          code: ERROR_CODES.RATE_LIMITED,
+          retryAfter: checkResult.retryAfterSeconds,
+        },
+        429
+      );
+    }
+
     const body = await c.req.json();
     const tournament = await getOrCreateTournament(db);
     const isValid = await verifyPin(tournament.refereePinHash, body.pin);
 
     if (!isValid) {
+      // Record failed attempt in Postgres rate limits table (SCO-001 AC3, PLT-004)
+      const limitResult = await rateLimitService.hit(db, rateLimitKey, MAX_ATTEMPTS, WINDOW_MS);
+      if (!limitResult.allowed) {
+        c.header('Retry-After', String(limitResult.retryAfterSeconds));
+        return c.json(
+          {
+            code: ERROR_CODES.RATE_LIMITED,
+            retryAfter: limitResult.retryAfterSeconds,
+          },
+          429
+        );
+      }
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
 
