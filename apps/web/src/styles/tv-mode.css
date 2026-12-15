@@ -1,0 +1,22 @@
+.tv-active-session { border-color: color-mix(in srgb, var(--primary), transparent 45%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary), transparent 91%); }
+.tv-set-history { min-height: 31px; display: flex; align-items: center; gap: 8px; margin-top: 5px; border-top: 1px solid var(--border); padding-top: 7px; color: var(--muted-foreground); }
+.tv-set-history > span:first-child { font: 650 9px 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-set-history > b { min-width: 39px; border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; text-align: center; color: var(--foreground); background: var(--background); font: 650 10px 'Geist Mono', monospace; }
+.tv-set-history > i { color: var(--muted-foreground); font-size: 10px; font-style: normal; }
+.tv-set-history > strong { margin-left: auto; color: var(--primary); font: 700 15px 'Geist Mono', monospace; white-space: nowrap; }
+.tv-duration { display: flex; align-items: center; gap: 9px; margin-top: 9px; border-top: 1px solid var(--border); padding-top: 8px; }
+.tv-duration > svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--primary); }
+.tv-duration > span { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-duration > strong { color: var(--foreground); font: 700 15px 'Geist Mono', monospace; }
+.tv-duration > small { margin-left: auto; color: var(--success); font: 650 8px 'Geist Mono', monospace; letter-spacing: .05em; }
+
+@media (max-width: 760px) {
+  .tv-courts { grid-template-columns: 1fr; }
+  .tv-court-card { padding: 16px; }
+  .tv-player-name { font-size: clamp(19px, 5vw, 25px); }
+  .tv-player-row strong { font-size: 32px; }
+  .tv-set-history { gap: 5px; }
+  .tv-set-history > b { min-width: 32px; padding-inline: 4px; font-size: 9px; }
+  .tv-duration > span { font-size: 7px; }
+  .tv-duration > small { font-size: 7px; }
+}
