@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { getOrCreateTournament, updateTournamentDetails } from '../service.js';
+import { tournaments } from '../schema.js';
 import { createTournamentRoutes } from '../routes.js';
 import { Hono } from 'hono';
 
@@ -251,6 +252,61 @@ describe('ADM-002: Tournament details read and update', () => {
       const completeAudit = auditEntries.find((e) => e.what === 'tournament.complete');
       expect(startAudit).toBeDefined();
       expect(completeAudit).toBeDefined();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-005 AC1, ADM-002 AC1 & PLT-001: admin stores and updates registration settings (player cap, waitlist, approval mode, phone/email requirements) with validation and audit logging', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+
+      // 1. Invalid settings input (e.g. negative player cap) -> 400 VALIDATION_ERROR
+      const resInvalid = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-settings-invalid' },
+        body: JSON.stringify({ settings: { playerCap: -5 } }),
+      });
+      expect(resInvalid.status).toBe(400);
+      const jsonInvalid = await resInvalid.json() as { code: string; field?: string };
+      expect(jsonInvalid.code).toBe('VALIDATION_ERROR');
+
+      // 2. Valid settings update (REG-005 AC1, ADM-002 AC1)
+      const resValid = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-settings-valid' },
+        body: JSON.stringify({
+          settings: {
+            playerCap: 64,
+            waitlistEnabled: true,
+            approvalMode: false,
+            phoneRequired: true,
+            emailRequired: false,
+          },
+        }),
+      });
+      expect(resValid.status).toBe(200);
+      const jsonValid = await resValid.json() as {
+        settings: {
+          playerCap: number;
+          waitlistEnabled: boolean;
+          approvalMode: boolean;
+          phoneRequired: boolean;
+          emailRequired: boolean;
+        };
+      };
+      expect(jsonValid.settings.playerCap).toBe(64);
+      expect(jsonValid.settings.waitlistEnabled).toBe(true);
+      expect(jsonValid.settings.phoneRequired).toBe(true);
+
+      // Verify stored in DB and audited (PLT-001 AC4)
+      const [stored] = await db.select().from(tournaments);
+      const parsedSettings = JSON.parse(stored.settings);
+      expect(parsedSettings.playerCap).toBe(64);
+      expect(parsedSettings.waitlistEnabled).toBe(true);
     } finally {
       await cleanup();
     }

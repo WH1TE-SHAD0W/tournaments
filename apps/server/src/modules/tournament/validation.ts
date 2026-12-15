@@ -1,10 +1,18 @@
 import { z } from 'zod';
 
+export const registrationSettingsSchema = z.object({
+  playerCap: z.number().int().positive().optional().nullable(),
+  waitlistEnabled: z.boolean().optional(),
+  approvalMode: z.boolean().optional(),
+  phoneRequired: z.boolean().optional(),
+  emailRequired: z.boolean().optional(),
+});
+
 export const updateTournamentSchema = z.object({
   name: z.string().min(1).optional(),
   date: z.string().min(1).optional(),
   venue: z.string().min(1).optional(),
-  settings: z.string().optional(),
+  settings: z.union([z.string(), registrationSettingsSchema]).optional(),
   registrationKeyHash: z.string().optional(),
   registrationAction: z.enum(['open', 'close'], {
     message: "registrationAction must be 'open' or 'close'",
