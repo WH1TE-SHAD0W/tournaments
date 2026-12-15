@@ -9,7 +9,7 @@ export const registrationRoutes = new Hono()
     try {
       const playersList = await getAdminPlayers({ status, divisionId });
       return c.json({ players: playersList });
-    } catch (err) {
+    } catch (_err) {
       return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
     }
   });
