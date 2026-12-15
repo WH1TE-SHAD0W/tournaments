@@ -829,4 +829,111 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       await cleanup();
     }
   });
+
+  it('DIV-007 AC1, AC2, AC4 & PLT-001: should swap and move players between groups with uneven warnings and locked refusal', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Running',
+        refereePinHash: 'dummyhash',
+      });
+
+      const service = createDivisionsService();
+      const app = new Hono();
+      app.route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next()));
+      registerErrorHandlers(app);
+
+      const divId = randomUUID();
+      await service.createDivision(db, {
+        id: divId,
+        tournamentId,
+        name: 'Swap Division',
+        minAge: 0,
+        maxAge: 120,
+        sexRule: 'any',
+        groupSize: 2,
+        groupCount: 2,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+
+      // Insert 6 players so RUL-005 produces 2 groups of 3
+      const p1Id = randomUUID();
+      const p2Id = randomUUID();
+      const p3Id = randomUUID();
+      const p4Id = randomUUID();
+      const p5Id = randomUUID();
+      const p6Id = randomUUID();
+
+      await db.insert(players).values({ id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1' });
+      await db.insert(players).values({ id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2' });
+      await db.insert(players).values({ id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3' });
+      await db.insert(players).values({ id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4' });
+      await db.insert(players).values({ id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5' });
+      await db.insert(players).values({ id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6' });
+
+      // Run draw to populate groups & memberships
+      const drawRes = await app.request(`/api/divisions/${divId}/draw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-draw' },
+        body: JSON.stringify({ seed: 42 }),
+      });
+      expect(drawRes.status).toBe(200);
+      const drawBody = (await drawRes.json()) as {
+        groups: Array<{ id: string; name: string }>;
+        memberships: Array<{ id: string; playerId: string; groupId: string }>;
+      };
+      expect(drawBody.groups.length).toBe(2);
+      expect(drawBody.memberships.length).toBe(6);
+
+      const m1 = drawBody.memberships[0];
+      const m2 = drawBody.memberships[1];
+
+      // DIV-007 AC1: Swap two players
+      const swapRes = await app.request('/api/divisions/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-swap' },
+        body: JSON.stringify({ player1Id: m1.playerId, player2Id: m2.playerId }),
+      });
+      expect(swapRes.status).toBe(200);
+      const swapBody = (await swapRes.json()) as { success: boolean; unevenWarning?: string };
+      expect(swapBody.success).toBe(true);
+
+      // DIV-007 AC2: Move one player to another group (potentially causing uneven sizes and unevenWarning)
+      const moveRes = await app.request('/api/divisions/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-move' },
+        body: JSON.stringify({ playerId: m1.playerId, targetGroupId: drawBody.groups[1].id }),
+      });
+      expect(moveRes.status).toBe(200);
+      const moveBody = (await moveRes.json()) as { success: boolean; unevenWarning?: string };
+      expect(moveBody.success).toBe(true);
+      expect(moveBody.unevenWarning).toBe('UNEVEN_GROUP_SIZES'); // DIV-007 AC4
+
+      // Test refusal (409) when group is locked
+      await db.update(groups).set({ locked: true }).where(eq(groups.id, drawBody.groups[0].id));
+      await db.update(groups).set({ locked: true }).where(eq(groups.id, drawBody.groups[1].id));
+      const moveLockedRes = await app.request('/api/divisions/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-move-locked' },
+        body: JSON.stringify({ playerId: m2.playerId, targetGroupId: drawBody.groups[0].id }),
+      });
+      expect(moveLockedRes.status).toBe(409);
+
+      // Verify audit logs record swap and move
+      const audits = await db.select().from(auditEntries);
+      expect(audits.some((a) => a.what === 'division.swap_players')).toBe(true);
+      expect(audits.some((a) => a.what === 'division.move_player')).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
 });

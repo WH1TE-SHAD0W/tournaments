@@ -6,7 +6,7 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, SwapPlayersInput, MovePlayerInput } from './validation.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
@@ -29,6 +29,8 @@ export interface DivisionsService {
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
   }>;
+  swapPlayers(db: Db, input: SwapPlayersInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
+  movePlayer(db: Db, input: MovePlayerInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -630,6 +632,159 @@ export function createDivisionsService(): DivisionsService {
           groups: groupRecords,
           memberships: membershipRecords,
         };
+      });
+    },
+
+    async swapPlayers(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        // Find memberships for player1 and player2
+        const [mem1] = await tx
+          .select({
+            id: groupMemberships.id,
+            groupId: groupMemberships.groupId,
+            playerId: groupMemberships.playerId,
+            position: groupMemberships.position,
+            groupLocked: groups.locked,
+            divisionId: groups.divisionId,
+          })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groupMemberships.playerId, input.player1Id))
+          .limit(1);
+
+        const [mem2] = await tx
+          .select({
+            id: groupMemberships.id,
+            groupId: groupMemberships.groupId,
+            playerId: groupMemberships.playerId,
+            position: groupMemberships.position,
+            groupLocked: groups.locked,
+            divisionId: groups.divisionId,
+          })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groupMemberships.playerId, input.player2Id))
+          .limit(1);
+
+        if (!mem1 || !mem2) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+
+        if (mem1.groupLocked || mem2.groupLocked) {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        // Swap their groupIds and positions
+        await tx.update(groupMemberships).set({ groupId: mem2.groupId, position: mem2.position }).where(eq(groupMemberships.id, mem1.id));
+        await tx.update(groupMemberships).set({ groupId: mem1.groupId, position: mem1.position }).where(eq(groupMemberships.id, mem2.id));
+
+        // DIV-007 AC4: Check for uneven group sizes and return warning code if any group size differs by > 1
+        const divisionId = mem1.divisionId;
+        const groupMembersList = await tx
+          .select({ groupId: groupMemberships.groupId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groups.divisionId, divisionId));
+
+        const countsByGroup = new Map<string, number>();
+        for (const gm of groupMembersList) {
+          countsByGroup.set(gm.groupId, (countsByGroup.get(gm.groupId) || 0) + 1);
+        }
+        const sizes = Array.from(countsByGroup.values());
+        const minSize = sizes.length > 0 ? Math.min(...sizes) : 0;
+        const maxSize = sizes.length > 0 ? Math.max(...sizes) : 0;
+        let unevenWarning: string | undefined;
+        if (maxSize - minSize > 1) {
+          unevenWarning = 'UNEVEN_GROUP_SIZES';
+        }
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.swap_players',
+          before: { player1Id: input.player1Id, player2Id: input.player2Id, group1Id: mem1.groupId, group2Id: mem2.groupId },
+          after: { player1Id: input.player1Id, player2Id: input.player2Id, group1Id: mem2.groupId, group2Id: mem1.groupId },
+        });
+
+        return { success: true as const, unevenWarning };
+      });
+    },
+
+    async movePlayer(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [mem] = await tx
+          .select({
+            id: groupMemberships.id,
+            groupId: groupMemberships.groupId,
+            playerId: groupMemberships.playerId,
+            position: groupMemberships.position,
+            groupLocked: groups.locked,
+            divisionId: groups.divisionId,
+          })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groupMemberships.playerId, input.playerId))
+          .limit(1);
+
+        if (!mem) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+
+        const [targetGroup] = await tx
+          .select()
+          .from(groups)
+          .where(eq(groups.id, input.targetGroupId))
+          .limit(1);
+
+        if (!targetGroup) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+
+        if (mem.groupLocked || targetGroup.locked) {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        if (targetGroup.divisionId !== mem.divisionId) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+        }
+
+        // Get max position in target group
+        const targetMembers = await tx
+          .select({ position: groupMemberships.position })
+          .from(groupMemberships)
+          .where(eq(groupMemberships.groupId, input.targetGroupId));
+
+        const maxPos = targetMembers.reduce((m, t) => Math.max(m, t.position), 0);
+        const newPosition = maxPos + 1;
+
+        await tx.update(groupMemberships).set({ groupId: input.targetGroupId, position: newPosition }).where(eq(groupMemberships.id, mem.id));
+
+        // Check uneven sizes
+        const groupMembersList = await tx
+          .select({ groupId: groupMemberships.groupId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groups.divisionId, mem.divisionId));
+
+        const countsByGroup = new Map<string, number>();
+        for (const gm of groupMembersList) {
+          countsByGroup.set(gm.groupId, (countsByGroup.get(gm.groupId) || 0) + 1);
+        }
+        const sizes = Array.from(countsByGroup.values());
+        const minSize = sizes.length > 0 ? Math.min(...sizes) : 0;
+        const maxSize = sizes.length > 0 ? Math.max(...sizes) : 0;
+        let unevenWarning: string | undefined;
+        if (maxSize - minSize > 1) {
+          unevenWarning = 'UNEVEN_GROUP_SIZES';
+        }
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.move_player',
+          before: { playerId: input.playerId, oldGroupId: mem.groupId },
+          after: { playerId: input.playerId, newGroupId: input.targetGroupId },
+        });
+
+        return { success: true as const, unevenWarning };
       });
     },
   };
