@@ -1,13 +1,323 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, inArray } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { auditService } from '../audit/service.js';
+import { divisionsService } from '../divisions/service.js';
+import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
+
+export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
+  if (!p) return null;
+  return {
+    id: p.id,
+    name: p.name,
+    age: p.age,
+    sex: p.sex,
+    phone: p.phone,
+    email: p.email,
+    status: p.status,
+    source: p.source,
+    divisionId: p.divisionId,
+    isDuplicate: p.isDuplicate,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
+export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+    if (!existing) {
+      return null;
+    }
+
+    if (existing.status === 'withdrawn') {
+      return sanitizePlayerRecord(existing);
+    }
+
+    // Call divisionsService across module boundaries (DIV-009)
+    const { unlocked } = await divisionsService.removePlayerFromUnlockedGroup(tx as unknown as Db, playerId);
+
+    await tx.update(players).set({
+      status: 'withdrawn',
+      ...(unlocked ? { divisionId: null } : {}),
+      updatedAt: new Date(),
+    }).where(eq(players.id, playerId));
+
+    const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'player.withdraw',
+      before: sanitizePlayerRecord(existing) as Record<string, unknown>,
+      after: sanitizePlayerRecord(updated) as Record<string, unknown>,
+      playerId: updated.id,
+    });
+
+    return sanitizePlayerRecord(updated);
+  });
+}
+
+export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const rawToken = randomBytes(16).toString('hex');
+    const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+    const [inserted] = await (tx as unknown as Db).insert(players).values({
+      name: input.name,
+      age: input.age,
+      sex: input.sex,
+      phone: input.phone ?? null,
+      email: input.email ?? null,
+      status: 'active',
+      source: 'admin',
+      personalTokenHash,
+      isDuplicate: false,
+    }).returning({
+      id: players.id,
+      name: players.name,
+      age: players.age,
+      sex: players.sex,
+      phone: players.phone,
+      email: players.email,
+      status: players.status,
+      source: players.source,
+      divisionId: players.divisionId,
+      isDuplicate: players.isDuplicate,
+      createdAt: players.createdAt,
+      updatedAt: players.updatedAt,
+    });
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'player.add_admin',
+      before: null,
+      after: inserted as unknown as Record<string, unknown>,
+      playerId: inserted.id,
+    });
+
+    return {
+      player: {
+        id: inserted.id,
+        name: inserted.name,
+        age: inserted.age,
+        sex: inserted.sex,
+        phone: inserted.phone,
+        email: inserted.email,
+        status: inserted.status,
+        source: inserted.source,
+        divisionId: inserted.divisionId,
+        isDuplicate: inserted.isDuplicate,
+        createdAt: inserted.createdAt,
+        updatedAt: inserted.updatedAt,
+      },
+      personalToken: rawToken,
+    };
+  });
+}
+
+export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+    if (!existing) {
+      return null;
+    }
+
+    const updateData: Record<string, unknown> = {};
+    if (input.name !== undefined) updateData.name = input.name;
+    if (input.age !== undefined) updateData.age = input.age;
+    if (input.sex !== undefined) updateData.sex = input.sex;
+    if (input.phone !== undefined) updateData.phone = input.phone;
+    if (input.email !== undefined) updateData.email = input.email;
+    if (input.status !== undefined) updateData.status = input.status;
+    if (input.divisionId !== undefined) updateData.divisionId = input.divisionId;
+    updateData.updatedAt = new Date();
+
+    await tx.update(players).set(updateData).where(eq(players.id, playerId));
+
+    const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'player.edit',
+      before: sanitizePlayerRecord(existing) as Record<string, unknown>,
+      after: sanitizePlayerRecord(updated) as Record<string, unknown>,
+      playerId: updated.id,
+    });
+
+    return sanitizePlayerRecord(updated);
+  });
+}
+
+export interface ImportPreviewRow {
+  rowNumber: number;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  status: 'valid' | 'invalid' | 'possible duplicate';
+  reason?: string;
+}
+
+export interface ImportExecuteResult {
+  importedCount: number;
+  errors: Array<{ rowNumber: number; reason: string }>;
+}
+
+function normalizeName(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export async function previewBulkImport(db: Db, content: string): Promise<ImportPreviewRow[]> {
+  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  if (lines.length === 0) {
+    return [];
+  }
+
+  let startIndex = 0;
+  const firstLineLower = lines[0].toLowerCase();
+  if (firstLineLower.includes('name') || firstLineLower.includes('meno') || firstLineLower.includes('age') || firstLineLower.includes('vek')) {
+    startIndex = 1;
+  }
+
+  const existingPlayers = await db.select({ name: players.name, age: players.age }).from(players);
+  const existingSet = new Set(existingPlayers.map((p) => `${normalizeName(p.name)}_${p.age}`));
+
+  const previewRows: ImportPreviewRow[] = [];
+
+  for (let i = startIndex; i < lines.length; i++) {
+    const line = lines[i];
+    const rowNumber = i + 1;
+    const parts = line.split(/[,;\t]+/).map((p) => p.trim());
+
+    if (parts.length < 3) {
+      previewRows.push({
+        rowNumber,
+        name: parts[0] || '',
+        age: parts[1] ? Number(parts[1]) : null,
+        sex: parts[2] || null,
+        status: 'invalid',
+        reason: 'Missing fields (expected name, age, sex)',
+      });
+      continue;
+    }
+
+    const rawName = parts[0];
+    const rawAge = parts[1];
+    const rawSex = parts[2];
+
+    const nameClean = rawName.replace(/^["']|["']$/g, '').trim();
+    if (!nameClean || nameClean.length > 80) {
+      previewRows.push({
+        rowNumber,
+        name: rawName,
+        age: Number(rawAge) || null,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid name (must be 1–80 characters)',
+      });
+      continue;
+    }
+
+    const ageNum = Number(rawAge);
+    if (isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 4 || ageNum > 100) {
+      previewRows.push({
+        rowNumber,
+        name: nameClean,
+        age: isNaN(ageNum) ? null : ageNum,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid age (must be a whole number between 4 and 100)',
+      });
+      continue;
+    }
+
+    const sexClean = rawSex.replace(/^["']|["']$/g, '').trim().toUpperCase();
+    if (!sexClean) {
+      previewRows.push({
+        rowNumber,
+        name: nameClean,
+        age: ageNum,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid sex',
+      });
+      continue;
+    }
+
+    const key = `${normalizeName(nameClean)}_${ageNum}`;
+    const isDup = existingSet.has(key);
+
+    previewRows.push({
+      rowNumber,
+      name: nameClean,
+      age: ageNum,
+      sex: sexClean,
+      status: isDup ? 'possible duplicate' : 'valid',
+    });
+  }
+
+  return previewRows;
+}
+
+export async function executeBulkImport(db: Db, content: string, actorWho = 'admin@tournaments.sk'): Promise<ImportExecuteResult> {
+  const preview = await previewBulkImport(db, content);
+  let importedCount = 0;
+  const errors: Array<{ rowNumber: number; reason: string }> = [];
+
+  await db.transaction(async (tx) => {
+    for (const row of preview) {
+      if (row.status === 'invalid') {
+        errors.push({ rowNumber: row.rowNumber, reason: row.reason || 'Invalid row' });
+        continue;
+      }
+
+      const rawToken = randomBytes(16).toString('hex');
+      const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+      const [inserted] = await (tx as unknown as Db).insert(players).values({
+        name: row.name,
+        age: row.age!,
+        sex: row.sex!,
+        status: 'active',
+        source: 'admin',
+        personalTokenHash,
+        isDuplicate: row.status === 'possible duplicate',
+      }).returning();
+
+      await auditService.record(tx as unknown as Db, {
+        who: actorWho,
+        what: 'player.import',
+        before: null,
+        after: {
+          id: inserted.id,
+          name: inserted.name,
+          age: inserted.age,
+          sex: inserted.sex,
+          status: inserted.status,
+          source: inserted.source,
+          isDuplicate: inserted.isDuplicate,
+        },
+        playerId: inserted.id,
+      });
+
+      importedCount++;
+    }
+  });
+
+  return { importedCount, errors };
+}
 
 export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;
   q?: string;
+}
+
+export async function updatePlayersDivision(db: Db, playerIds: string[], targetDivisionId: string | null) {
+  if (playerIds.length === 0) return;
+  await db.update(players).set({ divisionId: targetDivisionId, updatedAt: new Date() }).where(inArray(players.id, playerIds));
 }
 
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {

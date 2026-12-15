@@ -1,0 +1,46 @@
+import { pgTable, text, integer, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { divisions } from '../divisions/schema.js';
+import { groups } from '../divisions/group-schema.js';
+import { players } from '../registration/schema.js';
+import { tables } from '../tables/schema.js';
+
+export const matches = pgTable('matches', {
+  id: text('id').primaryKey(),
+  divisionId: text('division_id').notNull().references(() => divisions.id, { onDelete: 'cascade' }),
+  groupId: text('group_id').references(() => groups.id, { onDelete: 'set null' }),
+  stage: text('stage', { enum: ['group', 'playoff'] }).notNull().default('group'),
+  round: integer('round').notNull(),
+  playerAId: uuid('player_a_id').references(() => players.id, { onDelete: 'set null' }),
+  playerBId: uuid('player_b_id').references(() => players.id, { onDelete: 'set null' }),
+  tableId: text('table_id').references(() => tables.id, { onDelete: 'set null' }),
+  queuePosition: integer('queue_position'),
+  refereeName: text('referee_name'),
+  status: text('status', { enum: ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] }).notNull().default('scheduled'),
+  bestOf: integer('best_of').notNull().default(3),
+  nextMatchId: text('next_match_id'),
+  loserNextMatchId: text('loser_next_match_id'),
+  winnerId: uuid('winner_id').references(() => players.id, { onDelete: 'set null' }),
+  lockDeviceId: text('lock_device_id'),
+  lockExpiry: timestamp('lock_expiry', { withTimezone: true }),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Match = typeof matches.$inferSelect;
+export type NewMatch = typeof matches.$inferInsert;
+
+export const games = pgTable('games', {
+  id: text('id').primaryKey(),
+  matchId: text('match_id').notNull().references(() => matches.id, { onDelete: 'cascade' }),
+  index: integer('index').notNull(),
+  pointsA: integer('points_a').notNull().default(0),
+  pointsB: integer('points_b').notNull().default(0),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Game = typeof games.$inferSelect;
+export type NewGame = typeof games.$inferInsert;

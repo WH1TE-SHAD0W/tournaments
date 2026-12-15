@@ -1,1 +1,25 @@
-{}
+{
+  "pin": {
+    "kicker": "ROZHODCOVIA · PRÍSTUP K STOLOM",
+    "title_1": "Udržuj",
+    "title_2": "hru v tempe.",
+    "subtitle": "Prihlás sa k stolu, zapisuj sety a pomôž turnaju pokračovať podľa rozpisu.",
+    "note": "Jeden spoločný PIN pre všetkých rozhodcov",
+    "overline": "ROZHODCOVSKÝ PULT",
+    "event_prefix": "RIVERSIDE OPEN",
+    "brand_name": "RALLY",
+    "period": ".",
+    "dot": "•",
+    "heading": "Prihlásenie rozhodcu",
+    "description": "Zadaj spoločný turnajový PIN pre prístup k stolom.",
+    "label": "SPOLOČNÝ PIN",
+    "placeholder": "••••",
+    "hint": "4 až 8 číslic · spoločné pre celú halu",
+    "submit": "Pokračovať k stolom",
+    "submitting": "Overuje sa...",
+    "error_length": "PIN musí mať 4 až 8 číslic.",
+    "error_invalid": "PIN nesúhlasí. Skontrolujte zadaný PIN.",
+    "error_rate_limit": "Príliš veľa nesprávnych pokusov. Skúste znova o 10 minút.",
+    "error_general": "Pri prihlásení došlo k chybe. Skúste to znova."
+  }
+}

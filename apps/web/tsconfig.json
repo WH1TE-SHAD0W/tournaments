@@ -11,5 +11,8 @@
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "compilerOptions": {
+    "types": ["@testing-library/jest-dom"]
+  },
   "exclude": ["node_modules", "dist"]
 }

@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
+import { players } from '../registration/schema.js';
+import { getAdminPlayers } from '../registration/service.js';
+import { divisions } from './schema.js';
+import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
+import { registerErrorHandlers } from '../../lib/errors.js';
 import { Hono } from 'hono';
 
 describe('DIV-003: Divisions CRUD and locking', () => {
@@ -111,7 +117,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       });
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
 
       // POST create division
       const createRes = await app.request('/api/divisions', {
@@ -143,19 +149,6 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(getBody).toHaveLength(1);
       expect(getBody[0].name).toBe('API Division');
 
-      // PATCH update division
-      const patchRes = await app.request('/api/divisions/div-api-1', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-request-id': 'req-div-patch-1',
-        },
-        body: JSON.stringify({
-          name: 'API Division Renamed',
-        }),
-      });
-      expect(patchRes.status).toBe(200);
-
       // DELETE division
       const deleteRes = await app.request('/api/divisions/div-api-1', {
         method: 'DELETE',
@@ -164,6 +157,394 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         },
       });
       expect(deleteRes.status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-001 AC2, AC3 & PLT-001: should edit age range and sex rule per division with validation, idempotency, and audit', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      // Create initial division
+      await app.request('/api/divisions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-create-1',
+        },
+        body: JSON.stringify({
+          id: 'div-edit-test',
+          name: 'Custom Men',
+          minAge: 18,
+          maxAge: 40,
+          sexRule: 'male',
+          groupSize: 4,
+          qualifiersCount: 2,
+          bracketMode: 'single_elimination',
+          tieDecider: 'head_to_head',
+          bestOfOverrides: '{}',
+          stage: 'pool',
+        }),
+      });
+
+      // Edit age range and sex rule (DIV-001 AC2, AC3: age as typed, boundaries editable)
+      const patchRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-1',
+        },
+        body: JSON.stringify({
+          minAge: 21,
+          maxAge: 45,
+          sexRule: 'any',
+        }),
+      });
+      expect(patchRes.status).toBe(200);
+      const patchBody = (await patchRes.json()) as { minAge: number; maxAge: number; sexRule: string };
+      expect(patchBody.minAge).toBe(21);
+      expect(patchBody.maxAge).toBe(45);
+      expect(patchBody.sexRule).toBe('any');
+
+      // Verify audit entry recorded (PLT-001 AC4 / ADM-005)
+      const auditRows = await db.select().from(auditEntries);
+      const updateAudit = auditRows.find((r) => r.what === 'division.update');
+      expect(updateAudit).toBeDefined();
+      expect(updateAudit?.before).toBeDefined();
+      expect(updateAudit?.after).toBeDefined();
+
+      // PLT-001 AC1: Simultaneous invalid age range gets 400 VALIDATION_ERROR with code and failing field
+      const invalidPatchRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-invalid',
+        },
+        body: JSON.stringify({
+          minAge: 50,
+          maxAge: 20,
+        }),
+      });
+      expect(invalidPatchRes.status).toBe(400);
+      const errBody = (await invalidPatchRes.json()) as { code: string; field?: string };
+      expect(errBody.code).toBe('VALIDATION_ERROR');
+      expect(errBody.field).toBeDefined();
+
+      // PLT-001 AC1: Partial invalid age range (minAge > current maxAge of 45) gets 400 VALIDATION_ERROR
+      const partialInvalidRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-partial-invalid',
+        },
+        body: JSON.stringify({
+          minAge: 50,
+        }),
+      });
+      expect(partialInvalidRes.status).toBe(400);
+      const partialErrBody = (await partialInvalidRes.json()) as { code: string; field?: string };
+      expect(partialErrBody.code).toBe('VALIDATION_ERROR');
+      expect(partialErrBody.field).toBe('minAge');
+
+      // PLT-001 AC2: Idempotency with same request id
+      const idemRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-1',
+        },
+        body: JSON.stringify({
+          minAge: 25,
+        }),
+      });
+      expect(idemRes.status).toBe(200);
+      const idemBody = (await idemRes.json()) as { minAge: number };
+      expect(idemBody.minAge).toBe(21);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-002 AC1, AC4 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const service = createDivisionsService();
+      // Create default divisions
+      await service.createDefaultDivisions(db, tournamentId);
+
+      // Create custom division with uuid id so players.divisionId references it properly
+      await db.insert(divisions).values({
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        tournamentId,
+        name: 'Assigned Div',
+        minAge: 18,
+        maxAge: 35,
+        sexRule: 'male',
+      });
+
+      // Add pool players and one assigned player (who should be excluded from suggestion)
+      const insertedPlayers = await db.insert(players).values([
+        { name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1', divisionId: null },
+        { name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2', divisionId: null },
+        { name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3', divisionId: null },
+        { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as string },
+      ]).returning({ id: players.id, name: players.name });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const res = await app.request('/api/divisions/suggestion', {
+        headers: {
+          'x-request-id': 'req-sug-1',
+        },
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        assignments: Array<{ playerId: string; divisionId: string }>;
+        counts: Array<{ divisionId: string; count: number }>;
+        unplaced: string[];
+        flagged: string[];
+      };
+
+      // Only 3 pool players should be suggested (Assigned Man excluded)
+      expect(data.assignments).toHaveLength(3);
+      const assignedPlayerIds = data.assignments.map((a) => a.playerId);
+      const assignedManRecord = insertedPlayers.find((p) => p.name === 'Assigned Man')!;
+      expect(assignedPlayerIds).not.toContain(assignedManRecord.id);
+
+      // Assert counts per division
+      expect(data.counts).toBeDefined();
+      const kidsCount = data.counts.find((c) => c.divisionId === `${tournamentId}-kids`)?.count;
+      expect(kidsCount).toBe(2);
+
+      const menCount = data.counts.find((c) => c.divisionId === `${tournamentId}-men-18-35`)?.count;
+      expect(menCount).toBe(1);
+
+      // Assert unplaced
+      expect(data.unplaced).toHaveLength(0);
+
+      // Kids has 2 players (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-kids`);
+      // Men 18-35 has 1 player (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-men-18-35`);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1 & AC3: should merge and split divisions while in pool stage, audit changes, and prevent operations when locked', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const divSourceId = randomUUID();
+      const divTargetId = randomUUID();
+      const divLockedId = randomUUID();
+
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: divSourceId,
+        tournamentId,
+        name: 'Source 1',
+        minAge: 18,
+        maxAge: 35,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+      await service.createDivision(db, {
+        id: divTargetId,
+        tournamentId,
+        name: 'Target Div',
+        minAge: 18,
+        maxAge: 50,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+      await service.createDivision(db, {
+        id: divLockedId,
+        tournamentId,
+        name: 'Locked Div',
+        minAge: 18,
+        maxAge: 50,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'group_stage',
+      });
+
+      const p1 = await db.insert(players).values({
+        name: 'Hráč Jedva',
+        age: 20,
+        sex: 'male',
+        status: 'active',
+        source: 'admin',
+        personalTokenHash: 'h10',
+        divisionId: divSourceId,
+      }).returning({ id: players.id });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      // Try merge with locked division -> 409
+      const lockedMergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-1' },
+        body: JSON.stringify({
+          sourceDivisionIds: [divLockedId],
+          targetDivisionId: divTargetId,
+        }),
+      });
+      expect(lockedMergeRes.status).toBe(409);
+
+      // Successful merge of divSourceId into divTargetId
+      const mergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-2' },
+        body: JSON.stringify({
+          sourceDivisionIds: [divSourceId],
+          targetDivisionId: divTargetId,
+        }),
+      });
+      expect(mergeRes.status).toBe(200);
+      const mergedBody = (await mergeRes.json()) as { id: string };
+      expect(mergedBody.id).toBe(divTargetId);
+
+      // Verify player moved to divTargetId
+      const playersList = await getAdminPlayers(db);
+      const movedPlayer = playersList.find((p) => p.id === p1[0].id);
+      expect(movedPlayer?.divisionId).toBe(divTargetId);
+
+      // Test split division
+      const splitRes = await app.request('/api/divisions/split', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-s-1' },
+        body: JSON.stringify({
+          sourceDivisionId: divTargetId,
+          newDivision: {
+            id: randomUUID(),
+            tournamentId,
+            name: 'Split New',
+            minAge: 18,
+            maxAge: 35,
+            sexRule: 'any',
+            groupSize: 4,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination',
+            tieDecider: 'head_to_head',
+            bestOfOverrides: '{}',
+            stage: 'pool',
+          },
+          playerIds: [p1[0].id],
+        }),
+      });
+      expect(splitRes.status).toBe(201);
+      const splitBody = (await splitRes.json()) as { id: string };
+
+      // Verify player moved to split new division
+      const updatedPlayers = await getAdminPlayers(db);
+      const splitPlayer = updatedPlayers.find((p) => p.id === p1[0].id);
+      expect(splitPlayer?.divisionId).toBe(splitBody.id);
+
+      // Test validation: self-merge rejection (400 VALIDATION_ERROR)
+      const selfMergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sm-1' },
+        body: JSON.stringify({
+          sourceDivisionIds: [divTargetId],
+          targetDivisionId: divTargetId,
+        }),
+      });
+      expect(selfMergeRes.status).toBe(400);
+      const selfMergeErr = (await selfMergeRes.json()) as { code: string; field?: string };
+      expect(selfMergeErr.code).toBe('VALIDATION_ERROR');
+      expect(selfMergeErr.field).toBe('targetDivisionId');
+
+      // Test locked split rejection (409)
+      await service.updateDivision(db, divTargetId, { stage: 'group_stage' });
+      const lockedSplitRes = await app.request('/api/divisions/split', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-ls-1' },
+        body: JSON.stringify({
+          sourceDivisionId: divTargetId,
+          newDivision: {
+            id: randomUUID(),
+            tournamentId,
+            name: 'Split Locked',
+            minAge: 18,
+            maxAge: 35,
+            sexRule: 'any',
+            groupSize: 4,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination',
+            tieDecider: 'head_to_head',
+            bestOfOverrides: '{}',
+            stage: 'pool',
+          },
+          playerIds: [p1[0].id],
+        }),
+      });
+      expect(lockedSplitRes.status).toBe(409);
+
+      // Verify audit logs for division.merge and division.split
+      const audits = await db.select().from(auditEntries);
+      expect(audits.some((a) => a.what === 'division.merge')).toBe(true);
+      expect(audits.some((a) => a.what === 'division.split')).toBe(true);
+
+      // Verify x-request-id idempotency replay (PLT-001 AC2)
+      const mergeIdemRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-2' },
+        body: JSON.stringify({
+          sourceDivisionIds: [divSourceId],
+          targetDivisionId: divTargetId,
+        }),
+      });
+      expect(mergeIdemRes.status).toBe(200);
+      expect(mergeIdemRes.headers.get('x-idempotent-replay')).toBe('true');
     } finally {
       await cleanup();
     }

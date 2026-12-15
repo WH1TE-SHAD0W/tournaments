@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -67,11 +67,14 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     '/:id',
     adminAuthMiddleware,
     idempotency,
-    validateRequest({ body: updateDivisionSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const input = await c.req.json();
-      const updated = await service.updateDivision(db, id, input);
+      const rawJson = await c.req.json();
+      const parsed = updateDivisionSchema.safeParse(rawJson);
+      if (!parsed.success) {
+        throw parsed.error;
+      }
+      const updated = await service.updateDivision(db, id, parsed.data);
       return c.json({
         id: updated.id,
         tournamentId: updated.tournamentId,
@@ -99,6 +102,71 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       const id = c.req.param('id');
       await service.deleteDivision(db, id);
       return c.json({ success: true });
+    }
+  );
+
+  // Admin merge divisions (DIV-003)
+  app.post(
+    '/merge',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: mergeDivisionsSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      const merged = await service.mergeDivisions(db, input);
+      return c.json({
+        id: merged.id,
+        tournamentId: merged.tournamentId,
+        name: merged.name,
+        minAge: merged.minAge,
+        maxAge: merged.maxAge,
+        sexRule: merged.sexRule,
+        groupSize: merged.groupSize,
+        groupCount: merged.groupCount,
+        qualifiersCount: merged.qualifiersCount,
+        bracketMode: merged.bracketMode,
+        tieDecider: merged.tieDecider,
+        bestOfOverrides: JSON.parse(merged.bestOfOverrides),
+        stage: merged.stage,
+      });
+    }
+  );
+
+  // Admin split division (DIV-003)
+  app.post(
+    '/split',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: splitDivisionSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      const split = await service.splitDivision(db, input);
+      return c.json({
+        id: split.id,
+        tournamentId: split.tournamentId,
+        name: split.name,
+        minAge: split.minAge,
+        maxAge: split.maxAge,
+        sexRule: split.sexRule,
+        groupSize: split.groupSize,
+        groupCount: split.groupCount,
+        qualifiersCount: split.qualifiersCount,
+        bracketMode: split.bracketMode,
+        tieDecider: split.tieDecider,
+        bestOfOverrides: JSON.parse(split.bestOfOverrides),
+        stage: split.stage,
+      }, 201);
+    }
+  );
+
+  // Admin get division suggestions (DIV-002)
+  app.get(
+    '/suggestion',
+    adminAuthMiddleware,
+    async (c) => {
+      const tournamentId = c.req.query('tournamentId') || 'current';
+      const suggestion = await service.getDivisionSuggestion(db, tournamentId);
+      return c.json(suggestion);
     }
   );
 

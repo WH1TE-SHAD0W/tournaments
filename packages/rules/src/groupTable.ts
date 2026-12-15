@@ -2,8 +2,8 @@
  * Group table and ranking rules (RUL-008).
  */
 
-import { calculateMatchPoints, StandingsPointsConfig } from './standings';
-import { FinishedSet } from './matchState';
+import { calculateMatchPoints, StandingsPointsConfig } from './standings.js';
+import { FinishedSet } from './matchState.js';
 
 export type { FinishedSet };
 

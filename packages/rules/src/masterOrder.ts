@@ -2,7 +2,7 @@
  * Master match order computation across started divisions and groups (RUL-012 AC1).
  */
 
-import { MatchPair, Round } from './fixtures';
+import { MatchPair, Round } from './fixtures.js';
 
 export interface GroupFixtures {
   readonly divisionId: string;

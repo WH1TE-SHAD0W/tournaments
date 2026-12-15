@@ -2,7 +2,7 @@
  * Pure group draw and unpinned assignment algorithms (RUL-006).
  */
 
-import { Rng } from './rng';
+import { Rng } from './rng.js';
 
 export interface PlayerAssignment {
   readonly playerId: string;

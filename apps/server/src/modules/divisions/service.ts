@@ -1,21 +1,82 @@
 import { eq } from 'drizzle-orm';
+import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import type { CreateDivisionInput, UpdateDivisionInput } from './validation.js';
+import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput } from './validation.js';
+import * as rules from '@tournaments/rules';
+import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
   createDivision(db: Db, input: CreateDivisionInput, actorWho?: string): Promise<Division>;
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
+  mergeDivisions(db: Db, input: MergeDivisionsInput, actorWho?: string): Promise<Division>;
+  splitDivision(db: Db, input: SplitDivisionInput, actorWho?: string): Promise<Division>;
+  createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
+  removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
+  getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
+    assignments: Array<{ playerId: string; divisionId: string }>;
+    counts: Array<{ divisionId: string; count: number }>;
+    unplaced: string[];
+    flagged: string[];
+  }>;
 }
 
 export function createDivisionsService(): DivisionsService {
   return {
     async listDivisions(db, tournamentId = 'current') {
       return await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+    },
+
+    async createDefaultDivisions(db, tournamentId = 'current', actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const existing = await tx.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+        if (existing.length > 0) {
+          return existing;
+        }
+
+        const defaults = [
+          { id: `${tournamentId}-kids`, name: 'kids', minAge: 0, maxAge: 17, sexRule: 'any' as const },
+          { id: `${tournamentId}-men-18-35`, name: 'men 18–35', minAge: 18, maxAge: 35, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-36-65`, name: 'men 36–65', minAge: 36, maxAge: 65, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-65plus`, name: 'men 65+', minAge: 66, maxAge: 120, sexRule: 'male' as const },
+          { id: `${tournamentId}-women`, name: 'women', minAge: 18, maxAge: 120, sexRule: 'female' as const },
+        ];
+
+        const createdDivisions: Division[] = [];
+        for (const def of defaults) {
+          const newDivision = {
+            id: def.id,
+            tournamentId,
+            name: def.name,
+            minAge: def.minAge,
+            maxAge: def.maxAge,
+            sexRule: def.sexRule,
+            groupSize: 4,
+            groupCount: null,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination' as const,
+            tieDecider: 'head_to_head' as const,
+            bestOfOverrides: '{}',
+            stage: 'pool' as const,
+          };
+          await tx.insert(divisions).values(newDivision);
+          const [created] = await tx.select().from(divisions).where(eq(divisions.id, def.id)).limit(1);
+          createdDivisions.push(created);
+
+          await auditService.record(tx as unknown as Db, {
+            who: actorWho,
+            what: 'division.create',
+            after: created as unknown as Record<string, unknown>,
+          });
+        }
+
+        return createdDivisions;
+      });
     },
 
     async createDivision(db, input, actorWho = 'admin@tournaments.sk') {
@@ -70,6 +131,12 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 
+        const nextMinAge = input.minAge !== undefined ? input.minAge : current.minAge;
+        const nextMaxAge = input.maxAge !== undefined ? input.maxAge : current.maxAge;
+        if (nextMinAge > nextMaxAge) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, input.minAge !== undefined ? 'minAge' : 'maxAge');
+        }
+
         const updateData: Record<string, unknown> = {};
         if (input.name !== undefined) updateData.name = input.name;
         if (input.minAge !== undefined) updateData.minAge = input.minAge;
@@ -98,6 +165,120 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
+    async mergeDivisions(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const uniqueSourceIds = Array.from(new Set(input.sourceDivisionIds));
+        if (uniqueSourceIds.includes(input.targetDivisionId)) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetDivisionId');
+        }
+
+        const [targetDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+        if (!targetDivision) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+        if (targetDivision.stage !== 'pool') {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        const sourceDivisions = [];
+        for (const srcId of uniqueSourceIds) {
+          const [srcDiv] = await tx.select().from(divisions).where(eq(divisions.id, srcId)).limit(1);
+          if (!srcDiv) {
+            throw new AppError(404, ERROR_CODES.NOT_FOUND);
+          }
+          if (srcDiv.stage !== 'pool') {
+            throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+          }
+          sourceDivisions.push(srcDiv);
+        }
+
+        // Find all players in source divisions
+        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const sourcePlayerIds = allPlayers
+          .filter((p) => p.divisionId && uniqueSourceIds.includes(p.divisionId))
+          .map((p) => p.id);
+
+        if (sourcePlayerIds.length > 0) {
+          await updatePlayersDivision(tx as unknown as Db, sourcePlayerIds, input.targetDivisionId);
+        }
+
+        // Delete source divisions
+        for (const srcDiv of sourceDivisions) {
+          await tx.delete(divisions).where(eq(divisions.id, srcDiv.id));
+        }
+
+        const [updatedTarget] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.merge',
+          before: { sourceDivisionIds: uniqueSourceIds, targetDivisionId: input.targetDivisionId },
+          after: updatedTarget as unknown as Record<string, unknown>,
+        });
+
+        return updatedTarget;
+      });
+    },
+
+    async splitDivision(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [sourceDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.sourceDivisionId)).limit(1);
+        if (!sourceDivision) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+        if (sourceDivision.stage !== 'pool') {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        // Verify players belong to sourceDivisionId
+        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
+        for (const pid of input.playerIds) {
+          const p = playerMap.get(pid);
+          if (!p || p.divisionId !== input.sourceDivisionId) {
+            throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerIds');
+          }
+        }
+
+        const newDivId = input.newDivision.id;
+        const [existingNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
+        if (existingNew) {
+          throw new AppError(409, ERROR_CODES.CONFLICT);
+        }
+
+        const newDivisionData = {
+          id: newDivId,
+          tournamentId: input.newDivision.tournamentId || sourceDivision.tournamentId,
+          name: input.newDivision.name,
+          minAge: input.newDivision.minAge ?? sourceDivision.minAge,
+          maxAge: input.newDivision.maxAge ?? sourceDivision.maxAge,
+          sexRule: input.newDivision.sexRule ?? sourceDivision.sexRule,
+          groupSize: input.newDivision.groupSize ?? sourceDivision.groupSize,
+          groupCount: input.newDivision.groupCount ?? null,
+          qualifiersCount: input.newDivision.qualifiersCount ?? sourceDivision.qualifiersCount,
+          bracketMode: input.newDivision.bracketMode ?? sourceDivision.bracketMode,
+          tieDecider: input.newDivision.tieDecider ?? sourceDivision.tieDecider,
+          bestOfOverrides: input.newDivision.bestOfOverrides ?? sourceDivision.bestOfOverrides,
+          stage: 'pool' as const,
+        };
+
+        await tx.insert(divisions).values(newDivisionData);
+        const [createdNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
+
+        if (input.playerIds.length > 0) {
+          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId);
+        }
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.split',
+          before: sourceDivision as unknown as Record<string, unknown>,
+          after: createdNew as unknown as Record<string, unknown>,
+        });
+
+        return createdNew;
+      });
+    },
     async deleteDivision(db, id, actorWho = 'admin@tournaments.sk') {
       await db.transaction(async (tx) => {
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
@@ -118,6 +299,79 @@ export function createDivisionsService(): DivisionsService {
           before: current as unknown as Record<string, unknown>,
         });
       });
+    },
+    async removePlayerFromUnlockedGroup(db, playerId) {
+      return await db.transaction(async (tx) => {
+        // Find player's group membership and corresponding group and division
+        const memberships = await tx
+          .select({
+            membershipId: groupMemberships.id,
+            groupId: groups.id,
+            groupLocked: groups.locked,
+            divisionId: divisions.id,
+            divisionStage: divisions.stage,
+          })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .innerJoin(divisions, eq(groups.divisionId, divisions.id))
+          .where(eq(groupMemberships.playerId, playerId));
+
+        if (memberships.length === 0) {
+          return { unlocked: true };
+        }
+
+        const membership = memberships[0];
+
+        // Delete group membership row if division stage is pool and group is not locked
+        if (membership.divisionStage === 'pool' && !membership.groupLocked) {
+          await tx.delete(groupMemberships).where(eq(groupMemberships.id, membership.membershipId));
+          return { unlocked: true };
+        }
+
+        return { unlocked: false };
+      });
+    },
+
+    async getDivisionSuggestion(db, tournamentId = 'current') {
+      const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+      const playersList = await getAdminPlayers(db, { status: 'active' });
+
+      // Filter to pool players only (p.divisionId === null) per DIV-002 AC1 / REG-006 AC1
+      const poolPlayers = playersList.filter((p) => p.divisionId === null);
+
+      const divisionRules: DivisionRule[] = divisionRows.map((d) => ({
+        id: d.id,
+        name: d.name,
+        minAge: d.minAge,
+        maxAge: d.maxAge,
+        sex: d.sexRule as 'male' | 'female' | 'any',
+      }));
+
+      const playerProfiles: PlayerProfile[] = poolPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        age: p.age,
+        sex: p.sex as 'male' | 'female',
+      }));
+
+      const result = rules.suggestSplit(playerProfiles, divisionRules);
+
+      const assignments: Array<{ playerId: string; divisionId: string }> = [];
+      for (const [playerId, divisionId] of result.assignments.entries()) {
+        assignments.push({ playerId, divisionId });
+      }
+
+      const counts: Array<{ divisionId: string; count: number }> = [];
+      for (const [divisionId, count] of result.counts.entries()) {
+        counts.push({ divisionId, count });
+      }
+
+      return {
+        assignments,
+        counts,
+        unplaced: [...result.unplaced],
+        flagged: [...result.flagged],
+      };
     },
   };
 }
