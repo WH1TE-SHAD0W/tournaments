@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { compareSlovak, slovakCollator, sortSlovak } from './sort';
 
 describe('I18N-005 Slovak collation', () => {
