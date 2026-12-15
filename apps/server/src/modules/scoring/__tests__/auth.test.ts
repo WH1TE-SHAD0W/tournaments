@@ -30,7 +30,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       expect(setCookie).toContain('SameSite=Lax');
       expect(setCookie).toContain('Max-Age=43200'); // 12 hours in seconds
 
-      const data = await res.json();
+      const data = (await res.json()) as { code?: string; field?: string };
       expect(data).toEqual({ success: true, pinVersion: 1 });
     } finally {
       await cleanup();
@@ -50,7 +50,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       });
 
       expect(res.status).toBe(400);
-      const data = await res.json();
+      const data = (await res.json()) as { code?: string; field?: string };
       expect(data.code).toBe('VALIDATION_ERROR');
       expect(data.field).toBe('pin');
     } finally {
