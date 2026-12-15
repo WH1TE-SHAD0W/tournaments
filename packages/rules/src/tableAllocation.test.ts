@@ -18,14 +18,51 @@ describe('Table allocation and match dealing (RUL-012)', () => {
 
     const result = allocateMatchesToTables(masterOrder, tables, 15);
     expect(result.allocated).toHaveLength(3);
-    // First two matches go to T1 and T2 at minute 0
     expect(result.allocated[0].tableId).toBe('T1');
     expect(result.allocated[0].startMinute).toBe(0);
     expect(result.allocated[1].tableId).toBe('T2');
     expect(result.allocated[1].startMinute).toBe(0);
 
-    // Third match must wait until T1 or T2 is free at minute 15 and players 1 and 3 are free
     expect(result.allocated[2].startMinute).toBe(15);
     expect(['T1', 'T2']).toContain(result.allocated[2].tableId);
+  });
+
+  it('RUL-012 AC3: A player is never in two matches at once (overlapping times or both in play)', () => {
+    const masterOrder: readonly ScheduledMatch[] = [
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 0, matchIndex: 0, player1: 1, player2: 2 },
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 0, matchIndex: 1, player1: 1, player2: 3 },
+    ];
+
+    const tables: readonly TableState[] = [
+      { tableId: 'T1', freeAtMinute: 0 },
+      { tableId: 'T2', freeAtMinute: 0 },
+    ];
+
+    const result = allocateMatchesToTables(masterOrder, tables, 15);
+    expect(result.allocated).toHaveLength(2);
+    expect(result.allocated[0].match.player1).toBe(1);
+    expect(result.allocated[0].startMinute).toBe(0);
+
+    expect(result.allocated[1].startMinute).toBeGreaterThanOrEqual(15);
+
+    const playerIntervals = new Map<string, { start: number; end: number }[]>();
+    for (const alloc of result.allocated) {
+      const p1 = `${alloc.match.divisionId}:${alloc.match.groupId}:p${alloc.match.player1}`;
+      const p2 = `${alloc.match.divisionId}:${alloc.match.groupId}:p${alloc.match.player2}`;
+      const start = alloc.startMinute;
+      const end = start + 15;
+
+      for (const pid of [p1, p2]) {
+        if (!playerIntervals.has(pid)) {
+          playerIntervals.set(pid, []);
+        }
+        const intervals = playerIntervals.get(pid)!;
+        for (const interval of intervals) {
+          const overlap = Math.max(0, Math.min(end, interval.end) - Math.max(start, interval.start));
+          expect(overlap).toBe(0);
+        }
+        intervals.push({ start, end });
+      }
+    }
   });
 });
