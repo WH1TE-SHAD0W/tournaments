@@ -374,6 +374,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         name: 'Source 1',
         minAge: 18,
         maxAge: 35,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
         stage: 'pool',
       });
       await service.createDivision(db, {
@@ -382,6 +388,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         name: 'Target Div',
         minAge: 18,
         maxAge: 50,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
         stage: 'pool',
       });
       await service.createDivision(db, {
@@ -390,6 +402,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         name: 'Locked Div',
         minAge: 18,
         maxAge: 50,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
         stage: 'group_stage',
       });
 
