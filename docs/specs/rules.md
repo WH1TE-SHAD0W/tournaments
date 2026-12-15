@@ -36,8 +36,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. 2026-12-15: implemented via #132.
 
 ### RUL-003 Undo steps back one point at a time to the start of the match
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `packages/rules/src/scoring.ts`, `packages/rules/src/scoring.test.ts` (#178, #199)
 - **Acceptance:**
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
@@ -45,7 +45,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
-  are not stored as history (AGENTS.md), so the live state carries what undo needs.
+  are not stored as history (AGENTS.md), so the live state carries what undo needs. 2026-12-15: implemented and verified via #178 and #199.
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** implemented
