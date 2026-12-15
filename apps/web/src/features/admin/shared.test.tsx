@@ -1,31 +1,30 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { Users } from "lucide-react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { StatCard, PanelHeading, SetupCheck, EmptyState } from "./shared";
 
 describe("Admin Shared Components", () => {
   it("StatCard renders label, value and meta", () => {
-    render(<StatCard label="HRÁČI" value="64" icon={Users} meta="Všetky kategórie" />);
-    expect(screen.getByText("HRÁČI")).toBeDefined();
-    expect(screen.getByText("64")).toBeDefined();
-    expect(screen.getByText("Všetky kategórie")).toBeDefined();
+    const html = renderToStaticMarkup(<StatCard label="HRÁČI" value="64" meta="Všetky kategórie" />);
+    expect(html).toContain("HRÁČI");
+    expect(html).toContain("64");
+    expect(html).toContain("Všetky kategórie");
   });
 
   it("PanelHeading renders eyebrow and title", () => {
-    render(<PanelHeading eyebrow="PREHĽAD" title="Aktuálny stav" />);
-    expect(screen.getByText("PREHĽAD")).toBeDefined();
-    expect(screen.getByText("Aktuálny stav")).toBeDefined();
+    const html = renderToStaticMarkup(<PanelHeading eyebrow="PREHĽAD" title="Aktuálny stav" />);
+    expect(html).toContain("PREHĽAD");
+    expect(html).toContain("Aktuálny stav");
   });
 
   it("SetupCheck renders label and detail", () => {
-    render(<SetupCheck label="Konfigurácia" title="Test" detail="Všetko je pripravené" />);
-    expect(screen.getByText("Konfigurácia")).toBeDefined();
-    expect(screen.getByText("Všetko je pripravené")).toBeDefined();
+    const html = renderToStaticMarkup(<SetupCheck label="Konfigurácia" detail="Všetko je pripravené" />);
+    expect(html).toContain("Konfigurácia");
+    expect(html).toContain("Všetko je pripravené");
   });
 
   it("EmptyState renders title and detail", () => {
-    render(<EmptyState icon={Users} title="Žiadne položky" detail="Zatiaľ tu nič nie je" />);
-    expect(screen.getByText("Žiadne položky")).toBeDefined();
-    expect(screen.getByText("Zatiaľ tu nič nie je")).toBeDefined();
+    const html = renderToStaticMarkup(<EmptyState title="Žiadne položky" detail="Zatiaľ tu nič nie je" />);
+    expect(html).toContain("Žiadne položky");
+    expect(html).toContain("Zatiaľ tu nič nie je");
   });
 });
