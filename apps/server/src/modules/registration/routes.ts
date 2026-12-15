@@ -8,8 +8,9 @@ export function createRegistrationRoutes(db: Db) {
     .get('/', async (c) => {
       const status = c.req.query('status');
       const divisionId = c.req.query('divisionId');
+      const q = c.req.query('q');
       try {
-        const playersList = await getAdminPlayers(db, { status, divisionId });
+        const playersList = await getAdminPlayers(db, { status, divisionId, q });
         return c.json({ players: playersList });
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);

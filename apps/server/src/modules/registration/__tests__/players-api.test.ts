@@ -78,6 +78,30 @@ describe('Admin Players API (ADM-003, I18N-005, PLT-001)', () => {
       const dataActive = (await resActive.json()) as { players: Array<{ name: string }> };
       expect(dataActive.players.map((p) => p.name)).toEqual(['Cyril', 'Čierny', 'Chovan']);
 
+      // Test name search ignoring diacritics and case (I18N-006 AC1, ADM-003 AC2)
+      await db.insert(players).values([
+        { name: 'Kováčová', age: 30, sex: 'F', status: 'active', personalTokenHash: 'h5' },
+        { name: 'Horváth', age: 35, sex: 'M', status: 'active', personalTokenHash: 'h6' },
+      ]);
+
+      const resSearchKovac = await app.request('/api/admin/players?q=kovac', {
+        headers: {
+          Cookie: setCookie,
+        },
+      });
+      expect(resSearchKovac.status).toBe(200);
+      const dataSearchKovac = (await resSearchKovac.json()) as { players: Array<{ name: string }> };
+      expect(dataSearchKovac.players.map((p) => p.name)).toEqual(['Kováčová']);
+
+      const resSearchHorvath = await app.request('/api/admin/players?q=horvath', {
+        headers: {
+          Cookie: setCookie,
+        },
+      });
+      expect(resSearchHorvath.status).toBe(200);
+      const dataSearchHorvath = (await resSearchHorvath.json()) as { players: Array<{ name: string }> };
+      expect(dataSearchHorvath.players.map((p) => p.name)).toEqual(['Horváth']);
+
       process.env.DATABASE_URL = oldDbUrl;
     } finally {
       await cleanup();
