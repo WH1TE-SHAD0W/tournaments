@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
+import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
+import { registerErrorHandlers } from '../../lib/errors.js';
 import { Hono } from 'hono';
 
 describe('DIV-003: Divisions CRUD and locking', () => {
@@ -97,6 +99,65 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
+  it('DIV-003 & PLT-001: divisions routes CRUD API endpoints work correctly', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      // POST create division
+      const createRes = await app.request('/api/divisions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-div-create-1',
+        },
+        body: JSON.stringify({
+          id: 'div-api-1',
+          name: 'API Division',
+          minAge: 0,
+          maxAge: 120,
+          sexRule: 'any',
+          groupSize: 4,
+          qualifiersCount: 2,
+          bracketMode: 'single_elimination',
+          tieDecider: 'head_to_head',
+          bestOfOverrides: '{}',
+          stage: 'pool',
+        }),
+      });
+      expect(createRes.status).toBe(201);
+
+      // GET list divisions
+      const getRes = await app.request('/api/divisions');
+      expect(getRes.status).toBe(200);
+      const getBody = (await getRes.json()) as Array<{ name: string }>;
+      expect(getBody).toHaveLength(1);
+      expect(getBody[0].name).toBe('API Division');
+
+      // DELETE division
+      const deleteRes = await app.request('/api/divisions/div-api-1', {
+        method: 'DELETE',
+        headers: {
+          'x-request-id': 'req-div-delete-1',
+        },
+      });
+      expect(deleteRes.status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('DIV-001 AC2, AC3 & PLT-001: should edit age range and sex rule per division with validation, idempotency, and audit', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -111,7 +172,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       });
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
 
       // Create initial division
       await app.request('/api/divisions', {
@@ -154,7 +215,14 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(patchBody.maxAge).toBe(45);
       expect(patchBody.sexRule).toBe('any');
 
-      // PLT-001 AC1: Invalid input gets 400 with error code and failing field, never input echoed back
+      // Verify audit entry recorded (PLT-001 AC4 / ADM-005)
+      const auditRows = await db.select().from(auditEntries);
+      const updateAudit = auditRows.find((r) => r.what === 'division.update');
+      expect(updateAudit).toBeDefined();
+      expect(updateAudit?.before).toBeDefined();
+      expect(updateAudit?.after).toBeDefined();
+
+      // PLT-001 AC1: Simultaneous invalid age range gets 400 VALIDATION_ERROR with code and failing field
       const invalidPatchRes = await app.request('/api/divisions/div-edit-test', {
         method: 'PATCH',
         headers: {
@@ -162,13 +230,30 @@ describe('DIV-003: Divisions CRUD and locking', () => {
           'x-request-id': 'req-edit-patch-invalid',
         },
         body: JSON.stringify({
-          minAge: -5,
-          sexRule: 'invalid_sex',
+          minAge: 50,
+          maxAge: 20,
         }),
       });
       expect(invalidPatchRes.status).toBe(400);
-      const errBody = (await invalidPatchRes.json()) as { error?: { code?: string; field?: string } };
-      expect(errBody).toBeDefined();
+      const errBody = (await invalidPatchRes.json()) as { code: string; field?: string };
+      expect(errBody.code).toBe('VALIDATION_ERROR');
+      expect(errBody.field).toBeDefined();
+
+      // PLT-001 AC1: Partial invalid age range (minAge > current maxAge of 45) gets 400 VALIDATION_ERROR
+      const partialInvalidRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-partial-invalid',
+        },
+        body: JSON.stringify({
+          minAge: 50,
+        }),
+      });
+      expect(partialInvalidRes.status).toBe(400);
+      const partialErrBody = (await partialInvalidRes.json()) as { code: string; field?: string };
+      expect(partialErrBody.code).toBe('VALIDATION_ERROR');
+      expect(partialErrBody.field).toBe('minAge');
 
       // PLT-001 AC2: Idempotency with same request id
       const idemRes = await app.request('/api/divisions/div-edit-test', {
@@ -183,7 +268,6 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       });
       expect(idemRes.status).toBe(200);
       const idemBody = (await idemRes.json()) as { minAge: number };
-      // Since same request-id returns first result or cached, minAge should remain 21 from first patch-1
       expect(idemBody.minAge).toBe(21);
     } finally {
       await cleanup();
