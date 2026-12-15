@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
@@ -524,7 +525,7 @@ export function createDivisionsService(): DivisionsService {
               locked: existingGroup.locked,
             });
           } else {
-            const newGroupId = `group-${divisionId}-${i + 1}`;
+            const newGroupId = randomUUID();
             await tx.insert(groups).values({
               id: newGroupId,
               divisionId,
@@ -569,15 +570,30 @@ export function createDivisionsService(): DivisionsService {
         const groupPositionCounters = new Map<string, number>();
 
         for (const assign of drawResult) {
-          const pos = (groupPositionCounters.get(assign.groupId) || 0) + 1;
-          groupPositionCounters.set(assign.groupId, pos);
+          let targetGroupId = assign.groupId;
+          if (assign.groupId.startsWith('group-')) {
+            const idxMatch = assign.groupId.replace('group-', '');
+            const idx = parseInt(idxMatch, 10);
+            if (!isNaN(idx) && groupRecords[idx]) {
+              targetGroupId = groupRecords[idx].id;
+            } else {
+              const found = groupRecords.find((gr, gIdx) => `group-${gIdx}` === assign.groupId || gr.id === assign.groupId);
+              if (found) targetGroupId = found.id;
+            }
+          } else {
+            const found = groupRecords.find((gr) => gr.id === assign.groupId || gr.name === assign.groupId);
+            if (found) targetGroupId = found.id;
+          }
 
-          const memId = `mem-${Math.random().toString(36).substring(2, 9)}`;
+          const pos = (groupPositionCounters.get(targetGroupId) || 0) + 1;
+          groupPositionCounters.set(targetGroupId, pos);
+
+          const memId = randomUUID();
           const isPinned = assign.pinned ?? false;
 
           await tx.insert(groupMemberships).values({
             id: memId,
-            groupId: assign.groupId,
+            groupId: targetGroupId,
             playerId: assign.playerId,
             position: pos,
             pinned: isPinned,
@@ -586,7 +602,7 @@ export function createDivisionsService(): DivisionsService {
 
           membershipRecords.push({
             id: memId,
-            groupId: assign.groupId,
+            groupId: targetGroupId,
             playerId: assign.playerId,
             position: pos,
             pinned: isPinned,
