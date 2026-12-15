@@ -137,7 +137,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
         headers: { cookie: cookie! },
       });
       expect(checkBefore.status).toBe(200);
-      const sessionData = await checkBefore.json();
+      const sessionData = (await checkBefore.json()) as { success?: boolean };
       expect(sessionData.success).toBe(true);
 
       // 3. Admin changes PIN (increments pin version)
