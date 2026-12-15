@@ -6,6 +6,21 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: string | HTMLElement, options: {
+        sitekey: string;
+        callback: (token: string) => void;
+        'expired-callback'?: () => void;
+        'error-callback'?: () => void;
+        theme?: 'light' | 'dark' | 'auto';
+      }) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
+
 export function PlayerRegistration() {
   const navigate = useNavigate();
   const { t } = useTranslation("registration");
@@ -13,13 +28,16 @@ export function PlayerRegistration() {
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
   const [parentConsent, setParentConsent] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; form?: string }>({});
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string }>({
     name: "Rally Open",
     venue: "Slovensko",
     date: "2026-12-29",
   });
+
+  const siteKey = (import.meta as unknown as { env: Record<string, string> }).env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
 
   useEffect(() => {
     fetch('/api/tournament')
@@ -34,7 +52,47 @@ export function PlayerRegistration() {
         }
       })
       .catch(() => {});
-  }, []);
+
+    // Load Cloudflare Turnstile script dynamically
+    const scriptId = "cloudflare-turnstile-script";
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        renderWidget();
+      };
+      document.body.appendChild(script);
+    } else {
+      renderWidget();
+    }
+
+    function renderWidget() {
+      if (window.turnstile) {
+        try {
+          window.turnstile.render("#turnstile-container", {
+            sitekey: siteKey,
+            callback: (token: string) => {
+              setTurnstileToken(token);
+              setErrors(curr => ({ ...curr, turnstile: undefined }));
+            },
+            'expired-callback': () => {
+              setTurnstileToken("");
+            },
+            'error-callback': () => {
+              setTurnstileToken("");
+              setErrors(curr => ({ ...curr, turnstile: t("errors.turnstileFailed") }));
+            },
+            theme: 'auto',
+          });
+        } catch (_err) {
+          // Ignore duplicate renders or container issues during hot reload
+        }
+      }
+    }
+  }, [siteKey, t]);
 
   const numericAge = age ? Number(age) : NaN;
   const isUnder16 = !isNaN(numericAge) && numericAge < 16;
@@ -56,6 +114,9 @@ export function PlayerRegistration() {
     if (isUnder16 && !parentConsent) {
       nextErrors.parentConsent = t("errors.parentConsentRequired");
     }
+    if (!turnstileToken) {
+      nextErrors.turnstile = t("errors.turnstileRequired");
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -73,6 +134,7 @@ export function PlayerRegistration() {
           age: numericAge,
           sex: serverSex,
           parentConsent: isUnder16 ? parentConsent : undefined,
+          cfTurnstileToken: turnstileToken,
         },
       });
 
@@ -82,6 +144,8 @@ export function PlayerRegistration() {
           const code = (errData as { code: string }).code;
           if (code === 'REGISTRATION_CLOSED') {
             setErrors({ form: t("errors.registrationClosed") });
+          } else if (code === 'TURNSTILE_FAILED') {
+            setErrors({ turnstile: t("errors.turnstileFailed") });
           } else if (code === 'VALIDATION_ERROR' && 'field' in errData) {
             const field = (errData as { field: string }).field;
             if (field === 'name') nextErrors.name = t("errors.invalidName");
@@ -236,6 +300,11 @@ export function PlayerRegistration() {
                 {errors.parentConsent && <span className="field-error text-xs text-destructive">{errors.parentConsent}</span>}
               </div>
             )}
+
+            <div className="player-form-field flex flex-col gap-1.5 my-2">
+              <div id="turnstile-container" className="flex justify-center" />
+              {errors.turnstile && <span className="field-error text-xs text-destructive text-center">{errors.turnstile}</span>}
+            </div>
 
             <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />

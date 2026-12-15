@@ -46,6 +46,8 @@
     "invalidAge": "Neplatný vek.",
     "invalidSex": "Neplatné pohlavie.",
     "parentConsentRequiredApi": "Vyžaduje sa súhlas zákonného zástupcu.",
+    "turnstileFailed": "Overenie proti robotom zlyhalo. Skúste to znova.",
+    "turnstileRequired": "Dokončite overenie Turnstile.",
     "registrationError": "Nastala chyba pri registrácii. Skúste to znova.",
     "connectionError": "Chyba pripojenia. Skúste to znova."
   }
