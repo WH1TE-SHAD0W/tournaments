@@ -43,6 +43,13 @@
       "when": 1797358329184,
       "tag": "0005_spooky_mentor",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797359274111,
+      "tag": "0006_reflective_leo",
+      "breakpoints": true
     }
   ]
 }

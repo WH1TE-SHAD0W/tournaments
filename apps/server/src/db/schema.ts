@@ -22,4 +22,5 @@ export * from '../modules/tournament/schema.js';
 export * from '../modules/auth/schema.js';
 export * from '../modules/registration/schema.js';
 export * from '../modules/divisions/schema.js';
+export * from '../modules/tables/schema.js';
 
