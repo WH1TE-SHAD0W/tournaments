@@ -10,12 +10,60 @@ export interface DivisionsService {
   createDivision(db: Db, input: CreateDivisionInput, actorWho?: string): Promise<Division>;
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
+  createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
 }
 
 export function createDivisionsService(): DivisionsService {
   return {
     async listDivisions(db, tournamentId = 'current') {
       return await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+    },
+
+    async createDefaultDivisions(db, tournamentId = 'current', actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const existing = await tx.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+        if (existing.length > 0) {
+          return existing;
+        }
+
+        const defaults = [
+          { id: `${tournamentId}-kids`, name: 'kids', minAge: 0, maxAge: 17, sexRule: 'any' as const },
+          { id: `${tournamentId}-men-18-35`, name: 'men 18–35', minAge: 18, maxAge: 35, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-36-65`, name: 'men 36–65', minAge: 36, maxAge: 65, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-65plus`, name: 'men 65+', minAge: 66, maxAge: 120, sexRule: 'male' as const },
+          { id: `${tournamentId}-women`, name: 'women', minAge: 18, maxAge: 120, sexRule: 'female' as const },
+        ];
+
+        const createdDivisions: Division[] = [];
+        for (const def of defaults) {
+          const newDivision = {
+            id: def.id,
+            tournamentId,
+            name: def.name,
+            minAge: def.minAge,
+            maxAge: def.maxAge,
+            sexRule: def.sexRule,
+            groupSize: 4,
+            groupCount: null,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination' as const,
+            tieDecider: 'head_to_head' as const,
+            bestOfOverrides: '{}',
+            stage: 'pool' as const,
+          };
+          await tx.insert(divisions).values(newDivision);
+          const [created] = await tx.select().from(divisions).where(eq(divisions.id, def.id)).limit(1);
+          createdDivisions.push(created);
+
+          await auditService.record(tx as unknown as Db, {
+            who: actorWho,
+            what: 'division.create',
+            after: created as unknown as Record<string, unknown>,
+          });
+        }
+
+        return createdDivisions;
+      });
     },
 
     async createDivision(db, input, actorWho = 'admin@tournaments.sk') {
