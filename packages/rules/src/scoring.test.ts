@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createMatchScoreState, addPoint, confirmSet, isSetFinished, matchWinner } from './index';
+import {
+  createMatchScoreState,
+  addPoint,
+  confirmSet,
+  isSetFinished,
+  matchWinner,
+  currentServer,
+} from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
   it('RUL-001 AC4: adds a point to player 1 current points', () => {
@@ -68,12 +75,10 @@ describe('Match winner determination (RUL-001 AC2)', () => {
 
   it('RUL-001 AC2: best of 3 match is won by first player to win 2 sets', () => {
     let s = createMatchScoreState(3, 1);
-    // Set 1: 11-0 for player 1
     for (let i = 0; i < 11; i++) s = addPoint(s, 1);
     s = confirmSet(s);
     expect(matchWinner(s)).toBeNull();
 
-    // Set 2: 11-0 for player 1
     for (let i = 0; i < 11; i++) s = addPoint(s, 1);
     s = confirmSet(s);
     expect(matchWinner(s)).toBe(1);
@@ -81,7 +86,6 @@ describe('Match winner determination (RUL-001 AC2)', () => {
 
   it('RUL-001 AC2: best of 5 match is won by first player to win 3 sets', () => {
     let s = createMatchScoreState(5, 1);
-    // Player 2 wins 3 sets (11-0 each)
     for (let set = 0; set < 3; set++) {
       for (let i = 0; i < 11; i++) s = addPoint(s, 2);
       s = confirmSet(s);
@@ -91,11 +95,86 @@ describe('Match winner determination (RUL-001 AC2)', () => {
 
   it('RUL-001 AC2: best of 7 match is won by first player to win 4 sets', () => {
     let s = createMatchScoreState(7, 1);
-    // Player 1 wins 4 sets (11-0 each)
     for (let set = 0; set < 4; set++) {
       for (let i = 0; i < 11; i++) s = addPoint(s, 1);
       s = confirmSet(s);
     }
     expect(matchWinner(s)).toBe(1);
+  });
+});
+
+describe('Current server computation (RUL-002)', () => {
+  it('RUL-002 AC1 & AC2: server changes every 2 points and every point from 10-10', () => {
+    let s = createMatchScoreState(5, 1); // Player 1 serves first
+
+    // 0-0: server 1 (0 changes)
+    expect(currentServer(s)).toBe(1);
+
+    // 1-0: server 1 (0 changes)
+    s = addPoint(s, 1);
+    expect(currentServer(s)).toBe(1);
+
+    // 1-1: server 2 (1 change after 2 points)
+    s = addPoint(s, 2);
+    expect(currentServer(s)).toBe(2);
+
+    // 2-1: server 2 (1 change)
+    s = addPoint(s, 1);
+    expect(currentServer(s)).toBe(2);
+
+    // 2-2: server 1 (2 changes)
+    s = addPoint(s, 2);
+    expect(currentServer(s)).toBe(1);
+
+    // Fast-forward to 10-10 (20 total points -> 10 server changes: 1 -> 2 -> 1 -> 2 -> 1 -> 2 -> 1 -> 2 -> 1 -> 2 -> 1)
+    s = createMatchScoreState(5, 1);
+    for (let i = 0; i < 10; i++) {
+      s = addPoint(s, 1);
+      s = addPoint(s, 2);
+    }
+    expect(s.player1CurrentPoints).toBe(10);
+    expect(s.player2CurrentPoints).toBe(10);
+    const serverAt1010 = currentServer(s);
+
+    // 10-11: server changes every point from 10-10
+    s = addPoint(s, 2);
+    expect(currentServer(s)).toBe(serverAt1010 === 1 ? 2 : 1);
+
+    // 11-11: server changes again
+    s = addPoint(s, 1);
+    expect(currentServer(s)).toBe(serverAt1010);
+
+    // 11-12: server changes again
+    s = addPoint(s, 2);
+    expect(currentServer(s)).toBe(serverAt1010 === 1 ? 2 : 1);
+
+    // 12-12: server changes again
+    s = addPoint(s, 1);
+    expect(currentServer(s)).toBe(serverAt1010);
+  });
+
+  it('RUL-002 AC3: first server alternates each set (set 2 served first by player who received first in set 1)', () => {
+    let s = createMatchScoreState(5, 1); // Player 1 serves first in set 1 (Player 2 receives first)
+
+    // Finish set 1 with player 1 winning 11-0
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    
+    // Before confirmSet, server at 11-0:
+    // 11 points total -> 5 changes from server 1 -> server 2
+    expect(currentServer(s)).toBe(2);
+
+    // Confirm set 1, opening set 2
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(1);
+
+    // In set 2, first server should alternate to player 2 (who received first in set 1)
+    expect(currentServer(s)).toBe(2);
+
+    // At 0-1 in set 2 (player 2 serves 1st point, then player 1 serves)
+    s = addPoint(s, 2);
+    expect(currentServer(s)).toBe(2);
+
+    s = addPoint(s, 1);
+    expect(currentServer(s)).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Pure table tennis scoring rules and match state transitions (RUL-001).
+ * Pure table tennis scoring rules and match state transitions (RUL-001, RUL-002).
  */
 
 import { MatchScoreState, FinishedSet } from './matchState';
@@ -55,6 +55,41 @@ export function matchWinner(state: MatchScoreState): 1 | 2 | null {
  */
 export function isMatchWon(state: MatchScoreState): boolean {
   return matchWinner(state) !== null;
+}
+
+/**
+ * Computes the current server (1 or 2) from the first server, set index, and score (RUL-002).
+ * - Only the first server of the match is stored; the current server is a function of it, the set index, and the score (RUL-002 AC1).
+ * - The server changes every 2 points; from 10-10 it changes every point (RUL-002 AC2).
+ * - The first server alternates each set: set 2 is served first by the player who received first in set 1 (RUL-002 AC3).
+ */
+export function currentServer(state: MatchScoreState): 1 | 2 {
+  // 1. Determine the first server for the current set.
+  // Set index 0 (first set) uses state.firstServer.
+  // Each subsequent set alternates the first server from the previous set's first server.
+  let setFirstServer = state.firstServer;
+  for (let s = 0; s < state.setIndex; s++) {
+    setFirstServer = setFirstServer === 1 ? 2 : 1;
+  }
+
+  const p1 = state.player1CurrentPoints;
+  const p2 = state.player2CurrentPoints;
+  const totalPoints = p1 + p2;
+
+  // From 10-10 onwards (deuce), server changes every point.
+  // In deuce (e.g. 10-10, 11-10, 11-11, 12-11...), total points beyond 20 change every 1 point.
+  const serverChanges =
+    p1 >= 10 && p2 >= 10
+      ? 10 + (totalPoints - 20)
+      : Math.floor(totalPoints / 2);
+
+  // Alternates every server change
+  let current = setFirstServer;
+  for (let i = 0; i < serverChanges; i++) {
+    current = current === 1 ? 2 : 1;
+  }
+
+  return current;
 }
 
 /**
