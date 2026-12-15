@@ -1,4 +1,4 @@
-import { db } from '../../lib/db.js';
+import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
@@ -8,12 +8,11 @@ export interface GetPlayersQuery {
   divisionId?: string;
 }
 
-export async function getAdminPlayers(query: GetPlayersQuery = {}) {
+export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
   const conditions: SQL[] = [];
 
   if (query.status) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    conditions.push(eq(players.status, query.status as any));
+    conditions.push(eq(players.status, query.status as typeof players.$inferSelect.status));
   }
 
   if (query.divisionId) {
@@ -32,18 +31,17 @@ export async function getAdminPlayers(query: GetPlayersQuery = {}) {
     ORDER BY name COLLATE "sk_sk_icu" ASC
   `);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return result.rows.map((row: any) => ({
-    id: row.id,
-    name: row.name,
+  return result.rows.map((row: Record<string, unknown>) => ({
+    id: String(row.id),
+    name: String(row.name),
     age: Number(row.age),
-    sex: row.sex,
-    phone: row.phone,
-    email: row.email,
-    status: row.status,
-    source: row.source,
-    divisionId: row.divisionId,
-    personalTokenHash: row.personalTokenHash,
+    sex: String(row.sex),
+    phone: row.phone ? String(row.phone) : null,
+    email: row.email ? String(row.email) : null,
+    status: String(row.status),
+    source: String(row.source),
+    divisionId: row.divisionId ? String(row.divisionId) : null,
+    personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

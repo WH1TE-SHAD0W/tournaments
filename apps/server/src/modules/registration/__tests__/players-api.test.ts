@@ -47,7 +47,7 @@ describe('Admin Players API (ADM-003, I18N-005, PLT-001)', () => {
 
       const setCookie = signInAdminRes.headers.get('set-cookie') || '';
 
-      const app = createApp();
+      const app = createApp({ db });
 
       // Test unauthenticated access (401)
       const resUnauth = await app.request('/api/admin/players');
