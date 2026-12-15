@@ -13,8 +13,18 @@ export const matchFormatsSchema = z.object({
   playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional().default({}),
 });
 
+export const standingsPointsSchema = z.object({
+  winPoints: z.number().int().min(0).default(2),
+  playedLossPoints: z.number().int().min(0).default(1),
+  walkoverLossPoints: z.number().int().min(0).default(0),
+});
+
+export const rankingCriterionEnum = z.enum(['matches_won', 'set_diff', 'point_diff', 'head_to_head']);
+
 export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   matchFormats: matchFormatsSchema.optional(),
+  standingsPoints: standingsPointsSchema.optional().default({ winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }),
+  tiebreakOrder: z.array(rankingCriterionEnum).optional().default(['matches_won', 'set_diff', 'point_diff', 'head_to_head']),
   targetGroupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().optional(),
 }).passthrough();
@@ -33,7 +43,7 @@ export const updateTournamentSchema = z.object({
       } catch {
         return false;
       }
-    }, { message: 'Invalid settings JSON or matchFormats' }),
+    }, { message: 'Invalid settings JSON or standingsPoints/tiebreakOrder' }),
     tournamentSettingsSchema.transform((val) => JSON.stringify(val)),
   ]).optional(),
   registrationKeyHash: z.string().optional(),
