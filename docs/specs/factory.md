@@ -190,8 +190,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-009 Running the app from its Compose files is documented
-- **Status:** accepted
-- **Delivered by:** waits for the scaffold issue
+- **Status:** implemented
+- **Delivered by:** `docs/guide/quick-start.md` (#150)
 - **Acceptance:**
   1. `docs/guide/quick-start.md` takes a fresh clone to a running app locally (Postgres in Docker,
      migrations, seed, dev servers), and `docs/development.md` describes the staging and production
