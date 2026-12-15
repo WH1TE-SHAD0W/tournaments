@@ -4,17 +4,4 @@
  * instead of calling Math.random().
  */
 export * from './matchState';
-
-/**
- * Creates a simple deterministic pseudo-random number generator (e.g. Linear Congruential Generator)
- * useful for tests or predictable seeding.
- */
-export function createDeterministicRng(seed: number = 42): Rng {
-  let s = seed >>> 0;
-  return {
-    next() {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    },
-  };
-}
+export * from './rng';
