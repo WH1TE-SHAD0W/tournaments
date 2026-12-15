@@ -26,15 +26,33 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
 
       // Non-string t on GET -> 400 validation error (or query validation)
       // Since query parameter t is parsed as string or undefined by query parser, let's verify Zod query validation.
-      // Attempt submit when closed -> 403 REGISTRATION_CLOSED
+      // Attempt submit when closed -> 403 REGISTRATION_CLOSED (or 403 TURNSTILE_FAILED if missing turnstile, wait: turnstile checked first or validation?)
+      // Let's provide cfTurnstileToken in tests
       const submitClosedRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey' }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey', cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitClosedRes.status).toBe(403);
       const jsonSubClosed = await submitClosedRes.json() as { code: string };
       expect(jsonSubClosed.code).toBe('REGISTRATION_CLOSED');
+
+      // Missing or invalid Turnstile token -> 403 TURNSTILE_FAILED
+      const submitNoTurnstileRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1t' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey' }),
+      });
+      expect(submitNoTurnstileRes.status).toBe(400); // validation error for missing cfTurnstileToken
+
+      const submitInvalidTurnstileRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1iu' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey', cfTurnstileToken: 'invalid-token' }),
+      });
+      expect(submitInvalidTurnstileRes.status).toBe(403);
+      const jsonTurnstileErr = await submitInvalidTurnstileRes.json() as { code: string };
+      expect(jsonTurnstileErr.code).toBe('TURNSTILE_FAILED');
 
       // Missing or non-string t in POST body -> 400 VALIDATION_ERROR
       const submitMissingTRes = await app.request('/api/register', {
@@ -75,7 +93,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitWrongRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-2' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'wrongkey' }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'wrongkey', cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitWrongRes.status).toBe(403);
 
@@ -83,7 +101,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitValidRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-3' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: validKey }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitValidRes.status).toBe(201);
       const jsonSubValid = await submitValidRes.json() as { player: { name: string } };
@@ -103,7 +121,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitAfterCloseRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-4' },
-        body: JSON.stringify({ name: 'Peter Novák', age: 30, sex: 'M', t: validKey }),
+        body: JSON.stringify({ name: 'Peter Novák', age: 30, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitAfterCloseRes.status).toBe(403);
 
