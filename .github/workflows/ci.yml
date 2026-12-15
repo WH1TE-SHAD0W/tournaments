@@ -3,11 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'e2e/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
 
 jobs:
   ci:
