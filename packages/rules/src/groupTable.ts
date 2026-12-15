@@ -3,11 +3,9 @@
  */
 
 import { calculateMatchPoints, StandingsPointsConfig } from './standings';
+import { FinishedSet } from './matchState';
 
-export interface FinishedSet {
-  readonly player1Points: number;
-  readonly player2Points: number;
-}
+export type { FinishedSet };
 
 export interface FinishedMatch {
   readonly player1Id: string;
