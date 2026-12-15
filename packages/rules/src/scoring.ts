@@ -154,6 +154,8 @@ export function walkoverResult(
   return sets;
 }
 
+/**
+ * Decides whether a single table tennis set is finished (RUL-001 AC1).
  * A set is finished when a player has at least 11 points and leads by at least 2.
  * Non-integer or negative point counts are not valid finished sets and return false.
  */
