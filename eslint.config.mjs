@@ -106,6 +106,23 @@ export default defineConfig([
     },
   },
   {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXText[value!=/^[\\s\\n]*$/]",
+          message: 'Literal user-facing JSX text is prohibited; use i18n t() translation keys (I18N-001 AC2).',
+        },
+        {
+          selector: "JSXAttribute[name.name=/^(aria-label|placeholder|title|alt)$/] > Literal[value=/.+/]",
+          message: 'Literal user-facing attribute values (aria-label, placeholder, title, alt) are prohibited; use i18n t() translation keys (I18N-001 AC2).',
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/rules/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
