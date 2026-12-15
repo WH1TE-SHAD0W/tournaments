@@ -12,7 +12,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-001 Sets and matches complete by the table tennis rules
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #131 (item 1)
 - **Acceptance:**
   1. A set is finished when a player has at least 11 points and leads by at least 2: 11-7, 11-9,
      12-10 and 15-13 are finished; 11-10 and 10-8 are not.
