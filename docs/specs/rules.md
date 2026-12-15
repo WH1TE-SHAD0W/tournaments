@@ -88,14 +88,14 @@ server is the authority; the phone uses the same functions for prompts and offli
   Item 2 retired. 2026-12-15: item 1 implemented via `Rng` interface and Mulberry32 PRNG in #110.
 
 ### RUL-007 Standings points
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #223
 - **Acceptance:**
   1. A win gives 2 points, a played loss 1, a walkover loss 0.
   2. The three values are settings of the tournament; changing them recomputes the standings.
   3. A retirement counts as a played loss for the player who retired.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default: a
-  retirement is a played match (its sets are kept, RUL-014).
+  retirement is a played match (its sets are kept, RUL-014). 2026-12-15: implemented via #223.
 
 ### RUL-008 Group ranking order
 - **Status:** accepted
