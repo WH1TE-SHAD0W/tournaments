@@ -130,6 +130,19 @@ export function createRefereeAuthRoutes(db: Db) {
     const MAX_ATTEMPTS = 5;
     const WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
+    // Pre-check rate limit status before verifying PIN (SCO-001 AC3, PLT-004)
+    const checkResult = await rateLimitService.check(db, rateLimitKey, MAX_ATTEMPTS, WINDOW_MS);
+    if (!checkResult.allowed) {
+      c.header('Retry-After', String(checkResult.retryAfterSeconds));
+      return c.json(
+        {
+          code: ERROR_CODES.RATE_LIMITED,
+          retryAfter: checkResult.retryAfterSeconds,
+        },
+        429
+      );
+    }
+
     const body = await c.req.json();
     const tournament = await getOrCreateTournament(db);
     const isValid = await verifyPin(tournament.refereePinHash, body.pin);
