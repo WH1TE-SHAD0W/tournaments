@@ -12,12 +12,12 @@ end are the factory's promises, at the level you would show a customer.
 ## How a change travels
 
 ```
- Owner decides ─▶ 1 Spec ─▶ 2 Issue ─▶ 3 Code ─▶ 4 Tests ─▶ 5 Review ─▶ 6 Docs ─▶ 7 PR ─▶ Owner merges
-                  spec-     issue-     developer  tester    reviewer   documenter pr-manager
-                  writer    manager                         (vs spec)             pr-reviewer
-                                                                                       │
-                     8 Retro after each roadmap wave: factory-steward ◀───────────────┘
-                       (lessons, spec drift, docs drift, delivered work re-checked against specs)
+ Owner decides ─▶ 1 Spec ─▶ 2 Issue ─▶ 3 Build & Test & Docs ─▶ 4 Review ─▶ 5 PR ─▶ Owner merges
+                  builder   main       builder (implement,       reviewer   main +
+                  (spec-    session    docs-sync)                (vs spec)  reviewer
+                  author)   (/ticket)                                       (pr-verify)
+                                                                                 │
+                     6 Retro after each roadmap wave: /retro (builder + main) ◀──┘
 ```
 
 1. **Spec.** The owner's decision becomes numbered requirements in `docs/specs/<module>.md`, in a
@@ -47,24 +47,21 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 
 | Agent | Step | Writes | Limits |
 |---|---|---|---|
-| `spec-writer` | 1 | `docs/specs/` | asks the owner instead of inventing; never marks a requirement implemented |
-| `issue-manager` | 2 | GitHub Issues (the only agent that does) | files nothing without the owner's go-ahead |
-| `developer` | 3 | `apps/server/src/`, `apps/server/migrations/`, `apps/web/src/`, `packages/rules/src/`; the status line of delivered requirements | GitHub read-only; never pushes |
-| `tester` | 4 | tests | never fixes code; synthetic data only |
-| `reviewer` | 5 | nothing | read-only shell; blocks on spec mismatch, stale docs or a broken rule |
-| `documenter` | 6 | `docs/` except `docs/specs/`, and the root `README.md` | read-only shell apart from committing docs |
-| `pr-manager` | 7 | the PR (push + create) | runs only after the reviewer approves; never merges |
-| `pr-reviewer` | 7 | one verification comment on the PR | read-only otherwise |
-| `feature-builder` | 2–7 | nothing | supervisor: delegates every step, cannot edit |
-| `factory-steward` | 8 | the factory files (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` and what they generate, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) | fixes only lessons the owner approved; never pushes or merges |
+| `builder` | 1, 3, 6 | `apps/`, `packages/`, tests, `docs/`, `README.md`, `factory/` (guided by lazy-loaded skills) | GitHub read-only; `design/` read-only; runs `verify-on-stop`; never pushes or merges |
+| `reviewer` | 4, 5 | temp files only (for `gh pr comment`) | read-only on repo; never approves, merges, or closes PRs |
 
 ## Skills (`.agents/skills/`)
 
 | Skill | What it does |
 |---|---|
 | `/ticket` | drafts an issue from a one-line idea and files it after confirmation |
-| `/build-feature` | runs steps 2–7 for one issue through the agents |
-| `/retro` | runs step 8 for one roadmap wave |
+| `/build-feature` | runs the delivery loop for one issue (main session + `builder` + `reviewer`) |
+| `/batch-issues` | inspects live startable issues and outputs a ready-to-paste staged multi-track `/goal` prompt using persistent `builder` subagents on `Model: "flash"` |
+| `/retro` | runs the post-wave learning loop (`factory:lesson` collection and fixes) |
+| `implement` | code and AC-named test checklist for `builder` |
+| `docs-sync` | public docs (`README.md`, `docs/guide/`) and ADR checklist (FAC-005) |
+| `spec-author` | living module spec authoring rules in `docs/specs/` (ADR 0002) |
+| `pr-verify` | opened-PR verification checklist and single comment format for `reviewer` |
 | `feature-breakdown` | turns a feature into an epic and its tasks: the owner's questions, a spec PR, then the tasks citing requirement IDs, blocked-by links and the roadmap |
 | `/git-commit`, `/git-pr-summary` | write the commit message and the PR body |
 | `adr` | writes an Architecture Decision Record |
@@ -84,8 +81,8 @@ answers (ADR 0013).
 | `block-dangerous-commands` | blocks destructive shell commands (deletes, force pushes, dropping data, volumes, `drizzle-kit push`) for every agent |
 | `secrets-guard` | blocks printing, copying or staging a `.env` file, and putting real-looking secrets into committed config (FAC-016) |
 | `bash-guard` | per-agent shell modes: GitHub read-only, fully read-only, docs-only commits, branch push only, PR comments only |
-| `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
-| `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
+| `tmp-write-guard` | lets `reviewer` write only temp files (for PR verification comments) |
+| `design-guard` | stops `builder` from writing under `design/`, the owner's v0 designs (ADR 0012) |
 | `verify-on-stop` | runs typecheck and tests when a session or agent stops with uncommitted changes in `apps/` or `packages/` |
 | `sync.mjs --check` | fails CI when a generated tool config (`.claude/`, `.opencode/`, `opencode.json`, `.agents/` except skills) no longer matches its source (ADR 0013) |
 | `scripts/check-factory-drift.mjs` | fails CI when a factory file names another project or stack, describes another product, or cites a missing file, folder, ADR or `AGENTS.md` section (FAC-014) |
@@ -190,8 +187,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-009 Running the app from its Compose files is documented
-- **Status:** accepted
-- **Delivered by:** waits for the scaffold issue
+- **Status:** implemented
+- **Delivered by:** `docs/guide/quick-start.md` (#150)
 - **Acceptance:**
   1. `docs/guide/quick-start.md` takes a fresh clone to a running app locally (Postgres in Docker,
      migrations, seed, dev servers), and `docs/development.md` describes the staging and production
