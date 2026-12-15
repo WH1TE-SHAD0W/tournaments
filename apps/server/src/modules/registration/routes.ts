@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getAdminPlayers, addPlayerByHand, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, editPlayerSchema, importPreviewSchema } from './validation.js';
+import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { Db } from '../../lib/db.js';
@@ -45,7 +45,7 @@ export function createRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/:id/withdraw', idempotency, async (c) => {
+    .post('/:id/withdraw', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
       const playerId = c.req.param('id');
       try {
         const actorWho = 'admin@tournaments.sk';

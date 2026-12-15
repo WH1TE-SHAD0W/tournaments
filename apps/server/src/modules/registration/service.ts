@@ -7,30 +7,30 @@ import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
 
+export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
+  if (!p) return null;
+  return {
+    id: p.id,
+    name: p.name,
+    age: p.age,
+    sex: p.sex,
+    phone: p.phone,
+    email: p.email,
+    status: p.status,
+    source: p.source,
+    divisionId: p.divisionId,
+    isDuplicate: p.isDuplicate,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
 export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
     if (!existing) {
       return null;
     }
-
-    const sanitizePlayerRecord = (p: typeof existing) => {
-      if (!p) return null;
-      return {
-        id: p.id,
-        name: p.name,
-        age: p.age,
-        sex: p.sex,
-        phone: p.phone,
-        email: p.email,
-        status: p.status,
-        source: p.source,
-        divisionId: p.divisionId,
-        isDuplicate: p.isDuplicate,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      };
-    };
 
     if (existing.status === 'withdrawn') {
       return sanitizePlayerRecord(existing);
@@ -130,24 +130,6 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
 
     const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
-
-    const sanitizePlayerRecord = (p: typeof existing) => {
-      if (!p) return null;
-      return {
-        id: p.id,
-        name: p.name,
-        age: p.age,
-        sex: p.sex,
-        phone: p.phone,
-        email: p.email,
-        status: p.status,
-        source: p.source,
-        divisionId: p.divisionId,
-        isDuplicate: p.isDuplicate,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      };
-    };
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,

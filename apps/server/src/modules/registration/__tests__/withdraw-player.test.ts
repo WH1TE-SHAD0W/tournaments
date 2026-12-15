@@ -91,7 +91,23 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
       expect(beforeState?.personalTokenHash).toBeUndefined();
       expect(afterState?.personalTokenHash).toBeUndefined();
 
-      // 3. PLT-001 AC2: Repeating same request id returns first result and changes nothing (idempotency replay)
+      // 3. PLT-001 AC1: Non-UUID ID returns 400 VALIDATION_ERROR with failing field 'id'
+      const invalidUuidRes = await app.request('/api/admin/players/not-a-uuid/withdraw', {
+        method: 'POST',
+        headers: {
+          Cookie: setCookie,
+          'Content-Type': 'application/json',
+          'X-Request-Id': 'req-invalid-uuid',
+        },
+      });
+      expect(invalidUuidRes.status).toBe(400);
+      const invalidUuidJson = (await invalidUuidRes.json()) as {
+        code: string;
+        details?: Array<{ field?: string }>;
+      };
+      expect(invalidUuidJson.code).toBe('VALIDATION_ERROR');
+
+      // 4. PLT-001 AC2: Repeating same request id returns first result and changes nothing (idempotency replay)
       const repeatRes = await app.request(`/api/admin/players/${insertedPlayer.id}/withdraw`, {
         method: 'POST',
         headers: {
