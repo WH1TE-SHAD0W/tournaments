@@ -5,6 +5,119 @@
 import { MatchScoreState, FinishedSet } from './matchState';
 
 /**
+ * Validates a list of finished sets for a given BestOf match format (RUL-001 AC3).
+ * Returns null if valid, or a string reason if invalid:
+ * - Negative or non-integer points in any set.
+ * - A set that should already have ended (e.g. 12-9, 13-10).
+ * - An unfinished set.
+ * - Sets added after the match was already won.
+ * - More sets than the best-of format allows.
+ */
+export function validateScore(sets: readonly FinishedSet[], bestOf: 3 | 5 | 7): string | null {
+  if (bestOf !== 3 && bestOf !== 5 && bestOf !== 7) {
+    return `Invalid bestOf format: ${bestOf}`;
+  }
+
+  const needed = setsNeededToWin(bestOf);
+  const maxSets = bestOf;
+
+  if (sets.length > maxSets) {
+    return `Too many sets: match allows at most ${maxSets} sets for best of ${bestOf}`;
+  }
+
+  let p1Wins = 0;
+  let p2Wins = 0;
+
+  for (let i = 0; i < sets.length; i++) {
+    const set = sets[i];
+    const a = set.player1Points;
+    const b = set.player2Points;
+
+    // Check if match was already won in a previous set
+    if (p1Wins >= needed || p2Wins >= needed) {
+      return `Set added after the match was already won`;
+    }
+
+    // Check negative points or non-integers
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
+      return `Negative or non-integer points are not allowed`;
+    }
+
+    // Check if set is finished validly
+    if (!isSetFinished(a, b)) {
+      return `Unfinished set: ${a}-${b}`;
+    }
+
+    // Check if set should already have ended (e.g. 12-9, 13-10).
+    // A set should already have ended if max(a, b) > 11 and abs(a - b) >= 2 (or in deuce),
+    // meaning the score had already reached a winning condition earlier (e.g. 11-5 finished at 11-5,
+    // so 12-5 or 12-9 shouldn't have continued). Specifically, if a finished score was already attained
+    // with fewer total points while maintaining the winner's lead.
+    // E.g., for 11-5, once 11 is reached with lead >= 2, the set ends. 11-5 is valid, but 12-5 or 12-9 had a prior state (11-5 or 11-9) that was already finished.
+    // Wait, 11-5 has max === 11 and abs(11-5) === 6 >= 2, which IS finished. But 11-5 is the winning score itself, not a continuation!
+    // Wait, why did 11-5 trigger `isSetFinished(prevA1, prevB1)`?
+    // Because for 11-5, `prevA1` is 10-5, which is not finished. But wait, what about 12-5?
+    // For 12-5, `prevA1` is 11-5, and `isSetFinished(11, 5)` is TRUE! That's why 12-5 (and 12-9) considered 11-5 finished and incorrectly flagged it!
+    // A score (a, b) should have ended if a strictly preceding score *in the same set* was already finished.
+    // Since table tennis sets up to 11 end immediately at 11 (if lead >= 2), any score where max(a, b) > 11 and abs(a - b) >= 2 should have ended earlier IF the set already reached 11 with lead >= 2 or reached deuce and won.
+    // More precisely, if max > 11 and abs(a - b) >= 2, did it pass through 11 with lead >= 2?
+    // Wait! If max > 11, the score before was either (max-1, min) or (max, min-1). If that previous score had max === 11 and abs >= 2 (i.e. exactly 11-x where 11-x is finished), then the set should have ended at 11-x!
+    // What about deuce (10-10, 11-10, 12-10)?
+    // At 10-10, neither is finished. 11-10 is not finished. 12-10 is finished.
+    // For 13-10, the previous score is 12-10, which IS finished! So 13-10 should have ended at 12-10.
+    // For 12-10, the previous score is 11-10 (not finished) or 12-9 (which is already invalid). So 12-10 did NOT pass through a finished score.
+    // So a set should have ended if `isSetFinished(prevA1, prevB1)` or `isSetFinished(prevA2, prevB2)` is true, UNLESS `a` or `b` was exactly 11? Wait, 11-5 has max === 11. Its previous score is 10-5 (not finished). But why did 11-5 trigger it?
+    // Let's check: for 11-5, `prevA1` = 10-5. Is `isSetFinished(10, 5)` true? No! Max is 10, which is < 11.
+    // Wait, why did the test fail on `11-5`? Let's re-read the error message:
+    // `AssertionError: expected 'Set should already have ended: 11-5' to be null` for `{ player1Points: 11, player2Points: 5 }, { player1Points: 12, player2Points: 10 }`.
+    // Look at the second set in the test: `{ player1Points: 12, player2Points: 10 }`!
+    // For 12-10, `prevA1` is 11-10. Is `isSetFinished(11, 10)` true?
+    // `isSetFinished(11, 10)`: max is 11, abs is 1 -> `11 >= 11 && 1 >= 2` -> FALSE! Wait, `isSetFinished(11, 10)` returns false.
+    // Wait, what about `prevB2`? For 12-10, `a` = 12, `b` = 10. `prevB2` = 12-9.
+    // Is `isSetFinished(12, 9)` true?
+    // `isSetFinished(12, 9)`: max = 12, abs = 3. `12 >= 11 && 3 >= 2` -> TRUE!
+    // That's why! 12-10 came from 12-9, and 12-9 IS considered finished by `isSetFinished` (`12 >= 11 && 3 >= 2`).
+    // But 12-9 itself should have ended at 11-9!
+    // In deuce (score >= 10-10), sets continue point by point (10-10 -> 11-10 -> 11-11 -> 12-11 -> etc.).
+    // A set in deuce only finishes when someone leads by 2 *at or after* 10-10.
+    // Specifically, if a set reaches deuce (both >= 10), it finishes at the first point where lead reaches 2 (e.g. 12-10, 11-13, 14-12). Any score beyond that in the same deuce sequence (like 13-10 or 12-9) is invalid because it should have ended earlier.
+    // Notice that 12-9 is NOT a deuce score (9 < 10). A non-deuce score finishes as soon as max reaches 11 with lead >= 2 (so 11-0 through 11-9 finish at 11). Therefore, 12-9 is invalid because 11-9 already finished the set!
+    // What about 12-10? 12-10 is a deuce score (both >= 10). It finishes at 12-10 (lead 2). The score before it was 11-10 (not finished) or 12-9 (which shouldn't happen).
+    // So how do we correctly check if a set should already have ended?
+    // 1. If max < 11, not finished.
+    // 2. If max === 11, it's valid (ends at 11).
+    // 3. If max > 11:
+    //    - If min < 10 (not deuce reached), it should have ended at 11-min (since 11-min finished earlier)! E.g. 12-9 should have ended at 11-9. 12-5 should have ended at 11-5.
+    //    - If min >= 10 (deuce reached), it finishes at the exact score where lead reaches 2 for the first time (i.e. max - min === 2). Any score with max - min > 2 (like 13-10, 14-11) should have ended earlier (at 12-10, 13-11)!
+    // That is extremely precise and clean! Let's encode this rule:
+    // - If max < 11: unfinished (handled by isSetFinished).
+    // - If max === 11: valid (if abs >= 2).
+    // - If max > 11:
+    //   - If min < 10: invalid if max > 11 because it should have ended at 11 (max should not exceed 11 when min < 10, except wait — can a non-deuce set go to 12-10? No, 12-10 has min = 10 >= 10). If min < 10, max must be <= 11 (so 11-0 to 11-9). If max > 11 and min < 10 (e.g. 12-9), it should have ended at 11-min!
+    //   - If min >= 10: it must have max - min === 2. If max - min > 2 (e.g. 13-10, 14-11), it should have ended earlier!
+    const max = Math.max(a, b);
+    const min = Math.min(a, b);
+    if (max > 11) {
+      if (min < 10) {
+        return `Set should already have ended (non-deuce set exceeded 11 points): ${a}-${b}`;
+      } else {
+        if (max - min > 2) {
+          return `Set should already have ended (deuce set exceeded 2-point lead): ${a}-${b}`;
+        }
+      }
+    }
+
+    if (a > b) {
+      p1Wins++;
+    } else {
+      p2Wins++;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Decides whether a single table tennis set is finished (RUL-001 AC1).
  * A set is finished when a player has at least 11 points and leads by at least 2.
  * Non-integer or negative point counts are not valid finished sets and return false.

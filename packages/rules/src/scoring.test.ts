@@ -7,6 +7,7 @@ import {
   matchWinner,
   currentServer,
   undo,
+  validateScore,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -255,5 +256,40 @@ describe('Undo and server recomputation (RUL-003, RUL-002 AC4)', () => {
     expect(s.player2CurrentPoints).toBe(0);
     // Server for 1-0 should be 1
     expect(currentServer(s)).toBe(1);
+  });
+});
+
+describe('Score validation and rejection of impossible scores (RUL-001 AC3)', () => {
+  it('RUL-001 AC3: validates valid scores successfully', () => {
+    expect(validateScore([{ player1Points: 11, player2Points: 5 }, { player1Points: 12, player2Points: 10 }], 3)).toBeNull();
+  });
+
+  it('RUL-001 AC3: rejects sets that should already have ended (12-9, 13-10)', () => {
+    expect(validateScore([{ player1Points: 12, player2Points: 9 }], 3)).not.toBeNull();
+    expect(validateScore([{ player1Points: 13, player2Points: 10 }], 3)).not.toBeNull();
+  });
+
+  it('RUL-001 AC3: rejects negative or non-integer points', () => {
+    expect(validateScore([{ player1Points: -1, player2Points: 11 }], 3)).not.toBeNull();
+    expect(validateScore([{ player1Points: 11.5, player2Points: 3 }], 3)).not.toBeNull();
+  });
+
+  it('RUL-001 AC3: rejects sets added after the match is won', () => {
+    const sets = [
+      { player1Points: 11, player2Points: 0 },
+      { player1Points: 11, player2Points: 0 },
+      { player1Points: 11, player2Points: 0 }, // Extra set after best of 3 won (2 sets needed)
+    ];
+    expect(validateScore(sets, 3)).not.toBeNull();
+  });
+
+  it('RUL-001 AC3: rejects more sets than best-of allows', () => {
+    const sets = [
+      { player1Points: 11, player2Points: 0 },
+      { player1Points: 0, player2Points: 11 },
+      { player1Points: 11, player2Points: 0 },
+      { player1Points: 0, player2Points: 11 }, // 4 sets in best of 3
+    ];
+    expect(validateScore(sets, 3)).not.toBeNull();
   });
 });
