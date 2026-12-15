@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
-import { getAdminPlayers, addPlayerByHand } from './service.js';
+import { getAdminPlayers, addPlayerByHand, editPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema } from './validation.js';
+import { addPlayerSchema, editPlayerSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { Db } from '../../lib/db.js';
@@ -27,6 +27,20 @@ export function createRegistrationRoutes(db: Db) {
         const actorWho = 'admin@tournaments.sk';
         const result = await addPlayerByHand(db, body, actorWho);
         return c.json(result, 201);
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    .patch('/:id', idempotency, validateRequest({ body: editPlayerSchema }), async (c) => {
+      const playerId = c.req.param('id');
+      try {
+        const body = await c.req.json();
+        const actorWho = 'admin@tournaments.sk';
+        const updated = await editPlayer(db, playerId, body, actorWho);
+        if (!updated) {
+          return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+        }
+        return c.json({ player: updated });
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
