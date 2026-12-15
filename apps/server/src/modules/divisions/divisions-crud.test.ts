@@ -651,4 +651,83 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       await cleanup();
     }
   });
+
+  it('DIV-005 AC1 & AC2: should compute division group sizes and small division options dynamically from current players until groups lock', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Running',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const divId = randomUUID();
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: divId,
+        tournamentId,
+        name: 'Singles Division',
+        minAge: 0,
+        maxAge: 120,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+
+      // Insert 5 players into this division
+      for (let i = 1; i <= 5; i++) {
+        await db.insert(players).values({
+          id: randomUUID(),
+          name: `Hráč ${i}`,
+          age: 20,
+          sex: 'M',
+          divisionId: divId,
+          personalTokenHash: `token-${i}`,
+        });
+      }
+
+      // GET group sizes for division
+      const res = await app.request(`/api/divisions/${divId}/group-sizes`);
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        playerCount: number;
+        groupSizes: number[];
+        smallDivisionOptions: string[];
+      };
+      expect(data.playerCount).toBe(5);
+      expect(data.groupSizes).toEqual([5]); // fewer than 6 players or group size handling
+      expect(data.smallDivisionOptions).toContain('one_group');
+
+      // Add a 6th player and verify recalculation
+      await db.insert(players).values({
+        id: randomUUID(),
+        name: 'Hráč 6',
+        age: 22,
+        sex: 'M',
+        divisionId: divId,
+        personalTokenHash: 'token-6',
+      });
+
+      const res2 = await app.request(`/api/divisions/${divId}/group-sizes`);
+      const data2 = (await res2.json()) as {
+        playerCount: number;
+        groupSizes: number[];
+      };
+      expect(data2.playerCount).toBe(6);
+      expect(data2.groupSizes).toEqual([3, 3]); // target size 4 with 6 players yields two groups of 3
+    } finally {
+      await cleanup();
+    }
+  });
 });

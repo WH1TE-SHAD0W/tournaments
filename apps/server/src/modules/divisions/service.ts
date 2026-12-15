@@ -19,6 +19,11 @@ export interface DivisionsService {
   updateDivisionStage(db: Db, id: string, input: UpdateDivisionStageInput, actorWho?: string): Promise<{ division: Division; lockedSummary: { groupsLocked: boolean; registrationClosed: boolean; startTimeRecorded: boolean } }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
   removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
+  getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
+    playerCount: number;
+    groupSizes: readonly number[];
+    smallDivisionOptions: readonly rules.SmallDivisionOption[];
+  }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -428,6 +433,30 @@ export function createDivisionsService(): DivisionsService {
           lockedSummary,
         };
       });
+    },
+
+    async getDivisionGroupSizes(db, divisionId: string) {
+      const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+      if (!div) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      }
+
+      const playersList = await getAdminPlayers(db, { status: 'active' });
+      const divisionPlayers = playersList.filter((p) => p.divisionId === divisionId);
+      const playerCount = divisionPlayers.length;
+
+      const groupSizesResult = rules.groupSizes(playerCount, {
+        targetSize: div.groupSize,
+        groupCount: div.groupCount ?? undefined,
+      });
+
+      const smallDivisionOptions = rules.getSmallDivisionOptions(playerCount);
+
+      return {
+        playerCount,
+        groupSizes: groupSizesResult,
+        smallDivisionOptions,
+      };
     },
   };
 }
