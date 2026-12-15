@@ -308,7 +308,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         { name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1', divisionId: null },
         { name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2', divisionId: null },
         { name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3', divisionId: null },
-        { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as any },
+        { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as string },
       ]).returning({ id: players.id, name: players.name });
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
