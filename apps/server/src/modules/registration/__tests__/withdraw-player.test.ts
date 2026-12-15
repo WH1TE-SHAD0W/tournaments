@@ -147,6 +147,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
 
       const [updatedP2] = await db.select().from(players).where(eq(players.id, pLocked.id));
       expect(updatedP2.status).toBe('withdrawn');
+      expect(updatedP2.divisionId).toBe(divLocked.id);
 
       const memberships2 = await db.select().from(groupMemberships).where(eq(groupMemberships.playerId, pLocked.id));
       expect(memberships2).toHaveLength(1);

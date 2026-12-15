@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
@@ -15,7 +15,7 @@ export interface DivisionsService {
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
-  removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<boolean>;
+  removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -201,7 +201,7 @@ export function createDivisionsService(): DivisionsService {
           .where(eq(groupMemberships.playerId, playerId));
 
         if (memberships.length === 0) {
-          return false;
+          return { unlocked: true };
         }
 
         const membership = memberships[0];
@@ -209,10 +209,10 @@ export function createDivisionsService(): DivisionsService {
         // Delete group membership row if division stage is pool and group is not locked
         if (membership.divisionStage === 'pool' && !membership.groupLocked) {
           await tx.delete(groupMemberships).where(eq(groupMemberships.id, membership.membershipId));
-          return true;
+          return { unlocked: true };
         }
 
-        return false;
+        return { unlocked: false };
       });
     },
 
