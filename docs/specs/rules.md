@@ -98,8 +98,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   retirement is a played match (its sets are kept, RUL-014). 2026-12-15: implemented via #223.
 
 ### RUL-008 Group ranking order
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #224
 - **Acceptance:**
   1. Players are ranked by matches won, then set difference, then point difference, then
      head-to-head, then the admin's decision or a coin draw.
@@ -108,7 +108,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
      the function never breaks it silently.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
-  mini-table rule).
+  mini-table rule). 2026-12-15: item 1 implemented via #224.
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** accepted
