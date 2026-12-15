@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 
+
 export interface TestDatabase {
   db: ReturnType<typeof drizzle>;
   pool: pkg.Pool;
@@ -19,7 +20,7 @@ export interface TestDatabase {
  * Satisfies PLT-009 AC1: unit tests against a real Postgres service container,
  * with a fresh database per test run and dropping nothing outside it.
  */
-export async function createTestDatabase(): Promise<TestDatabase> {
+export async function createTestDatabase(): Promise<TestDatabase & { connectionString: string }> {
   const rootUrl = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
   
   const url = new URL(rootUrl);
@@ -66,5 +67,5 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     throw err;
   }
 
-  return { db, pool, dbName, cleanup };
+  return { db, pool, dbName, connectionString: testUrl, cleanup };
 }

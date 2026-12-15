@@ -118,7 +118,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-011 Slovak sample data and an auto-played rehearsal
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** `apps/server/src/modules/tournament/seed.ts` (item 1 — #121); rehearsal script (item 2) waits for its issue
 - **Acceptance:**
   1. One seed script creates a tournament with synthetic players with Slovak names in every default
      division, for development, tests and the rehearsal.
