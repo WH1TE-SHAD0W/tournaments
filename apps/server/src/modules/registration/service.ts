@@ -3,6 +3,67 @@ import { players } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { auditService } from '../audit/service.js';
+import { type AddPlayerInput } from './validation.js';
+
+export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const rawToken = randomBytes(16).toString('hex');
+    const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+    const [inserted] = await (tx as unknown as Db).insert(players).values({
+      name: input.name,
+      age: input.age,
+      sex: input.sex,
+      phone: input.phone ?? null,
+      email: input.email ?? null,
+      status: 'active',
+      source: 'admin',
+      personalTokenHash,
+      isDuplicate: false,
+    }).returning({
+      id: players.id,
+      name: players.name,
+      age: players.age,
+      sex: players.sex,
+      phone: players.phone,
+      email: players.email,
+      status: players.status,
+      source: players.source,
+      divisionId: players.divisionId,
+      isDuplicate: players.isDuplicate,
+      createdAt: players.createdAt,
+      updatedAt: players.updatedAt,
+    });
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'player.add_admin',
+      before: null,
+      after: inserted as unknown as Record<string, unknown>,
+      playerId: inserted.id,
+    });
+
+    return {
+      player: {
+        id: inserted.id,
+        name: inserted.name,
+        age: inserted.age,
+        sex: inserted.sex,
+        phone: inserted.phone,
+        email: inserted.email,
+        status: inserted.status,
+        source: inserted.source,
+        divisionId: inserted.divisionId,
+        isDuplicate: inserted.isDuplicate,
+        createdAt: inserted.createdAt,
+        updatedAt: inserted.updatedAt,
+      },
+      personalToken: rawToken,
+    };
+  });
+}
 
 export interface GetPlayersQuery {
   status?: string;

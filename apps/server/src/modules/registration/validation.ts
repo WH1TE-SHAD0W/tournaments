@@ -1,0 +1,11 @@
+import { z } from 'zod';
+
+export const addPlayerSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters'),
+  age: z.number().int().min(4).max(100),
+  sex: z.string().min(1),
+  phone: z.string().optional().nullable(),
+  email: z.string().email().optional().nullable(),
+});
+
+export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
