@@ -3,8 +3,8 @@ import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import type { CreateDivisionInput, UpdateDivisionInput } from './validation.js';
-import { getAdminPlayers } from '../registration/service.js';
+import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput } from './validation.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
@@ -13,6 +13,8 @@ export interface DivisionsService {
   createDivision(db: Db, input: CreateDivisionInput, actorWho?: string): Promise<Division>;
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
+  mergeDivisions(db: Db, input: MergeDivisionsInput, actorWho?: string): Promise<Division>;
+  splitDivision(db: Db, input: SplitDivisionInput, actorWho?: string): Promise<Division>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
@@ -161,7 +163,105 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
-    async deleteDivision(db, id, actorWho = 'admin@tournaments.sk') {
+    async mergeDivisions(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [targetDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+        if (!targetDivision) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+        if (targetDivision.stage !== 'pool') {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        const sourceDivisions = [];
+        for (const srcId of input.sourceDivisionIds) {
+          const [srcDiv] = await tx.select().from(divisions).where(eq(divisions.id, srcId)).limit(1);
+          if (!srcDiv) {
+            throw new AppError(404, ERROR_CODES.NOT_FOUND);
+          }
+          if (srcDiv.stage !== 'pool') {
+            throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+          }
+          sourceDivisions.push(srcDiv);
+        }
+
+        // Find all players in source divisions
+        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const sourcePlayerIds = allPlayers
+          .filter((p) => p.divisionId && input.sourceDivisionIds.includes(p.divisionId))
+          .map((p) => p.id);
+
+        if (sourcePlayerIds.length > 0) {
+          await updatePlayersDivision(tx as unknown as Db, sourcePlayerIds, input.targetDivisionId);
+        }
+
+        // Delete source divisions
+        for (const srcDiv of sourceDivisions) {
+          await tx.delete(divisions).where(eq(divisions.id, srcDiv.id));
+        }
+
+        const [updatedTarget] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.merge',
+          before: { sourceDivisionIds: input.sourceDivisionIds, targetDivisionId: input.targetDivisionId },
+          after: updatedTarget as unknown as Record<string, unknown>,
+        });
+
+        return updatedTarget;
+      });
+    },
+
+    async splitDivision(db, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [sourceDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.sourceDivisionId)).limit(1);
+        if (!sourceDivision) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+        if (sourceDivision.stage !== 'pool') {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        const newDivId = input.newDivision.id;
+        const [existingNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
+        if (existingNew) {
+          throw new AppError(409, ERROR_CODES.CONFLICT);
+        }
+
+        const newDivisionData = {
+          id: newDivId,
+          tournamentId: input.newDivision.tournamentId || sourceDivision.tournamentId,
+          name: input.newDivision.name,
+          minAge: input.newDivision.minAge ?? sourceDivision.minAge,
+          maxAge: input.newDivision.maxAge ?? sourceDivision.maxAge,
+          sexRule: input.newDivision.sexRule ?? sourceDivision.sexRule,
+          groupSize: input.newDivision.groupSize ?? sourceDivision.groupSize,
+          groupCount: input.newDivision.groupCount ?? null,
+          qualifiersCount: input.newDivision.qualifiersCount ?? sourceDivision.qualifiersCount,
+          bracketMode: input.newDivision.bracketMode ?? sourceDivision.bracketMode,
+          tieDecider: input.newDivision.tieDecider ?? sourceDivision.tieDecider,
+          bestOfOverrides: input.newDivision.bestOfOverrides ?? sourceDivision.bestOfOverrides,
+          stage: 'pool' as const,
+        };
+
+        await tx.insert(divisions).values(newDivisionData);
+        const [createdNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
+
+        if (input.playerIds.length > 0) {
+          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId);
+        }
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.split',
+          before: sourceDivision as unknown as Record<string, unknown>,
+          after: createdNew as unknown as Record<string, unknown>,
+        });
+
+        return createdNew;
+      });
+    },
       await db.transaction(async (tx) => {
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {

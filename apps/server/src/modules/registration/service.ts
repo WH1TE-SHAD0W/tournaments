@@ -307,7 +307,10 @@ export interface GetPlayersQuery {
   q?: string;
 }
 
-export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
+export async function updatePlayersDivision(db: Db, playerIds: string[], targetDivisionId: string | null) {
+  if (playerIds.length === 0) return;
+  await db.update(players).set({ divisionId: targetDivisionId, updatedAt: new Date() }).where(sql`${players.id} IN (${sql.join(playerIds.map(id => sql`${id}`), sql`, `)})`);
+}
   const conditions: SQL[] = [];
 
   if (query.status) {

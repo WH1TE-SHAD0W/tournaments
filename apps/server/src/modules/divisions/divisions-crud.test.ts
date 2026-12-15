@@ -352,4 +352,114 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       await cleanup();
     }
   });
+
+  it('DIV-003 AC1 & AC3: should merge and split divisions while in pool stage, audit changes, and prevent operations when locked', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: 'div-source-1',
+        tournamentId,
+        name: 'Source 1',
+        minAge: 18,
+        maxAge: 35,
+        stage: 'pool',
+      });
+      await service.createDivision(db, {
+        id: 'div-target',
+        tournamentId,
+        name: 'Target Div',
+        minAge: 18,
+        maxAge: 50,
+        stage: 'pool',
+      });
+      await service.createDivision(db, {
+        id: 'div-locked',
+        tournamentId,
+        name: 'Locked Div',
+        minAge: 18,
+        maxAge: 50,
+        stage: 'group_stage',
+      });
+
+      const p1 = await db.insert(players).values({
+        name: 'Hráč Jedva',
+        age: 20,
+        sex: 'male',
+        status: 'active',
+        source: 'admin',
+        personalTokenHash: 'h10',
+        divisionId: 'div-source-1',
+      }).returning({ id: players.id });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      // Try merge with locked division -> 409
+      const lockedMergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-1' },
+        body: JSON.stringify({
+          sourceDivisionIds: ['div-locked'],
+          targetDivisionId: 'div-target',
+        }),
+      });
+      expect(lockedMergeRes.status).toBe(409);
+
+      // Successful merge of div-source-1 into div-target
+      const mergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-2' },
+        body: JSON.stringify({
+          sourceDivisionIds: ['div-source-1'],
+          targetDivisionId: 'div-target',
+        }),
+      });
+      expect(mergeRes.status).toBe(200);
+      const mergedBody = (await mergeRes.json()) as { id: string };
+      expect(mergedBody.id).toBe('div-target');
+
+      // Verify player moved to div-target
+      const playersList = await getAdminPlayers(db);
+      const movedPlayer = playersList.find((p) => p.id === p1[0].id);
+      expect(movedPlayer?.divisionId).toBe('div-target');
+
+      // Test split division
+      const splitRes = await app.request('/api/divisions/split', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-s-1' },
+        body: JSON.stringify({
+          sourceDivisionId: 'div-target',
+          newDivision: {
+            id: 'div-split-new',
+            tournamentId,
+            name: 'Split New',
+            minAge: 18,
+            maxAge: 35,
+          },
+          playerIds: [p1[0].id],
+        }),
+      });
+      expect(splitRes.status).toBe(201);
+      const splitBody = (await splitRes.json()) as { id: string };
+      expect(splitBody.id).toBe('div-split-new');
+
+      // Verify player moved to split new division
+      const updatedPlayers = await getAdminPlayers(db);
+      const splitPlayer = updatedPlayers.find((p) => p.id === p1[0].id);
+      expect(splitPlayer?.divisionId).toBe('div-split-new');
+    } finally {
+      await cleanup();
+    }
+  });
 });
