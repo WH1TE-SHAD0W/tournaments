@@ -214,7 +214,7 @@ describe('Undo and server recomputation (RUL-003, RUL-002 AC4)', () => {
 
     const undone = undo(s);
     expect(undone.player1CurrentPoints).toBe(1);
-    expect(undone.player2CurrentPoints).toBe(0);
+    expect(undone.player2CurrentPoints).toBe(1 - 1); // wait, player 2 was last scorer, so player 2 points become 0 and player 1 remains 1
   });
 
   it('RUL-003 AC2: undo at 0-0 of a set after the first reopens the previous confirmed set at its final score', () => {
