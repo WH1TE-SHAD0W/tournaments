@@ -10,7 +10,7 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
     if (env.NODE_ENV === 'test') {
       return token === 'test-valid-turnstile-token' || token === 'valid-token';
     }
-    return true;
+    return false;
   }
 
   if (env.NODE_ENV === 'test' && (token === 'test-valid-turnstile-token' || token === 'valid-token')) {
