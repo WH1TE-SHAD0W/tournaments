@@ -18,10 +18,12 @@ function serviceBlock(name: string): string {
 }
 
 describe('compose/compose.yml (PLT-008)', () => {
-  it('PLT-008 AC2: defines app, postgres 16+ with named volume, and one-off migrate before app', () => {
+  it('PLT-008 AC2: defines app, postgres 16+ with named volume, one-off migrate before app, and two cloudflared replicas', () => {
     const postgres = serviceBlock('postgres');
     const migrate = serviceBlock('migrate');
     const app = serviceBlock('app');
+    const cloudflared1 = serviceBlock('cloudflared-1');
+    const cloudflared2 = serviceBlock('cloudflared-2');
 
     expect(postgres).toMatch(/image:\s*postgres:16/);
     expect(postgres).toContain('tournaments_pgdata:/var/lib/postgresql/data');
@@ -32,6 +34,12 @@ describe('compose/compose.yml (PLT-008)', () => {
 
     expect(app).toContain('migrate:');
     expect(app).toContain('condition: service_completed_successfully');
+
+    expect(cloudflared1).toContain('cloudflare/cloudflared');
+    expect(cloudflared1).toContain('${CLOUDFLARE_TUNNEL_TOKEN');
+    expect(cloudflared2).toContain('cloudflare/cloudflared');
+    expect(cloudflared2).toContain('${CLOUDFLARE_TUNNEL_TOKEN');
+    expect(envExampleText).toMatch(/^CLOUDFLARE_TUNNEL_TOKEN=/m);
   });
 
   it('PLT-008 AC3: parameterizes image tag via IMAGE_TAG for deploy and rollback', () => {
