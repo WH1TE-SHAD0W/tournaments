@@ -7,6 +7,7 @@ import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { verifyRegistrationKey } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
+import { createRateLimitMiddleware } from '../rate-limit/service.js';
 import type { Db } from '../../lib/db.js';
 
 const publicCheckQuerySchema = z.object({
@@ -93,6 +94,7 @@ export function createRegistrationRoutes(db: Db) {
 
 export function createPublicRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
+  const rateLimit = createRateLimitMiddleware(db, { max: 10, windowMs: 10 * 60 * 1000 });
 
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
@@ -104,7 +106,7 @@ export function createPublicRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/', idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
+    .post('/', rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const body = await c.req.json();
         const { t: registrationKey, cfTurnstileToken, ...playerData } = body;

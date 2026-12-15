@@ -7,6 +7,72 @@ import { createTournamentRoutes } from '../../tournament/routes.js';
 import { createRegistrationRoutes } from '../routes.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
+  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    const oldDbUrl = process.env.DATABASE_URL;
+    try {
+      process.env.DATABASE_URL = connectionString;
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db });
+
+      // Open registration
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-rl' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      const jsonOpen = await resOpen.json() as { registrationKey?: string };
+      const validKey = jsonOpen.registrationKey;
+
+      // Send 10 requests from the same IP (should all be allowed or succeed up to limit)
+      for (let i = 1; i <= 10; i++) {
+        const res = await app.request('/api/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-request-id': `req-sub-${i}`,
+            'cf-connecting-ip': '198.51.100.42',
+          },
+          body: JSON.stringify({
+            name: `Player ${i}`,
+            age: 20,
+            sex: 'M',
+            t: validKey,
+            cfTurnstileToken: 'test-valid-turnstile-token',
+          }),
+        });
+        expect(res.status).toBe(201);
+      }
+
+      // 11th request should be rate limited (429)
+      const res11 = await app.request('/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-sub-11',
+          'cf-connecting-ip': '198.51.100.42',
+        },
+        body: JSON.stringify({
+          name: 'Player 11',
+          age: 20,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(res11.status).toBe(429);
+      expect(res11.headers.get('Retry-After')).toBeDefined();
+      const json429 = await res11.json() as { code: string; retryAfter: number };
+      expect(json429.code).toBe('RATE_LIMITED');
+      expect(json429.retryAfter).toBeGreaterThan(0);
+    } finally {
+      process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+
   it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
     const oldDbUrl = process.env.DATABASE_URL;
