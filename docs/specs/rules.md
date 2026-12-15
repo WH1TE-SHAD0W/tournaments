@@ -148,7 +148,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
 - **Status:** implemented
-- **Delivered by:** `packages/rules/src/masterOrder.ts`, `packages/rules/src/masterOrder.test.ts` (#160)
+- **Delivered by:** `packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts` (#160, #179)
 - **Acceptance:**
   1. The master order is round 1 of every group, then round 2, and so on, in Berger order within
      each round, across every started division.
