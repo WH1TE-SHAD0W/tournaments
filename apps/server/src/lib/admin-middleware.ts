@@ -1,23 +1,28 @@
 import { createMiddleware } from 'hono/factory';
 import { auth } from '../modules/auth/auth.js';
 import { ERROR_CODES, errorResponse } from './errors.js';
+import type { auth as AuthType } from '../modules/auth/auth.js';
+
+export function createAdminAuthMiddleware(authInstance: typeof AuthType = auth) {
+  return createMiddleware(async (c, next) => {
+    const session = await authInstance.api.getSession({
+      headers: c.req.raw.headers,
+    });
+
+    if (!session || !session.user || session.user.role !== 'admin') {
+      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+    }
+
+    // Attach user/session to context for downstream handlers if needed
+    c.set('user', session.user);
+    c.set('session', session.session);
+
+    return next();
+  });
+}
 
 /**
  * Middleware ensuring requests to `/api/admin/*` have a valid session with role `admin`.
  * Returns 401 Unauthorized if no session or non-admin role (ADM-001 AC2, PLT-001).
  */
-export const adminAuthMiddleware = createMiddleware(async (c, next) => {
-  const session = await auth.api.getSession({
-    headers: c.req.raw.headers,
-  });
-
-  if (!session || !session.user || session.user.role !== 'admin') {
-    return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
-  }
-
-  // Attach user/session to context for downstream handlers if needed
-  c.set('user', session.user);
-  c.set('session', session.session);
-
-  return next();
-});
+export const adminAuthMiddleware = createAdminAuthMiddleware(auth);

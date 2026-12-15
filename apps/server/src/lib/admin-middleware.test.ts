@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDatabase } from './test-db.js';
-import { adminAuthMiddleware } from './admin-middleware.js';
-import { auth } from '../modules/auth/auth.js';
+import { createAdminAuthMiddleware } from './admin-middleware.js';
+import { createAuth } from '../modules/auth/auth.js';
 import { user } from '../modules/auth/schema.js';
 import { eq } from 'drizzle-orm';
 
 describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   it('ADM-001 AC2: refuses request without session with 401', async () => {
     const app = new Hono();
-    app.use('/api/admin/*', adminAuthMiddleware);
+    app.use('/api/admin/*', createAdminAuthMiddleware());
     app.get('/api/admin/test', (c) => c.text('ok'));
 
     const res = await app.request('/api/admin/test');
@@ -21,7 +21,10 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   it('ADM-001 AC2: refuses request with non-admin role session with 401', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await auth.api.signUpEmail({
+      const testAuth = createAuth(db);
+      const testMiddleware = createAdminAuthMiddleware(testAuth);
+
+      await testAuth.api.signUpEmail({
         body: {
           email: 'nonadmin@example.test',
           password: 'Password123!',
@@ -35,7 +38,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
         .set({ role: 'referee' })
         .where(eq(user.email, 'nonadmin@example.test'));
 
-      const signInRefRes = await auth.api.signInEmail({
+      const signInRefRes = await testAuth.api.signInEmail({
         body: {
           email: 'nonadmin@example.test',
           password: 'Password123!',
@@ -46,7 +49,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
       const refCookie = signInRefRes.headers.get('set-cookie');
 
       const app = new Hono();
-      app.use('/api/admin/*', adminAuthMiddleware);
+      app.use('/api/admin/*', testMiddleware);
       app.get('/api/admin/test', (c) => c.text('ok'));
 
       const resRef = await app.request('/api/admin/test', {
@@ -66,7 +69,10 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   it('ADM-001 AC2: allows request with valid admin session and refuses non-admin', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await auth.api.signUpEmail({
+      const testAuth = createAuth(db);
+      const testMiddleware = createAdminAuthMiddleware(testAuth);
+
+      await testAuth.api.signUpEmail({
         body: {
           email: 'admin@example.test',
           password: 'AdminPassword123!',
@@ -80,7 +86,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
         .set({ role: 'admin' })
         .where(eq(user.email, 'admin@example.test'));
 
-      const signInAdminRes = await auth.api.signInEmail({
+      const signInAdminRes = await testAuth.api.signInEmail({
         body: {
           email: 'admin@example.test',
           password: 'AdminPassword123!',
@@ -91,7 +97,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
       const setCookie = signInAdminRes.headers.get('set-cookie');
 
       const app = new Hono();
-      app.use('/api/admin/*', adminAuthMiddleware);
+      app.use('/api/admin/*', testMiddleware);
       app.get('/api/admin/test', (c) => c.text('ok'));
 
       const res = await app.request('/api/admin/test', {
