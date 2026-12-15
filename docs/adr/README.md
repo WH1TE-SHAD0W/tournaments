@@ -18,4 +18,4 @@ supersede it with a new record.
 | [0011](0011-server-split-by-module-rules-stay-pure.md) | Server code split by module; routes call services; rules stay in packages/rules | Proposed |
 | [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted |
 | [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `factory/`, generated configs per coding tool | Accepted |
-| [0014](0014-ci-write-access-for-roadmap-refresh.md) | CI writes only to `chore/roadmap-refresh` and the status markers in `docs/roadmap.md` | Proposed |
+| [0014](0014-roadmap-refresh-writes-status-to-main.md) | The roadmap refresh workflow writes only its generated status markers directly to `main` | Accepted |
