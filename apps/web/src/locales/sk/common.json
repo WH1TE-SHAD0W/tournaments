@@ -1,6 +1,7 @@
 {
   "app": {
-    "title": "Turnaj v stolnom tenise"
+    "title": "Rally — Slovenský pohár",
+    "description": "Živé skóre, stoly, skupiny a play-off pavúk stolnotenisového turnaja."
   },
   "actions": {
     "back": "Späť"
