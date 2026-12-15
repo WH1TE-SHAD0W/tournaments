@@ -5,7 +5,8 @@ import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { CreateDivisionInput, UpdateDivisionInput } from './validation.js';
 import { getAdminPlayers } from '../registration/service.js';
-import { suggestSplit, type DivisionRule, type PlayerProfile } from '@tournaments/rules';
+import * as rules from '@tournaments/rules';
+import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
@@ -203,7 +204,7 @@ export function createDivisionsService(): DivisionsService {
         sex: p.sex as 'male' | 'female',
       }));
 
-      const result = suggestSplit(playerProfiles, divisionRules);
+      const result = rules.suggestSplit(playerProfiles, divisionRules);
 
       const assignments: Array<{ playerId: string; divisionId: string }> = [];
       for (const [playerId, divisionId] of result.assignments.entries()) {

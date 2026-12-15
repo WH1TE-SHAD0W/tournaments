@@ -158,7 +158,7 @@ describe('server environment configuration', () => {
     );
 
     const leakedToken = 'invalid-db-secret-token-xyz';
-    const args = isBuiltJs ? [targetPath] : ['--import', 'tsx', targetPath];
+    const args = isBuiltJs ? [targetPath] : ['--import', 'tsx/dist/loader.mjs', targetPath];
     const result = spawnSync(process.execPath, args, {
       env: {
         ...process.env,
