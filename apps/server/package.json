@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "seed": "echo \"no seed yet\"",
+    "seed": "tsx src/modules/tournament/seed.ts",
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
     "db:down": "docker compose -f ../../compose/dev.yml down",
     "db:generate": "drizzle-kit generate",

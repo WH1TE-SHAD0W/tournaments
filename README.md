@@ -34,6 +34,7 @@ full acceptance criteria.
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
+  - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
 
 The remaining application modules (`RUL`, `REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`) await Wave 1+.
 
