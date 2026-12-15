@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -167,6 +167,38 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       const tournamentId = c.req.query('tournamentId') || 'current';
       const suggestion = await service.getDivisionSuggestion(db, tournamentId);
       return c.json(suggestion);
+    }
+  );
+
+  // Admin update division stage (DIV-004)
+  app.patch(
+    '/:id/stage',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: updateDivisionStageSchema }),
+    async (c) => {
+      const id = c.req.param('id');
+      const input = await c.req.json();
+      const result = await service.updateDivisionStage(db, id, input);
+      return c.json({
+        division: {
+          id: result.division.id,
+          tournamentId: result.division.tournamentId,
+          name: result.division.name,
+          minAge: result.division.minAge,
+          maxAge: result.division.maxAge,
+          sexRule: result.division.sexRule,
+          groupSize: result.division.groupSize,
+          groupCount: result.division.groupCount,
+          qualifiersCount: result.division.qualifiersCount,
+          bracketMode: result.division.bracketMode,
+          tieDecider: result.division.tieDecider,
+          bestOfOverrides: JSON.parse(result.division.bestOfOverrides),
+          stage: result.division.stage,
+          startTime: result.division.startTime,
+        },
+        lockedSummary: result.lockedSummary,
+      });
     }
   );
 

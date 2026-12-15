@@ -549,4 +549,106 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       await cleanup();
     }
   });
+
+  it('DIV-004 AC1, AC2 & PLT-001: should move a division through its stages independently, list locked summary, record start time, and prevent backward moves', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Running',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const service = createDivisionsService();
+      // Create division in pool stage
+      const divId = randomUUID();
+      await service.createDivision(db, {
+        id: divId,
+        tournamentId,
+        name: 'Open Division',
+        minAge: 0,
+        maxAge: 120,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+
+      // Move division from pool to started (DIV-004 AC1, AC2, AC3)
+      const startRes = await app.request(`/api/divisions/${divId}/stage`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-stage-1',
+        },
+        body: JSON.stringify({ stage: 'started' }),
+      });
+      expect(startRes.status).toBe(200);
+      const startBody = (await startRes.json()) as {
+        division: { stage: string; startTime: string | null };
+        lockedSummary: { groupsLocked: boolean; registrationClosed: boolean; startTimeRecorded: boolean };
+      };
+      expect(startBody.division.stage).toBe('started');
+      expect(startBody.division.startTime).not.toBeNull();
+      expect(startBody.lockedSummary.registrationClosed).toBe(true);
+      expect(startBody.lockedSummary.startTimeRecorded).toBe(true);
+
+      // Move division to group_stage
+      const groupRes = await app.request(`/api/divisions/${divId}/stage`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-stage-2',
+        },
+        body: JSON.stringify({ stage: 'group_stage' }),
+      });
+      expect(groupRes.status).toBe(200);
+      const groupBody = (await groupRes.json()) as {
+        division: { stage: string };
+        lockedSummary: { groupsLocked: boolean };
+      };
+      expect(groupBody.division.stage).toBe('group_stage');
+      expect(groupBody.lockedSummary.groupsLocked).toBe(true);
+
+      // Move division to playoffs (DIV-004 AC4: independent stages)
+      const playoffsRes = await app.request(`/api/divisions/${divId}/stage`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-stage-3',
+        },
+        body: JSON.stringify({ stage: 'playoffs' }),
+      });
+      expect(playoffsRes.status).toBe(200);
+      const playoffsBody = (await playoffsRes.json()) as { division: { stage: string } };
+      expect(playoffsBody.division.stage).toBe('playoffs');
+
+      // Attempt moving backward from playoffs to pool (should fail with 400 VALIDATION_ERROR)
+      const backwardRes = await app.request(`/api/divisions/${divId}/stage`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-stage-4',
+        },
+        body: JSON.stringify({ stage: 'pool' }),
+      });
+      expect(backwardRes.status).toBe(400);
+
+      // Verify audit logs record division.update_stage
+      const audits = await db.select().from(auditEntries);
+      expect(audits.some((a) => a.what === 'division.update_stage')).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
 });

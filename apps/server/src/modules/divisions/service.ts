@@ -5,7 +5,7 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput } from './validation.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
@@ -16,6 +16,7 @@ export interface DivisionsService {
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
   mergeDivisions(db: Db, input: MergeDivisionsInput, actorWho?: string): Promise<Division>;
   splitDivision(db: Db, input: SplitDivisionInput, actorWho?: string): Promise<Division>;
+  updateDivisionStage(db: Db, id: string, input: UpdateDivisionStageInput, actorWho?: string): Promise<{ division: Division; lockedSummary: { groupsLocked: boolean; registrationClosed: boolean; startTimeRecorded: boolean } }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
   removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
@@ -372,6 +373,61 @@ export function createDivisionsService(): DivisionsService {
         unplaced: [...result.unplaced],
         flagged: [...result.flagged],
       };
+    },
+
+    async updateDivisionStage(db, id, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
+        if (!current) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+
+        const validStages = ['pool', 'started', 'group_stage', 'playoffs', 'completed'] as const;
+        const currentIndex = validStages.indexOf(current.stage as typeof validStages[number]);
+        const targetIndex = validStages.indexOf(input.stage);
+
+        if (targetIndex === -1) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'stage');
+        }
+
+        // DIV-004 AC1: moves forward only by an explicit admin action (cannot move backward)
+        if (targetIndex < currentIndex) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'stage');
+        }
+
+        const isStarting = current.stage === 'pool' && input.stage !== 'pool';
+        const now = isStarting ? new Date() : current.startTime;
+
+        const updateData: Record<string, unknown> = {
+          stage: input.stage,
+        };
+        if (isStarting && !current.startTime) {
+          updateData.startTime = now;
+        }
+
+        await tx.update(divisions).set(updateData).where(eq(divisions.id, id));
+
+        const [afterState] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.update_stage',
+          before: current as unknown as Record<string, unknown>,
+          after: afterState as unknown as Record<string, unknown>,
+        });
+
+        // DIV-004 AC2: confirmation / listing what will be locked
+        const lockedSummary = {
+          groupsLocked: input.stage !== 'pool' && input.stage !== 'started',
+          registrationClosed: isStarting || input.stage !== 'pool',
+          startTimeRecorded: isStarting,
+        };
+
+        return {
+          division: afterState,
+          lockedSummary,
+        };
+      });
     },
   };
 }
