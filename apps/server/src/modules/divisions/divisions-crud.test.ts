@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
@@ -367,9 +368,13 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
+      const divSourceId = randomUUID();
+      const divTargetId = randomUUID();
+      const divLockedId = randomUUID();
+
       const service = createDivisionsService();
       await service.createDivision(db, {
-        id: 'div-source-1',
+        id: divSourceId,
         tournamentId,
         name: 'Source 1',
         minAge: 18,
@@ -383,7 +388,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'pool',
       });
       await service.createDivision(db, {
-        id: 'div-target',
+        id: divTargetId,
         tournamentId,
         name: 'Target Div',
         minAge: 18,
@@ -397,7 +402,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'pool',
       });
       await service.createDivision(db, {
-        id: 'div-locked',
+        id: divLockedId,
         tournamentId,
         name: 'Locked Div',
         minAge: 18,
@@ -418,7 +423,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         status: 'active',
         source: 'admin',
         personalTokenHash: 'h10',
-        divisionId: 'div-source-1',
+        divisionId: divSourceId,
       }).returning({ id: players.id });
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
@@ -429,62 +434,68 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-1' },
         body: JSON.stringify({
-          sourceDivisionIds: ['div-locked'],
-          targetDivisionId: 'div-target',
+          sourceDivisionIds: [divLockedId],
+          targetDivisionId: divTargetId,
         }),
       });
       expect(lockedMergeRes.status).toBe(409);
 
-      // Successful merge of div-source-1 into div-target
+      // Successful merge of divSourceId into divTargetId
       const mergeRes = await app.request('/api/divisions/merge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-2' },
         body: JSON.stringify({
-          sourceDivisionIds: ['div-source-1'],
-          targetDivisionId: 'div-target',
+          sourceDivisionIds: [divSourceId],
+          targetDivisionId: divTargetId,
         }),
       });
       expect(mergeRes.status).toBe(200);
       const mergedBody = (await mergeRes.json()) as { id: string };
-      expect(mergedBody.id).toBe('div-target');
+      expect(mergedBody.id).toBe(divTargetId);
 
-      // Verify player moved to div-target
+      // Verify player moved to divTargetId
       const playersList = await getAdminPlayers(db);
       const movedPlayer = playersList.find((p) => p.id === p1[0].id);
-      expect(movedPlayer?.divisionId).toBe('div-target');
+      expect(movedPlayer?.divisionId).toBe(divTargetId);
 
       // Test split division
       const splitRes = await app.request('/api/divisions/split', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-s-1' },
         body: JSON.stringify({
-          sourceDivisionId: 'div-target',
+          sourceDivisionId: divTargetId,
           newDivision: {
-            id: 'div-split-new',
+            id: randomUUID(),
             tournamentId,
             name: 'Split New',
             minAge: 18,
             maxAge: 35,
+            sexRule: 'any',
+            groupSize: 4,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination',
+            tieDecider: 'head_to_head',
+            bestOfOverrides: '{}',
+            stage: 'pool',
           },
           playerIds: [p1[0].id],
         }),
       });
       expect(splitRes.status).toBe(201);
       const splitBody = (await splitRes.json()) as { id: string };
-      expect(splitBody.id).toBe('div-split-new');
 
       // Verify player moved to split new division
       const updatedPlayers = await getAdminPlayers(db);
       const splitPlayer = updatedPlayers.find((p) => p.id === p1[0].id);
-      expect(splitPlayer?.divisionId).toBe('div-split-new');
+      expect(splitPlayer?.divisionId).toBe(splitBody.id);
 
       // Test validation: self-merge rejection (400 VALIDATION_ERROR)
       const selfMergeRes = await app.request('/api/divisions/merge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sm-1' },
         body: JSON.stringify({
-          sourceDivisionIds: ['div-target'],
-          targetDivisionId: 'div-target',
+          sourceDivisionIds: [divTargetId],
+          targetDivisionId: divTargetId,
         }),
       });
       expect(selfMergeRes.status).toBe(400);
@@ -493,16 +504,25 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(selfMergeErr.field).toBe('targetDivisionId');
 
       // Test locked split rejection (409)
-      await service.updateDivision(db, 'div-target', { stage: 'group_stage' });
+      await service.updateDivision(db, divTargetId, { stage: 'group_stage' });
       const lockedSplitRes = await app.request('/api/divisions/split', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-ls-1' },
         body: JSON.stringify({
-          sourceDivisionId: 'div-target',
+          sourceDivisionId: divTargetId,
           newDivision: {
-            id: 'div-split-locked',
+            id: randomUUID(),
             tournamentId,
             name: 'Split Locked',
+            minAge: 18,
+            maxAge: 35,
+            sexRule: 'any',
+            groupSize: 4,
+            qualifiersCount: 2,
+            bracketMode: 'single_elimination',
+            tieDecider: 'head_to_head',
+            bestOfOverrides: '{}',
+            stage: 'pool',
           },
           playerIds: [p1[0].id],
         }),
@@ -519,8 +539,8 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-m-2' },
         body: JSON.stringify({
-          sourceDivisionIds: ['div-source-1'],
-          targetDivisionId: 'div-target',
+          sourceDivisionIds: [divSourceId],
+          targetDivisionId: divTargetId,
         }),
       });
       expect(mergeIdemRes.status).toBe(200);
