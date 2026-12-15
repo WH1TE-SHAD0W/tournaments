@@ -24,4 +24,8 @@ export const importPreviewSchema = z.object({
 
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
-export type ImportPreviewInput = z.infer<typeof importPreviewSchema>;
+export const playerIdParamSchema = z.object({
+  id: z.string().uuid('Invalid player ID format'),
+});
+
+export type PlayerIdParam = z.infer<typeof playerIdParamSchema>;
