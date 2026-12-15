@@ -6,7 +6,8 @@ import { Hono } from 'hono';
 import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.js';
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
-import { adminAuthMiddleware } from './lib/admin-middleware.js';
+import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createAuth } from './modules/auth/auth.js';
 import { createRegistrationRoutes } from './modules/registration/routes.js';
 import { createPool, createDb, type Db } from './lib/db.js';
 
@@ -49,9 +50,11 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
+  const authInstance = options.db ? createAuth(options.db) : undefined;
+  const adminMiddleware = authInstance ? createAdminAuthMiddleware(authInstance) : createAdminAuthMiddleware();
 
   const adminApi = new Hono()
-    .use('*', adminAuthMiddleware)
+    .use('*', adminMiddleware)
     .route('/players', createRegistrationRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 

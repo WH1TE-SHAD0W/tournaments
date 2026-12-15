@@ -5,7 +5,7 @@ import type { Db } from '../../lib/db.js';
 
 export function createRegistrationRoutes(db: Db) {
   return new Hono()
-    .get('/players', async (c) => {
+    .get('/', async (c) => {
       const status = c.req.query('status');
       const divisionId = c.req.query('divisionId');
       try {
