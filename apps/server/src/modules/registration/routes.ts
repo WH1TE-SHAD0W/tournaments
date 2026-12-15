@@ -6,6 +6,7 @@ import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSc
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { verifyRegistrationKey } from '../tournament/service.js';
+import { verifyTurnstileToken } from './turnstile.js';
 import type { Db } from '../../lib/db.js';
 
 const publicCheckQuerySchema = z.object({
@@ -14,6 +15,7 @@ const publicCheckQuerySchema = z.object({
 
 const publicRegisterBodySchema = addPlayerSchema.extend({
   t: z.string().min(1, 'Registration key is required'),
+  cfTurnstileToken: z.string().min(1, 'Turnstile token is required'),
 });
 
 export function createRegistrationRoutes(db: Db) {
@@ -105,7 +107,14 @@ export function createPublicRegistrationRoutes(db: Db) {
     .post('/', idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const body = await c.req.json();
-        const { t: registrationKey, ...playerData } = body;
+        const { t: registrationKey, cfTurnstileToken, ...playerData } = body;
+
+        const remoteIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip');
+        const turnstileValid = await verifyTurnstileToken(cfTurnstileToken, remoteIp);
+        if (!turnstileValid) {
+          return errorResponse(c, 403, ERROR_CODES.TURNSTILE_FAILED);
+        }
+
         const { open, valid } = await verifyRegistrationKey(db, registrationKey);
         if (!open || !valid) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
