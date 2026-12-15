@@ -13,3 +13,4 @@ export * from './draw';
 export * from './standings';
 export * from './groupTable';
 export * from './masterOrder';
+export * from './tableAllocation';
