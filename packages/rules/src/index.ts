@@ -5,3 +5,4 @@
  */
 export * from './matchState';
 export * from './rng';
+export * from './scoring';
