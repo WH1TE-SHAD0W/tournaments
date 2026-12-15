@@ -74,7 +74,19 @@ export const splitDivisionSchema = z.object({
   playerIds: z.array(z.string().min(1)).min(1),
 });
 
+export const swapPlayersSchema = z.object({
+  player1Id: z.string().min(1),
+  player2Id: z.string().min(1),
+});
+
+export const movePlayerSchema = z.object({
+  playerId: z.string().min(1),
+  targetGroupId: z.string().min(1),
+});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
+export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
+export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
