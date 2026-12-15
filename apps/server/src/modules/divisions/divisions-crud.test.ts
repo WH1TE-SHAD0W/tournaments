@@ -919,6 +919,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(moveBody.unevenWarning).toBe('UNEVEN_GROUP_SIZES'); // DIV-007 AC4
 
       // Test refusal (409) when group is locked
+      await db.update(groups).set({ locked: true }).where(eq(groups.id, drawBody.groups[0].id));
       await db.update(groups).set({ locked: true }).where(eq(groups.id, drawBody.groups[1].id));
       const moveLockedRes = await app.request('/api/divisions/move', {
         method: 'POST',
