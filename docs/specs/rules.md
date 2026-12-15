@@ -147,8 +147,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `packages/rules/src/masterOrder.ts`, `packages/rules/src/masterOrder.test.ts` (#160)
 - **Acceptance:**
   1. The master order is round 1 of every group, then round 2, and so on, in Berger order within
      each round, across every started division.
@@ -160,7 +160,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      get none.
   6. Tables form one pool across divisions: a table freed by a finished group or division takes
      matches from any division.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`. 2026-12-15: item 1 implemented via #160.
 
 ### RUL-013 A blocked queue head is swapped for a ready match
 - **Status:** accepted
