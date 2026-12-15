@@ -8,6 +8,7 @@ import {
   currentServer,
   undo,
   validateScore,
+  walkoverResult,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -291,5 +292,50 @@ describe('Score validation and rejection of impossible scores (RUL-001 AC3)', ()
       { player1Points: 0, player2Points: 11 }, // 4 sets in best of 3
     ];
     expect(validateScore(sets, 3)).not.toBeNull();
+  });
+});
+
+describe('Walkover results (RUL-014 AC1, AC3)', () => {
+  it('RUL-014 AC1 & AC3: default flagged walkover produces sets needed to win with 0 points (2-0, 3-0, 4-0)', () => {
+    const w3 = walkoverResult(1, 3, 'flagged');
+    expect(w3).toHaveLength(2);
+    expect(w3).toEqual([
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+    ]);
+
+    const w5 = walkoverResult(2, 5, 'flagged');
+    expect(w5).toHaveLength(3);
+    expect(w5).toEqual([
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+    ]);
+
+    const w7 = walkoverResult(1, 7, 'flagged');
+    expect(w7).toHaveLength(4);
+    expect(w7).toEqual([
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+      { player1Points: 0, player2Points: 0 },
+    ]);
+  });
+
+  it('RUL-014 AC1: 11-0 mode produces 11-0 for every set needed to win', () => {
+    const w3 = walkoverResult(1, 3, '11-0');
+    expect(w3).toHaveLength(2);
+    expect(w3).toEqual([
+      { player1Points: 11, player2Points: 0 },
+      { player1Points: 11, player2Points: 0 },
+    ]);
+
+    const w5 = walkoverResult(2, 5, '11-0');
+    expect(w5).toHaveLength(3);
+    expect(w5).toEqual([
+      { player1Points: 0, player2Points: 11 },
+      { player1Points: 0, player2Points: 11 },
+      { player1Points: 0, player2Points: 11 },
+    ]);
   });
 });

@@ -118,7 +118,42 @@ export function validateScore(sets: readonly FinishedSet[], bestOf: 3 | 5 | 7): 
 }
 
 /**
- * Decides whether a single table tennis set is finished (RUL-001 AC1).
+ * Computes a walkover result for a match (RUL-014 items 1, 3).
+ * - Default (mode = 'flagged'): counts the sets needed to win (2-0 for best of 3, 3-0 for best of 5, 4-0 for best of 7) and no points (0-0 per set).
+ * - Mode '11-0': 11-0 for every set needed to win.
+ */
+export function walkoverResult(
+  winner: 1 | 2,
+  bestOf: 3 | 5 | 7,
+  mode: 'flagged' | '11-0' = 'flagged'
+): readonly FinishedSet[] {
+  if (winner !== 1 && winner !== 2) {
+    throw new Error(`Invalid walkover winner: ${winner}. Must be 1 or 2.`);
+  }
+  if (bestOf !== 3 && bestOf !== 5 && bestOf !== 7) {
+    throw new Error(`Invalid bestOf value: ${bestOf}. Must be 3, 5, or 7.`);
+  }
+
+  const needed = setsNeededToWin(bestOf);
+  const sets: FinishedSet[] = [];
+
+  for (let i = 0; i < needed; i++) {
+    if (mode === '11-0') {
+      sets.push({
+        player1Points: winner === 1 ? 11 : 0,
+        player2Points: winner === 2 ? 11 : 0,
+      });
+    } else {
+      sets.push({
+        player1Points: 0,
+        player2Points: 0,
+      });
+    }
+  }
+
+  return sets;
+}
+
  * A set is finished when a player has at least 11 points and leads by at least 2.
  * Non-integer or negative point counts are not valid finished sets and return false.
  */
