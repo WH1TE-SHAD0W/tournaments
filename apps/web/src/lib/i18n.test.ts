@@ -24,7 +24,7 @@ test('I18N-004 AC1: Slovak diacritics string completeness for fonts testing', ()
   const lowercase = 'á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž';
   const uppercase = 'Á Ä Č Ď É Í Ĺ Ľ Ň Ó Ô Ŕ Š Ť Ú Ý Ž';
   const diacriticsChars = [...lowercase, ...uppercase].filter(c => c !== ' ');
-  assert.equal(diacriticsChars.length, 32);
+  assert.equal(diacriticsChars.length, 34);
   assert.ok(diacriticsChars.includes('á'));
   assert.ok(diacriticsChars.includes('Ž'));
 });
