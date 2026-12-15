@@ -1,10 +1,20 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { getAdminPlayers, addPlayerByHand, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { verifyRegistrationKey } from '../tournament/service.js';
 import type { Db } from '../../lib/db.js';
+
+const publicCheckQuerySchema = z.object({
+  t: z.string().optional(),
+});
+
+const publicRegisterBodySchema = addPlayerSchema.extend({
+  t: z.string().min(1, 'Registration key is required'),
+});
 
 export function createRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -72,6 +82,36 @@ export function createRegistrationRoutes(db: Db) {
         const body = await c.req.json();
         const actorWho = 'admin@tournaments.sk';
         const result = await executeBulkImport(db, body.content, actorWho);
+        return c.json(result, 201);
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    });
+}
+
+export function createPublicRegistrationRoutes(db: Db) {
+  const idempotency = createIdempotencyMiddleware(db);
+
+  return new Hono()
+    .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
+      const t = c.req.query('t');
+      try {
+        const { open, valid } = await verifyRegistrationKey(db, t);
+        return c.json({ open, valid });
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    .post('/', idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
+      try {
+        const body = await c.req.json();
+        const { t: registrationKey, ...playerData } = body;
+        const { open, valid } = await verifyRegistrationKey(db, registrationKey);
+        if (!open || !valid) {
+          return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
+        }
+        const actorWho = 'player.register';
+        const result = await addPlayerByHand(db, playerData, actorWho);
         return c.json(result, 201);
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);

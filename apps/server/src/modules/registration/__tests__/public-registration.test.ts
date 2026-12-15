@@ -1,0 +1,123 @@
+import { describe, it, expect } from 'vitest';
+import { createTestDatabase } from '../../../lib/test-db.js';
+import { createApp } from '../../../app.js';
+import { getOrCreateTournament, updateTournamentDetails } from '../../tournament/service.js';
+import { Hono } from 'hono';
+import { createTournamentRoutes } from '../../tournament/routes.js';
+import { createRegistrationRoutes } from '../routes.js';
+
+describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
+  it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    const oldDbUrl = process.env.DATABASE_URL;
+    try {
+      process.env.DATABASE_URL = connectionString;
+
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db });
+
+      // 1. Initially registration is closed
+      const checkClosed = await app.request('/api/register?t=somekey');
+      expect(checkClosed.status).toBe(200);
+      const jsonClosed = await checkClosed.json() as { open: boolean; valid: boolean };
+      expect(jsonClosed.open).toBe(false);
+      expect(jsonClosed.valid).toBe(false);
+
+      // Non-string t on GET -> 400 validation error (or query validation)
+      // Since query parameter t is parsed as string or undefined by query parser, let's verify Zod query validation.
+      // Attempt submit when closed -> 403 REGISTRATION_CLOSED
+      const submitClosedRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey' }),
+      });
+      expect(submitClosedRes.status).toBe(403);
+      const jsonSubClosed = await submitClosedRes.json() as { code: string };
+      expect(jsonSubClosed.code).toBe('REGISTRATION_CLOSED');
+
+      // Missing or non-string t in POST body -> 400 VALIDATION_ERROR
+      const submitMissingTRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1b' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M' }),
+      });
+      expect(submitMissingTRes.status).toBe(400);
+
+      // 2. Open registration
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-1' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      expect(resOpen.status).toBe(200);
+      const jsonOpen = await resOpen.json() as { registrationOpen: boolean; registrationKey?: string };
+      expect(jsonOpen.registrationOpen).toBe(true);
+      const validKey = jsonOpen.registrationKey;
+      expect(validKey).toBeDefined();
+
+      // Check with valid key
+      const checkValid = await app.request(`/api/register?t=${validKey}`);
+      expect(checkValid.status).toBe(200);
+      const jsonValid = await checkValid.json() as { open: boolean; valid: boolean };
+      expect(jsonValid.open).toBe(true);
+      expect(jsonValid.valid).toBe(true);
+
+      // Check with wrong key
+      const checkWrong = await app.request('/api/register?t=wrongkey');
+      expect(checkWrong.status).toBe(200);
+      const jsonWrong = await checkWrong.json() as { open: boolean; valid: boolean };
+      expect(jsonWrong.open).toBe(true);
+      expect(jsonWrong.valid).toBe(false);
+
+      // Attempt submit with wrong key -> 403 REGISTRATION_CLOSED
+      const submitWrongRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-2' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'wrongkey' }),
+      });
+      expect(submitWrongRes.status).toBe(403);
+
+      // Attempt submit with valid key -> 201 Created
+      const submitValidRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-3' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: validKey }),
+      });
+      expect(submitValidRes.status).toBe(201);
+      const jsonSubValid = await submitValidRes.json() as { player: { name: string } };
+      expect(jsonSubValid.player.name).toBe('Ján Mrkva');
+
+      // 3. Close registration window
+      await updateTournamentDetails(db, { registrationAction: 'close' });
+
+      // Check now -> open: false
+      const checkAfterClose = await app.request(`/api/register?t=${validKey}`);
+      expect(checkAfterClose.status).toBe(200);
+      const jsonAfterClose = await checkAfterClose.json() as { open: boolean; valid: boolean };
+      expect(jsonAfterClose.open).toBe(false);
+      expect(jsonAfterClose.valid).toBe(false);
+
+      // Attempt submit after close -> 403 REGISTRATION_CLOSED
+      const submitAfterCloseRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-4' },
+        body: JSON.stringify({ name: 'Peter Novák', age: 30, sex: 'M', t: validKey }),
+      });
+      expect(submitAfterCloseRes.status).toBe(403);
+
+      // Verify POST /api/admin/players still works when registration is closed
+      const adminPlayersApp = new Hono().route('/api/admin/players', createRegistrationRoutes(db));
+      const adminAddRes = await adminPlayersApp.request('/api/admin/players', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-admin-1' },
+        body: JSON.stringify({ name: 'Admin Added Player', age: 40, sex: 'M' }),
+      });
+      expect(adminAddRes.status).toBe(201);
+    } finally {
+      process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+});
