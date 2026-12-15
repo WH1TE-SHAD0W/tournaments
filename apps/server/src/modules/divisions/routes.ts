@@ -170,6 +170,17 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     }
   );
 
+  // Admin get division group sizes and small division options (DIV-005)
+  app.get(
+    '/:id/group-sizes',
+    adminAuthMiddleware,
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const result = await service.getDivisionGroupSizes(db, id);
+      return c.json(result);
+    }
+  );
+
   // Admin update division stage (DIV-004)
   app.patch(
     '/:id/stage',
