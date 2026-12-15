@@ -2,7 +2,8 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -177,6 +178,20 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     async (c) => {
       const id = c.req.param('id') || '';
       const result = await service.getDivisionGroupSizes(db, id);
+      return c.json(result);
+    }
+  );
+
+  // Admin run or re-run group draw (DIV-006)
+  app.post(
+    '/:id/draw',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: runDrawSchema }),
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const input = await c.req.json();
+      const result = await service.runDivisionDraw(db, id, input);
       return c.json(result);
     }
   );

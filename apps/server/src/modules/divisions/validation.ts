@@ -57,6 +57,12 @@ export const updateDivisionStageSchema = z.object({
 
 export type UpdateDivisionStageInput = z.infer<typeof updateDivisionStageSchema>;
 
+export const runDrawSchema = z.object({
+  seed: z.number().int().optional(),
+});
+
+export type RunDrawInput = z.infer<typeof runDrawSchema>;
+
 export const mergeDivisionsSchema = z.object({
   sourceDivisionIds: z.array(z.string().min(1)).min(1),
   targetDivisionId: z.string().min(1),
