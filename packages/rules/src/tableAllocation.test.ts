@@ -65,4 +65,24 @@ describe('Table allocation and match dealing (RUL-012)', () => {
       }
     }
   });
+
+  it('RUL-012 AC5: Each queue holds at most its depth (default 3) of upcoming matches; out-of-service tables get none', () => {
+    const masterOrder: readonly ScheduledMatch[] = [
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 0, matchIndex: 0, player1: 1, player2: 2 },
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 0, matchIndex: 1, player1: 3, player2: 4 },
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 0, matchIndex: 2, player1: 5, player2: 6 },
+      { divisionId: 'div1', groupId: 'g1', roundIndex: 1, matchIndex: 0, player1: 7, player2: 8 },
+    ];
+
+    const tables: readonly TableState[] = [
+      { tableId: 'T1', freeAtMinute: 0 },
+      { tableId: 'T2', freeAtMinute: 0, outOfService: true },
+    ];
+
+    // With queue depth 2 on T1, T1 can take at most 2 matches. The 3rd match goes to unallocated if no other table.
+    const result = allocateMatchesToTables(masterOrder, tables, 15, 2);
+    expect(result.allocated).toHaveLength(2);
+    expect(result.allocated.every(a => a.tableId === 'T1')).toBe(true);
+    expect(result.unallocated).toHaveLength(2);
+  });
 });
