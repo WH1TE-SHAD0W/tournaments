@@ -17,17 +17,31 @@ describe('Group draw (RUL-006 AC1, AC3, AC4)', () => {
     expect(result1.length).toBe(6);
   });
 
-  it('RUL-006 AC3 & AC4: pinned and pre-assigned players stay where they were placed', () => {
-    const players = ['p1', 'p2', 'p3', 'p4'];
-    const sizes = [2, 2];
+  it('RUL-006 AC3 & AC4: pinned players, pinned groups, and pre-assigned players stay in place across re-runs of the draw', () => {
+    const players = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+    const sizes = [3, 3];
     const existing = [
       { playerId: 'p1', groupId: 'group-1', pinned: true },
+      { playerId: 'p6', groupId: 'group-2', pinned: true },
+      { playerId: 'p2', groupId: 'group-1' }, // pre-assigned
     ];
 
-    const rng = createMulberry32(42);
-    const result = drawGroups(players, sizes, rng, { existingAssignments: existing });
+    const rng1 = createMulberry32(100);
+    const result1 = drawGroups(players, sizes, rng1, { existingAssignments: existing });
 
-    const p1Assignment = result.find((a) => a.playerId === 'p1');
-    expect(p1Assignment).toEqual({ playerId: 'p1', groupId: 'group-1', pinned: true });
+    // Verify pinned and pre-assigned are in their expected places
+    expect(result1.find(a => a.playerId === 'p1')).toEqual({ playerId: 'p1', groupId: 'group-1', pinned: true });
+    expect(result1.find(a => a.playerId === 'p6')).toEqual({ playerId: 'p6', groupId: 'group-2', pinned: true });
+    expect(result1.find(a => a.playerId === 'p2')).toEqual({ playerId: 'p2', groupId: 'group-1' });
+
+    // Re-run draw multiple times with different seeds or existing assignments to ensure pinned/pre-assigned never move
+    for (const seed of [101, 999, 42]) {
+      const rngN = createMulberry32(seed);
+      const resultN = drawGroups(players, sizes, rngN, { existingAssignments: existing });
+
+      expect(resultN.find(a => a.playerId === 'p1')).toEqual({ playerId: 'p1', groupId: 'group-1', pinned: true });
+      expect(resultN.find(a => a.playerId === 'p6')).toEqual({ playerId: 'p6', groupId: 'group-2', pinned: true });
+      expect(resultN.find(a => a.playerId === 'p2')).toEqual({ playerId: 'p2', groupId: 'group-1' });
+    }
   });
 });
