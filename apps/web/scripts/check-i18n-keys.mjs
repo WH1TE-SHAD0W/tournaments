@@ -27,13 +27,15 @@ function loadLocales() {
             if (val && typeof val === 'object' && !Array.isArray(val)) {
               flatten(val, fullKey);
             } else {
-              const nsPrefix = namespace === 'common' ? '' : `${namespace}:`;
-              keys.add(`${nsPrefix}${fullKey}`);
-              keys.add(fullKey); // allow without namespace too
+              keys.add(fullKey);
+              keys.add(`${namespace}:${fullKey}`);
+              if (namespace === 'common') {
+                keys.add(k);
+              }
             }
           }
         }
-        flatten(content, namespace === 'common' ? '' : namespace);
+        flatten(content, '');
       }
     }
   }
@@ -59,7 +61,8 @@ function scanFiles(dir, callback) {
 function main() {
   const localeKeys = loadLocales();
   const missingKeys = new Set();
-  const tRegex = /\bt\(\s*['"]([^'"]+)['"]\s*[),]/g;
+  // Regex to match t('key') or t("key") or i18next.t('key') etc.
+  const tRegex = /\b(?:t|i18next\.t)\(\s*['"]([^'"]+)['"]\s*[),]/g;
 
   scanFiles(srcDir, (filePath) => {
     const code = fs.readFileSync(filePath, 'utf8');

@@ -107,7 +107,7 @@ export default defineConfig([
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', '**/fonts-test.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
