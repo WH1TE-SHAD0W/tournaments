@@ -99,13 +99,13 @@ The conventions every module follows, and what it takes to run the app reliably 
   added.
 
 ### PLT-009 CI on every pull request
-- **Status:** accepted
-- **Delivered by:** Playwright WebKit setup at phone and TV sizes: `e2e/` (#87); PR CI workflow: `.github/workflows/ci.yml` (#114, item 1)
+- **Status:** implemented
+- **Delivered by:** Playwright WebKit setup at phone and TV sizes: `e2e/` (#87); PR CI workflow: `.github/workflows/ci.yml` (#136, item 2)
 - **Acceptance:**
   1. Every pull request runs lint, type check, unit tests (rules and server, against a Postgres service
      container), the schema-matches-migrations check and the build; a failure blocks the merge.
   2. Playwright WebKit tests at phone and TV size run on every pull request that changes `apps/web`.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.7. Item 2 settled by default.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.7. Item 2 settled by default. 2026-12-15: item 2 delivered by #136.
 
 ### PLT-010 Works on ordinary phones as a PWA
 - **Status:** accepted
