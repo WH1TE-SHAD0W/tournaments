@@ -2,6 +2,7 @@ import type { Db } from '../../lib/db.js';
 import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
+import { divisionsService } from '../divisions/service.js';
 import { scrypt, randomBytes } from 'crypto';
 import { promisify } from 'util';
 
@@ -42,6 +43,7 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
     singletonKey: true as const,
   };
   await db.insert(tournaments).values(defaultTournament).onConflictDoNothing();
+  await divisionsService.createDefaultDivisions(db, defaultTournament.id);
   const [created] = await db.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
   return created || defaultTournament;
 }
