@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
-import { createRefereeAuthRoutes, createRefereeAuthMiddleware } from '../auth.js';
+import { createRefereeAuthRoutes } from '../auth.js';
 import { updateTournamentDetails, hashPin } from '../../tournament/service.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 

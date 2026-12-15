@@ -67,7 +67,7 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
       return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
     }
 
-    let cookies: Record<string, string> = {};
+    let cookies: Record<string, string>;
     try {
       cookies = Object.fromEntries(
         cookieHeader.split(';').map((cookie: string) => {
