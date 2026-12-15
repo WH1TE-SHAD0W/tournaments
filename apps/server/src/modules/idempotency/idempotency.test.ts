@@ -1,86 +1,84 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
-import { idempotencyRequests } from '../../modules/idempotency/schema.js';
-import { eq, lt } from 'drizzle-orm';
+import { createIdempotencyMiddleware, createIdempotencyService } from './service.js';
+import { Hono } from 'hono';
 
-describe('PLT-001 AC2: Idempotency requests table and constraints', () => {
-  it('PLT-001 AC2: should insert request id, route, status, response body, and created at', async () => {
+describe('PLT-001 AC2: Idempotency middleware and service', () => {
+  it('PLT-001 AC2: should refuse requests with missing request id with 400', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const requestId = 'req-test-123';
-      const route = '/api/test-mutation';
-      const status = 200;
-      const responseBody = JSON.stringify({ success: true });
+      const app = new Hono().use('/mutation/*', createIdempotencyMiddleware(db)).post('/mutation/test', (c) => c.json({ ok: true }));
 
-      await db.insert(idempotencyRequests).values({
-        requestId,
-        route,
-        status,
-        responseBody,
-      });
-
-      const rows = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, requestId));
-      expect(rows).toHaveLength(1);
-      expect(rows[0].requestId).toBe(requestId);
-      expect(rows[0].route).toBe(route);
-      expect(rows[0].status).toBe(status);
-      expect(rows[0].responseBody).toBe(responseBody);
-      expect(rows[0].createdAt).toBeDefined();
+      const res = await app.request('/mutation/test', { method: 'POST' });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { code?: string };
+      expect(body.code).toBe('VALIDATION_ERROR');
     } finally {
       await cleanup();
     }
   });
 
-  it('PLT-001 AC2: should enforce primary key constraint on duplicate request id', async () => {
+  it('PLT-001 AC2: should execute mutation on first request id and replay on repetition without re-running side effects', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const requestId = 'req-duplicate-123';
-      await db.insert(idempotencyRequests).values({
-        requestId,
-        route: '/api/test',
-        status: 200,
-        responseBody: '{"ok":true}',
-      });
+      let counter = 0;
+      const service = createIdempotencyService(db);
 
-      await expect(
-        db.insert(idempotencyRequests).values({
-          requestId,
-          route: '/api/test',
-          status: 200,
-          responseBody: '{"ok":true}',
-        })
-      ).rejects.toThrow();
+      const runMutation = async () => {
+        counter++;
+        return { status: 200, body: { counter, message: 'updated' } };
+      };
+
+      const reqId = 'req-idempotent-999';
+      const route = '/api/players';
+
+      // First call
+      const first = await service.checkAndStore(reqId, route, runMutation);
+      expect(first.replayed).toBe(false);
+      expect(first.status).toBe(200);
+      expect((first.body as { counter: number }).counter).toBe(1);
+      expect(counter).toBe(1);
+
+      // Repeated call with same request id
+      const second = await service.checkAndStore(reqId, route, runMutation);
+      expect(second.replayed).toBe(true);
+      expect(second.status).toBe(200);
+      expect((second.body as { counter: number }).counter).toBe(1);
+      expect(counter).toBe(1); // Counter did not increment!
     } finally {
       await cleanup();
     }
   });
 
-  it('PLT-001 AC2: should support pruning old rows after event', async () => {
+  it('PLT-001 AC2: middleware should replay stored response when X-Request-Id is repeated', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const oldDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000); // 7 days ago
-      await db.insert(idempotencyRequests).values({
-        requestId: 'old-req-1',
-        route: '/api/test',
-        status: 200,
-        responseBody: '{}',
-        createdAt: oldDate,
+      let sideEffectCount = 0;
+      const app = new Hono().use('/mutation/*', createIdempotencyMiddleware(db)).post('/mutation/action', (c) => {
+        sideEffectCount++;
+        return c.json({ sideEffectCount });
       });
 
-      await db.insert(idempotencyRequests).values({
-        requestId: 'new-req-1',
-        route: '/api/test',
-        status: 200,
-        responseBody: '{}',
+      const reqId = 'req-mw-123';
+
+      // First request
+      const res1 = await app.request('/mutation/action', {
+        method: 'POST',
+        headers: { 'x-request-id': reqId },
       });
+      expect(res1.status).toBe(200);
+      const body1 = (await res1.json()) as { sideEffectCount: number };
+      expect(body1.sideEffectCount).toBe(1);
 
-      // Prune requests older than 1 day
-      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      await db.delete(idempotencyRequests).where(lt(idempotencyRequests.createdAt, oneDayAgo));
-
-      const remaining = await db.select().from(idempotencyRequests);
-      expect(remaining).toHaveLength(1);
-      expect(remaining[0].requestId).toBe('new-req-1');
+      // Second request with same X-Request-Id
+      const res2 = await app.request('/mutation/action', {
+        method: 'POST',
+        headers: { 'x-request-id': reqId },
+      });
+      expect(res2.status).toBe(200);
+      expect(res2.headers.get('X-Idempotent-Replay')).toBe('true');
+      const body2 = (await res2.json()) as { sideEffectCount: number };
+      expect(body2.sideEffectCount).toBe(1); // Replayed first response!
     } finally {
       await cleanup();
     }
