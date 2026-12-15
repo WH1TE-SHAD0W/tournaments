@@ -29,6 +29,13 @@
       "when": 1797298697263,
       "tag": "0003_faithful_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797300248216,
+      "tag": "0004_smiling_amphibian",
+      "breakpoints": true
     }
   ]
 }

@@ -20,4 +20,5 @@ export * from '../modules/audit/schema.js';
 export * from '../modules/rate-limit/schema.js';
 export * from '../modules/tournament/schema.js';
 export * from '../modules/auth/schema.js';
+export * from '../modules/registration/schema.js';
 
