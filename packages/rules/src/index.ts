@@ -7,3 +7,4 @@ export * from './matchState';
 export * from './rng';
 export * from './scoring';
 export * from './fixtures';
+export * from './groups';
