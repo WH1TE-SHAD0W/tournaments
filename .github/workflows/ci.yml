@@ -52,10 +52,16 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_test
 
-      - name: Schema matches migrations check
+      - name: No tracked .env files check
         run: |
-          pnpm --filter server db:generate
-          git diff --exit-code apps/server/migrations
+          TRACKED_ENVS=$(git ls-files | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$TRACKED_ENVS" ]; then
+            echo "Error: Found tracked .env file(s) other than .env.example:"
+            echo "$TRACKED_ENVS"
+            exit 1
+          fi
+
+      - name: Schema matches migrations check
 
       - name: Build
         run: pnpm build

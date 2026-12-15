@@ -168,8 +168,8 @@ answers (ADR 0013).
   1. Specs, tests, fixtures, issues, PRs, lessons and logs use synthetic data only.
 
 ### FAC-016 Secrets files are never committed, printed or copied
-- **Status:** accepted
-- **Delivered by:** the guard (`factory/guards/secrets-guard.mjs`) ships with the factory; the CI check waits for its issue
+- **Status:** implemented
+- **Delivered by:** the guard (`factory/guards/secrets-guard.mjs`) ships with the factory; CI check in `.github/workflows/ci.yml` (#138)
 - **Acceptance:**
   1. A guard blocks every agent, in every supported tool, from printing, copying, sending or staging a `.env` file
      (any `.env*` except `.env.example`), and from writing a value that looks like a real secret
@@ -178,7 +178,7 @@ answers (ADR 0013).
      run no hook.
 - **History:** 2026-12-14: retargeted from the other project's local-login-bypass guard to this
   project's secrets (`.env` on each VM, ADR 0004). 2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `factory/`
-  (skills to `.agents/skills/`).
+  (skills to `.agents/skills/`). 2026-12-15: item 2 delivered by #138.
 
 ### FAC-008 The whole factory is described in one place
 - **Status:** implemented
