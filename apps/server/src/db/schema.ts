@@ -17,4 +17,5 @@
  */
 export * from '../modules/idempotency/schema.js';
 export * from '../modules/audit/schema.js';
+export * from '../modules/rate-limit/schema.js';
 
