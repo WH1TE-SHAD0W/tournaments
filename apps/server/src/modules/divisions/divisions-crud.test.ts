@@ -857,6 +857,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         maxAge: 120,
         sexRule: 'any',
         groupSize: 2,
+        groupCount: 2,
         qualifiersCount: 2,
         bracketMode: 'single_elimination',
         tieDecider: 'head_to_head',
