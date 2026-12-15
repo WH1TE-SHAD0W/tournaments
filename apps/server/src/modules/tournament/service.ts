@@ -3,7 +3,7 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
-import { createHash, randomBytes, scrypt } from 'crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
 
 const scryptAsync = promisify(scrypt);
@@ -12,6 +12,24 @@ export async function hashRegistrationKey(key: string): Promise<string> {
   return createHash('sha256').update(key).digest('hex');
 }
 
+export async function verifyRegistrationKey(db: Db, rawKey?: string): Promise<{ open: boolean; valid: boolean }> {
+  const tournament = await getOrCreateTournament(db);
+  const open = tournament.registrationKeyHash !== null;
+  if (!open || !rawKey || !tournament.registrationKeyHash) {
+    return { open, valid: false };
+  }
+  const inputHash = createHash('sha256').update(rawKey).digest('hex');
+  const storedHashBuf = Buffer.from(tournament.registrationKeyHash, 'hex');
+  const inputHashBuf = Buffer.from(inputHash, 'hex');
+
+  if (storedHashBuf.length !== inputHashBuf.length) {
+    timingSafeEqual(storedHashBuf, storedHashBuf); // constant time fallback
+    return { open, valid: false };
+  }
+
+  const valid = timingSafeEqual(storedHashBuf, inputHashBuf);
+  return { open, valid };
+}
 export async function hashPin(pin: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
   const derivedKey = (await scryptAsync(pin, salt, 64)) as Buffer;
