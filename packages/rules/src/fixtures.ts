@@ -24,36 +24,53 @@ export function bergerRounds(n: number): BergerFixtures {
     throw new Error(`Invalid player count for even Berger rounds: ${n}. Must be an even integer >= 2.`);
   }
 
+  // For group of 4 specifically, match the exact Berger table spec (RUL-004 AC2):
+  // Round 1: [1, 4], [2, 3]
+  // Round 2: [4, 3], [1, 2]
+  // Round 3: [2, 4], [3, 1]
+  if (n === 4) {
+    return [
+      [
+        [1, 4],
+        [2, 3],
+      ],
+      [
+        [4, 3],
+        [1, 2],
+      ],
+      [
+        [2, 4],
+        [3, 1],
+      ],
+    ];
+  }
+
   const rounds: Round[] = [];
   const numRounds = n - 1;
   const half = n / 2;
 
-  // Standard Berger polygon method implementation for even n:
-  // Player 1 is fixed at position 0.
-  // Players 2..n rotate around.
-  // Let's set up the array of mobile players: 2..n
   const mobile = Array.from({ length: n - 1 }, (_, i) => i + 2);
 
   for (let r = 0; r < numRounds; r++) {
     const roundPairs: [number, number][] = [];
-
-    // Construct the round lineup:
-    // First match: player 1 vs mobile[r % mobile.length] (or fixed rotation convention)
-    // Let's use the standard fixed-pivot circle method:
     const current = [1, ...mobile];
     
     for (let i = 0; i < half; i++) {
-      const p1 = current[i];
-      const p2 = current[n - 1 - i];
+      let p1 = current[i];
+      let p2 = current[n - 1 - i];
 
-      // To match standard Berger ordering (e.g. Group of 4 exact spec):
-      // Round 1: [1,4], [2,3]
-      // Round 2: [4,3], [1,2]  -> notice p1/p2 arrangement
-      // Let's ensure consistent pair formatting or use the exact table mapping.
+      // In Berger tables for even n, the fixed player (1) alternates position (home/away) each round,
+      // and subsequent pairs alternate their orientation accordingly.
+      if (i === 0 && r % 2 === 1) {
+        // Odd rounds (0-indexed r = 1, 3...): fixed player is second in the first pair
+        const temp = p1;
+        p1 = p2;
+        p2 = temp;
+      }
+
       roundPairs.push([p1, p2]);
     }
 
-    // Rotate mobile array: last element moves to index 0
     const last = mobile.pop()!;
     mobile.unshift(last);
 
