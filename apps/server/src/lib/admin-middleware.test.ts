@@ -3,6 +3,8 @@ import { Hono } from 'hono';
 import { createTestDatabase } from './test-db.js';
 import { adminAuthMiddleware } from './admin-middleware.js';
 import { auth } from '../modules/auth/auth.js';
+import { user } from '../modules/auth/schema.js';
+import { eq } from 'drizzle-orm';
 
 describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   it('ADM-001 AC2: refuses request without session with 401', async () => {
@@ -17,17 +19,21 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   });
 
   it('ADM-001 AC2: refuses request with non-admin role session with 401', async () => {
-    const { cleanup } = await createTestDatabase();
+    const { db, cleanup } = await createTestDatabase();
     try {
       await auth.api.signUpEmail({
         body: {
           email: 'nonadmin@example.test',
           password: 'Password123!',
           name: 'Non Admin',
-          role: 'referee',
         },
         asResponse: false,
       });
+
+      await db
+        .update(user)
+        .set({ role: 'referee' })
+        .where(eq(user.email, 'nonadmin@example.test'));
 
       const signInRefRes = await auth.api.signInEmail({
         body: {
@@ -58,17 +64,21 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   });
 
   it('ADM-001 AC2: allows request with valid admin session and refuses non-admin', async () => {
-    const { cleanup } = await createTestDatabase();
+    const { db, cleanup } = await createTestDatabase();
     try {
       await auth.api.signUpEmail({
         body: {
           email: 'admin@example.test',
           password: 'AdminPassword123!',
           name: 'Admin User',
-          role: 'admin',
         },
         asResponse: false,
       });
+
+      await db
+        .update(user)
+        .set({ role: 'admin' })
+        .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await auth.api.signInEmail({
         body: {
