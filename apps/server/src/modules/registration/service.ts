@@ -5,7 +5,7 @@ import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
-import { type AddPlayerInput } from './validation.js';
+import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
 
 export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
@@ -62,6 +62,57 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
       },
       personalToken: rawToken,
     };
+  });
+}
+
+export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+    if (!existing) {
+      return null;
+    }
+
+    const updateData: Record<string, unknown> = {};
+    if (input.name !== undefined) updateData.name = input.name;
+    if (input.age !== undefined) updateData.age = input.age;
+    if (input.sex !== undefined) updateData.sex = input.sex;
+    if (input.phone !== undefined) updateData.phone = input.phone;
+    if (input.email !== undefined) updateData.email = input.email;
+    if (input.status !== undefined) updateData.status = input.status;
+    if (input.divisionId !== undefined) updateData.divisionId = input.divisionId;
+    updateData.updatedAt = new Date();
+
+    await tx.update(players).set(updateData).where(eq(players.id, playerId));
+
+    const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+
+    const sanitizePlayerRecord = (p: typeof existing) => {
+      if (!p) return null;
+      return {
+        id: p.id,
+        name: p.name,
+        age: p.age,
+        sex: p.sex,
+        phone: p.phone,
+        email: p.email,
+        status: p.status,
+        source: p.source,
+        divisionId: p.divisionId,
+        isDuplicate: p.isDuplicate,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+      };
+    };
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'player.edit',
+      before: sanitizePlayerRecord(existing) as Record<string, unknown>,
+      after: sanitizePlayerRecord(updated) as Record<string, unknown>,
+      playerId: updated.id,
+    });
+
+    return sanitizePlayerRecord(updated);
   });
 }
 
