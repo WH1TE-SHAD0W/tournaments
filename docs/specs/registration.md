@@ -23,8 +23,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (a new key per window keeps a leaked link from reopening registration).
 
 ### REG-002 The registration form collects only what is needed
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #144
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -42,8 +42,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
 
 ### REG-003 A registered player gets a personal link
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #144
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
      shown as a URL and a QR code, and the link is stored in the browser.
@@ -65,8 +65,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   by default.
 
 ### REG-005 Player cap, waitlist and approval mode
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #144
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.
@@ -76,8 +76,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.3.
 
 ### REG-006 Everyone goes into one shared pool
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #144
 - **Acceptance:**
   1. A new player has no division (the pool) until the admin accepts a split or moves them (DIV-002).
   2. The pool stays open while divisions are running.
