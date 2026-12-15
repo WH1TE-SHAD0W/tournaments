@@ -78,6 +78,11 @@ export const envSchema = z.object({
   REFEREE_COOKIE_SECRET: z.string().min(32).optional(),
   TURNSTILE_SITE_KEY: z.string().trim().min(1).optional(),
   TURNSTILE_SECRET_KEY: z.string().trim().min(1).optional(),
+  SMTP_HOST: z.string().trim().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_USER: z.string().trim().min(1).optional(),
+  SMTP_PASS: z.string().trim().min(1).optional(),
+  SMTP_FROM: z.string().trim().min(1).optional(),
   SENTRY_DSN: z.string().trim().min(1).refine(isSentryDsn).optional(),
 });
 

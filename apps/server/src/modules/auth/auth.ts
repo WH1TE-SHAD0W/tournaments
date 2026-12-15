@@ -4,6 +4,7 @@ import * as schema from '../../db/schema.js';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from '../../lib/mailer.js';
 
 const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
 const pool = new pg.Pool({ connectionString });
@@ -24,7 +25,16 @@ export function createAuth(
     }),
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: false,
+      requireEmailVerification: true,
+      async sendResetPassword({ user, url }) {
+        await sendPasswordResetSlovak(user.email, url);
+      },
+    },
+    emailVerification: {
+      async sendVerificationEmail({ user, url }) {
+        await sendVerificationEmailSlovak(user.email, url);
+      },
+      expiresIn: 86400, // 24 hours link expiration
     },
     user: {
       additionalFields: {
