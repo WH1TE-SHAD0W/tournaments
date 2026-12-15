@@ -21,8 +21,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #113
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
@@ -31,7 +31,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   4. A division with too few players for a group stage (fewer than 3) is flagged so the admin can
      merge it into another.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
-  default from RUL-005.
+  default from RUL-005. 2026-12-15: implemented via #113.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
