@@ -144,3 +144,52 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
     setIndex: state.setIndex + 1,
   };
 }
+
+/**
+ * Undoes the last point or reopens the previous confirmed set (RUL-003, RUL-002 AC4).
+ * - RUL-003 AC1: Undo removes the last point of the current set.
+ * - RUL-003 AC2: Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
+ * - RUL-003 AC3: Undo at 0-0 of the first set does nothing and throws/says so.
+ * - RUL-002 AC4: After an undo the computed server is the one for the restored score, with nothing else stored.
+ */
+export function undo(state: MatchScoreState): MatchScoreState {
+  if (isMatchWon(state)) {
+    throw new Error('Cannot undo: match is already won.');
+  }
+
+  // If at 0-0 in the current set:
+  if (state.player1CurrentPoints === 0 && state.player2CurrentPoints === 0) {
+    if (state.setIndex === 0) {
+      throw new Error('Cannot undo at 0-0 of the first set.');
+    }
+    // Reopen previous confirmed set (RUL-003 AC2)
+    const lastSet = state.sets[state.sets.length - 1];
+    const newSets = state.sets.slice(0, state.sets.length - 1);
+    return {
+      ...state,
+      sets: newSets,
+      player1CurrentPoints: lastSet.player1Points,
+      player2CurrentPoints: lastSet.player2Points,
+      setIndex: state.setIndex - 1,
+      lastScorer: undefined,
+    };
+  }
+
+  const scorer = state.lastScorer ?? (state.player1CurrentPoints > 0 && state.player2CurrentPoints === 0 ? 1 : state.player2CurrentPoints > 0 && state.player1CurrentPoints === 0 ? 2 : 1);
+
+  if (scorer === 1 && state.player1CurrentPoints === 0) {
+    throw new Error('Cannot undo: player 1 has no points in this set.');
+  }
+  if (scorer === 2 && state.player2CurrentPoints === 0) {
+    throw new Error('Cannot undo: player 2 has no points in this set.');
+  }
+
+  return {
+    ...state,
+    player1CurrentPoints: scorer === 1 ? state.player1CurrentPoints - 1 : state.player1CurrentPoints,
+    player2CurrentPoints: scorer === 2 ? state.player2CurrentPoints - 1 : state.player2CurrentPoints,
+    lastScorer: undefined,
+  };
+}
+
+
