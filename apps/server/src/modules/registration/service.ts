@@ -313,6 +313,7 @@ export async function updatePlayersDivision(db: Db, playerIds: string[], targetD
 }
 
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
+  const conditions: SQL[] = [];
 
   if (query.status) {
     conditions.push(eq(players.status, query.status as typeof players.$inferSelect.status));
