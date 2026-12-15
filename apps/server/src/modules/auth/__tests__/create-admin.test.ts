@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
-import { user } from '../../db/schema.js';
+import { user } from '../../../db/schema.js';
 import { createAdminAccount } from '../create-admin.js';
 
 describe('Admin Creation Command (ADM-001 AC3)', () => {
