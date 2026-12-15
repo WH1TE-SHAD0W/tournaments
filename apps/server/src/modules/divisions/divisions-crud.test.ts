@@ -892,7 +892,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         memberships: Array<{ id: string; playerId: string; groupId: string }>;
       };
       expect(drawBody.groups.length).toBe(2);
-      expect(drawBody.memberships.length).toBe(4);
+      expect(drawBody.memberships.length).toBe(6);
 
       const m1 = drawBody.memberships[0];
       const m2 = drawBody.memberships[1];
