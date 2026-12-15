@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const localesDir = path.resolve(process.cwd(), 'apps/web/src/locales/sk');
-const srcDir = path.resolve(process.cwd(), 'apps/web/src');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const webSrcDir = path.resolve(__dirname, '../src');
+const localesDir = path.resolve(webSrcDir, 'locales/sk');
 
 function loadLocales() {
   const keys = new Set();
@@ -64,13 +68,13 @@ function main() {
   // Regex to match t('key') or t("key") or i18next.t('key') etc.
   const tRegex = /\b(?:t|i18next\.t)\(\s*['"]([^'"]+)['"]\s*[),]/g;
 
-  scanFiles(srcDir, (filePath) => {
+  scanFiles(webSrcDir, (filePath) => {
     const code = fs.readFileSync(filePath, 'utf8');
     let match;
     while ((match = tRegex.exec(code)) !== null) {
       const key = match[1];
       if (!localeKeys.has(key)) {
-        missingKeys.add(`${path.relative(process.cwd(), filePath)}: ${key}`);
+        missingKeys.add(`${path.relative(webSrcDir, filePath)}: ${key}`);
       }
     }
   });
