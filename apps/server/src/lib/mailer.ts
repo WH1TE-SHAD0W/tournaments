@@ -1,10 +1,11 @@
 import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
 
 const logger = createLogger();
 
-let transporterInstance: nodemailer.Transporter | null = null;
+let transporterInstance: Transporter | null = null;
 
 export function getMailer() {
   if (transporterInstance) {
@@ -78,7 +79,7 @@ export async function sendVerificationEmailSlovak(to: string, url: string): Prom
  */
 export async function sendPasswordResetSlovak(to: string, url: string): Promise<void> {
   const subject = 'Obnovenie hesla — Turnaje';
-  const text = `Dobrý deň,\n\nPožiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platność odkazu je obmedzená):\n\n${url}\n\nAk ste o to nežiadali, tento email ignorujte.\n\nS pozdravom,\nTím turnaja`;
+  const text = `Dobrý deň,\n\nPožiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):\n\n${url}\n\nAk ste o to nežiadali, tento email ignorujte.\n\nS pozdravom,\nTím turnaja`;
   const html = `<p>Dobrý deň,</p><p>Požiadali ste o obnovenie hesla. Kliknite na nasledujúci odkaz pre nastavenie nového hesla (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>Ak ste o to nežiadali, tento email ignorujte.</p><p>S pozdravom,<br>Tím turnaja</p>`;
 
   await sendEmail({ to, subject, text, html });

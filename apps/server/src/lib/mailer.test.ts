@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from '../mailer.js';
+import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from './mailer.js';
 
 describe('SMTP Mailer & Slovak Email Templates (ADM-001 AC1)', () => {
   it('ADM-001 AC1: renders and sends Slovak verification email without logging sensitive data', async () => {
