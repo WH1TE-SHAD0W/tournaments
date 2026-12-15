@@ -491,9 +491,9 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(lockedSplitRes.status).toBe(409);
 
       // Verify audit logs for division.merge and division.split
-      const auditLogs = await db.execute(sql`SELECT what FROM audit_log WHERE what IN ('division.merge', 'division.split')`);
-      expect(auditLogs.rows.some((r: any) => r.what === 'division.merge')).toBe(true);
-      expect(auditLogs.rows.some((r: any) => r.what === 'division.split')).toBe(true);
+      const audits = await db.select().from(auditEntries);
+      expect(audits.some((a) => a.what === 'division.merge')).toBe(true);
+      expect(audits.some((a) => a.what === 'division.split')).toBe(true);
 
       // Verify x-request-id idempotency replay (PLT-001 AC2)
       const mergeIdemRes = await app.request('/api/divisions/merge', {
@@ -507,7 +507,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(mergeIdemRes.status).toBe(200);
       expect(mergeIdemRes.headers.get('x-idempotent-replay')).toBe('true');
     } finally {
-      cleanup();
+      await cleanup();
     }
   });
 });
