@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createTestDatabase } from '../../lib/test-db.js';
-import { rateLimits } from '../../modules/rate-limit/schema.js';
+import { createTestDatabase } from '../../../lib/test-db.js';
+import { rateLimits } from '../schema.js';
 import { eq, sql } from 'drizzle-orm';
 
 describe('PLT-004 Rate limits', () => {

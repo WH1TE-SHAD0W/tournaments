@@ -21,8 +21,12 @@ describe('PLT-001 Typed RPC Client', () => {
 
     const wrapper = createTypedApiClient('http://localhost:3000', { generateRequestId });
 
+    const api = wrapper.client.api as unknown as {
+      test: { $post: (args: { json: Record<string, unknown> }) => Promise<unknown> };
+    };
+
     // First call (mutation POST)
-    await wrapper.client.api.test['$post']({ json: { foo: 'bar' } });
+    await api.test.$post({ json: { foo: 'bar' } });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const firstCallHeaders = fetchMock.mock.calls[0][1].headers as Headers;
@@ -30,7 +34,7 @@ describe('PLT-001 Typed RPC Client', () => {
     expect(firstReqId).toBe('req-uuid-1');
 
     // Second call (retry of the same mutation endpoint) should reuse the same request ID
-    await wrapper.client.api.test['$post']({ json: { foo: 'bar' } });
+    await api.test.$post({ json: { foo: 'bar' } });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const secondCallHeaders = fetchMock.mock.calls[1][1].headers as Headers;
@@ -50,9 +54,13 @@ describe('PLT-001 Typed RPC Client', () => {
 
     const wrapper = createTypedApiClient('http://localhost:3000');
 
+    const api = wrapper.client.api as unknown as {
+      test: { $post: (args: { json: Record<string, unknown> }) => Promise<unknown> };
+    };
+
     let thrownError: unknown;
     try {
-      await wrapper.client.api.test['$post']({ json: {} });
+      await api.test.$post({ json: {} });
     } catch (err) {
       thrownError = err;
     }

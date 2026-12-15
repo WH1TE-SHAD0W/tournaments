@@ -51,7 +51,7 @@ describe('Match Score State (#109)', () => {
     const state7 = createMatchScoreState(7, 2);
     expect(state7.bestOf).toBe(7);
 
-    expect(() => createMatchScoreState(4 as any, 1)).toThrow();
+    expect(() => createMatchScoreState(4 as never, 1)).toThrow();
   });
 
   it('RUL-002 AC1: stores the first server of the match, tracks current set index and points', () => {
@@ -62,7 +62,7 @@ describe('Match Score State (#109)', () => {
     expect(state.player2CurrentPoints).toBe(0);
     expect(state.sets).toEqual([]);
 
-    expect(() => createMatchScoreState(5, 3 as any)).toThrow();
+    expect(() => createMatchScoreState(5, 3 as never)).toThrow();
   });
 
   it('LIV-001 AC1: provides a serialisable LiveMatchState-compatible score state structure', () => {

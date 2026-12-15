@@ -14,7 +14,7 @@ export interface RpcClientOptions {
  */
 export class RpcError extends AppError {
   constructor(status: number, code: ErrorCode, field?: string) {
-    super(status as any, code, field);
+    super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
   }
 }
@@ -34,7 +34,7 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
     const method = (init?.method ?? 'GET').toUpperCase();
     const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
-    let headers = new Headers(init?.headers);
+    const headers = new Headers(init?.headers);
     let requestId: string | undefined;
 
     if (isMutation) {

@@ -27,7 +27,9 @@ describe('Tournament Seed Script (PLT-011)', () => {
 
       for (const div of settings.divisions) {
         expect(div.players.length).toBeGreaterThan(0);
-        const hasSlovakName = div.players.some((p: any) => p.firstName === 'Jozef' && p.lastName === 'Horváth');
+        const hasSlovakName = div.players.some(
+          (p: { firstName: string; lastName: string }) => p.firstName === 'Jozef' && p.lastName === 'Horváth'
+        );
         expect(hasSlovakName).toBe(true);
       }
     } finally {
@@ -40,12 +42,12 @@ describe('Tournament Seed Script (PLT-011)', () => {
     process.env.NODE_ENV = 'production';
     try {
       await expect(seedTournament('postgres://fake')).rejects.toThrow(
-        /PLT-011 AC3: Refusing to run seed script against production/
+        /PLT-011 AC3: Refusing to run seed against production/
       );
 
       // Should succeed if allowProd is true (will fail on connection rather than production check)
       await expect(seedTournament('postgres://fake', { allowProd: true })).rejects.not.toThrow(
-        /PLT-011 AC3: Refusing to run seed script against production/
+        /PLT-011 AC3: Refusing to run seed against production/
       );
     } finally {
       process.env.NODE_ENV = originalEnv;

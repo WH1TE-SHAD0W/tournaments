@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { EnvValidationError, loadEnv, parseEnv } from './env.js';
 
@@ -158,7 +158,8 @@ describe('server environment configuration', () => {
     );
 
     const leakedToken = 'invalid-db-secret-token-xyz';
-    const result = spawnSync(process.execPath, [...process.execArgv, targetPath], {
+    const args = isBuiltJs ? [targetPath] : ['--import', 'tsx', targetPath];
+    const result = spawnSync(process.execPath, args, {
       env: {
         ...process.env,
         DATABASE_URL: leakedToken,

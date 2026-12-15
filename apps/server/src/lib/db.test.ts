@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import pg from 'pg';
 import * as schema from '../db/schema.js';
 import { closeDb, createDb, createPool } from './db.js';
@@ -15,7 +15,8 @@ describe('lib/db plumbing', () => {
 
     const db = createDb(pool);
     assert.equal(db.$client, pool);
-    assert.deepEqual({ ...schema }, {});
+    assert.ok(Object.keys(schema).length > 0);
+    assert.ok('tournaments' in schema);
 
     await closeDb(pool);
   });

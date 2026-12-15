@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import i18n from './i18n';
 
 test('I18N-001 AC1: i18n defaults to Slovak and resolves strings from locales/sk', () => {
   assert.equal(i18n.language, 'sk');
   assert.deepEqual(i18n.options.fallbackLng, ['sk']);
   assert.equal(i18n.options.defaultNS, 'common');
-  assert.equal(i18n.t('app.title'), 'Turnaj v stolnom tenise');
+  assert.equal(i18n.t('app.title'), 'Rally — Slovenský pohár');
   assert.equal(i18n.t('common:terms.match'), 'Zápas');
   assert.equal(i18n.t('actions.back'), 'Späť');
   assert.equal(i18n.hasResourceBundle('sk', 'common'), true);

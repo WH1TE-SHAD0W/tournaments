@@ -11,6 +11,10 @@
     },
     "./rpc": {
       "types": "./src/rpc.ts"
+    },
+    "./lib/errors": {
+      "types": "./src/lib/errors.ts",
+      "default": "./src/lib/errors.ts"
     }
   },
   "scripts": {

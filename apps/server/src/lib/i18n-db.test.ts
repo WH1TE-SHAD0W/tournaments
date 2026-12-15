@@ -15,7 +15,7 @@ describe('I18N-005 & I18N-006: Slovak sorting and unaccent search', () => {
         SELECT name FROM test_names ORDER BY name COLLATE "sk_sk_icu" ASC;
       `);
 
-      const names = result.rows.map((r: any) => r.name);
+      const names = result.rows.map((r) => (r as { name: string }).name);
       
       // Slovak ICU collation order: Cyril, Čierny, Hudák, Chovan (Ch sorts after H in Slovak alphabet!)
       expect(names).toEqual(['Cyril', 'Čierny', 'Hudák', 'Chovan']);
@@ -36,7 +36,7 @@ describe('I18N-005 & I18N-006: Slovak sorting and unaccent search', () => {
       const res1 = await db.execute(sql`
         SELECT name FROM test_players WHERE unaccent(lower(name)) LIKE unaccent(lower('%kovac%'));
       `);
-      const foundKovac = res1.rows.map((r: any) => r.name);
+      const foundKovac = res1.rows.map((r) => (r as { name: string }).name);
       expect(foundKovac).toContain('Kováč');
       expect(foundKovac).toContain('Kováčová');
 
@@ -44,7 +44,7 @@ describe('I18N-005 & I18N-006: Slovak sorting and unaccent search', () => {
       const res2 = await db.execute(sql`
         SELECT name FROM test_players WHERE unaccent(lower(name)) LIKE unaccent(lower('%horvath%'));
       `);
-      const foundHorvath = res2.rows.map((r: any) => r.name);
+      const foundHorvath = res2.rows.map((r) => (r as { name: string }).name);
       expect(foundHorvath).toEqual(['Horváth']);
     } finally {
       await cleanup();
