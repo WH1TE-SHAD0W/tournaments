@@ -18,7 +18,7 @@ Generated from live GitHub Issues: **406 wave/factory tasks** across **37 epics*
 | 3 | [Wave 3 · 18–19 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/4) | 66 | 0 | 2 | 0 | 64 |
 | 4 | [Wave 4 · 20–21 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/5) | 32 | 0 | 0 | 0 | 32 |
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 39 | 2 | 0 | 0 | 37 |
-| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 | 0 | 4 | 1 | 31 |
+| 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 36 | 0 | 5 | 1 | 30 |
 | 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 5 | 0 | 0 | 0 | 5 |
 | — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 12 | 9 | 2 | 0 | 1 |
 | **Total** | **Waves 0–7 + Factory** | **406** | **82** | **23** | **21** | **280** |
@@ -34,7 +34,7 @@ Generated from live GitHub Issues: **406 wave/factory tasks** across **37 epics*
   - Wave 1: [#176](https://github.com/WH1TE-SHAD0W/tournaments/issues/176) feat(rules): produce a walkover result, flagged or 11-0 per set
   - Wave 1: [#177](https://github.com/WH1TE-SHAD0W/tournaments/issues/177) feat(rules): produce a retirement result that keeps the played sets
   - Wave 1: [#178](https://github.com/WH1TE-SHAD0W/tournaments/issues/178) feat(rules): undo the last point of the current set
-  - Wave 1: [#181](https://github.com/WH1TE-SHAD0W/tournaments/issues/181) chore(infra): split the staging and production Compose stacks
+  - Wave 1: [#203](https://github.com/WH1TE-SHAD0W/tournaments/issues/203) docs: document the stacks, the tunnel, deploy and rollback
   - Wave 2: [#165](https://github.com/WH1TE-SHAD0W/tournaments/issues/165) test(server): check that Postgres and the app sort names the same way
   - Wave 2: [#169](https://github.com/WH1TE-SHAD0W/tournaments/issues/169) feat(server): refuse admin routes without an admin session
   - Wave 2: [#170](https://github.com/WH1TE-SHAD0W/tournaments/issues/170) feat(server): add the command that creates an admin account
@@ -45,6 +45,7 @@ Generated from live GitHub Issues: **406 wave/factory tasks** across **37 epics*
   - Wave 6: [#124](https://github.com/WH1TE-SHAD0W/tournaments/issues/124) feat(server): report server errors to Sentry without personal data
   - Wave 6: [#162](https://github.com/WH1TE-SHAD0W/tournaments/issues/162) test(e2e): check every screen for untranslated or missing strings
   - Wave 6: [#174](https://github.com/WH1TE-SHAD0W/tournaments/issues/174) feat(web): add the web manifest and icons from the v0 export
+  - Wave 6: [#205](https://github.com/WH1TE-SHAD0W/tournaments/issues/205) chore(infra): run pg_dump every 15 minutes and copy it to another host
   - Factory: [#141](https://github.com/WH1TE-SHAD0W/tournaments/issues/141) chore(ci): fail CI when a delivered requirement has no test
   - Factory: [#172](https://github.com/WH1TE-SHAD0W/tournaments/issues/172) docs: write a guide page for each module the owner uses
 - **Needs the owner's decision (21):**
@@ -67,7 +68,7 @@ flowchart TB
   subgraph W1["Wave 1 · 14–15 Dec"]
     direction LR
     g3["#4 Monorepo scaffold and CI (11/11)<br/>#6 Server foundation: Hono app, database, er... (10/17)<br/>#36 Slovak sample data and the rehearsals (2/2)"]
-    g4["#5 Build and deploy: image, Compose stacks,... (4/6)"]
+    g4["#5 Build and deploy: image, Compose stacks,... (5/6)"]
     g5["#5 Build and deploy: image, Compose stacks,... · owner (2)"]
     g6["#7 Web foundation: SPA, router, RPC client,... (7/7)<br/>#8 Slovak language throughout (5/5)"]
     g7["#9 Rules: sets, matches, serve, undo, walkovers (7/12)"]
