@@ -6,7 +6,10 @@ import { Hono } from 'hono';
 import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.js';
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
-import { adminAuthMiddleware } from './lib/admin-middleware.js';
+import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createAuth } from './modules/auth/auth.js';
+import { createRegistrationRoutes } from './modules/registration/routes.js';
+import { createPool, createDb, type Db } from './lib/db.js';
 
 export {
   ERROR_CODES,
@@ -20,6 +23,8 @@ export interface CreateAppOptions {
   staticDir?: string;
   /** Override the request logger (defaults to structured stdout JSON logger). */
   logger?: Logger;
+  /** Database instance override (for tests/DI). */
+  db?: Db;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -28,23 +33,32 @@ function isApiPath(path: string): boolean {
   return path === '/api' || path.startsWith('/api/');
 }
 
+let cachedDb: Db | undefined;
+
+function getDefaultDb(): Db {
+  if (!cachedDb) {
+    const pool = createPool(process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments');
+    cachedDb = createDb(pool);
+  }
+  return cachedDb;
+}
+
 /**
  * Create the Hono application, mounting `/api/*` module routers and serving
  * the built SPA with an `index.html` history fallback when available.
  */
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
+  const database = options.db ?? getDefaultDb();
+  const authInstance = options.db ? createAuth(options.db) : undefined;
+  const adminMiddleware = authInstance ? createAdminAuthMiddleware(authInstance) : createAdminAuthMiddleware();
 
   const adminApi = new Hono()
-    .use('*', adminAuthMiddleware)
+    .use('*', adminMiddleware)
+    .route('/players', createRegistrationRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
-    // Module routers mount here as modules land (ADR 0011), e.g.:
-    // .route("/public", publicRoutes)
-    // .route("/register", registrationRoutes)
-    // .route("/referee", scoringRoutes)
-    // .route("/admin", adminRoutes)
     .route('/admin', adminApi)
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
