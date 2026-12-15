@@ -2,10 +2,12 @@ import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
+import { searchName } from '../../lib/search.js';
 
 export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;
+  q?: string;
 }
 
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
@@ -17,6 +19,10 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
 
   if (query.divisionId) {
     conditions.push(eq(players.divisionId, query.divisionId));
+  }
+
+  if (query.q) {
+    conditions.push(searchName(players.name, query.q));
   }
 
   const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, sql` AND `)}` : sql``;
