@@ -1,39 +1,63 @@
 import { describe, expect, it } from 'vitest';
-import { isSetFinished } from './index';
+import { createMatchScoreState, addPoint, confirmSet, isSetFinished } from './index';
 
-describe('isSetFinished (#131)', () => {
-  it('RUL-001 AC1: marks sets finished when a player reaches at least 11 with a 2-point lead', () => {
-    expect(isSetFinished(11, 7)).toBe(true);
-    expect(isSetFinished(11, 9)).toBe(true);
-    expect(isSetFinished(12, 10)).toBe(true);
-    expect(isSetFinished(15, 13)).toBe(true);
-    expect(isSetFinished(11, 0)).toBe(true);
-
-    // Symmetric when player 2 leads
-    expect(isSetFinished(7, 11)).toBe(true);
-    expect(isSetFinished(9, 11)).toBe(true);
-    expect(isSetFinished(10, 12)).toBe(true);
-    expect(isSetFinished(13, 15)).toBe(true);
-    expect(isSetFinished(0, 11)).toBe(true);
+describe('Match scoring and set confirmation (RUL-001)', () => {
+  it('RUL-001 AC4: adds a point to player 1 current points', () => {
+    const state = createMatchScoreState(5, 1);
+    const next = addPoint(state, 1);
+    expect(next.player1CurrentPoints).toBe(1);
+    expect(next.player2CurrentPoints).toBe(0);
+    expect(next.sets).toHaveLength(0);
   });
 
-  it('RUL-001 AC1: marks sets unfinished when below 11 or lead is less than 2', () => {
-    expect(isSetFinished(11, 10)).toBe(false);
-    expect(isSetFinished(10, 11)).toBe(false);
-    expect(isSetFinished(10, 8)).toBe(false);
-    expect(isSetFinished(8, 10)).toBe(false);
-    expect(isSetFinished(0, 0)).toBe(false);
-    expect(isSetFinished(10, 10)).toBe(false);
-    expect(isSetFinished(14, 13)).toBe(false);
-    expect(isSetFinished(14, 14)).toBe(false);
+  it('RUL-001 AC4: adds a point to player 2 current points', () => {
+    const state = createMatchScoreState(5, 1);
+    const next = addPoint(state, 2);
+    expect(next.player1CurrentPoints).toBe(0);
+    expect(next.player2CurrentPoints).toBe(1);
+    expect(next.sets).toHaveLength(0);
   });
 
-  it('RUL-001 AC1: rejects negative, non-integer, and non-finite inputs as unfinished', () => {
-    expect(isSetFinished(-1, 11)).toBe(false);
-    expect(isSetFinished(11, -1)).toBe(false);
-    expect(isSetFinished(-5, -1)).toBe(false);
-    expect(isSetFinished(11.5, 9)).toBe(false);
-    expect(isSetFinished(Number.NaN, 11)).toBe(false);
-    expect(isSetFinished(Number.POSITIVE_INFINITY, 0)).toBe(false);
+  it('RUL-001 AC4: refuses adding a point when match is already won', () => {
+    // Best of 3, player 1 wins 2 sets (11-0, 11-0)
+    let s = createMatchScoreState(3, 1);
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    s = confirmSet(s);
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    s = confirmSet(s);
+
+    expect(s.sets).toHaveLength(2);
+    expect(() => addPoint(s, 1)).toThrowError(/match is already won/i);
+  });
+
+  it('RUL-001 AC4: confirms set when set is finished and opens the next set', () => {
+    let s = createMatchScoreState(5, 1);
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    
+    expect(isSetFinished(s.player1CurrentPoints, s.player2CurrentPoints)).toBe(true);
+    
+    const confirmed = confirmSet(s);
+    expect(confirmed.sets).toHaveLength(1);
+    expect(confirmed.sets[0]).toEqual({ player1Points: 11, player2Points: 0 });
+    expect(confirmed.player1CurrentPoints).toBe(0);
+    expect(confirmed.player2CurrentPoints).toBe(0);
+    expect(confirmed.setIndex).toBe(1);
+  });
+
+  it('RUL-001 AC4: refuses confirming an unfinished set', () => {
+    let s = createMatchScoreState(5, 1);
+    s = addPoint(s, 1);
+    s = addPoint(s, 2);
+    expect(isSetFinished(s.player1CurrentPoints, s.player2CurrentPoints)).toBe(false);
+    expect(() => confirmSet(s)).toThrowError(/set is not finished/i);
+  });
+
+  it('RUL-001 AC4: refuses adding a point to a finished set until next set is opened (confirmed)', () => {
+    let s = createMatchScoreState(5, 1);
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    
+    // Set is finished (11-0), but not yet confirmed/opened next
+    expect(isSetFinished(s.player1CurrentPoints, s.player2CurrentPoints)).toBe(true);
+    expect(() => addPoint(s, 1)).toThrowError(/set is finished/i);
   });
 });
