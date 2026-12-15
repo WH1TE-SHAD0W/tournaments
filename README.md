@@ -28,6 +28,8 @@ full acceptance criteria.
 #### Slovak language ([`docs/specs/i18n.md`](docs/specs/i18n.md))
 - **Partially delivered (remaining items await their issues):**
   - `I18N-001` (item 1): `i18next` configured with Slovak (`sk`) as the default language and typed feature namespaces in `apps/web/src/locales/sk/` (`apps/web/src/lib/i18n.ts`, `apps/web/src/types/i18next.d.ts`).
+  - `I18N-005`: Names sort in Slovak order via PostgreSQL ICU `sk_sk_icu` collation and `Intl.Collator('sk')` (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
+  - `I18N-006`: Name search ignores diacritics and case via PostgreSQL `unaccent` extension (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
