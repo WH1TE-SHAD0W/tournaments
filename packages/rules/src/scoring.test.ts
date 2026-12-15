@@ -20,10 +20,6 @@ describe('Match scoring and set confirmation (RUL-001)', () => {
 
   it('RUL-001 AC4: refuses adding a point when match is already won', () => {
     // Best of 3, player 1 wins 2 sets (11-0, 11-0)
-    let state = createMatchScoreState(3, 1);
-    state = confirmSet(addPoint(addPoint(state, 1), 1)); // Wait, need 11 points for a set
-    
-    // Let's properly simulate a win for player 1 (2 sets of 11-0)
     let s = createMatchScoreState(3, 1);
     for (let i = 0; i < 11; i++) s = addPoint(s, 1);
     s = confirmSet(s);
