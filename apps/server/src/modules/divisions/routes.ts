@@ -105,5 +105,16 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     }
   );
 
+  // Admin get division suggestions (DIV-002)
+  app.get(
+    '/suggestion',
+    adminAuthMiddleware,
+    async (c) => {
+      const tournamentId = c.req.query('tournamentId') || 'current';
+      const suggestion = await service.getDivisionSuggestion(db, tournamentId);
+      return c.json(suggestion);
+    }
+  );
+
   return app;
 }

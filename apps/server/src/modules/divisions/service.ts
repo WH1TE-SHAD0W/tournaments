@@ -4,6 +4,9 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { CreateDivisionInput, UpdateDivisionInput } from './validation.js';
+import { getAdminPlayers } from '../registration/service.js';
+import * as rules from '@tournaments/rules';
+import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
@@ -11,6 +14,12 @@ export interface DivisionsService {
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
+  getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
+    assignments: Array<{ playerId: string; divisionId: string }>;
+    counts: Array<{ divisionId: string; count: number }>;
+    unplaced: string[];
+    flagged: string[];
+  }>;
 }
 
 export function createDivisionsService(): DivisionsService {
@@ -172,6 +181,47 @@ export function createDivisionsService(): DivisionsService {
           before: current as unknown as Record<string, unknown>,
         });
       });
+    },
+    async getDivisionSuggestion(db, tournamentId = 'current') {
+      const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+      const playersList = await getAdminPlayers(db, { status: 'active' });
+
+      // Filter to pool players only (p.divisionId === null) per DIV-002 AC1 / REG-006 AC1
+      const poolPlayers = playersList.filter((p) => p.divisionId === null);
+
+      const divisionRules: DivisionRule[] = divisionRows.map((d) => ({
+        id: d.id,
+        name: d.name,
+        minAge: d.minAge,
+        maxAge: d.maxAge,
+        sex: d.sexRule as 'male' | 'female' | 'any',
+      }));
+
+      const playerProfiles: PlayerProfile[] = poolPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        age: p.age,
+        sex: p.sex as 'male' | 'female',
+      }));
+
+      const result = rules.suggestSplit(playerProfiles, divisionRules);
+
+      const assignments: Array<{ playerId: string; divisionId: string }> = [];
+      for (const [playerId, divisionId] of result.assignments.entries()) {
+        assignments.push({ playerId, divisionId });
+      }
+
+      const counts: Array<{ divisionId: string; count: number }> = [];
+      for (const [divisionId, count] of result.counts.entries()) {
+        counts.push({ divisionId, count });
+      }
+
+      return {
+        assignments,
+        counts,
+        unplaced: [...result.unplaced],
+        flagged: [...result.flagged],
+      };
     },
   };
 }
