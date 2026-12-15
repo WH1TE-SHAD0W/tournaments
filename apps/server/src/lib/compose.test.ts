@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const composeText = readFileSync(resolve(REPO_ROOT, 'compose/compose.yml'), 'utf8');
+const envExampleText = readFileSync(resolve(REPO_ROOT, '.env.example'), 'utf8');
+
+function serviceBlock(name: string): string {
+  const match = composeText.match(
+    new RegExp(`^  ${name}:\\r?\\n([\\s\\S]*?)(?=^  [a-z]+:|^volumes:)`, 'm'),
+  );
+  if (!match) {
+    throw new Error(`Service ${name} not found in compose/compose.yml`);
+  }
+  return match[1];
+}
+
+describe('compose/compose.yml (PLT-008)', () => {
+  it('PLT-008 AC2: defines app, postgres 16+ with named volume, and one-off migrate before app', () => {
+    const postgres = serviceBlock('postgres');
+    const migrate = serviceBlock('migrate');
+    const app = serviceBlock('app');
+
+    expect(postgres).toMatch(/image:\s*postgres:16/);
+    expect(postgres).toContain('tournaments_pgdata:/var/lib/postgresql/data');
+    expect(composeText).toMatch(/^volumes:\r?\n\s+tournaments_pgdata:/m);
+
+    expect(migrate).toMatch(/restart:\s*'no'/);
+    expect(migrate).toContain('condition: service_healthy');
+
+    expect(app).toContain('migrate:');
+    expect(app).toContain('condition: service_completed_successfully');
+  });
+
+  it('PLT-008 AC3: parameterizes image tag via IMAGE_TAG for deploy and rollback', () => {
+    const migrate = serviceBlock('migrate');
+    const app = serviceBlock('app');
+
+    expect(migrate).toContain('${IMAGE_TAG');
+    expect(app).toContain('${IMAGE_TAG');
+    expect(envExampleText).toMatch(/^IMAGE_TAG=/m);
+  });
+
+  it('PLT-008 AC4: reads secrets from .env variables without hardcoded secrets', () => {
+    expect(composeText).toContain('${POSTGRES_PASSWORD');
+    expect(composeText).toContain('${DATABASE_URL');
+    expect(composeText).toContain('${BETTER_AUTH_SECRET');
+    expect(composeText).toContain('${REFEREE_COOKIE_SECRET');
+    expect(envExampleText).toMatch(/^POSTGRES_PASSWORD=/m);
+  });
+
+  it('PLT-008 AC5: exposes no inbound host ports', () => {
+    expect(composeText).not.toMatch(/^\s+ports:/m);
+  });
+
+  it('PLT-008 AC6: keeps host names in configuration rather than code', () => {
+    expect(composeText).toContain('${APP_ORIGIN');
+    expect(composeText).not.toMatch(/https?:\/\/(?!127\.0\.0\.1)/);
+  });
+});
