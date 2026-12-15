@@ -79,10 +79,26 @@ describe('Table allocation and match dealing (RUL-012)', () => {
       { tableId: 'T2', freeAtMinute: 0, outOfService: true },
     ];
 
-    // With queue depth 2 on T1, T1 can take at most 2 matches. The 3rd match goes to unallocated if no other table.
     const result = allocateMatchesToTables(masterOrder, tables, 15, 2);
     expect(result.allocated).toHaveLength(2);
     expect(result.allocated.every(a => a.tableId === 'T1')).toBe(true);
     expect(result.unallocated).toHaveLength(2);
+  });
+
+  it('RUL-012 AC6: Tables form one pool across divisions (a table freed by a finished group or division takes matches from any division)', () => {
+    const masterOrder: readonly ScheduledMatch[] = [
+      { divisionId: 'divA', groupId: 'g1', roundIndex: 0, matchIndex: 0, player1: 1, player2: 2 },
+      { divisionId: 'divB', groupId: 'g2', roundIndex: 0, matchIndex: 0, player1: 1, player2: 2 },
+    ];
+
+    const tables: readonly TableState[] = [
+      { tableId: 'T1', freeAtMinute: 0 },
+    ];
+
+    const result = allocateMatchesToTables(masterOrder, tables, 15);
+    expect(result.allocated).toHaveLength(2);
+    expect(result.allocated[0].match.divisionId).toBe('divA');
+    expect(result.allocated[1].match.divisionId).toBe('divB');
+    expect(result.allocated[1].tableId).toBe('T1');
   });
 });
