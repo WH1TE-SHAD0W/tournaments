@@ -11,7 +11,9 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
     try {
-      process.env.DATABASE_URL = connectionString;
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
       await getOrCreateTournament(db);
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db });
@@ -68,7 +70,11 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       expect(json429.code).toBe('RATE_LIMITED');
       expect(json429.retryAfter).toBeGreaterThan(0);
     } finally {
-      process.env.DATABASE_URL = oldDbUrl;
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
       await cleanup();
     }
   });
@@ -77,7 +83,9 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
     try {
-      process.env.DATABASE_URL = connectionString;
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
 
       await getOrCreateTournament(db);
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
@@ -200,7 +208,11 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       });
       expect(adminAddRes.status).toBe(201);
     } finally {
-      process.env.DATABASE_URL = oldDbUrl;
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
       await cleanup();
     }
   });
