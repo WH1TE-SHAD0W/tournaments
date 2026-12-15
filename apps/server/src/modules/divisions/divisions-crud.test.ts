@@ -848,7 +848,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       app.route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next()));
       registerErrorHandlers(app);
 
-      const divId = 'div-swap';
+      const divId = randomUUID();
       await service.createDivision(db, {
         id: divId,
         tournamentId,
