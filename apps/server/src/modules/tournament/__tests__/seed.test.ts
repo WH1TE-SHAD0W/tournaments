@@ -27,7 +27,9 @@ describe('Tournament Seed Script (PLT-011)', () => {
 
       for (const div of settings.divisions) {
         expect(div.players.length).toBeGreaterThan(0);
-        const hasSlovakName = div.players.some((p: any) => p.firstName === 'Jozef' && p.lastName === 'Horváth');
+        const hasSlovakName = div.players.some(
+          (p: { firstName: string; lastName: string }) => p.firstName === 'Jozef' && p.lastName === 'Horváth'
+        );
         expect(hasSlovakName).toBe(true);
       }
     } finally {
