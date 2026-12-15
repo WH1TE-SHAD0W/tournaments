@@ -865,44 +865,20 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'pool',
       });
 
-      // Insert 4 players
+      // Insert 6 players so RUL-005 produces 2 groups of 3
       const p1Id = randomUUID();
       const p2Id = randomUUID();
       const p3Id = randomUUID();
       const p4Id = randomUUID();
+      const p5Id = randomUUID();
+      const p6Id = randomUUID();
 
-      await db.insert(players).values({
-        id: p1Id,
-        name: 'Jan Novák',
-        age: 20,
-        sex: 'M',
-        divisionId: divId,
-        personalTokenHash: 'hash1',
-      });
-      await db.insert(players).values({
-        id: p2Id,
-        name: 'Peter Kováč',
-        age: 22,
-        sex: 'M',
-        divisionId: divId,
-        personalTokenHash: 'hash2',
-      });
-      await db.insert(players).values({
-        id: p3Id,
-        name: 'Mária Horváthová',
-        age: 25,
-        sex: 'F',
-        divisionId: divId,
-        personalTokenHash: 'hash3',
-      });
-      await db.insert(players).values({
-        id: p4Id,
-        name: 'Anna Varga',
-        age: 28,
-        sex: 'F',
-        divisionId: divId,
-        personalTokenHash: 'hash4',
-      });
+      await db.insert(players).values({ id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1' });
+      await db.insert(players).values({ id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2' });
+      await db.insert(players).values({ id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3' });
+      await db.insert(players).values({ id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4' });
+      await db.insert(players).values({ id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5' });
+      await db.insert(players).values({ id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6' });
 
       // Run draw to populate groups & memberships
       const drawRes = await app.request(`/api/divisions/${divId}/draw`, {
