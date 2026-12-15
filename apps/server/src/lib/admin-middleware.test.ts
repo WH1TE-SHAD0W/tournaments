@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { createTestDatabase } from '../../lib/test-db.js';
-import { adminAuthMiddleware } from '../../lib/admin-middleware.js';
-import { user, session } from '../../modules/auth/schema.js';
+import { createTestDatabase } from './test-db.js';
+import { adminAuthMiddleware } from './admin-middleware.js';
+import { user, session } from '../modules/auth/schema.js';
 
 describe('Admin Auth Middleware (ADM-001 AC2)', () => {
   it('ADM-001 AC2: refuses request without session with 401', async () => {
@@ -12,7 +12,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
 
     const res = await app.request('/api/admin/test');
     expect(res.status).toBe(401);
-    const body = await res.json();
+    const body = (await res.json()) as { error?: string };
     expect(body.error).toBeDefined();
   });
 
@@ -20,20 +20,18 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const now = new Date();
-      // Insert a non-admin user (if role could be modified or test via direct db injection)
-      // Since default role is 'admin', let's update role to 'referee' or test session with non-admin
       const [u] = await db
         .insert(user)
         .values({
           id: 'u-non-admin',
-        name: 'Non Admin',
-        email: 'nonadmin@example.test',
-        emailVerified: true,
-        role: 'referee',
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
+          name: 'Non Admin',
+          email: 'nonadmin@example.test',
+          emailVerified: true,
+          role: 'referee',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
 
       const [s] = await db
         .insert(session)
