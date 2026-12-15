@@ -13,5 +13,7 @@
  * - public
  * - admin
  * - privacy
+ * - idempotency
  */
-export {};
+export * from '../modules/idempotency/schema.js';
+
