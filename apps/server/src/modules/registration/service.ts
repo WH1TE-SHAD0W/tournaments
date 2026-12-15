@@ -1,4 +1,4 @@
-import { type Db } from '../../lib/db.js';
+import { db } from '../../lib/db.js';
 import { players } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
@@ -11,7 +11,6 @@ export interface GetPlayersQuery {
 export async function getAdminPlayers(query: GetPlayersQuery = {}) {
   const conditions: SQL[] = [];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (query.status) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     conditions.push(eq(players.status, query.status as any));
