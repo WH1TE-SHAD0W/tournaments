@@ -31,21 +31,33 @@ export interface AllocationResult {
  * - Each match takes 15 minutes by default (AC4).
  * - Both players must be free by table availability (AC2).
  * - Tables marked out of service get none (AC5).
+ * - Each queue holds at most its depth (default 3) of upcoming matches (AC5).
  * - Tables form one pool across divisions (AC6).
  */
 export function allocateMatchesToTables(
   masterOrder: readonly ScheduledMatch[],
   initialTables: readonly TableState[],
-  matchDurationMinutes: number = 15
+  matchDurationMinutes: number = 15,
+  maxQueueDepth: number = 3
 ): AllocationResult {
   const tables = initialTables.map((t) => ({ ...t, freeAtMinute: t.freeAtMinute }));
   const playerFreeTimes = new Map<string, number>();
+  const tableMatchCounts = new Map<string, number>();
+  for (const t of tables) {
+    tableMatchCounts.set(t.tableId, 0);
+  }
+
   const allocated: AllocatedMatch[] = [];
   const unallocated: ScheduledMatch[] = [];
 
   for (const match of masterOrder) {
-    // Filter available (in service) tables
-    const availableTables = tables.filter((t) => !t.outOfService);
+    // Filter available (in service) tables and tables that haven't reached max queue depth
+    const availableTables = tables.filter((t) => {
+      if (t.outOfService) return false;
+      const count = tableMatchCounts.get(t.tableId) ?? 0;
+      return count < maxQueueDepth;
+    });
+
     if (availableTables.length === 0) {
       unallocated.push(match);
       continue;
@@ -83,10 +95,11 @@ export function allocateMatchesToTables(
       match,
     });
 
-    // Update table and player free times
+    // Update table, player free times, and table match counts
     bestTable.freeAtMinute = startMinute + matchDurationMinutes;
     playerFreeTimes.set(p1Id, bestTable.freeAtMinute);
     playerFreeTimes.set(p2Id, bestTable.freeAtMinute);
+    tableMatchCounts.set(bestTable.tableId, (tableMatchCounts.get(bestTable.tableId) ?? 0) + 1);
   }
 
   return {
