@@ -1,7 +1,7 @@
-"use client"
+import "./referee.css";
 
 import { useState, type FormEvent } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, Link } from "@tanstack/react-router"
 import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -58,7 +58,7 @@ export function RefereePinScreen() {
   return (
     <main className="referee-app">
       <header className="ref-header">
-        <a className="brand" href="/" aria-label={commonT.t("app.title", "Domov turnaja Rally")}>
+        <Link className="brand" to="/" aria-label={commonT.t("app.title", "Domov turnaja Rally")}>
           <span className="brand-mark">
             <span />
             <span />
@@ -66,9 +66,9 @@ export function RefereePinScreen() {
           </span>
           <span>
             {t("pin.brand_name", "RALLY")}
-            <span className="brand-period">.</span>
+            <span className="brand-period">{t("pin.period", ".")}</span>
           </span>
-        </a>
+        </Link>
         <div className="ref-header-event">
           <span className="ref-event-dot" />
           {t("pin.event_prefix", "RIVERSIDE OPEN")} {t("pin.dot", "·")} {commonT.t("terms.referee", "ROZHODCA")}
