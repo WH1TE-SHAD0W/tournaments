@@ -18,16 +18,17 @@ export function isSetFinished(a: number, b: number): boolean {
 }
 
 /**
- * Returns how many sets are required to win a match for a given BestOf format.
+ * Returns how many sets are required to win a match for a given BestOf format (RUL-001 AC2).
  */
 export function setsNeededToWin(bestOf: 3 | 5 | 7): number {
   return Math.floor(bestOf / 2) + 1;
 }
 
 /**
- * Checks if the match has already been won by either player.
+ * Determines which player has won the match (1 or 2), or returns null if undecided (RUL-001 AC2).
+ * A match is won by the first player to win 2 (best of 3), 3 (best of 5), or 4 (best of 7) sets.
  */
-export function isMatchWon(state: MatchScoreState): boolean {
+export function matchWinner(state: MatchScoreState): 1 | 2 | null {
   const needed = setsNeededToWin(state.bestOf);
   let p1Wins = 0;
   let p2Wins = 0;
@@ -40,7 +41,20 @@ export function isMatchWon(state: MatchScoreState): boolean {
     }
   }
 
-  return p1Wins >= needed || p2Wins >= needed;
+  if (p1Wins >= needed) {
+    return 1;
+  }
+  if (p2Wins >= needed) {
+    return 2;
+  }
+  return null;
+}
+
+/**
+ * Checks if the match has already been won by either player.
+ */
+export function isMatchWon(state: MatchScoreState): boolean {
+  return matchWinner(state) !== null;
 }
 
 /**
