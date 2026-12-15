@@ -185,6 +185,9 @@ export function createDivisionsService(): DivisionsService {
       const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
       const playersList = await getAdminPlayers(db, { status: 'active' });
 
+      // Filter to pool players only (p.divisionId === null) per DIV-002 AC1 / REG-006 AC1
+      const poolPlayers = playersList.filter((p) => p.divisionId === null);
+
       const divisionRules: DivisionRule[] = divisionRows.map((d) => ({
         id: d.id,
         name: d.name,
@@ -193,7 +196,7 @@ export function createDivisionsService(): DivisionsService {
         sex: d.sexRule as 'male' | 'female' | 'any',
       }));
 
-      const playerProfiles: PlayerProfile[] = playersList.map((p) => ({
+      const playerProfiles: PlayerProfile[] = poolPlayers.map((p) => ({
         id: p.id,
         name: p.name,
         age: p.age,
