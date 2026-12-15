@@ -44,5 +44,7 @@ export const splitDivisionSchema = z.object({
   playerIds: z.array(z.string().min(1)).min(1),
 });
 
+export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
+export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
