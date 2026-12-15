@@ -7,6 +7,7 @@ import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { adminAuthMiddleware } from './lib/admin-middleware.js';
+import { registrationRoutes } from './modules/registration/routes.js';
 
 export {
   ERROR_CODES,
@@ -37,6 +38,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const adminApi = new Hono()
     .use('*', adminAuthMiddleware)
+    .route('/players', registrationRoutes)
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()

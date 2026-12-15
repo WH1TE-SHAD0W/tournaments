@@ -4,10 +4,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import * as schema from '../db/schema.js';
 
 
 export interface TestDatabase {
-  db: ReturnType<typeof drizzle>;
+  db: ReturnType<typeof drizzle<typeof schema>>;
   pool: pkg.Pool;
   dbName: string;
   cleanup: () => Promise<void>;
@@ -38,7 +39,7 @@ export async function createTestDatabase(): Promise<TestDatabase & { connectionS
   const testUrl = url.toString();
 
   const pool = new Pool({ connectionString: testUrl });
-  const db = drizzle(pool);
+  const db = drizzle(pool, { schema });
 
   let migrationsFolder = resolve(import.meta.dirname, '../../migrations');
   if (!existsSync(migrationsFolder)) {
