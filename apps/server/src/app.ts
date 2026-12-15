@@ -9,6 +9,7 @@ import { securityHeaders } from './lib/security-headers.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
 import { createAuth } from './modules/auth/auth.js';
 import { createRegistrationRoutes } from './modules/registration/routes.js';
+import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createPool, createDb, type Db } from './lib/db.js';
 
 export {
@@ -60,6 +61,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const api = new Hono()
     .route('/admin', adminApi)
+    .route('/referee', createRefereeAuthRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()
