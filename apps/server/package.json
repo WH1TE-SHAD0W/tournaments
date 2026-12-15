@@ -30,8 +30,9 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "@tournaments/rules": "workspace:*",
     "@hono/node-server": "^2.1.11",
+    "@tournaments/rules": "workspace:*",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.0.0",
     "pg": "^8.23.1",
