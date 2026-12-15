@@ -9,3 +9,4 @@ export * from './scoring';
 export * from './fixtures';
 export * from './groups';
 export * from './divisions';
+export * from './draw';
