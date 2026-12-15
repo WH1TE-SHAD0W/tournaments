@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
+import { players } from '../registration/schema.js';
+import { divisions } from './schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
@@ -269,6 +271,83 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(idemRes.status).toBe(200);
       const idemBody = (await idemRes.json()) as { minAge: number };
       expect(idemBody.minAge).toBe(21);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-002 AC1, AC4 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const service = createDivisionsService();
+      // Create default divisions
+      await service.createDefaultDivisions(db, tournamentId);
+
+      // Create custom division with uuid id so players.divisionId references it properly
+      await db.insert(divisions).values({
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        tournamentId,
+        name: 'Assigned Div',
+        minAge: 18,
+        maxAge: 35,
+        sexRule: 'male',
+      });
+
+      // Add pool players and one assigned player (who should be excluded from suggestion)
+      const insertedPlayers = await db.insert(players).values([
+        { name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1', divisionId: null },
+        { name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2', divisionId: null },
+        { name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3', divisionId: null },
+        { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as any },
+      ]).returning({ id: players.id, name: players.name });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const res = await app.request('/api/divisions/suggestion', {
+        headers: {
+          'x-request-id': 'req-sug-1',
+        },
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        assignments: Array<{ playerId: string; divisionId: string }>;
+        counts: Array<{ divisionId: string; count: number }>;
+        unplaced: string[];
+        flagged: string[];
+      };
+
+      // Only 3 pool players should be suggested (Assigned Man excluded)
+      expect(data.assignments).toHaveLength(3);
+      const assignedPlayerIds = data.assignments.map((a) => a.playerId);
+      const assignedManRecord = insertedPlayers.find((p) => p.name === 'Assigned Man')!;
+      expect(assignedPlayerIds).not.toContain(assignedManRecord.id);
+
+      // Assert counts per division
+      expect(data.counts).toBeDefined();
+      const kidsCount = data.counts.find((c) => c.divisionId === `${tournamentId}-kids`)?.count;
+      expect(kidsCount).toBe(2);
+
+      const menCount = data.counts.find((c) => c.divisionId === `${tournamentId}-men-18-35`)?.count;
+      expect(menCount).toBe(1);
+
+      // Assert unplaced
+      expect(data.unplaced).toHaveLength(0);
+
+      // Kids has 2 players (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-kids`);
+      // Men 18-35 has 1 player (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-men-18-35`);
     } finally {
       await cleanup();
     }
