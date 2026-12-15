@@ -26,6 +26,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@tournaments/rules": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.0.0",
