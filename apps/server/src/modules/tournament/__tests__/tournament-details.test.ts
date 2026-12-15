@@ -178,4 +178,50 @@ describe('ADM-002: Tournament details read and update', () => {
       await cleanup();
     }
   });
+
+  it('ADM-002 AC2: moves tournament status Draft → Running → Completed via PATCH /api/tournament with audit entries', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournament = await getOrCreateTournament(db);
+      expect(tournament.status).toBe('Draft');
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+
+      // 1. Move Draft -> Running
+      const resRunning = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-status-1' },
+        body: JSON.stringify({ status: 'Running' }),
+      });
+      expect(resRunning.status).toBe(200);
+      const jsonRunning = await resRunning.json() as { status: string };
+      expect(jsonRunning.status).toBe('Running');
+
+      // 2. Move Running -> Completed
+      const resCompleted = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-status-2' },
+        body: JSON.stringify({ status: 'Completed' }),
+      });
+      expect(resCompleted.status).toBe(200);
+      const jsonCompleted = await resCompleted.json() as { status: string };
+      expect(jsonCompleted.status).toBe('Completed');
+
+      // 3. Invalid status value -> 400 validation error
+      const resInvalid = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-status-3' },
+        body: JSON.stringify({ status: 'InvalidStatus' }),
+      });
+      expect(resInvalid.status).toBe(400);
+
+      // 4. Verify audit entries recorded the status changes
+      const auditLogModule = await import('../../audit/schema.js');
+      const auditEntries = await db.select().from(auditLogModule.auditEntries);
+      expect(auditEntries.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      await cleanup();
+    }
+  });
 });

@@ -25,8 +25,8 @@ Everything needed to set up, run and close the event, for two admin accounts.
   is a later phase (Stripe subscriptions, phase 7), not part of this requirement.
 
 ### ADM-002 Tournament setup and lifecycle
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `apps/server/src/modules/tournament/schema.ts`, `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/tournament/routes.ts`, `apps/server/src/modules/tournament/__tests__/tournament-details.test.ts` (#210)
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
