@@ -57,6 +57,13 @@
       "when": 1797361977014,
       "tag": "0007_empty_maelstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797362705199,
+      "tag": "0008_fresh_liz_osborn",
+      "breakpoints": true
     }
   ]
 }
