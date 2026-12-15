@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
+import { getAdminPlayers } from '../registration/service.js';
 import { divisions } from './schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
