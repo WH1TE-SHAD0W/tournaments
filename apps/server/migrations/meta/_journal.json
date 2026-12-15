@@ -50,6 +50,13 @@
       "when": 1797359274111,
       "tag": "0006_reflective_leo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797361977014,
+      "tag": "0007_empty_maelstrom",
+      "breakpoints": true
     }
   ]
 }
