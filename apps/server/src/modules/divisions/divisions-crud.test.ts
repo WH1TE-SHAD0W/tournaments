@@ -5,6 +5,8 @@ import { tournaments } from '../tournament/schema.js';
 import { players } from '../registration/schema.js';
 import { getAdminPlayers } from '../registration/service.js';
 import { divisions } from './schema.js';
+import { groups } from './group-schema.js';
+import { eq } from 'drizzle-orm';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
@@ -726,6 +728,104 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       };
       expect(data2.playerCount).toBe(6);
       expect(data2.groupSizes).toEqual([3, 3]); // target size 4 with 6 players yields two groups of 3
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC1 & PLT-001: should run and re-run group draw via RUL-006 with seed, audit changes, and refuse when locked', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Running',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const divId = randomUUID();
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: divId,
+        tournamentId,
+        name: 'Draw Division',
+        minAge: 0,
+        maxAge: 120,
+        sexRule: 'any',
+        groupSize: 3,
+        qualifiersCount: 2,
+        bracketMode: 'single_elimination',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+
+      // Insert 6 players into this division
+      for (let i = 1; i <= 6; i++) {
+        await db.insert(players).values({
+          id: randomUUID(),
+          name: `Hráč ${i}`,
+          age: 20,
+          sex: 'M',
+          divisionId: divId,
+          personalTokenHash: `token-${i}`,
+        });
+      }
+
+      // Run draw 1
+      const drawRes1 = await app.request(`/api/divisions/${divId}/draw`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-draw-1',
+        },
+        body: JSON.stringify({ seed: 12345 }),
+      });
+      expect(drawRes1.status).toBe(200);
+      const drawBody1 = (await drawRes1.json()) as {
+        groups: Array<{ id: string; name: string }>;
+        memberships: Array<{ playerId: string; groupId: string }>;
+      };
+      expect(drawBody1.groups.length).toBeGreaterThan(0);
+      expect(drawBody1.memberships).toHaveLength(6);
+
+      // Re-run draw 2 (DIV-006 AC1: re-run as often as needed before groups lock)
+      const drawRes2 = await app.request(`/api/divisions/${divId}/draw`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-draw-2',
+        },
+        body: JSON.stringify({ seed: 54321 }),
+      });
+      expect(drawRes2.status).toBe(200);
+      const drawBody2 = (await drawRes2.json()) as {
+        memberships: Array<{ playerId: string; groupId: string }>;
+      };
+      expect(drawBody2.memberships).toHaveLength(6);
+
+      // Lock a group and test refusal (409)
+      await db.update(groups).set({ locked: true }).where(eq(groups.divisionId, divId));
+
+      const drawResLocked = await app.request(`/api/divisions/${divId}/draw`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-draw-3',
+        },
+        body: JSON.stringify({ seed: 99999 }),
+      });
+      expect(drawResLocked.status).toBe(409);
+
+      // Verify audit logs record division.draw
+      const audits = await db.select().from(auditEntries);
+      expect(audits.some((a) => a.what === 'division.draw')).toBe(true);
     } finally {
       await cleanup();
     }
