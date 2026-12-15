@@ -434,7 +434,6 @@ export function createDivisionsService(): DivisionsService {
         };
       });
     },
-
     async getDivisionGroupSizes(db, divisionId: string) {
       const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
       if (!div) {

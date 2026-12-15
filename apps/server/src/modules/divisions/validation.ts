@@ -1,5 +1,23 @@
 import { z } from 'zod';
 
+export const bestOfOverridesSchema = z.object({
+  group: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
+  playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional(),
+});
+
+export const bestOfOverridesField = z.union([
+  z.string().refine((val) => {
+    try {
+      const parsed = JSON.parse(val);
+      bestOfOverridesSchema.parse(parsed);
+      return true;
+    } catch {
+      return false;
+    }
+  }, { message: 'Invalid bestOfOverrides JSON or match formats' }),
+  bestOfOverridesSchema.transform((val) => JSON.stringify(val)),
+]);
+
 export const createDivisionSchema = z.object({
   id: z.string().min(1),
   tournamentId: z.string().min(1).default('current'),
@@ -12,7 +30,7 @@ export const createDivisionSchema = z.object({
   qualifiersCount: z.number().int().min(1).optional().default(2),
   bracketMode: z.enum(['single_elimination', 'double_elimination']).optional().default('single_elimination'),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional().default('head_to_head'),
-  bestOfOverrides: z.string().optional().default('{}'),
+  bestOfOverrides: bestOfOverridesField.optional().default('{}'),
   stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional().default('pool'),
 }).refine((data) => data.minAge <= data.maxAge, {
   message: 'minAge must be less than or equal to maxAge',
@@ -29,7 +47,7 @@ export const updateDivisionSchema = z.object({
   qualifiersCount: z.number().int().min(1).optional(),
   bracketMode: z.enum(['single_elimination', 'double_elimination']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
-  bestOfOverrides: z.string().optional(),
+  bestOfOverrides: bestOfOverridesField.optional(),
   stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional(),
 });
 
