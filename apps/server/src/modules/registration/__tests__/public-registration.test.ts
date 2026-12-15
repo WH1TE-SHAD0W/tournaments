@@ -8,8 +8,8 @@ import { createRegistrationRoutes } from '../routes.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
   it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
-    const { db, connectionString, cleanup } = await createTestDatabase();
     const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
     try {
       process.env.DATABASE_URL = connectionString;
       await getOrCreateTournament(db);
@@ -74,8 +74,8 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
   });
 
   it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
-    const { db, connectionString, cleanup } = await createTestDatabase();
     const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
     try {
       process.env.DATABASE_URL = connectionString;
 
