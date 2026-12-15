@@ -16,4 +16,5 @@
  * - idempotency
  */
 export * from '../modules/idempotency/schema.js';
+export * from '../modules/auth/schema.js';
 
