@@ -73,8 +73,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
 
 ### RUL-006 The group draw fills the places that are not pinned
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #110
 - **Acceptance:**
   1. A random draw places every unpinned player; with the same random seed it gives the same result.
   2. Retired: there is no seeded draw.
@@ -85,7 +85,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. Snake order in item 2 settled by
   default as the usual way to spread seeds. 2026-12-14: owner's answer to `context.md` §8 item 13
   (#48, option b): no seeds; pre-assigned and pinned players stay, only the others are shuffled.
-  Item 2 retired.
+  Item 2 retired. 2026-12-15: item 1 implemented via `Rng` interface and Mulberry32 PRNG in #110.
 
 ### RUL-007 Standings points
 - **Status:** accepted

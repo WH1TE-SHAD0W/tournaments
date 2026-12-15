@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as rules from './index';
-import { createDeterministicRng } from './index';
+import { createSeededRng } from './rng';
 import { createMatchScoreState } from './matchState';
 
 describe('PLT-009 AC1: @tournaments/rules Vitest setup', () => {
@@ -9,21 +9,34 @@ describe('PLT-009 AC1: @tournaments/rules Vitest setup', () => {
   });
 });
 
-describe('Rng and rules setup', () => {
-  it('generates numbers in [0, 1)', () => {
-    const rng = createDeterministicRng(123);
-    for (let i = 0; i < 100; i++) {
+describe('RUL-006 AC1: Seeded Random Number Generator for draws', () => {
+  it('RUL-006 AC1: produces a deterministic sequence for a given seed', () => {
+    const rng1 = createSeededRng(12345);
+    const rng2 = createSeededRng(12345);
+
+    const seq1 = [rng1.next(), rng1.next(), rng1.next(), rng1.next(), rng1.next()];
+    const seq2 = [rng2.next(), rng2.next(), rng2.next(), rng2.next(), rng2.next()];
+
+    expect(seq1).toEqual(seq2);
+  });
+
+  it('RUL-006 AC1: produces different sequences for different seeds', () => {
+    const rng1 = createSeededRng(12345);
+    const rng2 = createSeededRng(54321);
+
+    const seq1 = [rng1.next(), rng1.next(), rng1.next()];
+    const seq2 = [rng2.next(), rng2.next(), rng2.next()];
+
+    expect(seq1).not.toEqual(seq2);
+  });
+
+  it('RUL-006 AC1: produces values strictly in [0, 1)', () => {
+    const rng = createSeededRng(42);
+    for (let i = 0; i < 1000; i++) {
       const val = rng.next();
       expect(val).toBeGreaterThanOrEqual(0);
       expect(val).toBeLessThan(1);
     }
-  });
-
-  it('is repeatable with same seed', () => {
-    const rng1 = createDeterministicRng(999);
-    const rng2 = createDeterministicRng(999);
-    expect(rng1.next()).toBe(rng2.next());
-    expect(rng1.next()).toBe(rng2.next());
   });
 });
 

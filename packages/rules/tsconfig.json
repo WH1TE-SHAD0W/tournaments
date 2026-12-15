@@ -4,7 +4,7 @@
     "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": []
+    "types": ["vitest"]
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
