@@ -547,8 +547,13 @@ export function createDivisionsService(): DivisionsService {
         const rng = rules.createMulberry32(seed);
 
         const mappedExistingAssignments = existingAssignments.map((ea) => {
-          // If existingAssignment has group index or groupId, map correctly
-          return ea;
+          const gIndex = groupRecords.findIndex((g) => g.id === ea.groupId);
+          const drawGroupId = gIndex >= 0 ? `group-${gIndex + 1}` : ea.groupId;
+          return {
+            playerId: ea.playerId,
+            groupId: drawGroupId,
+            pinned: ea.pinned,
+          };
         });
 
         const drawResult = rules.drawGroups(playerIds, groupingSizes, rng, {
@@ -573,11 +578,12 @@ export function createDivisionsService(): DivisionsService {
           let targetGroupId = assign.groupId;
           if (assign.groupId.startsWith('group-')) {
             const idxMatch = assign.groupId.replace('group-', '');
-            const idx = parseInt(idxMatch, 10);
-            if (!isNaN(idx) && groupRecords[idx]) {
+            const parsedIdx = parseInt(idxMatch, 10);
+            const idx = !isNaN(parsedIdx) ? parsedIdx - 1 : -1;
+            if (idx >= 0 && groupRecords[idx]) {
               targetGroupId = groupRecords[idx].id;
             } else {
-              const found = groupRecords.find((gr, gIdx) => `group-${gIdx}` === assign.groupId || gr.id === assign.groupId);
+              const found = groupRecords.find((gr, gIdx) => `group-${gIdx + 1}` === assign.groupId || `group-${gIdx}` === assign.groupId || gr.id === assign.groupId);
               if (found) targetGroupId = found.id;
             }
           } else {
