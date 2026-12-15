@@ -11,8 +11,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 ## Requirements
 
 ### RUL-001 Sets and matches complete by the table tennis rules
-- **Status:** accepted
-- **Delivered by:** #131 (item 1)
+- **Status:** implemented
+- **Delivered by:** #131 (item 1), #157 (item 4)
 - **Acceptance:**
   1. A set is finished when a player has at least 11 points and leads by at least 2: 11-7, 11-9,
      12-10 and 15-13 are finished; 11-10 and 10-8 are not.
@@ -21,7 +21,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      (12-9, 13-10), negative points, a set added after the match is won, more sets than best-of
      allows.
   4. Points cannot be added to a set that is finished and confirmed; the next set must be opened.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §7.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §7.1. 2026-12-15: item 4 implemented via #157.
 
 ### RUL-002 The current server is computed from the first server and the score
 - **Status:** accepted

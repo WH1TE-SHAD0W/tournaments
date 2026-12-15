@@ -1,6 +1,8 @@
 /**
- * Pure table tennis scoring rules (RUL-001).
+ * Pure table tennis scoring rules and match state transitions (RUL-001).
  */
+
+import { MatchScoreState, FinishedSet } from './matchState';
 
 /**
  * Decides whether a single table tennis set is finished (RUL-001 AC1).
@@ -13,4 +15,83 @@ export function isSetFinished(a: number, b: number): boolean {
   }
 
   return Math.max(a, b) >= 11 && Math.abs(a - b) >= 2;
+}
+
+/**
+ * Returns how many sets are required to win a match for a given BestOf format.
+ */
+export function setsNeededToWin(bestOf: 3 | 5 | 7): number {
+  return Math.floor(bestOf / 2) + 1;
+}
+
+/**
+ * Checks if the match has already been won by either player.
+ */
+export function isMatchWon(state: MatchScoreState): boolean {
+  const needed = setsNeededToWin(state.bestOf);
+  let p1Wins = 0;
+  let p2Wins = 0;
+
+  for (const set of state.sets) {
+    if (set.player1Points > set.player2Points) {
+      p1Wins++;
+    } else if (set.player2Points > set.player1Points) {
+      p2Wins++;
+    }
+  }
+
+  return p1Wins >= needed || p2Wins >= needed;
+}
+
+/**
+ * Adds a point to the specified player in the current set (RUL-001 AC4).
+ * Refuses if the match is already won or if the current set is already finished
+ * (until the next set is opened via confirmSet).
+ */
+export function addPoint(state: MatchScoreState, player: 1 | 2): MatchScoreState {
+  if (player !== 1 && player !== 2) {
+    throw new Error(`Invalid player: ${player}. Must be 1 or 2.`);
+  }
+
+  if (isMatchWon(state)) {
+    throw new Error('Cannot add point: match is already won.');
+  }
+
+  if (isSetFinished(state.player1CurrentPoints, state.player2CurrentPoints)) {
+    throw new Error('Cannot add point: current set is finished. Confirm set to open the next one.');
+  }
+
+  return {
+    ...state,
+    player1CurrentPoints: player === 1 ? state.player1CurrentPoints + 1 : state.player1CurrentPoints,
+    player2CurrentPoints: player === 2 ? state.player2CurrentPoints + 1 : state.player2CurrentPoints,
+  };
+}
+
+/**
+ * Confirms the current finished set, stores it in the match sets list,
+ * and opens the next set (RUL-001 AC4).
+ * Refuses if the current set is not finished or if the match is already won.
+ */
+export function confirmSet(state: MatchScoreState): MatchScoreState {
+  if (isMatchWon(state)) {
+    throw new Error('Cannot confirm set: match is already won.');
+  }
+
+  if (!isSetFinished(state.player1CurrentPoints, state.player2CurrentPoints)) {
+    throw new Error('Cannot confirm set: current set is not finished.');
+  }
+
+  const finishedSet: FinishedSet = {
+    player1Points: state.player1CurrentPoints,
+    player2Points: state.player2CurrentPoints,
+  };
+
+  return {
+    ...state,
+    sets: [...state.sets, finishedSet],
+    player1CurrentPoints: 0,
+    player2CurrentPoints: 0,
+    setIndex: state.setIndex + 1,
+  };
 }
