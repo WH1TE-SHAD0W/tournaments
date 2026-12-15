@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { auditService } from '../audit/service.js';
+import { divisionsService } from '../divisions/service.js';
 import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
 
 export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
@@ -36,7 +36,10 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
       return sanitizePlayerRecord(existing);
     }
 
-    await tx.update(players).set({ status: 'withdrawn', updatedAt: new Date() }).where(eq(players.id, playerId));
+    await tx.update(players).set({ status: 'withdrawn', divisionId: null, updatedAt: new Date() }).where(eq(players.id, playerId));
+
+    // Call divisionsService across module boundaries (DIV-009)
+    await divisionsService.removePlayerFromUnlockedGroup(tx as unknown as Db, playerId);
 
     const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
 

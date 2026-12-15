@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
+import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
 import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
@@ -14,6 +15,7 @@ export interface DivisionsService {
   updateDivision(db: Db, id: string, input: UpdateDivisionInput, actorWho?: string): Promise<Division>;
   deleteDivision(db: Db, id: string, actorWho?: string): Promise<void>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
+  removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<boolean>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -182,6 +184,38 @@ export function createDivisionsService(): DivisionsService {
         });
       });
     },
+    async removePlayerFromUnlockedGroup(db, playerId) {
+      return await db.transaction(async (tx) => {
+        // Find player's group membership and corresponding group and division
+        const memberships = await tx
+          .select({
+            membershipId: groupMemberships.id,
+            groupId: groups.id,
+            groupLocked: groups.locked,
+            divisionId: divisions.id,
+            divisionStage: divisions.stage,
+          })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .innerJoin(divisions, eq(groups.divisionId, divisions.id))
+          .where(eq(groupMemberships.playerId, playerId));
+
+        if (memberships.length === 0) {
+          return false;
+        }
+
+        const membership = memberships[0];
+
+        // Delete group membership row if division stage is pool and group is not locked
+        if (membership.divisionStage === 'pool' && !membership.groupLocked) {
+          await tx.delete(groupMemberships).where(eq(groupMemberships.id, membership.membershipId));
+          return true;
+        }
+
+        return false;
+      });
+    },
+
     async getDivisionSuggestion(db, tournamentId = 'current') {
       const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
       const playersList = await getAdminPlayers(db, { status: 'active' });
