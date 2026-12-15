@@ -2,7 +2,7 @@
  * Table allocation and match dealing rules (RUL-012 AC2, AC4, AC5, AC6).
  */
 
-import { ScheduledMatch } from './masterOrder';
+import { ScheduledMatch } from './masterOrder.js';
 
 export interface TableState {
   readonly tableId: string;
