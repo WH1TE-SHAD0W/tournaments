@@ -5,6 +5,7 @@ import { getOrCreateTournament, updateTournamentDetails, startTournament, comple
 import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
+import { registerErrorHandlers } from '../../lib/errors.js';
 
 export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -89,5 +90,6 @@ export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context,
     }
   );
 
+  registerErrorHandlers(app);
   return app;
 }
