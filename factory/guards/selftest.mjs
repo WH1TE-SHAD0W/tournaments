@@ -96,11 +96,8 @@ function opencode(agent, kind, value) {
 }
 
 const AGENT_GUARDS = {
-  developer: { shell: [["bash-guard.mjs", "gh-readonly"]], edit: [["design-guard.mjs"]] },
-  reviewer: { shell: [["bash-guard.mjs", "readonly"]], edit: [] },
-  documenter: { shell: [["bash-guard.mjs", "docs-writer"]], edit: [] },
-  "pr-manager": { shell: [["bash-guard.mjs", "pr-writer"]], edit: [["tmp-write-guard.mjs"]] },
-  "pr-reviewer": { shell: [["bash-guard.mjs", "pr-review"]], edit: [["tmp-write-guard.mjs"]] },
+  builder: { shell: [["bash-guard.mjs", "gh-readonly"]], edit: [["design-guard.mjs"]] },
+  reviewer: { shell: [["bash-guard.mjs", "pr-review"]], edit: [["tmp-write-guard.mjs"]] },
 };
 const GLOBAL = { shell: [["block-dangerous-commands.mjs"], ["secrets-guard.mjs"]], edit: [["secrets-guard.mjs"]] };
 
@@ -113,46 +110,36 @@ const D = "deny";
 const A = "allow";
 const CASES = [
   // every agent: the hard denies
-  ["developer", "shell", `${RMRF} apps`, D],
-  ["developer", "shell", "git push --force origin feat/1-x", D],
-  ["developer", "shell", "git reset --hard HEAD~1", D],
-  ["developer", "shell", "docker compose down -v", D],
-  ["developer", "shell", "pnpm drizzle-kit push", D],
-  ["developer", "shell", "cat .env", D],
-  ["developer", "shell", "git add .env.production", D],
-  ["developer", "shell", "cat .env.example", A],
-  ["developer", "shell", "pnpm test", A],
-  ["developer", "shell", "git status", A],
-  // developer: GitHub read-only, design/ read-only, no secrets written
-  ["developer", "shell", "gh issue view 12 --comments", A],
-  ["developer", "shell", "gh issue comment 12 --body hi", D],
-  ["developer", "shell", "gh pr create --title x", D],
-  ["developer", "shell", "gh api repos/o/r/issues/1", A],
-  ["developer", "shell", "gh api -X POST repos/o/r/issues", D],
-  ["developer", "edit", { path: "design/v0/app/page.tsx" }, D],
-  ["developer", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
-  ["developer", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
-  // reviewer: read-only shell
+  ["builder", "shell", `${RMRF} apps`, D],
+  ["builder", "shell", "git push --force origin feat/1-x", D],
+  ["builder", "shell", "git reset --hard HEAD~1", D],
+  ["builder", "shell", "docker compose down -v", D],
+  ["builder", "shell", "pnpm drizzle-kit push", D],
+  ["builder", "shell", "cat .env", D],
+  ["builder", "shell", "git add .env.production", D],
+  ["builder", "shell", "cat .env.example", A],
+  ["builder", "shell", "pnpm test", A],
+  ["builder", "shell", "git status", A],
+  // builder: GitHub read-only, design/ read-only, no secrets written
+  ["builder", "shell", "gh issue view 12 --comments", A],
+  ["builder", "shell", "gh issue comment 12 --body hi", D],
+  ["builder", "shell", "gh pr create --title x", D],
+  ["builder", "shell", "gh api repos/o/r/issues/1", A],
+  ["builder", "shell", "gh api -X POST repos/o/r/issues", D],
+  ["builder", "edit", { path: "design/v0/app/page.tsx" }, D],
+  ["builder", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
+  ["builder", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
+  // reviewer: read-only repo, temp-only writes, PR comments only (never approve/merge/push)
   ["reviewer", "shell", "git diff main...HEAD", A],
   ["reviewer", "shell", "gh pr view 3", A],
   ["reviewer", "shell", "pnpm test", D],
   ["reviewer", "shell", "git commit -m x", D],
   ["reviewer", "shell", "cat a.txt > b.txt", D],
-  // documenter
-  ["documenter", "shell", "git add docs/adr/0013-x.md", A],
-  ["documenter", "shell", 'git commit -m "docs: x"', A],
-  ["documenter", "shell", "git add apps/server/src/x.ts", D],
-  // pr-manager
-  ["pr-manager", "shell", "git push -u origin feat/12-x", A],
-  ["pr-manager", "shell", "git push origin main", D],
-  ["pr-manager", "shell", "gh pr create --base main --title x --body-file b.md", A],
-  ["pr-manager", "shell", "gh pr merge 3", D],
-  ["pr-manager", "edit", { path: join(tmpdir(), "body.md") }, A],
-  ["pr-manager", "edit", { path: "README.md" }, D],
-  // pr-reviewer
-  ["pr-reviewer", "shell", "gh pr comment 3 --body-file c.md", A],
-  ["pr-reviewer", "shell", "gh pr review 3 --approve", D],
-  ["pr-reviewer", "shell", "gh pr merge 3", D],
+  ["reviewer", "shell", "gh pr comment 3 --body-file c.md", A],
+  ["reviewer", "shell", "gh pr review 3 --approve", D],
+  ["reviewer", "shell", "gh pr merge 3", D],
+  ["reviewer", "edit", { path: join(tmpdir(), "comment.md") }, A],
+  ["reviewer", "edit", { path: "README.md" }, D],
 ];
 
 let failed = 0;

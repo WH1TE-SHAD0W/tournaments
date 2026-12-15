@@ -6,7 +6,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node factory/guards/bash-guard.mjs readonly",
+            "command": "node factory/guards/bash-guard.mjs pr-review",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node factory/guards/tmp-write-guard.mjs",
             "timeout": 10
           }
         ]
