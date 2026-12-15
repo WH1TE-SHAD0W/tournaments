@@ -153,28 +153,52 @@ describe('Current server computation (RUL-002)', () => {
     expect(currentServer(s)).toBe(serverAt1010);
   });
 
-  it('RUL-002 AC3: first server alternates each set (set 2 served first by player who received first in set 1)', () => {
-    let s = createMatchScoreState(5, 1); // Player 1 serves first in set 1 (Player 2 receives first)
+  it('RUL-002 AC3: first server alternates each set from set 1 to set 7', () => {
+    // Set 1: first server = player 1
+    let s = createMatchScoreState(7, 1);
+    expect(s.firstServer).toBe(1);
+    expect(currentServer(s)).toBe(1); // Set 1, 0-0
 
-    // Finish set 1 with player 1 winning 11-0
+    // Finish set 1
     for (let i = 0; i < 11; i++) s = addPoint(s, 1);
-    
-    // Before confirmSet, server at 11-0:
-    // 11 points total -> 5 changes from server 1 -> server 2
-    expect(currentServer(s)).toBe(2);
-
-    // Confirm set 1, opening set 2
     s = confirmSet(s);
     expect(s.setIndex).toBe(1);
-
-    // In set 2, first server should alternate to player 2 (who received first in set 1)
+    // Set 2: first server should be player 2 (alternated)
     expect(currentServer(s)).toBe(2);
 
-    // At 0-1 in set 2 (player 2 serves 1st point, then player 1 serves)
-    s = addPoint(s, 2);
+    // Finish set 2
+    for (let i = 0; i < 11; i++) s = addPoint(s, 2);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(2);
+    // Set 3: first server should be player 1
+    expect(currentServer(s)).toBe(1);
+
+    // Finish set 3
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(3);
+    // Set 4: first server should be player 2
     expect(currentServer(s)).toBe(2);
 
-    s = addPoint(s, 1);
+    // Finish set 4
+    for (let i = 0; i < 11; i++) s = addPoint(s, 2);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(4);
+    // Set 5: first server should be player 1
+    expect(currentServer(s)).toBe(1);
+
+    // Finish set 5
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(5);
+    // Set 6: first server should be player 2
+    expect(currentServer(s)).toBe(2);
+
+    // Finish set 6
+    for (let i = 0; i < 11; i++) s = addPoint(s, 2);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(6);
+    // Set 7: first server should be player 1
     expect(currentServer(s)).toBe(1);
   });
 });
