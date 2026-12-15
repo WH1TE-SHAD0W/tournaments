@@ -165,6 +165,11 @@ export function createDivisionsService(): DivisionsService {
 
     async mergeDivisions(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        const uniqueSourceIds = Array.from(new Set(input.sourceDivisionIds));
+        if (uniqueSourceIds.includes(input.targetDivisionId)) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetDivisionId');
+        }
+
         const [targetDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
         if (!targetDivision) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -174,7 +179,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         const sourceDivisions = [];
-        for (const srcId of input.sourceDivisionIds) {
+        for (const srcId of uniqueSourceIds) {
           const [srcDiv] = await tx.select().from(divisions).where(eq(divisions.id, srcId)).limit(1);
           if (!srcDiv) {
             throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -188,7 +193,7 @@ export function createDivisionsService(): DivisionsService {
         // Find all players in source divisions
         const allPlayers = await getAdminPlayers(tx as unknown as Db);
         const sourcePlayerIds = allPlayers
-          .filter((p) => p.divisionId && input.sourceDivisionIds.includes(p.divisionId))
+          .filter((p) => p.divisionId && uniqueSourceIds.includes(p.divisionId))
           .map((p) => p.id);
 
         if (sourcePlayerIds.length > 0) {
@@ -205,7 +210,7 @@ export function createDivisionsService(): DivisionsService {
         await auditService.record(tx as unknown as Db, {
           who: actorWho,
           what: 'division.merge',
-          before: { sourceDivisionIds: input.sourceDivisionIds, targetDivisionId: input.targetDivisionId },
+          before: { sourceDivisionIds: uniqueSourceIds, targetDivisionId: input.targetDivisionId },
           after: updatedTarget as unknown as Record<string, unknown>,
         });
 
@@ -221,6 +226,16 @@ export function createDivisionsService(): DivisionsService {
         }
         if (sourceDivision.stage !== 'pool') {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        // Verify players belong to sourceDivisionId
+        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
+        for (const pid of input.playerIds) {
+          const p = playerMap.get(pid);
+          if (!p || p.divisionId !== input.sourceDivisionId) {
+            throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerIds');
+          }
         }
 
         const newDivId = input.newDivision.id;
@@ -262,6 +277,7 @@ export function createDivisionsService(): DivisionsService {
         return createdNew;
       });
     },
+    async deleteDivision(db, id, actorWho = 'admin@tournaments.sk') {
       await db.transaction(async (tx) => {
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {

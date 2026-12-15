@@ -458,6 +458,37 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const updatedPlayers = await getAdminPlayers(db);
       const splitPlayer = updatedPlayers.find((p) => p.id === p1[0].id);
       expect(splitPlayer?.divisionId).toBe('div-split-new');
+
+      // Test validation: self-merge rejection (400 VALIDATION_ERROR)
+      const selfMergeRes = await app.request('/api/divisions/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sm-1' },
+        body: JSON.stringify({
+          sourceDivisionIds: ['div-target'],
+          targetDivisionId: 'div-target',
+        }),
+      });
+      expect(selfMergeRes.status).toBe(400);
+      const selfMergeErr = (await selfMergeRes.json()) as { code: string; field?: string };
+      expect(selfMergeErr.code).toBe('VALIDATION_ERROR');
+      expect(selfMergeErr.field).toBe('targetDivisionId');
+
+      // Test locked split rejection (409)
+      await service.updateDivision(db, 'div-target', { stage: 'group_stage' });
+      const lockedSplitRes = await app.request('/api/divisions/split', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-ls-1' },
+        body: JSON.stringify({
+          sourceDivisionId: 'div-target',
+          newDivision: {
+            id: 'div-split-locked',
+            tournamentId,
+            name: 'Split Locked',
+          },
+          playerIds: [p1[0].id],
+        }),
+      });
+      expect(lockedSplitRes.status).toBe(409);
     } finally {
       await cleanup();
     }
