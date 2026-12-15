@@ -219,13 +219,10 @@ answers (ADR 0013).
   4. The pull request carries a comment naming the checks and the verdict the merge relied on, so
      the owner can find and revert it.
   5. A new commit after the verdict withdraws it: the pull request waits for a new verdict.
-  6. Exception to items 1 and 2: a pull request opened by the roadmap refresh job (FAC-015),
-     whose diff touches only the status view between the markers in the roadmap, is merged by the FAC-012 gate
-     once all CI checks pass, with no reviewer approval and no cited requirement. This is its one
-     limit: a refresh pull request that touches anything else falls under items 1 and 2. Of items 3
-     to 5, only the squash in item 3 applies. The `Closes #N` line, item 4 and item 5 do not apply,
-     because a refresh pull request closes no issue and has no reviewer verdict. Every other pull
-     request keeps items 1 to 5 unchanged.
+  6. Exception to the pull-request path in ADR 0001: the roadmap refresh workflow (FAC-015) may
+     commit directly to `main` when its diff changes only the generated status view between the
+     roadmap markers and matches the generator output. It does not open or merge a pull request.
+     Any other change, including a wider roadmap diff, follows items 1 to 5.
   7. The reviewer's verdict is recorded as a check run on the head commit.
   8. The owner holds a pull request back by turning it into a draft.
 - **History:** 2026-12-14: carried over from the source factory; gated areas retargeted to this stack.
@@ -264,7 +261,7 @@ answers (ADR 0013).
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
 - **Status:** accepted
-- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93); auto-merge gate waits for FAC-012
+- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-roadmap-refresh-writes-status-to-main.md`); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93)
 - **Acceptance:**
   1. The roadmap's status view is produced by a script from the GitHub issues: each issue's state
      and labels, its "blocked by" links, whether a cited requirement still has an **Open:** line,
@@ -279,13 +276,16 @@ answers (ADR 0013).
      **What it can do** list, the roadmap's prose, its epic and wave tables, the wave notes, the
      Retros table and the guide pages. No script generates them.
   5. A change to the issues refreshes the status view without an agent editing it.
-  6. CI's write access is limited to the refresh branch `chore/roadmap-refresh` and its pull
-     request, and to the status view. The refresh pull request merges itself under the exception in
-     FAC-012 item 6.
+  6. The refresh workflow commits the generated status view directly to `main`; its diff changes
+     only the content between the roadmap markers and matches the generator output. It creates no
+     refresh branch or pull request. The workflow retains only the permissions needed to read issues
+     and write repository contents.
 - **History:** 2026-12-14: carried over from the source factory, where ADRs recorded CI's write
   access; this repository has no such ADR yet, so building it needs one. 2026-12-14: ADR 0014
-  (`docs/adr/0014-ci-write-access-for-roadmap-refresh.md`, #79) proposed for owner acceptance to
-  record the refresh branch, pull request, marker boundary, and minimal workflow permissions.
+  (requested by #79) proposed for owner acceptance to record the refresh branch, pull request,
+  marker boundary, and minimal workflow permissions.
+  2026-12-15: the owner chose the direct-to-`main` exception for this generated status view; ADR
+  0014 records the updated boundary.
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.

@@ -32,7 +32,7 @@ on staging, then production (ADR 0004)
 | PR | one issue = one PR; the title is a Conventional Commit; body sections: Problem, Approach, Tests, Risk, Exclusions, Questions, Lessons; `Closes #N` |
 | Who merges | **the owner only**; agents never merge |
 | Merge method | squash, then delete the branch |
-| `main` | changed only through PRs (the one exception is the initial import of the specs and the factory) |
+| `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014); the initial import of the specs and factory is also exempt |
 | CI | must be green before merging (GitHub Actions; arrives with the scaffold in wave 1) |
 | Undecided design | routine gaps are settled at the recommendation and listed under **Decisions taken**; the owner vetoes in a PR comment. Only product, contradiction, gated, schema or privacy gaps are asked, once, in one batch on the issue |
 | Freeze | from 27 December 2026: fixes only, no migrations; anything else waits until after the event |
