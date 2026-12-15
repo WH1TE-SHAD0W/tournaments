@@ -116,6 +116,164 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
   });
 }
 
+export interface ImportPreviewRow {
+  rowNumber: number;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  status: 'valid' | 'invalid' | 'possible duplicate';
+  reason?: string;
+}
+
+export interface ImportExecuteResult {
+  importedCount: number;
+  errors: Array<{ rowNumber: number; reason: string }>;
+}
+
+function normalizeName(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export async function previewBulkImport(db: Db, content: string): Promise<ImportPreviewRow[]> {
+  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  if (lines.length === 0) {
+    return [];
+  }
+
+  let startIndex = 0;
+  const firstLineLower = lines[0].toLowerCase();
+  if (firstLineLower.includes('name') || firstLineLower.includes('meno') || firstLineLower.includes('age') || firstLineLower.includes('vek')) {
+    startIndex = 1;
+  }
+
+  const existingPlayers = await db.select({ name: players.name, age: players.age }).from(players);
+  const existingSet = new Set(existingPlayers.map((p) => `${normalizeName(p.name)}_${p.age}`));
+
+  const previewRows: ImportPreviewRow[] = [];
+
+  for (let i = startIndex; i < lines.length; i++) {
+    const line = lines[i];
+    const rowNumber = i + 1;
+    const parts = line.split(/[,;\t]+/).map((p) => p.trim());
+
+    if (parts.length < 3) {
+      previewRows.push({
+        rowNumber,
+        name: parts[0] || '',
+        age: parts[1] ? Number(parts[1]) : null,
+        sex: parts[2] || null,
+        status: 'invalid',
+        reason: 'Missing fields (expected name, age, sex)',
+      });
+      continue;
+    }
+
+    const rawName = parts[0];
+    const rawAge = parts[1];
+    const rawSex = parts[2];
+
+    const nameClean = rawName.replace(/^["']|["']$/g, '').trim();
+    if (!nameClean || nameClean.length > 80) {
+      previewRows.push({
+        rowNumber,
+        name: rawName,
+        age: Number(rawAge) || null,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid name (must be 1–80 characters)',
+      });
+      continue;
+    }
+
+    const ageNum = Number(rawAge);
+    if (isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 4 || ageNum > 100) {
+      previewRows.push({
+        rowNumber,
+        name: nameClean,
+        age: isNaN(ageNum) ? null : ageNum,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid age (must be a whole number between 4 and 100)',
+      });
+      continue;
+    }
+
+    const sexClean = rawSex.replace(/^["']|["']$/g, '').trim().toUpperCase();
+    if (!sexClean) {
+      previewRows.push({
+        rowNumber,
+        name: nameClean,
+        age: ageNum,
+        sex: rawSex,
+        status: 'invalid',
+        reason: 'Invalid sex',
+      });
+      continue;
+    }
+
+    const key = `${normalizeName(nameClean)}_${ageNum}`;
+    const isDup = existingSet.has(key);
+
+    previewRows.push({
+      rowNumber,
+      name: nameClean,
+      age: ageNum,
+      sex: sexClean,
+      status: isDup ? 'possible duplicate' : 'valid',
+    });
+  }
+
+  return previewRows;
+}
+
+export async function executeBulkImport(db: Db, content: string, actorWho = 'admin@tournaments.sk'): Promise<ImportExecuteResult> {
+  const preview = await previewBulkImport(db, content);
+  let importedCount = 0;
+  const errors: Array<{ rowNumber: number; reason: string }> = [];
+
+  await db.transaction(async (tx) => {
+    for (const row of preview) {
+      if (row.status === 'invalid') {
+        errors.push({ rowNumber: row.rowNumber, reason: row.reason || 'Invalid row' });
+        continue;
+      }
+
+      const rawToken = randomBytes(16).toString('hex');
+      const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+      const [inserted] = await (tx as unknown as Db).insert(players).values({
+        name: row.name,
+        age: row.age!,
+        sex: row.sex!,
+        status: 'active',
+        source: 'admin',
+        personalTokenHash,
+        isDuplicate: row.status === 'possible duplicate',
+      }).returning();
+
+      await auditService.record(tx as unknown as Db, {
+        who: actorWho,
+        what: 'player.import',
+        before: null,
+        after: {
+          id: inserted.id,
+          name: inserted.name,
+          age: inserted.age,
+          sex: inserted.sex,
+          status: inserted.status,
+          source: inserted.source,
+          isDuplicate: inserted.isDuplicate,
+        },
+        playerId: inserted.id,
+      });
+
+      importedCount++;
+    }
+  });
+
+  return { importedCount, errors };
+}
+
 export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;
