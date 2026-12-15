@@ -18,5 +18,10 @@ export const editPlayerSchema = z.object({
   divisionId: z.string().uuid().optional().nullable(),
 });
 
+export const importPreviewSchema = z.object({
+  content: z.string().min(1, 'Content is required'),
+});
+
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
+export type ImportPreviewInput = z.infer<typeof importPreviewSchema>;

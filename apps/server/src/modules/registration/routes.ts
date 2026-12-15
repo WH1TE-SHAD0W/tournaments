@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
-import { getAdminPlayers, addPlayerByHand, editPlayer } from './service.js';
+import { getAdminPlayers, addPlayerByHand, editPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, editPlayerSchema } from './validation.js';
+import { addPlayerSchema, editPlayerSchema, importPreviewSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { Db } from '../../lib/db.js';
@@ -41,6 +41,25 @@ export function createRegistrationRoutes(db: Db) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
         return c.json({ player: updated });
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    .post('/import/preview', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
+      try {
+        const body = await c.req.json();
+        const rows = await previewBulkImport(db, body.content);
+        return c.json({ rows });
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    .post('/import/execute', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
+      try {
+        const body = await c.req.json();
+        const actorWho = 'admin@tournaments.sk';
+        const result = await executeBulkImport(db, body.content, actorWho);
+        return c.json(result, 201);
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
