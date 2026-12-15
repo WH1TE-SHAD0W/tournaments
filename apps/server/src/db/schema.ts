@@ -1,23 +1,24 @@
-import { pgTable, text, integer, boolean, timestamp, pgEnum, uuid } from 'drizzle-orm/pg-core';
+/**
+ * Combined Drizzle PostgreSQL schema (ADR 0010, ADR 0011).
+ *
+ * Each module defines its tables in `apps/server/src/modules/<module>/schema.ts`
+ * and is re-exported here so `drizzle(pool, { schema })` and `drizzle-kit`
+ * share a single view of the schema:
+ * - registration
+ * - divisions
+ * - scoring
+ * - live
+ * - tables
+ * - playoffs
+ * - public
+ * - admin
+ * - privacy
+ * - idempotency
+ */
+export * from '../modules/idempotency/schema.js';
+export * from '../modules/audit/schema.js';
+export * from '../modules/rate-limit/schema.js';
+export * from '../modules/tournament/schema.js';
+export * from '../modules/auth/schema.js';
+export * from '../modules/registration/schema.js';
 
-export const playerStatusEnum = pgEnum('player_status', ['active', 'withdrawn', 'waitlist', 'pending']);
-export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
-
-export const players = pgTable('players', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull(),
-  age: integer('age').notNull(),
-  sex: text('sex').notNull(),
-  phone: text('phone'),
-  email: text('email'),
-  status: playerStatusEnum('status').notNull().default('active'),
-  source: playerSourceEnum('source').notNull().default('qr'),
-  divisionId: uuid('division_id'),
-  personalTokenHash: text('personal_token_hash').notNull(),
-  isDuplicate: boolean('is_duplicate').notNull().default(false),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
-
-export type Player = typeof players.$inferSelect;
-export type NewPlayer = typeof players.$inferInsert;

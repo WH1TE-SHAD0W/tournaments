@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { players, playerStatusEnum, playerSourceEnum } from '../schema';
+import { players, playerStatusEnum, playerSourceEnum } from '../schema.js';
 
 describe('REG-002, REG-003 AC2, REG-005, REG-006 AC1: Player table schema', () => {
   it('REG-002 AC1: defines required player fields (name, age, sex, optional phone and email)', () => {
