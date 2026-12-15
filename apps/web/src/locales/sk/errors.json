@@ -1,0 +1,19 @@
+{
+  "VALIDATION_ERROR": "Niektoré údaje sú neplatné. Skontrolujte formulár a skúste to znova.",
+  "BAD_REQUEST": "Neplatná požiadavka. Skúste to znova.",
+  "UNAUTHORIZED": "Na túto akciu je potrebné prihlásenie.",
+  "INVALID_PIN": "Nesprávny PIN rozhodcu. Skúste to znova.",
+  "PIN_VERSION_MISMATCH": "PIN rozhodcu bol zmenený. Zadajte prosím aktuálny PIN.",
+  "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+  "REGISTRATION_CLOSED": "Registrácia na turnaj je momentálne uzavretá.",
+  "TURNSTILE_FAILED": "Overenie proti robotom zlyhalo. Skúste to znova.",
+  "NOT_FOUND": "Požadovaný záznam sa nenašiel.",
+  "CONFLICT": "Požiadavka je v konflikte s aktuálnym stavom. Obnovte stránku a skúste to znova.",
+  "REGISTRATION_FULL": "Kapacita registrácie na turnaj je naplnená.",
+  "MATCH_ALREADY_LIVE": "Zápas už prebieha na inom stole alebo u iného rozhodcu.",
+  "MATCH_LOCKED": "Zápas je uzamknutý a nedá sa upravovať.",
+  "STALE_VERSION": "Údaje zápasu boli medzitým zmenené. Obnovte stav a skúste to znova.",
+  "INVALID_STATE": "Túto akciu nie je možné vykonať v aktuálnom stave.",
+  "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
+  "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova."
+}
