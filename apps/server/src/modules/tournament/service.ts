@@ -3,6 +3,7 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
+import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
 
@@ -82,7 +83,15 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.date !== undefined) updateData.date = input.date;
     if (input.venue !== undefined) updateData.venue = input.venue;
     if (input.status !== undefined) updateData.status = input.status;
-    if (input.settings !== undefined) updateData.settings = input.settings;
+    if (input.settings !== undefined) {
+      if (typeof input.settings === 'object' && input.settings !== null) {
+        const existingSettings = beforeState.settings ? JSON.parse(beforeState.settings) : {};
+        const mergedSettings = { ...existingSettings, ...(input.settings as Record<string, unknown>) };
+        updateData.settings = JSON.stringify(mergedSettings);
+      } else if (typeof input.settings === 'string') {
+        updateData.settings = input.settings;
+      }
+    }
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
 
     if (input.registrationAction === 'open') {
@@ -122,6 +131,62 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     return {
       ...afterState,
       rawRegistrationKey,
+    };
+  });
+}
+
+export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    if (beforeState.status !== 'Draft') {
+      throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    await tx.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, 'current'));
+    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'tournament.start',
+      before: { status: beforeState.status },
+      after: { status: afterState.status },
+    });
+
+    return {
+      ...afterState,
+      changes: {
+        status: {
+          from: beforeState.status,
+          to: afterState.status,
+        },
+      },
+    };
+  });
+}
+
+export async function completeTournament(db: Db, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    if (beforeState.status !== 'Running') {
+      throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    await tx.update(tournaments).set({ status: 'Completed' }).where(eq(tournaments.id, 'current'));
+    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'tournament.complete',
+      before: { status: beforeState.status },
+      after: { status: afterState.status },
+    });
+
+    return {
+      ...afterState,
+      changes: {
+        status: {
+          from: beforeState.status,
+          to: afterState.status,
+        },
+      },
     };
   });
 }

@@ -56,6 +56,7 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 | `pr-manager` | 7 | the PR (push + create) | runs only after the reviewer approves; never merges |
 | `pr-reviewer` | 7 | one verification comment on the PR | read-only otherwise |
 | `feature-builder` | 2–7 | nothing | supervisor: delegates every step, cannot edit |
+| `builder` | 3–6, 8 | code, tests, specs, docs or factory fixes as loaded | GitHub read-only; `design/` read-only; runs pre-report verification gate |
 | `factory-steward` | 8 | the factory files (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` and what they generate, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) | fixes only lessons the owner approved; never pushes or merges |
 
 ## Skills (`.agents/skills/`)
@@ -64,8 +65,10 @@ FAC-005, FAC-008, FAC-014, FAC-016) arrive with the scaffold and later issues.
 |---|---|
 | `/ticket` | drafts an issue from a one-line idea and files it after confirmation |
 | `/build-feature` | runs steps 2–7 for one issue through the agents |
+| `/batch-issues` | organizes live startable issues into conflict-free parallel tracks and outputs a staged `/goal` prompt |
 | `/retro` | runs step 8 for one roadmap wave |
 | `feature-breakdown` | turns a feature into an epic and its tasks: the owner's questions, a spec PR, then the tasks citing requirement IDs, blocked-by links and the roadmap |
+| `implement` | implementation and QA checklist for tournament app features and fixes (code, tests, pre-report verification gate) |
 | `/git-commit`, `/git-pr-summary` | write the commit message and the PR body |
 | `adr` | writes an Architecture Decision Record |
 | `github-issues` | issue, label and status conventions |

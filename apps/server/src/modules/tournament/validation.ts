@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
+export const registrationSettingsSchema = z.object({
+  playerCap: z.number().int().positive().optional().nullable(),
+  waitlistEnabled: z.boolean().optional(),
+  approvalMode: z.boolean().optional(),
+  phoneRequired: z.boolean().optional(),
+  emailRequired: z.boolean().optional(),
+});
+
 export const matchFormatsSchema = z.object({
   group: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(3),
   playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional().default({}),
 });
 
-export const tournamentSettingsSchema = z.object({
+export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   matchFormats: matchFormatsSchema.optional(),
   targetGroupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().optional(),

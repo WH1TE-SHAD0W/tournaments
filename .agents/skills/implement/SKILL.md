@@ -1,0 +1,24 @@
+---
+name: implement
+description: "Implementation and QA checklist for tournament app features and fixes (packages/rules, apps/server, apps/web, migrations, and Vitest/Playwright tests). Load when writing application code or tests."
+---
+
+# Implement — code & test checklist
+
+## Code rules (ADRs 0005, 0006, 0008, 0010, 0011, 0012)
+- **Scope:** `packages/rules/src/`, `apps/server/src/`, `apps/server/migrations/`, `apps/web/src/` (including `locales/sk/`). Smallest change that satisfies the cited requirements; no speculative features.
+- **Rules (`packages/rules`):** pure functions only (no I/O, clock, or randomness except injected RNG). Server and SPA call them, never re-implement.
+- **Server (`apps/server`):** routes call services; services own queries; cross-module calls go through `service.ts`. Tap writes `LiveMatchState` + same-tx `NOTIFY`. One Drizzle schema file per module; never edit applied migrations (use `pnpm --filter server db:generate`). Ask instead of defaulting unsettled DB schema (`AGENTS.md` §1).
+- **Privacy & text:** never log names, ages, contact details, tokens, keys, or PIN; use the `pii-sanitizer` skill on free-text logs/errors. Public endpoints return public fields only. UI strings only in `apps/web/src/locales/sk/`; server returns error codes.
+- **v0 screens (ADR 0012):** port from `design/v0/` (`design/v0/README.md`). Keep layout, components, classes, colours, and copy; replace only Next.js APIs, mocks, and fake handlers. Missing design → stop and report **design pending**.
+- **Spec status:** set each delivered requirement's **Status** to `implemented` and fill **Delivered by** in `docs/specs/`; change nothing else in the spec.
+
+## Test rules (`factory/rules/tests.md`)
+- **`packages/rules`:** Vitest unit tests from worked examples in `docs/01-rules.md`.
+- **`apps/server`:** Vitest integration tests against real Postgres (`pnpm db:up`), never a mocked DB.
+- **`apps/web` (`e2e/`):** Playwright WebKit at phone (390×844) and TV (1920×1080).
+- **Traceability (ADR 0002):** at least one test per acceptance item naming the requirement ID (`it("RUL-004 AC2: ...")`).
+- **Synthetic data only:** Slovak sample names from `docs/05-slovak.md` and `example.test` emails.
+- **Adversarial cases (apply what fits):** empty/whitespace strings, boundary/over-limit values, unknown IDs (404), SQL metacharacters & `%`/`_`, diacritics search (`unaccent`), HTML/script payloads as plain text, 401/403 auth/PIN/key checks, public response leak checks (PRV-001), out-of-order taps / stale match version / duplicate request IDs.
+- **No chatter:** never send `send_message` progress updates or "I am ready to implement" turns; start implementing immediately and send one final report when done (or if blocked).
+- **Pre-report verification gate:** run a single pre-report command verifying `git diff --stat main...HEAD` is non-empty, `git status --short` is clean of uncommitted tracked edits, and `pnpm --filter <pkg> lint && pnpm --filter <pkg> typecheck && pnpm --filter <pkg> test` (plus `pnpm e2e` if UI changed) pass; quote the exact summary lines.
