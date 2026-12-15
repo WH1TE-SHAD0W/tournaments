@@ -42,6 +42,7 @@ describe('Balanced group sizes (RUL-005 AC1, AC2, AC4)', () => {
     expect(getSmallDivisionOptions(2)).toEqual([]);
     expect(getSmallDivisionOptions(1)).toEqual([]);
   });
+  it('RUL-005 AC4: sizes are recalculated from current player count each time', () => {
     expect(groupSizes(10, { targetSize: 4 })).toEqual([4, 3, 3]);
     expect(groupSizes(11, { targetSize: 4 })).toEqual([4, 4, 3]);
     expect(groupSizes(12, { targetSize: 4 })).toEqual([4, 4, 4]);
