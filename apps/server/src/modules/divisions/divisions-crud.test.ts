@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
+import { players } from '../registration/schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
@@ -269,6 +270,57 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(idemRes.status).toBe(200);
       const idemBody = (await idemRes.json()) as { minAge: number };
       expect(idemBody.minAge).toBe(21);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-002 AC1, AC4 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const service = createDivisionsService();
+      // Create default divisions
+      await service.createDefaultDivisions(db, tournamentId);
+
+      // Add players via database or registration service
+      // We can insert players directly or via addPlayerByHand
+      await db.insert(players).values([
+        { name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1' },
+        { name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2' },
+        { name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3' },
+      ]);
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      const res = await app.request('/api/divisions/suggestion', {
+        headers: {
+          'x-request-id': 'req-sug-1',
+        },
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        assignments: Array<{ playerId: string; divisionId: string }>;
+        counts: Array<{ divisionId: string; count: number }>;
+        unplaced: string[];
+        flagged: string[];
+      };
+
+      expect(data.assignments).toHaveLength(3);
+      // Kids has 2 players (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-kids`);
+      // Men 18-35 has 1 player (< 3) -> should be flagged
+      expect(data.flagged).toContain(`${tournamentId}-men-18-35`);
     } finally {
       await cleanup();
     }
