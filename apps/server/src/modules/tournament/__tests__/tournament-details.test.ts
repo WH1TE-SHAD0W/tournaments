@@ -180,6 +180,83 @@ describe('ADM-002: Tournament details read and update', () => {
     }
   });
 
+  it('ADM-002 AC2 & PLT-001: per-move endpoints (POST /start, POST /complete), forward-only enforcement, audit logs, changes list, and idempotency', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournament = await getOrCreateTournament(db);
+      expect(tournament.status).toBe('Draft');
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+
+      // 1. Forward-only rejection: Try completing while in Draft (skipping Running) -> 400
+      const resSkipComplete = await app.request('/api/tournament/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-skip-1' },
+      });
+      expect(resSkipComplete.status).toBe(400);
+
+      // 2. Valid move: Start tournament (Draft -> Running)
+      const resStart = await app.request('/api/tournament/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-start-1' },
+      });
+      expect(resStart.status).toBe(200);
+      const jsonStart = await resStart.json() as { status: string; changes: { status: { from: string; to: string } } };
+      expect(jsonStart.status).toBe('Running');
+      expect(jsonStart.changes).toEqual({
+        status: { from: 'Draft', to: 'Running' },
+      });
+
+      // 3. Idempotency (PLT-001 AC2): Replaying same x-request-id returns cached response
+      const resStartIdem = await app.request('/api/tournament/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-start-1' },
+      });
+      expect(resStartIdem.status).toBe(200);
+      const jsonStartIdem = await resStartIdem.json() as { status: string; changes: { status: { from: string; to: string } } };
+      expect(jsonStartIdem.changes).toEqual({
+        status: { from: 'Draft', to: 'Running' },
+      });
+
+      // 4. Forward-only rejection: Try starting again while Running -> 400
+      const resRestart = await app.request('/api/tournament/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-start-2' },
+      });
+      expect(resRestart.status).toBe(400);
+
+      // 5. Valid move: Complete tournament (Running -> Completed)
+      const resComplete = await app.request('/api/tournament/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-complete-1' },
+      });
+      expect(resComplete.status).toBe(200);
+      const jsonComplete = await resComplete.json() as { status: string; changes: { status: { from: string; to: string } } };
+      expect(jsonComplete.status).toBe('Completed');
+      expect(jsonComplete.changes).toEqual({
+        status: { from: 'Running', to: 'Completed' },
+      });
+
+      // 6. Forward-only rejection: Try starting while Completed -> 400
+      const resStartCompleted = await app.request('/api/tournament/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-start-3' },
+      });
+      expect(resStartCompleted.status).toBe(400);
+
+      // 7. Verify audit entries recorded tournament.start and tournament.complete
+      const auditLogModule = await import('../../audit/schema.js');
+      const auditEntries = await db.select().from(auditLogModule.auditEntries);
+      const startAudit = auditEntries.find((e) => e.what === 'tournament.start');
+      const completeAudit = auditEntries.find((e) => e.what === 'tournament.complete');
+      expect(startAudit).toBeDefined();
+      expect(completeAudit).toBeDefined();
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('REG-005 AC1, ADM-002 AC1 & PLT-001: admin stores and updates registration settings (player cap, waitlist, approval mode, phone/email requirements) with validation and audit logging', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
