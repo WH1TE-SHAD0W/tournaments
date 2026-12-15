@@ -190,15 +190,15 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-009 Running the app from its Compose files is documented
-- **Status:** implemented
-- **Delivered by:** `docs/guide/quick-start.md` (#150)
+- **Status:** accepted
+- **Delivered by:** `docs/guide/quick-start.md` (#150); `docs/development.md` (#203)
 - **Acceptance:**
   1. `docs/guide/quick-start.md` takes a fresh clone to a running app locally (Postgres in Docker,
      migrations, seed, dev servers), and `docs/development.md` describes the staging and production
      Compose stacks, the Cloudflare Tunnel and how a deploy and a rollback are done, from the files in
      `compose/`.
 - **History:** 2026-12-14: retargeted from Cloudflare infrastructure as code to Docker Compose
-  (ADR 0004).
+  (ADR 0004). 2026-12-15: staging/production stack documentation, Cloudflare Tunnel, deploy and rollback fully detailed in `docs/development.md` by #203.
 
 ### FAC-012 A change that meets its spec merges without waiting for the owner
 - **Status:** accepted
