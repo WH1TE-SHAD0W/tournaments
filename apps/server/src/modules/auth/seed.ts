@@ -12,10 +12,17 @@ const logger = createLogger();
  * Ensures admins exist with correct hashed passwords and 'admin' role.
  * Values and passwords are never logged (FAC-016 / pii-sanitizer).
  */
-export async function seedAdmins(): Promise<void> {
-  const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
-  const pool = new pg.Pool({ connectionString });
-  const db = drizzle(pool, { schema });
+export async function seedAdmins(providedDb?: unknown): Promise<void> {
+  let db: ReturnType<typeof drizzle<typeof schema>>;
+  let pool: pg.Pool | undefined;
+
+  if (providedDb) {
+    db = providedDb as ReturnType<typeof drizzle<typeof schema>>;
+  } else {
+    const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
+    pool = new pg.Pool({ connectionString });
+    db = drizzle(pool, { schema });
+  }
 
   const adminEmail1 = process.env.ADMIN_1_EMAIL;
   const adminPass1 = process.env.ADMIN_1_PASSWORD;
@@ -39,7 +46,7 @@ export async function seedAdmins(): Promise<void> {
       const existing = await db.select().from(user).where(eq(user.email, admin.email)).limit(1);
       if (existing.length === 0) {
         const now = new Date();
-        const userId = `admin-${Math.random().toString(36).substring(2, 9)}`;
+        const userId = `admin-${globalThis.crypto.randomUUID()}`;
         
         await db.insert(user).values({
           id: userId,
@@ -52,7 +59,7 @@ export async function seedAdmins(): Promise<void> {
         });
 
         await db.insert(account).values({
-          id: `acc-${Math.random().toString(36).substring(2, 9)}`,
+          id: `acc-${globalThis.crypto.randomUUID()}`,
           accountId: userId,
           providerId: 'credential',
           userId: userId,
@@ -67,6 +74,8 @@ export async function seedAdmins(): Promise<void> {
   } catch (err) {
     logger.error('Failed to seed admin account', { err: String(err) });
   } finally {
-    await pool.end();
+    if (pool) {
+      await pool.end();
+    }
   }
 }

@@ -12,8 +12,8 @@ describe('Auth & Admin Seeding (ADM-001)', () => {
       process.env.ADMIN_1_PASSWORD = 'secure-password-123';
       process.env.ADMIN_1_NAME = 'Admin Principal';
 
-      // Run seed function
-      await seedAdmins();
+      // Run seed function with test database instance
+      await seedAdmins(db);
 
       const admins = await db.select().from(user);
       expect(admins.length).toBeGreaterThanOrEqual(1);
