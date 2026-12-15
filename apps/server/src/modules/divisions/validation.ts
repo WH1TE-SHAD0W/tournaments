@@ -33,5 +33,18 @@ export const updateDivisionSchema = z.object({
   stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional(),
 });
 
+export const mergeDivisionsSchema = z.object({
+  sourceDivisionIds: z.array(z.string().min(1)).min(1),
+  targetDivisionId: z.string().min(1),
+});
+
+export const splitDivisionSchema = z.object({
+  sourceDivisionId: z.string().min(1),
+  newDivision: createDivisionSchema,
+  playerIds: z.array(z.string().min(1)).min(1),
+});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
+export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
+export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;

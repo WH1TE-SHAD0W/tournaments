@@ -1,6 +1,6 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, inArray } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
@@ -313,6 +313,11 @@ export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;
   q?: string;
+}
+
+export async function updatePlayersDivision(db: Db, playerIds: string[], targetDivisionId: string | null) {
+  if (playerIds.length === 0) return;
+  await db.update(players).set({ divisionId: targetDivisionId, updatedAt: new Date() }).where(inArray(players.id, playerIds));
 }
 
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
