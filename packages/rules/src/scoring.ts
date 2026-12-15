@@ -5,6 +5,69 @@
 import { MatchScoreState, FinishedSet } from './matchState';
 
 /**
+ * Validates a list of finished sets for a given BestOf match format (RUL-001 AC3).
+ * Returns null if valid, or a string reason if invalid:
+ * - Negative or non-integer points in any set.
+ * - A set that should already have ended (e.g. 12-9, 13-10).
+ * - An unfinished set.
+ * - Sets added after the match was already won.
+ * - More sets than the best-of format allows.
+ */
+export function validateScore(sets: readonly FinishedSet[], bestOf: 3 | 5 | 7): string | null {
+  if (bestOf !== 3 && bestOf !== 5 && bestOf !== 7) {
+    return `Invalid bestOf format: ${bestOf}`;
+  }
+
+  const needed = setsNeededToWin(bestOf);
+  const maxSets = bestOf;
+
+  if (sets.length > maxSets) {
+    return `Too many sets: match allows at most ${maxSets} sets for best of ${bestOf}`;
+  }
+
+  let p1Wins = 0;
+  let p2Wins = 0;
+
+  for (let i = 0; i < sets.length; i++) {
+    const set = sets[i];
+    const a = set.player1Points;
+    const b = set.player2Points;
+
+    // Check if match was already won in a previous set
+    if (p1Wins >= needed || p2Wins >= needed) {
+      return `Set added after the match was already won`;
+    }
+
+    // Check negative points or non-integers
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
+      return `Negative or non-integer points are not allowed`;
+    }
+
+    // Check if set is finished validly
+    if (!isSetFinished(a, b)) {
+      return `Unfinished set: ${a}-${b}`;
+    }
+
+    // Check if set should already have ended (e.g. 12-9, 13-10)
+    const prevA1 = Math.max(a - 1, 0);
+    const prevB1 = b;
+    const prevA2 = a;
+    const prevB2 = Math.max(b - 1, 0);
+    if (isSetFinished(prevA1, prevB1) || isSetFinished(prevA2, prevB2)) {
+      return `Set should already have ended: ${a}-${b}`;
+    }
+
+    if (a > b) {
+      p1Wins++;
+    } else {
+      p2Wins++;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Decides whether a single table tennis set is finished (RUL-001 AC1).
  * A set is finished when a player has at least 11 points and leads by at least 2.
  * Non-integer or negative point counts are not valid finished sets and return false.
