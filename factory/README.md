@@ -36,7 +36,7 @@ generated:
 | `shell` | guard mode: `gh-readonly`, `readonly`, `docs-writer`, `pr-writer`, `pr-review` | `bash-guard.mjs <mode>` hook | shell permission rules | `bash-guard.mjs <mode>` in the agent's hooks file |
 | `edit-guard` | `design` (never write `design/`) or `temp-only` | `design-guard` / `tmp-write-guard` hook | edit permission rules | the same guard in the agent's hooks file |
 | `verify-on-stop` | typecheck and test before finishing | Stop hook | an instruction in the prompt | Stop hook (`decision: continue`) |
-| `model` | `inherit`, `fast`, or `lite` | `inherit` / `sonnet` / `haiku` | the session's model | `inherit` / `flash` / `flash_lite` |
+| `model` | `inherit` or `fast` | `inherit` / `sonnet` | the session's model | `inherit` / `flash` |
 
 ## Enforcement per tool
 
@@ -57,11 +57,14 @@ and through the generated OpenCode rules. Add a case there with every guard chan
 
 ## Typical flow (any tool)
 
-0. New behaviour: `builder` (loading `spec-author`) drafts the requirements in `docs/specs/`, and you merge the spec PR.
-1. `/ticket add a search box to the menu page`: main session drafts via `github-issues`, you approve, the issue is filed.
-2. `/build-feature 12`: main session gathers (`gather-ticket.mjs 12`), `builder` implements/tests/documents in one context, `reviewer` audits, main session opens PR (`/git-pr-summary`), `reviewer` (`pr-verify`) comments.
+0. New behaviour: `spec-writer` drafts the requirements in `docs/specs/`, and you merge the spec PR.
+1. `/ticket add a search box to the menu page`: issue-manager drafts, you approve, the issue is filed.
+2. `/build-feature 12`: gather, developer, tester, documenter, reviewer, PR, PR check, report. Or run
+   `feature-builder` as the main agent (Claude Code: `claude --agent feature-builder`; OpenCode and
+   Antigravity: pick it as the agent) and give it the issue number.
 3. `/git-commit 12`, then `/git-pr-summary 12`: a PR with `Closes #12` and a **Lessons** section.
-4. When a roadmap wave closes: `/retro <wave>` collects lessons via `builder`, you approve them, and `builder` opens fix PRs via the main session.
+4. When a roadmap wave closes: `/retro <wave>` files the lessons, you approve them, and the steward
+   opens fix PRs.
 
 Parallel batches are capped at 4–6 non-overlapping issues (never >1 PR adding dependencies or touching shared hot files in parallel), with mechanical work routed to `fast` (`flash`/`sonnet`); see `docs/workflow.md`.
 
