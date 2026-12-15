@@ -17,4 +17,17 @@ void i18next.use(initReactI18next).init({
   },
 });
 
+type ErrorTranslationKey = keyof typeof skResources.errors;
+
+/**
+ * Translates a machine-readable server error code into Slovak user-facing copy (I18N-001 AC3).
+ * Unknown codes fall back to `errors:INTERNAL_ERROR` so raw codes are never shown to users.
+ */
+export function translateErrorCode(code: string): string {
+  if (code in skResources.errors) {
+    return i18next.t(code as ErrorTranslationKey, { ns: 'errors' });
+  }
+  return i18next.t('INTERNAL_ERROR', { ns: 'errors' });
+}
+
 export default i18next;
