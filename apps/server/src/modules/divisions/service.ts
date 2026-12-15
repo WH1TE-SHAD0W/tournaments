@@ -118,6 +118,12 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 
+        const nextMinAge = input.minAge !== undefined ? input.minAge : current.minAge;
+        const nextMaxAge = input.maxAge !== undefined ? input.maxAge : current.maxAge;
+        if (nextMinAge > nextMaxAge) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, input.minAge !== undefined ? 'minAge' : 'maxAge');
+        }
+
         const updateData: Record<string, unknown> = {};
         if (input.name !== undefined) updateData.name = input.name;
         if (input.minAge !== undefined) updateData.minAge = input.minAge;
