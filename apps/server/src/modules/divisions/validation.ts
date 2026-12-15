@@ -14,6 +14,9 @@ export const createDivisionSchema = z.object({
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional().default('head_to_head'),
   bestOfOverrides: z.string().optional().default('{}'),
   stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional().default('pool'),
+}).refine((data) => data.minAge <= data.maxAge, {
+  message: 'minAge must be less than or equal to maxAge',
+  path: ['minAge'],
 });
 
 export const updateDivisionSchema = z.object({

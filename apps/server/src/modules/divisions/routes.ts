@@ -67,11 +67,14 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     '/:id',
     adminAuthMiddleware,
     idempotency,
-    validateRequest({ body: updateDivisionSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const input = await c.req.json();
-      const updated = await service.updateDivision(db, id, input);
+      const rawJson = await c.req.json();
+      const parsed = updateDivisionSchema.safeParse(rawJson);
+      if (!parsed.success) {
+        throw parsed.error;
+      }
+      const updated = await service.updateDivision(db, id, parsed.data);
       return c.json({
         id: updated.id,
         tournamentId: updated.tournamentId,

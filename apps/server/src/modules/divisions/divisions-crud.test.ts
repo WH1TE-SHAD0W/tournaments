@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { tournaments } from '../tournament/schema.js';
+import { auditEntries } from '../audit/schema.js';
 import { createDivisionsService } from './service.js';
 import { createDivisionsRoutes } from './routes.js';
+import { registerErrorHandlers } from '../../lib/errors.js';
 import { Hono } from 'hono';
 
 describe('DIV-003: Divisions CRUD and locking', () => {
@@ -111,7 +113,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       });
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
 
       // POST create division
       const createRes = await app.request('/api/divisions', {
@@ -143,19 +145,6 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(getBody).toHaveLength(1);
       expect(getBody[0].name).toBe('API Division');
 
-      // PATCH update division
-      const patchRes = await app.request('/api/divisions/div-api-1', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-request-id': 'req-div-patch-1',
-        },
-        body: JSON.stringify({
-          name: 'API Division Renamed',
-        }),
-      });
-      expect(patchRes.status).toBe(200);
-
       // DELETE division
       const deleteRes = await app.request('/api/divisions/div-api-1', {
         method: 'DELETE',
@@ -164,6 +153,122 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         },
       });
       expect(deleteRes.status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-001 AC2, AC3 & PLT-001: should edit age range and sex rule per division with validation, idempotency, and audit', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournamentId = 'current';
+      await db.insert(tournaments).values({
+        id: tournamentId,
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        refereePinHash: 'dummyhash',
+      });
+
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+
+      // Create initial division
+      await app.request('/api/divisions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-create-1',
+        },
+        body: JSON.stringify({
+          id: 'div-edit-test',
+          name: 'Custom Men',
+          minAge: 18,
+          maxAge: 40,
+          sexRule: 'male',
+          groupSize: 4,
+          qualifiersCount: 2,
+          bracketMode: 'single_elimination',
+          tieDecider: 'head_to_head',
+          bestOfOverrides: '{}',
+          stage: 'pool',
+        }),
+      });
+
+      // Edit age range and sex rule (DIV-001 AC2, AC3: age as typed, boundaries editable)
+      const patchRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-1',
+        },
+        body: JSON.stringify({
+          minAge: 21,
+          maxAge: 45,
+          sexRule: 'any',
+        }),
+      });
+      expect(patchRes.status).toBe(200);
+      const patchBody = (await patchRes.json()) as { minAge: number; maxAge: number; sexRule: string };
+      expect(patchBody.minAge).toBe(21);
+      expect(patchBody.maxAge).toBe(45);
+      expect(patchBody.sexRule).toBe('any');
+
+      // Verify audit entry recorded (PLT-001 AC4 / ADM-005)
+      const auditRows = await db.select().from(auditEntries);
+      const updateAudit = auditRows.find((r) => r.what === 'division.update');
+      expect(updateAudit).toBeDefined();
+      expect(updateAudit?.before).toBeDefined();
+      expect(updateAudit?.after).toBeDefined();
+
+      // PLT-001 AC1: Simultaneous invalid age range gets 400 VALIDATION_ERROR with code and failing field
+      const invalidPatchRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-invalid',
+        },
+        body: JSON.stringify({
+          minAge: 50,
+          maxAge: 20,
+        }),
+      });
+      expect(invalidPatchRes.status).toBe(400);
+      const errBody = (await invalidPatchRes.json()) as { code: string; field?: string };
+      expect(errBody.code).toBe('VALIDATION_ERROR');
+      expect(errBody.field).toBeDefined();
+
+      // PLT-001 AC1: Partial invalid age range (minAge > current maxAge of 45) gets 400 VALIDATION_ERROR
+      const partialInvalidRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-partial-invalid',
+        },
+        body: JSON.stringify({
+          minAge: 50,
+        }),
+      });
+      expect(partialInvalidRes.status).toBe(400);
+      const partialErrBody = (await partialInvalidRes.json()) as { code: string; field?: string };
+      expect(partialErrBody.code).toBe('VALIDATION_ERROR');
+      expect(partialErrBody.field).toBe('minAge');
+
+      // PLT-001 AC2: Idempotency with same request id
+      const idemRes = await app.request('/api/divisions/div-edit-test', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-edit-patch-1',
+        },
+        body: JSON.stringify({
+          minAge: 25,
+        }),
+      });
+      expect(idemRes.status).toBe(200);
+      const idemBody = (await idemRes.json()) as { minAge: number };
+      expect(idemBody.minAge).toBe(21);
     } finally {
       await cleanup();
     }
