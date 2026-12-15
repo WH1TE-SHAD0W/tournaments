@@ -8,6 +8,8 @@
     "overline": "ROZHODCOVSKÝ PULT",
     "event_prefix": "RIVERSIDE OPEN",
     "brand_name": "RALLY",
+    "period": ".",
+    "dot": "•",
     "heading": "Prihlásenie rozhodcu",
     "description": "Zadaj spoločný turnajový PIN pre prístup k stolom.",
     "label": "SPOLOČNÝ PIN",

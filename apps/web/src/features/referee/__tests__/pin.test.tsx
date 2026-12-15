@@ -109,4 +109,21 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Príliš veľa nesprávnych pokusov/i);
   });
+
+  it('handles 400 / general error response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<RefereePinScreen />);
+    const input = screen.getByLabelText(/spoločný pin/i);
+    const submitButton = screen.getByRole('button', { name: /pokračovať k stolom/i });
+
+    fireEvent.change(input, { target: { value: '2468' } });
+    fireEvent.click(submitButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Pri prihlásení došlo k chybe/i);
+  });
 });
