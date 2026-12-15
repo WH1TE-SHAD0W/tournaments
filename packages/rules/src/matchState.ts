@@ -16,6 +16,8 @@ export interface MatchScoreState {
   readonly player2CurrentPoints: number;
   readonly firstServer: 1 | 2;
   readonly setIndex: number; // 0-indexed current set
+  readonly lastScorer?: 1 | 2;
+  readonly pointHistory?: readonly (1 | 2)[];
 }
 
 /**

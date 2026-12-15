@@ -6,6 +6,7 @@ import {
   isSetFinished,
   matchWinner,
   currentServer,
+  undo,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -199,6 +200,60 @@ describe('Current server computation (RUL-002)', () => {
     s = confirmSet(s);
     expect(s.setIndex).toBe(6);
     // Set 7: first server should be player 1
+    expect(currentServer(s)).toBe(1);
+  });
+});
+
+describe('Undo and server recomputation (RUL-003, RUL-002 AC4)', () => {
+  it('RUL-003 AC1: undo removes the last point of the current set', () => {
+    let s = createMatchScoreState(5, 1);
+    s = addPoint(s, 1);
+    s = addPoint(s, 2);
+    expect(s.player1CurrentPoints).toBe(1);
+    expect(s.player2CurrentPoints).toBe(1);
+
+    const undone = undo(s);
+    expect(undone.player1CurrentPoints).toBe(1);
+    expect(undone.player2CurrentPoints).toBe(0);
+  });
+
+  it('RUL-003 AC2: undo at 0-0 of a set after the first reopens the previous confirmed set at its final score', () => {
+    let s = createMatchScoreState(5, 1);
+    for (let i = 0; i < 11; i++) s = addPoint(s, 1);
+    s = confirmSet(s);
+    expect(s.setIndex).toBe(1);
+    expect(s.player1CurrentPoints).toBe(0);
+    expect(s.player2CurrentPoints).toBe(0);
+    expect(s.sets).toHaveLength(1);
+
+    const undone = undo(s);
+    expect(undone.setIndex).toBe(0);
+    expect(undone.sets).toHaveLength(0);
+    expect(undone.player1CurrentPoints).toBe(11);
+    expect(undone.player2CurrentPoints).toBe(0);
+  });
+
+  it('RUL-003 AC3: undo at 0-0 of the first set does nothing and throws', () => {
+    const s = createMatchScoreState(5, 1);
+    expect(s.setIndex).toBe(0);
+    expect(s.player1CurrentPoints).toBe(0);
+    expect(s.player2CurrentPoints).toBe(0);
+    expect(() => undo(s)).toThrowError(/cannot undo at 0-0 of the first set/i);
+  });
+
+  it('RUL-002 AC4: after an undo the computed server is the one for the restored score', () => {
+    let s = createMatchScoreState(5, 1); // Server 1
+    expect(currentServer(s)).toBe(1);
+
+    s = addPoint(s, 1); // 1-0, server 1
+    s = addPoint(s, 1); // 2-0, server 2
+    expect(currentServer(s)).toBe(2);
+
+    // Undo last point
+    s = undo(s);
+    expect(s.player1CurrentPoints).toBe(1);
+    expect(s.player2CurrentPoints).toBe(0);
+    // Server for 1-0 should be 1
     expect(currentServer(s)).toBe(1);
   });
 });
