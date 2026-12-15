@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.js';
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
+import { adminAuthMiddleware } from './lib/admin-middleware.js';
 
 export {
   ERROR_CODES,
@@ -34,12 +35,17 @@ function isApiPath(path: string): boolean {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
 
+  const adminApi = new Hono()
+    .use('*', adminAuthMiddleware)
+    .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
+
   const api = new Hono()
     // Module routers mount here as modules land (ADR 0011), e.g.:
     // .route("/public", publicRoutes)
     // .route("/register", registrationRoutes)
     // .route("/referee", scoringRoutes)
     // .route("/admin", adminRoutes)
+    .route('/admin', adminApi)
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()
