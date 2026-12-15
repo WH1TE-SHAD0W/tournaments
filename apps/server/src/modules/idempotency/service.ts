@@ -74,7 +74,7 @@ export function createIdempotencyMiddleware(db: Db): MiddlewareHandler {
     if (existing.length > 0) {
       const record = existing[0];
       c.header('X-Idempotent-Replay', 'true');
-      return c.json(JSON.parse(record.responseBody), record.status as any);
+      return c.json(JSON.parse(record.responseBody), record.status as Parameters<Context['json']>[1]);
     }
 
     c.set('requestId', requestId);
@@ -96,7 +96,7 @@ export function createIdempotencyMiddleware(db: Db): MiddlewareHandler {
             responseBody: textBody,
           })
           .onConflictDoNothing();
-      } catch (err) {
+      } catch (_err) {
         // Ignore duplicate concurrent insert
       }
     }

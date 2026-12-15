@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { createIdempotencyMiddleware, createIdempotencyService } from './service.js';
-import { idempotencyRequests } from './schema.js';
 import { Hono } from 'hono';
 
 describe('PLT-001 AC2: Idempotency middleware and service', () => {
@@ -12,7 +11,7 @@ describe('PLT-001 AC2: Idempotency middleware and service', () => {
 
       const res = await app.request('/mutation/test', { method: 'POST' });
       expect(res.status).toBe(400);
-      const body = await res.json();
+      const body = (await res.json()) as { code?: string };
       expect(body.code).toBe('VALIDATION_ERROR');
     } finally {
       await cleanup();
@@ -37,14 +36,14 @@ describe('PLT-001 AC2: Idempotency middleware and service', () => {
       const first = await service.checkAndStore(reqId, route, runMutation);
       expect(first.replayed).toBe(false);
       expect(first.status).toBe(200);
-      expect((first.body as any).counter).toBe(1);
+      expect((first.body as { counter: number }).counter).toBe(1);
       expect(counter).toBe(1);
 
       // Repeated call with same request id
       const second = await service.checkAndStore(reqId, route, runMutation);
       expect(second.replayed).toBe(true);
       expect(second.status).toBe(200);
-      expect((second.body as any).counter).toBe(1);
+      expect((second.body as { counter: number }).counter).toBe(1);
       expect(counter).toBe(1); // Counter did not increment!
     } finally {
       await cleanup();
@@ -68,7 +67,7 @@ describe('PLT-001 AC2: Idempotency middleware and service', () => {
         headers: { 'x-request-id': reqId },
       });
       expect(res1.status).toBe(200);
-      const body1 = await res1.json();
+      const body1 = (await res1.json()) as { sideEffectCount: number };
       expect(body1.sideEffectCount).toBe(1);
 
       // Second request with same X-Request-Id
@@ -78,7 +77,7 @@ describe('PLT-001 AC2: Idempotency middleware and service', () => {
       });
       expect(res2.status).toBe(200);
       expect(res2.headers.get('X-Idempotent-Replay')).toBe('true');
-      const body2 = await res2.json();
+      const body2 = (await res2.json()) as { sideEffectCount: number };
       expect(body2.sideEffectCount).toBe(1); // Replayed first response!
     } finally {
       await cleanup();
