@@ -82,7 +82,15 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.date !== undefined) updateData.date = input.date;
     if (input.venue !== undefined) updateData.venue = input.venue;
     if (input.status !== undefined) updateData.status = input.status;
-    if (input.settings !== undefined) updateData.settings = input.settings;
+    if (input.settings !== undefined) {
+      if (typeof input.settings === 'object' && input.settings !== null) {
+        const existingSettings = beforeState.settings ? JSON.parse(beforeState.settings) : {};
+        const mergedSettings = { ...existingSettings, ...(input.settings as Record<string, unknown>) };
+        updateData.settings = JSON.stringify(mergedSettings);
+      } else if (typeof input.settings === 'string') {
+        updateData.settings = input.settings;
+      }
+    }
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
 
     if (input.registrationAction === 'open') {
