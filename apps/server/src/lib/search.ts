@@ -1,4 +1,4 @@
-import { sql, SQL } from 'drizzle-orm';
+import { sql, SQL, AnyColumn, SQLWrapper } from 'drizzle-orm';
 
 /**
  * Creates a Drizzle SQL condition for diacritic-insensitive, case-insensitive name search.
@@ -7,7 +7,7 @@ import { sql, SQL } from 'drizzle-orm';
  * Example:
  *   db.select().from(players).where(searchName(players.name, 'kovac'))
  */
-export function searchName(column: any, searchTerm: string): SQL {
+export function searchName(column: AnyColumn | SQL | SQLWrapper, searchTerm: string): SQL {
   const normalizedSearch = `%${searchTerm.toLowerCase()}%`;
   return sql`unaccent(lower(${column})) LIKE unaccent(lower(${normalizedSearch}))`;
 }
