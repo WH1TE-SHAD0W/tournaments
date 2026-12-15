@@ -27,7 +27,8 @@
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
     "db:down": "docker compose -f ../../compose/dev.yml down",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "admin:create": "tsx src/modules/auth/cli-create-admin.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
