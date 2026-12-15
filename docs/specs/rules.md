@@ -62,7 +62,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-005 Group sizes are balanced
 - **Status:** implemented
-- **Delivered by:** #112
+- **Delivered by:** #112, #134
 - **Acceptance:**
   1. Given a player count and either a target group size (default 4) or a group count, the groups'
      sizes differ by at most one: 14 players with target 4 give 4, 4, 3, 3.
@@ -70,7 +70,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   3. A division with fewer than 6 players gets one group or no groups (straight to a bracket), as
      the admin chooses.
   4. Sizes are recalculated from the current player count each time they are asked for.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-15: implemented via #112.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-15: implemented via #112; items 2-3 refined via #134.
 
 ### RUL-006 The group draw fills the places that are not pinned
 - **Status:** accepted
