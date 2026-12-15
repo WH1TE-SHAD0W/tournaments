@@ -3,9 +3,18 @@ import { z } from 'zod';
 export const addPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters'),
   age: z.number().int().min(4).max(100),
-  sex: z.string().min(1),
+  sex: z.enum(['M', 'F', 'other'], { message: 'Sex must be M, F or other' }),
   phone: z.string().optional().nullable(),
-  email: z.string().email().optional().nullable(),
+  email: z.string().email('Invalid email address').optional().nullable(),
+  parentConsent: z.boolean().optional(),
+}).refine((data) => {
+  if (data.age < 16 && !data.parentConsent) {
+    return false;
+  }
+  return true;
+}, {
+  message: 'Parent or guardian confirmation is required for players under 16',
+  path: ['parentConsent'],
 });
 
 export const editPlayerSchema = z.object({
