@@ -78,14 +78,10 @@ export function currentServer(state: MatchScoreState): 1 | 2 {
 
   // From 10-10 onwards (deuce), server changes every point.
   // In deuce (e.g. 10-10, 11-10, 11-11, 12-11...), total points beyond 20 change every 1 point.
-  let serverChanges = 0;
-  if (p1 >= 10 && p2 >= 10) {
-    // Up to 20 total points (10-10), server changed every 2 points (totalPoints / 2).
-    // From 20 total points onwards, server changes every 1 point.
-    serverChanges = 10 + (totalPoints - 20);
-  } else {
-    serverChanges = Math.floor(totalPoints / 2);
-  }
+  const serverChanges =
+    p1 >= 10 && p2 >= 10
+      ? 10 + (totalPoints - 20)
+      : Math.floor(totalPoints / 2);
 
   // Alternates every server change
   let current = setFirstServer;
