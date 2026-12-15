@@ -732,7 +732,6 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       await cleanup();
     }
   });
-
   it('DIV-006 AC1 & PLT-001: should run and re-run group draw via RUL-006 with seed, audit changes, and refuse when locked', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

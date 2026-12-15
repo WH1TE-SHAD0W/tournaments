@@ -2,7 +2,7 @@
  * Pure table tennis scoring rules and match state transitions (RUL-001, RUL-002).
  */
 
-import { MatchScoreState, FinishedSet } from './matchState';
+import { MatchScoreState, FinishedSet } from './matchState.js';
 
 /**
  * Validates a list of finished sets for a given BestOf match format (RUL-001 AC3).

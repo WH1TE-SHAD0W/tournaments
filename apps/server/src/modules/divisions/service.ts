@@ -439,7 +439,6 @@ export function createDivisionsService(): DivisionsService {
         };
       });
     },
-
     async getDivisionGroupSizes(db, divisionId: string) {
       const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
       if (!div) {
@@ -463,7 +462,6 @@ export function createDivisionsService(): DivisionsService {
         smallDivisionOptions,
       };
     },
-
     async runDivisionDraw(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
         const [div] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);

@@ -7,11 +7,85 @@ import { createTournamentRoutes } from '../../tournament/routes.js';
 import { createRegistrationRoutes } from '../routes.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
-  it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
-    const { db, connectionString, cleanup } = await createTestDatabase();
+  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
     try {
-      process.env.DATABASE_URL = connectionString;
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db });
+
+      // Open registration
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-rl' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      const jsonOpen = await resOpen.json() as { registrationKey?: string };
+      const validKey = jsonOpen.registrationKey;
+
+      // Send 10 requests from the same IP (should all be allowed or succeed up to limit)
+      for (let i = 1; i <= 10; i++) {
+        const res = await app.request('/api/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-request-id': `req-sub-${i}`,
+            'cf-connecting-ip': '198.51.100.42',
+          },
+          body: JSON.stringify({
+            name: `Player ${i}`,
+            age: 20,
+            sex: 'M',
+            t: validKey,
+            cfTurnstileToken: 'test-valid-turnstile-token',
+          }),
+        });
+        expect(res.status).toBe(201);
+      }
+
+      // 11th request should be rate limited (429)
+      const res11 = await app.request('/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-request-id': 'req-sub-11',
+          'cf-connecting-ip': '198.51.100.42',
+        },
+        body: JSON.stringify({
+          name: 'Player 11',
+          age: 20,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(res11.status).toBe(429);
+      expect(res11.headers.get('Retry-After')).toBeDefined();
+      const json429 = await res11.json() as { code: string; retryAfter: number };
+      expect(json429.code).toBe('RATE_LIMITED');
+      expect(json429.retryAfter).toBeGreaterThan(0);
+    } finally {
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
+      await cleanup();
+    }
+  });
+
+  it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
 
       await getOrCreateTournament(db);
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
@@ -26,15 +100,33 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
 
       // Non-string t on GET -> 400 validation error (or query validation)
       // Since query parameter t is parsed as string or undefined by query parser, let's verify Zod query validation.
-      // Attempt submit when closed -> 403 REGISTRATION_CLOSED
+      // Attempt submit when closed -> 403 REGISTRATION_CLOSED (or 403 TURNSTILE_FAILED if missing turnstile, wait: turnstile checked first or validation?)
+      // Let's provide cfTurnstileToken in tests
       const submitClosedRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey' }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey', cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitClosedRes.status).toBe(403);
       const jsonSubClosed = await submitClosedRes.json() as { code: string };
       expect(jsonSubClosed.code).toBe('REGISTRATION_CLOSED');
+
+      // Missing or invalid Turnstile token -> 403 TURNSTILE_FAILED
+      const submitNoTurnstileRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1t' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey' }),
+      });
+      expect(submitNoTurnstileRes.status).toBe(400); // validation error for missing cfTurnstileToken
+
+      const submitInvalidTurnstileRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-1iu' },
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'somekey', cfTurnstileToken: 'invalid-token' }),
+      });
+      expect(submitInvalidTurnstileRes.status).toBe(403);
+      const jsonTurnstileErr = await submitInvalidTurnstileRes.json() as { code: string };
+      expect(jsonTurnstileErr.code).toBe('TURNSTILE_FAILED');
 
       // Missing or non-string t in POST body -> 400 VALIDATION_ERROR
       const submitMissingTRes = await app.request('/api/register', {
@@ -75,7 +167,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitWrongRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-2' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'wrongkey' }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: 'wrongkey', cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitWrongRes.status).toBe(403);
 
@@ -83,7 +175,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitValidRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-3' },
-        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: validKey }),
+        body: JSON.stringify({ name: 'Ján Mrkva', age: 25, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitValidRes.status).toBe(201);
       const jsonSubValid = await submitValidRes.json() as { player: { name: string } };
@@ -103,7 +195,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       const submitAfterCloseRes = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-sub-4' },
-        body: JSON.stringify({ name: 'Peter Novák', age: 30, sex: 'M', t: validKey }),
+        body: JSON.stringify({ name: 'Peter Novák', age: 30, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(submitAfterCloseRes.status).toBe(403);
 
@@ -116,7 +208,11 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       });
       expect(adminAddRes.status).toBe(201);
     } finally {
-      process.env.DATABASE_URL = oldDbUrl;
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
       await cleanup();
     }
   });
