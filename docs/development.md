@@ -25,16 +25,19 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 ```
 `pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
-## Environments (ADR 0004)
+## Environments (ADR 0004, PLT-008)
 | | Staging | Production |
 |---|---|---|
 | Where | its own VM on the DkIT XCP-ng cluster | its own VM on the DkIT XCP-ng cluster |
-| Stack | `compose/` : app, Postgres, `migrate`, `cloudflared` × 2 | same |
-| Image | `ghcr.io/<owner>/tournaments:<sha>` from GitHub Actions | same tag, after staging |
-| Secrets | `.env` on the VM, readable only by the deploy user | same |
+| Stack (`compose/`) | `staging.yml`: app, Postgres (with named volume `staging_pgdata`), one-off `migrate` container running before app, and two `cloudflared` replicas (`cloudflared-1`, `cloudflared-2`) | `production.yml`: app, Postgres (with named volume `prod_pgdata`), one-off `migrate` container, and two `cloudflared` replicas |
+| Image | `ghcr.io/wh1te-shad0w/tournaments:<tag>` (built by GitHub Actions GHCR workflow on push) | same image tag, promoted after staging verification |
+| Secrets | `.env` on the VM outside the repository (containing `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REFEREE_COOKIE_SECRET`, `CLOUDFLARE_TUNNEL_TOKEN`, etc.), readable only by the deploy user | same |
 
-Deploy: change the image tag in Compose or Arcane and restart. Rollback: the previous tag. No
-migrations after 27 December. Agents never deploy.
+### Deployment and Rollback
+1. **Cloudflare Tunnel:** Two replicas of `cloudflared` run in each stack, connecting outbound via `CLOUDFLARE_TUNNEL_TOKEN` to Cloudflare's edge. No inbound ports are open at DkIT (PLT-008 item 5).
+2. **Deploying:** Change `IMAGE_TAG` (or `APP_IMAGE`) in the stack's `.env` file or via Arcane UI management, then restart or re-pull/up the stack (e.g. `docker compose -f staging.yml up -d`). The one-off `migrate` service runs database migrations successfully before the new `app` container starts.
+3. **Rolling back:** Revert `IMAGE_TAG` in `.env` to the previous known-good image tag and re-deploy. Note that database schema migrations applied prior cannot be automatically rolled back if breaking, but non-breaking backward-compatible changes allow seamless version rollback.
+4. **No migrations after 27 December** freeze. Agents never deploy.
 
 ## Event day
 - `pg_dump` every 15 minutes to another cluster host (PLT-007); restore steps: to be written and
