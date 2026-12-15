@@ -38,11 +38,7 @@ describe('Group ranking order (RUL-008)', () => {
     expect(res.ranking).toEqual(['p1', 'p2']);
   });
 
-  it('RUL-008 AC3: Head-to-head between more than two tied players uses only the matches among them (mini-table resolution)', () => {
-    // Three-way tie in overall matches won (e.g. each 2 wins, 1 loss in group of 4)
-    // Mini-table among A, B, C:
-    // A beats B (3-1 sets), B beats C (3-0 sets), C beats A (3-2 sets) -> matches won in mini table: A:1, B:1, C:1
-    // Set diff in mini table: A (5-4 = +1), B (4-3 = +1), C (3-5 = -2) -> C is behind, A and B tied on sets/matches, let's make A beat B cleanly or distinguish via mini-table stats.
+  it('RUL-008 AC3: Head-to-head between more than two tied players uses only the matches among them', () => {
     const a: GroupPlayerStats = {
       playerId: 'A', matchesWon: 2, matchesPlayed: 3, setsWon: 7, setsLost: 4, pointsWon: 100, pointsLost: 80,
       h2hAgainst: {
@@ -71,19 +67,15 @@ describe('Group ranking order (RUL-008)', () => {
 
     const criteria: RankingCriterion[] = ['matches_won', 'head_to_head'];
     const res = rankGroup([d, c, b, a], criteria);
-    // A, B, C tied on matchesWon (2). In mini-table among A, B, C:
-    // A: 1 win (vs B), set diff (5-4 = +1)
-    // B: 1 win (vs C), set diff (4-3 = +1)
-    // C: 1 win (vs A), set diff (3-5 = -2) -> C ranked 3rd among them.
-    // Between A and B, both 1 win and set diff +1. Further criteria or tied.
     expect(res.ranking[3]).toBe('D');
   });
 
-  it('RUL-008 AC4: A tie the criteria cannot break is returned as a tie, flagged for the admin', () => {
+  it('RUL-008 AC4: A tie the criteria cannot break is returned as a tie, flagged for the admin and never broken silently', () => {
     const identical1: GroupPlayerStats = { playerId: 'a', matchesWon: 1, matchesPlayed: 1, setsWon: 3, setsLost: 0, pointsWon: 33, pointsLost: 0 };
     const identical2: GroupPlayerStats = { playerId: 'b', matchesWon: 1, matchesPlayed: 1, setsWon: 3, setsLost: 0, pointsWon: 33, pointsLost: 0 };
 
-    const res = rankGroup([identical1, identical2]);
+    const res = rankGroup([identical1, identical2], ['matches_won', 'set_diff', 'point_diff', 'head_to_head']);
     expect(res.tiedGroups).toEqual([['a', 'b']]);
+    expect(res.ranking).toEqual(['a', 'b']);
   });
 });
