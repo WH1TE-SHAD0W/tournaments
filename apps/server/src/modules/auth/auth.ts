@@ -9,9 +9,11 @@ const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tou
 const pool = new pg.Pool({ connectionString });
 const dbInstance = drizzle(pool, { schema });
 
-export function createAuth(customDb: NodePgDatabase<typeof schema> = dbInstance) {
+export function createAuth(
+  customDb: NodePgDatabase<Record<string, unknown>> | NodePgDatabase<typeof schema> = dbInstance,
+) {
   return betterAuth({
-    database: drizzleAdapter(customDb, {
+    database: drizzleAdapter(customDb as any, {
       provider: 'pg',
       schema: {
         user: schema.user,
