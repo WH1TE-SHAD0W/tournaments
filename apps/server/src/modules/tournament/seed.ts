@@ -1,4 +1,5 @@
 import { createPool, createDb, closeDb } from '../../lib/db.js';
+import { ensureNotProduction } from '../../lib/prod-guard.js';
 import { tournaments } from './schema.js';
 
 const SLOVAK_NAMES = [
@@ -20,10 +21,7 @@ const DEFAULT_DIVISIONS = [
 ];
 
 export async function seedTournament(connectionString?: string, options: { allowProd?: boolean } = {}) {
-  const nodeEnv = process.env.NODE_ENV;
-  if (nodeEnv === 'production' && !options.allowProd) {
-    throw new Error('PLT-011 AC3: Refusing to run seed script against production without --allow-prod flag.');
-  }
+  ensureNotProduction('seed', connectionString, options);
 
   const connStr = connectionString || process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
   const pool = createPool(connStr);
