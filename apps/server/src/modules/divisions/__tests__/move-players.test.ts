@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createApp } from '../../../app.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { tournaments } from '../../tournament/schema.js';
 import { divisions } from '../schema.js';
 import { players } from '../../registration/schema.js';
 import { groups } from '../group-schema.js';
@@ -15,8 +16,16 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const app = createApp({ db });
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
-      const divAId = 'div-a-' + randomUUID();
-      const divBId = 'div-b-' + randomUUID();
+      await db.insert(tournaments).values({
+        id: 'current',
+        name: 'Slovenský pohár',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        refereePinHash: 'dummy-hash',
+      });
+
+      const divAId = randomUUID();
+      const divBId = randomUUID();
 
       await db.insert(divisions).values([
         { id: divAId, tournamentId: 'current', name: 'Division A' },
@@ -65,8 +74,16 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const app = createApp({ db });
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
-      const divAId = 'div-a-' + randomUUID();
-      const divBId = 'div-b-' + randomUUID();
+      await db.insert(tournaments).values({
+        id: 'current',
+        name: 'Slovenský pohár',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        refereePinHash: 'dummy-hash',
+      });
+
+      const divAId = randomUUID();
+      const divBId = randomUUID();
 
       await db.insert(divisions).values([
         { id: divAId, tournamentId: 'current', name: 'Division A' },
@@ -80,7 +97,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
         { id: player2Id, name: 'Marek Malý', age: 26, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-2' },
       ]);
 
-      const groupId = 'group-' + randomUUID();
+      const groupId = randomUUID();
       await db.insert(groups).values({
         id: groupId,
         divisionId: divAId,
@@ -88,7 +105,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
         locked: true,
       });
 
-      const matchId = 'match-' + randomUUID();
+      const matchId = randomUUID();
       await db.insert(matches).values({
         id: matchId,
         divisionId: divAId,
@@ -145,8 +162,16 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const app = createApp({ db });
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
-      const divAId = 'div-a-' + randomUUID();
-      const divBId = 'div-b-' + randomUUID();
+      await db.insert(tournaments).values({
+        id: 'current',
+        name: 'Slovenský pohár',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        refereePinHash: 'dummy-hash',
+      });
+
+      const divAId = randomUUID();
+      const divBId = randomUUID();
 
       await db.insert(divisions).values([
         { id: divAId, tournamentId: 'current', name: 'Division A' },
