@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
+import { storePersonalLink } from "@/lib/personal-link";
 
 declare global {
   interface Window {
@@ -55,7 +56,9 @@ export function PlayerRegistration() {
 
     // Load Cloudflare Turnstile script dynamically
     const scriptId = "cloudflare-turnstile-script";
-    if (!document.getElementById(scriptId)) {
+    if (window.turnstile) {
+      renderWidget();
+    } else if (!document.getElementById(scriptId)) {
       const script = document.createElement("script");
       script.id = scriptId;
       script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -166,6 +169,7 @@ export function PlayerRegistration() {
       const data = (await res.json()) as { player?: { id?: string; name?: string; divisionId?: string | null }; personalToken?: string };
       const token = data.personalToken || "";
       if (token) {
+        storePersonalLink(token);
         navigate({ to: "/register/confirmation/$token", params: { token } });
       } else {
         navigate({ to: "/player" });

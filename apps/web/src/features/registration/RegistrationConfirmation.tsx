@@ -1,10 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowLeft, ArrowRight, Check, Copy, QrCode } from "lucide-react";
+import {
+  buildPersonalLink,
+  extractTokenFromPersonalLink,
+  storePersonalLink,
+  useStoredPersonalLink,
+} from "@/lib/personal-link";
 
 type PlayerInfo = {
   id?: string;
@@ -19,24 +25,26 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
   const { t } = useTranslation("confirmation");
   const [copied, setCopied] = useState(false);
 
-  // REG-003 item 1: personal link carries ?token=<token>
-  const token = player.token || "";
+  // REG-003 item 1: personal link carries ?token=<token> and is persisted/read from localStorage
+  const propToken = extractTokenFromPersonalLink(player.token);
+  const { personalLink: storedPersonalLink, token: storedToken } = useStoredPersonalLink();
+
+  useEffect(() => {
+    if (propToken) {
+      storePersonalLink(propToken);
+    }
+  }, [propToken]);
+
+  const effectiveToken = propToken ?? storedToken ?? "";
   const profilePath = useMemo(() => {
-    return token ? `/player?token=${encodeURIComponent(token)}` : `/player`;
-  }, [token]);
+    if (propToken) return buildPersonalLink(propToken);
+    return storedPersonalLink || "/player";
+  }, [propToken, storedPersonalLink]);
 
   const personalUrl = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    const url = token ? `${window.location.origin}/player?token=${encodeURIComponent(token)}` : `${window.location.origin}/player`;
-    if (token) {
-      try {
-        localStorage.setItem("rally_player_token", token);
-      } catch {
-        // Ignore localStorage errors
-      }
-    }
-    return url;
-  }, [token]);
+    if (typeof window === "undefined" || !effectiveToken) return "";
+    return `${window.location.origin}${profilePath}`;
+  }, [effectiveToken, profilePath]);
 
   const copyLink = async () => {
     if (!personalUrl) return;
@@ -96,7 +104,11 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <Link className="confirmation-profile-link py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors text-sm" to={profilePath}>
+            <Link
+              className="confirmation-profile-link py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors text-sm"
+              to="/player"
+              search={effectiveToken ? { token: effectiveToken } : undefined}
+            >
               {t("openProfileLink")} <ArrowRight className="w-4 h-4" />
             </Link>
             <Link className="confirmation-dashboard-link py-3 px-4 rounded-lg border font-semibold flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors text-sm" to="/">

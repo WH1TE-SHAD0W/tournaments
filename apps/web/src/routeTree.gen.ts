@@ -16,6 +16,8 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as RegisterIndexRouteImport } from './routes/register.index'
+import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
 import { Route as RegisterConfirmationTokenRouteImport } from './routes/register.confirmation.$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +55,17 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegisterIndexRoute = RegisterIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RegisterRoute,
+} as any)
+const RegisterConfirmationIndexRoute =
+  RegisterConfirmationIndexRouteImport.update({
+    id: '/confirmation/',
+    path: '/confirmation/',
+    getParentRoute: () => RegisterRoute,
+  } as any)
 const RegisterConfirmationTokenRoute =
   RegisterConfirmationTokenRouteImport.update({
     id: '/confirmation/$token',
@@ -68,7 +81,9 @@ export interface FileRoutesByFullPath {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,9 +91,10 @@ export interface FileRoutesByTo {
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
-  '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,7 +105,9 @@ export interface FileRoutesById {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,7 +119,9 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/register/'
     | '/register/confirmation/$token'
+    | '/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -109,9 +129,10 @@ export interface FileRouteTypes {
     | '/fonts-test'
     | '/player'
     | '/referee'
-    | '/register'
     | '/tv'
+    | '/register'
     | '/register/confirmation/$token'
+    | '/register/confirmation'
   id:
     | '__root__'
     | '/'
@@ -121,7 +142,9 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/register/'
     | '/register/confirmation/$token'
+    | '/register/confirmation/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -185,6 +208,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/register/': {
+      id: '/register/'
+      path: '/'
+      fullPath: '/register/'
+      preLoaderRoute: typeof RegisterIndexRouteImport
+      parentRoute: typeof RegisterRoute
+    }
+    '/register/confirmation/': {
+      id: '/register/confirmation/'
+      path: '/confirmation'
+      fullPath: '/register/confirmation/'
+      preLoaderRoute: typeof RegisterConfirmationIndexRouteImport
+      parentRoute: typeof RegisterRoute
+    }
     '/register/confirmation/$token': {
       id: '/register/confirmation/$token'
       path: '/confirmation/$token'
@@ -196,11 +233,15 @@ declare module '@tanstack/react-router' {
 }
 
 interface RegisterRouteChildren {
+  RegisterIndexRoute: typeof RegisterIndexRoute
   RegisterConfirmationTokenRoute: typeof RegisterConfirmationTokenRoute
+  RegisterConfirmationIndexRoute: typeof RegisterConfirmationIndexRoute
 }
 
 const RegisterRouteChildren: RegisterRouteChildren = {
+  RegisterIndexRoute: RegisterIndexRoute,
   RegisterConfirmationTokenRoute: RegisterConfirmationTokenRoute,
+  RegisterConfirmationIndexRoute: RegisterConfirmationIndexRoute,
 }
 
 const RegisterRouteWithChildren = RegisterRoute._addFileChildren(
