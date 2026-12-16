@@ -69,6 +69,9 @@ describe('PLT-006 AC1: SPA Sentry set-up (SPA half)', () => {
     expect(initSentry({}, { transport })).toBe(false);
     expect(initSentry({ VITE_SENTRY_DSN: '   ' }, { transport })).toBe(false);
     expect(initSentry({ VITE_SENTRY_DSN: 'not a url' }, { transport })).toBe(false);
+    expect(initSentry({ VITE_SENTRY_DSN: 'http://testkey@ingest.example.test/1' }, { transport })).toBe(
+      false,
+    );
     Sentry.captureException(new Error('x'));
     await Sentry.flush(500);
     expect(Sentry.getClient()).toBeUndefined();
@@ -190,6 +193,14 @@ describe('PLT-006 AC2: free-text redaction', () => {
   it('PLT-006 AC2: token path segments and opaque runs are masked', () => {
     expect(scrubUrl(`/register/confirmation/${TOKEN}`)).toBe('/register/confirmation/[redacted]');
     expect(redactText(`kľúč ${TOKEN} neplatný`)).not.toContain(TOKEN);
+  });
+
+  it('PLT-006 AC2: a token with 9+ digits in a row is masked whole, phones still are', () => {
+    const digitToken = 'abcdef1234567890abcdefabcdefabcd';
+    const out = redactText(`kľúč ${digitToken} neplatný`);
+    expect(out).toBe('kľúč [redacted-token] neplatný');
+    expect(redactText('volal +421 900 123 456 dnes')).toBe('volal [redacted-phone] dnes');
+    expect(redactText('volal 0900 123 456 dnes')).toBe('volal [redacted-phone] dnes');
   });
 
   it('PLT-006 AC2: JSON SyntaxError messages lose the quoted body snippet', () => {

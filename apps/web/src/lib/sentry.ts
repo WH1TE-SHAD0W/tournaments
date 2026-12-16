@@ -14,7 +14,7 @@ interface InitOptions {
 function isHttpDsn(value: string): boolean {
   try {
     const url = new URL(value);
-    return (url.protocol === 'https:' || url.protocol === 'http:') && url.pathname.length > 1;
+    return url.protocol === 'https:' && url.pathname.length > 1;
   } catch {
     return false;
   }

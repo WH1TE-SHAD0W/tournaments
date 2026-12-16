@@ -47,7 +47,8 @@ function redactBasic(input: string): string {
 
 /** Mask URLs' queries, tokens, emails, phones and JSON body snippets in free text. */
 export function redactText(input: string): string {
-  return redactBasic(redactJsonSnippets(input)).replace(OPAQUE_RUN_RE, '[redacted-token]');
+  // Tokens first: the phone rule would otherwise split a token that holds 9+ digits in a row.
+  return redactBasic(redactJsonSnippets(input).replace(OPAQUE_RUN_RE, '[redacted-token]'));
 }
 
 /**
