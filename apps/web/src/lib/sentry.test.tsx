@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import { createElement } from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Sentry from '@sentry/react';
+import {
+  type AnyRoute,
+  type AnyRootRoute,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { initSentry, reactRootOptions } from './sentry';
+import { redactText, scrubBreadcrumb, scrubEvent, scrubUrl } from './sentry-scrub';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Synthetic: not a real key, a real project or a real host.
+const TEST_DSN = 'https://testkey@ingest.example.test/1';
+const TOKEN = 'a3f9c2d7e1b4580f6a3f9c2d7e1b4580';
+const NAME = 'Ján Novák';
+
+let bodies: string[] = [];
+
+function transport(options: Parameters<typeof Sentry.createTransport>[0]) {
+  return Sentry.createTransport(options, async (request) => {
+    bodies.push(
+      typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body),
+    );
+    return { statusCode: 200 };
+  });
+}
+
+/** Parse every envelope item the SDK actually sent. */
+function sentEvents(): Array<Record<string, unknown>> {
+  const events: Array<Record<string, unknown>> = [];
+  for (const body of bodies) {
+    for (const line of body.split('\n')) {
+      try {
+        const parsed = JSON.parse(line) as Record<string, unknown>;
+        if ('exception' in parsed || 'message' in parsed || 'request' in parsed) {
+          events.push(parsed);
+        }
+      } catch {
+        // header lines that are not JSON objects
+      }
+    }
+  }
+  return events;
+}
+
+beforeEach(() => {
+  bodies = [];
+});
+
+afterEach(async () => {
+  await Sentry.close();
+});
+
+function start(): void {
+  expect(initSentry({ VITE_SENTRY_DSN: TEST_DSN }, { transport })).toBe(true);
+}
+
+describe('PLT-006 AC1: SPA Sentry set-up (SPA half)', () => {
+  it('PLT-006 AC1: without a DSN Sentry stays completely off', async () => {
+    expect(initSentry({}, { transport })).toBe(false);
+    expect(initSentry({ VITE_SENTRY_DSN: '   ' }, { transport })).toBe(false);
+    expect(initSentry({ VITE_SENTRY_DSN: 'not a url' }, { transport })).toBe(false);
+    Sentry.captureException(new Error('x'));
+    await Sentry.flush(500);
+    expect(Sentry.getClient()).toBeUndefined();
+    expect(bodies).toHaveLength(0);
+    expect(reactRootOptions(false)).toEqual({});
+  });
+
+  it('PLT-006 AC1: with a DSN the client has no default integrations, replay, tracing or session', () => {
+    start();
+    const names = Sentry.getClient()!
+      .getOptions()
+      .integrations.map((i) => i.name)
+      .sort();
+    expect(names).toEqual(['Breadcrumbs', 'Dedupe', 'GlobalHandlers', 'HttpContext', 'LinkedErrors']);
+    const options = Sentry.getClient()!.getOptions();
+    expect(options.tracesSampleRate).toBe(0);
+  });
+});
+
+describe('PLT-006 AC2: beforeSend filter, inspected in the sent envelope (SPA half)', () => {
+  it('PLT-006 AC2: names and tokens in message, exception value and transaction never leave', async () => {
+    start();
+    Sentry.withScope((scope) => {
+      scope.setTransactionName(`/register/confirmation/${TOKEN}`);
+      scope.setUser({ username: NAME, email: 'jan.novak@example.test' });
+      scope.setTag('player', NAME);
+      scope.setExtra('player', NAME);
+      scope.setContext('player', { name: NAME, token: TOKEN });
+      scope.setFingerprint([NAME]);
+      Sentry.captureException(
+        new Error(`Zlyhalo, token ${TOKEN} na /player?token=${TOKEN}&search=Novák`),
+      );
+    });
+    Sentry.captureMessage(`bare ${TOKEN} a /hladat?search=Novák a jan.novak@example.test`);
+    await Sentry.flush(2000);
+
+    const events = sentEvents();
+    expect(events).toHaveLength(2);
+    const json = JSON.stringify(events);
+    expect(json).not.toContain(TOKEN);
+    expect(json).not.toContain('Novák');
+    expect(json).not.toContain('jan.novak');
+    expect(json).not.toContain('example.test/player');
+    for (const event of events) {
+      expect(event.user).toBeUndefined();
+      expect(event.extra).toBeUndefined();
+      expect(event.tags).toBeUndefined();
+      expect(event.fingerprint).toBeUndefined();
+      const contexts = (event.contexts ?? {}) as Record<string, unknown>;
+      expect(contexts.player).toBeUndefined();
+    }
+  });
+
+  it('PLT-006 AC2: cookies, bodies, query strings, headers, frame vars and abs_path are stripped', async () => {
+    start();
+    Sentry.captureEvent({
+      message: 'x',
+      request: {
+        url: `https://app.example.test/player?token=${TOKEN}`,
+        method: 'POST',
+        cookies: { session: TOKEN },
+        query_string: `token=${TOKEN}`,
+        data: { name: NAME },
+        headers: { Cookie: TOKEN, Referer: `https://app.example.test/player?token=${TOKEN}` },
+      },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'boom',
+            mechanism: { type: 'generic', handled: true, data: { name: NAME } },
+            stacktrace: {
+              frames: [
+                {
+                  filename: `https://app.example.test/assets/a.js?t=${TOKEN}`,
+                  abs_path: `https://app.example.test/register/confirmation/${TOKEN}`,
+                  vars: { name: NAME, token: TOKEN },
+                  lineno: 3,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    await Sentry.flush(2000);
+    const json = JSON.stringify(sentEvents());
+    expect(json).not.toContain(TOKEN);
+    expect(json).not.toContain('Novák');
+    expect(json).not.toContain('"cookies"');
+    expect(json).not.toContain('"data"');
+    expect(json).not.toContain('"vars"');
+    expect(json).toContain('/register/confirmation/[redacted]');
+  });
+
+  it('PLT-006 AC2: unknown event fields such as logentry are dropped, not passed through', () => {
+    const out = scrubEvent({
+      type: undefined,
+      message: 'ok',
+      logentry: { message: NAME },
+      tags: { a: NAME },
+      fingerprint: [NAME],
+      foo: NAME,
+    } as never);
+    expect(JSON.stringify(out)).not.toContain('Novák');
+    expect(out.message).toBe('ok');
+  });
+});
+
+describe('PLT-006 AC2: free-text redaction', () => {
+  it('PLT-006 AC2: the token in /player?token= and any query string never survive', () => {
+    expect(scrubUrl(`https://app.example.test/player?token=${TOKEN}&x=1#frag`)).toBe('/player');
+    expect(scrubUrl(`/player?t=${TOKEN}`)).toBe('/player');
+    expect(redactText('fetch /api/search?search=Novák failed')).toBe('fetch /api/search failed');
+    expect(redactText('https://app.example.test/x?q=Ján#a')).toBe('https://app.example.test/x');
+    expect(redactText('vyhľadávanie ?search=Novák zlyhalo')).not.toContain('Novák');
+  });
+
+  it('PLT-006 AC2: token path segments and opaque runs are masked', () => {
+    expect(scrubUrl(`/register/confirmation/${TOKEN}`)).toBe('/register/confirmation/[redacted]');
+    expect(redactText(`kľúč ${TOKEN} neplatný`)).not.toContain(TOKEN);
+  });
+
+  it('PLT-006 AC2: JSON SyntaxError messages lose the quoted body snippet', () => {
+    let message = '';
+    try {
+      JSON.parse(`{"name":"${NAME}","age":x}`);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe('');
+    expect(redactText(message)).not.toContain('Novák');
+    expect(redactText(`Unexpected token 'N', "${NAME} je" is not valid JSON`)).not.toContain('Novák');
+    expect(redactText('Unexpected token N in JSON at position 0')).not.toMatch(/token N /);
+  });
+
+  it('PLT-006 AC2: breadcrumbs drop console and click text and scrub URLs', () => {
+    expect(scrubBreadcrumb({ category: 'console', message: NAME })).toBeNull();
+    expect(scrubBreadcrumb({ category: 'ui.click', message: NAME })).toBeNull();
+    const crumb = scrubBreadcrumb({
+      category: 'fetch',
+      message: `GET /x?search=Novák`,
+      data: { url: `/api/x?token=${TOKEN}`, method: 'GET', body: NAME },
+    });
+    expect(JSON.stringify(crumb)).not.toContain('Novák');
+    expect(JSON.stringify(crumb)).not.toContain(TOKEN);
+    expect(crumb?.data).toEqual({ url: '/api/x', method: 'GET' });
+  });
+});
+
+describe('PLT-006 AC1: errors swallowed by the router error boundary are reported once', () => {
+  async function renderRouter(routes: (root: AnyRootRoute) => AnyRoute[]) {
+    const root = createRootRoute();
+    const router = createRouter({
+      routeTree: root.addChildren(routes(root)),
+      history: createMemoryHistory({ initialEntries: ['/boom'] }),
+    });
+    const container = document.createElement('div');
+    const reactRoot = createRoot(container, reactRootOptions(true));
+    await act(async () => {
+      reactRoot.render(createElement(RouterProvider, { router }));
+    });
+    await vi.waitFor(() => expect(container.textContent).not.toBe(''));
+    await Sentry.flush(2000);
+    await act(async () => {
+      reactRoot.unmount();
+    });
+  }
+
+  it('PLT-006 AC1: a component throwing inside the router produces exactly one event', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    start();
+    function Boom(): never {
+      throw new Error('render-boom');
+    }
+    await renderRouter((root) => [
+      createRoute({ getParentRoute: () => root, path: '/boom', component: Boom }),
+    ]);
+    const events = sentEvents().filter((e) => JSON.stringify(e).includes('render-boom'));
+    expect(events).toHaveLength(1);
+  });
+
+  it('PLT-006 AC1: a throwing loader produces exactly one event', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    start();
+    await renderRouter((root) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/boom',
+        loader: () => {
+          throw new Error('loader-boom');
+        },
+        component: () => createElement('p', null, 'ok'),
+      }),
+    ]);
+    const events = sentEvents().filter((e) => JSON.stringify(e).includes('loader-boom'));
+    expect(events).toHaveLength(1);
+  });
+});
