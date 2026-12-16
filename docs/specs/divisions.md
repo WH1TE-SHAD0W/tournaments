@@ -92,7 +92,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-008 Locking the groups generates the fixtures
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #285 (items 1 and 3 not claimed here)
 - **Acceptance:**
   1. Locking a division's groups numbers each group's players by draw or seed position and creates
      its matches in Berger order (RUL-004), status `scheduled`, stage `group`, with the round.
