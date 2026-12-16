@@ -100,9 +100,11 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
 
       const player1Id = randomUUID();
       const player2Id = randomUUID();
+      const player3Id = randomUUID();
       await db.insert(players).values([
         { id: player1Id, name: 'Peter Hraško', age: 25, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-1' },
         { id: player2Id, name: 'Marek Malý', age: 26, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-2' },
+        { id: player3Id, name: 'Ivan Nehratý', age: 27, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-3' },
       ]);
 
       const groupId = randomUUID();
@@ -126,6 +128,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
         winnerId: player1Id,
       });
 
+      // player1Id has played a match -> expect 409
       const res1 = await app.request('/api/divisions/move-players', {
         method: 'POST',
         headers: {
@@ -143,6 +146,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const errJson = (await res1.json()) as { code: string };
       expect(errJson.code).toBe('MATCH_LOCKED');
 
+      // player3Id has NOT played any match -> expect 200
       const res2 = await app.request('/api/divisions/move-players', {
         method: 'POST',
         headers: {
@@ -151,7 +155,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
           'x-request-id': 'req-move-3',
         },
         body: JSON.stringify({
-          playerId: player2Id,
+          playerId: player3Id,
           targetDivisionId: divBId,
         }),
       });
