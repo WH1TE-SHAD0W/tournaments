@@ -323,13 +323,27 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
   });
 }
 
+export type ImportRowStatus = 'valid' | 'invalid' | 'possible_duplicate';
+export type ImportRowReason =
+  | 'MISSING_FIELDS'
+  | 'NAME_INVALID'
+  | 'AGE_INVALID'
+  | 'SEX_INVALID'
+  | 'SAME_NAME_AGE_AS_EXISTING_PLAYER'
+  | 'SAME_NAME_AGE_AS_EARLIER_ROW';
+
 export interface ImportPreviewRow {
+  /** 1-based line number in the submitted content (blank lines and a header row count). */
   rowNumber: number;
   name: string;
   age: number | null;
   sex: string | null;
-  status: 'valid' | 'invalid' | 'possible duplicate';
-  reason?: string;
+  status: ImportRowStatus;
+  reason?: ImportRowReason;
+  /** Possible duplicate of this existing player (id only, no contact details). */
+  matchesPlayerId?: string;
+  /** Possible duplicate of this earlier row of the same file. */
+  matchesRowNumber?: number;
 }
 
 export interface ImportExecuteResult {
@@ -337,100 +351,141 @@ export interface ImportExecuteResult {
   errors: Array<{ rowNumber: number; reason: string }>;
 }
 
-function normalizeName(name: string): string {
-  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Upper bound on data rows in one import (an event has about 70 players, at most 100). */
+export const MAX_IMPORT_ROWS = 500;
+
+const HEADER_AGE_CELLS = new Set(['age', 'vek']);
+const IMPORT_SEXES = new Map([['m', 'M'], ['f', 'F'], ['other', 'other']]);
+
+/** Splits one line on comma, semicolon or tab, honouring double-quoted fields ("" is a quote). */
+function splitImportLine(line: string): string[] {
+  const cells: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',' || ch === ';' || ch === '\t') {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
 }
 
-export async function previewBulkImport(db: Db, content: string): Promise<ImportPreviewRow[]> {
-  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-  if (lines.length === 0) {
-    return [];
-  }
+interface ParsedImportRow {
+  rowNumber: number;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  invalidReason?: ImportRowReason;
+}
 
-  let startIndex = 0;
-  const firstLineLower = lines[0].toLowerCase();
-  if (firstLineLower.includes('name') || firstLineLower.includes('meno') || firstLineLower.includes('age') || firstLineLower.includes('vek')) {
-    startIndex = 1;
-  }
+function parseImportContent(content: string): ParsedImportRow[] {
+  const text = content.replace(/^\uFEFF/, '');
+  const lines = text.split(/\r\n|\n|\r/);
+  const rows: ParsedImportRow[] = [];
+  let headerChecked = false;
 
-  const existingPlayers = await db.select({ name: players.name, age: players.age }).from(players);
-  const existingSet = new Set(existingPlayers.map((p) => `${normalizeName(p.name)}_${p.age}`));
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === '') continue;
+    const cells = splitImportLine(lines[i]);
 
-  const previewRows: ImportPreviewRow[] = [];
+    if (!headerChecked) {
+      headerChecked = true;
+      // Optional header row: the second cell is "age" or "vek".
+      if (cells.length >= 2 && HEADER_AGE_CELLS.has(cells[1].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) {
+        continue;
+      }
+    }
 
-  for (let i = startIndex; i < lines.length; i++) {
-    const line = lines[i];
+    if (rows.length >= MAX_IMPORT_ROWS) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'content');
+    }
+
     const rowNumber = i + 1;
-    const parts = line.split(/[,;\t]+/).map((p) => p.trim());
+    const name = cells[0] ?? '';
+    const ageText = cells[1] ?? '';
+    const sexText = cells[2] ?? '';
+    const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
+    const sex = IMPORT_SEXES.get(sexText.toLowerCase()) ?? null;
 
-    if (parts.length < 3) {
-      previewRows.push({
-        rowNumber,
-        name: parts[0] || '',
-        age: parts[1] ? Number(parts[1]) : null,
-        sex: parts[2] || null,
-        status: 'invalid',
-        reason: 'Missing fields (expected name, age, sex)',
+    let invalidReason: ImportRowReason | undefined;
+    if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
+    else if (name.length < 1 || name.length > 80) invalidReason = 'NAME_INVALID';
+    else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
+    else if (sex === null) invalidReason = 'SEX_INVALID';
+
+    rows.push({ rowNumber, name, age, sex: sex ?? (sexText || null), invalidReason });
+  }
+  return rows;
+}
+
+/**
+ * REG-007 AC2: classifies every row as valid, invalid (with a reason code) or a possible
+ * duplicate, saving nothing. Duplicates use the one REG-004 rule (normalizedNameSql + same age,
+ * any status) against existing players and against earlier rows of the same file, in one query.
+ */
+export async function previewBulkImport(db: Db, content: string): Promise<ImportPreviewRow[]> {
+  const parsed = parseImportContent(content);
+  const candidates = parsed.filter((r) => !r.invalidReason);
+
+  const matches = new Map<number, { existingId: string | null; earlierRow: number | null }>();
+  if (candidates.length > 0) {
+    const result = await db.execute(sql`
+      WITH r AS (
+        SELECT * FROM jsonb_to_recordset(${JSON.stringify(candidates.map((c) => ({ rn: c.rowNumber, name: c.name, age: c.age })))}::jsonb)
+          AS t(rn int, name text, age int)
+      )
+      SELECT r.rn AS rn,
+        (SELECT p.id FROM players p
+          WHERE p.age = r.age AND ${normalizedNameSql(sql`p.name`)} = ${normalizedNameSql(sql`r.name`)}
+          ORDER BY p.created_at, p.id LIMIT 1) AS existing_id,
+        (SELECT MIN(r2.rn) FROM r r2
+          WHERE r2.rn < r.rn AND r2.age = r.age
+            AND ${normalizedNameSql(sql`r2.name`)} = ${normalizedNameSql(sql`r.name`)}) AS earlier_row
+      FROM r
+    `);
+    for (const row of result.rows as Array<Record<string, unknown>>) {
+      matches.set(Number(row.rn), {
+        existingId: (row.existing_id as string | null) ?? null,
+        earlierRow: row.earlier_row === null || row.earlier_row === undefined ? null : Number(row.earlier_row),
       });
-      continue;
     }
-
-    const rawName = parts[0];
-    const rawAge = parts[1];
-    const rawSex = parts[2];
-
-    const nameClean = rawName.replace(/^["']|["']$/g, '').trim();
-    if (!nameClean || nameClean.length > 80) {
-      previewRows.push({
-        rowNumber,
-        name: rawName,
-        age: Number(rawAge) || null,
-        sex: rawSex,
-        status: 'invalid',
-        reason: 'Invalid name (must be 1–80 characters)',
-      });
-      continue;
-    }
-
-    const ageNum = Number(rawAge);
-    if (isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 4 || ageNum > 100) {
-      previewRows.push({
-        rowNumber,
-        name: nameClean,
-        age: isNaN(ageNum) ? null : ageNum,
-        sex: rawSex,
-        status: 'invalid',
-        reason: 'Invalid age (must be a whole number between 4 and 100)',
-      });
-      continue;
-    }
-
-    const sexClean = rawSex.replace(/^["']|["']$/g, '').trim().toUpperCase();
-    if (!sexClean) {
-      previewRows.push({
-        rowNumber,
-        name: nameClean,
-        age: ageNum,
-        sex: rawSex,
-        status: 'invalid',
-        reason: 'Invalid sex',
-      });
-      continue;
-    }
-
-    const key = `${normalizeName(nameClean)}_${ageNum}`;
-    const isDup = existingSet.has(key);
-
-    previewRows.push({
-      rowNumber,
-      name: nameClean,
-      age: ageNum,
-      sex: sexClean,
-      status: isDup ? 'possible duplicate' : 'valid',
-    });
   }
 
-  return previewRows;
+  return parsed.map((r): ImportPreviewRow => {
+    const base = { rowNumber: r.rowNumber, name: r.name, age: r.age, sex: r.sex };
+    if (r.invalidReason) {
+      return { ...base, status: 'invalid', reason: r.invalidReason };
+    }
+    const m = matches.get(r.rowNumber);
+    if (m && (m.existingId || m.earlierRow !== null)) {
+      return {
+        ...base,
+        status: 'possible_duplicate',
+        reason: m.existingId ? 'SAME_NAME_AGE_AS_EXISTING_PLAYER' : 'SAME_NAME_AGE_AS_EARLIER_ROW',
+        ...(m.existingId ? { matchesPlayerId: m.existingId } : {}),
+        ...(m.earlierRow !== null ? { matchesRowNumber: m.earlierRow } : {}),
+      };
+    }
+    return { ...base, status: 'valid' };
+  });
 }
 
 export async function executeBulkImport(db: Db, content: string, actorWho = 'admin@tournaments.sk'): Promise<ImportExecuteResult> {
@@ -441,7 +496,7 @@ export async function executeBulkImport(db: Db, content: string, actorWho = 'adm
   await db.transaction(async (tx) => {
     for (const row of preview) {
       if (row.status === 'invalid') {
-        errors.push({ rowNumber: row.rowNumber, reason: row.reason || 'Invalid row' });
+        errors.push({ rowNumber: row.rowNumber, reason: row.reason ?? 'INVALID_ROW' });
         continue;
       }
 
@@ -455,7 +510,7 @@ export async function executeBulkImport(db: Db, content: string, actorWho = 'adm
         status: 'active',
         source: 'admin',
         personalTokenHash,
-        isDuplicate: row.status === 'possible duplicate',
+        isDuplicate: row.status === 'possible_duplicate',
       }).returning();
 
       await auditService.record(tx as unknown as Db, {

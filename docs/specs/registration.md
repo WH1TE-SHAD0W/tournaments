@@ -87,7 +87,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC2 preview by #329 (AC1, AC3 and the saving part of AC2 by their own issues, incl. #349)
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
