@@ -78,6 +78,13 @@
       "when": 1797443407363,
       "tag": "0010_left_boom_boom",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797462042208,
+      "tag": "0011_fair_mongu",
+      "breakpoints": true
     }
   ]
 }

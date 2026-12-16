@@ -24,7 +24,7 @@ export const editPlayerSchema = z.object({
   phone: z.string().optional().nullable(),
   email: z.string().email().optional().nullable(),
   status: z.enum(['active', 'withdrawn', 'waitlist', 'pending']).optional(),
-  divisionId: z.string().uuid().optional().nullable(),
+  divisionId: z.string().min(1).optional().nullable(),
 });
 
 export const importPreviewSchema = z.object({

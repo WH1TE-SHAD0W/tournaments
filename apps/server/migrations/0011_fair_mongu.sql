@@ -1,0 +1,1 @@
+ALTER TABLE "players" ALTER COLUMN "division_id" SET DATA TYPE text;
