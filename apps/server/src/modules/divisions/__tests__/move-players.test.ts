@@ -1,19 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { createApp } from '../../../app.js';
+import { registerErrorHandlers } from '../../../lib/errors.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { tournaments } from '../../tournament/schema.js';
 import { divisions } from '../schema.js';
 import { players } from '../../registration/schema.js';
 import { groups } from '../group-schema.js';
 import { matches } from '../../scoring/schema.js';
+import { createDivisionsRoutes } from '../routes.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { Hono } from 'hono';
 
 describe('DIV-003 & PLT-001: Move players between divisions', () => {
   it('DIV-003 AC1 & PLT-001: Move single player between divisions before group lock', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const app = createApp({ db });
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(
+        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+      );
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
       await db.insert(tournaments).values({
@@ -71,7 +76,10 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
   it('DIV-003 AC2 & PLT-001: After groups lock, moving a player who has played a match is rejected with 409', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const app = createApp({ db });
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(
+        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+      );
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
       await db.insert(tournaments).values({
@@ -159,7 +167,10 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
   it('DIV-003 AC3 & PLT-001: Bulk move players between divisions', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const app = createApp({ db });
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = registerErrorHandlers(
+        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+      );
       const adminCookie = 'better-auth.session_token=test-admin-token';
 
       await db.insert(tournaments).values({
