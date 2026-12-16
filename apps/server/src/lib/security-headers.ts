@@ -2,9 +2,12 @@ import type { MiddlewareHandler } from 'hono';
 
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 
+const PLAIN_HOSTNAME_RE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
+
 /**
- * Origin of the Sentry ingest host named by a DSN, or undefined when the DSN is
- * missing or not an http(s) URL (the CSP then stays unchanged).
+ * Origin of the Sentry ingest host named by a DSN. Only an https URL with a
+ * plain hostname (letters, digits, dots, hyphens; no `*`, `;` or other CSP
+ * syntax) is accepted; anything else is ignored and the CSP stays unchanged.
  */
 export function sentryIngestOrigin(dsn: string | undefined): string | undefined {
   const value = dsn?.trim();
@@ -13,7 +16,10 @@ export function sentryIngestOrigin(dsn: string | undefined): string | undefined 
   }
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : undefined;
+    if (url.protocol !== 'https:' || !PLAIN_HOSTNAME_RE.test(url.hostname)) {
+      return undefined;
+    }
+    return url.origin;
   } catch {
     return undefined;
   }

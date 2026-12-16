@@ -38,6 +38,10 @@ describe('PLT-006 CSP for the Sentry ingest host', () => {
     const base = buildCspHeader('');
     assert.equal(buildCspHeader(undefined), base);
     assert.equal(buildCspHeader('not a url'), base);
+    assert.equal(buildCspHeader('https://*/1'), base);
+    assert.equal(buildCspHeader('https://*.example.test/1'), base);
+    assert.equal(buildCspHeader('http://ingest.example.test/1'), base);
+    assert.equal(buildCspHeader('https://ingest.example.test;x/1'), base);
     assert.equal(base.includes('ingest'), false);
   });
 });
