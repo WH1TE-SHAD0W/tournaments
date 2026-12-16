@@ -1,6 +1,6 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
-import { eq, sql, inArray, and, ne } from 'drizzle-orm';
+import { eq, sql, inArray } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
@@ -72,37 +72,58 @@ interface CreatePlayerOptions {
   auditAction: string;
 }
 
+export function resolveInitialPlayerStatus(options: {
+  source: 'qr' | 'admin';
+  approvalMode: boolean;
+  playerCap: number | null;
+  waitlistEnabled: boolean;
+  currentActiveCount: number;
+}): 'active' | 'waitlist' | 'pending' {
+  if (options.playerCap !== null && options.currentActiveCount >= options.playerCap) {
+    if (options.waitlistEnabled) {
+      return 'waitlist';
+    }
+    throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
+  }
+
+  if (options.source === 'qr' && options.approvalMode) {
+    return 'pending';
+  }
+
+  return 'active';
+}
+
 async function createPlayerInPool(
   db: Db,
   input: AddPlayerInput,
   options: CreatePlayerOptions,
 ) {
   return await db.transaction(async (tx) => {
-    // Check player cap and waitlist if public registration or general registration check applies (REG-005 AC1)
+    // Check player cap, waitlist, and approval mode (REG-005 AC1, AC2)
     const tournament = await getOrCreateTournament(tx as unknown as Db);
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
     const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
     const waitlistEnabled = Boolean(settings.waitlistEnabled);
+    const approvalMode = Boolean(settings.approvalMode);
 
-    let assignedStatus: 'active' | 'waitlist' | 'pending' = 'active';
-
+    let currentActiveCount = 0;
     if (playerCap !== null) {
-      // Count active (non-withdrawn, non-waitlist) players
+      // Count active players already in the pool (excluding withdrawn, waitlist, and unapproved pending)
       const activePlayersCountRes = await tx
         .select({ count: sql<number>`count(*)` })
         .from(players)
-        .where(and(ne(players.status, 'withdrawn'), ne(players.status, 'waitlist')));
+        .where(eq(players.status, 'active'));
 
-      const currentActiveCount = Number(activePlayersCountRes[0]?.count ?? 0);
-
-      if (currentActiveCount >= playerCap) {
-        if (waitlistEnabled) {
-          assignedStatus = 'waitlist';
-        } else {
-          throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
-        }
-      }
+      currentActiveCount = Number(activePlayersCountRes[0]?.count ?? 0);
     }
+
+    const assignedStatus = resolveInitialPlayerStatus({
+      source: options.source,
+      approvalMode,
+      playerCap,
+      waitlistEnabled,
+      currentActiveCount,
+    });
 
     // REG-003 AC2: 128-bit random token; only its SHA-256 hash is stored.
     const rawToken = randomBytes(16).toString('hex');
