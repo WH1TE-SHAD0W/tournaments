@@ -14,12 +14,17 @@ export type SlotSource =
   | { readonly kind: 'seed'; readonly seed: number; readonly playerId: string }
   | { readonly kind: 'winner'; readonly matchKey: string };
 
+/** How the bracket is made a power of two: top seeds get byes (default) or the lowest play in. */
+export type BracketMode = 'byes' | 'play_in';
+
 export type SlotName = 'A' | 'B';
 
 export interface BracketMatch {
-  /** Stable key, `R<round>M<position>` (both 1-based); unique within a bracket. */
+  /** Stable key, `R<round>M<position>` (main bracket) or `P<position>` (play-in); unique. */
   readonly key: string;
-  /** 1 is the first round of the bracket, the last round is the final. */
+  /** `play_in` is the preliminary round (play-in mode only); `main` is the bracket proper. */
+  readonly stage: 'play_in' | 'main';
+  /** Main bracket: 1 is its first round, the last round is the final. Play-in matches: 0. */
   readonly round: number;
   /** 1-based position within the round, top of the draw first. */
   readonly position: number;
@@ -32,10 +37,15 @@ export interface BracketMatch {
 }
 
 export interface Bracket {
-  /** Next power of two at or above the number of qualifiers (0 for no qualifiers, 1 for one). */
+  readonly mode: BracketMode;
+  /**
+   * Size of the main bracket: byes mode, the next power of two at or above the number of
+   * qualifiers; play-in mode, the largest power of two not above it (0 for no qualifiers).
+   */
   readonly size: number;
+  /** Rounds of the main bracket (the play-in round is not counted). */
   readonly rounds: number;
-  /** Matches by round, then position. Matches that would only hold a bye are not listed. */
+  /** Matches by stage (play-in first), round, then position. Matches that would only hold a bye are not listed. */
   readonly matches: readonly BracketMatch[];
   /** Seeds that skip round 1 (they are the slot sources of round 2 matches), best first. */
   readonly byes: readonly number[];
@@ -65,31 +75,64 @@ export function seedingOrder(size: number): number[] {
   return order;
 }
 
+/** Largest power of two at or below n (n >= 1). */
+export function prevPowerOfTwo(n: number): number {
+  let p = 1;
+  while (p * 2 <= n) p *= 2;
+  return p;
+}
+
+const playInKey = (position: number): string => `P${position}`;
 const keyOf = (round: number, position: number): string => `R${round}M${position}`;
 
 /**
  * Builds the bracket for seeded qualifiers (RUL-011 AC1, AC2): the bracket is the next power of
  * two and the top seeds get the byes. `qualifiers` need not be sorted; seeds must be 1..n.
  */
-export function buildBracket(qualifiers: readonly Pick<Qualifier, 'seed' | 'playerId'>[]): Bracket {
+export function buildBracket(
+  qualifiers: readonly Pick<Qualifier, 'seed' | 'playerId'>[],
+  mode: BracketMode = 'byes',
+): Bracket {
   const bySeed = [...qualifiers].sort((a, b) => a.seed - b.seed);
   const n = bySeed.length;
   bySeed.forEach((q, i) => {
     if (q.seed !== i + 1) throw new RangeError('seeds must be 1..n, each once');
   });
-  if (n < 2) return { size: n, rounds: 0, matches: [], byes: [] };
+  if (n < 2) return { mode, size: n, rounds: 0, matches: [], byes: [] };
 
-  const size = nextPowerOfTwo(n);
+  const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
   const rounds = Math.log2(size);
   const order = seedingOrder(size);
-  const seedSource = (seed: number): SlotSource => ({
+  const plainSource = (seed: number): SlotSource => ({
     kind: 'seed',
     seed,
     playerId: bySeed[seed - 1]!.playerId,
   });
 
-  // What feeds each draw position into round 2 (or round 1 itself when the bracket has one round).
+  // Play-in: the lowest 2k seeds (k = n - size) pair best against worst, seed size-k+j against
+  // seed n-j+1; the winner takes the main-bracket slot of the better seed.
   const matches: BracketMatch[] = [];
+  const k = mode === 'play_in' ? n - size : 0;
+  for (let j = 1; j <= k; j++) {
+    const slotSeed = size - k + j;
+    const at = order.indexOf(slotSeed);
+    matches.push({
+      key: playInKey(j),
+      stage: 'play_in',
+      round: 0,
+      position: j,
+      slotA: plainSource(slotSeed),
+      slotB: plainSource(n - j + 1),
+      nextMatchKey: keyOf(1, Math.floor(at / 2) + 1),
+      nextSlot: at % 2 === 0 ? 'A' : 'B',
+    });
+  }
+  const seedSource = (seed: number): SlotSource =>
+    mode === 'play_in' && seed > size - k
+      ? { kind: 'winner', matchKey: playInKey(seed - (size - k)) }
+      : plainSource(seed);
+
+  // What feeds each draw position into round 2 (or round 1 itself when the bracket has one round).
   const byes: number[] = [];
   let feeders: SlotSource[] = [];
   for (let i = 0; i < size / 2; i++) {
@@ -102,6 +145,7 @@ export function buildBracket(qualifiers: readonly Pick<Qualifier, 'seed' | 'play
       feeders.push({ kind: 'winner', matchKey: keyOf(1, i + 1) });
       matches.push({
         key: keyOf(1, i + 1),
+        stage: 'main',
         round: 1,
         position: i + 1,
         slotA: seedSource(a),
@@ -117,6 +161,7 @@ export function buildBracket(qualifiers: readonly Pick<Qualifier, 'seed' | 'play
       const key = keyOf(round, p + 1);
       matches.push({
         key,
+        stage: 'main',
         round,
         position: p + 1,
         slotA: feeders[2 * p]!,
@@ -128,5 +173,5 @@ export function buildBracket(qualifiers: readonly Pick<Qualifier, 'seed' | 'play
     }
     feeders = next;
   }
-  return { size, rounds, matches, byes: byes.sort((x, y) => x - y) };
+  return { mode, size, rounds, matches, byes: byes.sort((x, y) => x - y) };
 }
