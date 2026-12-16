@@ -183,11 +183,15 @@ export async function dealTableQueues(
 
   const affectedTableIds = [...new Set(assigned.map((a) => a.tableId))].sort();
   await emitQueueChanged(tx, affectedTableIds);
-  await auditService.record(tx as unknown as Db, {
-    who: options.actorWho ?? 'system',
-    what: 'table.deal_queues',
-    after: { tournamentId, matchesAssigned: assigned.length, tableIds: affectedTableIds },
-  });
+  for (const a of assigned) {
+    await auditService.record(tx as unknown as Db, {
+      who: options.actorWho ?? 'system',
+      what: 'table.deal_queues',
+      matchId: a.matchId,
+      before: { tableId: null, queuePosition: null },
+      after: { tableId: a.tableId, queuePosition: a.queuePosition },
+    });
+  }
 
   return { assigned, affectedTableIds };
 }
