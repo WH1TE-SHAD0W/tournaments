@@ -97,14 +97,12 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
       // playoff after group, missing player B empty, formula neutralised
       expect(lines[8]).toBe(`Muži 18–35;Play-off;;1;"'=HYPERLINK(""http://evil.example.test"")";;;;Naplánovaný;;`);
 
-      for (const secret of ['31', '+421', 'example.test', 'jan.mrkvicka', ';M;', ';F;']) {
-        if (secret === 'example.test') continue; // the formula-injection name itself contains it
-        expect(text).not.toContain(secret.startsWith(';') ? secret : secret === '31' ? ';31;' : secret);
+      for (const pii of ['+421', 'jan.mrkvicka', 'zofia', '@', ';31;', ';29;', ';M;', ';F;']) {
+        expect(text).not.toContain(pii);
       }
-      expect(text).not.toContain('@');
 
       const again = await app.request('/api/admin/export/matches.csv', { headers: { Cookie: cookie } });
-      expect(await again.text()).toBe(await (await app.request('/api/admin/export/matches.csv', { headers: { Cookie: cookie } })).text());
+      expect(await again.text()).toBe(text.slice(1));
       expect(await db.select().from(auditEntries)).toHaveLength(0);
     } finally {
       await cleanup();
