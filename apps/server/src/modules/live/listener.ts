@@ -52,11 +52,15 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
 
   const handlers = new Map<string, Set<LiveEventHandler>>(); // channel -> handlers
   let client: pg.Client | null = null;
-  let status: ListenerStatus = 'idle';
+  let status = 'idle' as ListenerStatus;
   let attempts = 0;
   let lastConnectedAt: string | null = null;
   let timer: NodeJS.Timeout | null = null;
   let waiters: Array<{ resolve: () => void; reject: (e: Error) => void }> = [];
+
+  function isClosed(): boolean {
+    return status === 'closed';
+  }
 
   function setConnected(): void {
     status = 'connected';
@@ -121,7 +125,7 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
       scheduleReconnect();
       return;
     }
-    if (status === 'closed') {
+    if (isClosed()) {
       next.removeAllListeners('end');
       await next.end().catch(() => undefined);
       return;
