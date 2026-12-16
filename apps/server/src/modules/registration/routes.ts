@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, addPlayerByHand, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
+import { getAdminPlayers, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
@@ -36,7 +36,7 @@ export function createRegistrationRoutes(db: Db) {
     })
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
-        const body = await c.req.json();
+        const body = addPlayerSchema.parse(await c.req.json());
         const actorWho = 'admin@tournaments.sk';
         const result = await addPlayerByHand(db, body, actorWho);
         return c.json(result, 201);
@@ -108,8 +108,8 @@ export function createPublicRegistrationRoutes(db: Db) {
     })
     .post('/', rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
-        const body = await c.req.json();
-        const { t: registrationKey, cfTurnstileToken, ...playerData } = body;
+        const parsedBody = publicRegisterBodySchema.parse(await c.req.json());
+        const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;
 
         const remoteIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip');
         const turnstileValid = await verifyTurnstileToken(cfTurnstileToken, remoteIp);
@@ -121,8 +121,7 @@ export function createPublicRegistrationRoutes(db: Db) {
         if (!open || !valid) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
-        const actorWho = 'player.register';
-        const result = await addPlayerByHand(db, playerData, actorWho, true);
+        const result = await registerPlayer(db, playerData);
         return c.json(result, 201);
       } catch (err: unknown) {
         if (err instanceof AppError) {
