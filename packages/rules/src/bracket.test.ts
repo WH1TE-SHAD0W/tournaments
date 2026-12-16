@@ -32,6 +32,7 @@ describe('buildBracket byes mode (RUL-011)', () => {
     expect(seedingOrder(2)).toEqual([1, 2]);
     expect(seedingOrder(4)).toEqual([1, 4, 2, 3]);
     expect(seedingOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+    expect(seedingOrder(16)).toEqual([1, 16, 8, 9, 4, 13, 5, 12, 2, 15, 7, 10, 3, 14, 6, 11]);
     expect(() => seedingOrder(6)).toThrow(RangeError);
   });
 
@@ -73,6 +74,8 @@ describe('buildBracket byes mode (RUL-011)', () => {
     expect(b.rounds).toBe(4);
     expect(b.byes).toEqual([1, 2, 3, 4, 5, 6]);
     expect(b.matches.filter((m) => m.round === 1)).toHaveLength(2);
+    const pairs = b.matches.filter((m) => m.round === 1).map((m) => [m.slotA, m.slotB].map((x) => (x as { seed: number }).seed));
+    expect(pairs).toEqual([[8, 9], [7, 10]]);
     expect(b.matches).toHaveLength(9);
   });
 
