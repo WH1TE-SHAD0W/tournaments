@@ -1,5 +1,6 @@
+import { and, count, desc, eq, type SQL } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
-import { auditEntries } from './schema.js';
+import { auditEntries, type AuditEntry } from './schema.js';
 
 export interface AuditRecordInput {
   who: string;
@@ -62,3 +63,38 @@ export function createAuditService(): AuditService {
 }
 
 export const auditService = createAuditService();
+
+export interface AuditListFilters {
+  matchId?: string;
+  playerId?: string;
+  kind?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface AuditListResult {
+  entries: AuditEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** ADM-005 AC2: newest first, paged; ties on created_at broken by id so pages are stable. */
+export async function listAuditEntries(db: Db, filters: AuditListFilters): Promise<AuditListResult> {
+  const conditions: SQL[] = [];
+  if (filters.matchId) conditions.push(eq(auditEntries.matchId, filters.matchId));
+  if (filters.playerId) conditions.push(eq(auditEntries.playerId, filters.playerId));
+  if (filters.kind) conditions.push(eq(auditEntries.what, filters.kind));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const entries = await db
+    .select()
+    .from(auditEntries)
+    .where(where)
+    .orderBy(desc(auditEntries.createdAt), desc(auditEntries.id))
+    .limit(filters.limit)
+    .offset(filters.offset);
+  const [totalRow] = await db.select({ value: count() }).from(auditEntries).where(where);
+
+  return { entries, total: Number(totalRow?.value ?? 0), limit: filters.limit, offset: filters.offset };
+}

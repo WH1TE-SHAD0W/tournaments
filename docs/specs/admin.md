@@ -58,7 +58,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); items 1 and 3 remain
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,
