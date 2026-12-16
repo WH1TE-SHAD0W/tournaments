@@ -43,7 +43,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
-- **Delivered by:** #144
+- **Delivered by:** #144, #333
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
      shown as a URL and a QR code, and the link is stored in the browser.

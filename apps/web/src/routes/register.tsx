@@ -1,10 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { PlayerRegistration } from '@/features/registration/PlayerRegistration';
+import { Outlet, createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/register')({
-  component: RegisterPage,
+  component: RegisterLayout,
 });
 
-function RegisterPage() {
-  return <PlayerRegistration />;
+function RegisterLayout() {
+  return <Outlet />;
 }
