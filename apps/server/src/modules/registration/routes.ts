@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
@@ -30,6 +30,14 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const playersList = await getAdminPlayers(db, { status, divisionId, q });
         return c.json({ players: playersList });
+      } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // REG-004 AC2: registered before '/:id' routes so 'duplicates' is never read as an id.
+    .get('/duplicates', async (c) => {
+      try {
+        return c.json({ pairs: await listDuplicatePairs(db) });
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
