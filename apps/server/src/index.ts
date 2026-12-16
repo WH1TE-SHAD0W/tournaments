@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
+import { createLiveListener } from './modules/live/listener.js';
 
 let env;
 try {
@@ -11,6 +12,10 @@ try {
 }
 
 const app = createApp();
+
+/** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
+const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
+void liveListener.start();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
@@ -24,6 +29,7 @@ function shutdown(signal: NodeJS.Signals): void {
   }
   shuttingDown = true;
   console.log(`Received ${signal}, shutting down HTTP server`);
+  void liveListener.stop();
   server.close((err) => {
     if (err) {
       console.error('Error while closing HTTP server', err);

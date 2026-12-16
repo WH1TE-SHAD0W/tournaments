@@ -95,7 +95,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-009 The app server keeps no state of its own
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC2 listener side (reconnecting LISTEN connection): #232; AC1 and the screens' reconnect wait for their issues
 - **Acceptance:**
   1. Two server instances against the same Postgres deliver every event to the screens connected to
      either instance.
