@@ -1,0 +1,150 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { QRCodeSVG } from "qrcode.react";
+import { ArrowLeft, ArrowRight, Check, Copy, QrCode } from "lucide-react";
+
+type PlayerInfo = {
+  id?: string;
+  name: string;
+  divisionId?: string | null;
+  division?: string;
+  group?: string;
+  token?: string;
+};
+
+export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
+  const { t } = useTranslation("confirmation");
+  const [copied, setCopied] = useState(false);
+
+  // REG-003 item 1: personal link carries ?token=<token>
+  const token = player.token || "";
+  const profilePath = useMemo(() => {
+    return token ? `/player?token=${encodeURIComponent(token)}` : `/player`;
+  }, [token]);
+
+  const personalUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const url = token ? `${window.location.origin}/player?token=${encodeURIComponent(token)}` : `${window.location.origin}/player`;
+    if (token) {
+      try {
+        localStorage.setItem("rally_player_token", token);
+      } catch {
+        // Ignore localStorage errors
+      }
+    }
+    return url;
+  }, [token]);
+
+  const copyLink = async () => {
+    if (!personalUrl) return;
+    try {
+      await navigator.clipboard.writeText(personalUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const firstName = player.name ? player.name.split(" ")[0] : t("defaultPlayerName");
+
+  return (
+    <main className="player-flow-shell confirmation-shell min-h-screen bg-background text-foreground p-6 flex flex-col justify-between">
+      <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-6">
+        <Link className="brand flex items-center gap-2 font-bold text-lg" to="/" aria-label={t("backLink")}>
+          <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
+          <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
+        </Link>
+        <div className="register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500">
+          <span className="registration-complete-mark w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center"><Check className="w-3 h-3" /></span> {t("completeMark")}
+        </div>
+        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" to="/register">
+          <ArrowLeft className="w-4 h-4" /> {t("backLink")}
+        </Link>
+      </header>
+
+      <div className="confirmation-layout grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto w-full my-auto">
+        <section className="confirmation-message flex flex-col justify-center gap-4">
+          <span className="confirmation-check w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl">
+            <Check className="w-6 h-6" />
+          </span>
+          <p className="player-eyebrow text-xs font-semibold text-muted-foreground tracking-wider uppercase">{t("eyebrow")}</p>
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+            {t("welcomePrefix")}<br />
+            <span className="text-primary">{firstName}{t("periodSuffix")}</span>
+          </h1>
+          <p className="confirmation-copy text-muted-foreground text-sm leading-relaxed">{t("confirmationCopy")}</p>
+          
+          <div className="confirmation-assignment flex items-center gap-4 p-4 rounded-xl border bg-card/50">
+            <div>
+              <span className="text-[10px] text-muted-foreground font-semibold block">{t("divisionLabel")}</span>
+              <strong className="text-sm font-bold">{player.division || player.divisionId || t("defaultDivision")}</strong>
+            </div>
+            <div className="w-px h-8 bg-border" />
+            <div>
+              <span className="text-[10px] text-muted-foreground font-semibold block">{t("groupLabel")}</span>
+              <strong className="text-sm font-bold">{player.group || t("defaultGroup")}</strong>
+            </div>
+            <div className="w-px h-8 bg-border" />
+            <div>
+              <span className="text-[10px] text-muted-foreground font-semibold block">{t("playerIdLabel")}</span>
+              <strong className="text-sm font-bold font-mono">{"—"}</strong>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link className="confirmation-profile-link py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors text-sm" to={profilePath}>
+              {t("openProfileLink")} <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link className="confirmation-dashboard-link py-3 px-4 rounded-lg border font-semibold flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors text-sm" to="/">
+              {t("dashboardLink")}
+            </Link>
+          </div>
+        </section>
+
+        <section className="player-qr-card flex flex-col items-center p-6 rounded-2xl border bg-card text-card-foreground shadow-sm">
+          <div className="qr-card-top w-full flex items-center justify-between mb-4">
+            <div>
+              <span className="registration-step text-[10px] text-muted-foreground font-semibold block">{t("qrCardStep")}</span>
+              <h2 className="text-lg font-bold">{t("qrCardTitle")}</h2>
+            </div>
+            <span className="qr-icon p-2 rounded-lg bg-muted text-muted-foreground"><QrCode className="w-5 h-5" /></span>
+          </div>
+
+          <div className="qr-code-frame p-4 rounded-xl bg-white border shadow-inner flex items-center justify-center my-2">
+            {personalUrl ? (
+              <QRCodeSVG value={personalUrl} size={190} level="M" marginSize={2} bgColor="#FFFFFF" fgColor="#0B0B10" title={player.name} />
+            ) : (
+              <div className="qr-loading text-xs text-muted-foreground p-8">{t("qrLoading")}</div>
+            )}
+          </div>
+
+          <div className="qr-scan-label flex items-center gap-2 text-[10px] font-semibold text-muted-foreground tracking-wider my-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" /> {t("qrScanLabel")}
+          </div>
+
+          <div className="qr-link-row w-full flex items-center gap-2 p-2 rounded-lg border bg-background mb-2">
+            <div className="qr-link-copy flex-1 overflow-hidden">
+              <span className="text-[9px] text-muted-foreground font-semibold block">{t("personalLinkTitle")}</span>
+              <code className="text-xs font-mono truncate block text-foreground">{personalUrl || "…"}</code>
+            </div>
+            <button onClick={copyLink} aria-label={copied ? t("copiedAria") : t("copyAria")} className="p-2 rounded-md bg-muted hover:bg-muted/80 text-foreground transition-colors">
+              {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {copied && <p className="copied-message text-xs text-emerald-500 font-medium mb-2" role="status">{t("linkCopied")}</p>}
+          <p className="qr-card-note text-xs text-muted-foreground text-center mt-2">{t("qrNote")}</p>
+        </section>
+      </div>
+
+      <footer className="player-flow-footer flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground border-t pt-4 mt-8">
+        <span>{t("footerSeries")}</span>
+        <span>{t("footerVenue")}</span>
+      </footer>
+    </main>
+  );
+}

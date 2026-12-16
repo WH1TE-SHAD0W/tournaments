@@ -163,8 +163,13 @@ export function PlayerRegistration() {
         return;
       }
 
-      await res.json();
-      navigate({ to: "/player" });
+      const data = (await res.json()) as { player?: { id?: string; name?: string; divisionId?: string | null }; personalToken?: string };
+      const token = data.personalToken || "";
+      if (token) {
+        navigate({ to: "/register/confirmation/$token", params: { token } });
+      } else {
+        navigate({ to: "/player" });
+      }
     } catch (_err) {
       setErrors({ form: t("errors.connectionError") });
       setSubmitting(false);
