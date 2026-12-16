@@ -43,7 +43,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 and AC3 wait for their issues
 - **Acceptance:**
   1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
      matches, at any time.

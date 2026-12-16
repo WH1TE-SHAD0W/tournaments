@@ -16,3 +16,4 @@ export * from './masterOrder.js';
 export * from './tableAllocation.js';
 export * from './qualifiers.js';
 export * from './bracket.js';
+export * from './queueChange.js';

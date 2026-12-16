@@ -32,11 +32,20 @@ export interface AllocationOptions {
 /** A match may carry stable player keys (e.g. player ids); they replace the group-local numbers as identity. */
 export type KeyedMatch = ScheduledMatch & { readonly player1Key?: string; readonly player2Key?: string };
 
-function playerKeys(match: KeyedMatch): [string, string] {
+/** The identity of a match's two players; shared by dealing and manual queue checks (RUL-012, TAB-004). */
+export function playerKeys(match: KeyedMatch): [string, string] {
   return [
     match.player1Key ?? `${match.divisionId}:${match.groupId}:p${match.player1}`,
     match.player2Key ?? `${match.divisionId}:${match.groupId}:p${match.player2}`,
   ];
+}
+
+/** Default length of one match slot in minutes (RUL-012 AC4). */
+export const DEFAULT_MATCH_MINUTES = 15;
+
+/** Two half-open minute ranges overlap. The one definition of a clash for dealing and manual changes. */
+export function slotsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd;
 }
 
 export interface PlayerAvailability {
@@ -70,7 +79,7 @@ function allocateFitOrSkip<M extends KeyedMatch>(
     windows.set(w.playerKey, list);
   }
   const free = (key: string, start: number) =>
-    !(windows.get(key) ?? []).some(([s, e]) => start < e && s < start + duration);
+    !(windows.get(key) ?? []).some(([s, e]) => slotsOverlap(start, start + duration, s, e));
 
   const remaining = [...masterOrder];
   const allocated: AllocatedMatch<M>[] = [];
@@ -118,7 +127,7 @@ function allocateFitOrSkip<M extends KeyedMatch>(
 export function allocateMatchesToTables<M extends KeyedMatch = ScheduledMatch>(
   masterOrder: readonly M[],
   initialTables: readonly TableState[],
-  matchDurationMinutes: number = 15,
+  matchDurationMinutes: number = DEFAULT_MATCH_MINUTES,
   maxQueueDepth: number = 3,
   options?: AllocationOptions
 ): AllocationResult<M> {
