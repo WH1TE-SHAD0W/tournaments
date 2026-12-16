@@ -480,4 +480,151 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       await cleanup();
     }
   });
+
+  it('REG-005 AC2 & PLT-001 AC4: approvalMode puts new QR registrations on pending until admin accepts them (default is active)', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db });
+
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-approval' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      const jsonOpen = (await resOpen.json()) as { registrationKey?: string };
+      const validKey = jsonOpen.registrationKey!;
+
+      // 1. Default (approvalMode unset/false) -> status 'active'
+      const defaultRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-default' },
+        body: JSON.stringify({
+          name: 'Peter Mrkva',
+          age: 26,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(defaultRes.status).toBe(201);
+      const defaultJson = (await defaultRes.json()) as { player: { id: string; status: string } };
+      expect(defaultJson.player.status).toBe('active');
+
+      // 2. Enable approvalMode + playerCap: 2 (pending players must not consume cap slots)
+      const resEnableApproval = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-enable-approval' },
+        body: JSON.stringify({ settings: { approvalMode: true, playerCap: 2, waitlistEnabled: false } }),
+      });
+      expect(resEnableApproval.status).toBe(200);
+
+      // New QR registrations get status 'pending'
+      const pendingRes1 = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-pending-1' },
+        body: JSON.stringify({
+          name: 'Jana Bieliková',
+          age: 24,
+          sex: 'F',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(pendingRes1.status).toBe(201);
+      const pendingJson1 = (await pendingRes1.json()) as {
+        player: { id: string; status: string; divisionId: string | null };
+      };
+      expect(pendingJson1.player.status).toBe('pending');
+      expect(pendingJson1.player.divisionId).toBeNull();
+
+      const pendingRes2 = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-pending-2' },
+        body: JSON.stringify({
+          name: 'Lukáš Tkáč',
+          age: 31,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(pendingRes2.status).toBe(201);
+      const pendingJson2 = (await pendingRes2.json()) as { player: { id: string; status: string } };
+      expect(pendingJson2.player.status).toBe('pending');
+
+      // Verify stored in DB as 'pending' and audited with status 'pending' (PLT-001 AC4)
+      const [savedPending] = await db.select().from(players).where(eq(players.id, pendingJson1.player.id));
+      expect(savedPending.status).toBe('pending');
+
+      const auditRows = await db.select().from(auditEntries);
+      const pendingAudit = auditRows.find(
+        (entry) => entry.what === 'player.register' && entry.playerId === pendingJson1.player.id,
+      );
+      expect(pendingAudit).toBeDefined();
+      expect((pendingAudit?.after as { status?: string } | null)?.status).toBe('pending');
+
+      // Admin adds a player by hand while approvalMode is enabled -> still active
+      const adminPlayersApp = new Hono().route('/api/admin/players', createRegistrationRoutes(db));
+      const adminAddRes = await adminPlayersApp.request('/api/admin/players', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-admin-add' },
+        body: JSON.stringify({ name: 'Eva Králová', age: 29, sex: 'F' }),
+      });
+      expect(adminAddRes.status).toBe(201);
+      const adminAddJson = (await adminAddRes.json()) as { player: { status: string } };
+      expect(adminAddJson.player.status).toBe('active');
+
+      // Admin lists active players -> pending players are excluded until accepted
+      const activeListBefore = await adminPlayersApp.request('/api/admin/players?status=active');
+      expect(activeListBefore.status).toBe(200);
+      const activeBeforeJson = (await activeListBefore.json()) as { players: Array<{ id: string }> };
+      expect(activeBeforeJson.players.some((p) => p.id === pendingJson1.player.id)).toBe(false);
+
+      // Admin accepts pending player -> status becomes 'active'
+      const acceptRes = await adminPlayersApp.request(`/api/admin/players/${pendingJson1.player.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-accept' },
+        body: JSON.stringify({ status: 'active' }),
+      });
+      expect(acceptRes.status).toBe(200);
+      const acceptJson = (await acceptRes.json()) as { player: { id: string; status: string } };
+      expect(acceptJson.player.status).toBe('active');
+
+      // Disable approvalMode -> new QR registrations return to 'active' (Wait: cap is now 2 active players: Peter + Eva + Jana = 3 > 2, so clear cap first)
+      await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-disable-approval' },
+        body: JSON.stringify({ settings: { approvalMode: false, playerCap: null } }),
+      });
+
+      const afterDisableRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-after-disable' },
+        body: JSON.stringify({
+          name: 'Marek Varga',
+          age: 22,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(afterDisableRes.status).toBe(201);
+      const afterDisableJson = (await afterDisableRes.json()) as { player: { status: string } };
+      expect(afterDisableJson.player.status).toBe('active');
+    } finally {
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
+      await cleanup();
+    }
+  });
 });
