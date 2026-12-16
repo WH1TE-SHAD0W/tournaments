@@ -122,7 +122,7 @@ export function createPublicRegistrationRoutes(db: Db) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
         const actorWho = 'player.register';
-        const result = await addPlayerByHand(db, playerData, actorWho);
+        const result = await addPlayerByHand(db, playerData, actorWho, true);
         return c.json(result, 201);
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
