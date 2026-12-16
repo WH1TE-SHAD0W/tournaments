@@ -22,7 +22,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 3 by #285 (`dealTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
 - **Acceptance:**
   1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says;
      each queue holds the next matches up to its depth (default 3).
