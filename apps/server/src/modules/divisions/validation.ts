@@ -63,6 +63,12 @@ export const runDrawSchema = z.object({
 
 export type RunDrawInput = z.infer<typeof runDrawSchema>;
 
+export const startDivisionSchema = z.object({
+  seed: z.number().int().optional(),
+});
+
+export type StartDivisionInput = z.infer<typeof startDivisionSchema>;
+
 export const mergeDivisionsSchema = z.object({
   sourceDivisionIds: z.array(z.string().min(1)).min(1),
   targetDivisionId: z.string().min(1),

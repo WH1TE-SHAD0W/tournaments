@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -221,6 +221,41 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       return c.json(result);
     }
   );
+  // Admin start a division: generates groups, closes division registration, records start time (DIV-004 AC3, REG-006 AC2-3)
+  app.post(
+    '/:id/start',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: startDivisionSchema }),
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const contentType = c.req.header('content-type') || '';
+      const input = contentType.includes('application/json') ? await c.req.json() : {};
+      const result = await service.startDivision(db, id, input);
+      return c.json({
+        division: {
+          id: result.division.id,
+          tournamentId: result.division.tournamentId,
+          name: result.division.name,
+          minAge: result.division.minAge,
+          maxAge: result.division.maxAge,
+          sexRule: result.division.sexRule,
+          groupSize: result.division.groupSize,
+          groupCount: result.division.groupCount,
+          qualifiersCount: result.division.qualifiersCount,
+          bracketMode: result.division.bracketMode,
+          tieDecider: result.division.tieDecider,
+          bestOfOverrides: JSON.parse(result.division.bestOfOverrides),
+          stage: result.division.stage,
+          startTime: result.division.startTime,
+        },
+        groups: result.groups,
+        memberships: result.memberships,
+        lockedSummary: result.lockedSummary,
+      });
+    }
+  );
+
   app.patch(
     '/:id/stage',
     adminAuthMiddleware,
