@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -178,8 +178,23 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     adminAuthMiddleware,
     async (c) => {
       const tournamentId = c.req.query('tournamentId') || 'current';
-      const suggestion = await service.getDivisionSuggestion(db, tournamentId);
+      const includeAssigned = c.req.query('includeAssigned') === 'true';
+      const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
       return c.json(suggestion);
+    }
+  );
+
+  // Admin accept or edit the suggested division split (DIV-002 AC2-3, PLT-001)
+  app.post(
+    '/suggestion/accept',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: acceptSplitSchema }),
+    async (c) => {
+      const contentType = c.req.header('content-type') || '';
+      const input = contentType.includes('application/json') ? await c.req.json() : {};
+      const result = await service.acceptDivisionSplit(db, input);
+      return c.json(result);
     }
   );
 

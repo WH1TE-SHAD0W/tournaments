@@ -100,6 +100,18 @@ export const movePlayerSchema = z.object({
 
 export const lockGroupsSchema = z.object({});
 
+export const acceptSplitAssignmentSchema = z.object({
+  playerId: z.string().uuid(),
+  divisionId: z.string().min(1).nullable(),
+  manual: z.boolean().optional(),
+});
+
+export const acceptSplitSchema = z.object({
+  tournamentId: z.string().min(1).optional().default('current'),
+  assignments: z.array(acceptSplitAssignmentSchema).optional(),
+  includeAssigned: z.boolean().optional().default(false),
+});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
@@ -108,3 +120,5 @@ export type MovePlayersInput = z.infer<typeof movePlayersSchema>;
 export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
 export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
 export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
+export type AcceptSplitAssignmentInput = z.infer<typeof acceptSplitAssignmentSchema>;
+export type AcceptSplitInput = z.infer<typeof acceptSplitSchema>;
