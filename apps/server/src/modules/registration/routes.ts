@@ -122,7 +122,9 @@ export function createPublicRegistrationRoutes(db: Db) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
         const result = await registerPlayer(db, playerData);
-        return c.json(result, 201);
+        // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.
+        const { isDuplicate: _flag, ...publicPlayer } = result.player;
+        return c.json({ ...result, player: publicPlayer }, 201);
       } catch (err: unknown) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);

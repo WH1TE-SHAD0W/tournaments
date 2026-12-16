@@ -1,6 +1,6 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
-import { eq, sql, inArray } from 'drizzle-orm';
+import { eq, sql, inArray, and } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
@@ -94,6 +94,28 @@ export function resolveInitialPlayerStatus(options: {
   return 'active';
 }
 
+/**
+ * REG-004 AC1: ids of existing players (any status, withdrawn included) with the same name, compared ignoring case
+ * and diacritics (and surrounding/repeated whitespace), and the same age. Reusable by the pair
+ * list, import preview and merge issues.
+ */
+export async function findPossibleDuplicates(
+  db: Db,
+  candidate: { name: string; age: number },
+): Promise<string[]> {
+  const normalized = candidate.name.trim().replace(/\s+/g, ' ');
+  const rows = await db
+    .select({ id: players.id })
+    .from(players)
+    .where(
+      and(
+        sql`unaccent(lower(regexp_replace(trim(${players.name}), '[[:space:]]+', ' ', 'g'))) = unaccent(lower(${normalized}))`,
+        eq(players.age, candidate.age),
+      ),
+    );
+  return rows.map((r) => r.id);
+}
+
 async function createPlayerInPool(
   db: Db,
   input: AddPlayerInput,
@@ -130,6 +152,12 @@ async function createPlayerInPool(
     const rawToken = randomBytes(16).toString('hex');
     const personalTokenHash = hashPersonalToken(rawToken);
 
+    // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
+    // The transaction-scoped advisory lock serialises registrations so that two concurrent
+    // identical ones cannot both miss each other; it is released on commit/rollback.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
+    const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age });
+
     const [inserted] = await (tx as unknown as Db).insert(players).values({
       name: input.name.trim(),
       age: input.age,
@@ -140,7 +168,7 @@ async function createPlayerInPool(
       source: options.source,
       divisionId: null, // REG-006 AC1: new players always enter the shared pool
       personalTokenHash,
-      isDuplicate: false,
+      isDuplicate: possibleDuplicates.length > 0,
     }).returning({
       id: players.id,
       name: players.name,
