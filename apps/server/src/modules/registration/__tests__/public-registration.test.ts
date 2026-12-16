@@ -79,6 +79,89 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
     }
   });
 
+  it('REG-005 AC1 & PLT-001 AC1: player cap and waitlist handling (waitlist status when enabled, 409 REGISTRATION_FULL when disabled)', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
+      await getOrCreateTournament(db);
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db });
+
+      // Open registration
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-cap' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+
+      // Set playerCap = 1, waitlistEnabled = false
+      await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-set-cap-1' },
+        body: JSON.stringify({ settings: JSON.stringify({ playerCap: 1, waitlistEnabled: false }) }),
+      });
+
+      // Get valid registration key
+      await tournamentAdminApp.request('/api/tournament', { method: 'GET' });
+      // Wait, PATCH /api/tournament returns registrationKey if action was 'open', but GET returns details without key. Let's capture key during open:
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-cap-2' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      const jsonOpen = await resOpen.json() as { registrationKey?: string };
+      const validKey = jsonOpen.registrationKey;
+
+      // Register Player 1 (should succeed: status active)
+      const res1 = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-cap-1' },
+        body: JSON.stringify({ name: 'Player One', age: 20, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
+      });
+      expect(res1.status).toBe(201);
+      const json1 = await res1.json() as { player: { status: string } };
+      expect(json1.player.status).toBe('active');
+
+      // Register Player 2 when cap is 1 and waitlist disabled -> 409 REGISTRATION_FULL
+      const res2 = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-cap-2' },
+        body: JSON.stringify({ name: 'Player Two', age: 22, sex: 'F', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
+      });
+      expect(res2.status).toBe(409);
+      const json2 = await res2.json() as { code: string };
+      expect(json2.code).toBe('REGISTRATION_FULL');
+
+      // Enable waitlist: playerCap = 1, waitlistEnabled = true
+      await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-set-cap-2' },
+        body: JSON.stringify({ settings: JSON.stringify({ playerCap: 1, waitlistEnabled: true }) }),
+      });
+
+      // Register Player 3 -> should succeed with status 'waitlist'
+      const res3 = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-cap-3' },
+        body: JSON.stringify({ name: 'Player Three', age: 25, sex: 'M', t: validKey, cfTurnstileToken: 'test-valid-turnstile-token' }),
+      });
+      expect(res3.status).toBe(201);
+      const json3 = await res3.json() as { player: { status: string } };
+      expect(json3.player.status).toBe('waitlist');
+    } finally {
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
+      await cleanup();
+    }
+  });
+
   it('REG-001 AC2, AC3 & PLT-001 AC1: GET /api/register returns open and valid status, and POST /api/register accepts valid key when open, refusing closed window, wrong key, or non-string t (400) with 403 (REGISTRATION_CLOSED)', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();

@@ -4,7 +4,7 @@ import { getAdminPlayers, addPlayerByHand, editPlayer, withdrawPlayer, previewBu
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
@@ -122,9 +122,12 @@ export function createPublicRegistrationRoutes(db: Db) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
         const actorWho = 'player.register';
-        const result = await addPlayerByHand(db, playerData, actorWho);
+        const result = await addPlayerByHand(db, playerData, actorWho, true);
         return c.json(result, 201);
-      } catch (_err) {
+      } catch (err: unknown) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     });

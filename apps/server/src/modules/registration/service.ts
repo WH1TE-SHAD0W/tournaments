@@ -1,12 +1,14 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
-import { eq, sql, inArray } from 'drizzle-orm';
+import { eq, sql, inArray, and, ne } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
+import { getOrCreateTournament } from '../tournament/service.js';
+import { AppError, ERROR_CODES } from '../../lib/errors.js';
 
 export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
   if (!p) return null;
@@ -60,8 +62,34 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
   });
 }
 
-export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk') {
+export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk', isPublicRegistration = false) {
   return await db.transaction(async (tx) => {
+    // Check player cap and waitlist if public registration or general registration check applies (REG-005 AC1)
+    const tournament = await getOrCreateTournament(tx as unknown as Db);
+    const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
+    const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
+    const waitlistEnabled = Boolean(settings.waitlistEnabled);
+
+    let assignedStatus: 'active' | 'waitlist' | 'pending' = 'active';
+
+    if (playerCap !== null) {
+      // Count active (non-withdrawn, non-waitlist) players
+      const activePlayersCountRes = await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(players)
+        .where(and(ne(players.status, 'withdrawn'), ne(players.status, 'waitlist')));
+      
+      const currentActiveCount = Number(activePlayersCountRes[0]?.count ?? 0);
+
+      if (currentActiveCount >= playerCap) {
+        if (waitlistEnabled) {
+          assignedStatus = 'waitlist';
+        } else {
+          throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
+        }
+      }
+    }
+
     const rawToken = randomBytes(16).toString('hex');
     const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
 
@@ -71,8 +99,8 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
       sex: input.sex,
       phone: input.phone ?? null,
       email: input.email ?? null,
-      status: 'active',
-      source: 'admin',
+      status: assignedStatus,
+      source: isPublicRegistration ? 'qr' : 'admin',
       personalTokenHash,
       isDuplicate: false,
     }).returning({
@@ -92,7 +120,7 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
-      what: 'player.add_admin',
+      what: isPublicRegistration ? 'player.register' : 'player.add_admin',
       before: null,
       after: inserted as unknown as Record<string, unknown>,
       playerId: inserted.id,

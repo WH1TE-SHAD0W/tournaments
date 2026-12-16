@@ -82,8 +82,23 @@ export const movePlayersSchema = z.object({
   message: 'Either playerIds or playerId must be provided',
 });
 
+export const swapPlayersSchema = z.object({
+  player1Id: z.string().min(1),
+  player2Id: z.string().min(1),
+});
+
+export const movePlayerSchema = z.object({
+  playerId: z.string().min(1),
+  targetGroupId: z.string().min(1),
+});
+
+export const lockGroupsSchema = z.object({});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
 export type MovePlayersInput = z.infer<typeof movePlayersSchema>;
+export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
+export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
+export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
