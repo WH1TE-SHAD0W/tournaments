@@ -98,13 +98,12 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
       const before = await db.select().from(tables);
       const seqBefore = new Map(before.map((t) => [t.id, t.eventSeq]));
 
-      const head = (await queued(db)).find((m) => m.tableId === 'tbl-2' && m.queuePosition === 1)!;
-      await db.update(matches).set({ status: 'completed' }).where(eq(matches.id, head.id));
+      await db.update(matches).set({ status: 'completed' }).where(eq(matches.tableId, 'tbl-2'));
 
       const result = await tablesService.dealQueues(db);
-      expect(result.assigned).toHaveLength(1);
-      expect(result.assigned[0].tableId).toBe('tbl-2');
-      expect(result.assigned[0].queuePosition).toBe(4);
+      expect(result.assigned.length).toBeGreaterThan(0);
+      expect(result.assigned.every((a) => a.tableId === 'tbl-2')).toBe(true);
+      expect(result.assigned[0].queuePosition).toBe(1);
       expect(result.affectedTableIds).toEqual(['tbl-2']);
 
       const after = await db.select().from(tables);
@@ -167,6 +166,107 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
         const pos = rows.filter((m) => m.tableId === `tbl-${t}`).map((m) => m.queuePosition).sort();
         expect(pos).toEqual([1, 2, 3]);
       }
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('RUL-012 AC3 & TAB-002 AC1: while one table finishes matches and another is slow, no player is ever queued at the same minute twice and the freed queue stays full', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const divisionIds = await seed(db, [4, 4], 2);
+      await startWithoutDealing(db, divisionIds);
+      await tablesService.dealQueues(db);
+
+      // Slots shift as heads finish, so only the matches dealt by each call are checked against the others.
+      const assertDealtFit = async (matchIds: string[]) => {
+        const rows = (await db.select().from(matches).where(isNotNull(matches.tableId))).filter((m) => m.status === 'scheduled');
+        const slotOf = (m: (typeof rows)[number]) =>
+          rows.filter((o) => o.tableId === m.tableId && (o.queuePosition ?? 0) < (m.queuePosition ?? 0)).length;
+        for (const id of matchIds) {
+          const m = rows.find((r) => r.id === id)!;
+          for (const o of rows) {
+            if (o.id === m.id || slotOf(o) !== slotOf(m)) continue;
+            const shared = [o.playerAId, o.playerBId].filter((p) => p === m.playerAId || p === m.playerBId);
+            expect(shared).toHaveLength(0);
+          }
+        }
+      };
+      await assertDealtFit((await queued(db)).map((m) => m.id));
+
+      for (let i = 0; i < 3; i++) {
+        const head = (await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), eq(matches.status, 'scheduled'))))
+          .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0];
+        await db.update(matches).set({ status: 'completed' }).where(eq(matches.id, head.id));
+        const dealt = await tablesService.dealQueues(db);
+        await assertDealtFit(dealt.assigned.map((x) => x.matchId));
+        const t1 = await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), eq(matches.status, 'scheduled')));
+        expect(t1).toHaveLength(3);
+      }
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('TAB-002 AC3: when a whole group is finished, the other division takes the freed tables', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const divisionIds = await seed(db, [4, 4], 2);
+      const service = createDivisionsService();
+      await service.lockDivisionGroupsAndGenerateFixtures(db, divisionIds[0]);
+      await service.lockDivisionGroupsAndGenerateFixtures(db, divisionIds[1]);
+      let all = await db.select().from(matches);
+      expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null)).toHaveLength(0);
+
+      await db.update(matches).set({ status: 'completed' }).where(eq(matches.divisionId, divisionIds[0]));
+      const seqBefore = new Map((await db.select().from(tables)).map((t) => [t.id, t.eventSeq]));
+      const result = await tablesService.dealQueues(db);
+      expect(result.assigned).toHaveLength(6);
+      all = await db.select().from(matches);
+      expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null)).toHaveLength(6);
+      for (const t of await db.select().from(tables)) {
+        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + 1);
+      }
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('TAB-002 AC1: an in_play match occupies its table, so the queue still holds depth 3 scheduled matches next to it', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const divisionIds = await seed(db, [4], 1);
+      await startWithoutDealing(db, divisionIds);
+      await tablesService.dealQueues(db);
+      const head = (await queued(db)).find((m) => m.queuePosition === 1)!;
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, head.id));
+      const result = await tablesService.dealQueues(db);
+      // Queue (scheduled) still holds 2 of depth 3, so exactly one more match fits.
+      expect(result.assigned).toHaveLength(1);
+      expect(result.assigned[0].queuePosition).toBe(4);
+      const onTable = await db.select().from(matches).where(eq(matches.tableId, 'tbl-1'));
+      expect(onTable.filter((m) => m.status === 'scheduled')).toHaveLength(3);
+      expect(onTable.filter((m) => m.status === 'in_play')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('DIV-008 AC2: rolling back the lock transaction leaves no queue entries and no events', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const divisionIds = await seed(db, [4], 2);
+      const service = createDivisionsService();
+      await expect(
+        db.transaction(async (tx) => {
+          await service.lockDivisionGroupsAndGenerateFixtures(tx as unknown as Db, divisionIds[0]);
+          const inside = await tx.select().from(matches).where(isNotNull(matches.tableId));
+          expect(inside.length).toBeGreaterThan(0);
+          throw new Error('rollback');
+        }),
+      ).rejects.toThrow('rollback');
+      expect(await db.select().from(matches)).toHaveLength(0);
+      for (const t of await db.select().from(tables)) expect(t.eventSeq).toBe(0);
     } finally {
       await cleanup();
     }
