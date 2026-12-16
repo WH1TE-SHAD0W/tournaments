@@ -84,9 +84,12 @@ export const movePlayerSchema = z.object({
   targetGroupId: z.string().min(1),
 });
 
+export const lockGroupsSchema = z.object({});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
 export type SwapPlayersInput = z.infer<typeof swapPlayersSchema>;
 export type MovePlayerInput = z.infer<typeof movePlayerSchema>;
+export type LockGroupsInput = z.infer<typeof lockGroupsSchema>;
