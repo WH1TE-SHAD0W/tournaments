@@ -6,9 +6,11 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, SwapPlayersInput, MovePlayerInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput } from './validation.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
+import { matches } from '../scoring/schema.js';
+import { resolveMatchBestOf } from '../scoring/service.js';
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
@@ -31,6 +33,10 @@ export interface DivisionsService {
   }>;
   swapPlayers(db: Db, input: SwapPlayersInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   movePlayer(db: Db, input: MovePlayerInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
+  lockDivisionGroupsAndGenerateFixtures(db: Db, divisionId: string, input?: LockGroupsInput, actorWho?: string): Promise<{
+    groups: Array<{ id: string; name: string; locked: boolean }>;
+    matchesCount: number;
+  }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -785,6 +791,89 @@ export function createDivisionsService(): DivisionsService {
         });
 
         return { success: true as const, unevenWarning };
+      });
+    },
+
+    async lockDivisionGroupsAndGenerateFixtures(db, divisionId, _input = {}, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const [div] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+        if (!div) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        }
+
+        const divisionGroups = await tx.select().from(groups).where(eq(groups.divisionId, divisionId));
+        if (divisionGroups.length === 0) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
+        }
+
+        // Lock all groups in this division
+        await tx.update(groups).set({ locked: true }).where(eq(groups.divisionId, divisionId));
+
+        // Move division stage to group_stage (DIV-008 AC1)
+        await tx.update(divisions).set({ stage: 'group_stage' }).where(eq(divisions.id, divisionId));
+
+        let totalMatchesCreated = 0;
+
+        for (const grp of divisionGroups) {
+          // Get memberships for this group ordered by position (draw position only - Comment 1, #48)
+          const mems = await tx
+            .select({ playerId: groupMemberships.playerId, position: groupMemberships.position })
+            .from(groupMemberships)
+            .where(eq(groupMemberships.groupId, grp.id))
+            .orderBy(groupMemberships.position);
+
+          const playerIds = mems.map((m) => m.playerId);
+          if (playerIds.length < 2) continue;
+
+          // Generate Berger schedule via RUL-004
+          const roundsList = rules.bergerRounds(playerIds.length);
+          let roundIdx = 1;
+          for (const roundPairs of roundsList) {
+            const roundNumber = roundIdx++;
+            for (const matchPair of roundPairs) {
+              const playerAId = playerIds[matchPair[0] - 1];
+              const playerBId = playerIds[matchPair[1] - 1];
+
+              // Skip bye if any (null or undefined)
+              if (!playerAId || !playerBId) continue;
+
+              const bestOf = await resolveMatchBestOf(tx as unknown as Db, divisionId, 'group', roundNumber);
+
+              const matchId = randomUUID();
+              await tx.insert(matches).values({
+                id: matchId,
+                divisionId,
+                groupId: grp.id,
+                stage: 'group',
+                round: roundNumber,
+                playerAId,
+                playerBId,
+                status: 'scheduled',
+                bestOf,
+              });
+              totalMatchesCreated++;
+            }
+          }
+        }
+
+        const [updatedDiv] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'division.lock_groups',
+          after: {
+            divisionId,
+            stage: updatedDiv.stage,
+            matchesCount: totalMatchesCreated,
+          },
+        });
+
+        const lockedGroups = await tx.select().from(groups).where(eq(groups.divisionId, divisionId));
+
+        return {
+          groups: lockedGroups.map((g) => ({ id: g.id, name: g.name, locked: g.locked })),
+          matchesCount: totalMatchesCreated,
+        };
       });
     },
   };

@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, swapPlayersSchema, movePlayerSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -195,7 +195,19 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     }
   );
 
-  // Admin update division stage (DIV-004)
+  // Admin lock groups and generate Berger fixtures (DIV-008)
+  app.post(
+    '/:id/lock',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: lockGroupsSchema }),
+    async (c) => {
+      const id = c.req.param('id') || '';
+      const input = await c.req.json();
+      const result = await service.lockDivisionGroupsAndGenerateFixtures(db, id, input);
+      return c.json(result);
+    }
+  );
   app.patch(
     '/:id/stage',
     adminAuthMiddleware,
