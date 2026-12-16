@@ -1,10 +1,16 @@
 import { describe, it, expect } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
 import { getOrCreateTournament, updateTournamentDetails } from '../../tournament/service.js';
 import { Hono } from 'hono';
 import { createTournamentRoutes } from '../../tournament/routes.js';
 import { createRegistrationRoutes } from '../routes.js';
+import { players } from '../schema.js';
+import { hashPersonalToken } from '../service.js';
+import { auditEntries } from '../../audit/schema.js';
+import { divisions } from '../../divisions/schema.js';
+import { createLogger } from '../../../lib/logger.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
   it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
@@ -290,6 +296,181 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
         body: JSON.stringify({ name: 'Admin Added Player', age: 40, sex: 'M' }),
       });
       expect(adminAddRes.status).toBe(201);
+    } finally {
+      if (oldDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = oldDbUrl;
+      }
+      await cleanup();
+    }
+  });
+
+  it('REG-003 AC2, REG-006 AC1, PLT-001 AC1, AC2, AC4 & PRV-005 AC3: POST /api/register places player into pool (divisionId null, source qr), returns 128-bit personalToken once, stores only SHA-256 hash, trims name, writes audit entry, and supports idempotency without leaking PII in logs', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      if (connectionString) {
+        process.env.DATABASE_URL = connectionString;
+      }
+      await getOrCreateTournament(db);
+      // Put a division into group_stage to confirm late registrants still land in the shared pool
+      await db.insert(divisions).values({
+        id: 'div-running-1',
+        tournamentId: 'current',
+        name: 'Muži',
+        stage: 'group_stage',
+      });
+
+      const logLines: string[] = [];
+      const logger = createLogger((line) => logLines.push(line));
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
+      const app = createApp({ db, logger });
+
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const resOpen = await tournamentAdminApp.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-token-test' },
+        body: JSON.stringify({ registrationAction: 'open' }),
+      });
+      const jsonOpen = (await resOpen.json()) as { registrationKey?: string };
+      const validKey = jsonOpen.registrationKey!;
+
+      // PLT-001 AC2: Missing X-Request-Id is refused with 400 VALIDATION_ERROR
+      const missingReqIdRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Ján Kováč',
+          age: 28,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(missingReqIdRes.status).toBe(400);
+
+      // PLT-001 AC1: Whitespace-only name is refused with 400 and failing field without echoing input
+      const blankNameRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-blank-name' },
+        body: JSON.stringify({
+          name: '   ',
+          age: 28,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(blankNameRes.status).toBe(400);
+      const blankNameJson = (await blankNameRes.json()) as { code: string; field?: string };
+      expect(blankNameJson.code).toBe('VALIDATION_ERROR');
+      expect(blankNameJson.field).toBe('name');
+
+      // Register player with untrimmed name and a spoofed divisionId in payload
+      const requestId = 'req-pool-token-1';
+      const registerRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': requestId },
+        body: JSON.stringify({
+          name: '  Ján Kováč  ',
+          age: 28,
+          sex: 'M',
+          divisionId: '00000000-0000-0000-0000-000000000000',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+
+      expect(registerRes.status).toBe(201);
+      const registerJson = (await registerRes.json()) as {
+        player: {
+          id: string;
+          name: string;
+          status: string;
+          source: string;
+          divisionId: string | null;
+          personalTokenHash?: string;
+          personalToken?: string;
+        };
+        personalToken: string;
+      };
+
+      // REG-003 AC2: 128-bit random token returned once; hash never exposed in player object
+      expect(registerJson.personalToken).toMatch(/^[0-9a-f]{32}$/);
+      expect(registerJson.player.personalTokenHash).toBeUndefined();
+      expect(registerJson.player.personalToken).toBeUndefined();
+
+      // REG-006 AC1 & REG-002 AC5: trimmed name, source 'qr', divisionId null (pool)
+      expect(registerJson.player.name).toBe('Ján Kováč');
+      expect(registerJson.player.source).toBe('qr');
+      expect(registerJson.player.divisionId).toBeNull();
+
+      // DB holds only the SHA-256 hash and null divisionId
+      const [savedPlayer] = await db.select().from(players).where(eq(players.id, registerJson.player.id));
+      expect(savedPlayer).toBeDefined();
+      expect(savedPlayer.name).toBe('Ján Kováč');
+      expect(savedPlayer.divisionId).toBeNull();
+      expect(savedPlayer.source).toBe('qr');
+      expect(savedPlayer.personalTokenHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(savedPlayer.personalTokenHash).not.toBe(registerJson.personalToken);
+      expect(savedPlayer.personalTokenHash).toBe(hashPersonalToken(registerJson.personalToken));
+
+      // PLT-001 AC4: Audit entry recorded without raw token or token hash
+      const auditRows = await db.select().from(auditEntries);
+      const regAudit = auditRows.find(
+        (entry) => entry.what === 'player.register' && entry.playerId === savedPlayer.id,
+      );
+      expect(regAudit).toBeDefined();
+      const serializedAudit = JSON.stringify(regAudit);
+      expect(serializedAudit).not.toContain(registerJson.personalToken);
+      expect(serializedAudit).not.toContain(savedPlayer.personalTokenHash);
+
+      // PLT-001 AC2: Repeating the same request id replays first response and inserts nothing new
+      const replayRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': requestId },
+        body: JSON.stringify({
+          name: '  Ján Kováč  ',
+          age: 28,
+          sex: 'M',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(replayRes.status).toBe(201);
+      expect(replayRes.headers.get('X-Idempotent-Replay')).toBe('true');
+      const replayJson = (await replayRes.json()) as typeof registerJson;
+      expect(replayJson.player.id).toBe(registerJson.player.id);
+      expect(replayJson.personalToken).toBe(registerJson.personalToken);
+
+      // Second distinct player receives a distinct 128-bit personalToken
+      const secondRes = await app.request('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-pool-token-2' },
+        body: JSON.stringify({
+          name: 'Mária Horváthová',
+          age: 24,
+          sex: 'F',
+          t: validKey,
+          cfTurnstileToken: 'test-valid-turnstile-token',
+        }),
+      });
+      expect(secondRes.status).toBe(201);
+      const secondJson = (await secondRes.json()) as typeof registerJson;
+      expect(secondJson.personalToken).toMatch(/^[0-9a-f]{32}$/);
+      expect(secondJson.personalToken).not.toBe(registerJson.personalToken);
+
+      const allPlayers = await db.select().from(players);
+      expect(allPlayers).toHaveLength(2);
+
+      // PRV-005 AC3: Request logs do not contain player names, personal tokens, or registration key
+      const logsText = logLines.join('\n');
+      expect(logsText).not.toContain('Ján Kováč');
+      expect(logsText).not.toContain('Mária Horváthová');
+      expect(logsText).not.toContain(registerJson.personalToken);
+      expect(logsText).not.toContain(secondJson.personalToken);
+      expect(logsText).not.toContain(validKey);
     } finally {
       if (oldDbUrl === undefined) {
         delete process.env.DATABASE_URL;

@@ -62,7 +62,21 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
   });
 }
 
-export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk', isPublicRegistration = false) {
+export function hashPersonalToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+interface CreatePlayerOptions {
+  source: 'qr' | 'admin';
+  actorWho: string;
+  auditAction: string;
+}
+
+async function createPlayerInPool(
+  db: Db,
+  input: AddPlayerInput,
+  options: CreatePlayerOptions,
+) {
   return await db.transaction(async (tx) => {
     // Check player cap and waitlist if public registration or general registration check applies (REG-005 AC1)
     const tournament = await getOrCreateTournament(tx as unknown as Db);
@@ -78,7 +92,7 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
         .select({ count: sql<number>`count(*)` })
         .from(players)
         .where(and(ne(players.status, 'withdrawn'), ne(players.status, 'waitlist')));
-      
+
       const currentActiveCount = Number(activePlayersCountRes[0]?.count ?? 0);
 
       if (currentActiveCount >= playerCap) {
@@ -90,17 +104,19 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
       }
     }
 
+    // REG-003 AC2: 128-bit random token; only its SHA-256 hash is stored.
     const rawToken = randomBytes(16).toString('hex');
-    const personalTokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const personalTokenHash = hashPersonalToken(rawToken);
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({
-      name: input.name,
+      name: input.name.trim(),
       age: input.age,
       sex: input.sex,
       phone: input.phone ?? null,
       email: input.email ?? null,
       status: assignedStatus,
-      source: isPublicRegistration ? 'qr' : 'admin',
+      source: options.source,
+      divisionId: null, // REG-006 AC1: new players always enter the shared pool
       personalTokenHash,
       isDuplicate: false,
     }).returning({
@@ -119,8 +135,8 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
     });
 
     await auditService.record(tx as unknown as Db, {
-      who: actorWho,
-      what: isPublicRegistration ? 'player.register' : 'player.add_admin',
+      who: options.actorWho,
+      what: options.auditAction,
       before: null,
       after: inserted as unknown as Record<string, unknown>,
       playerId: inserted.id,
@@ -143,6 +159,22 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
       },
       personalToken: rawToken,
     };
+  });
+}
+
+export async function registerPlayer(db: Db, input: AddPlayerInput) {
+  return createPlayerInPool(db, input, {
+    source: 'qr',
+    actorWho: 'player.register',
+    auditAction: 'player.register',
+  });
+}
+
+export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk', isPublicRegistration = false) {
+  return createPlayerInPool(db, input, {
+    source: isPublicRegistration ? 'qr' : 'admin',
+    actorWho,
+    auditAction: isPublicRegistration ? 'player.register' : 'player.add_admin',
   });
 }
 
