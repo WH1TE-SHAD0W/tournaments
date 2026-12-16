@@ -125,11 +125,17 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. The admin chooses the decider: a play-in match (2 players), a mini round-robin (3 or more, with
-     Berger fixtures and the group ranking order) or a random draw.
+  1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
+     (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
+     a random draw.
   2. A play-in or mini round-robin produces matches to schedule; its result settles the spot.
   3. A random draw with the same seed gives the same result.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+  4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
+     point difference. Head-to-head applies only when the tied players have all played each other; the
+     differences are counted as in RUL-009 item 2. Players it does not separate stay tied.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
+  schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
+  the decider only for players still tied (item 1). How item 4 counts is settled by default.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
