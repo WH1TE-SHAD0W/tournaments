@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { getTableChannel } from '../../lib/events.js';
+import { createLogger, type Logger } from '../../lib/logger.js';
 import type { LiveEvent } from './types.js';
 
 export type ListenerStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'closed';
@@ -23,6 +24,13 @@ export interface LiveListenerOptions {
   /** Backoff cap in ms (default 10000). */
   maxDelayMs?: number;
   now?: () => Date;
+  /** Connect timeout in ms (default 5000). */
+  connectionTimeoutMs?: number;
+  /** TCP keep-alive initial delay in ms (default 10000), so a silent Postgres is detected. */
+  keepAliveInitialDelayMs?: number;
+  /** Timeout for LISTEN/UNLISTEN queries in ms (default 5000). */
+  queryTimeoutMs?: number;
+  logger?: Logger;
 }
 
 export interface LiveListener {
@@ -30,6 +38,11 @@ export interface LiveListener {
   start(): Promise<void>;
   /** Subscribes to a table's events; returns an unsubscribe function. */
   subscribe(tableId: string, handler: LiveEventHandler): () => void;
+  /**
+   * Called after every successful reconnect (not the first connect). NOTIFYs sent
+   * while the connection was down are lost, so subscribers should reload state.
+   */
+  onReconnect(handler: () => void): () => void;
   getState(): ListenerState;
   /** Resolves when the listener is connected (rejects if closed first). */
   whenConnected(): Promise<void>;
@@ -49,6 +62,18 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
   const baseDelay = options.baseDelayMs ?? 250;
   const maxDelay = options.maxDelayMs ?? 10_000;
   const now = options.now ?? (() => new Date());
+  const logger = options.logger ?? createLogger();
+  const connectionTimeoutMs = options.connectionTimeoutMs ?? 5000;
+  const keepAliveDelay = options.keepAliveInitialDelayMs ?? 10_000;
+  const queryTimeoutMs = options.queryTimeoutMs ?? 5000;
+  const reconnectHandlers = new Set<() => void>();
+  let hasConnected = false;
+
+  // Never log payloads, channel contents beyond the table channel, or the connection string.
+  function errorCode(err: unknown): string {
+    const code = (err as { code?: unknown } | null)?.code;
+    return typeof code === 'string' ? code : 'unknown';
+  }
 
   const handlers = new Map<string, Set<LiveEventHandler>>(); // channel -> handlers
   let client: pg.Client | null = null;
@@ -66,9 +91,20 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     status = 'connected';
     attempts = 0;
     lastConnectedAt = now().toISOString();
+    const isReconnect = hasConnected;
+    hasConnected = true;
     const w = waiters;
     waiters = [];
     w.forEach((x) => x.resolve());
+    if (isReconnect) {
+      for (const h of [...reconnectHandlers]) {
+        try {
+          h();
+        } catch {
+          logger.warn('live listener reconnect handler failed', { code: 'handler_error' });
+        }
+      }
+    }
   }
 
   function onNotification(msg: pg.Notification): void {
@@ -78,6 +114,7 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     try {
       event = JSON.parse(msg.payload) as LiveEvent;
     } catch {
+      logger.warn('live listener dropped malformed payload', { code: 'bad_payload', channel: msg.channel });
       return;
     }
     for (const handler of [...set]) {
@@ -85,8 +122,17 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
         handler(event);
       } catch {
         // a failing subscriber must not break the others
+        logger.warn('live listener handler failed', { code: 'handler_error', channel: msg.channel });
       }
     }
+  }
+
+  function dropClient(c: pg.Client): void {
+    if (client !== c) return;
+    client = null;
+    c.removeAllListeners('end');
+    c.end().catch(() => undefined);
+    scheduleReconnect();
   }
 
   function scheduleReconnect(): void {
@@ -103,9 +149,17 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
   async function connect(): Promise<void> {
     if (status === 'closed') return;
     if (status === 'idle') status = 'connecting';
-    const next = new pg.Client({ connectionString: options.connectionString });
-    next.on('error', () => {
-      // handled by the 'end' event; prevents an unhandled error crash
+    const next = new pg.Client({
+      connectionString: options.connectionString,
+      connectionTimeoutMillis: connectionTimeoutMs,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: keepAliveDelay,
+      query_timeout: queryTimeoutMs,
+    });
+    next.on('error', (err) => {
+      logger.warn('live listener connection error', { code: errorCode(err), attempt: attempts });
+      // 'end' normally follows; make sure a dead client is replaced either way
+      dropClient(next);
     });
     next.on('notification', onNotification);
     next.on('end', () => {
@@ -119,7 +173,8 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
       for (const channel of handlers.keys()) {
         await next.query(`LISTEN ${quoteIdentifier(channel)}`);
       }
-    } catch {
+    } catch (err) {
+      logger.warn('live listener connect failed', { code: errorCode(err), attempt: attempts });
       next.removeAllListeners('end');
       await next.end().catch(() => undefined);
       scheduleReconnect();
@@ -136,7 +191,11 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
 
   function listenNow(channel: string): void {
     if (client && status === 'connected') {
-      client.query(`LISTEN ${quoteIdentifier(channel)}`).catch(() => undefined);
+      const c = client;
+      c.query(`LISTEN ${quoteIdentifier(channel)}`).catch((err) => {
+        logger.warn('live listener LISTEN failed', { code: errorCode(err), channel });
+        dropClient(c);
+      });
     }
   }
 
@@ -169,6 +228,12 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
         }
       };
     },
+    onReconnect(handler) {
+      reconnectHandlers.add(handler);
+      return () => {
+        reconnectHandlers.delete(handler);
+      };
+    },
     getState() {
       return { status, attempts, channels: handlers.size, lastConnectedAt };
     },
@@ -189,6 +254,7 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
       const c = client;
       client = null;
       handlers.clear();
+      reconnectHandlers.clear();
       if (c) {
         c.removeAllListeners('end');
         await c.end().catch(() => undefined);

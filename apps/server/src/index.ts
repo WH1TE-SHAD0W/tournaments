@@ -13,8 +13,8 @@ try {
 
 const app = createApp();
 
-/** One dedicated LISTEN connection per instance (LIV-009 AC2); #255 subscribes, #256 reports its state. */
-export const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
+/** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
+const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
