@@ -36,19 +36,28 @@ function redactJsonSnippets(input: string): string {
     .replace(/(Unrecognized token )'[^']*'/gi, `$1'${REDACTED}'`);
 }
 
-function redactBasic(input: string): string {
+function redactStructure(input: string): string {
   return input
     .replace(PATH_SECRET_RE, `$1${REDACTED}`)
     .replace(URL_QUERY_RE, '$1')
-    .replace(BARE_QUERY_RE, `?${REDACTED}`)
+    .replace(BARE_QUERY_RE, `?${REDACTED}`);
+}
+
+/** Used for URL paths: no opaque-run rule, so long hashed asset names survive. */
+function redactBasic(input: string): string {
+  return redactStructure(input)
     .replace(EMAIL_RE, '[redacted-email]')
     .replace(PHONE_RE, '[redacted-phone]');
 }
 
 /** Mask URLs' queries, tokens, emails, phones and JSON body snippets in free text. */
 export function redactText(input: string): string {
-  // Tokens first: the phone rule would otherwise split a token that holds 9+ digits in a row.
-  return redactBasic(redactJsonSnippets(input).replace(OPAQUE_RUN_RE, '[redacted-token]'));
+  // Order matters: emails before tokens (a long domain would split the address), tokens before
+  // phones (a token with 9+ digits in a row would be split).
+  return redactStructure(redactJsonSnippets(input))
+    .replace(EMAIL_RE, '[redacted-email]')
+    .replace(OPAQUE_RUN_RE, '[redacted-token]')
+    .replace(PHONE_RE, '[redacted-phone]');
 }
 
 /**

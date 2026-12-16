@@ -203,6 +203,28 @@ describe('PLT-006 AC2: free-text redaction', () => {
     expect(redactText('volal 0900 123 456 dnes')).toBe('volal [redacted-phone] dnes');
   });
 
+  it('PLT-006 AC2: emails with long unbroken parts are masked whole', () => {
+    for (const email of [
+      'jan.novak@stredna-priemyselna-skola.example',
+      'maria.kovacova-schwarzenbergova@example.test',
+    ]) {
+      const out = redactText(`kontakt ${email} zlyhal`);
+      expect(out).toBe('kontakt [redacted-email] zlyhal');
+    }
+  });
+
+  it('PLT-006 AC2: a long hashed asset file name in a stack frame URL is kept', () => {
+    const url = 'https://app.example.test/assets/RegistrationConfirmation-CaME0lOxAbCdEfGh.js?v=1';
+    expect(scrubUrl(url)).toBe('/assets/RegistrationConfirmation-CaME0lOxAbCdEfGh.js');
+    const out = scrubEvent({
+      type: undefined,
+      exception: { values: [{ stacktrace: { frames: [{ filename: url, lineno: 1 }] } }] },
+    });
+    expect(out.exception?.values?.[0]?.stacktrace?.frames?.[0]?.filename).toBe(
+      '/assets/RegistrationConfirmation-CaME0lOxAbCdEfGh.js',
+    );
+  });
+
   it('PLT-006 AC2: JSON SyntaxError messages lose the quoted body snippet', () => {
     let message = '';
     try {
