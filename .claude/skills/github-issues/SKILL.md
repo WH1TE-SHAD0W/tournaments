@@ -81,8 +81,7 @@ Write bodies to a temp file in the session scratchpad (or `$TMPDIR`), never inli
   `Wave 1 · 14–15 Dec` … `Wave 7 · 26–27 Dec (freeze)`, and `Factory (if it saves time)` without a due
   date. Every task has the milestone of its wave; epics have none.
 - **`owner:action`** marks what only the owner can do: a decision on an **Open:** line (title
-  `decide: …`, closed by the spec PR that records the answer), a missing v0 design (`design(v0): …`,
-  closed when the export is merged), or an account or infrastructure step (`owner: …`). Tasks that
+  `decide: …`, closed by the spec PR that records the answer) or an account or infrastructure step (`owner: …`). Tasks that
   need one are linked as blocked by it.
 
 ## Epics
@@ -133,7 +132,7 @@ mk area:i18n         F9D0C4 "Slovak strings, formats, collation"
 mk area:infra        555555 "Compose, Docker, Cloudflare Tunnel, CI"
 mk area:docs         0075CA "docs/ and context/"
 mk area:security     E99695 "Auth, privacy, hardening"
-mk owner:action      FF6A13 "Only the owner can do this: a decision, a v0 design, an account or infrastructure"
+mk owner:action      FF6A13 "Only the owner can do this: a decision, an account or infrastructure"
 ```
 
 `--force` updates an existing label instead of failing, so the script is safe to re-run.
