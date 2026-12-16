@@ -133,7 +133,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC1 (single elimination part) and AC2 by #336; the rest waits for its issues
 - **Acceptance:**
   1. Single elimination with a third-place match between the semi-final losers.
   2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.
