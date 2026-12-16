@@ -50,48 +50,21 @@ async function flushNotifications(client: pkg.Client): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 25));
 }
 
-async function seedTwoTournaments(db: Awaited<ReturnType<typeof createTestDatabase>>['db']) {
-  const [t1] = await db
-    .insert(tournaments)
-    .values({
-      id: 'tourn-1',
-      name: 'Vianočný turnaj',
-      date: '2026-12-29',
-      venue: 'Bratislava',
-      refereePinHash: 'hash',
-    })
-    .returning();
-
-  const [t2] = await db
-    .insert(tournaments)
-    .values({
-      id: 'tourn-2',
-      name: 'Novoročný turnaj',
-      date: '2027-01-05',
-      venue: 'Košice',
-      refereePinHash: 'hash2',
-    })
-    .returning();
-
-  const [t3] = await db
-    .insert(tournaments)
-    .values({
-      id: 'tourn-empty',
-      name: 'Prázdny turnaj',
-      date: '2027-01-10',
-      venue: 'Žilina',
-      refereePinHash: 'hash3',
-    })
-    .returning();
+// Only one tournament can exist at a time (ADM-002 AC3), so every table belongs to it.
+async function seedTournament(db: Awaited<ReturnType<typeof createTestDatabase>>['db']) {
+  await db.insert(tournaments).values({
+    id: 'tourn-1',
+    name: 'Vianočný turnaj',
+    date: '2026-12-29',
+    venue: 'Bratislava',
+    refereePinHash: 'hash',
+  });
 
   await db.insert(tables).values([
-    { id: 'table-1', tournamentId: t1.id, label: '1', eventSeq: 0 },
-    { id: 'table-2', tournamentId: t1.id, label: '2', eventSeq: 0 },
-    { id: 'table-3', tournamentId: t1.id, label: '3', eventSeq: 0 },
-    { id: 'table-other', tournamentId: t2.id, label: '1', eventSeq: 0 },
+    { id: 'table-1', tournamentId: 'tourn-1', label: '1', eventSeq: 0 },
+    { id: 'table-2', tournamentId: 'tourn-1', label: '2', eventSeq: 0 },
+    { id: 'table-3', tournamentId: 'tourn-1', label: '3', eventSeq: 0 },
   ]);
-
-  return { t1, t2, t3 };
 }
 
 describe('LIV-002: refresh event helpers for non-score changes', () => {
@@ -103,7 +76,7 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
     ]);
 
     try {
-      await seedTwoTournaments(db);
+      await seedTournament(db);
 
       const started = await db.transaction((tx) => emitMatchStarted(tx, 'table-1'));
       const finished = await db.transaction((tx) => emitMatchFinished(tx, 'table-1'));
@@ -148,7 +121,7 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
     ]);
 
     try {
-      await seedTwoTournaments(db);
+      await seedTournament(db);
 
       const emptyResult = await db.transaction((tx) => emitQueueChanged(tx, []));
       expect(emptyResult).toEqual([]);
@@ -177,17 +150,16 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
     }
   });
 
-  it('LIV-002 AC2: tournament-scoped stage, standings, and bracket helpers notify all tables in that tournament only', async () => {
+  it('LIV-002 AC2: tournament-scoped stage, standings, and bracket helpers notify every table of that tournament and none for another tournament id', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
     const { client, received } = await createListenerClient(connectionString, [
       getTableChannel('table-1'),
       getTableChannel('table-2'),
       getTableChannel('table-3'),
-      getTableChannel('table-other'),
     ]);
 
     try {
-      await seedTwoTournaments(db);
+      await seedTournament(db);
 
       const stageEvents = await db.transaction((tx) =>
         emitStageChanged(tx, { tournamentId: 'tourn-1' }),
@@ -198,13 +170,13 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
       const bracketEvents = await db.transaction((tx) =>
         emitBracketChanged(tx, { tournamentId: 'tourn-1' }),
       );
-      const emptyTournamentEvents = await db.transaction((tx) =>
-        emitStageChanged(tx, { tournamentId: 'tourn-empty' }),
+      const otherTournamentEvents = await db.transaction((tx) =>
+        emitStageChanged(tx, { tournamentId: 'tourn-other' }),
       );
 
       await flushNotifications(client);
 
-      expect(emptyTournamentEvents).toEqual([]);
+      expect(otherTournamentEvents).toEqual([]);
       expect(stageEvents.map((e) => [e.table, e.seq, e.what])).toEqual([
         ['table-1', 1, 'stage'],
         ['table-2', 1, 'stage'],
@@ -221,11 +193,10 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
         ['table-3', 3, 'bracket'],
       ]);
 
-      expect(received.every((msg) => msg.channel !== 'table_table-other')).toBe(true);
+      // 3 tables x 3 helpers: the other tournament id sent nothing and bumped no sequence
       expect(received).toHaveLength(9);
-
-      const [otherTable] = await db.select().from(tables).where(eq(tables.id, 'table-other'));
-      expect(otherTable.eventSeq).toBe(0);
+      const rows = await db.select({ eventSeq: tables.eventSeq }).from(tables);
+      expect(rows.map((row) => row.eventSeq)).toEqual([3, 3, 3]);
     } finally {
       await client.end();
       await cleanup();
@@ -240,7 +211,7 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
     ]);
 
     try {
-      await seedTwoTournaments(db);
+      await seedTournament(db);
 
       await expect(db.transaction((tx) => emitMatchStarted(tx, '   '))).rejects.toMatchObject({
         status: 400,
