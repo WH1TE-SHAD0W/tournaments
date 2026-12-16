@@ -3,6 +3,8 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
+import { refillTableQueues } from '../tables/service.js';
+import { resolveQueueDepth } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -127,6 +129,11 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       before: sanitizeAuditState(beforeState) as unknown as Record<string, unknown>,
       after: sanitizeAuditState(afterState) as unknown as Record<string, unknown>,
     });
+
+    // TAB-003 AC1: a changed queue depth refills in the same transaction; lowering never removes queued matches.
+    if (resolveQueueDepth(beforeState.settings) !== resolveQueueDepth(afterState.settings)) {
+      await refillTableQueues(tx, { tournamentId: afterState.id, actorWho });
+    }
 
     return {
       ...afterState,

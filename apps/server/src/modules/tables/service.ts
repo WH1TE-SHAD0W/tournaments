@@ -4,6 +4,8 @@ import { matches } from '../scoring/schema.js';
 import { eq, count, and, inArray, isNull, sql } from 'drizzle-orm';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
+import { tournaments } from '../tournament/schema.js';
+import { resolveQueueDepth } from '../tournament/validation.js';
 import { emitQueueChanged } from '../live/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { divisions } from '../divisions/schema.js';
@@ -11,8 +13,6 @@ import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { bergerRounds, masterMatchOrder, allocateMatchesToTables } from '@tournaments/rules';
 import type { GroupFixtures, TableState, MatchPair, KeyedMatch, PlayerBusyWindow } from '@tournaments/rules';
 
-/** Default number of upcoming matches a table queue holds (TAB-002 AC1, RUL-012 AC5). */
-export const DEFAULT_QUEUE_DEPTH = 3;
 const ASSUMED_MATCH_MINUTES = 15;
 
 export interface DealTableQueuesOptions {
@@ -27,21 +27,25 @@ export interface DealTableQueuesResult {
 }
 
 /**
- * Deals scheduled group matches of every started division into the table queues (TAB-002 AC1, AC3;
+ * Refills every table queue up to the tournament's queue depth setting (TAB-003 AC1) by dealing the
+ * next matches of the master order. Other modules call this inside their own transaction when a
+ * queue gains room (a finished match, a withdrawal, a table back in service). Deals scheduled group matches of every started division into the table queues (TAB-002 AC1, AC3;
  * DIV-008 AC2). The decision is made by the pure RUL-012 functions; this only reads state, calls
  * them and writes the result. Must run inside the caller's transaction: it takes a transaction-scoped
  * advisory lock so two concurrent deals cannot assign the same match, and it emits one `queue`
  * event per affected table in that same transaction.
  */
-export async function dealTableQueues(
+export async function refillTableQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions = {},
 ): Promise<DealTableQueuesResult> {
   const tournamentId = options.tournamentId ?? 'current';
-  const depth = options.queueDepth ?? DEFAULT_QUEUE_DEPTH;
   const empty: DealTableQueuesResult = { assigned: [], affectedTableIds: [] };
 
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`deal-table-queues:${tournamentId}`}))`);
+
+  const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+  const depth = options.queueDepth ?? resolveQueueDepth(tournament?.settings);
 
   const tableRows = await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId));
   if (tableRows.length === 0) return empty;
@@ -191,10 +195,10 @@ export async function dealTableQueues(
 }
 
 export const tablesService = {
-  dealTableQueues,
+  refillTableQueues,
 
   async dealQueues(db: Db, options: DealTableQueuesOptions = {}): Promise<DealTableQueuesResult> {
-    return await db.transaction((tx) => dealTableQueues(tx, options));
+    return await db.transaction((tx) => refillTableQueues(tx, options));
   },
 
   async listTables(db: Db, tournamentId = 'current'): Promise<Table[]> {
@@ -222,6 +226,9 @@ export const tablesService = {
         before: {},
         after: created as unknown as Record<string, unknown>,
       });
+
+      // A new empty table has room in its queue (TAB-003 AC1).
+      await refillTableQueues(tx, { tournamentId: tournId, actorWho });
 
       return created;
     });

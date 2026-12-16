@@ -12,7 +12,7 @@ import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
-import { dealTableQueues } from '../tables/service.js';
+import { refillTableQueues } from '../tables/service.js';
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
@@ -1194,7 +1194,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // DIV-008 AC2: the new matches enter the table queues in the same transaction.
-        await dealTableQueues(tx, { tournamentId: div.tournamentId, actorWho });
+        await refillTableQueues(tx, { tournamentId: div.tournamentId, actorWho });
 
         const [updatedDiv] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
 
