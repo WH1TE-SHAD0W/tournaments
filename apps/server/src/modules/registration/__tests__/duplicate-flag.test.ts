@@ -101,7 +101,7 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
     }
   });
 
-  it('REG-004 AC1: two concurrent identical registrations flag exactly one', async () => {
+  it('REG-004 AC1: four concurrent identical registrations flag exactly three (only the first stays unflagged)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);

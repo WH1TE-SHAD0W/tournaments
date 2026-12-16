@@ -1,7 +1,7 @@
 import { type Db } from '../../lib/db.js';
 import { players } from './schema.js';
 import { eq, sql, inArray, and } from 'drizzle-orm';
-import type { SQL } from 'drizzle-orm';
+import type { SQL, AnyColumn } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
@@ -95,25 +95,84 @@ export function resolveInitialPlayerStatus(options: {
 }
 
 /**
+ * The one REG-004 matching rule: names compared ignoring case, diacritics and surrounding or
+ * repeated whitespace. Used by the registration-time check and by the pair list.
+ */
+function normalizedNameSql(value: SQL | AnyColumn) {
+  return sql`unaccent(lower(regexp_replace(trim(${value}), '[[:space:]]+', ' ', 'g')))`;
+}
+
+/**
  * REG-004 AC1: ids of existing players (any status, withdrawn included) with the same name, compared ignoring case
- * and diacritics (and surrounding/repeated whitespace), and the same age. Reusable by the pair
- * list, import preview and merge issues.
+ * and diacritics (and surrounding/repeated whitespace), and the same age.
  */
 export async function findPossibleDuplicates(
   db: Db,
   candidate: { name: string; age: number },
 ): Promise<string[]> {
-  const normalized = candidate.name.trim().replace(/\s+/g, ' ');
   const rows = await db
     .select({ id: players.id })
     .from(players)
     .where(
       and(
-        sql`unaccent(lower(regexp_replace(trim(${players.name}), '[[:space:]]+', ' ', 'g'))) = unaccent(lower(${normalized}))`,
+        sql`${normalizedNameSql(players.name)} = ${normalizedNameSql(sql`${candidate.name}`)}`,
         eq(players.age, candidate.age),
       ),
     );
   return rows.map((r) => r.id);
+}
+
+export interface DuplicatePairPlayer {
+  id: string;
+  name: string;
+  age: number;
+  sex: string;
+  status: string;
+  source: string;
+  divisionId: string | null;
+  createdAt: Date;
+}
+
+export interface DuplicatePair {
+  reason: 'same_name_and_age';
+  a: DuplicatePairPlayer;
+  b: DuplicatePairPlayer;
+}
+
+/**
+ * REG-004 AC2 (admin sees flagged pairs): every pair of players matching the rule above, computed
+ * from the current data in one query (so an edited name or age updates the list; `is_duplicate` is
+ * only the registration-time hint). Each pair appears once (a is the earlier registration), ordered
+ * by Slovak collation of the name, then registration time and id. Three identical players give
+ * three pairs, as the spec speaks of pairs.
+ */
+export async function listDuplicatePairs(db: Db): Promise<DuplicatePair[]> {
+  const rows = await db.execute(sql`
+    SELECT
+      a.id AS a_id, a.name AS a_name, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
+      a.source AS a_source, a.division_id AS a_division_id, a.created_at AS a_created_at,
+      b.id AS b_id, b.name AS b_name, b.age AS b_age, b.sex AS b_sex, b.status AS b_status,
+      b.source AS b_source, b.division_id AS b_division_id, b.created_at AS b_created_at
+    FROM players a
+    JOIN players b
+      ON a.age = b.age
+     AND ${normalizedNameSql(sql`a.name`)} = ${normalizedNameSql(sql`b.name`)}
+     AND (a.created_at, a.id) < (b.created_at, b.id)
+    ORDER BY a.name COLLATE "sk_sk_icu" ASC, b.name COLLATE "sk_sk_icu" ASC,
+             a.created_at ASC, a.id ASC, b.created_at ASC, b.id ASC
+  `);
+  type Row = Record<string, unknown>;
+  const pick = (r: Row, k: string): DuplicatePairPlayer => ({
+    id: r[`${k}_id`] as string,
+    name: r[`${k}_name`] as string,
+    age: Number(r[`${k}_age`]),
+    sex: r[`${k}_sex`] as string,
+    status: r[`${k}_status`] as string,
+    source: r[`${k}_source`] as string,
+    divisionId: (r[`${k}_division_id`] as string | null) ?? null,
+    createdAt: new Date(r[`${k}_created_at`] as string | Date),
+  });
+  return (rows.rows as Row[]).map((r) => ({ reason: 'same_name_and_age' as const, a: pick(r, 'a'), b: pick(r, 'b') }));
 }
 
 async function createPlayerInPool(
