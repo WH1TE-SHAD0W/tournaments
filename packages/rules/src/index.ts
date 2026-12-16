@@ -14,3 +14,4 @@ export * from './standings.js';
 export * from './groupTable.js';
 export * from './masterOrder.js';
 export * from './tableAllocation.js';
+export * from './qualifiers.js';
