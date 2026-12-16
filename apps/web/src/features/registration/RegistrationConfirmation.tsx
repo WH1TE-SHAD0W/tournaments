@@ -116,7 +116,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
 
           <div className="qr-code-frame p-4 rounded-xl bg-white border shadow-inner flex items-center justify-center my-2">
             {personalUrl ? (
-              <QRCodeSVG value={personalUrl} size={190} level="M" marginSize={2} bgColor="#FFFFFF" fgColor="#0B0B10" title={player.name} />
+              <QRCodeSVG value={personalUrl} size={190} level="M" includeMargin bgColor="#FFFFFF" fgColor="#0B0B10" aria-label={t("qrCardTitle")} />
             ) : (
               <div className="qr-loading text-xs text-muted-foreground p-8">{t("qrLoading")}</div>
             )}
