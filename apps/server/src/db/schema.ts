@@ -25,4 +25,5 @@ export * from '../modules/divisions/schema.js';
 export * from '../modules/divisions/group-schema.js';
 export * from '../modules/tables/schema.js';
 export * from '../modules/scoring/schema.js';
+export * from '../modules/scoring/live-schema.js';
 
