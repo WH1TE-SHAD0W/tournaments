@@ -13,6 +13,7 @@ export const players = pgTable('players', {
   status: playerStatusEnum('status').notNull().default('active'),
   source: playerSourceEnum('source').notNull().default('qr'),
   divisionId: uuid('division_id'), // null in the pool until assigned
+  divisionManual: boolean('division_manual').notNull().default(false),
   personalTokenHash: text('personal_token_hash').notNull(),
   isDuplicate: boolean('is_duplicate').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -71,6 +71,13 @@
       "when": 1797379743826,
       "tag": "0009_gigantic_lilith",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797443407363,
+      "tag": "0010_left_boom_boom",
+      "breakpoints": true
     }
   ]
 }

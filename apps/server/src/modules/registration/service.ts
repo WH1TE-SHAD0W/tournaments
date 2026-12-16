@@ -22,6 +22,7 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
     status: p.status,
     source: p.source,
     divisionId: p.divisionId,
+    divisionManual: p.divisionManual,
     isDuplicate: p.isDuplicate,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
@@ -44,7 +45,7 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
 
     await tx.update(players).set({
       status: 'withdrawn',
-      ...(unlocked ? { divisionId: null } : {}),
+      ...(unlocked ? { divisionId: null, divisionManual: false } : {}),
       updatedAt: new Date(),
     }).where(eq(players.id, playerId));
 
@@ -192,7 +193,10 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (input.phone !== undefined) updateData.phone = input.phone;
     if (input.email !== undefined) updateData.email = input.email;
     if (input.status !== undefined) updateData.status = input.status;
-    if (input.divisionId !== undefined) updateData.divisionId = input.divisionId;
+    if (input.divisionId !== undefined) {
+      updateData.divisionId = input.divisionId;
+      updateData.divisionManual = input.divisionId !== null;
+    }
     updateData.updatedAt = new Date();
 
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
@@ -375,9 +379,23 @@ export interface GetPlayersQuery {
   q?: string;
 }
 
-export async function updatePlayersDivision(db: Db, playerIds: string[], targetDivisionId: string | null) {
+export async function updatePlayersDivision(
+  db: Db,
+  playerIds: string[],
+  targetDivisionId: string | null,
+  options: { manual?: boolean } = {}
+) {
   if (playerIds.length === 0) return;
-  await db.update(players).set({ divisionId: targetDivisionId, updatedAt: new Date() }).where(inArray(players.id, playerIds));
+  const setFields: { divisionId: string | null; divisionManual?: boolean; updatedAt: Date } = {
+    divisionId: targetDivisionId,
+    updatedAt: new Date(),
+  };
+  if (targetDivisionId === null) {
+    setFields.divisionManual = false;
+  } else if (options.manual !== undefined) {
+    setFields.divisionManual = options.manual;
+  }
+  await db.update(players).set(setFields).where(inArray(players.id, playerIds));
 }
 
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
@@ -400,6 +418,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
   const result = await db.execute(sql`
     SELECT id, name, age, sex, phone, email, status, source, division_id as "divisionId", 
+           division_manual as "divisionManual",
            personal_token_hash as "personalTokenHash", is_duplicate as "isDuplicate", 
            created_at as "createdAt", updated_at as "updatedAt"
     FROM ${players}
@@ -417,6 +436,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
     status: String(row.status),
     source: String(row.source),
     divisionId: row.divisionId ? String(row.divisionId) : null,
+    divisionManual: Boolean(row.divisionManual),
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
     createdAt: row.createdAt,

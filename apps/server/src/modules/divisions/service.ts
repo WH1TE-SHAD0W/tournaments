@@ -6,7 +6,7 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
@@ -45,12 +45,84 @@ export interface DivisionsService {
     groups: Array<{ id: string; name: string; locked: boolean }>;
     matchesCount: number;
   }>;
-  getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
+  getDivisionSuggestion(db: Db, tournamentId?: string, options?: { includeAssigned?: boolean }): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
     unplaced: string[];
     flagged: string[];
   }>;
+  acceptDivisionSplit(db: Db, input: AcceptSplitInput, actorWho?: string): Promise<{
+    assignedCount: number;
+    manualCount: number;
+    skippedManual: string[];
+    assignments: Array<{ playerId: string; divisionId: string | null; manual: boolean }>;
+  }>;
+}
+
+function normalizeSexForRules(sex: string): 'male' | 'female' {
+  if (sex === 'M' || sex === 'male') return 'male';
+  if (sex === 'F' || sex === 'female') return 'female';
+  return sex as 'male' | 'female';
+}
+
+/**
+ * Computes rule-based split suggestions for eligible active players against open (pool-stage, ungrouped) divisions.
+ * Strictly excludes players with `divisionManual = true` (DIV-002 AC3) and started/grouped divisions (REG-006 AC3).
+ */
+async function computeDivisionSuggestion(
+  db: Db,
+  tournamentId: string,
+  options: { includeAssigned?: boolean } = {}
+) {
+  const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+  const divisionById = new Map(divisionRows.map((d) => [d.id, d]));
+
+  const existingGroupDivisions = await db
+    .selectDistinct({ divisionId: groups.divisionId })
+    .from(groups)
+    .innerJoin(divisions, eq(groups.divisionId, divisions.id))
+    .where(eq(divisions.tournamentId, tournamentId));
+  const divisionsWithGroups = new Set(existingGroupDivisions.map((g) => g.divisionId));
+
+  const openDivisions = divisionRows.filter(
+    (d) => d.stage === 'pool' && !divisionsWithGroups.has(d.id)
+  );
+  const openDivisionIds = new Set(openDivisions.map((d) => d.id));
+
+  const allPlayers = await getAdminPlayers(db);
+  const activePlayers = allPlayers.filter((p) => p.status === 'active');
+
+  const eligiblePlayers = activePlayers.filter((p) => {
+    if (p.divisionManual) return false;
+    if (options.includeAssigned) {
+      return p.divisionId === null || openDivisionIds.has(p.divisionId);
+    }
+    return p.divisionId === null;
+  });
+
+  const divisionRules: DivisionRule[] = openDivisions.map((d) => ({
+    id: d.id,
+    name: d.name,
+    minAge: d.minAge,
+    maxAge: d.maxAge,
+    sex: d.sexRule as 'male' | 'female' | 'any',
+  }));
+
+  const playerProfiles: PlayerProfile[] = eligiblePlayers.map((p) => ({
+    id: p.id,
+    name: p.name,
+    age: p.age,
+    sex: normalizeSexForRules(p.sex),
+  }));
+
+  const result = rules.suggestSplit(playerProfiles, divisionRules);
+
+  return {
+    divisionById,
+    openDivisionIds,
+    allPlayers,
+    result,
+  };
 }
 
 /**
@@ -456,7 +528,7 @@ export function createDivisionsService(): DivisionsService {
         const [createdNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
 
         if (input.playerIds.length > 0) {
-          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId);
+          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId, { manual: true });
         }
 
         await auditService.record(tx as unknown as Db, {
@@ -522,48 +594,8 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
-    async getDivisionSuggestion(db, tournamentId = 'current') {
-      const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
-      const playersList = await getAdminPlayers(db, { status: 'active' });
-
-      // Filter to pool players only (p.divisionId === null) per DIV-002 AC1 / REG-006 AC1
-      const poolPlayers = playersList.filter((p) => p.divisionId === null);
-
-      // REG-006 AC3 & DIV-004 AC3: Never place/suggest late registrants into a division
-      // that has started (stage !== 'pool') or already has groups generated.
-      const existingGroupDivisions = await db
-        .selectDistinct({ divisionId: groups.divisionId })
-        .from(groups)
-        .innerJoin(divisions, eq(groups.divisionId, divisions.id))
-        .where(eq(divisions.tournamentId, tournamentId));
-      const divisionsWithGroups = new Set(existingGroupDivisions.map((g) => g.divisionId));
-
-      const openDivisions = divisionRows.filter(
-        (d) => d.stage === 'pool' && !divisionsWithGroups.has(d.id)
-      );
-
-      const divisionRules: DivisionRule[] = openDivisions.map((d) => ({
-        id: d.id,
-        name: d.name,
-        minAge: d.minAge,
-        maxAge: d.maxAge,
-        sex: d.sexRule as 'male' | 'female' | 'any',
-      }));
-
-      const normalizeSex = (sex: string): 'male' | 'female' => {
-        if (sex === 'M' || sex === 'male') return 'male';
-        if (sex === 'F' || sex === 'female') return 'female';
-        return sex as 'male' | 'female';
-      };
-
-      const playerProfiles: PlayerProfile[] = poolPlayers.map((p) => ({
-        id: p.id,
-        name: p.name,
-        age: p.age,
-        sex: normalizeSex(p.sex),
-      }));
-
-      const result = rules.suggestSplit(playerProfiles, divisionRules);
+    async getDivisionSuggestion(db, tournamentId = 'current', options = {}) {
+      const { result } = await computeDivisionSuggestion(db, tournamentId, options);
 
       const assignments: Array<{ playerId: string; divisionId: string }> = [];
       for (const [playerId, divisionId] of result.assignments.entries()) {
@@ -581,6 +613,134 @@ export function createDivisionsService(): DivisionsService {
         unplaced: [...result.unplaced],
         flagged: [...result.flagged],
       };
+    },
+
+    async acceptDivisionSplit(db, input, actorWho = 'admin@tournaments.sk') {
+      const tournamentId = input.tournamentId || 'current';
+
+      return await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        const {
+          divisionById,
+          openDivisionIds,
+          allPlayers,
+          result: suggestionResult,
+        } = await computeDivisionSuggestion(txDb, tournamentId, {
+          includeAssigned: input.includeAssigned,
+        });
+
+        const playerById = new Map(allPlayers.map((p) => [p.id, p]));
+
+        // Validate explicit assignments if provided
+        if (input.assignments !== undefined) {
+          const seenPlayerIds = new Set<string>();
+          for (const item of input.assignments) {
+            if (seenPlayerIds.has(item.playerId)) {
+              throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'assignments');
+            }
+            seenPlayerIds.add(item.playerId);
+
+            const player = playerById.get(item.playerId);
+            if (!player) {
+              throw new AppError(404, ERROR_CODES.NOT_FOUND, 'assignments');
+            }
+            if (player.status !== 'active') {
+              throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'assignments');
+            }
+            if (item.divisionId !== null && !divisionById.has(item.divisionId)) {
+              throw new AppError(404, ERROR_CODES.NOT_FOUND, 'assignments');
+            }
+          }
+        }
+
+        const targetItems =
+          input.assignments !== undefined
+            ? input.assignments
+            : Array.from(suggestionResult.assignments.entries()).map(([playerId, divisionId]) => ({
+                playerId,
+                divisionId: divisionId as string | null,
+                manual: false,
+              }));
+
+        const applied: Array<{ playerId: string; divisionId: string | null; manual: boolean }> = [];
+        const skippedManual: string[] = [];
+        const autoIdsByDiv = new Map<string | null, string[]>();
+        const manualIdsByDiv = new Map<string, string[]>();
+
+        for (const item of targetItems) {
+          const player = playerById.get(item.playerId)!;
+
+          // DIV-002 AC3: A manual move is never overwritten by a later suggestion
+          if (player.divisionManual) {
+            skippedManual.push(item.playerId);
+            continue;
+          }
+
+          // Never overwrite players already placed in a started or grouped division
+          if (player.divisionId !== null && !openDivisionIds.has(player.divisionId)) {
+            continue;
+          }
+
+          const suggestedDivId = suggestionResult.assignments.get(item.playerId);
+          let isManual: boolean;
+          if (item.divisionId === null) {
+            isManual = false;
+          } else if (item.manual === true) {
+            isManual = true;
+          } else {
+            isManual = suggestedDivId !== item.divisionId;
+          }
+
+          // Automatic (non-manual) assignment cannot target a started or grouped division (REG-006 AC3)
+          if (!isManual && item.divisionId !== null && !openDivisionIds.has(item.divisionId)) {
+            throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'assignments');
+          }
+
+          if (isManual && item.divisionId !== null) {
+            const list = manualIdsByDiv.get(item.divisionId) ?? [];
+            list.push(item.playerId);
+            manualIdsByDiv.set(item.divisionId, list);
+          } else {
+            const list = autoIdsByDiv.get(item.divisionId) ?? [];
+            list.push(item.playerId);
+            autoIdsByDiv.set(item.divisionId, list);
+          }
+
+          applied.push({
+            playerId: item.playerId,
+            divisionId: item.divisionId,
+            manual: isManual,
+          });
+        }
+
+        for (const [divId, pIds] of autoIdsByDiv.entries()) {
+          await updatePlayersDivision(txDb, pIds, divId, { manual: false });
+        }
+        for (const [divId, pIds] of manualIdsByDiv.entries()) {
+          await updatePlayersDivision(txDb, pIds, divId, { manual: true });
+        }
+
+        const manualCount = applied.filter((a) => a.manual).length;
+
+        await auditService.record(txDb, {
+          who: actorWho,
+          what: 'division.accept_split',
+          after: {
+            tournamentId,
+            assignedCount: applied.length,
+            manualCount,
+            skippedManualCount: skippedManual.length,
+            assignments: applied,
+          },
+        });
+
+        return {
+          assignedCount: applied.length,
+          manualCount,
+          skippedManual,
+          assignments: applied,
+        };
+      });
     },
 
     async updateDivisionStage(db, id, input, actorWho = 'admin@tournaments.sk') {
@@ -797,6 +957,7 @@ export function createDivisionsService(): DivisionsService {
 
           await tx.update(players).set({
             divisionId: input.targetDivisionId,
+            divisionManual: true,
             updatedAt: new Date(),
           }).where(eq(players.id, player.id));
         }
