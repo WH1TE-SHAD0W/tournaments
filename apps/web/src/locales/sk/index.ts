@@ -1,20 +1,22 @@
-import admin from './admin.json';
-import common from './common.json';
-import controlRoom from './control-room.json';
-import dashboard from './dashboard.json';
-import divisions from './divisions.json';
-import errors from './errors.json';
-import player from './player.json';
-import playoffs from './playoffs.json';
-import referee from './referee.json';
-import registration from './registration.json';
-import tv from './tv.json';
+import admin from './admin.json' assert { type: 'json' };
+import common from './common.json' assert { type: 'json' };
+import confirmation from './confirmation.json' assert { type: 'json' };
+import controlRoom from './control-room.json' assert { type: 'json' };
+import dashboard from './dashboard.json' assert { type: 'json' };
+import divisions from './divisions.json' assert { type: 'json' };
+import errors from './errors.json' assert { type: 'json' };
+import player from './player.json' assert { type: 'json' };
+import playoffs from './playoffs.json' assert { type: 'json' };
+import referee from './referee.json' assert { type: 'json' };
+import registration from './registration.json' assert { type: 'json' };
+import tv from './tv.json' assert { type: 'json' };
 
 /** Slovak (`sk`) translation resources grouped by feature namespace. */
 export const skResources = {
   common,
   errors,
   registration,
+  confirmation,
   player,
   referee,
   admin,

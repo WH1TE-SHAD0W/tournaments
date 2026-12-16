@@ -16,6 +16,7 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as RegisterConfirmationTokenRouteImport } from './routes/register.confirmation.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,12 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegisterConfirmationTokenRoute =
+  RegisterConfirmationTokenRouteImport.update({
+    id: '/confirmation/$token',
+    path: '/confirmation/$token',
+    getParentRoute: () => RegisterRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -59,8 +66,9 @@ export interface FileRoutesByFullPath {
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
-  '/register': typeof RegisterRoute
+  '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -68,8 +76,9 @@ export interface FileRoutesByTo {
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
-  '/register': typeof RegisterRoute
+  '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -78,8 +87,9 @@ export interface FileRoutesById {
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
-  '/register': typeof RegisterRoute
+  '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +101,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/register/confirmation/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +111,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/register/confirmation/$token'
   id:
     | '__root__'
     | '/'
@@ -109,6 +121,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/register/confirmation/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,7 +130,7 @@ export interface RootRouteChildren {
   FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
   RefereeRoute: typeof RefereeRoute
-  RegisterRoute: typeof RegisterRoute
+  RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
 }
 
@@ -172,8 +185,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/register/confirmation/$token': {
+      id: '/register/confirmation/$token'
+      path: '/confirmation/$token'
+      fullPath: '/register/confirmation/$token'
+      preLoaderRoute: typeof RegisterConfirmationTokenRouteImport
+      parentRoute: typeof RegisterRoute
+    }
   }
 }
+
+interface RegisterRouteChildren {
+  RegisterConfirmationTokenRoute: typeof RegisterConfirmationTokenRoute
+}
+
+const RegisterRouteChildren: RegisterRouteChildren = {
+  RegisterConfirmationTokenRoute: RegisterConfirmationTokenRoute,
+}
+
+const RegisterRouteWithChildren = RegisterRoute._addFileChildren(
+  RegisterRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -181,7 +213,7 @@ const rootRouteChildren: RootRouteChildren = {
   FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,
   RefereeRoute: RefereeRoute,
-  RegisterRoute: RegisterRoute,
+  RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
