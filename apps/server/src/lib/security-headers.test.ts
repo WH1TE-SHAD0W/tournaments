@@ -24,6 +24,24 @@ function assertSecurityHeaders(res: Response): void {
   assert.match(csp, /\bframe-ancestors 'none'/);
 }
 
+describe('PLT-006 CSP for the Sentry ingest host', () => {
+  it('PLT-006 AC1: connect-src gains only the ingest origin from the DSN', () => {
+    const csp = buildCspHeader('https://ingest.example.test/1');
+    assert.match(
+      csp,
+      /\bconnect-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/ingest\.example\.test(;|$)/,
+    );
+    assert.equal(csp.includes('/1'), false);
+  });
+
+  it('PLT-006 AC1: with no (or an invalid) DSN the CSP is unchanged', () => {
+    const base = buildCspHeader('');
+    assert.equal(buildCspHeader(undefined), base);
+    assert.equal(buildCspHeader('not a url'), base);
+    assert.equal(base.includes('ingest'), false);
+  });
+});
+
 describe('securityHeaders', () => {
   it('PLT-003 AC1: API responses send Referrer-Policy, X-Content-Type-Options, and CSP', async () => {
     const app = createApp({

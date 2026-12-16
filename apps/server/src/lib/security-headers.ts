@@ -3,15 +3,34 @@ import type { MiddlewareHandler } from 'hono';
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 
 /**
- * Build the Content-Security-Policy header allowing only the app's own origin
- * and Cloudflare Turnstile (Sentry ingest will be added with PLT-006).
+ * Origin of the Sentry ingest host named by a DSN, or undefined when the DSN is
+ * missing or not an http(s) URL (the CSP then stays unchanged).
  */
-export function buildCspHeader(): string {
+export function sentryIngestOrigin(dsn: string | undefined): string | undefined {
+  const value = dsn?.trim();
+  if (!value) {
+    return undefined;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Build the Content-Security-Policy header allowing only the app's own origin,
+ * Cloudflare Turnstile and, when a Sentry DSN is configured, its ingest origin
+ * (PLT-006).
+ */
+export function buildCspHeader(sentryDsn: string | undefined = process.env.SENTRY_DSN): string {
+  const ingest = sentryIngestOrigin(sentryDsn);
   return [
     "default-src 'self'",
     `script-src 'self' ${TURNSTILE_ORIGIN}`,
     `frame-src ${TURNSTILE_ORIGIN}`,
-    `connect-src 'self' ${TURNSTILE_ORIGIN}`,
+    `connect-src 'self' ${TURNSTILE_ORIGIN}${ingest ? ` ${ingest}` : ''}`,
     "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",
