@@ -2,8 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema } from './validation.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, movePlayersSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -130,6 +129,19 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
         bestOfOverrides: JSON.parse(merged.bestOfOverrides),
         stage: merged.stage,
       });
+    }
+  );
+
+  // Admin move players between divisions (DIV-003)
+  app.post(
+    '/move-players',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: movePlayersSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      const result = await service.movePlayersDivision(db, input);
+      return c.json(result);
     }
   );
 

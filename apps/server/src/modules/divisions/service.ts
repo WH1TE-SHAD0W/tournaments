@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
@@ -6,7 +6,9 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, MovePlayersInput } from './validation.js';
+import { players } from '../registration/schema.js';
+import { matches } from '../scoring/schema.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 
@@ -29,6 +31,7 @@ export interface DivisionsService {
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
   }>;
+  movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number }>;
   getDivisionSuggestion(db: Db, tournamentId?: string): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -630,6 +633,78 @@ export function createDivisionsService(): DivisionsService {
           groups: groupRecords,
           memberships: membershipRecords,
         };
+      });
+    },
+
+    async movePlayersDivision(db, input, actorWho = 'admin@tournaments.sk') {
+      const pIds = input.playerIds ?? (input.playerId ? [input.playerId] : []);
+      if (pIds.length === 0) {
+        return { movedCount: 0 };
+      }
+
+      return await db.transaction(async (tx) => {
+        // 1. Verify target division exists
+        const [targetDiv] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+        if (!targetDiv) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetDivisionId');
+        }
+
+        // 2. Fetch players
+        const playerRecords = await tx.select().from(players).where(inArray(players.id, pIds));
+        if (playerRecords.length !== pIds.length) {
+          throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
+        }
+
+        for (const player of playerRecords) {
+          if (!player.divisionId) continue;
+
+          // Check if source division's group stage is locked (or if any group in source division is locked)
+          const divisionGroups = await tx.select().from(groups).where(eq(groups.divisionId, player.divisionId));
+          const isLocked = divisionGroups.some((g) => g.locked);
+
+          if (isLocked) {
+            // After groups lock, check if the player has played any match
+            const playerMatches = await tx.select().from(matches).where(
+              or(
+                eq(matches.playerAId, player.id),
+                eq(matches.playerBId, player.id)
+              )
+            );
+
+            const hasPlayed = playerMatches.some((m) => m.status === 'completed' || m.status === 'in_play' || m.status === 'walkover' || m.status === 'retired');
+            if (hasPlayed) {
+              throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'playerIds');
+            }
+          }
+        }
+
+        // 3. Update players division and remove from previous group memberships if unlocked or needed
+        for (const player of playerRecords) {
+          const oldDivisionId = player.divisionId;
+          if (oldDivisionId && oldDivisionId !== input.targetDivisionId) {
+            await tx.delete(groupMemberships).where(
+              sql`${groupMemberships.playerId} = ${player.id} AND ${groupMemberships.groupId} IN (SELECT id FROM groups WHERE division_id = ${oldDivisionId})`
+            );
+          }
+
+          await tx.update(players).set({
+            divisionId: input.targetDivisionId,
+            updatedAt: new Date(),
+          }).where(eq(players.id, player.id));
+        }
+
+        // 4. Audit log
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: pIds.length > 1 ? 'division.bulk_move_players' : 'division.move_player',
+          after: {
+            playerIds: pIds,
+            targetDivisionId: input.targetDivisionId,
+            movedCount: pIds.length,
+          },
+        });
+
+        return { movedCount: pIds.length };
       });
     },
   };

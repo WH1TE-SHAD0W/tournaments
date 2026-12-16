@@ -74,7 +74,16 @@ export const splitDivisionSchema = z.object({
   playerIds: z.array(z.string().min(1)).min(1),
 });
 
+export const movePlayersSchema = z.object({
+  playerIds: z.array(z.string().uuid()).min(1).optional(),
+  playerId: z.string().uuid().optional(),
+  targetDivisionId: z.string().min(1),
+}).refine((data) => data.playerIds || data.playerId, {
+  message: 'Either playerIds or playerId must be provided',
+});
+
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
+export type MovePlayersInput = z.infer<typeof movePlayersSchema>;
