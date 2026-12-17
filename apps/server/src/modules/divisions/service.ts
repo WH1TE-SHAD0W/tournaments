@@ -9,6 +9,7 @@ import { getAdminPlayers, updatePlayersDivision } from '../registration/service.
 import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
+import { listDivisionGroupsWithMembers, type AdminGroupWithMembers } from './groups-read.js';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
@@ -42,6 +43,7 @@ export interface DivisionsService {
   }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
   removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
+  listGroupsWithMembers(db: Db, divisionId: string): Promise<AdminGroupWithMembers[]>;
   getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
     playerCount: number;
     groupSizes: readonly number[];
@@ -995,6 +997,9 @@ export function createDivisionsService(): DivisionsService {
           },
         };
       });
+    },
+    async listGroupsWithMembers(db, divisionId: string) {
+      return listDivisionGroupsWithMembers(db, divisionId);
     },
     async getDivisionGroupSizes(db, divisionId: string) {
       const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
