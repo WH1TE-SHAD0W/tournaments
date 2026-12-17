@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { createMatchScoreState, type BestOf } from '@tournaments/rules';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
@@ -155,12 +155,26 @@ export async function startMatch(
 
       await tx.update(tables).set({ status: 'in_play' }).where(eq(tables.id, m.tableId));
 
-      // A different match than the called head: the head goes back to scheduled (its table is busy).
+      // Take back every other call that this start makes pointless: the called head of this table (its table is
+      // busy) and a match of either player that is called at another table (the player is busy now). Back to
+      // `scheduled`, so its no-show timer stops; version raised, audited.
       const heads = await tx
-        .select({ id: matches.id, version: matches.version })
+        .select({ id: matches.id, version: matches.version, tableId: matches.tableId })
         .from(matches)
-        .where(and(eq(matches.tableId, m.tableId), eq(matches.status, 'called'), ne(matches.id, matchId)));
+        .where(
+          and(
+            eq(matches.status, 'called'),
+            ne(matches.id, matchId),
+            or(
+              eq(matches.tableId, m.tableId),
+              inArray(matches.playerAId, [m.playerAId, m.playerBId]),
+              inArray(matches.playerBId, [m.playerAId, m.playerBId]),
+            ),
+          ),
+        );
+      const otherTables = new Set<string>();
       for (const h of heads) {
+        if (h.tableId && h.tableId !== m.tableId) otherTables.add(h.tableId);
         const [back] = await tx
           .update(matches)
           .set({ status: 'scheduled', version: nextMatchVersion, updatedAt: now })
@@ -183,6 +197,11 @@ export async function startMatch(
       const refill = await refillTableQueues(tx as DbTransaction, { tournamentId: scope.tournamentId });
       if (!refill.affectedTableIds.includes(m.tableId)) {
         await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'queue' });
+      }
+      // A call taken back at another table changes what that table shows: `match` for each such table (sorted,
+      // so concurrent starts take the table rows in one order).
+      for (const t of [...otherTables].sort()) {
+        await events.emit(tx as DbTransaction, t, { kind: 'refresh', what: 'match' });
       }
 
       // ADM-005 AC1: "referee" with the typed name and the device id. Admin-only; never in logs or in the reply.

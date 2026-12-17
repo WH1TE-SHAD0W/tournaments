@@ -53,7 +53,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   player is already in play, is refused with `409` `INVALID_STATE` and the current state; an already live match gets `409`
   `MATCH_ALREADY_LIVE`. The lock lasts 2 minutes. The typed name is saved on the match and in the audit entry (ADM-005 item 1),
   never in the reply. If the started match is not the table's `called` head, the head goes back to `scheduled` (its table is
-  busy, so its no-show timer must not run); the started match leaves its queue place and the queues refill at once.
+  busy, so its no-show timer must not run); a call of either player at another table is taken back the same way (the player is busy now); the started match leaves
+  its queue place and the queues refill at once.
   (settled by default, 2026-12-17)
 
 ### SCO-004 Lock expiry and takeover
