@@ -422,11 +422,11 @@ export function createDivisionsService(): DivisionsService {
         }
 
         const defaults = [
-          { id: `${tournamentId}-kids`, name: 'kids', minAge: 0, maxAge: 17, sexRule: 'any' as const },
-          { id: `${tournamentId}-men-18-35`, name: 'men 18–35', minAge: 18, maxAge: 35, sexRule: 'male' as const },
-          { id: `${tournamentId}-men-36-65`, name: 'men 36–65', minAge: 36, maxAge: 65, sexRule: 'male' as const },
-          { id: `${tournamentId}-men-65plus`, name: 'men 65+', minAge: 66, maxAge: 120, sexRule: 'male' as const },
-          { id: `${tournamentId}-women`, name: 'women', minAge: 18, maxAge: 120, sexRule: 'female' as const },
+          { id: `${tournamentId}-kids`, name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any' as const },
+          { id: `${tournamentId}-men-18-35`, name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-36-65`, name: 'Muži 36–65', minAge: 36, maxAge: 65, sexRule: 'male' as const },
+          { id: `${tournamentId}-men-65plus`, name: 'Muži 65+', minAge: 66, maxAge: 120, sexRule: 'male' as const },
+          { id: `${tournamentId}-women`, name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female' as const },
         ];
 
         const createdDivisions: Division[] = [];
@@ -503,6 +503,9 @@ export function createDivisionsService(): DivisionsService {
 
     async updateDivision(db, id, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        // The division lock comes before the read, as in the stage, delete, merge and split paths: two partial edits
+        // cannot both check the old range, and an edit cannot slip in beside a start.
+        await lockDivisionGroups(tx as unknown as Db, id);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
