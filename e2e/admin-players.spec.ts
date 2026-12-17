@@ -3,9 +3,23 @@ import { expect as baseExpect, test, type Page } from '@playwright/test';
 // The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
 const expect = baseExpect.configure({ timeout: 15000 });
 
+/** A player as the fake admin answer carries it: the contact fields and the token hash included, on purpose. */
+type FakePlayer = {
+  id: string;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  phone: string | null;
+  email: string | null;
+  personalTokenHash: string;
+  status: string;
+  source: string;
+  divisionId: string | null;
+};
+
 // Synthetic players (Slovak sample names, docs/05-slovak.md). The answer carries contact fields on purpose:
 // the list must not show them (ADM-003 AC1).
-const PLAYERS = [
+const PLAYERS: FakePlayer[] = [
   { id: 'p1', name: 'Mária Kováčová', age: 34, sex: 'F', phone: '+421 900 000 001', email: 'maria@example.test', personalTokenHash: 'hash-not-real', status: 'active', source: 'qr', divisionId: 'd1' },
   { id: 'p2', name: 'Peter Novák', age: null, sex: null, phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'pending', source: 'admin', divisionId: null },
   { id: 'p3', name: 'Ján Varga', age: 12, sex: 'M', phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'waitlist', source: 'qr', divisionId: 'd2' },
@@ -20,8 +34,8 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 
 // Better Auth shapes (dist/api/routes/session.mjs): get-session answers {session, user} or null.
 // The list, the add and the edit routes share one mutable copy of the players, so a refresh shows what was saved.
-async function fakeServer(page: Page, opts: { players?: typeof PLAYERS; playersStatus?: number } = {}) {
-  const db = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
+async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersStatus?: number } = {}) {
+  const db: FakePlayer[] = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
@@ -31,9 +45,9 @@ async function fakeServer(page: Page, opts: { players?: typeof PLAYERS; playersS
   await page.route('**/api/admin/players**', async (route) => {
     const request = route.request();
     if (request.method() === 'POST') {
-      const body = request.postDataJSON() as Record<string, unknown>;
-      const created = { id: `p${db.length + 10}`, ...body, phone: body.phone ?? null, email: body.email ?? null, status: 'active', source: 'admin', divisionId: null, personalTokenHash: 'hash-not-real', isDuplicate: false };
-      db.push(created as (typeof db)[number]);
+      const body: { name: string; age: number; sex: string; phone?: string | null; email?: string | null } = request.postDataJSON();
+      const created: FakePlayer = { id: `p${db.length + 10}`, name: body.name, age: body.age, sex: body.sex, phone: body.phone ?? null, email: body.email ?? null, personalTokenHash: 'hash-not-real', status: 'active', source: 'admin', divisionId: null };
+      db.push(created);
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: created, personalToken: 'test-token-not-real' }) });
     }
     if (request.method() === 'PATCH') {
