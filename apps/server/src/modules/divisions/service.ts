@@ -120,14 +120,20 @@ async function computeDivisionSuggestion(
     sex: d.sexRule as 'male' | 'female' | 'any',
   }));
 
-  const playerProfiles: PlayerProfile[] = eligiblePlayers.map((p) => ({
-    id: p.id,
-    name: p.name,
-    age: p.age,
-    sex: normalizeSexForRules(p.sex),
-  }));
+  // A player whose age or sex was removed after an event (PRV-003) is never placed by a guess: left out of
+  // the split and reported as unplaced.
+  const playerProfiles: PlayerProfile[] = [];
+  const withoutProfile: string[] = [];
+  for (const p of eligiblePlayers) {
+    if (p.age === null || p.sex === null) {
+      withoutProfile.push(p.id);
+    } else {
+      playerProfiles.push({ id: p.id, name: p.name, age: p.age, sex: normalizeSexForRules(p.sex) });
+    }
+  }
 
-  const result = rules.suggestSplit(playerProfiles, divisionRules);
+  const suggested = rules.suggestSplit(playerProfiles, divisionRules);
+  const result = { ...suggested, unplaced: [...suggested.unplaced, ...withoutProfile] };
 
   return {
     divisionById,

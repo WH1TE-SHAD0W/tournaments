@@ -41,5 +41,8 @@ name, type, nullability, index and stored enum value not written there is a gate
 ## Issue flags (migration 0013, #184)
 `issue_flags`: `id` uuid, `kind`, `referee_name` text, `table_id` and `match_id` (nullable, set null on delete), `created_at`, `resolved_at` (nullable; null means open). No note column (SCO-010 item 3).
 
+## Nullable age and sex (migration 0014, #725)
+`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
+
 ## Tables as built
 None yet.
