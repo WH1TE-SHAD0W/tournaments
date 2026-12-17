@@ -108,6 +108,8 @@ export const playerMatchSchema = z.strictObject({
   called: z.boolean(),
   opponent: publicPlayerRefSchema.nullable(),
   tableLabel: z.string().nullable(),
+  /** The table's id; null until the match has a table (TAB-005). The client follows that table's live feed. */
+  tableId: z.string().nullable(),
   /** Points per set, from the player's side. */
   sets: z.array(z.strictObject({ mine: z.number().int(), theirs: z.number().int() })),
   setsWon: z.number().int().nullable(),
