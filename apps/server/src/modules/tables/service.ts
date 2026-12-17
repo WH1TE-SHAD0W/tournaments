@@ -129,7 +129,8 @@ export async function refillTableQueues(
   for (const grp of groupRows) {
     const playerIds = membershipRows.filter((r) => r.groupId === grp.id).map((r) => r.playerId);
     const bergerIndex = new Map<string, number>();
-    bergerRounds(playerIds.length).forEach((round, r) =>
+    // A group with fewer than two current members has no Berger order; its rows fall back to id order.
+    (playerIds.length >= 2 ? bergerRounds(playerIds.length) : []).forEach((round, r) =>
       round.forEach((pair, i) => {
         bergerIndex.set(`${r + 1}|${playerIds[pair[0] - 1]}|${playerIds[pair[1] - 1]}`, i);
         bergerIndex.set(`${r + 1}|${playerIds[pair[1] - 1]}|${playerIds[pair[0] - 1]}`, i);

@@ -35,8 +35,8 @@ shared across divisions; the admin can rearrange anything at any time.
 - **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); refill after a finished match waits for #324; items 2 to 4 wait for their issues
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
-     Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when absent or
-     invalid); lowering it removes nothing already queued.
+     Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
+     or the stored value is invalid); lowering it removes nothing already queued.
   2. When a table finishes a match, its queue moves up and the next match is called.
   3. If the first match in a queue is blocked by a busy player, the app swaps in a ready match as
      RUL-013 says.
@@ -45,15 +45,21 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted
-- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 and AC3 wait for their issues
+- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the app mount and the drag UI wait for their issues
 - **Acceptance:**
   1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
      matches, at any time.
+     Default: a manual move may make a queue longer than its depth; the depth limits only automatic
+     dealing, which adds nothing until the queue is below its depth again. A match with no table yet
+     can be moved into a queue. A match in play cannot be moved. A called match that is moved or
+     swapped becomes `scheduled` again and its call is dropped; the match behind it is not called by
+     the change. A move or swap onto an out-of-service table is refused.
   2. A change that would put a player in two matches at once is refused with the reason.
   3. Every queue change writes an audit entry and sends an event on each affected table's channel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
   item 3.
   2026-12-17: Default: only an overlap the change itself creates is refused; one that already existed does not block it. (settled by default, 2026-12-17)
+  2026-12-17: Default: manual moves may exceed the queue depth; a moved or swapped called match becomes `scheduled` again; a move or swap onto an out-of-service table is refused. (settled by default, 2026-12-17)
 
 ### TAB-005 Players are called
 - **Status:** accepted

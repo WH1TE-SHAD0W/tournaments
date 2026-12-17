@@ -222,7 +222,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       const pending = start();
       // Wait until the update is really blocked on the advisory lock (fixed order, not timing).
       for (let i = 0; i < 200; i++) {
-        const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted");
+        const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");
         if (rows.length > 0) break;
         await new Promise((r) => setTimeout(r, 25));
       }

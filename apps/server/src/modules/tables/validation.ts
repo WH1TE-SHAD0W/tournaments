@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { matchVersionSchema } from '../scoring/service.js';
 
 export const createTableSchema = z.object({
   id: z.string().min(1),
@@ -14,3 +15,31 @@ export const updateTableSchema = z.object({
 
 export type CreateTableInput = z.infer<typeof createTableSchema>;
 export type UpdateTableInput = z.infer<typeof updateTableSchema>;
+
+const toIndexSchema = z.number().int().min(0).max(1000);
+
+/** Move, reorder or swap queued matches (TAB-004 AC1). Every named match carries the version the admin saw. */
+export const queueChangeSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('move'),
+    matchId: z.string().min(1),
+    version: matchVersionSchema,
+    toTableId: z.string().min(1),
+    toIndex: toIndexSchema,
+  }),
+  z.object({
+    kind: z.literal('reorder'),
+    matchId: z.string().min(1),
+    version: matchVersionSchema,
+    toIndex: toIndexSchema,
+  }),
+  z.object({
+    kind: z.literal('swap'),
+    matchId: z.string().min(1),
+    version: matchVersionSchema,
+    otherMatchId: z.string().min(1),
+    otherVersion: matchVersionSchema,
+  }),
+]);
+
+export type QueueChangeInput = z.infer<typeof queueChangeSchema>;
