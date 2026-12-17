@@ -30,6 +30,11 @@ async function fakeAdmin(page: Page, state: State) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
   await page.route('**/api/admin/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  // The public check: a key opens the window only while it is the current one (the server answers the same).
+  await page.route(/\/api\/register(\?|$)/, (route) => {
+    const t = new URL(route.request().url()).searchParams.get('t') ?? '';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } }) });
+  });
   await page.route('**/api/admin/tables', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route(/\/api\/admin\/tournament\/?$/, async (route) => {
     const req = route.request();
@@ -65,6 +70,8 @@ test('REG-001 AC1: opening shows the QR code and the full address of this site, 
   const address = page.locator('.registration-address');
   await expect(address).toHaveText(`${origin}/register?t=e2e-key-not-real-1`);
   await expect(page.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();
+  // Opened on localhost (this test runs there): the screen says that phones cannot open this address.
+  await expect(page.getByText(/Telefóny túto adresu z localhostu neotvoria/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kopírovať adresu' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Vytlačiť' })).toBeVisible();
   // A phone screen does not scroll sideways; every control is at least 44 px high.
@@ -96,6 +103,8 @@ test('REG-001 AC1: the projected view is a full-screen white page with the code 
   expect(background).toBe('rgb(255, 255, 255)');
   const qr = await dialog.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' }).boundingBox();
   expect(qr).not.toBeNull();
+  // The code is never smaller than 200 px, and never wider than the screen.
+  expect(qr?.width ?? 0).toBeGreaterThanOrEqual(200);
   expect(qr?.width ?? 0).toBeLessThanOrEqual(viewport?.width ?? 0);
   expect(qr?.height ?? 0).toBeLessThanOrEqual(viewport?.height ?? 0);
   await page.keyboard.press('Escape');
@@ -103,23 +112,38 @@ test('REG-001 AC1: the projected view is a full-screen white page with the code 
   await expect(opener).toBeFocused();
 });
 
-test('REG-001 AC1: in print media only the sheet is shown: the name, the code, the address and one instruction, not the admin frame', async ({ page }) => {
+test('REG-001 AC1: in print media only one A4 page with the name, the code, the address and one instruction is shown, and other pages print unchanged', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
   await page.goto('/admin/setup');
   await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   await expect(page.locator('.registration-address')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
-  const sheet = page.locator('.registration-print-sheet');
+  // The sheet is a portal on the body: the page itself is hidden, and only the sheet shows.
+  const sheet = page.locator('body > .registration-print-portal .registration-print-sheet');
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('h2')).toHaveText('Rally Open');
   await expect(sheet.getByText('Naskenujte QR kód telefónom a vyplňte prihlášku.')).toBeVisible();
   await expect(sheet.locator('svg')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Vytlačiť' })).toBeHidden();
-  await expect(page.locator('.admin-setup-registration')).toBeHidden();
   await expect(page.locator('.admin-header')).toBeHidden();
+  await expect(page.locator('.admin-setup-registration')).toBeHidden();
+  // One A4 page high: the printable height is 297 mm less the 15 mm margins, which is 267 mm (about 1009 CSS pixels).
+  const height = await sheet.evaluate((el) => el.scrollHeight);
+  expect(height).toBeLessThanOrEqual(Math.floor((267 / 25.4) * 96));
   await page.emulateMedia({ media: 'screen' });
   await expect(sheet).toBeHidden();
+  await expect(page.locator('.admin-header')).toBeVisible();
+});
+
+test('REG-001 AC1: printing a page without the sheet is unaffected: the admin frame prints as before', async ({ page }) => {
+  const state = freshState();
+  await fakeAdmin(page, state);
+  await page.goto('/admin/setup');
+  await expect(page.getByRole('button', { name: 'Otvoriť registráciu' })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.admin-header')).toBeVisible();
+  await expect(page.locator('body > .registration-print-portal')).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
 });
 
 test('REG-001 AC4: a new code asks first and names that the old code stops; after the confirmation the address changes', async ({ page }) => {

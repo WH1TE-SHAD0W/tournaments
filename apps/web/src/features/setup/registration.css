@@ -9,12 +9,10 @@
   margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground);
   background: var(--background); font: 500 14px 'Geist Mono', monospace; overflow-wrap: anywhere; user-select: all;
 }
-.admin-setup .registration-hedge { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
-.admin-setup .registration-hedge svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--warning); }
 .admin-setup .registration-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-setup .registration-tools .admin-secondary-button { flex: 0 0 auto; }
 
-/* The large view: white, full screen, the code as large as the screen allows (390x844 and 1920x1080). */
+/* The large view: white, full screen, the code as large as the screen allows (390x844 and 1920x1080), never below 200 px. */
 .registration-large-backdrop { position: fixed; inset: 0; z-index: 50; background: #FFFFFF; color: #0B0B10; overflow: auto; }
 .registration-large {
   position: relative; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
@@ -27,27 +25,26 @@
 }
 .registration-large-close svg { width: 20px; height: 20px; }
 .registration-large-name { margin: 0; font: 700 clamp(22px, 4vh, 48px) 'Geist', sans-serif; }
-.registration-large-qr { width: min(86vw, 72vh); max-width: 100%; }
+.registration-large-qr { width: max(200px, min(86vw, 72vh)); max-width: 100%; }
 .registration-large-qr svg { display: block; width: 100%; height: auto; }
 .registration-large-instruction { margin: 0; font: 600 clamp(18px, 3vh, 34px) 'Geist', sans-serif; }
 .registration-large-address { margin: 0; font: 500 clamp(14px, 2.2vh, 26px) 'Geist Mono', monospace; overflow-wrap: anywhere; user-select: all; }
 
-/* The print sheet: hidden on screen. When printing, only the sheet is shown: the rule is scoped to the page that has the
-   sheet in it (`:has`), so no other page's print styles change. */
-.admin-setup .registration-print-sheet { display: none; }
+/* The print sheet: rendered into a portal on the body and hidden on screen. When printing, the page's own content is hidden
+   with display none and only the sheet is shown, on one named A4 page. Both rules need the portal in the document, so printing
+   any other page of the app is unchanged. */
+.registration-print-portal { display: none; }
+@page registrationSheet { size: A4 portrait; margin: 15mm; }
 @media print {
-  body:has(.registration-print-sheet) * { visibility: hidden; }
-  body:has(.registration-print-sheet) .registration-print-sheet,
-  body:has(.registration-print-sheet) .registration-print-sheet * { visibility: visible; }
-  body:has(.registration-print-sheet) .registration-print-sheet {
-    display: flex; position: absolute; top: 0; left: 0; width: 100%; box-sizing: border-box; flex-direction: column;
-    align-items: center; gap: 12mm; padding: 20mm 15mm; background: #FFFFFF; color: #0B0B10; text-align: center;
+  body:has(> .registration-print-portal) > :not(.registration-print-portal) { display: none !important; }
+  body:has(> .registration-print-portal) > .registration-print-portal { display: block; }
+  .registration-print-sheet {
+    page: registrationSheet; display: flex; flex-direction: column; align-items: center; gap: 10mm; box-sizing: border-box;
+    width: 100%; max-height: 267mm; overflow: hidden; break-inside: avoid; background: #FFFFFF; color: #0B0B10; text-align: center;
   }
-  body:has(.registration-print-sheet) .registration-print-sheet h2 { margin: 0; font: 700 26pt 'Geist', sans-serif; }
-  body:has(.registration-print-sheet) .registration-print-qr { width: 120mm; }
-  body:has(.registration-print-sheet) .registration-print-qr svg { display: block; width: 100%; height: auto; }
-  body:has(.registration-print-sheet) .registration-print-address { margin: 0; font: 500 13pt 'Geist Mono', monospace; overflow-wrap: anywhere; }
-  body:has(.registration-print-sheet) .registration-print-instruction { margin: 0; font: 600 16pt 'Geist', sans-serif; }
-  /* A4 portrait for this page's print. The app has no other print styles, so the page size is not changed for them. */
-  @page { size: A4 portrait; margin: 0; }
+  .registration-print-sheet h2 { margin: 0; font: 700 26pt 'Geist', sans-serif; }
+  .registration-print-qr { width: 120mm; }
+  .registration-print-qr svg { display: block; width: 100%; height: auto; }
+  .registration-print-address { margin: 0; font: 500 13pt 'Geist Mono', monospace; overflow-wrap: anywhere; }
+  .registration-print-instruction { margin: 0; font: 600 16pt 'Geist', sans-serif; }
 }
