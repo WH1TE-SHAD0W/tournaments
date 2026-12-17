@@ -1,16 +1,21 @@
 import './groups.css';
+import '../admin/admin-dialog.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { GripVertical } from 'lucide-react';
+import { CalendarDays, GripVertical, X } from 'lucide-react';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
-import { fetchDivisions, fetchGroups, movePlayer, swapPlayers } from './api';
+import { StageDialog } from '../divisions/StageDialog';
+import { nextStageMove } from '../divisions/stage-model';
+import { useStageMove } from '../divisions/use-stage-move';
+import { fetchDivisions, fetchGroups, fetchSchedule, movePlayer, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import { canMove, canSwap, movablePlayers, type BoardGroup } from './groups-model';
+import { fixturesOfRound, restingNames, roundsOf, scheduleOf, type GroupSchedule } from './schedule-model';
 
 type Action =
   | { kind: 'swap'; divisionId: string; player1Id: string; player2Id: string }
@@ -22,8 +27,17 @@ interface Notice {
   detail?: string;
 }
 
+/** The schedule panel's choice: the division it was made for, the group and the round ('all' for every round). */
+interface ScheduleChoice {
+  divisionId: string;
+  groupId: string;
+  round: number | 'all';
+}
+
 const NO_PICK = { playerId: '', targetGroupId: '' };
 const NO_SWAP = { first: '', second: '' };
+/** The open schedule is read again this often, so a lock made by another admin shows without a reload (DIV-008 AC1). */
+const SCHEDULE_REFRESH_MS = 30_000;
 
 /**
  * The admin groups board for one division (DIV-007 AC1, ported from the prototype's `GroupsView`).
@@ -32,13 +46,17 @@ const NO_SWAP = { first: '', second: '' };
  */
 export function GroupsScreen() {
   const { t } = useTranslation('groups');
+  const { t: tDivisions } = useTranslation('divisions');
   const queryClient = useQueryClient();
   const [chosenDivision, setChosenDivision] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [movePick, setMovePick] = useState(NO_PICK);
   const [swapPick, setSwapPick] = useState(NO_SWAP);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleChoice, setScheduleChoice] = useState<ScheduleChoice | null>(null);
   const firstPlayerRef = useRef<HTMLSelectElement>(null);
+  const scheduleToggle = useRef<HTMLButtonElement>(null);
   // One request at a time: a second tap while a change is being saved sends nothing.
   const inFlight = useRef(false);
   // Set when a save has settled; the focus moves once the controls are enabled again (see the effect below).
@@ -60,6 +78,16 @@ export function GroupsScreen() {
     enabled: divisionId !== null,
   });
   const groups: BoardGroup[] = groupsQuery.data ?? [];
+
+  // The schedule of the division: the locked groups and their fixtures, read only while the panel is open.
+  const scheduleQuery = useQuery({
+    queryKey: adminKey('groups', divisionId ?? '', 'schedule'),
+    queryFn: () => fetchSchedule(queryClient, divisionId ?? ''),
+    enabled: scheduleOpen && divisionId !== null,
+    refetchOnMount: 'always',
+    refetchInterval: scheduleOpen ? SCHEDULE_REFRESH_MS : false,
+    retry: false,
+  });
 
   const refreshGroups = (forDivision: string | null = divisionId) => {
     if (forDivision !== null) void queryClient.invalidateQueries({ queryKey: adminKey('groups', forDivision) });
@@ -98,7 +126,16 @@ export function GroupsScreen() {
     },
   });
 
-  const busy = mutation.isPending;
+  // The lock of the division (DIV-008 AC1) is the divisions list's stage move: the same dialog, request and texts. Its
+  // page text is shown only while the division it is about is the one on screen.
+  const stage = useStageMove({
+    divisions,
+    notify: (notice, forDivision) => {
+      if (forDivision === null || forDivision === shownDivision.current) setNotice(notice && { tone: notice.tone === 'status' ? 'ok' : 'error', text: notice.text });
+    },
+    fallbackFocusId: 'groups-top',
+  });
+  const busy = mutation.isPending || stage.stageBusy;
   // The select is disabled while the save is pending, so the focus can only move after busy is false again.
   useEffect(() => {
     if (!busy && focusAfterSave.current) {
@@ -128,9 +165,32 @@ export function GroupsScreen() {
   const canMovePlayerTo = (playerId: string, groupId: string) => canMove(groups, playerId, groupId);
   const canSwapPlayers = (playerId: string, otherPlayerId: string) => canSwap(groups, playerId, otherPlayerId);
 
+  // The lock is offered where the stage model offers it: a division in 'started' (DIV-008 AC1).
+  const lockOffered = division !== undefined && nextStageMove(division.stage)?.kind === 'lock';
+  const schedule = scheduleQuery.data && divisionId !== null ? scheduleOf(scheduleQuery.data, divisionId) : undefined;
+  // The panel's choice belongs to the division it was made for; another division starts from the first group, all rounds.
+  const choice = scheduleChoice?.divisionId === divisionId ? scheduleChoice : null;
+  const activeGroup: BoardGroup | undefined = groups.find((g) => g.id === choice?.groupId) ?? groups[0];
+  const activeRound = choice && activeGroup && choice.groupId === activeGroup.id ? choice.round : 'all';
+  const scheduleGroup: GroupSchedule | undefined = schedule?.find((g) => g.id === activeGroup?.id);
+  const scheduleRounds = scheduleGroup ? roundsOf(scheduleGroup.fixtures) : [];
+  const hasSchedule = (scheduleGroup?.fixtures.length ?? 0) > 0;
+  // The board and the schedule must agree on the lock. When they do not, the groups are read again (once per change).
+  const boardAndScheduleDisagree =
+    scheduleQuery.isSuccess && groupsQuery.isSuccess && activeGroup !== undefined && (activeGroup.locked ? scheduleGroup === undefined : hasSchedule);
+  useEffect(() => {
+    if (boardAndScheduleDisagree && divisionId !== null) void queryClient.invalidateQueries({ queryKey: adminKey('groups', divisionId) });
+  }, [boardAndScheduleDisagree, divisionId, queryClient]);
+  const chooseGroup = (groupId: string) => {
+    if (divisionId !== null) setScheduleChoice({ divisionId, groupId, round: 'all' });
+  };
+  const chooseRound = (round: number | 'all') => {
+    if (divisionId !== null && activeGroup) setScheduleChoice({ divisionId, groupId: activeGroup.id, round });
+  };
+
   return (
     <div className="admin-screen-content groups-screen">
-      <div className="admin-group-toolbar">
+      <div className="admin-group-toolbar" id="groups-top" tabIndex={-1}>
         <div>
           <span className="admin-muted-count">{t('eyebrow')}</span>
           <p>{t('intro')}</p>
@@ -150,9 +210,22 @@ export function GroupsScreen() {
               ))}
             </select>
           </label>
-          <button type="button" className="admin-secondary-button" onClick={() => refreshGroups()} disabled={divisionId === null}>
+          <button
+            type="button"
+            className="admin-secondary-button"
+            onClick={() => {
+              void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
+              refreshGroups();
+            }}
+            disabled={divisionId === null}
+          >
             {t('refresh')}
           </button>
+          {lockOffered && (
+            <button id="groups-stage-lock" type="button" className="admin-primary-button" disabled={busy} onClick={() => stage.openStage(divisionId ?? '', 'groups-stage-lock')}>
+              {tDivisions('screen.stage.lock')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -276,6 +349,10 @@ export function GroupsScreen() {
               </button>
               <p className="groups-hint">{t('swapHint')}</p>
             </form>
+            <button ref={scheduleToggle} type="button" className="admin-secondary-button groups-schedule-toggle" aria-expanded={scheduleOpen} aria-controls="groups-schedule" onClick={() => setScheduleOpen((open) => !open)}>
+              <CalendarDays aria-hidden="true" />
+              {t('schedule.open')}
+            </button>
           </div>
 
           <div className="admin-groups-grid">
@@ -306,7 +383,107 @@ export function GroupsScreen() {
             <GripVertical aria-hidden="true" />
             <span>{t('dragHint')}</span>
           </div>
+
+          {scheduleOpen && (
+            <section id="groups-schedule" className="admin-panel admin-berger-panel groups-schedule" aria-labelledby="groups-schedule-title">
+              <header className="groups-schedule-head">
+                <div>
+                  <span className="admin-muted-count">{t('schedule.eyebrow')}</span>
+                  <h2 id="groups-schedule-title">{t('schedule.title')}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="admin-icon-button"
+                  aria-label={t('schedule.close')}
+                  onClick={() => {
+                    setScheduleOpen(false);
+                    // The focus goes back to the button that opened the panel (it is still on the page).
+                    scheduleToggle.current?.focus();
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </header>
+              <div className="admin-berger-toolbar groups-schedule-tools">
+                <label className="groups-field">
+                  <span>{t('schedule.groupLabel')}</span>
+                  <select value={activeGroup?.id ?? ''} onChange={(event) => chooseGroup(event.target.value)}>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {scheduleGroup && scheduleRounds.length > 0 && (
+                  <label className="groups-field">
+                    <span>{t('schedule.roundLabel')}</span>
+                    <select value={String(activeRound)} onChange={(event) => chooseRound(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
+                      <option value="all">{t('schedule.allRounds')}</option>
+                      {scheduleRounds.map((round) => (
+                        <option key={round} value={round}>
+                          {t('schedule.round', { round })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {scheduleQuery.isPending && <p className="groups-status" role="status">{t('schedule.loading')}</p>}
+              {scheduleQuery.isError && (
+                <div className="groups-error">
+                  <p role="alert">{t('schedule.error')}</p>
+                  <button type="button" className="admin-secondary-button" onClick={() => void scheduleQuery.refetch()}>
+                    {t('retry')}
+                  </button>
+                </div>
+              )}
+              {scheduleQuery.isSuccess && activeGroup && !activeGroup.locked && !hasSchedule && <p className="groups-hint">{t('schedule.notLocked')}</p>}
+              {scheduleQuery.isSuccess && activeGroup && activeGroup.locked && scheduleGroup && scheduleGroup.fixtures.length === 0 && (
+                <p className="groups-hint">{t(activeGroup.members.length < 2 ? 'schedule.noMatchesFew' : 'schedule.noMatches')}</p>
+              )}
+              {scheduleQuery.isSuccess && activeGroup && scheduleGroup && scheduleGroup.fixtures.length > 0 && (
+                <>
+                  <p className="groups-hint">{t('schedule.count', { count: scheduleGroup.fixtures.length })}</p>
+                  {(activeRound === 'all' ? scheduleRounds : [activeRound]).map((round) => {
+                    const resting = restingNames(activeGroup.members, scheduleGroup.fixtures, round);
+                    return (
+                      <section key={round} className="groups-schedule-round" aria-label={t('schedule.round', { round })}>
+                        <h3>{t('schedule.round', { round })}</h3>
+                        <div className="admin-berger-fixtures">
+                          {fixturesOfRound(scheduleGroup.fixtures, round).map((fixture) => (
+                            <article key={fixture.id}>
+                              <span>{t(`schedule.status.${fixture.status}`)}</span>
+                              <strong>
+                                {fixture.playerA?.name ?? t('schedule.noPlayer')} <i>{t('schedule.versus')}</i> {fixture.playerB?.name ?? t('schedule.noPlayer')}
+                              </strong>
+                              {fixture.tableLabel && <small>{fixture.tableLabel}</small>}
+                            </article>
+                          ))}
+                        </div>
+                        {resting.length > 0 && <p className="groups-hint">{t('schedule.resting', { count: resting.length, names: resting.join(', ') })}</p>}
+                      </section>
+                    );
+                  })}
+                </>
+              )}
+            </section>
+          )}
+
         </>
+      )}
+
+      {/* The lock dialog is not part of the board: it also opens for a division whose groups are not read yet (DIV-008 AC1). */}
+      {stage.stageDialog && stage.stageDivision && stage.stageDialog.divisionId === divisionId && (
+        <StageDialog
+          divisionId={stage.stageDivision.id}
+          name={stage.stageDivision.name}
+          move={stage.stageDialog.move}
+          failure={stage.stageDialog.failure}
+          busy={stage.stageBusy}
+          onCancel={stage.closeStageDialog}
+          onConfirm={stage.confirmStage}
+        />
       )}
     </div>
   );

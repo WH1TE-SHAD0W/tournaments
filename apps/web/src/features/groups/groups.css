@@ -58,7 +58,6 @@
   font-size: 16px;
 }
 
-.groups-screen .admin-secondary-button,
 .groups-screen .admin-small-primary {
   display: inline-flex;
   align-items: center;
@@ -72,12 +71,6 @@
   cursor: pointer;
 }
 
-.groups-screen .admin-secondary-button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-}
-
 .groups-screen .admin-small-primary {
   border: 1px solid var(--primary);
   background: var(--primary);
@@ -86,7 +79,9 @@
 
 /* On the light theme the orange needs dark text to reach 4.5:1; the dark theme keeps the theme's own primary-foreground. */
 .light .groups-screen .admin-small-primary,
-.light-mode .groups-screen .admin-small-primary {
+.light-mode .groups-screen .admin-small-primary,
+.light .groups-screen .admin-primary-button,
+.light-mode .groups-screen .admin-primary-button {
   color: var(--foreground);
 }
 
@@ -349,3 +344,40 @@
   outline-offset: -2px;
   border-radius: 4px;
 }
+
+/* DIV-008 AC1: the group schedule panel (ported from the prototype's admin-berger-panel). Names wrap; 8 rounds stack on a phone. */
+.groups-screen .groups-schedule-toggle { min-height: 44px; }
+/* The panel has no styles of its own on this screen (.admin-panel comes from players.css, loaded separately): its frame is here. */
+.groups-screen .groups-schedule { display: flex; flex-direction: column; gap: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.groups-screen .groups-schedule-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.groups-screen .groups-schedule-head h2 { margin: 4px 0 0; font-size: 18px; }
+.groups-screen .groups-schedule-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.groups-screen .groups-schedule-tools .groups-field { min-width: 0; flex: 1 1 160px; }
+.groups-screen .groups-schedule-tools select { min-height: 44px; width: 100%; }
+.groups-screen .groups-schedule-round h3 { margin: 16px 0 8px; font-size: 14px; }
+.groups-screen .groups-schedule .admin-berger-fixtures { gap: 8px; }
+.groups-screen .groups-schedule .admin-berger-fixtures article { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--background); overflow-wrap: anywhere; }
+.groups-screen .groups-schedule .admin-berger-fixtures article span,
+.groups-screen .groups-schedule .admin-berger-fixtures article small { color: var(--muted-foreground); font-size: 12px; }
+.groups-screen .groups-schedule .admin-berger-fixtures article strong { font-size: 14px; line-height: 1.35; }
+@media (min-width: 1200px) {
+  .groups-screen .groups-schedule .admin-berger-fixtures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+
+/* DIV-008 AC1: the lock button and its confirmation use the divisions card's buttons (divisions.css, scoped here). */
+.groups-screen .admin-primary-button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px;
+  padding: 0 14px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.groups-screen .admin-primary-button:disabled { cursor: not-allowed; opacity: .45; }
+.groups-screen .admin-primary-button svg,
+.groups-screen .admin-secondary-button svg { width: 14px; height: 14px; }
+.groups-screen .admin-secondary-button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border); border-radius: 4px;
+  padding: 0 14px; color: var(--foreground); background: var(--background); font-size: 13px; font-weight: 700; white-space: nowrap;
+  min-width: 44px; cursor: pointer;
+}
+.groups-screen .admin-secondary-button:hover { border-color: var(--primary); color: var(--primary); }
+.groups-screen .admin-icon-button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
+.groups-screen .admin-icon-button svg { width: 14px; height: 14px; }
+.groups-screen .admin-text-button { min-height: 44px; border: 0; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 13px; }

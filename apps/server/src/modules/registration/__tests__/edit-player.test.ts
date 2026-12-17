@@ -79,7 +79,6 @@ describe('REG-007, PLT-001: Edit player API', () => {
         body: JSON.stringify({
           name: 'Peter Veľký',
           age: 23,
-          status: 'withdrawn',
         }),
       });
 
@@ -89,7 +88,8 @@ describe('REG-007, PLT-001: Edit player API', () => {
       };
       expect(editJson.player.name).toBe('Peter Veľký');
       expect(editJson.player.age).toBe(23);
-      expect(editJson.player.status).toBe('withdrawn');
+      // DIV-009 (#292): a withdrawal is not an edit; the status stays (the withdraw route does it)
+      expect(editJson.player.status).toBe('active');
       expect(editJson.player.personalTokenHash).toBeUndefined(); // never returned
 
       // Verify audit entry created with before/after state and no personalTokenHash
@@ -116,7 +116,6 @@ describe('REG-007, PLT-001: Edit player API', () => {
         body: JSON.stringify({
           name: 'Peter Veľký',
           age: 23,
-          status: 'withdrawn',
         }),
       });
 

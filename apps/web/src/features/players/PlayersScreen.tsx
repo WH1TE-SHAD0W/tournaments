@@ -207,7 +207,11 @@ export function PlayersScreen() {
         next.delete(outcome.player.id);
         return next;
       });
-      setNotice(t('withdraw.done', { name: outcome.player.name }));
+      // The counts are said only where they are not 0 (DIV-009 AC2): the walkovers, and a match the referee still finishes.
+      const parts = [t('withdraw.done', { name: outcome.player.name })];
+      if (outcome.counts.walkovers > 0) parts.push(t('withdraw.walkovers', { count: outcome.counts.walkovers }));
+      if (outcome.counts.matchesInPlay > 0) parts.push(t('withdraw.inPlay', { count: outcome.counts.matchesInPlay }));
+      setNotice(parts.join(' '));
     } else {
       setNotice(t('withdraw.gone'));
     }

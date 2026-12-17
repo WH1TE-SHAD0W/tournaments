@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { RpcError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 
 /** The divisions the board can show: the admin divisions list, shared with the divisions screen. */
@@ -20,4 +21,19 @@ export function swapPlayers(queryClient: QueryClient, input: { player1Id: string
 /** Move one player to another group of the same division (DIV-007 AC1). The server writes the audit entry. */
 export function movePlayer(queryClient: QueryClient, input: { playerId: string; targetGroupId: string }) {
   return adminRequest(queryClient, async () => (await api.api.admin.divisions.move.$post({ json: input })).json());
+}
+
+/** The public standings read as the RPC types it; its success answer is the only one that carries divisions. */
+const readStandings = (queryClient: QueryClient, divisionId: string) =>
+  adminRequest(queryClient, async () => (await api.api.public.standings.$get({ query: { divisionId } })).json());
+
+/** The divisions of the standings read, with their groups and their fixtures (DIV-008 AC1; public fields only). */
+export type StandingsReply = Extract<Awaited<ReturnType<typeof readStandings>>, { divisions: unknown }>;
+
+/** The locked groups of a division with their fixtures, from the public standings read (DIV-008 AC1; public fields only). */
+export async function fetchSchedule(queryClient: QueryClient, divisionId: string): Promise<StandingsReply> {
+  const reply = await readStandings(queryClient, divisionId);
+  // A refusal is thrown by the client (RpcError) before this point; the type guard keeps the success answer only.
+  if ('divisions' in reply) return reply;
+  throw new RpcError(500, 'INTERNAL_ERROR');
 }

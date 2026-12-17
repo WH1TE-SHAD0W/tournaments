@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { withdrawPlayer, type AdminPlayer } from './players-api';
+import { withdrawPlayer, type AdminPlayer, type WithdrawAnswer } from './players-api';
+
+type WithdrawCounts = Omit<WithdrawAnswer, 'player'>;
 
 /** What the dialog reports to the screen: the player as the server now has him, or that he is no longer in the tournament. */
-export type WithdrawOutcome = { kind: 'withdrawn'; player: AdminPlayer } | { kind: 'gone' };
+export type WithdrawOutcome = { kind: 'withdrawn'; player: AdminPlayer; counts: WithdrawCounts } | { kind: 'gone' };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -26,9 +28,9 @@ function outcomeUnknown(error: unknown): boolean {
 /**
  * The withdraw confirmation (REG-007 AC1, DIV-009), a real dialog. The focus starts on the safe default, Cancel. Tab and
  * Shift+Tab stay inside, also when the focus has fallen out (a disabled button); Escape closes it unless the request is
- * on its way. The text says only what the server does now: a player leaves his group and division while the groups are
- * not locked; after the lock he stays, and his remaining matches are not changed (kontumácia comes with DIV-009 AC2,
- * #292). Every failure reads the lists again. A lost or unknown answer keeps the dialog open: the same request sent again
+ * on its way. The text says what the server does: a player leaves his group and division while the groups are not
+ * locked; after the lock he stays, his unplayed matches are walked over to the opponents, and a match being played is
+ * finished by the referee. Every failure reads the lists again. A lost or unknown answer keeps the dialog open: the same request sent again
  * carries the same request id, so the server withdraws him once.
  */
 export function WithdrawDialog({
@@ -54,9 +56,10 @@ export function WithdrawDialog({
 
   const withdraw = useMutation({
     mutationFn: () => adminRequest(queryClient, () => withdrawPlayer(player.id)),
-    onSuccess: (updated) => {
+    onSuccess: (answer) => {
       // Already withdrawn by another admin is an answer too: the server returns the player, and it is the truth.
-      onDone({ kind: 'withdrawn', player: updated });
+      const { player: updated, ...counts } = answer;
+      onDone({ kind: 'withdrawn', player: updated, counts });
     },
     onError: (error) => {
       failedNow.current = true;
