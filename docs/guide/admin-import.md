@@ -1,0 +1,19 @@
+# Admin: importing players
+
+For adding many players at once from a list (REG-007 AC2, #373). Open **Importovať hráčov** on the players list.
+
+## Paste or choose a list
+1. Paste the list into **Zoznam hráčov**, or press **Vybrať súbor** and choose a CSV or text file. Use one player per line, in this order: name, age, sex (for example `Mária Kováčová, 34, F`). A header line with `vek` or `age` is skipped.
+2. Comma, semicolon and tab work; Excel files saved in Slovak (Windows-1250) work too. The file is read in your browser and is never stored.
+3. A list has at most 500 rows and 100 000 characters.
+4. Under 16, tick **Rodič alebo zákonný zástupca súhlasí**. The tick covers the whole import; without it, those rows are not imported.
+5. Press **Zobraziť náhľad**. Every row shows as **V poriadku**, as invalid with its reason, or as a possible duplicate with the player it matches.
+
+## Save
+1. Press **Pokračovať**. The confirmation says how many players are added, how many possible duplicates are added and marked, and how many invalid rows are left out.
+2. Press **Importovať N hráčov**. If the player limit is full, players go to the waiting list when it is on, otherwise they are left out, and the result says so row by row.
+3. If the answer does not arrive, press **Odoslať znova** with the same list: the import is saved once.
+
+## Closing
+- Changing the list or the tick drops the preview; show the preview again before saving.
+- **Escape** or **Zavrieť** with a list in the box asks first. Nothing is saved until you confirm the import.
