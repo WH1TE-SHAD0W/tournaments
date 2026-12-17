@@ -43,6 +43,9 @@ export function ForgotPassword() {
       case 'rate-limited':
         setError(rateLimitText(t, result.retryAfterSeconds));
         break;
+      case 'server-error':
+        setError(t('forgot.error.server'));
+        break;
       default:
         setError(t('signIn.error.network'));
     }

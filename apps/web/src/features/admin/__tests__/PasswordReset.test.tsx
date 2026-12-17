@@ -59,10 +59,10 @@ describe('ADM-001 AC1: password reset screens', () => {
     expect(JSON.parse(init!.body as string)).toEqual({ email: EMAIL, redirectTo: '/admin/reset-password' });
   });
 
-  it('ADM-001 AC1: a known and an unknown address (and a server error) give the same text', async () => {
+  it('ADM-001 AC1: a known and an unknown address give the same text', async () => {
     const texts: string[] = [];
-    for (const status of [200, 200, 500]) {
-      fakeFetch(() => reply(status, status === 500 ? { message: 'mail failed' } : { status: true }));
+    for (const status of [200, 200]) {
+      fakeFetch(() => reply(status, { status: true }));
       const { unmount } = render(<ForgotPassword />);
       await askFor(EMAIL);
       texts.push((await screen.findByRole('status')).textContent ?? '');
@@ -200,5 +200,13 @@ describe('ADM-001 AC1: password reset screens', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('ADM-001 AC1: a 5xx on the reset request is an error, never the success text', async () => {
+    fakeFetch(() => reply(500, { code: 'INTERNAL_SERVER_ERROR' }));
+    render(<ForgotPassword />);
+    await askFor(EMAIL);
+    expect(await screen.findByText('Odkaz sa nepodarilo odoslať. Skúste to neskôr.')).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/Ak e-mail patrí k účtu/)).toBeNull();
   });
 });

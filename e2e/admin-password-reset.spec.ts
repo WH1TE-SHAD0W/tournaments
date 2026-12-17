@@ -113,3 +113,24 @@ test('ADM-001 AC1: the back link is 44 px', async ({ page }) => {
   const back = await page.getByRole('link', { name: 'Späť na prihlásenie' }).boundingBox();
   expect(back!.height).toBeGreaterThanOrEqual(44);
 });
+
+test('ADM-001 AC1: an expired verification link asks for a new one; a good link says verified', async ({ page }) => {
+  let body: unknown;
+  await page.route('**/api/auth/send-verification-email', (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":true}' });
+  });
+  await page.goto('/admin/verify-email?error=TOKEN_EXPIRED');
+  await expect(page.getByRole('heading', { name: 'Odkaz nie je platný' })).toBeVisible();
+  await page.getByLabel('E-MAIL').fill(EMAIL);
+  await page.getByRole('button', { name: 'Poslať odkaz' }).click();
+  await expect(page.getByRole('status')).toContainText('nový odkaz na overenie');
+  expect(body).toEqual({ email: EMAIL, callbackURL: '/admin/verify-email' });
+});
+
+test('ADM-001 AC1: the verification landing without an error says the email is verified', async ({ page }) => {
+  await page.goto('/admin/verify-email');
+  await expect(page.getByRole('heading', { name: 'E-mail je overený' })).toBeVisible();
+  await page.getByRole('link', { name: /Prihlásiť sa/ }).click();
+  await expect(page).toHaveURL(/\/admin\/sign-in$/);
+});

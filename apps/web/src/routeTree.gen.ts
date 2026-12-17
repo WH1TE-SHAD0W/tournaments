@@ -19,6 +19,7 @@ import { Route as TvRouteImport } from './routes/tv'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-password'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
+import { Route as AdminVerifyEmailRouteImport } from './routes/admin_.verify-email'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
 import { Route as RegisterConfirmationTokenRouteImport } from './routes/register.confirmation.$token'
@@ -73,6 +74,11 @@ const AdminSignInRoute = AdminSignInRouteImport.update({
   path: '/admin/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminVerifyEmailRoute = AdminVerifyEmailRouteImport.update({
+  id: '/admin_/verify-email',
+  path: '/admin/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/register': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/admin_/forgot-password': typeof AdminForgotPasswordRoute
   '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/admin_/sign-in': typeof AdminSignInRoute
+  '/admin_/verify-email': typeof AdminVerifyEmailRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/admin/forgot-password'
     | '/admin/reset-password'
     | '/admin/sign-in'
+    | '/admin/verify-email'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/admin/forgot-password'
     | '/admin/reset-password'
     | '/admin/sign-in'
+    | '/admin/verify-email'
     | '/register'
     | '/register/confirmation/$token'
     | '/register/confirmation'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/admin_/forgot-password'
     | '/admin_/reset-password'
     | '/admin_/sign-in'
+    | '/admin_/verify-email'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSignInRoute: typeof AdminSignInRoute
+  AdminVerifyEmailRoute: typeof AdminVerifyEmailRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -268,6 +281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/verify-email': {
+      id: '/admin_/verify-email'
+      path: '/admin/verify-email'
+      fullPath: '/admin/verify-email'
+      preLoaderRoute: typeof AdminVerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register/': {
       id: '/register/'
       path: '/'
@@ -319,6 +339,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSignInRoute: AdminSignInRoute,
+  AdminVerifyEmailRoute: AdminVerifyEmailRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

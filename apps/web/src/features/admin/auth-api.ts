@@ -8,6 +8,12 @@ const SIGN_OUT_PATH = '/api/auth/sign-out';
 const SESSION_PATH = '/api/auth/get-session';
 const REQUEST_RESET_PATH = '/api/auth/request-password-reset';
 const RESET_PATH = '/api/auth/reset-password';
+const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
+/**
+ * Where the emailed verification link ends: GET /api/auth/verify-email redirects here, with no query on success
+ * or ?error=<CODE> (TOKEN_EXPIRED, INVALID_TOKEN, USER_NOT_FOUND) on failure (dist/api/routes/email-verification.mjs).
+ */
+export const VERIFY_PAGE_PATH = '/admin/verify-email';
 /** Where the emailed link lands; Better Auth appends ?token=... or ?error=INVALID_TOKEN. */
 export const RESET_PAGE_PATH = '/admin/reset-password';
 
@@ -136,12 +142,13 @@ export type RequestResetResult =
   | { kind: 'sent' }
   | { kind: 'invalid-email' }
   | { kind: 'rate-limited'; retryAfterSeconds: number | null }
+  | { kind: 'server-error' }
   | { kind: 'network' };
 
 /**
  * Asks for a reset link. Better Auth answers 200 with the same body for a known and an unknown address
- * (dist/api/routes/password.mjs, requestPasswordReset). A 5xx (for example a mail server that is not set up)
- * is shown the same way, so the screen never tells an account from a non-account.
+ * (dist/api/routes/password.mjs, requestPasswordReset; #697 sends the mail in the background and answers the same for
+ * every address). So a 5xx says nothing about the address: it is shown as an error, never as success.
  */
 export async function requestPasswordReset(email: string): Promise<RequestResetResult> {
   let res: Response;
@@ -160,7 +167,8 @@ export async function requestPasswordReset(email: string): Promise<RequestResetR
   } catch {
     return { kind: 'network' };
   }
-  if (res.ok || res.status >= 500) return { kind: 'sent' };
+  if (res.ok) return { kind: 'sent' };
+  if (res.status >= 500) return { kind: 'server-error' };
   if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
   return { kind: 'invalid-email' };
 }
@@ -208,4 +216,33 @@ export async function resetPassword(token: string, newPassword: string): Promise
   if (code === 'PASSWORD_TOO_SHORT') return { kind: 'too-short' };
   if (code === 'PASSWORD_TOO_LONG') return { kind: 'too-long' };
   return { kind: 'error' };
+}
+
+export type RequestVerificationResult = RequestResetResult;
+
+/**
+ * Asks for a new verification email. Better Auth answers {status:true} for any address when nobody is signed in
+ * (dist/api/routes/email-verification.mjs, sendVerificationEmail, constant-time). The new link ends at `callbackURL`.
+ */
+export async function requestVerificationEmail(email: string): Promise<RequestVerificationResult> {
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      SEND_VERIFICATION_PATH,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({ email, callbackURL: VERIFY_PAGE_PATH }),
+      },
+      SIGN_IN_TIMEOUT_MS,
+    );
+  } catch {
+    return { kind: 'network' };
+  }
+  if (res.ok) return { kind: 'sent' };
+  if (res.status >= 500) return { kind: 'server-error' };
+  if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
+  return { kind: 'invalid-email' };
 }

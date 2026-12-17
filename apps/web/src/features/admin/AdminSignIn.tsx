@@ -176,6 +176,12 @@ export function AdminSignIn({ passwordChanged = false }: { passwordChanged?: boo
               {error ? errorText(error) : ''}
             </p>
 
+            {error?.kind === 'not-verified' && (
+              <Link className="admin-signin-link" to="/admin/verify-email" search={{ needed: true }}>
+                {t('signIn.verifyAgain')}
+              </Link>
+            )}
+
             <button className="admin-signin-submit" type="submit" disabled={pending}>
               {pending ? t('signIn.submitting') : t('signIn.submit')} <ArrowRight aria-hidden="true" />
             </button>
