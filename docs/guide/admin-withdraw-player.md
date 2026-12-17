@@ -17,7 +17,9 @@ Press **Odhlásiť hráča**. The notice says **Hráč ... je odhlásený.** and
 A withdrawn player is no longer selectable for a bulk move; if you had ticked him, the tick goes.
 
 ## Failures
-- **Odpoveď servera nedorazila.** The dialog stays open. Press **Odhlásiť hráča** again: the server
-  withdraws the player once, even if the first answer was saved.
-- **Hráča sa v turnaji nenašiel.** Nothing changed; the list is read again.
-- **Hráč nebol odhlásený. Nič sa nezmenilo.** Nothing changed; try again or ask for help.
+After every failure the list is read again, and the dialog stays open.
+- **Nie je isté, či sa hráč odhlásil.** The answer did not arrive or was not complete (also a
+  busy or gateway answer). Check the list; press **Odhlásiť hráča** again: the server withdraws the
+  player once, even if the first attempt was saved.
+- **Hráča sa v turnaji nenašiel.** The dialog closes; the list shows who is still in the tournament.
+- **Hráč nebol odhlásený. Nič sa nezmenilo.** The server refused the withdrawal; nothing changed.
