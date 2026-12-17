@@ -22,6 +22,6 @@ Editing never changes the division, and a given age or sex cannot be cleared. Lo
 
 ## Closing and failures
 - **Zrušiť**, **Zavrieť formulár** or Escape close the form; unsaved changes ask first.
-- **Nie je spojenie so serverom.** The player may or may not be saved. Press the button again: a repeated
-  save is saved once.
+- **Nie je spojenie so serverom.** The player may or may not be saved. Press the button again with the same details:
+  the player is saved once. If you change the details first, the form asks whether the player may already be saved, so you can check the list.
 - **Skontrolujte označené polia.** Correct the named field, then save again.
