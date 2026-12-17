@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
+import { DivisionsScreen } from '@/features/divisions/DivisionsScreen';
 
-// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
+// The divisions section (DIV-003 AC1): create, rename, split and merge until a division's groups lock.
 export const Route = createFileRoute('/admin/divisions')({
-  component: () => <SectionPlaceholder id="divisions" />,
+  component: DivisionsScreen,
 });
