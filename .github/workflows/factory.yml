@@ -37,3 +37,5 @@ jobs:
         run: node --test factory/scripts/check-branch.test.mjs
       - name: Squashed-base merge tests pass (#760)
         run: node --test factory/scripts/merge-squashed-base.test.mjs
+      - name: Ticket gatherer tests pass (FAC-013)
+        run: node --test factory/scripts/gather-ticket.test.mjs
