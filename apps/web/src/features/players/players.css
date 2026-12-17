@@ -119,3 +119,5 @@
 @media (max-width: 760px) {
   .admin-duplicate-records { grid-template-columns: minmax(0, 1fr); }
 }
+.admin-duplicate-block { display: grid; gap: 4px; padding: 8px 0; }
+.admin-duplicate-lines { margin: 0; padding-left: 18px; font-size: 14px; }
