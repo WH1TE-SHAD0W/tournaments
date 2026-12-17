@@ -10,8 +10,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 ## Requirements
 
 ### LIV-001 A tap is one transaction that writes the live state and sends the event
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`)
 - **Acceptance:**
   1. A tap updates the match's single `LiveMatchState` row (current set, points, first server,
      timeout end, last tap sequence number) and, in the same transaction, issues `NOTIFY` on that
@@ -35,7 +35,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-003 Taps are applied strictly in order, once
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1, 2 and 4 by #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); item 3 waits for the stored reply inside the transaction (#705)
 - **Acceptance:**
   1. Each tap carries the match id, a per-match sequence number and the device id.
   2. The server applies a tap only if its sequence number is the next one for that match; an

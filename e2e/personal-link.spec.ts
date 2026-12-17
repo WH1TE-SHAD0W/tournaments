@@ -6,7 +6,7 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
   const token = 'e2e_personal_token_1234';
   const expectedPath = `/player?token=${token}`;
 
-  await page.route('**/api/tournament', async (route) => {
+  await page.route('**/api/public/tournament', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -44,7 +44,7 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
   await page.locator('#player-sex').selectOption('Muž');
   await page.locator('button[type="submit"]').click();
 
-  await expect(page).toHaveURL(new RegExp(`/register/confirmation/${token}$`));
+  await expect(page).toHaveURL(/\/register\/confirmation$/);
   await expect(page.locator('code')).toContainText(expectedPath);
   await expect(page.locator('svg[aria-label]')).toBeVisible();
 
