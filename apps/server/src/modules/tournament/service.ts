@@ -5,6 +5,7 @@ import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { refillTableQueues, lockTableQueues } from '../tables/service.js';
 import { resolveQueueDepth, resolveContactFields } from './validation.js';
+import { standingsPointsSchema, rankingCriterionEnum } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -218,4 +219,28 @@ export async function getTournamentSummary(db: Db): Promise<{ id: string; name: 
     .where(eq(tournaments.id, 'current'))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Read-only: the standings points and the criteria order stored in the tournament settings (RUL-007, RUL-008),
+ * with the defaults when the tournament, a value or the whole JSON is missing or broken. Never inserts.
+ */
+export async function getStandingsSettings(db: Db): Promise<{
+  points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
+  criteria: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
+}> {
+  const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(row?.settings ?? '{}');
+    if (parsed !== null && typeof parsed === 'object') raw = parsed as Record<string, unknown>;
+  } catch {
+    raw = {};
+  }
+  const points = standingsPointsSchema.safeParse(raw.standingsPoints ?? {});
+  const criteria = rankingCriterionEnum.array().min(1).safeParse(raw.tiebreakOrder);
+  return {
+    points: points.success ? points.data : { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 },
+    criteria: criteria.success ? criteria.data : ['matches_won', 'set_diff', 'point_diff', 'head_to_head'],
+  };
 }

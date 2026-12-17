@@ -1,0 +1,105 @@
+import { and, asc, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { Db } from '../../lib/db.js';
+import { getTournamentSummary } from '../tournament/service.js';
+import { divisions } from '../divisions/schema.js';
+import { groups } from '../divisions/group-schema.js';
+import { players } from '../registration/schema.js';
+import { matches, games } from '../scoring/schema.js';
+import { tables } from '../tables/schema.js';
+import { searchName } from '../../lib/search.js';
+import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
+import type { PublicMatches } from './schemas.js';
+import type { MatchesQuery } from './queries.js';
+
+const FILTER_STATUSES = {
+  playing: ['in_play'],
+  upcoming: ['scheduled', 'called'],
+  finished: ['completed', 'walkover', 'retired'],
+} as const;
+
+/** `%`, `_` and the escape character are literal in the search text, never wildcards. */
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
+ * DSH-003: the public matches list. Filters by now playing, upcoming or finished (a cancelled match is
+ * only in the unfiltered list) and by division; the search text ignores diacritics and case (I18N-006).
+ * Stable order with the Slovak collation: division, stage, group, round, player A, match id.
+ * Three queries (the page, its total, its sets), whatever the page size.
+ */
+export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<PublicMatches | null> {
+  if (!(await getTournamentSummary(db))) return null;
+
+  const playerA = alias(players, 'player_a');
+  const playerB = alias(players, 'player_b');
+  const conditions: SQL[] = [];
+  if (query.filter) conditions.push(inArray(matches.status, [...FILTER_STATUSES[query.filter]]));
+  if (query.divisionId) conditions.push(eq(matches.divisionId, query.divisionId));
+  if (query.q) {
+    const term = escapeLike(query.q);
+    conditions.push(or(searchName(playerA.name, term), searchName(playerB.name, term)) as SQL);
+  }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const pageRows = await db
+    .select({
+      id: matches.id,
+      status: matches.status,
+      bestOf: matches.bestOf,
+      stage: matches.stage,
+      round: matches.round,
+      playerAId: matches.playerAId,
+      playerBId: matches.playerBId,
+      winnerId: matches.winnerId,
+      playerAName: playerA.name,
+      playerBName: playerB.name,
+      tableLabel: tables.label,
+      divisionId: divisions.id,
+      divisionName: divisions.name,
+      groupName: groups.name,
+    })
+    .from(matches)
+    .innerJoin(divisions, eq(matches.divisionId, divisions.id))
+    .leftJoin(groups, eq(matches.groupId, groups.id))
+    .leftJoin(playerA, eq(matches.playerAId, playerA.id))
+    .leftJoin(playerB, eq(matches.playerBId, playerB.id))
+    .leftJoin(tables, eq(matches.tableId, tables.id))
+    .where(where)
+    .orderBy(
+      sql`${divisions.name} COLLATE "sk_sk_icu" ASC`,
+      asc(matches.stage),
+      sql`${groups.name} COLLATE "sk_sk_icu" ASC NULLS FIRST`,
+      asc(matches.round),
+      sql`${playerA.name} COLLATE "sk_sk_icu" ASC NULLS LAST`,
+      asc(matches.id),
+    )
+    .limit(query.limit)
+    .offset(query.offset);
+
+  const [totalRow] = await db
+    .select({ n: count() })
+    .from(matches)
+    .leftJoin(playerA, eq(matches.playerAId, playerA.id))
+    .leftJoin(playerB, eq(matches.playerBId, playerB.id))
+    .where(where);
+
+  const gameRows = pageRows.length === 0 ? [] : await db
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .from(games)
+    .where(inArray(games.matchId, pageRows.map((m) => m.id)));
+  const gamesByMatch = groupGames(gameRows);
+
+  return {
+    matches: pageRows.map((m) => ({
+      ...buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []),
+      divisionId: m.divisionId,
+      divisionName: m.divisionName,
+      groupName: m.groupName,
+    })),
+    total: Number(totalRow?.n ?? 0),
+    limit: query.limit,
+    offset: query.offset,
+  };
+}
