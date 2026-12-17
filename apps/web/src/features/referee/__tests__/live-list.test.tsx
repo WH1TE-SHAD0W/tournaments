@@ -8,6 +8,12 @@ import { FakeSocket, refresh, score } from '@/lib/live/test-support';
 import { snapshotLoader } from '@/lib/live/snapshot-loader';
 import type { LiveTableLoader } from '@/lib/live/client';
 import { makeLiveClient } from './live-client';
+import { LIVE_JITTER_MS, LIVE_REFETCH_MS } from '../live-list';
+
+/** The longest wait of the list's live refetch (a change refetches after 2 s plus a random 0 to 1 s), with a margin. */
+const LIVE_WAIT_MS = LIVE_REFETCH_MS + LIVE_JITTER_MS + 2_000;
+/** The test timeout that covers that wait and the render before it. */
+const LIVE_TEST_MS = LIVE_WAIT_MS + 5_000;
 
 const mockNavigate = vi.fn();
 const mockGet = vi.fn();
@@ -57,8 +63,8 @@ describe('SCO-002: the referee list follows lib/live', () => {
     socket.ack('t1');
     const before = mockGet.mock.calls.length;
     socket.event(score('t1', 1));
-    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
-  });
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: LIVE_WAIT_MS });
+  }, LIVE_TEST_MS);
 
   it('SCO-002 AC3: the first connection of the socket refetches the list once, so nothing sent before it is missed', async () => {
     renderLive();
@@ -66,8 +72,8 @@ describe('SCO-002: the referee list follows lib/live', () => {
     await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0));
     const before = mockGet.mock.calls.length;
     FakeSocket.all[FakeSocket.all.length - 1].open();
-    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
-  });
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: LIVE_WAIT_MS });
+  }, LIVE_TEST_MS);
 
   it('SCO-002 AC3: a match event reloads the table from its snapshot and the list shows the new match within a few seconds, not on the timer', async () => {
     // The app's loader (snapshotLoader) with a fake RPC client: it answers the snapshot route with the sequence number.
