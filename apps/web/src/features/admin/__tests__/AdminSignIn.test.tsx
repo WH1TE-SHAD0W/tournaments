@@ -274,4 +274,22 @@ describe('ADM-001 AC1: admin sign-in screen', () => {
       vi.useRealTimers();
     }
   });
+
+  it('ADM-001 AC1: SERVER_BUSY with Retry-After shows a plain text and keeps what was typed', async () => {
+    fakeServer({ signIn: () => reply(503, { code: 'SERVER_BUSY' }, { 'Retry-After': '3' }) });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    expect(await screen.findByText('Server je práve zaneprázdnený. Skúste to znova o 3 sekundy.')).toBeInTheDocument();
+    expect(screen.getByLabelText('E-MAIL')).toHaveValue(EMAIL);
+    expect(screen.getByLabelText('HESLO')).toHaveValue(PASSWORD);
+    expect(screen.getByLabelText('HESLO')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByRole('button', { name: /Prihlásiť sa/ })).toBeEnabled();
+  });
+
+  it('ADM-001 AC1: SERVER_BUSY without Retry-After still says to try again soon', async () => {
+    fakeServer({ signIn: () => reply(503, { code: 'SERVER_BUSY' }) });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    expect(await screen.findByText('Server je práve zaneprázdnený. Skúste to znova o chvíľu.')).toBeInTheDocument();
+  });
 });

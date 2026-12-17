@@ -41,7 +41,13 @@
       "rateLimitedSeconds_few": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
       "rateLimitedSeconds_many": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
       "rateLimitedSeconds_other": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
-      "rateLimitedSeconds": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd."
+      "rateLimitedSeconds": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
+      "busy": "Server je práve zaneprázdnený. Skúste to znova o chvíľu.",
+      "busySeconds_one": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekundu.",
+      "busySeconds_few": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekundy.",
+      "busySeconds_many": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekundy.",
+      "busySeconds_other": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekúnd.",
+      "busySeconds": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekúnd."
     }
   }
 }
