@@ -60,7 +60,7 @@ async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
  * REG-004 AC2: merges a duplicate into the kept player. The kept record's own data wins (the admin
  * can fix it with the edit form afterwards); the removed player's group membership and matches move
  * to the kept player, then the removed record, and with it the removed personal link, is deleted.
- * Only a possible duplicate (same name ignoring case and diacritics, same age) can be merged.
+ * Only a possible duplicate (same name ignoring case and diacritics, same age and same sex) can be merged.
  *
  * LOCK ORDER (never reversed): 1. the registration lock; 2. the division locks of EVERY division of
  * the tournament (sorted, via lockDivisions as every other caller does); 3. the table-queue lock;
@@ -117,10 +117,10 @@ export async function mergePlayers(
       if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
       if (!remove) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'removeId');
 
-      // REG-004 AC2: only a possible duplicate (same name ignoring case and diacritics, and same age)
+      // REG-004 AC2: only a possible duplicate (same name ignoring case and diacritics, same age and same sex)
       // is merged. Any other pair is refused: a typo is fixed with the edit form first.
       const isPossibleDuplicate =
-        keep.age !== null && (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).includes(removeId);
+        (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age, sex: keep.sex })).includes(removeId);
       if (!isPossibleDuplicate) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
 
       const involved = await t
@@ -228,7 +228,7 @@ export async function mergePlayers(
       await t.delete(players).where(eq(players.id, removeId));
 
       // The kept record's flag is recomputed from the rows that are left. Another record the removed one
-      // matched has the same name and age as the kept one (the merge needs a possible duplicate), so it
+      // matched has the same name, age and sex as the kept one (the merge needs a possible duplicate), so it
       // matches the kept one too and its flag does not change.
       const flag = await recomputeDuplicateFlag(tx as unknown as Db, keepId, when);
 
@@ -289,12 +289,12 @@ export async function mergePlayers(
 
 /**
  * Recomputes REG-004's possible-duplicate flag of one record from the rows that are left (same name
- * ignoring case and diacritics, and same age; a record without an age cannot be flagged, #725).
+ * ignoring case and diacritics, same age and same sex; a record without an age or a sex cannot be flagged, #725).
  */
 async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
-  const [p] = await tx.select({ name: players.name, age: players.age, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
+  const [p] = await tx.select({ name: players.name, age: players.age, sex: players.sex, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
   if (!p) return false;
-  const others = p.age === null ? [] : (await findPossibleDuplicates(tx, { name: p.name, age: p.age })).filter((x) => x !== id);
+  const others = (await findPossibleDuplicates(tx, { name: p.name, age: p.age, sex: p.sex })).filter((x) => x !== id);
   const flag = others.length > 0;
   if (flag !== p.isDuplicate) await tx.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, id));
   return flag;

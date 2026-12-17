@@ -6,13 +6,16 @@ when the first user-facing requirement of that module is implemented (FAC-005). 
 
 Pages:
 - `admin-divisions.md`: the divisions screen: create, rename, age range and sex rule, split, merge, the small-division warning.
+- `admin-division-split.md`: the suggested split of the pool: the card, the review, accepting or ignoring it (DIV-002 AC1-4).
 - `admin-division-stages.md`: moving a division through its stages: start and lock, with their confirmations (DIV-004 AC1-2).
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), and the referee PIN (ADM-004).
 - `admin-tables.md`: the tables panel on the setup screen: labels, adding and removing, the 4 to 10 limit (TAB-001 item 1).
+- `admin-registration.md`: the registration window on the setup screen: open and close, the QR code and address, print, projected view (REG-001 item 1).
 - `admin-match-formats.md`: the sets of a match, per stage and round, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
 - `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
+- `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).

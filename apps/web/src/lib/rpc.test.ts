@@ -142,4 +142,41 @@ describe('PLT-001 Typed RPC Client', () => {
     expect(rpcErr.code).toBe(ERROR_CODES.VALIDATION_ERROR);
     expect(rpcErr.field).toBe('email');
   });
+
+  it('REG-004 AC2: a 409 keeps its reason and the ids of the matches in the way on the error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errReply(409, { code: ERROR_CODES.CONFLICT, reason: 'MATCH_CONFLICT', matchIds: ['m1', 'm2'] })));
+    const api = createTypedApiClient('http://localhost:3000').client.api as unknown as PostApi;
+    const thrown = await api.test.$post({ json: {} }).catch((err: unknown) => err);
+    expect(thrown).toBeInstanceOf(RpcError);
+    expect(thrown).toMatchObject({ status: 409, code: ERROR_CODES.CONFLICT, reason: 'MATCH_CONFLICT', matchIds: ['m1', 'm2'] });
+  });
+
+  it('PLT-001 AC2: a REQUEST_IN_PROGRESS answer keeps the ID for the next attempt, and so does 520', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(errReply(409, { code: ERROR_CODES.REQUEST_IN_PROGRESS }))
+      .mockResolvedValueOnce(errReply(520, {}))
+      .mockResolvedValueOnce(okReply());
+    vi.stubGlobal('fetch', fetchMock);
+    let counter = 0;
+    const wrapper = createTypedApiClient('http://localhost:3000', { generateRequestId: () => `req-uuid-${++counter}` });
+    const api = wrapper.client.api as unknown as PostApi;
+
+    await expect(api.test.$post({ json: { foo: 'bar' } })).rejects.toBeInstanceOf(RpcError);
+    await expect(api.test.$post({ json: { foo: 'bar' } })).rejects.toBeInstanceOf(RpcError);
+    await api.test.$post({ json: { foo: 'bar' } });
+
+    expect([0, 1, 2].map((i) => idOf(fetchMock, i))).toEqual(Array(3).fill('req-uuid-1'));
+    expect(wrapper.pendingAttempts()).toBe(0);
+  });
+
+  it('PLT-001 AC2: a 409 CONFLICT without a reason ends the ID, as every other answer does', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(errReply(409, { code: ERROR_CODES.CONFLICT })).mockResolvedValueOnce(okReply());
+    vi.stubGlobal('fetch', fetchMock);
+    let counter = 0;
+    const api = createTypedApiClient('http://localhost:3000', { generateRequestId: () => `req-uuid-${++counter}` }).client.api as unknown as PostApi;
+    await expect(api.test.$post({ json: { foo: 'bar' } })).rejects.toBeInstanceOf(RpcError);
+    await api.test.$post({ json: { foo: 'bar' } });
+    expect([0, 1].map((i) => idOf(fetchMock, i))).toEqual(['req-uuid-1', 'req-uuid-2']);
+  });
 });

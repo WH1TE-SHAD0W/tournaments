@@ -31,7 +31,7 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
       const wild = await addPlayerByHand(db, { name: 'J_n Novák', age: 30, sex: 'M' });
       expect(wild.player.isDuplicate).toBe(false);
 
-      const ids = await findPossibleDuplicates(db, { name: 'JAN NOVAK', age: 30 });
+      const ids = await findPossibleDuplicates(db, { name: 'JAN NOVAK', age: 30, sex: 'M' });
       expect(ids).toHaveLength(2);
       expect(await db.select().from(players)).toHaveLength(5);
 

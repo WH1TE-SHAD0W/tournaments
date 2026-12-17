@@ -11,6 +11,7 @@ import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rp
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
+import { SplitSuggestionCard } from './SplitSuggestionCard';
 import { createDivision, fetchDivisions, fetchMembership, lockDivisionStage, mergeDivisions, renameDivision, splitDivision, startDivisionStage, updateDivisionRule, divisionsKey, membershipKey, playersKey, type LockReply, type StartReply } from './divisions-api';
 import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import {
@@ -103,7 +104,7 @@ interface StageDialogState {
 
 /**
  * The admin divisions screen (DIV-003 AC1): create, rename, split and merge divisions while their groups are not
- * locked. Moving players between divisions is not here (it waits for #271 and #289).
+ * locked. Moving players between divisions one by one is not delivered yet (no issue); the split review is in SplitSuggestionCard.
  */
 export function DivisionsScreen() {
   const { t } = useTranslation('divisions');
@@ -406,6 +407,12 @@ export function DivisionsScreen() {
           {notice.text}
         </p>
       )}
+
+      <SplitSuggestionCard
+        divisions={divisionsQuery.data}
+        divisionsFailed={divisionsQuery.isError && divisionsQuery.data === undefined}
+        onRetryDivisions={() => void divisionsQuery.refetch()}
+      />
 
       {membersFailed && (
         <div className="admin-notice admin-notice-stale" role="alert">
