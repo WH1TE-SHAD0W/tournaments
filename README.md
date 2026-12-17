@@ -46,6 +46,7 @@ full acceptance criteria.
 
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
 - **Partially delivered (other requirements are listed in their specs and await their entries here):**
+  - `REG-003` item 4: `/player` asks `GET /api/player?token=` and shows the neutral "link not valid" page for an unknown or deleted link. A stored link is forgotten only when the server answers 404 with the code NOT_FOUND for that very token; any other failure keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
   - `REG-005` (items 1, 2, 3): The player cap and the waitlist, the approval mode with accept and refuse in the review of the waiting players on the admin players screen (`apps/server/src/modules/registration/service.ts` `acceptPlayer`, `apps/web/src/features/players/PendingReview.tsx`), and the status on the confirmation page. The admin raises the cap on its own screen, which awaits #245.
 
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
