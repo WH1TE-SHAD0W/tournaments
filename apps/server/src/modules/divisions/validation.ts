@@ -28,7 +28,7 @@ export const createDivisionSchema = z.object({
   groupSize: z.number().int().min(2).optional().default(4),
   groupCount: z.number().int().min(1).optional(),
   qualifiersCount: z.number().int().min(1).optional().default(2),
-  bracketMode: z.enum(['single_elimination', 'double_elimination']).optional().default('single_elimination'),
+  bracketMode: z.enum(['byes', 'play_in']).optional().default('byes'),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional().default('head_to_head'),
   bestOfOverrides: bestOfOverridesField.optional().default('{}'),
 }).refine((data) => data.minAge <= data.maxAge, {
@@ -44,7 +44,7 @@ export const updateDivisionSchema = z.object({
   groupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().min(1).optional(),
   qualifiersCount: z.number().int().min(1).optional(),
-  bracketMode: z.enum(['single_elimination', 'double_elimination']).optional(),
+  bracketMode: z.enum(['byes', 'play_in']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
   bestOfOverrides: bestOfOverridesField.optional(),
 });

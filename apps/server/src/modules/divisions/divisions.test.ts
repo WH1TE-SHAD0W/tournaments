@@ -76,7 +76,7 @@ describe('Division Table & Rules (DIV-001, DIV-004)', () => {
         groupSize: 4,
         groupCount: 2,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: JSON.stringify({ group: 3, playoff: 5 }),
         stage: 'started',
