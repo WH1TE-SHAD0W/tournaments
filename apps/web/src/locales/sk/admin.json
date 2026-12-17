@@ -93,7 +93,8 @@
       "tooLong_other": "Heslo môže mať najviac {{count}} znakov.",
       "tooLong": "Heslo môže mať najviac {{count}} znakov.",
       "mismatch": "Heslá sa nezhodujú.",
-      "general": "Heslo sa nepodarilo nastaviť. Skúste to znova."
+      "general": "Heslo sa nepodarilo nastaviť. Skúste to znova.",
+      "network": "Nie je spojenie so serverom. Heslo sa mohlo už zmeniť: skúste sa prihlásiť. Ak to nejde, vyžiadajte si nový odkaz."
     }
   },
   "verify": {
@@ -106,8 +107,6 @@
     "badTitle": "Odkaz nie je platný",
     "badText": "Odkaz na overenie e-mailu je neplatný alebo vypršal. Vyžiadajte si nový.",
     "neededTitle": "E-mail ešte nie je overený",
-    "neededText": "Pošleme vám nový odkaz na overenie.",
-    "description": "Zadajte e-mail správcu.",
     "submit": "Poslať odkaz",
     "submitting": "Odosiela sa...",
     "sentTitle": "Skontrolujte e-mail",
@@ -115,7 +114,10 @@
     "error": {
       "empty": "Zadajte e-mail.",
       "invalid": "Zadajte platný e-mail.",
-      "server": "Odkaz sa nepodarilo odoslať. Skúste to neskôr."
-    }
+      "server": "Odkaz sa nepodarilo odoslať. Skúste to neskôr.",
+      "alreadyVerified": "E-mail je už overený. Môžete sa prihlásiť.",
+      "mismatch": "Tento e-mail nepatrí k prihlásenému účtu."
+    },
+    "neededText": "Pošleme vám nový odkaz na overenie."
   }
 }
