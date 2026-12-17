@@ -60,13 +60,17 @@ full acceptance criteria.
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368) is a placeholder.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
 
+#### Divisions ([`docs/specs/divisions.md`](docs/specs/divisions.md))
+- **Implemented:**
+  - `DIV-001`: A new tournament gets the divisions `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+` and `Ženy` with their age ranges and sex rules (`createDefaultDivisions`, `apps/server/src/modules/divisions/service.ts`). On the divisions screen the admin edits a division's age range and sex rule until its groups are generated; "Bez hornej hranice" means no upper limit (`apps/web/src/features/divisions/`, `PATCH /api/admin/divisions/:id`). Ages are stored as typed.
+
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+.
+The remaining application modules (`REG`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+. `DIV` has the items listed above; its other items await their issues.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
