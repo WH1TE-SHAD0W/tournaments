@@ -22,10 +22,10 @@ function actorOf(c: Context): string {
 export function createDivisionsRoutes(db: Db) {
   const service = createDivisionsService();
   const idempotency = createIdempotencyMiddleware(db);
-  const app = new Hono();
 
-  // List divisions (admin only: the router is mounted under /api/admin)
-  app.get('/', async (c) => {
+  return new Hono()
+    // List divisions (admin only: the router is mounted under /api/admin)
+    .get('/', async (c) => {
     const tournamentId = c.req.query('tournamentId') || 'current';
     const list = await service.listDivisions(db, tournamentId);
     return c.json(
@@ -46,10 +46,10 @@ export function createDivisionsRoutes(db: Db) {
         startTime: div.startTime,
       }))
     );
-  });
+  })
 
   // Admin create division
-  app.post(
+    .post(
     '/',
     idempotency,
     validateRequest({ body: createDivisionSchema }),
@@ -72,10 +72,10 @@ export function createDivisionsRoutes(db: Db) {
         stage: created.stage,
       }, 201);
     }
-  );
+  )
 
   // Admin update (rename / reshape) division
-  app.patch(
+    .patch(
     '/:id',
     idempotency,
     validateRequest({ body: updateDivisionSchema }),
@@ -99,10 +99,10 @@ export function createDivisionsRoutes(db: Db) {
         stage: updated.stage,
       });
     }
-  );
+  )
 
   // Admin delete division
-  app.delete(
+    .delete(
     '/:id',
     idempotency,
     async (c) => {
@@ -110,10 +110,10 @@ export function createDivisionsRoutes(db: Db) {
       await service.deleteDivision(db, id, actorOf(c));
       return c.json({ success: true });
     }
-  );
+  )
 
   // Admin merge divisions (DIV-003)
-  app.post(
+    .post(
     '/merge',
     idempotency,
     validateRequest({ body: mergeDivisionsSchema }),
@@ -136,10 +136,10 @@ export function createDivisionsRoutes(db: Db) {
         stage: merged.stage,
       });
     }
-  );
+  )
 
   // Admin move players between divisions (DIV-003)
-  app.post(
+    .post(
     '/move-players',
     idempotency,
     validateRequest({ body: movePlayersSchema }),
@@ -148,10 +148,10 @@ export function createDivisionsRoutes(db: Db) {
       const result = await service.movePlayersDivision(db, input, actorOf(c));
       return c.json(result);
     }
-  );
+  )
 
   // Admin split division (DIV-003)
-  app.post(
+    .post(
     '/split',
     idempotency,
     validateRequest({ body: splitDivisionSchema }),
@@ -174,10 +174,10 @@ export function createDivisionsRoutes(db: Db) {
         stage: split.stage,
       }, 201);
     }
-  );
+  )
 
   // Admin get division suggestions (DIV-002)
-  app.get(
+    .get(
     '/suggestion',
     async (c) => {
       const tournamentId = c.req.query('tournamentId') || 'current';
@@ -185,10 +185,10 @@ export function createDivisionsRoutes(db: Db) {
       const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
       return c.json(suggestion);
     }
-  );
+  )
 
   // Admin accept or edit the suggested division split (DIV-002 AC2-3, PLT-001)
-  app.post(
+    .post(
     '/suggestion/accept',
     idempotency,
     validateRequest({ body: acceptSplitSchema }),
@@ -198,29 +198,29 @@ export function createDivisionsRoutes(db: Db) {
       const result = await service.acceptDivisionSplit(db, input, actorOf(c));
       return c.json(result);
     }
-  );
+  )
 
   // Admin groups board read: each group with its members, by position (DIV-007)
-  app.get(
+    .get(
     '/:id/groups',
     async (c) => {
       const id = c.req.param('id') || '';
       return c.json(await service.listGroupsWithMembers(db, id));
     }
-  );
+  )
 
   // Admin get division group sizes and small division options (DIV-005)
-  app.get(
+    .get(
     '/:id/group-sizes',
     async (c) => {
       const id = c.req.param('id') || '';
       const result = await service.getDivisionGroupSizes(db, id);
       return c.json(result);
     }
-  );
+  )
 
   // Admin run or re-run group draw (DIV-006)
-  app.post(
+    .post(
     '/:id/draw',
     idempotency,
     validateRequest({ body: runDrawSchema }),
@@ -230,10 +230,10 @@ export function createDivisionsRoutes(db: Db) {
       const result = await service.runDivisionDraw(db, id, input, actorOf(c));
       return c.json(result);
     }
-  );
+  )
 
   // Admin place a player in a group on purpose (DIV-006 AC2)
-  app.post(
+    .post(
     '/:id/place-player',
     idempotency,
     validateRequest({ body: placePlayerSchema }),
@@ -241,10 +241,10 @@ export function createDivisionsRoutes(db: Db) {
       const input = await c.req.json();
       return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input, actorOf(c)));
     }
-  );
+  )
 
   // Admin pin or unpin a player (DIV-006 AC2)
-  app.post(
+    .post(
     '/:id/pin-player',
     idempotency,
     validateRequest({ body: pinPlayerSchema }),
@@ -252,10 +252,10 @@ export function createDivisionsRoutes(db: Db) {
       const input = await c.req.json();
       return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
-  );
+  )
 
   // Admin pin or unpin a whole group (DIV-006 AC2)
-  app.post(
+    .post(
     '/:id/pin-group',
     idempotency,
     validateRequest({ body: pinGroupSchema }),
@@ -263,10 +263,10 @@ export function createDivisionsRoutes(db: Db) {
       const input = await c.req.json();
       return c.json(await service.setGroupPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
-  );
+  )
 
   // Admin lock groups and generate Berger fixtures (DIV-008)
-  app.post(
+    .post(
     '/:id/lock',
     idempotency,
     validateRequest({ body: lockGroupsSchema }),
@@ -276,9 +276,9 @@ export function createDivisionsRoutes(db: Db) {
       const result = await service.lockDivisionGroupsAndGenerateFixtures(db, id, input, actorOf(c));
       return c.json(result);
     }
-  );
+  )
   // Admin start a division: generates groups, closes division registration, records start time (DIV-004 AC3, REG-006 AC2-3)
-  app.post(
+    .post(
     '/:id/start',
     idempotency,
     validateRequest({ body: startDivisionSchema }),
@@ -310,9 +310,9 @@ export function createDivisionsRoutes(db: Db) {
         lockedSummary: result.lockedSummary,
       });
     }
-  );
+  )
 
-  app.patch(
+    .patch(
     '/:id/stage',
     idempotency,
     validateRequest({ body: updateDivisionStageSchema }),
@@ -340,10 +340,10 @@ export function createDivisionsRoutes(db: Db) {
         lockedSummary: result.lockedSummary,
       });
     }
-  );
+  )
 
   // Admin swap players between groups (DIV-007)
-  app.post(
+    .post(
     '/swap',
     idempotency,
     validateRequest({ body: swapPlayersSchema }),
@@ -352,10 +352,10 @@ export function createDivisionsRoutes(db: Db) {
       const result = await service.swapPlayers(db, input, actorOf(c));
       return c.json(result);
     }
-  );
+  )
 
   // Admin move player between groups (DIV-007)
-  app.post(
+    .post(
     '/move',
     idempotency,
     validateRequest({ body: movePlayerSchema }),
@@ -365,6 +365,4 @@ export function createDivisionsRoutes(db: Db) {
       return c.json(result);
     }
   );
-
-  return app;
 }
