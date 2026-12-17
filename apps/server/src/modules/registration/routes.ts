@@ -86,8 +86,9 @@ export function createRegistrationRoutes(db: Db) {
     // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
     .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
       try {
-        const body = (await c.req.json()) as { keepId: string; removeId: string };
+        const body = (await c.req.json()) as { keepId: string; removeId: string; confirmDifferent?: boolean };
         const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk', {
+          confirmDifferent: body.confirmDifferent === true,
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
           idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
         });

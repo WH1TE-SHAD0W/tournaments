@@ -6,6 +6,7 @@ import { auditService } from '../audit/service.js';
 import { auditEntries } from '../audit/schema.js';
 import { clearRepliesMentioning, createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
+import { divisions } from '../divisions/schema.js';
 import { matches } from '../scoring/schema.js';
 import { nextMatchVersion } from '../scoring/service.js';
 import { lockTableQueues } from '../tables/service.js';
@@ -20,6 +21,7 @@ export type MergeRefusalReason =
   | 'DIVISIONS_DIFFER'
   | 'KEPT_PLAYER_NOT_ACTIVE'
   | 'MATCH_CONFLICT'
+  | 'NOT_A_DUPLICATE'
   | 'CHANGED_MEANWHILE';
 
 export class MergeRefusedError extends AppError {
@@ -74,14 +76,23 @@ async function divisionIdsOf(tx: DbTransaction, keepId: string, removeId: string
  * can fix it with the edit form afterwards); the removed player's group membership and matches move
  * to the kept player, then the removed record, and with it the removed personal link, is deleted.
  *
- * LOCK ORDER (never reversed): 1. the registration lock; 2. the division locks of every division
- * either player touches (sorted); 3. the table-queue lock; 4. the rows (both players, then their
- * matches ordered by id). Everything is read again after the locks; if the divisions changed in
- * between, the merge is refused with CHANGED_MEANWHILE so the admin can try again.
+ * LOCK ORDER (never reversed): 1. the registration lock; 2. the division locks of EVERY division of
+ * the tournament (sorted, as acceptDivisionSplit does); 3. the table-queue lock; 4. the rows (both
+ * players, then their matches ordered by id). Everything is read again after the row locks; if the
+ * divisions changed in between (a writer that holds no advisory lock), the merge is refused with
+ * CHANGED_MEANWHILE so the admin can try again.
+ *
+ * Why every division and not only the two players' own: (a) two players in the pool have no
+ * division lock at all, yet movePlayersDivision and acceptDivisionSplit update player rows in their
+ * own order while holding division locks; the merge locks rows in id order, so the two could wait
+ * on each other. Holding all division locks makes the merge and every such writer exclusive, so
+ * no row-order cycle can form. (b) lockDivisionGroupsAndGenerateFixtures inserts matches under its
+ * division lock before it takes the queue lock; the merge, holding the same division lock, can no
+ * longer be between "queue lock held" and "waiting for that division's rows" at the same time.
  *
  * Nothing is guessed: it refuses (409, a reason code and the ids of the matches in the way) when
  * either player has a match in play or under a live referee lock, when both are in a group
- * (withdraw the duplicate first, DIV-009), when the divisions differ, when the kept player is not
+ * (before the groups lock the duplicate can be withdrawn first, DIV-009; after it only withdrawn), when the divisions differ, when the kept player is not
  * active, or when a moved match would give the kept player a match against himself, against the same
  * opponent twice, or two matches in one round.
  */
@@ -90,7 +101,7 @@ export async function mergePlayers(
   keepId: string,
   removeId: string,
   actorWho = 'admin@tournaments.sk',
-  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
+  options: { requestId?: string; confirmDifferent?: boolean; idempotency?: { service: IdempotencyService; route: string } } = {},
 ): Promise<MergePlayersResult> {
   if (keepId === removeId) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'removeId');
 
@@ -99,8 +110,11 @@ export async function mergePlayers(
     await lockRegistrations(tx as unknown as Db);
     const merge = async (): Promise<MergePlayersResult> => {
 
+    // Every division lock of the tournament, sorted (as acceptDivisionSplit does), then the queue lock.
+    // See the LOCK ORDER note on mergePlayers for why this closes both deadlocks.
     const planned = await divisionIdsOf(t, keepId, removeId);
-    await lockDivisionIds(t, planned);
+    const allDivisions = await t.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
+    await lockDivisionIds(t, allDivisions.map((d) => d.id));
     await lockTableQueues(t, TOURNAMENT_ID);
 
     // Rows last: both players in id order, then every match of either, in id order.
@@ -109,6 +123,13 @@ export async function mergePlayers(
     const remove = both.find((p) => p.id === removeId);
     if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
     if (!remove) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'removeId');
+
+    // REG-004 AC2: two records that are not a possible duplicate (same name, ignoring case and
+    // diacritics, and same age) are merged only when the admin says so; the deletion cannot be undone.
+    const confirmedDifferent = options.confirmDifferent === true;
+    const isPossibleDuplicate =
+      keep.age !== null && (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).includes(removeId);
+    if (!isPossibleDuplicate && !confirmedDifferent) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
 
     const seen = await divisionIdsOf(t, keepId, removeId);
     if (seen.some((d) => !planned.includes(d))) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'CHANGED_MEANWHILE');
@@ -193,8 +214,8 @@ export async function mergePlayers(
           playerAId: m.playerAId === removeId ? keepId : m.playerAId,
           playerBId: m.playerBId === removeId ? keepId : m.playerBId,
           winnerId: m.winnerId === removeId ? keepId : m.winnerId,
+          // Not updatedAt: it starts the no-show timer of a called match (SCO-011).
           version: nextMatchVersion,
-          updatedAt: when,
         })
         .where(eq(matches.id, m.id));
     }
@@ -236,6 +257,7 @@ export async function mergePlayers(
         movedMatchIds: removeMatches.map((m) => m.id).sort(),
         movedMembership: !!removeMem,
         isDuplicate: flag,
+        ...(confirmedDifferent && !isPossibleDuplicate ? { confirmedDifferent: true } : {}),
       },
     });
 

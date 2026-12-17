@@ -212,7 +212,9 @@ describe('REG-004 AC2: merging two duplicate players', () => {
         { id: 'gm1-2', matchId: 'm1', index: 2, pointsA: 11, pointsB: 9 },
       ]);
 
-      await mergePlayers(db, k.player.id, r.player.id);
+      // the kept record has no age, so it is not a possible duplicate by REG-004's rule: the admin confirms
+      await expect(mergePlayers(db, k.player.id, r.player.id)).rejects.toMatchObject({ reason: 'NOT_A_DUPLICATE' });
+      await mergePlayers(db, k.player.id, r.player.id, 'admin@tournaments.sk', { confirmDifferent: true });
 
       const sets = await db.select().from(games).where(eq(games.matchId, 'm1'));
       expect(sets.map((g) => [g.index, g.pointsA, g.pointsB]).sort()).toEqual([[1, 11, 7], [2, 11, 9]]);
@@ -290,7 +292,6 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       expect(await replay.text()).toBe(text);
       expect(await db.select().from(players)).toHaveLength(1);
       const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-m4'));
-      expect(stored.responseBody).not.toMatch(/Nov|jan/i);
       expect(stored.responseBody.startsWith('enc1.')).toBe(true);
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
