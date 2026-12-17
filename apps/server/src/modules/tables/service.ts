@@ -252,13 +252,18 @@ export const tablesService = {
 
   async updateTable(db: Db, id: string, input: { label?: string; status?: 'free' | 'in_play' | 'out_of_service' }, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
+      const [found] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
+      if (!found) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      }
+
+      // Take the queue lock before the first table-row write (see lockTableQueues), then read the
+      // table again: it may have changed or been deleted while we waited for the lock.
+      await lockTableQueues(tx, found.tournamentId);
       const [before] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!before) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
-
-      // Take the queue lock before the first table-row write (see lockTableQueues).
-      await lockTableQueues(tx, before.tournamentId);
 
       const updateData: Record<string, unknown> = {};
       if (input.label !== undefined) updateData.label = input.label;
@@ -287,6 +292,11 @@ export const tablesService = {
 
   async deleteTable(db: Db, id: string, actorWho = 'admin@tournaments.sk'): Promise<void> {
     return await db.transaction(async (tx) => {
+      const [found] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
+      if (!found) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      }
+      await lockTableQueues(tx, found.tournamentId);
       const [table] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!table) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);

@@ -75,6 +75,8 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
 }
 
 export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk') {
+  // Hash the PIN before the transaction so the locks are held for less time.
+  const refereePinHash = input.refereePin !== undefined ? await hashPin(input.refereePin) : undefined;
   return await db.transaction(async (tx) => {
     // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
     // two settings updates cannot overwrite each other.
@@ -109,7 +111,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     if (input.refereePin !== undefined) {
-      updateData.refereePinHash = await hashPin(input.refereePin);
+      updateData.refereePinHash = refereePinHash;
       updateData.pinVersion = beforeState.pinVersion + 1;
     } else {
       if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;

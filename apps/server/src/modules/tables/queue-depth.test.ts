@@ -208,4 +208,78 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       await cleanup();
     }
   }, 60000);
+
+  /** Holds the queue advisory lock on a second connection, runs `during` while it is held and waiting, then commits. */
+  async function whileLockHeld<T>(
+    pool: import('pg').Pool,
+    during: (holder: import('pg').PoolClient) => Promise<void>,
+    start: () => Promise<T>,
+  ): Promise<PromiseSettledResult<T>> {
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      const pending = start();
+      // Wait until the update is really blocked on the advisory lock (fixed order, not timing).
+      for (let i = 0; i < 200; i++) {
+        const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted");
+        if (rows.length > 0) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await during(holder);
+      await holder.query('COMMIT');
+      const [result] = await Promise.allSettled([pending]);
+      return result;
+    } finally {
+      holder.release();
+    }
+  }
+
+  it('TAB-003 AC1: a table marked out of service while updateTable waits for the lock is compared after the wait, so the update still refills', async () => {
+    const { db, pool, cleanup } = await createTestDatabase();
+    try {
+      await seed(db, '{}');
+      await tablesService.dealQueues(db);
+      expect(await queuedCount(db)).toBe(6);
+      // Free tbl-2's queue so a refill has something to do once it is back in service.
+      await db.update(matches).set({ status: 'completed' }).where(eq(matches.tableId, 'tbl-2'));
+
+      const result = await whileLockHeld(
+        pool,
+        async (holder) => {
+          await holder.query("UPDATE tables SET status = 'out_of_service' WHERE id = 'tbl-2'");
+        },
+        () => tablesService.updateTable(db, 'tbl-2', { status: 'free' }),
+      );
+      expect(result.status).toBe('fulfilled');
+      expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).filter((m) => m.status === 'scheduled')).toHaveLength(3);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('TAB-003 AC1: a table deleted while updateTable or deleteTable waits for the lock gives 404, not 500', async () => {
+    const { db, pool, cleanup } = await createTestDatabase();
+    try {
+      await seed(db, '{}', 6);
+      const runs: Array<() => Promise<unknown>> = [
+        () => tablesService.updateTable(db, 'tbl-6', { status: 'free' }),
+        () => tablesService.deleteTable(db, 'tbl-6'),
+      ];
+      for (const run of runs) {
+        await db.insert(tables).values({ id: 'tbl-6', tournamentId: 'current', label: 'Stôl 6' }).onConflictDoNothing();
+        const result = await whileLockHeld(
+          pool,
+          async (holder) => {
+            await holder.query("DELETE FROM tables WHERE id = 'tbl-6'");
+          },
+          run,
+        );
+        expect(result.status).toBe('rejected');
+        expect((result as PromiseRejectedResult).reason).toMatchObject({ status: 404 });
+      }
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
 });
