@@ -363,3 +363,10 @@
 /* SCO-007 AC1: every finished set's points, one chip per set, wrapping on a 390 px phone (best of 7 fits, the buttons stay in view). */
 .ref-finish-match-sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 .ref-finish-match-sets li { padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; }
+
+/* SCO-005 AC2: the serve marker reuses the look of the pending chip (dashed primary frame, prototype badge size). */
+.ref-serve-chip { display: inline-flex; align-self: flex-start; margin-top: 6px; padding: 2px 7px; border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%); border-radius: 4px; color: var(--primary); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+/* SCO-014 AC2: the running set and match times sit in the prototype's timer strip. */
+.ref-match-timers { justify-content: space-between; }
+/* Finish-set flaky fix: the text button is 45 px, so sub-pixel layout never reports under the 44 px minimum (SCO-006). */
+.ref-sheet-text-button { min-height: 45px; }

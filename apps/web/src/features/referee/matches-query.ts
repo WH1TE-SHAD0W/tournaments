@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { getDeviceId } from '@/lib/device';
+import { recordServerTime } from './server-clock';
 
 /**
  * The referee's match list (SCO-002): the one place that knows the query key and the loader. Live updates come
@@ -16,8 +17,12 @@ export const DOWN_REFRESH_MS = 3_000;
 
 export async function loadRefereeMatches() {
   // The device id goes in a header (a GET has no body); the server only compares it with the lock.
+  const sentAt = Date.now();
   const res = await api.api.referee.matches.$get({}, { headers: { 'x-device-id': getDeviceId() } });
-  return await res.json();
+  const data = await res.json();
+  // SCO-014 AC2: the server's time in the answer sets the clock offset (middle of the request).
+  if (data && typeof data.serverTime === 'string') recordServerTime(data.serverTime, sentAt, Date.now());
+  return data;
 }
 
 export type RefereeMatches = Awaited<ReturnType<typeof loadRefereeMatches>>;
