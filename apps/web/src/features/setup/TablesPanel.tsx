@@ -110,8 +110,8 @@ export function TablesPanel() {
 
   function focusAfterRemove(rowId: string | null) {
     setTimeout(() => {
-      const back = rowId ? document.getElementById(`tables-remove-${rowId}`) : null;
-      if (back instanceof HTMLButtonElement && !back.disabled) {
+      const back = rowId ? (document.getElementById(`tables-remove-${rowId}`) as HTMLButtonElement | null) : null;
+      if (back && !back.disabled) {
         back.focus();
       } else if (addRef.current && !addRef.current.disabled) {
         addRef.current.focus();
