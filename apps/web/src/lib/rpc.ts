@@ -57,6 +57,28 @@ const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NO_ANSWER_STATUSES = new Set([429, 502, 503, 504]);
 const MAX_PENDING = 20;
 
+/**
+ * What identifies "the same request" for the request id: method, address and body, but not the
+ * one-use `cfTurnstileToken`, which changes when the widget hands out a new check while the person
+ * and the data stay the same. Returns `undefined` for a body that is not text (a stream, form data):
+ * such a request cannot be compared, so every attempt gets a new id.
+ */
+function fingerprintOf(method: string, url: string, body: BodyInit | null | undefined): string | undefined {
+  if (body === undefined || body === null) return `${method} ${url} `;
+  if (typeof body !== 'string') return undefined;
+  let text = body;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'cfTurnstileToken' in parsed) {
+      const { cfTurnstileToken: _once, ...rest } = parsed as Record<string, unknown>;
+      text = JSON.stringify(rest);
+    }
+  } catch {
+    // Not JSON: compare the text as it is.
+  }
+  return `${method} ${url} ${text}`;
+}
+
 function readRetryAfter(response: Response, body: { retryAfter?: unknown }): number | undefined {
   if (typeof body.retryAfter === 'number' && Number.isFinite(body.retryAfter) && body.retryAfter >= 0) {
     return Math.ceil(body.retryAfter);
@@ -69,7 +91,11 @@ function readRetryAfter(response: Response, body: { retryAfter?: unknown }): num
  * Wraps Hono's `hc<AppType>` client so that:
  * - Every mutation (POST, PUT, PATCH, DELETE) gets an `X-Request-ID` header (PLT-001 AC2).
  * - Each attempt gets a new id. The same id is sent again only when the very same request (method,
- *   address and body) is repeated after no answer arrived (connection lost, timeout, 429, 502 to 504).
+ *   address and body, apart from a Turnstile token) is repeated after no answer arrived (connection
+ *   lost, timeout, 429, 502 to 504, or the answer's body was cut off). The id is forgotten only after
+ *   the answer's body has been read completely.
+ *   Two identical mutations sent at the same moment share one id, so the server treats them as one;
+ *   that is wanted for a double tap. A body that is not text gets a new id every time.
  *   After any other answer, a refusal included, the next attempt gets a new id: the server stores
  *   answers under their id and would replay a refusal.
  * - Non-2xx responses are thrown as typed `RpcError` carrying the machine-readable error code,
@@ -91,20 +117,21 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
 
     if (isMutation) {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      const body = typeof init?.body === 'string' ? init.body : '';
-      fingerprint = `${method} ${url} ${body}`;
-      let requestId = headers.get('X-Request-ID') || unanswered.get(fingerprint);
+      fingerprint = fingerprintOf(method, url, init?.body);
+      let requestId = headers.get('X-Request-ID') || (fingerprint === undefined ? undefined : unanswered.get(fingerprint));
       if (!requestId) {
         requestId = generateId();
       }
       headers.set('X-Request-ID', requestId);
-      unanswered.delete(fingerprint);
-      if (unanswered.size >= MAX_PENDING) {
-        const oldest = unanswered.keys().next().value;
-        if (oldest !== undefined) unanswered.delete(oldest);
+      if (fingerprint !== undefined) {
+        unanswered.delete(fingerprint);
+        if (unanswered.size >= MAX_PENDING) {
+          const oldest = unanswered.keys().next().value;
+          if (oldest !== undefined) unanswered.delete(oldest);
+        }
+        // Remember it until an answer has been read; cleared below.
+        unanswered.set(fingerprint, requestId);
       }
-      // Remember it until an answer arrives; cleared below.
-      unanswered.set(fingerprint, requestId);
     }
 
     const controller = new AbortController();
@@ -131,6 +158,13 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
     }
 
     if (fingerprint !== undefined && !NO_ANSWER_STATUSES.has(response.status)) {
+      // The server may have done the work even if the answer is cut off: read the whole body first
+      // and keep the id if that fails, so that the repeat is recognised.
+      try {
+        await response.clone().arrayBuffer();
+      } catch {
+        throw new RpcNetworkError(false);
+      }
       unanswered.delete(fingerprint);
     }
 

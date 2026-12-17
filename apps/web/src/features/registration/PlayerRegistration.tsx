@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
-import { storePersonalLink } from "@/lib/personal-link";
+import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 
 declare global {
   interface Window {
@@ -201,6 +201,8 @@ export function PlayerRegistration() {
       const token = data.personalToken || "";
       if (token) {
         // The token goes to local storage only; it never enters the address (REG-003, web rules item 8).
+        // It is also handed over in memory, so the confirmation page has it when the browser keeps nothing.
+        handOverPersonalToken(token);
         storePersonalLink(token);
         navigate({ to: "/register/confirmation" });
       } else {
@@ -442,7 +444,7 @@ export function PlayerRegistration() {
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
               <div id="turnstile-container" className="flex justify-center" />
-              {errors.turnstile && <span className="field-error text-xs text-destructive text-center">{errors.turnstile}</span>}
+              {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
             <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting} aria-busy={submitting}>

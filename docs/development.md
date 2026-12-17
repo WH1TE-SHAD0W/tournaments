@@ -19,7 +19,7 @@ Configuration comes from `.env` (copy `.env.example`, which defines `DATABASE_UR
 ## Checks
 ```
 pnpm typecheck
-pnpm test                         # Vitest: packages/rules + apps/server (needs pnpm db:up)
+pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up; the web tests also need the database, set DATABASE_URL)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
