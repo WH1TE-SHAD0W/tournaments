@@ -241,7 +241,8 @@ git clone https://github.com/WH1TE-SHAD0W/tournaments.git repo
 
 You should see `/srv/tournaments/repo/compose` with `init-env.sh`, `deploy.sh`, the three Compose
 files, and `.env.example`. The `.env` goes to `/srv/tournaments/.env`, next to `repo`. The scripts
-use that path by default. Update the scripts later with `git -C /srv/tournaments/repo pull`.
+use that path by default. To update the scripts later, check out the new SHA instead of pulling:
+[deploy-and-rollback.md, section 2.1](deploy-and-rollback.md#21-check-out-the-sha).
 
 ### 2.4 No inbound ports
 
@@ -380,7 +381,7 @@ value, writes the file with mode 600, and refuses a path inside the clone.
 
 ```
 cd /srv/tournaments/repo
-git pull
+# first check out the SHA you deploy (deploy-and-rollback.md, section 2.1); do not pull
 sh compose/init-env.sh
 ```
 
@@ -492,38 +493,13 @@ For production, write `production` for `staging` and `<production-host>` for `<s
 
 ### 8.1 Deploy
 
-Update the clone first, then deploy a full commit SHA whose image exists (step 2.2):
-
-```
-git -C /srv/tournaments/repo pull
-sh /srv/tournaments/repo/compose/deploy.sh staging <full-commit-sha>
-```
-
-You should see the image that will run, then "Pulling the images...", "Starting the database and
-running the migrations...", "Starting the stack...", "Waiting for the app health check", and at the end
-`Deployed staging with tag <full-commit-sha>. The app is healthy.` On a first deploy the backup step says
-there is nothing to back up.
+The command, the expected output and the failure table are in
+[deploy-and-rollback.md, section 2](deploy-and-rollback.md#2-deploy-the-first-one-goes-to-staging-227), after the
+checkout in [section 2.1](deploy-and-rollback.md#21-check-out-the-sha). Do not run `git pull` on the
+clone: after a detached checkout it fails.
 
 Backups of later deploys go to `/srv/tournaments/backups/`. They hold personal data: keep the folder
 private. The script keeps the 10 newest per stack.
-
-If it fails, the script prints `DEPLOY FAILED: <reason>`, the status, the last log lines, and the exact
-command to go back. On a first deploy there is no tag to go back to.
-
-For the dc commands below, define the helper of step 8.2 first.
-
-| You see | What to do |
-|---|---|
-| `Docker does not answer` | Check the Docker service and the `docker` group (step 2.1). |
-| `.env must have mode 600` | Run the `chmod` command the message shows. |
-| `.env must belong to the user who runs this script` | Run as `<deploy-user>`, or run `sudo chown <deploy-user>: /srv/tournaments/.env`. |
-| `this .env was made for the stack ...` | You are using the file of the other VM. |
-| `the .env still holds placeholder values in: ...` | Fill in the names the message lists (step 7). |
-| `the backup failed` or `the backup cannot be read back` | Nothing changed. Check `dc ps -a`. Only when going back to a tag that already ran: add `--skip-backup`. |
-| `pull failed` | Step 2.2: private package, or the tag does not exist. |
-| `the migrations failed` | The app was not started. Read `dc logs --tail 50 migrate`. Tell us. |
-| `the app is not healthy` | `dc logs --tail 50 app`. |
-| `another deploy of <stack> is running (process N)` | Wait. A lock left by a dead process is removed automatically on the next run. |
 
 ### 8.2 Helper for the checks
 
@@ -607,12 +583,9 @@ You should see `Email is configured; the SMTP server has not been tried yet` (SM
 
 ### 8.11 Deploy a newer tag, or go back
 
-Newer: run `git -C /srv/tournaments/repo pull`, then step 8.1 with the new SHA.
-
-Back: `sh /srv/tournaments/repo/compose/deploy.sh staging previous`. `previous` is the tag **before the
-current one**, not a fixed version. Running it twice goes back to the version you just left. Migrations
-that already ran are not undone, so the old code must cope with the new schema. No migration may be
-added after the 27 December freeze.
+Newer: check out the new SHA and deploy it, as in
+[deploy-and-rollback.md, section 2](deploy-and-rollback.md#2-deploy-the-first-one-goes-to-staging-227). Back: use
+[section 5](deploy-and-rollback.md#5-roll-back). Do not use `previous`.
 
 `/health` (#256) is not in use. Do not use that path for a check.
 
