@@ -44,6 +44,11 @@ full acceptance criteria.
   - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
 
+#### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
+- **Implemented:**
+  - `DIV-001`: A new tournament gets the divisions `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+` and `Ženy` with their age ranges and sex rules (`createDefaultDivisions`, `apps/server/src/modules/divisions/service.ts`). On the divisions screen the admin edits a division's age range and sex rule until its groups are generated; "Bez hornej hranice" means no upper limit (`apps/web/src/features/divisions/`, `PATCH /api/admin/divisions/:id`). Ages are stored as typed.
+  - `DIV-010` (items 1, 2, 3): The admin sets best of 3, 5 or 7 for the group stage, the preliminary round and each playoff round on the setup screen, and per division; a match keeps the sets it was created with (`apps/web/src/features/setup/MatchFormatPanel.tsx`, `DivisionFormatPanel.tsx`, `BestOfField.tsx`, `format-labels.ts`, `setup-model.ts`; server: `resolveMatchBestOf` and `createMatch` in `apps/server/src/modules/scoring/service.ts`).
+
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
@@ -60,17 +65,13 @@ full acceptance criteria.
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368) is a placeholder.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
 
-#### Divisions ([`docs/specs/divisions.md`](docs/specs/divisions.md))
-- **Implemented:**
-  - `DIV-001`: A new tournament gets the divisions `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+` and `Ženy` with their age ranges and sex rules (`createDefaultDivisions`, `apps/server/src/modules/divisions/service.ts`). On the divisions screen the admin edits a division's age range and sex rule until its groups are generated; "Bez hornej hranice" means no upper limit (`apps/web/src/features/divisions/`, `PATCH /api/admin/divisions/:id`). Ages are stored as typed.
-
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+. `DIV` has the items listed above; its other items await their issues.
+The remaining application modules (`REG`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**

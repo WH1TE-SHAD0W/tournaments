@@ -264,6 +264,58 @@
       "validation": {
         "pinLength": "PIN musí mať 4 až 8 číslic."
       }
+    },
+    "format": {
+      "eyebrow": "FORMÁT ZÁPASU · POČET SETOV",
+      "title": "Počet setov v zápasoch",
+      "group": "Skupinová fáza",
+      "round": "{{round}}. kolo",
+      "option": {
+        "3": "Najlepší z 3 · na 2 víťazné sety",
+        "5": "Najlepší z 5 · na 3 víťazné sety",
+        "7": "Najlepší zo 7 · na 4 víťazné sety"
+      },
+      "short": {
+        "3": "Najlepší z 3",
+        "5": "Najlepší z 5",
+        "7": "Najlepší zo 7"
+      },
+      "effectNote": "Zmena platí pre zápasy, ktoré ešte nevznikli. Skupinové zápasy kategórie vznikajú, keď sa začne jej skupinová fáza. Zápasy, ktoré už vznikli, si zachovajú pôvodný počet setov.",
+      "roundsNote": "Kolá sa počítajú od prvého kola pavúka: posledné kolo je finále a zápas o 3. miesto hrá v kole finále. Predkolo (0) existuje len pri pavúku s predkolom a hrá sa pred prvým kolom; pri ostatných pavúkoch sa nepoužije.",
+      "save": "Uložiť formát zápasov",
+      "saving": "Ukladá sa…",
+      "saved": "Formát zápasov je uložený. Platí pre zápasy, ktoré ešte nevznikli.",
+      "unchanged": "Formát zápasov sa nezmenil.",
+      "stale": "Údaje medzitým zmenil iný správca. Formát sa neuložil. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Skontrolujte ho a uložte znova.",
+      "preliminary": "Predkolo"
+    },
+    "division": {
+      "eyebrow": "FORMÁT PODĽA KATEGÓRIE",
+      "title": "Formát zápasov v kategóriách",
+      "hint": "Kategória môže hrať iný počet setov než turnaj. Ak zvolíte Ako v turnaji, vlastná hodnota sa odstráni a platí hodnota turnaja.",
+      "lockNote": "Formát sa dá zmeniť len pred začiatkom kategórie.",
+      "asTournament": "Ako v turnaji ({{value}})",
+      "custom": "Vlastný formát",
+      "own": "vlastný",
+      "lockedTag": "Zamknuté",
+      "locked": "Kategória už začala, preto sa jej formát zápasov nedá zmeniť. Formát sa dá meniť len pred jej začiatkom.",
+      "edit": "Upraviť formát",
+      "save": "Uložiť formát kategórie",
+      "saving": "Ukladá sa…",
+      "cancel": "Zrušiť",
+      "saved": "Formát kategórie {{name}} je uložený.",
+      "unchanged": "Formát kategórie sa nezmenil.",
+      "gone": "Kategória sa medzitým zmenila alebo zanikla, preto sa formát neuložil. Zoznam sa obnovil.",
+      "none": "Zatiaľ nie sú žiadne kategórie.",
+      "loadError": "Kategórie sa nepodarilo načítať. Obnovte stránku.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Skontrolujte kategóriu a uložte znova.",
+      "loading": "Kategórie sa načítavajú…",
+      "retry": "Skúsiť znova",
+      "asTournamentPlain": "Ako v turnaji",
+      "editorLabel": "Formát kategórie {{name}}",
+      "notSavedRead": "Formát sa neuložil: kategórie sa nepodarilo načítať. Skúste to znova.",
+      "changedByOther": "Formát medzitým zmenil iný správca: {{items}}. Vaša voľba zostala a nič sa neuložilo. Skontrolujte ju a uložte znova."
     }
   }
 }

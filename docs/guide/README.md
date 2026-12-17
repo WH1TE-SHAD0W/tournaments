@@ -7,6 +7,7 @@ when the first user-facing requirement of that module is implemented (FAC-005). 
 Pages:
 - `admin-divisions.md`: the divisions screen: create, rename, age range and sex rule, split, merge, the small-division warning.
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), and the referee PIN (ADM-004).
+- `admin-match-formats.md`: the sets of a match, per stage and round, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
 - `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
