@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { rateLimitText } from './rate-limit-text';
 import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
 
 type ErrorState = Exclude<SignInResult, { kind: 'ok' }> | { kind: 'empty' } | { kind: 'sign-out' };
@@ -18,6 +19,7 @@ export function AdminSignIn() {
   const [pending, setPending] = useState(false);
   const [session, setSession] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
   const sending = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -47,7 +49,10 @@ export function AdminSignIn() {
       void navigate({ to: '/admin' });
       return;
     }
-    if (result.kind === 'invalid') setPassword('');
+    if (result.kind === 'invalid') {
+      setPassword('');
+      passwordRef.current?.focus();
+    }
     setError(result);
   }
 
@@ -76,15 +81,14 @@ export function AdminSignIn() {
       case 'sign-out':
         return t('signIn.error.signOut');
       case 'rate-limited':
-        return state.retryAfterSeconds === null
-          ? t('signIn.error.rateLimited')
-          : t('signIn.error.rateLimitedMinutes', { count: Math.ceil(state.retryAfterSeconds / 60) });
+        return rateLimitText(t, state.retryAfterSeconds);
       default:
         return t('signIn.error.general');
     }
   }
 
-  const invalid = error !== null;
+  // Only an empty or a refused entry marks the fields; a lost connection or a rate limit is not their fault.
+  const invalid = error !== null && (error.kind === 'empty' || error.kind === 'invalid');
 
   return (
     <main className="admin-signin">
@@ -160,6 +164,7 @@ export function AdminSignIn() {
             </label>
             <input
               id="admin-password"
+              ref={passwordRef}
               name="password"
               className="admin-signin-input"
               type="password"

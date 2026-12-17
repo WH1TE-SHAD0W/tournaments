@@ -6,6 +6,30 @@
 const SIGN_IN_PATH = '/api/auth/sign-in/email';
 const SIGN_OUT_PATH = '/api/auth/sign-out';
 const SESSION_PATH = '/api/auth/get-session';
+/** A hanging server must not hold the screen: the form appears and the button is freed after these. */
+const SESSION_TIMEOUT_MS = 4000;
+const SIGN_IN_TIMEOUT_MS = 15000;
+
+/** fetch that gives up (throws) after `ms`, so a hang is handled like a lost connection. */
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Codes under which the server says the email or the password is not accepted (@better-auth/core error/codes.mjs). */
+const CREDENTIAL_CODES = new Set([
+  'INVALID_EMAIL_OR_PASSWORD',
+  'USER_NOT_FOUND',
+  'INVALID_EMAIL',
+  'INVALID_PASSWORD',
+  'PASSWORD_TOO_LONG',
+  'PASSWORD_TOO_SHORT',
+]);
 
 export type SignInResult =
   | { kind: 'ok' }
@@ -34,34 +58,40 @@ function readRetryAfter(res: Response): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
-/** Sends the credentials; maps the server's answer to one result kind. */
+/**
+ * Sends the credentials; maps the server's answer to one result kind. The answer is decided by its code, not by
+ * the status alone: a 401 FAILED_TO_CREATE_SESSION is the server's fault. A 2xx counts only when get-session
+ * then confirms a session (a proxy's HTML page or a refused cookie also answers 2xx).
+ */
 export async function signInWithEmail(email: string, password: string): Promise<SignInResult> {
   let res: Response;
   try {
-    res = await fetch(SIGN_IN_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      cache: 'no-store',
-      body: JSON.stringify({ email, password }),
-    });
+    res = await fetchWithTimeout(
+      SIGN_IN_PATH,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({ email, password }),
+      },
+      SIGN_IN_TIMEOUT_MS,
+    );
   } catch {
     return { kind: 'network' };
   }
-  if (res.ok) return { kind: 'ok' };
+  if (res.ok) return (await hasSession()) ? { kind: 'ok' } : { kind: 'error' };
   if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
   const code = await readCode(res);
   if (res.status === 403 && code === 'EMAIL_NOT_VERIFIED') return { kind: 'not-verified' };
-  if (res.status === 401 || code === 'INVALID_EMAIL_OR_PASSWORD' || code === 'USER_NOT_FOUND') {
-    return { kind: 'invalid' };
-  }
+  if (code !== null && CREDENTIAL_CODES.has(code)) return { kind: 'invalid' };
   return { kind: 'error' };
 }
 
 /** True when the browser already holds a valid admin session; false on any doubt. */
 export async function hasSession(): Promise<boolean> {
   try {
-    const res = await fetch(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' });
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
     if (!res.ok) return false;
     const body: unknown = await res.json();
     return Boolean(body && typeof body === 'object' && 'session' in body && body.session);
@@ -73,12 +103,16 @@ export async function hasSession(): Promise<boolean> {
 /** Ends the session; true when the server confirmed it. */
 export async function signOut(): Promise<boolean> {
   try {
-    const res = await fetch(SIGN_OUT_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: '{}',
-    });
+    const res = await fetchWithTimeout(
+      SIGN_OUT_PATH,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: '{}',
+      },
+      SIGN_IN_TIMEOUT_MS,
+    );
     return res.ok;
   } catch {
     return false;

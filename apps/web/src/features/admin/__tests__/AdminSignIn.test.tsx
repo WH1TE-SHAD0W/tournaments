@@ -22,15 +22,29 @@ function reply(status: number, body: unknown = {}, headers: Record<string, strin
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-/** Fakes the server: first get-session, then whatever the sign-in/out calls are given. */
+/**
+ * Fakes the server: get-session answers `session` until a sign-in call answers 2xx and `cookie` is true,
+ * as the real server would (the session cookie is set only by a real sign-in).
+ */
 function fakeServer(opts: {
   session?: unknown;
   signIn?: () => Promise<Response> | Response;
   signOut?: () => Response;
+  cookie?: boolean;
 }) {
-  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-    if (url === '/api/auth/get-session') return reply(200, opts.session ?? null);
-    if (url === '/api/auth/sign-in/email') return opts.signIn!();
+  let signedIn = false;
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const hang = (): Promise<Response> =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError'))));
+    if (url === '/api/auth/get-session') {
+      if (opts.session === 'hang') return hang();
+      return reply(200, signedIn ? { session: { id: 's' }, user: { id: 'u' } } : (opts.session ?? null));
+    }
+    if (url === '/api/auth/sign-in/email') {
+      const r = await opts.signIn!();
+      if (r.ok && opts.cookie !== false) signedIn = true;
+      return r;
+    }
     if (url === '/api/auth/sign-out') return opts.signOut!();
     throw new Error(`unexpected ${url}`);
   });
@@ -157,5 +171,107 @@ describe('ADM-001 AC1: admin sign-in screen', () => {
     expect(screen.getByRole('link', { name: /Pokračovať do správy/ })).toHaveAttribute('href', '/admin');
     fireEvent.click(screen.getByRole('button', { name: 'Odhlásiť sa' }));
     expect(await screen.findByLabelText('E-MAIL')).toBeInTheDocument();
+  });
+
+  it('ADM-001 AC1: a 2xx without a session is not a sign-in (a proxy page, a refused cookie)', async () => {
+    fakeServer({ signIn: () => reply(200, {}), cookie: false });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    expect(await screen.findByText('Prihlásenie sa nepodarilo. Skúste to znova.')).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('ADM-001 AC1: INVALID_EMAIL and PASSWORD_TOO_LONG show the same refusal as a wrong password', async () => {
+    for (const code of ['INVALID_EMAIL', 'PASSWORD_TOO_LONG']) {
+      fakeServer({ signIn: () => reply(400, { code }) });
+      const { unmount } = render(<AdminSignIn />);
+      await fillAndSubmit();
+      expect(await screen.findByText('E-mail alebo heslo nesúhlasí.')).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('ADM-001 AC1: a 401 FAILED_TO_CREATE_SESSION is the server\'s fault and gets the general error', async () => {
+    fakeServer({ signIn: () => reply(401, { code: 'FAILED_TO_CREATE_SESSION' }) });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    expect(await screen.findByText('Prihlásenie sa nepodarilo. Skúste to znova.')).toBeInTheDocument();
+  });
+
+  it('ADM-001 AC1: waiting times under a minute are shown in seconds with Slovak plurals', async () => {
+    const shown: string[] = [];
+    for (const seconds of ['1', '3', '10', '45']) {
+      fakeServer({ signIn: () => reply(429, {}, { 'X-Retry-After': seconds }) });
+      const { unmount } = render(<AdminSignIn />);
+      await fillAndSubmit();
+      shown.push((await screen.findByRole('alert', {}, { timeout: 2000 }).then((a) => a.textContent)) ?? '');
+      unmount();
+    }
+    expect(shown).toEqual([
+      'Príliš veľa pokusov. Skúste to znova o 1 sekundu.',
+      'Príliš veľa pokusov. Skúste to znova o 3 sekundy.',
+      'Príliš veľa pokusov. Skúste to znova o 10 sekúnd.',
+      'Príliš veľa pokusov. Skúste to znova o 45 sekúnd.',
+    ]);
+  });
+
+  it('ADM-001 AC1: after a wrong password focus goes to the emptied password field', async () => {
+    fakeServer({ signIn: () => reply(401, { code: 'INVALID_EMAIL_OR_PASSWORD' }) });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    await screen.findByText('E-mail alebo heslo nesúhlasí.');
+    expect(screen.getByLabelText('HESLO')).toHaveFocus();
+    expect(screen.getByLabelText('E-MAIL')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('ADM-001 AC1: a lost connection or a rate limit does not mark the fields as invalid', async () => {
+    fakeServer({ signIn: () => reply(429, {}, { 'X-Retry-After': '120' }) });
+    render(<AdminSignIn />);
+    await fillAndSubmit();
+    await screen.findByRole('alert', {}, { timeout: 2000 });
+    await screen.findByText(/Príliš veľa pokusov/);
+    expect(screen.getByLabelText('E-MAIL')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByLabelText('HESLO')).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('ADM-001 AC1: the form appears after a few seconds when get-session hangs', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fakeServer({ session: 'hang' });
+      render(<AdminSignIn />);
+      expect(screen.getByText('Overuje sa prihlásenie...')).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(4100);
+      expect(await screen.findByLabelText('E-MAIL')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ADM-001 AC1: a hanging sign-in ends with the connection error and frees the button', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fakeServer({
+        signIn: () => new Promise<Response>(() => {}),
+      });
+      // The hanging promise never settles by itself; the fake honours the abort signal of fetch.
+      const m = vi.mocked(fetch);
+      const base = m.getMockImplementation()!;
+      m.mockImplementation(async (url, init) => {
+        if (url === '/api/auth/sign-in/email') {
+          return new Promise<Response>((_r, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError'))),
+          );
+        }
+        return base(url, init);
+      });
+      render(<AdminSignIn />);
+      await fillAndSubmit();
+      expect(await screen.findByRole('button', { name: /Prihlasuje sa/ })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(15100);
+      expect(await screen.findByText(/Nie je spojenie so serverom/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Prihlásiť sa/ })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
