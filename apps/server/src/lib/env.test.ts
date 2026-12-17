@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { EnvValidationError, loadEnv, parseEnv } from './env.js';
+import { EnvValidationError, getRefereeCookieSecret, loadEnv, parseEnv } from './env.js';
 
 const VALID_DATABASE_URL = 'postgres://tournaments:tournaments@localhost:5432/tournaments';
 
@@ -274,5 +274,50 @@ describe('server environment configuration', () => {
       for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
       Object.assign(process.env, saved);
     }
+  });
+
+  it('PLT-008 AC4: in production the server refuses to start without REFEREE_COOKIE_SECRET or BETTER_AUTH_SECRET and names the variable', () => {
+    for (const name of ['REFEREE_COOKIE_SECRET', 'BETTER_AUTH_SECRET'] as const) {
+      const env: Record<string, string | undefined> = { ...composeEnv, NODE_ENV: 'production' };
+      delete env[name];
+      assert.throws(
+        () => parseEnv(env),
+        (err: unknown) => {
+          assert.ok(err instanceof EnvValidationError);
+          assert.match(err.message, new RegExp(`\\b${name}\\b`));
+          return true;
+        },
+      );
+    }
+    // outside production they stay optional
+    assert.doesNotThrow(() =>
+      parseEnv({ DATABASE_URL: composeEnv.DATABASE_URL, NODE_ENV: 'development' }),
+    );
+  });
+
+  it('PLT-008 AC4: the same value for both secrets is refused without leaking it', () => {
+    const same = 'test-secret-not-real-same-0123456789ab';
+    assert.throws(
+      () => parseEnv({ ...composeEnv, BETTER_AUTH_SECRET: same, REFEREE_COOKIE_SECRET: same }),
+      (err: unknown) => {
+        assert.ok(err instanceof EnvValidationError);
+        assert.match(err.message, /\bREFEREE_COOKIE_SECRET\b/);
+        assert.equal(err.message.includes(same), false);
+        return true;
+      },
+    );
+  });
+
+  it('SCO-001: getRefereeCookieSecret has no built-in value: production throws and names it, development makes a random one', () => {
+    assert.throws(
+      () => getRefereeCookieSecret({ NODE_ENV: 'production' }),
+      (err: unknown) => err instanceof EnvValidationError && /\bREFEREE_COOKIE_SECRET\b/.test(err.message),
+    );
+    assert.throws(() => getRefereeCookieSecret({ NODE_ENV: 'production', REFEREE_COOKIE_SECRET: 'short' }), EnvValidationError);
+    const dev = getRefereeCookieSecret({ NODE_ENV: 'development' });
+    assert.ok(dev.length >= 32);
+    assert.equal(getRefereeCookieSecret({ NODE_ENV: 'test' }), dev);
+    assert.notEqual(dev, 'tournaments-referee-secret-key');
+    assert.equal(getRefereeCookieSecret({ REFEREE_COOKIE_SECRET: composeEnv.REFEREE_COOKIE_SECRET }), composeEnv.REFEREE_COOKIE_SECRET);
   });
 });
