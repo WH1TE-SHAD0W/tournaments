@@ -25,6 +25,26 @@
 .admin-data-table td:first-child, .admin-data-table th:first-child { padding-left: 3px; }
 .admin-row-actions { text-align: right; }
 
+/* The selection checkboxes: a 44 px box each, so the finger hits the box. */
+.admin-check { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+.admin-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+
+/* The bulk move bar (DIV-003 AC1 and AC2), in the flow above the table so it never covers a row. */
+.admin-bulk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 11px; border: 1px solid color-mix(in srgb, var(--primary), transparent 72%); border-radius: 5px; padding: 8px; background: color-mix(in srgb, var(--primary), transparent 95%); color: var(--foreground); }
+.admin-bulk-count { display: flex; align-items: center; }
+.admin-bulk-selected { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+.admin-bulk-selected svg { width: 14px; height: 14px; color: var(--primary); }
+.admin-bulk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.admin-bulk-controls .admin-select-wrap select { min-width: 200px; }
+.admin-bulk-controls .admin-small-primary { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 4px; padding: 0 12px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 13px; font-weight: 700; }
+.admin-bulk-controls .admin-small-primary:disabled { cursor: not-allowed; opacity: .5; }
+.admin-bulk-controls .admin-small-primary svg { width: 13px; height: 13px; }
+.admin-bulk-hint { color: var(--muted-foreground); font-size: 12px; }
+.admin-bulk-error { width: 100%; margin: 0; color: var(--danger); font-size: 14px; font-weight: 600; line-height: 1.45; }
+.admin-bulk-hidden { color: var(--muted-foreground); font-size: 12px; }
+.admin-bulk-groups-error { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.admin-bulk-groups-error .admin-bulk-hint { color: var(--danger); font-weight: 600; }
+
 .admin-player-cell { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); }
 .admin-player-cell strong { font-size: 13px; font-weight: 600; }
 .admin-avatar { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--primary); background: var(--surface-2); font: 650 9px var(--font-mono); }

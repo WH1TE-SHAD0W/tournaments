@@ -6,10 +6,12 @@ import { ChevronDown, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
-import { adminRequest } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
+import { divisionsKey } from '../divisions/divisions-api';
 import { EmptyState } from '../admin/shared';
 import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
+import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
@@ -44,7 +46,11 @@ export function PlayersScreen() {
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [moving, setMoving] = useState(false);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
+  /** Set by a successful move: the notice takes the focus when it is shown (DIV-003 AC2, keyboard and screen reader). */
+  const focusNoticeNext = useRef(false);
 
   const filter: PlayersFilter = {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
@@ -65,8 +71,70 @@ export function PlayersScreen() {
     placeholderData: keepPreviousData,
   });
 
+  // The unfiltered list is the whole tournament: a selected player a filter hides is still selected, and only a player
+  // this list no longer has leaves the selection. It is the same cache entry as the list when no filter is set.
+  const everyone = useQuery({
+    queryKey: playersKey({}),
+    queryFn: () => adminRequest(queryClient, () => fetchPlayers({})),
+    retry: false,
+  });
   const rows = players.data ?? [];
+  const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
+  // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
+  // after the list was read is found by a search, so the rows count as known too (DIV-003 AC1).
+  const knownIds = everyone.data ? new Set([...everyone.data.map((player) => player.id), ...rowIds]) : null;
+  const selection: ReadonlySet<string> = knownIds ? new Set([...selected].filter((id) => knownIds.has(id))) : selected;
+  // Selected players the current filter hides: they are still counted (DIV-003 AC1).
+  const hiddenCount = isFiltered && players.data ? [...selection].filter((id) => !rowIds.has(id)).length : 0;
+
+  /** A ticked player the unfiltered list does not know yet: that list is read again, so the next answer has him. */
+  function refreshIfUnknown(ids: readonly string[]) {
+    const known = new Set((everyone.data ?? []).map((player) => player.id));
+    if (ids.some((id) => !known.has(id))) void queryClient.invalidateQueries({ queryKey: playersKey({}) });
+  }
+
+  function toggleOne(id: string) {
+    refreshIfUnknown([id]);
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  /** Selects every shown player, or clears the shown ones when all of them are already selected. */
+  function toggleShown(ids: readonly string[]) {
+    refreshIfUnknown(ids);
+    setSelected((current) => {
+      const allIn = ids.every((id) => current.has(id));
+      const next = new Set(current);
+      for (const id of ids) {
+        if (allIn) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  /** After a move, or a lost answer, everything that shows players or groups is read again: the server's data. */
+  function refreshAfterMove() {
+    void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+    void queryClient.invalidateQueries({ queryKey: divisionsKey });
+    void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+    void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+  }
+
+  function moved(outcome: MoveOutcome) {
+    refreshAfterMove();
+    setSelected(new Set());
+    const parts = [t('bulk.moved', { count: outcome.count, division: outcome.divisionName })];
+    if (outcome.noGroupYet) parts.push(t('bulk.noGroupYet'));
+    if (outcome.uneven) parts.push(t('bulk.unevenWarning'));
+    focusNoticeNext.current = true;
+    setNotice(parts.join(' '));
+  }
   // Known names stay while a refresh fails: a loaded answer wins over the error state.
   const lookup: DivisionLookup = divisions.data
     ? { state: 'ready', names: new Map(divisionOptions.map((division) => [division.id, division.name])) }
@@ -140,7 +208,18 @@ export function PlayersScreen() {
       <EmptyState title={t('states.empty.title')} detail={t('states.empty.detail')} />
     );
   } else {
-    body = <PlayersTable players={rows} divisions={lookup} editDisabled={form !== null} onEdit={(player, opener) => openEdit(player, opener)} />;
+    body = (
+      <PlayersTable
+        players={rows}
+        divisions={lookup}
+        editDisabled={form !== null}
+        onEdit={(player, opener) => openEdit(player, opener)}
+        selectedIds={selection}
+        onToggle={toggleOne}
+        onToggleAll={toggleShown}
+        selectionDisabled={moving}
+      />
+    );
   }
 
   return (
@@ -181,9 +260,33 @@ export function PlayersScreen() {
           </button>
         </div>
         {notice && (
-          <p className="admin-players-notice" role="status">
+          <p
+            className="admin-players-notice"
+            role="status"
+            tabIndex={-1}
+            ref={(element) => {
+              if (element && focusNoticeNext.current) {
+                focusNoticeNext.current = false;
+                element.focus();
+              }
+            }}
+          >
             {notice}
           </p>
+        )}
+        {selection.size > 0 && (
+          <BulkMoveBar
+            selectedIds={[...selection]}
+            hiddenCount={hiddenCount}
+            divisions={divisionOptions}
+            onStart={() => {
+              setNotice(null);
+              setMoving(true);
+            }}
+            onEnd={() => setMoving(false)}
+            onMoved={moved}
+            onRefreshList={refreshAfterMove}
+          />
         )}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (

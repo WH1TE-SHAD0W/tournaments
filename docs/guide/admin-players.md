@@ -1,13 +1,12 @@
 # Admin: the players list
 
 For finding, adding and editing players (ADM-003 AC1 and AC2, REG-007 AC1). Open it from the console section
-**Hráči**. Withdrawing, merging, moving, importing, exporting and deleting come later.
+**Hráči**. Withdrawing, merging, importing, exporting and deleting come later.
 
 ## Find a player
 - **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**.
 - **Filtrovať podľa kategórie**: show one division, or **Všetky kategórie**.
-- An empty age or sex means the player did not give it. A dash in the division column means no division yet.
-- Phone and email show only when you edit the player.
+- An empty age or sex means not given; a dash in the division column means no division yet. Phone and email show only when you edit.
 
 ## Add a player
 1. Press **Pridať hráča**; the cursor starts in **Meno a priezvisko**.
@@ -25,3 +24,7 @@ Editing never changes the division, and a given age or sex cannot be cleared. Lo
 - **Nie je spojenie so serverom.** The player may or may not be saved. Press the button again with the same details:
   the player is saved once. If you change the details first, the form asks whether the player may already be saved, so you can check the list.
 - **Skontrolujte označené polia.** Correct the named field, then save again.
+
+## Move several players
+1. Tick players, or **Vybrať všetkých zobrazených hráčov**; the selection survives search and filter, and the bar counts all of it.
+2. Pick **Presunúť do kategórie…** and press **Presunúť vybraných**. A locked division asks for a group. A player with a played or running match cannot move; a refusal says that nobody moved.

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import type { ErrorCode } from '@tournaments/server/lib/errors';
 import { RpcError } from '@/lib/rpc';
 import { adminKey } from '../admin/admin-api';
 
@@ -132,3 +133,54 @@ export async function fetchDivisionOptions(): Promise<AdminDivisionOption[]> {
   if (!('divisions' in body)) return [];
   return body.divisions.map((division) => ({ id: division.id, name: division.name }));
 }
+
+/** The body of `POST /api/admin/divisions/move-players` (DIV-003 AC1 and AC2). Players are sent in id order. */
+export interface BulkMoveInput {
+  playerIds: string[];
+  targetDivisionId: string;
+  /** Required when the target division has locked groups (DIV-003 Default). */
+  targetGroupId?: string;
+}
+
+/** The server's answer: how many players moved, and the uneven-size warning when a group is off by more than one. */
+export interface BulkMoveAnswer {
+  movedCount: number;
+  unevenWarning?: string;
+}
+
+/**
+ * Moves the players in one transaction: all of them move or none does (DIV-003). The request id comes from the RPC
+ * client: it is a function of the method, address and body, so the same selection and target repeated after a lost
+ * answer keep their id and the server saves the move once; a changed selection or target gets a new id.
+ */
+export async function movePlayersToDivision(body: BulkMoveInput): Promise<BulkMoveAnswer> {
+  const res = await api.api.admin.divisions['move-players'].$post({ json: body });
+  const answer: unknown = await res.json();
+  if (!(typeof answer === 'object' && answer !== null && 'movedCount' in answer)) {
+    const failure = answer as { code?: ErrorCode; field?: string };
+    throw new RpcError(res.status, failure.code ?? 'INTERNAL_ERROR', failure.field);
+  }
+  const moved = answer as BulkMoveAnswer;
+  return { movedCount: moved.movedCount, unevenWarning: moved.unevenWarning };
+}
+
+/** One group of a division as the target choice needs it: whether it is locked. */
+export interface TargetGroup {
+  id: string;
+  name: string;
+  locked: boolean;
+}
+
+/** The groups of a division, read for the bulk move's target choice (DIV-007 groups read). */
+export async function fetchTargetGroups(divisionId: string): Promise<TargetGroup[]> {
+  const res = await api.api.admin.divisions[':id'].groups.$get({ param: { id: divisionId } });
+  const body: unknown = await res.json();
+  if (!Array.isArray(body)) {
+    const failure = body as { code?: ErrorCode; field?: string };
+    throw new RpcError(res.status, failure.code ?? 'INTERNAL_ERROR', failure.field);
+  }
+  return (body as { id: string; name: string; locked: boolean }[]).map((group) => ({ id: group.id, name: group.name, locked: group.locked }));
+}
+
+/** Cache key of a division's groups for the target choice. */
+export const targetGroupsKey = (divisionId: string) => [...adminKey('players', 'target-groups'), divisionId] as const;
