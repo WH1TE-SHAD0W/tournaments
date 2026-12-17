@@ -1,22 +1,26 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { fetchTargetGroups, movePlayersToDivision, targetGroupsKey, type AdminDivisionOption, type BulkMoveInput } from './players-api';
+import { divisionOptionsKey, fetchTargetGroups, movePlayersToDivision, targetGroupsKey, type AdminDivisionOption, type BulkMoveInput } from './players-api';
 
-/** What a successful move reports to the list: how many moved, where, and whether the warning applies. */
+/** What a successful move reports to the list: how many moved, where, and what the target still lacks. */
 export interface MoveOutcome {
   count: number;
   divisionName: string;
+  /** The server's uneven-size warning (DIV-007 AC2). */
   uneven: boolean;
+  /** The target has generated groups, none locked: the players have no group there yet. */
+  noGroupYet: boolean;
 }
 
 /**
- * The text for a refusal, from the code and the field the server names (DIV-003). The server names no player, so the
- * text never names one; every refusal says that nobody moved, because the move is one transaction.
+ * The text of each refusal the screen knows, by the key `refusalKey` picks from the code and the field the server names
+ * (DIV-003). The server names no player, so no text names one; each one says that nobody moved, because the move is one
+ * transaction.
  */
 const REFUSAL_KEYS = {
   matchLocked: 'bulk.refused.matchLocked',
@@ -34,6 +38,7 @@ function refusalKey(code: string, field: string | undefined): RefusalKey {
   if (code === 'MATCH_LOCKED' && field === 'playerId') return 'matchLocked';
   if (code === 'MATCH_LOCKED' && field === 'targetGroupId') return 'targetStage';
   if (code === 'VALIDATION_ERROR' && field === 'playerId') return 'notActive';
+  // Relocate refuses a target group that is not locked, or that a player already belongs to (both VALIDATION_ERROR).
   if (code === 'VALIDATION_ERROR' && field === 'targetGroupId') return 'targetGroup';
   if (code === 'NOT_FOUND' && (field === 'playerIds' || field === 'playerId')) return 'gone';
   if (code === 'NOT_FOUND' && field === 'targetDivisionId') return 'targetGone';
@@ -50,14 +55,23 @@ function refusalKey(code: string, field: string | undefined): RefusalKey {
  */
 export function BulkMoveBar({
   selectedIds,
+  hiddenCount,
   divisions,
+  onStart,
+  onEnd,
   onMoved,
   onRefreshList,
 }: {
   selectedIds: readonly string[];
+  /** Selected players the current filter hides (counted in the bar, DIV-003 AC1). */
+  hiddenCount: number;
   divisions: readonly AdminDivisionOption[];
+  /** The move is about to be sent: the screen clears the old notice and locks the selection. */
+  onStart: () => void;
+  /** The move has been answered, either way: the screen unlocks the selection. */
+  onEnd: () => void;
   onMoved: (outcome: MoveOutcome) => void;
-  /** The list is read again: after a lost answer, or when the server says a player or the target is gone. */
+  /** The lists are read again: after a lost answer, or when the server says a player or a division is gone. */
   onRefreshList: () => void;
 }) {
   const { t } = useTranslation('players');
@@ -65,6 +79,8 @@ export function BulkMoveBar({
   const [targetId, setTargetId] = useState('');
   const [groupId, setGroupId] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** A second press before the first answer is one request (a double tap). */
+  const inFlight = useRef(false);
 
   const groups = useQuery({
     queryKey: targetGroupsKey(targetId),
@@ -72,7 +88,8 @@ export function BulkMoveBar({
     enabled: targetId !== '',
     retry: false,
   });
-  const lockedGroups = (groups.data ?? []).filter((group) => group.locked);
+  const targetGroups = groups.data ?? [];
+  const lockedGroups = targetGroups.filter((group) => group.locked);
   const groupRequired = lockedGroups.length > 0;
   const groupReady = targetId === '' || (groups.isSuccess && (!groupRequired || groupId !== ''));
   const count = selectedIds.length;
@@ -82,9 +99,10 @@ export function BulkMoveBar({
     mutationFn: (body: BulkMoveInput) => adminRequest(queryClient, () => movePlayersToDivision(body)),
     onSuccess: (answer) => {
       setRefusal(null);
+      const noGroupYet = targetGroups.length > 0 && !groupRequired;
       setTargetId('');
       setGroupId('');
-      onMoved({ count: answer.movedCount, divisionName: targetName, uneven: answer.unevenWarning !== undefined });
+      onMoved({ count: answer.movedCount, divisionName: targetName, uneven: answer.unevenWarning !== undefined, noGroupYet });
     },
     onError: (error) => {
       if (isNoAnswer(error)) {
@@ -96,21 +114,30 @@ export function BulkMoveBar({
         const key = refusalKey(error.code, error.field);
         const text = t(REFUSAL_KEYS[key]);
         setRefusal(key === 'generic' ? `${text} ${translateErrorCode(error.code)}` : text);
+        // The target's groups changed under the screen (locked, or a player already there): read them again.
+        if (key === 'targetGroup' || key === 'targetStage') void groups.refetch();
+        if (key === 'targetGone') void queryClient.invalidateQueries({ queryKey: divisionOptionsKey() });
         if (key === 'gone' || key === 'targetGone') onRefreshList();
         return;
       }
       setRefusal(t(REFUSAL_KEYS.generic));
     },
+    onSettled: () => {
+      inFlight.current = false;
+      onEnd();
+    },
   });
 
   function submit() {
-    if (move.isPending || count === 0 || targetId === '' || !groupReady) return;
+    if (inFlight.current || move.isPending || count === 0 || targetId === '' || !groupReady) return;
+    inFlight.current = true;
     // Fixed key order and sorted ids: the same selection and target give the same body, so the same request id.
     const playerIds = [...selectedIds].sort();
     const body: BulkMoveInput = groupRequired
       ? { playerIds, targetDivisionId: targetId, targetGroupId: groupId }
       : { playerIds, targetDivisionId: targetId };
     setRefusal(null);
+    onStart();
     move.mutate(body);
   }
 
@@ -123,11 +150,20 @@ export function BulkMoveBar({
           <Check aria-hidden="true" />
           {t('bulk.selected', { count })}
         </span>
+        {hiddenCount > 0 && <span className="admin-bulk-hidden">{t('bulk.hidden', { count: hiddenCount })}</span>}
       </div>
       <div className="admin-bulk-controls">
         <label className="admin-select-wrap">
           <span className="sr-only">{t('bulk.target')}</span>
-          <select value={targetId} onChange={(event) => { setTargetId(event.target.value); setGroupId(''); setRefusal(null); }} disabled={move.isPending}>
+          <select
+            value={targetId}
+            onChange={(event) => {
+              setTargetId(event.target.value);
+              setGroupId('');
+              setRefusal(null);
+            }}
+            disabled={move.isPending}
+          >
             <option value="">{t('bulk.targetPlaceholder')}</option>
             {divisions.map((division) => (
               <option key={division.id} value={division.id}>
@@ -135,9 +171,17 @@ export function BulkMoveBar({
               </option>
             ))}
           </select>
+          <ChevronDown aria-hidden="true" />
         </label>
         {targetId !== '' && groups.isPending && <span className="admin-bulk-hint">{t('bulk.groupsLoading')}</span>}
-        {targetId !== '' && groups.isError && <span className="admin-bulk-hint admin-bulk-error">{t('bulk.groupsFailed')}</span>}
+        {targetId !== '' && groups.isError && (
+          <span className="admin-bulk-groups-error">
+            <span className="admin-bulk-hint admin-bulk-error">{t('bulk.groupsFailed')}</span>
+            <button type="button" className="admin-secondary-button" onClick={() => void groups.refetch()}>
+              {t('states.error.retry')}
+            </button>
+          </span>
+        )}
         {groupRequired && (
           <label className="admin-select-wrap">
             <span className="sr-only">{t('bulk.group')}</span>
@@ -149,6 +193,7 @@ export function BulkMoveBar({
                 </option>
               ))}
             </select>
+            <ChevronDown aria-hidden="true" />
           </label>
         )}
         {groupRequired && <span className="admin-bulk-hint">{t('bulk.groupNeeded')}</span>}

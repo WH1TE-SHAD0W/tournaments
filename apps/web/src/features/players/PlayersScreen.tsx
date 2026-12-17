@@ -6,7 +6,8 @@ import { ChevronDown, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
-import { adminRequest } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
+import { divisionsKey } from '../divisions/divisions-api';
 import { EmptyState } from '../admin/shared';
 import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
@@ -46,7 +47,10 @@ export function PlayersScreen() {
   const [form, setForm] = useState<OpenForm | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [moving, setMoving] = useState(false);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
+  /** Set by a successful move: the notice takes the focus when it is shown (DIV-003 AC2, keyboard and screen reader). */
+  const focusNoticeNext = useRef(false);
 
   const filter: PlayersFilter = {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
@@ -74,14 +78,24 @@ export function PlayersScreen() {
     queryFn: () => adminRequest(queryClient, () => fetchPlayers({})),
     retry: false,
   });
-  // A player the list no longer has is left out of the selection here, while it is read; the stored ids are not used.
-  const present = everyone.data ? new Set(everyone.data.map((player) => player.id)) : null;
-  const selection: ReadonlySet<string> = present ? new Set([...selected].filter((id) => present.has(id))) : selected;
-
   const rows = players.data ?? [];
+  const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
+  // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
+  // after the list was read is found by a search, so the rows count as known too (DIV-003 AC1).
+  const knownIds = everyone.data ? new Set([...everyone.data.map((player) => player.id), ...rowIds]) : null;
+  const selection: ReadonlySet<string> = knownIds ? new Set([...selected].filter((id) => knownIds.has(id))) : selected;
+  // Selected players the current filter hides: they are still counted (DIV-003 AC1).
+  const hiddenCount = isFiltered && players.data ? [...selection].filter((id) => !rowIds.has(id)).length : 0;
+
+  /** A ticked player the unfiltered list does not know yet: that list is read again, so the next answer has him. */
+  function refreshIfUnknown(ids: readonly string[]) {
+    const known = new Set((everyone.data ?? []).map((player) => player.id));
+    if (ids.some((id) => !known.has(id))) void queryClient.invalidateQueries({ queryKey: playersKey({}) });
+  }
 
   function toggleOne(id: string) {
+    refreshIfUnknown([id]);
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -92,6 +106,7 @@ export function PlayersScreen() {
 
   /** Selects every shown player, or clears the shown ones when all of them are already selected. */
   function toggleShown(ids: readonly string[]) {
+    refreshIfUnknown(ids);
     setSelected((current) => {
       const allIn = ids.every((id) => current.has(id));
       const next = new Set(current);
@@ -103,11 +118,22 @@ export function PlayersScreen() {
     });
   }
 
-  function moved(outcome: MoveOutcome) {
+  /** After a move, or a lost answer, everything that shows players or groups is read again: the server's data. */
+  function refreshAfterMove() {
     void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+    void queryClient.invalidateQueries({ queryKey: divisionsKey });
+    void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+    void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+  }
+
+  function moved(outcome: MoveOutcome) {
+    refreshAfterMove();
     setSelected(new Set());
-    const text = t('bulk.moved', { count: outcome.count, division: outcome.divisionName });
-    setNotice(outcome.uneven ? `${text} ${t('bulk.unevenWarning')}` : text);
+    const parts = [t('bulk.moved', { count: outcome.count, division: outcome.divisionName })];
+    if (outcome.noGroupYet) parts.push(t('bulk.noGroupYet'));
+    if (outcome.uneven) parts.push(t('bulk.unevenWarning'));
+    focusNoticeNext.current = true;
+    setNotice(parts.join(' '));
   }
   // Known names stay while a refresh fails: a loaded answer wins over the error state.
   const lookup: DivisionLookup = divisions.data
@@ -191,6 +217,7 @@ export function PlayersScreen() {
         selectedIds={selection}
         onToggle={toggleOne}
         onToggleAll={toggleShown}
+        selectionDisabled={moving}
       />
     );
   }
@@ -233,16 +260,32 @@ export function PlayersScreen() {
           </button>
         </div>
         {notice && (
-          <p className="admin-players-notice" role="status">
+          <p
+            className="admin-players-notice"
+            role="status"
+            tabIndex={-1}
+            ref={(element) => {
+              if (element && focusNoticeNext.current) {
+                focusNoticeNext.current = false;
+                element.focus();
+              }
+            }}
+          >
             {notice}
           </p>
         )}
         {selection.size > 0 && (
           <BulkMoveBar
             selectedIds={[...selection]}
+            hiddenCount={hiddenCount}
             divisions={divisionOptions}
+            onStart={() => {
+              setNotice(null);
+              setMoving(true);
+            }}
+            onEnd={() => setMoving(false)}
             onMoved={moved}
-            onRefreshList={() => void queryClient.invalidateQueries({ queryKey: playersListPrefix() })}
+            onRefreshList={refreshAfterMove}
           />
         )}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}

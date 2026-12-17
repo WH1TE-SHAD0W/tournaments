@@ -234,3 +234,24 @@ test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the las
   await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).uncheck();
   await expect(bar).toHaveCount(0);
 });
+
+test('DIV-003 AC2 and phone layout: with the bulk bar open the controls are 44 px and the page does not scroll sideways', async ({ page }) => {
+  await fakeServer(page);
+  await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  await expect(bar).toBeVisible();
+  // The row's box is its 44 px wrapper; the native checkbox sits inside it.
+  const controls = [
+    page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).locator('xpath=..'),
+    bar.getByRole('combobox', { name: 'Presunúť vybraných hráčov do' }),
+    bar.getByRole('button', { name: 'Presunúť vybraných' }),
+  ];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

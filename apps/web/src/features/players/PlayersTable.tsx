@@ -41,23 +41,23 @@ function DivisionCell({ divisionId, lookup }: { divisionId: string | null; looku
 }
 
 /** The selection checkbox: its own 44 px box, so a finger hits the box and not just the 20 px square. */
-function SelectBox({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+function SelectBox({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: () => void; disabled: boolean }) {
   return (
     <span className="admin-check">
-      <input type="checkbox" aria-label={label} checked={checked} onChange={onChange} />
+      <input type="checkbox" aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </span>
   );
 }
 
 /** The header box: checked when every shown row is selected, mixed when only some are. */
-function SelectAllBox({ label, checked, mixed, onChange }: { label: string; checked: boolean; mixed: boolean; onChange: () => void }) {
+function SelectAllBox({ label, checked, mixed, onChange, disabled }: { label: string; checked: boolean; mixed: boolean; onChange: () => void; disabled: boolean }) {
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (box.current) box.current.indeterminate = mixed;
   }, [mixed]);
   return (
     <span className="admin-check">
-      <input ref={box} type="checkbox" aria-label={label} checked={checked} onChange={onChange} />
+      <input ref={box} type="checkbox" aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </span>
   );
 }
@@ -73,6 +73,7 @@ function PlayerRow({
   editDisabled,
   selected,
   onToggle,
+  selectionDisabled,
 }: {
   player: AdminPlayer;
   lookup: DivisionLookup;
@@ -80,12 +81,13 @@ function PlayerRow({
   editDisabled: boolean;
   selected: boolean;
   onToggle: (id: string) => void;
+  selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
   return (
     <tr aria-selected={selected || undefined}>
       <td>
-        <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} />
+        <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />
       </td>
       <td>
         <span className="admin-player-cell">
@@ -122,6 +124,7 @@ export function PlayersTable({
   selectedIds,
   onToggle,
   onToggleAll,
+  selectionDisabled,
 }: {
   players: readonly AdminPlayer[];
   divisions: DivisionLookup;
@@ -133,6 +136,8 @@ export function PlayersTable({
   onToggle: (id: string) => void;
   /** Selects every shown player, or clears the shown ones when all of them are selected. */
   onToggleAll: (ids: readonly string[]) => void;
+  /** While a move is on its way the boxes are off: the selection cannot change under the request. */
+  selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
   const shownSelected = players.filter((player) => selectedIds.has(player.id)).length;
@@ -149,6 +154,7 @@ export function PlayersTable({
                 checked={allShown}
                 mixed={shownSelected > 0 && !allShown}
                 onChange={() => onToggleAll(players.map((player) => player.id))}
+                disabled={selectionDisabled}
               />
             </th>
             <th scope="col">{t('columns.name')}</th>
@@ -164,7 +170,7 @@ export function PlayersTable({
         </thead>
         <tbody>
           {players.map((player) => (
-            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} editDisabled={editDisabled} selected={selectedIds.has(player.id)} onToggle={onToggle} />
+            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} editDisabled={editDisabled} selected={selectedIds.has(player.id)} onToggle={onToggle} selectionDisabled={selectionDisabled} />
           ))}
         </tbody>
       </table>
