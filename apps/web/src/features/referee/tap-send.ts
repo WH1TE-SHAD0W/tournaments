@@ -1,4 +1,4 @@
-import { confirmedFromMatch, type Confirmed, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
+import { confirmedFromMatch, type Confirmed, type ConfirmReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
 
 /**
  * Sends one tap to `POST /api/referee/matches/:id/tap` (SCO-005, LIV-003). It uses `fetch` and not the typed RPC
@@ -18,6 +18,7 @@ export type ActionOutcome<T> =
   | { kind: 'no-answer'; retryAfterMs: number | null };
 export type TapOutcome = ActionOutcome<TapReply>;
 export type UndoOutcome = ActionOutcome<UndoReply>;
+export type ConfirmOutcome = ActionOutcome<ConfirmReply>;
 
 interface RefusedBody {
   code?: unknown;
@@ -46,7 +47,7 @@ export async function sendTap(
   tap: PendingTap,
   input: { version: number; deviceId: string; signal: AbortSignal },
 ): Promise<TapOutcome> {
-  return sendAction<TapReply>(matchId, 'tap', tap.requestId, { version: input.version, seq: tap.seq, player: tap.side, deviceId: input.deviceId }, input.signal);
+  return sendAction<TapReply>(matchId, 'tap', 'tap', tap.requestId, { version: input.version, seq: tap.seq, player: tap.side, deviceId: input.deviceId }, input.signal);
 }
 
 /** Undo (SCO-008): the same request id and seq on a repeat, like a tap. The reply is the server's new state. */
@@ -55,20 +56,33 @@ export async function sendUndo(
   undo: { requestId: string; seq: number; version: number },
   input: { deviceId: string; signal: AbortSignal },
 ): Promise<UndoOutcome> {
-  return sendAction<UndoReply>(matchId, 'undo', undo.requestId, { version: undo.version, seq: undo.seq, deviceId: input.deviceId }, input.signal);
+  return sendAction<UndoReply>(matchId, 'undo', 'undo', undo.requestId, { version: undo.version, seq: undo.seq, deviceId: input.deviceId }, input.signal);
 }
 
-/** One request to `POST /api/referee/matches/:id/<action>`; the reply is read from the body's key of the same name. */
-async function sendAction<T extends TapReply>(
+/**
+ * Confirm of a finished set (SCO-006 AC2): `POST /matches/:id/confirm-set`, with the reply under `confirm`. The same
+ * request id and seq on a repeat, like a tap; the server answers a repeat with the result it has stored.
+ */
+export async function sendConfirm(
   matchId: string,
-  action: 'tap' | 'undo',
+  confirm: { requestId: string; seq: number; version: number },
+  input: { deviceId: string; signal: AbortSignal },
+): Promise<ConfirmOutcome> {
+  return sendAction<ConfirmReply>(matchId, 'confirm-set', 'confirm', confirm.requestId, { version: confirm.version, seq: confirm.seq, deviceId: input.deviceId }, input.signal);
+}
+
+/** One request to `POST /api/referee/matches/:id/<path>`; the reply is read from the body's key `replyKey`. */
+async function sendAction<T extends { seq: number }>(
+  matchId: string,
+  path: 'tap' | 'undo' | 'confirm-set',
+  replyKey: 'tap' | 'undo' | 'confirm',
   requestId: string,
   payload: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<ActionOutcome<T>> {
   let response: Response;
   try {
-    response = await fetch(`/api/referee/matches/${encodeURIComponent(matchId)}/${action}`, {
+    response = await fetch(`/api/referee/matches/${encodeURIComponent(matchId)}/${path}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Request-ID': requestId },
@@ -84,7 +98,7 @@ async function sendAction<T extends TapReply>(
   const body: unknown = await response.json().catch(() => null);
 
   if (response.ok) {
-    const reply = (body as Record<string, unknown> | null)?.[action] as T | undefined;
+    const reply = (body as Record<string, unknown> | null)?.[replyKey] as T | undefined;
     // A body we cannot read is no answer: the same request id gets the stored result back.
     if (!reply || typeof reply.seq !== 'number') return { kind: 'no-answer', retryAfterMs };
     return { kind: 'applied', reply };
