@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { lazy, Suspense } from 'react';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PlayerRegistration } from '../PlayerRegistration';
 
@@ -9,10 +10,15 @@ const mockRegisterPost = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
   // The route file calls createFileRoute(path)(options): keep the options so the page component can be rendered.
+  // The build plugin may split the route's component into a lazy chunk; render it the same way.
+  lazyRouteComponent: (load: () => Promise<Record<string, React.ComponentType>>, name = 'default') =>
+    lazy(async () => ({ default: (await load())[name] })),
   createFileRoute: () => (options: unknown) => ({ options }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// `t` must be one stable object: the form's effect depends on it.
+const translation = { t: (key: string) => key };
+vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
   api: { api: { register: { $post: (...a: unknown[]) => mockRegisterPost(...a), $get: async () => ({ json: async () => ({ open: true, valid: true, fields: {} }) }) } } },
 }));
@@ -48,11 +54,11 @@ describe('REG-003 AC1: from the form to the link on the confirmation page when t
     cleanup();
 
     const { Route } = (await import('@/routes/register.confirmation.index')) as unknown as {
-      Route: { options: { component: () => React.ReactElement } };
+      Route: { options: { component: React.ComponentType } };
     };
     const Page = Route.options.component;
-    render(<Page />);
-    expect(screen.getByText(`${window.location.origin}/player?token=tok_memory_only_1`)).toBeTruthy();
+    render(<Suspense fallback={null}><Page /></Suspense>);
+    expect(await screen.findByText(`${window.location.origin}/player?token=tok_memory_only_1`)).toBeTruthy();
     expect(screen.getByText('linkNotSaved')).toBeTruthy();
     expect(screen.getByText('status_pending')).toBeTruthy();
   });
