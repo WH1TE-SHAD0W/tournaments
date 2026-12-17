@@ -6,10 +6,15 @@ import { Hono } from 'hono';
 import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.js';
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
+import { staticCacheHeaders } from './lib/static-cache.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createDivisionsRoutes } from './modules/divisions/routes.js';
+import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
-import { createAuth } from './modules/auth/auth.js';
+import { createPublicRoutes } from './modules/public/routes.js';
+import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
+import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createPool, createDb, type Db } from './lib/db.js';
@@ -28,6 +33,8 @@ export interface CreateAppOptions {
   logger?: Logger;
   /** Database instance override (for tests/DI). */
   db?: Db;
+  /** Better Auth settings override (tests); defaults to the environment. */
+  authSettings?: AuthSettings;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -53,31 +60,43 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
-  const authInstance = options.db ? createAuth(options.db) : undefined;
-  const adminMiddleware = authInstance ? createAdminAuthMiddleware(authInstance) : createAdminAuthMiddleware();
+  // One Better Auth on the app's own database instance (no second pool).
+  const authSettings = options.authSettings ?? readAuthSettings();
+  const authInstance = createAuth(database, authSettings);
+  const adminMiddleware = createAdminAuthMiddleware(authInstance);
 
   const adminApi = new Hono()
     .use('*', adminMiddleware)
     .route('/players', createRegistrationRoutes(database))
+    // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
+    .route('/divisions', createDivisionsRoutes(database))
+    .route('/tables', createTablesRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
+    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))
+    // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
+    .route('/public', createPublicRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()
     .use('*', requestLogger(options.logger))
     .use('*', securityHeaders())
     .all('/api', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
-    .route('/api', api);
+    .route('/api', api)
+    // Real upgrades are answered by the live hub before Hono sees them; a plain request must not reach the SPA fallback.
+    .all('/ws', (c) => errorResponse(c, 400, ERROR_CODES.BAD_REQUEST));
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });
     const spaIndex = serveStatic({ root: staticDir, path: 'index.html' });
+
+    app.use('*', staticCacheHeaders(isApiPath));
 
     app.use('*', (c, next) => {
       if (isApiPath(c.req.path)) {
@@ -85,6 +104,9 @@ export function createApp(options: CreateAppOptions = {}) {
       }
       return staticAssets(c, next);
     });
+
+    // A missing hashed file must never answer with the page (a script address would get HTML).
+    app.get('/assets/*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
     app.get('*', (c, next) => {
       if (isApiPath(c.req.path) || !existsSync(join(staticDir, 'index.html'))) {

@@ -18,7 +18,8 @@
       },
       "stage": {
         "group": "Skupina",
-        "playoff": "Play-off"
+        "playoff": "Play-off",
+        "decider": "Rozhodujúci zápas"
       },
       "status": {
         "scheduled": "Naplánovaný",

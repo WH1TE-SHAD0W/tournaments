@@ -8,7 +8,7 @@ export const matches = pgTable('matches', {
   id: text('id').primaryKey(),
   divisionId: text('division_id').notNull().references(() => divisions.id, { onDelete: 'cascade' }),
   groupId: text('group_id').references(() => groups.id, { onDelete: 'set null' }),
-  stage: text('stage', { enum: ['group', 'playoff'] }).notNull().default('group'),
+  stage: text('stage', { enum: ['group', 'playoff', 'decider'] }).notNull().default('group'),
   round: integer('round').notNull(),
   playerAId: uuid('player_a_id').references(() => players.id, { onDelete: 'set null' }),
   playerBId: uuid('player_b_id').references(() => players.id, { onDelete: 'set null' }),
@@ -18,7 +18,9 @@ export const matches = pgTable('matches', {
   status: text('status', { enum: ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] }).notNull().default('scheduled'),
   bestOf: integer('best_of').notNull().default(3),
   nextMatchId: text('next_match_id'),
+  nextMatchSlot: text('next_match_slot', { enum: ['A', 'B'] }),
   loserNextMatchId: text('loser_next_match_id'),
+  loserNextMatchSlot: text('loser_next_match_slot', { enum: ['A', 'B'] }),
   winnerId: uuid('winner_id').references(() => players.id, { onDelete: 'set null' }),
   lockDeviceId: text('lock_device_id'),
   lockExpiry: timestamp('lock_expiry', { withTimezone: true }),
@@ -44,3 +46,21 @@ export const games = pgTable('games', {
 
 export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
+
+/**
+ * Issue flags a referee raises to the admin (SCO-010 item 3): kind, the referee's typed name, the
+ * table and match (set null if either is deleted), when raised and when resolved (null = open).
+ * No free-text note.
+ */
+export const issueFlags = pgTable('issue_flags', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind', { enum: ['injury', 'dispute', 'table_problem'] }).notNull(),
+  refereeName: text('referee_name').notNull(),
+  tableId: text('table_id').references(() => tables.id, { onDelete: 'set null' }),
+  matchId: text('match_id').references(() => matches.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+});
+
+export type IssueFlag = typeof issueFlags.$inferSelect;
+export type NewIssueFlag = typeof issueFlags.$inferInsert;

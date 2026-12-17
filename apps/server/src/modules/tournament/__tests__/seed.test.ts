@@ -3,20 +3,14 @@ import { createTestDatabase } from '../../../lib/test-db.js';
 import { seedTournament } from '../seed.js';
 import { tournaments } from '../schema.js';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
-import * as schema from '../../../db/schema.js';
 
 describe('Tournament Seed Script (PLT-011)', () => {
   it('PLT-011 AC1: seed script creates tournament with synthetic Slovak names in every default division', async () => {
-    const { connectionString, cleanup } = await createTestDatabase();
+    const { connectionString, db, cleanup } = await createTestDatabase();
     try {
       await seedTournament(connectionString);
 
-      const pool = new pg.Pool({ connectionString });
-      const testDb = drizzle(pool, { schema });
-      const [stored] = await testDb.select().from(tournaments).where(eq(tournaments.id, 'current'));
-      await pool.end();
+      const [stored] = await db.select().from(tournaments).where(eq(tournaments.id, 'current'));
 
       expect(stored).toBeDefined();
       expect(stored.name).toBe('Slovenský pohár 2026');

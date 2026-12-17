@@ -47,25 +47,26 @@ apps/
       styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
 packages/
   rules/src/                   pure functions (RUL-*), tested with Vitest
-design/v0/                     the owner's v0 exports, read-only: the only source of screen design
-                               (ADR 0012); ported into apps/web/src/features/<feature>/
+design/v0/                     the owner's v0 exports, read-only: the source of the look
+                               (ADRs 0012, 0015); ported into apps/web/src/features/<feature>/
 e2e/                           Playwright, WebKit, phone 390×844 and TV 1920×1080
 load/                          load test for 250 viewers + 10 referees (LIV-010)
 compose/                       staging and production Compose files, .env.example
 ```
 
 Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`, `playoffs`,
-`public`, `admin`, `privacy`. A module uses another only through that module's `service.ts`.
+`public`, `config` (the two public settings the web app needs at start), `admin`, `privacy`. A module uses another only through that module's `service.ts`.
 
 ## Who may call what
 
 | Caller | How it is checked | Routes |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /health` |
+| Public | nothing, rate-limited | `GET /ws` (LIV-004: read-only WebSocket, Origin checked, socket caps instead of the rate limit), `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
 | Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
 | Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
+| Admin signing in | JSON only, `Origin` equal to `APP_ORIGIN`, wrong passwords counted per browser (ADM-001) | `/api/auth/*`: only sign-in, sign-out, get-session, password reset and e-mail verification; sign-up and everything else answer `404` |
 
 A new public route needs a spec requirement that asks for it.
 
@@ -76,6 +77,24 @@ A new public route needs a spec requirement that asks for it.
    table's sequence number, `NOTIFY table_<id>` with the score event.
 4. On commit, every instance's `LISTEN` connection receives the event and pushes it to the WebSocket
    clients subscribed to that table.
+
+## WebSocket hub (LIV-004, #255)
+`GET /ws` (public, read-only, Origin checked against `APP_ORIGIN`) takes JSON messages
+`{action:"subscribe"|"unsubscribe", table}` and pushes `{type:"event", event}` for every event of a
+subscribed table in order, plus `{type:"subscribed"|"unsubscribed"}` acknowledgements and
+`{type:"error", code}` (`BAD_MESSAGE`, `MESSAGE_TOO_LARGE`, `UNKNOWN_ACTION`, `INVALID_TABLE`,
+`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`; the frame names its `table` when the id was well formed).
+`subscribed` comes only once the table's channel is listened on, so a client loads its data after it.
+`INVALID_TABLE` is given only after a table read that started after the request succeeded; while that read is
+throttled (at most one per 2 s) or failed, the answer is `UNAVAILABLE` and the client retries.
+Up to 60 messages (subscribe and unsubscribe alike) may queue on one socket; more are refused with `RATE_LIMITED`.
+When a table is deleted, its followers get `{type:"unsubscribed", table}` and stop following it.
+After the server's LISTEN connection was lost and came back, and after the first database connection of a
+starting server, it sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps
+its subscriptions. Close 1012 means the server restarts (reconnect and resubscribe); a client that was too slow is
+cut off and sees 1006, which is treated like 1012; 1008 means too many bad messages (wait minutes). Limits and the
+full protocol are in `modules/live/hub.ts`. The hub reads the table list through the app's shared pool, once every
+15 s and on demand as described above. Nothing is kept beyond the open sockets, so two instances behave the same.
 
 ## Event shape (LIV-002)
 ```ts
@@ -94,8 +113,9 @@ Objects (ADR 0004).
 - Translations in `apps/web/src/locales/sk/`; the server sends error codes only.
 - Layout by module (ADR 0011, Proposed).
 
-## Screens are ported from v0 (ADR 0012)
+## Screens are ported from v0 (ADRs 0012, 0015)
 The owner designs each screen in v0 and exports it to `design/v0/` (see its screen map). A port keeps the
 markup, shadcn/ui components and Tailwind classes, and replaces only Next.js APIs (with Vite and
 TanStack Router), mock data (with the RPC client and TanStack Query) and text (with `t()` keys in
-`locales/sk/`, English translated into Slovak). Agents never design what the export lacks.
+`locales/sk/`, English translated into Slovak). What the export lacks is
+composed from its existing parts.

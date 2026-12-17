@@ -42,6 +42,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/lib/api', () => ({
   api: {
     api: {
+      public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } },
       register: {
         $post: (...args: unknown[]) => mockRegisterPost(...args),
       },
@@ -92,10 +93,8 @@ describe('REG-003 AC1: Registration, confirmation page, and personal link storag
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith({
-        to: '/register/confirmation/$token',
-        params: { token: 'tok_register_12345' },
-      });
+      // The token is stored, not put in the address (web rules item 8).
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' });
     });
 
     expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toBe(

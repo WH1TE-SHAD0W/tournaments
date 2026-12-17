@@ -1,45 +1,86 @@
-import type { Context, Next } from 'hono';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { createTableSchema, updateTableSchema } from './validation.js';
+import { createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
+import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
+import { AppError, ERROR_CODES } from '../../lib/errors.js';
 
-export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
+/** The signed-in admin, set by the admin middleware; the audit actor (ADM-005). */
+function actorOf(c: Context): string | undefined {
+  return (c.get('user' as never) as { email?: string } | undefined)?.email;
+}
+
+/** The JSON body; anything that is not JSON is a 400, never a 500. */
+async function readJson(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
+  }
+}
+
+/**
+ * Tables router. It is mounted only under `/api/admin` (app.ts), whose admin middleware guards every
+ * route here, including the list; the router has no auth layer of its own (auth runs once).
+ */
+export function createTablesRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
   const app = new Hono();
 
-  // Public list tables
+  // Admin list of tables
   app.get('/', async (c) => {
     const tournamentId = c.req.query('tournamentId') || 'current';
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });
 
-  // Admin create table
+  // Admin create table (the server makes the id)
   app.post(
     '/',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: createTableSchema }),
     async (c) => {
-      const input = await c.req.json();
-      const created = await tablesService.createTable(db, input);
+      const input = createTableSchema.parse(await readJson(c));
+      const created = await tablesService.createTable(db, input, actorOf(c));
       return c.json(created, 201);
+    }
+  );
+
+  // Admin moves, reorders or swaps queued matches (TAB-004 AC1 to AC3)
+  app.post(
+    '/queue-changes',
+    idempotency,
+    validateRequest({ body: queueChangeSchema }),
+    async (c) => {
+      const input = queueChangeSchema.parse(await readJson(c));
+      const actor = actorOf(c);
+      try {
+        const result = await changeQueue(db, input, actor);
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value);
+      } catch (err) {
+        if (err instanceof QueueChangeRefusedError) {
+          return c.json({ code: err.code, reason: err.reason }, 409);
+        }
+        throw err;
+      }
     }
   );
 
   // Admin update (relabel / status) table
   app.patch(
     '/:id',
-    adminAuthMiddleware,
+    // The id is checked before the idempotency middleware stores the path (a NUL cannot be stored).
+    validateRequest({ param: tableIdParamSchema }),
     idempotency,
     validateRequest({ body: updateTableSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const input = await c.req.json();
-      const updated = await tablesService.updateTable(db, id, input);
+      const input = updateTableSchema.parse(await readJson(c));
+      const updated = await tablesService.updateTable(db, id, input, actorOf(c));
       return c.json(updated);
     }
   );
@@ -47,11 +88,11 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
   // Admin delete table
   app.delete(
     '/:id',
-    adminAuthMiddleware,
+    validateRequest({ param: tableIdParamSchema }),
     idempotency,
     async (c) => {
       const id = c.req.param('id');
-      await tablesService.deleteTable(db, id);
+      await tablesService.deleteTable(db, id, actorOf(c));
       return c.json({ success: true });
     }
   );

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
-import { storePersonalLink } from "@/lib/personal-link";
+import { RpcError } from "@/lib/rpc";
+import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
+import { handOverRegistrationStatus } from "@/lib/registration-handover";
 
 declare global {
   interface Window {
@@ -22,37 +24,77 @@ declare global {
   }
 }
 
+type ContactFields = { phone: boolean; email: boolean };
+const NO_CONTACT_FIELDS: ContactFields = { phone: false, email: false };
+// Same limits as the server (REG-002 AC1): phone 6 to 20 characters of digits, spaces, +, - and brackets; email up to 254.
+const PHONE_PATTERN = /^[0-9 +()-]{6,20}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// A field is shown only when the server says exactly `true`; anything else (an error, a reply without the key) is off.
+// `closed` is true only when the server says so (`open` or `valid` is exactly false): a wrong or old key looks
+// the same as a closed window. No answer at all (offline) is "unknown": the form stays and a send tells.
+type FormState = { fields: ContactFields; closed: boolean };
+// `null` means no answer: the caller keeps what it has.
+async function loadFormState(registrationKey: string): Promise<FormState | null> {
+  try {
+    // The typed client: same timeout as every other call, and a non-2xx answer throws (treated as no answer).
+    const res = await api.api.register.$get({ query: registrationKey ? { t: registrationKey } : {} });
+    const data = (await res.json()) as { open?: unknown; valid?: unknown; fields?: { phone?: unknown; email?: unknown } } | null;
+    return {
+      fields: { phone: data?.fields?.phone === true, email: data?.fields?.email === true },
+      closed: data?.open === false || data?.valid === false,
+    };
+  } catch (_err) {
+    return null;
+  }
+}
+
 export function PlayerRegistration() {
   const navigate = useNavigate();
   const { t } = useTranslation("registration");
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  // REG-002 AC1: the admin decides which optional contact fields the form shows (all off until the server says so).
+  const [contactFields, setContactFields] = useState<ContactFields>(NO_CONTACT_FIELDS);
+  // REG-001 AC3, REG-005 AC1: what the server says about the window and the cap, before and while sending.
+  const [closed, setClosed] = useState(false);
+  const [full, setFull] = useState(false);
   const [parentConsent, setParentConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
-  const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string }>({
-    name: "Rally Open",
-    venue: "Slovensko",
-    date: "2026-12-29",
-  });
+  const submittingRef = useRef(false);
+  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
+  const wasBlockedRef = useRef(false);
+  const widgetIdRef = useRef<string | undefined>(undefined);
+  // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
+  // nothing is shown in their place (no invented values).
+  const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
 
   const siteKey = (import.meta as unknown as { env: Record<string, string> }).env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
 
   useEffect(() => {
-    fetch('/api/tournament')
-      .then(res => res.json())
-      .then(data => {
-        if (data && typeof data === 'object' && 'name' in data) {
-          setTournamentInfo({
-            name: (data as { name: string }).name,
-            venue: (data as { venue: string }).venue || "Slovensko",
-            date: (data as { date: string }).date || "2026-12-29",
-          });
+    let cancelled = false;
+    void api.api.public.tournament
+      .$get()
+      .then(async (res) => (await res.json()) as unknown)
+      .then((data) => {
+        if (cancelled) return;
+        const { name, venue, date } = (data ?? {}) as { name?: unknown; venue?: unknown; date?: unknown };
+        if (typeof name === "string") {
+          setTournamentInfo({ name, venue: typeof venue === "string" ? venue : "", date: typeof date === "string" ? date : "" });
         }
       })
       .catch(() => {});
+
+    void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+      if (cancelled || !state) return;
+      setContactFields(state.fields);
+      if (state.closed) setClosed(true);
+    });
 
     // Load Cloudflare Turnstile script dynamically
     const scriptId = "cloudflare-turnstile-script";
@@ -75,7 +117,7 @@ export function PlayerRegistration() {
     function renderWidget() {
       if (window.turnstile) {
         try {
-          window.turnstile.render("#turnstile-container", {
+          widgetIdRef.current = window.turnstile.render("#turnstile-container", {
             sitekey: siteKey,
             callback: (token: string) => {
               setTurnstileToken(token);
@@ -95,7 +137,18 @@ export function PlayerRegistration() {
         }
       }
     }
+    return () => {
+      cancelled = true;
+    };
   }, [siteKey, t]);
+
+  // When a closed or full page replaces the form, focus moves to its heading; after "try again" it goes back to the form.
+  useEffect(() => {
+    const blocked = closed || full;
+    if (blocked) panelHeadingRef.current?.focus();
+    else if (wasBlockedRef.current) document.getElementById("player-name")?.focus();
+    wasBlockedRef.current = blocked;
+  }, [closed, full]);
 
   const numericAge = age ? Number(age) : NaN;
   const isUnder16 = !isNaN(numericAge) && numericAge < 16;
@@ -114,6 +167,14 @@ export function PlayerRegistration() {
     if (!sex) {
       nextErrors.sex = t("errors.sexRequired");
     }
+    const cleanPhone = contactFields.phone ? phone.trim() : "";
+    const cleanEmail = contactFields.email ? email.trim() : "";
+    if (cleanPhone && !PHONE_PATTERN.test(cleanPhone)) {
+      nextErrors.phone = t("errors.phoneInvalid");
+    }
+    if (cleanEmail && (cleanEmail.length > 254 || !EMAIL_PATTERN.test(cleanEmail))) {
+      nextErrors.email = t("errors.emailInvalid");
+    }
     if (isUnder16 && !parentConsent) {
       nextErrors.parentConsent = t("errors.parentConsentRequired");
     }
@@ -123,11 +184,23 @@ export function PlayerRegistration() {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
+    // A second tap while the first attempt is on its way must not send a second request.
+    if (submittingRef.current) return;
 
     const urlParams = new URLSearchParams(window.location.search);
     const registrationKey = urlParams.get("t") || "";
 
+    submittingRef.current = true;
     setSubmitting(true);
+    // Turnstile tokens work once: whatever the answer, ask the widget for a new one.
+    const renewToken = () => {
+      setTurnstileToken("");
+      try {
+        window.turnstile?.reset(widgetIdRef.current);
+      } catch (_err) {
+        // The widget may be gone; the next submit then asks for the check again.
+      }
+    };
     try {
       const serverSex = sex === "Muž" ? "M" : sex === "Žena" ? "F" : "other";
       const res = await api.api.register.$post({
@@ -136,47 +209,83 @@ export function PlayerRegistration() {
           name: cleanName,
           age: numericAge,
           sex: serverSex,
+          // Blank means absent; a field that is off is never sent. Held in memory only, never stored in the browser.
+          phone: cleanPhone || undefined,
+          email: cleanEmail || undefined,
           parentConsent: isUnder16 ? parentConsent : undefined,
           cfTurnstileToken: turnstileToken,
         },
       });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        if (errData && typeof errData === 'object' && 'code' in errData) {
-          const code = (errData as { code: string }).code;
-          if (code === 'REGISTRATION_CLOSED') {
-            setErrors({ form: t("errors.registrationClosed") });
-          } else if (code === 'TURNSTILE_FAILED') {
-            setErrors({ turnstile: t("errors.turnstileFailed") });
-          } else if (code === 'VALIDATION_ERROR' && 'field' in errData) {
-            const field = (errData as { field: string }).field;
-            if (field === 'name') nextErrors.name = t("errors.invalidName");
-            else if (field === 'age') nextErrors.age = t("errors.invalidAge");
-            else if (field === 'sex') nextErrors.sex = t("errors.invalidSex");
-            else if (field === 'parentConsent') nextErrors.parentConsent = t("errors.parentConsentRequiredApi");
-            setErrors(nextErrors);
-          } else {
-            setErrors({ form: t("errors.registrationError") });
-          }
-        } else {
-          setErrors({ form: t("errors.registrationError") });
-        }
-        setSubmitting(false);
-        return;
-      }
-
-      const data = (await res.json()) as { player?: { id?: string; name?: string; divisionId?: string | null }; personalToken?: string };
+      const data = (await res.json()) as { personalToken?: string; player?: { status?: unknown } };
+      handOverRegistrationStatus(data.player?.status);
       const token = data.personalToken || "";
       if (token) {
+        // The token goes to local storage only; it never enters the address (REG-003, web rules item 8).
+        // It is also handed over in memory, so the confirmation page has it when the browser keeps nothing.
+        handOverPersonalToken(token);
         storePersonalLink(token);
-        navigate({ to: "/register/confirmation/$token", params: { token } });
+        navigate({ to: "/register/confirmation" });
       } else {
         navigate({ to: "/player" });
       }
-    } catch (_err) {
-      setErrors({ form: t("errors.connectionError") });
+    } catch (err) {
+      // No answer (connection lost, timeout, 429, 502 to 504): keep the token, so that trying again
+      // sends the same request and the server can replay the result if it did get the first one.
+      const noAnswer = !(err instanceof RpcError) || err.status === 429 || (err.status >= 502 && err.status <= 504);
+      if (!noAnswer) renewToken();
+      setErrors(errorsFor(err));
+      submittingRef.current = false;
       setSubmitting(false);
+    }
+  };
+
+  const errorsFor = (err: unknown): typeof errors => {
+    if (!(err instanceof RpcError)) {
+      return { form: t("errors.connectionError") };
+    }
+    if (err.status === 429) {
+      const seconds = err.retryAfter;
+      if (seconds === undefined) return { form: t("errors.rateLimited") };
+      return {
+        form: seconds >= 60
+          ? t("errors.rateLimitedMinutes", { minutes: Math.ceil(seconds / 60) })
+          : t("errors.rateLimitedSeconds", { seconds: Math.max(1, seconds) }),
+      };
+    }
+    switch (err.code) {
+      case "REGISTRATION_CLOSED":
+        // Closed in between (REG-001 AC3): the closed page replaces the form; what was typed is kept in memory.
+        setClosed(true);
+        return {};
+      case "REGISTRATION_FULL":
+        // Full in between (REG-005 AC1): the full page, with a way back to the form and its input.
+        setFull(true);
+        return {};
+      case "TURNSTILE_FAILED":
+        return { turnstile: t("errors.turnstileFailed") };
+      case "VALIDATION_ERROR":
+        if (err.field === "name") return { name: t("errors.invalidName") };
+        if (err.field === "age") return { age: t("errors.invalidAge") };
+        if (err.field === "sex") return { sex: t("errors.invalidSex") };
+        if (err.field === "phone" || err.field === "email") {
+          // The server names the field: show it next to the field. It also refuses a field the admin switched
+          // off meanwhile, so ask again which fields are on; a field that is gone cannot carry the message.
+          const named = err.field;
+          void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+            // No answer: keep the fields as they are, so that what was typed is still sent on the next try.
+            if (!state) return;
+            setContactFields(state.fields);
+            if (!state.fields[named]) setErrors((curr) => ({ ...curr, [named]: undefined, form: t("errors.contactFieldOff") }));
+          });
+          return named === "phone" ? { phone: t("errors.invalidPhone") } : { email: t("errors.invalidEmail") };
+        }
+        if (err.field === "parentConsent") return { parentConsent: t("errors.parentConsentRequiredApi") };
+        return { form: t("errors.registrationError") };
+      default:
+        return err.status >= 502 && err.status <= 504
+          ? { form: t("errors.connectionError") }
+          : { form: t("errors.registrationError") };
     }
   };
 
@@ -193,9 +302,9 @@ export function PlayerRegistration() {
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">
           <div className="registration-edition flex items-center gap-3 text-sm font-semibold tracking-wider text-muted-foreground">
-            <span>{tournamentInfo.name}</span>
+            <span>{tournamentInfo?.name}</span>
             <span className="registration-edition-rule h-px w-12 bg-border" />
-            <span>{tournamentInfo.date.slice(0, 4)}</span>
+            <span>{tournamentInfo?.date.slice(0, 4)}</span>
           </div>
           <p className="player-eyebrow text-xs font-bold tracking-widest text-primary uppercase">{t("editionSubtitle")}</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-none">{t("headlineFirst")}<br /><span className="text-primary">{t("headlineSecond")}</span></h1>
@@ -215,10 +324,22 @@ export function PlayerRegistration() {
             <span className="absolute inset-y-0 left-1/2 border-r border-muted-foreground/30" />
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary/60 shadow-lg" />
           </div>
-          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo.venue}</span>
+          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo?.venue}</span>
         </section>
 
-        <section className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
+        {(closed || full) && (
+          <section className="registration-form-wrap registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4" role="status">
+            <h2 ref={panelHeadingRef} tabIndex={-1} className="text-2xl font-bold focus:outline-none">{closed ? t("closedTitle") : t("fullTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{closed ? t("closedText") : t("errors.registrationFull")}</p>
+            {!closed && (
+              <button type="button" className="registration-submit w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors" onClick={() => setFull(false)}>
+                <span>{t("tryAgainBtn")}</span> <ArrowRight className="w-5 h-5" />
+              </button>
+            )}
+          </section>
+        )}
+        {!closed && (
+        <section hidden={full} className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
           <div className="registration-form-heading mb-6">
             <span className="registration-step text-xs font-bold text-primary tracking-wider uppercase block mb-1">{t("step")}</span>
             <h2 className="text-2xl font-bold">{t("formHeading")}</h2>
@@ -295,6 +416,56 @@ export function PlayerRegistration() {
               </div>
             </div>
 
+            {(contactFields.phone || contactFields.email) && (
+              <div className="registration-form-row grid grid-cols-1 md:grid-cols-2 gap-4">
+            {contactFields.phone && (
+              <div className="player-form-field flex flex-col gap-1.5">
+                <label htmlFor="player-phone" className="text-sm font-semibold flex justify-between">
+                  <span>{t("phoneLabel")}</span>
+                  <span className="text-xs text-muted-foreground uppercase">{t("optionalBadge")}</span>
+                </label>
+                <input
+                  id="player-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder={t("phonePlaceholder")}
+                  value={phone}
+                  onChange={(event) => { setPhone(event.target.value); setErrors((current) => ({ ...current, phone: undefined })) }}
+                  aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={errors.phone ? "player-phone-error" : "player-phone-hint"}
+                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error" role="alert">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
+              </div>
+            )}
+
+            {contactFields.email && (
+              <div className="player-form-field flex flex-col gap-1.5">
+                <label htmlFor="player-email" className="text-sm font-semibold flex justify-between">
+                  <span>{t("emailLabel")}</span>
+                  <span className="text-xs text-muted-foreground uppercase">{t("optionalBadge")}</span>
+                </label>
+                <input
+                  id="player-email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder={t("emailPlaceholder")}
+                  value={email}
+                  onChange={(event) => { setEmail(event.target.value); setErrors((current) => ({ ...current, email: undefined })) }}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "player-email-error" : "player-email-hint"}
+                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error" role="alert">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
+              </div>
+            )}
+              </div>
+            )}
+
             {isUnder16 && (
               <div className="player-form-field flex flex-col gap-1.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
                 <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
@@ -312,22 +483,23 @@ export function PlayerRegistration() {
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
               <div id="turnstile-container" className="flex justify-center" />
-              {errors.turnstile && <span className="field-error text-xs text-destructive text-center">{errors.turnstile}</span>}
+              {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
-            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting}>
+            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting} aria-busy={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
           <div className="registration-security-note flex items-center gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>{t("securityNote")}</span>
+            <span>{t("securityNote")}{(contactFields.phone || contactFields.email) && ` ${t("contactPurpose")}`}</span>
           </div>
           <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground mt-4 gap-2">
             <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
-            <span>{tournamentInfo.name} {t("bulletSeparator")} {tournamentInfo.date.slice(0, 4)}</span>
+            <span>{tournamentInfo ? `${tournamentInfo.name} ${t("bulletSeparator")} ${tournamentInfo.date.slice(0, 4)}` : ""}</span>
           </div>
         </section>
+        )}
       </div>
       <footer className="player-flow-footer flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground border-t pt-4 mt-8">
         <span>{t("footerSeries")}</span>

@@ -271,6 +271,26 @@ export function addPoint(state: MatchScoreState, player: 1 | 2): MatchScoreState
 
 
 
+/** The confirmed sets' point orders, one entry per confirmed set (empty where the order is not known). */
+function paddedSetHistory(state: MatchScoreState): readonly (readonly (1 | 2)[])[] {
+  const have = state.setPointHistory ?? [];
+  return state.sets.map((_, i) => have[i] ?? []);
+}
+
+/**
+ * The order of points when it is complete and agrees with the score (every point is there, each player
+ * has as many as the score says); otherwise null. A set that is finished must end with its winner's point.
+ */
+function knownOrder(order: readonly (1 | 2)[] | undefined, set: FinishedSet): readonly (1 | 2)[] | null {
+  if (!order || order.length !== set.player1Points + set.player2Points) return null;
+  const ones = order.filter((x) => x === 1).length;
+  if (ones !== set.player1Points || order.length - ones !== set.player2Points) return null;
+  if (isSetFinished(set.player1Points, set.player2Points) && order.length > 0) {
+    if (order[order.length - 1] !== (set.player1Points > set.player2Points ? 1 : 2)) return null;
+  }
+  return order;
+}
+
 /**
  * Confirms the current finished set, stores it in the match sets list,
  * and opens the next set (RUL-001 AC4).
@@ -293,6 +313,7 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
   return {
     ...state,
     sets: [...state.sets, finishedSet],
+    setPointHistory: [...paddedSetHistory(state), knownOrder(state.pointHistory, finishedSet) ?? []],
     player1CurrentPoints: 0,
     player2CurrentPoints: 0,
     setIndex: state.setIndex + 1,
@@ -304,6 +325,118 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
 
 
 /**
+ * Who scored the last point when there is no history: the winner for a finished set; the leader at a
+ * lead of one from 10-10 on (11-10, 12-11, ... can only come from a tie); the only player with points
+ * when one has none; otherwise `lastScorer` if it is stored. Never a guess: else null.
+ */
+function knownScorer(state: MatchScoreState): 1 | 2 | null {
+  const a = state.player1CurrentPoints;
+  const b = state.player2CurrentPoints;
+  if (isSetFinished(a, b)) return a > b ? 1 : 2;
+  if (Math.min(a, b) >= 10 && Math.abs(a - b) === 1) return a > b ? 1 : 2;
+  if (a > 0 && b === 0) return 1;
+  if (b > 0 && a === 0) return 2;
+  return state.lastScorer ?? null;
+}
+
+/** Why `undo` refused (RUL-003). */
+export type UndoRefusalReason = 'match_won' | 'at_start' | 'order_unknown';
+
+export type UndoResult =
+  | { readonly ok: true; readonly state: MatchScoreState }
+  | { readonly ok: false; readonly reason: UndoRefusalReason };
+
+/** What `undo` throws: the message is for logs, `reason` is the code to branch on. */
+export class UndoRefusedError extends Error {
+  constructor(readonly reason: UndoRefusalReason, message: string) {
+    super(message);
+    this.name = 'UndoRefusedError';
+  }
+}
+
+const UNDO_MESSAGES: Record<UndoRefusalReason, string> = {
+  match_won: 'Cannot undo: match is already won.',
+  at_start: 'Cannot undo at 0-0 of the first set.',
+  order_unknown: 'Cannot undo: the order of the points is not known.',
+};
+
+/**
+ * The open set's history agrees with its score: no more points than the score has, no more for a player
+ * than that player has, and a complete history of a finished set ends with its winner's point.
+ */
+function openHistoryAgrees(state: MatchScoreState, history: readonly (1 | 2)[]): boolean {
+  const a = state.player1CurrentPoints;
+  const b = state.player2CurrentPoints;
+  const ones = history.filter((x) => x === 1).length;
+  if (ones > a || history.length - ones > b) return false;
+  if (history.length === a + b && history.length > 0 && isSetFinished(a, b)) {
+    return history[history.length - 1] === (a > b ? 1 : 2);
+  }
+  return true;
+}
+
+/**
+ * Like `undo` but returns the refusal as a reason code instead of throwing (RUL-003).
+ */
+export function tryUndo(state: MatchScoreState): UndoResult {
+  const refuse = (reason: UndoRefusalReason): UndoResult => ({ ok: false, reason });
+  if (isMatchWon(state)) return refuse('match_won');
+
+  // If at 0-0 in the current set:
+  if (state.player1CurrentPoints === 0 && state.player2CurrentPoints === 0) {
+    if (state.setIndex === 0) return refuse('at_start');
+    // Reopen previous confirmed set (RUL-003 AC2)
+    const lastSet = state.sets[state.sets.length - 1];
+    const newSets = state.sets.slice(0, state.sets.length - 1);
+    // The order of points of that set comes back when it was kept; without it the history stays empty and
+    // the first undo takes the winner's point (the last point of a finished set is the winner's).
+    const order = knownOrder(state.setPointHistory?.[newSets.length], lastSet) ?? [];
+    return {
+      ok: true,
+      state: {
+        ...state,
+        sets: newSets,
+        setPointHistory: paddedSetHistory(state).slice(0, newSets.length),
+        player1CurrentPoints: lastSet.player1Points,
+        player2CurrentPoints: lastSet.player2Points,
+        setIndex: state.setIndex - 1,
+        lastScorer: order.length > 0 ? order[order.length - 1] : undefined,
+        pointHistory: order,
+      },
+    };
+  }
+
+  // RUL-003 AC1 & RUL-002 AC4: Undo removes the last point of the current set.
+  const history = state.pointHistory ?? [];
+  if (!openHistoryAgrees(state, history)) return refuse('order_unknown');
+  let scorer: 1 | 2 | null;
+  let newHistory: (1 | 2)[];
+
+  if (history.length > 0) {
+    scorer = history[history.length - 1];
+    newHistory = history.slice(0, history.length - 1);
+  } else {
+    scorer = knownScorer(state);
+    newHistory = [];
+  }
+
+  if (scorer === null) return refuse('order_unknown');
+  if (scorer === 1 && state.player1CurrentPoints === 0) return refuse('order_unknown');
+  if (scorer === 2 && state.player2CurrentPoints === 0) return refuse('order_unknown');
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      player1CurrentPoints: scorer === 1 ? state.player1CurrentPoints - 1 : state.player1CurrentPoints,
+      player2CurrentPoints: scorer === 2 ? state.player2CurrentPoints - 1 : state.player2CurrentPoints,
+      lastScorer: newHistory.length > 0 ? newHistory[newHistory.length - 1] : undefined,
+      pointHistory: newHistory,
+    },
+  };
+}
+
+/**
  * Undoes the last point or reopens the previous confirmed set (RUL-003, RUL-002 AC4).
  * - RUL-003 AC1: Undo removes the last point of the current set.
  * - RUL-003 AC2: Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
@@ -311,56 +444,9 @@ export function confirmSet(state: MatchScoreState): MatchScoreState {
  * - RUL-002 AC4: After an undo the computed server is the one for the restored score, with nothing else stored.
  */
 export function undo(state: MatchScoreState): MatchScoreState {
-  if (isMatchWon(state)) {
-    throw new Error('Cannot undo: match is already won.');
-  }
-
-  // If at 0-0 in the current set:
-  if (state.player1CurrentPoints === 0 && state.player2CurrentPoints === 0) {
-    if (state.setIndex === 0) {
-      throw new Error('Cannot undo at 0-0 of the first set.');
-    }
-    // Reopen previous confirmed set (RUL-003 AC2)
-    const lastSet = state.sets[state.sets.length - 1];
-    const newSets = state.sets.slice(0, state.sets.length - 1);
-    return {
-      ...state,
-      sets: newSets,
-      player1CurrentPoints: lastSet.player1Points,
-      player2CurrentPoints: lastSet.player2Points,
-      setIndex: state.setIndex - 1,
-      lastScorer: undefined,
-      pointHistory: [],
-    };
-  }
-
-  // RUL-003 AC1 & RUL-002 AC4: Undo removes the last point of the current set.
-  const history = state.pointHistory ?? [];
-  let scorer: 1 | 2;
-  let newHistory: (1 | 2)[];
-
-  if (history.length > 0) {
-    scorer = history[history.length - 1];
-    newHistory = history.slice(0, history.length - 1);
-  } else {
-    scorer = state.lastScorer ?? (state.player1CurrentPoints > 0 && state.player2CurrentPoints === 0 ? 1 : state.player2CurrentPoints > 0 && state.player1CurrentPoints === 0 ? 2 : 1);
-    newHistory = [];
-  }
-
-  if (scorer === 1 && state.player1CurrentPoints === 0) {
-    throw new Error('Cannot undo: player 1 has no points in this set.');
-  }
-  if (scorer === 2 && state.player2CurrentPoints === 0) {
-    throw new Error('Cannot undo: player 2 has no points in this set.');
-  }
-
-  return {
-    ...state,
-    player1CurrentPoints: scorer === 1 ? state.player1CurrentPoints - 1 : state.player1CurrentPoints,
-    player2CurrentPoints: scorer === 2 ? state.player2CurrentPoints - 1 : state.player2CurrentPoints,
-    lastScorer: newHistory.length > 0 ? newHistory[newHistory.length - 1] : undefined,
-    pointHistory: newHistory,
-  };
+  const result = tryUndo(state);
+  if (!result.ok) throw new UndoRefusedError(result.reason, UNDO_MESSAGES[result.reason]);
+  return result.state;
 }
 
 /**

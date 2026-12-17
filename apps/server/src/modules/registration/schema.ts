@@ -1,4 +1,5 @@
-import { pgTable, text, integer, boolean, timestamp, pgEnum, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { pgTable, text, integer, boolean, timestamp, pgEnum, uuid, check } from 'drizzle-orm/pg-core';
 
 export const playerStatusEnum = pgEnum('player_status', ['active', 'withdrawn', 'waitlist', 'pending']);
 export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
@@ -6,8 +7,8 @@ export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
 export const players = pgTable('players', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(), // ICU sk collation applied at database migration level or collation property if supported
-  age: integer('age').notNull(),
-  sex: text('sex').notNull(), // 'M', 'F', etc. as per spec
+  age: integer('age'), // nullable: removed after the event (PRV-003)
+  sex: text('sex'), // 'M', 'F', etc. as per spec
   phone: text('phone'),
   email: text('email'),
   status: playerStatusEnum('status').notNull().default('active'),
@@ -16,9 +17,12 @@ export const players = pgTable('players', {
   divisionManual: boolean('division_manual').notNull().default(false),
   personalTokenHash: text('personal_token_hash').notNull(),
   isDuplicate: boolean('is_duplicate').notNull().default(false),
+  finalPlacing: integer('final_placing'), // nullable: 1 to 4 once the division is final (BRK-004)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => ({
+  finalPlacingRange: check('players_final_placing_range', sql`${table.finalPlacing} IS NULL OR ${table.finalPlacing} BETWEEN 1 AND 4`),
+}));
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

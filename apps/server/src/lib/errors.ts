@@ -14,20 +14,23 @@ export const ERROR_CODES = {
   FORBIDDEN: 'FORBIDDEN',
   REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
   TURNSTILE_FAILED: 'TURNSTILE_FAILED',
+  TURNSTILE_UNAVAILABLE: 'TURNSTILE_UNAVAILABLE',
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
+  REQUEST_IN_PROGRESS: 'REQUEST_IN_PROGRESS',
   REGISTRATION_FULL: 'REGISTRATION_FULL',
   MATCH_ALREADY_LIVE: 'MATCH_ALREADY_LIVE',
   MATCH_LOCKED: 'MATCH_LOCKED',
   STALE_VERSION: 'STALE_VERSION',
   INVALID_STATE: 'INVALID_STATE',
   RATE_LIMITED: 'RATE_LIMITED',
+  SERVER_BUSY: 'SERVER_BUSY',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
-export type ErrorHttpStatus = 400 | 401 | 403 | 404 | 409 | 429 | 500;
+export type ErrorHttpStatus = 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503;
 
 export type ErrorResponse = {
   code: ErrorCode;
@@ -90,6 +93,7 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
 ): Hono<E, S, BasePath> {
   app.onError((err, c) => {
     if (err instanceof AppError) {
+      if (err.code === ERROR_CODES.REQUEST_IN_PROGRESS) c.header('Retry-After', '1');
       return errorResponse(c, err.status, err.code, err.field);
     }
 

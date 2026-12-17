@@ -7,13 +7,16 @@
   "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
   "REGISTRATION_CLOSED": "Registrácia na turnaj je momentálne uzavretá.",
   "TURNSTILE_FAILED": "Overenie proti robotom zlyhalo. Skúste to znova.",
+  "TURNSTILE_UNAVAILABLE": "Overenie proti robotom je momentálne nedostupné. Skúste to o chvíľu znova.",
   "NOT_FOUND": "Požadovaný záznam sa nenašiel.",
   "CONFLICT": "Požiadavka je v konflikte s aktuálnym stavom. Obnovte stránku a skúste to znova.",
+  "REQUEST_IN_PROGRESS": "Požiadavka sa ešte spracúva alebo jej výsledok nepoznáme. Skontrolujte stav, kým ju odošlete znova.",
   "REGISTRATION_FULL": "Kapacita registrácie na turnaj je naplnená.",
   "MATCH_ALREADY_LIVE": "Zápas už prebieha na inom stole alebo u iného rozhodcu.",
   "MATCH_LOCKED": "Zápas je uzamknutý a nedá sa upravovať.",
   "STALE_VERSION": "Údaje zápasu boli medzitým zmenené. Obnovte stav a skúste to znova.",
   "INVALID_STATE": "Túto akciu nie je možné vykonať v aktuálnom stave.",
   "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
+  "SERVER_BUSY": "Server je práve vyťažený. Skúste to prosím znova.",
   "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova."
 }

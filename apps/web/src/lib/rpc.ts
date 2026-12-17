@@ -5,62 +5,177 @@ import { AppError, type ErrorCode } from '@tournaments/server/lib/errors';
 export interface RpcClientOptions {
   /** Optional custom base URL or client fetch implementation */
   init?: RequestInit;
-  /** Custom request ID generator (defaults to crypto.randomUUID) */
+  /** Custom request ID generator (defaults to a random UUID) */
   generateRequestId?: () => string;
+  /** Give up waiting for an answer after this many milliseconds (default 20 000). */
+  timeoutMs?: number;
 }
 
 /**
  * Custom error thrown when an RPC call fails with an API error response.
+ * Carries the server's error code, the failing field and, for `429`, the waiting time in seconds.
  */
 export class RpcError extends AppError {
-  constructor(status: number, code: ErrorCode, field?: string) {
+  readonly retryAfter?: number;
+
+  constructor(status: number, code: ErrorCode, field?: string, retryAfter?: number) {
     super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
+    if (retryAfter !== undefined) {
+      this.retryAfter = retryAfter;
+    }
   }
+}
+
+/** Thrown when no answer arrived (connection lost or timeout); the attempt may be repeated. */
+export class RpcNetworkError extends Error {
+  constructor(readonly timedOut: boolean) {
+    super(timedOut ? 'TIMEOUT' : 'NETWORK');
+    this.name = 'RpcNetworkError';
+  }
+}
+
+/** A random UUID v4; `crypto.randomUUID` is missing on plain http, so fall back to `getRandomValues`. */
+export function randomRequestId(): string {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === 'function') {
+    return c.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  c.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/**
+ * Answers after which the same request may be sent again with the same id: gateway failures say
+ * nothing about whether the server did the work, and a 429 is never stored by the server.
+ */
+const NO_ANSWER_STATUSES = new Set([429, 502, 503, 504]);
+const MAX_PENDING = 20;
+
+/**
+ * What identifies "the same request" for the request id: method, address and body, but not the
+ * one-use `cfTurnstileToken`, which changes when the widget hands out a new check while the person
+ * and the data stay the same. Returns `undefined` for a body that is not text (a stream, form data):
+ * such a request cannot be compared, so every attempt gets a new id.
+ */
+function fingerprintOf(method: string, url: string, body: BodyInit | null | undefined): string | undefined {
+  if (body === undefined || body === null) return `${method} ${url} `;
+  if (typeof body !== 'string') return undefined;
+  let text = body;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'cfTurnstileToken' in parsed) {
+      const { cfTurnstileToken: _once, ...rest } = parsed as Record<string, unknown>;
+      text = JSON.stringify(rest);
+    }
+  } catch {
+    // Not JSON: compare the text as it is.
+  }
+  return `${method} ${url} ${text}`;
+}
+
+function readRetryAfter(response: Response, body: { retryAfter?: unknown }): number | undefined {
+  if (typeof body.retryAfter === 'number' && Number.isFinite(body.retryAfter) && body.retryAfter >= 0) {
+    return Math.ceil(body.retryAfter);
+  }
+  const header = Number(response.headers.get('Retry-After'));
+  return Number.isFinite(header) && header > 0 ? Math.ceil(header) : undefined;
 }
 
 /**
  * Wraps Hono's `hc<AppType>` client so that:
- * - Every mutation (POST, PUT, PATCH, DELETE) automatically injects an `X-Request-ID` header.
- * - The request ID is stored/reused on retries for idempotency (PLT-001 AC2).
- * - Non-2xx responses are parsed and thrown as typed `RpcError` carrying machine-readable error codes (PLT-001 AC5).
+ * - Every mutation (POST, PUT, PATCH, DELETE) gets an `X-Request-ID` header (PLT-001 AC2).
+ * - Each attempt gets a new id. The same id is sent again only when the very same request (method,
+ *   address and body, apart from a Turnstile token) is repeated after no answer arrived (connection
+ *   lost, timeout, 429, 502 to 504, or the answer's body was cut off). The id is forgotten only after
+ *   the answer's body has been read completely.
+ *   Two identical mutations sent at the same moment share one id, so the server treats them as one;
+ *   that is wanted for a double tap. A body that is not text gets a new id every time.
+ *   After any other answer, a refusal included, the next attempt gets a new id: the server stores
+ *   answers under their id and would replay a refusal.
+ * - Non-2xx responses are thrown as typed `RpcError` carrying the machine-readable error code,
+ *   the field and the waiting time of a `429` (PLT-001 AC5).
  */
 export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {}) {
-  const generateId = options.generateRequestId ?? (() => crypto.randomUUID());
-  
-  const requestIds = new Map<string, string>();
+  const generateId = options.generateRequestId ?? randomRequestId;
+  const timeoutMs = options.timeoutMs ?? 20_000;
+
+  /** Attempts that got no answer, keyed by the content of the request (never by address alone). */
+  const unanswered = new Map<string, string>();
 
   const customFetch: typeof fetch = async (input, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
-    const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+    const isMutation = MUTATIONS.has(method);
 
     const headers = new Headers(init?.headers);
-    let requestId: string | undefined;
+    let fingerprint: string | undefined;
 
     if (isMutation) {
-      const urlKey = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      requestId = headers.get('X-Request-ID') || requestIds.get(urlKey);
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fingerprint = fingerprintOf(method, url, init?.body);
+      let requestId = headers.get('X-Request-ID') || (fingerprint === undefined ? undefined : unanswered.get(fingerprint));
       if (!requestId) {
         requestId = generateId();
-        requestIds.set(urlKey, requestId);
       }
       headers.set('X-Request-ID', requestId);
+      if (fingerprint !== undefined) {
+        unanswered.delete(fingerprint);
+        if (unanswered.size >= MAX_PENDING) {
+          const oldest = unanswered.keys().next().value;
+          if (oldest !== undefined) unanswered.delete(oldest);
+        }
+        // Remember it until an answer has been read; cleared below.
+        unanswered.set(fingerprint, requestId);
+      }
     }
 
-    const response = await fetch(input, {
-      ...init,
-      headers,
-    });
+    const controller = new AbortController();
+    const outer = init?.signal;
+    const onAbort = () => controller.abort();
+    outer?.addEventListener('abort', onAbort);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    // The timer runs until the whole body has been read: a server that sends the head and then stalls
+    // must not leave the caller waiting for ever. The body is read here, once, and handed on as a new
+    // Response; if it fails, the attempt counts as unanswered and keeps its id.
+    let response: Response;
+    try {
+      const received = await fetch(input, { ...init, headers, signal: controller.signal });
+      const noBody = received.status === 204 || received.status === 205 || received.status === 304;
+      const body = noBody ? null : await received.arrayBuffer();
+      response = new Response(body, { status: received.status, statusText: received.statusText, headers: received.headers });
+    } catch {
+      if (outer?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      throw new RpcNetworkError(timedOut);
+    } finally {
+      clearTimeout(timer);
+      outer?.removeEventListener('abort', onAbort);
+    }
+
+    if (fingerprint !== undefined && !NO_ANSWER_STATUSES.has(response.status)) {
+      unanswered.delete(fingerprint);
+    }
 
     if (!response.ok) {
-      let errorData: { code?: ErrorCode; field?: string } = {};
+      let errorData: { code?: ErrorCode; field?: string; retryAfter?: unknown } = {};
       try {
         errorData = await response.json();
       } catch {
         // ignore JSON parse failure
       }
       const code = errorData.code ?? ('INTERNAL_ERROR' as ErrorCode);
-      throw new RpcError(response.status, code, errorData.field);
+      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData));
     }
 
     return response;
@@ -73,12 +188,10 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
 
   return {
     client,
-    getRequestId(urlKey: string) {
-      return requestIds.get(urlKey);
+    /** Number of attempts that got no answer and would be repeated with the same id. */
+    pendingAttempts() {
+      return unanswered.size;
     },
-    clearRequestIds() {
-      requestIds.clear();
-    }
   };
 }
 

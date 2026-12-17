@@ -7,6 +7,8 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
+import { createRefereeMatchRoutes } from './routes.js';
+import { getRefereeCookieSecret } from '../../lib/env.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
@@ -17,11 +19,10 @@ const pinSigninSchema = z.object({
 });
 
 const COOKIE_NAME = 'referee_session';
-const SIGNING_SECRET = process.env.BETTER_AUTH_SECRET || process.env.SESSION_SECRET || 'tournaments-referee-secret-key';
 const rateLimitService = createRateLimitService();
 
 function signCookieValue(value: string): string {
-  const hmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+  const hmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
   return `${value}.${hmac}`;
 }
 
@@ -30,7 +31,7 @@ function unsignCookieValue(signedValue: string): string | null {
   if (lastDot === -1) return null;
   const value = signedValue.slice(0, lastDot);
   const signature = signedValue.slice(lastDot + 1);
-  const expectedHmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+  const expectedHmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
 
   try {
     const sigBuf = Buffer.from(signature, 'hex');
@@ -122,9 +123,18 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
 }
 
 export function createRefereeAuthRoutes(db: Db) {
-  const router = new Hono();
+  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
+  const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
+    .use('*', createRefereeAuthMiddleware(db))
+    .get('/session', (c) => {
+      const session = c.get('refereeSession');
+      return c.json({ success: true, session });
+    })
+    .route('/matches', createRefereeMatchRoutes(db));
 
-  router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+  // Chained, so the route types reach the Hono RPC client (PLT-001 AC5).
+  const router = new Hono()
+  .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
     const clientIp = getClientIp(c);
     const rateLimitKey = `pin-fail:${clientIp}`;
     const MAX_ATTEMPTS = 5;
@@ -174,22 +184,12 @@ export function createRefereeAuthRoutes(db: Db) {
     });
 
     return c.json({ success: true, pinVersion: tournament.pinVersion });
-  });
-
-  router.post('/signout', async (c) => {
+  })
+  .post('/signout', async (c) => {
     clearAppCookie(c, COOKIE_NAME);
     return c.json({ success: true });
-  });
-
-  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
-  const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
-    .use('*', createRefereeAuthMiddleware(db))
-    .get('/session', (c) => {
-      const session = c.get('refereeSession');
-      return c.json({ success: true, session });
-    });
-
-  router.route('/', protectedRouter);
+  })
+  .route('/', protectedRouter);
 
   return router;
 }

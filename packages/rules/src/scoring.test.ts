@@ -10,6 +10,8 @@ import {
   validateScore,
   walkoverResult,
   retirementResult,
+  tryUndo,
+  UndoRefusedError,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -367,5 +369,177 @@ describe('Walkover results (RUL-014 AC1, AC3)', () => {
       { player1Points: 11, player2Points: 5 },
       { player1Points: 4, player2Points: 7 },
     ]);
+  });
+});
+
+describe('Exact undo back to 0-0 of the match (RUL-003, #750)', () => {
+  type Who = 1 | 2;
+  const view = (s: ReturnType<typeof createMatchScoreState>) => ({
+    sets: s.sets,
+    a: s.player1CurrentPoints,
+    b: s.player2CurrentPoints,
+    setIndex: s.setIndex,
+    server: currentServer(s),
+  });
+
+  /** Plays the sets (each a list of scorers), confirming each but the last; returns every state on the way. */
+  function play(sets: Who[][], bestOf: 3 | 5 | 7 = 7) {
+    let s = createMatchScoreState(bestOf, 1);
+    const seen = [view(s)];
+    sets.forEach((set, i) => {
+      for (const who of set) {
+        s = addPoint(s, who);
+        seen.push(view(s));
+      }
+      if (i < sets.length - 1) {
+        s = confirmSet(s);
+        seen.push(view(s));
+      }
+    });
+    return { final: s, seen };
+  }
+  const run = (who: Who, n: number): Who[] => Array<Who>(n).fill(who);
+  // 9:11 for player 2: the players trade points up to 9:9, then player 2 scores the last two.
+  const set911: Who[] = [...Array.from({ length: 9 }, () => [1, 2] as Who[]).flat(), 2, 2];
+  const flip = (set: Who[]): Who[] => set.map((x) => (x === 1 ? 2 : 1));
+  const deuce: Who[] = [...Array.from({ length: 10 }, () => [1, 2] as Who[]).flat(), 2, 1, 1, 2, 1, 1];
+  const set11_0: Who[] = run(1, 11);
+
+  it('RUL-003 AC1 and AC2: undo goes back to 0-0 of the match through a reopened set, every score exact (9:11 gives 9:10)', () => {
+    expect(set911.filter((x) => x === 1)).toHaveLength(9);
+    expect(set911.filter((x) => x === 2)).toHaveLength(11);
+    // Seven sets, the deciding one won 11:9 by player 1: 9:11, 11:0, 14:12, 0:11, 9:11 flipped, 12:14, 11:9.
+    const sets = [set911, set11_0, deuce, run(2, 11), flip(set911), flip(deuce), flip(set911)];
+    const { final, seen } = play(sets);
+    expect(matchWinner({ ...final, sets: [...final.sets, { player1Points: 11, player2Points: 9 }] })).toBe(1);
+    let s = final;
+    // The deciding set is open at 11:9 and the match is 3:3 in sets; walk every state back one by one.
+    let i = seen.length - 1;
+    expect(view(s)).toEqual(seen[i]);
+    while (i > 0) {
+      s = undo(s);
+      i--;
+      expect(view(s)).toEqual(seen[i]);
+    }
+    expect(view(s)).toEqual(view(createMatchScoreState(7, 1)));
+    expect(() => undo(s)).toThrowError(/cannot undo at 0-0 of the first set/i);
+  });
+
+  it('RUL-003 AC2: the deciding set of a best of 5 and sets after 10:10 undo exactly, with a confirm and an undo in between', () => {
+    const sets = [run(1, 11), run(2, 11), deuce, run(2, 11), flip(deuce)];
+    const { final, seen } = play(sets, 5);
+    let s = final;
+    let i = seen.length - 1;
+    while (i > 0) {
+      s = undo(s);
+      i--;
+      expect(view(s)).toEqual(seen[i]);
+      // Confirming again after a reopen and undoing again changes nothing.
+      if (s.setIndex > 0 && s.player1CurrentPoints + s.player2CurrentPoints > 0 && isSetFinished(s.player1CurrentPoints, s.player2CurrentPoints) && !matchWinner(s)) {
+        const again = undo(confirmSet(s));
+        expect(view(again)).toEqual(view(s));
+      }
+    }
+    expect(view(s)).toEqual(view(createMatchScoreState(5, 1)));
+  });
+
+  it('RUL-003 AC2: the reopened 9:11 set is undone to 9:10, not 8:11', () => {
+    let s = createMatchScoreState(5, 1);
+    for (const who of set911) s = addPoint(s, who);
+    s = confirmSet(s);
+    s = undo(s);
+    expect([s.player1CurrentPoints, s.player2CurrentPoints]).toEqual([9, 11]);
+    s = undo(s);
+    expect([s.player1CurrentPoints, s.player2CurrentPoints]).toEqual([9, 10]);
+  });
+
+  it('RUL-003 AC1: without a history the last point of a finished set is its winner\'s; anything beyond is refused', () => {
+    // A state from a caller that never kept the order of points: 9:11 is reopened with nothing known.
+    const bare = {
+      ...createMatchScoreState(5, 1),
+      sets: [{ player1Points: 9, player2Points: 11 }],
+      setIndex: 1,
+    };
+    const reopened = undo(bare);
+    expect([reopened.player1CurrentPoints, reopened.player2CurrentPoints]).toEqual([9, 11]);
+    const one = undo(reopened);
+    expect([one.player1CurrentPoints, one.player2CurrentPoints]).toEqual([9, 10]);
+    expect(() => undo(one)).toThrowError(/order of the points is not known/i);
+    // One player has no points: the other scored them all, so that is not a guess.
+    const forced = { ...createMatchScoreState(5, 1), player1CurrentPoints: 3 };
+    expect(undo(forced).player1CurrentPoints).toBe(2);
+  });
+
+  it('RUL-003 AC4: the order of points of the confirmed sets is one compact field, setPointHistory, and callers may omit it', () => {
+    const { final } = play([set911, deuce, run(1, 11)], 7);
+    expect(final.setPointHistory).toEqual([set911, deuce]);
+    const total = (final.setPointHistory ?? []).flat().length + (final.pointHistory ?? []).length;
+    expect(total).toBe(set911.length + deuce.length + 11);
+    expect(createMatchScoreState(5, 1).setPointHistory).toBeUndefined();
+    // A history that does not match the score is not trusted.
+    const bad = { ...final, sets: final.sets, setPointHistory: [run(1, 3), deuce] };
+    const back = undo({ ...bad, player1CurrentPoints: 0, player2CurrentPoints: 0, pointHistory: [] });
+    expect(back.pointHistory).toEqual(deuce);
+    const reopenFirst = undo(
+      confirmSet({ ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 9, pointHistory: run(1, 11) }),
+    );
+    expect(reopenFirst.pointHistory).toEqual([]);
+  });
+
+  it('RUL-003 AC3: refusals carry a reason code: match_won, at_start, order_unknown (tryUndo returns it, undo throws it)', () => {
+    const start = createMatchScoreState(5, 1);
+    expect(tryUndo(start)).toEqual({ ok: false, reason: 'at_start' });
+    let thrown: unknown;
+    try {
+      undo(start);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(UndoRefusedError);
+    expect((thrown as UndoRefusedError).reason).toBe('at_start');
+    expect((thrown as UndoRefusedError).message).toMatch(/cannot undo at 0-0 of the first set/i);
+
+    const won = { ...start, sets: [{ player1Points: 11, player2Points: 0 }, { player1Points: 11, player2Points: 0 }, { player1Points: 11, player2Points: 0 }], setIndex: 3 };
+    expect(tryUndo(won)).toEqual({ ok: false, reason: 'match_won' });
+
+    const unknown = { ...start, player1CurrentPoints: 5, player2CurrentPoints: 4 };
+    expect(tryUndo(unknown)).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(() => undo(unknown)).toThrowError(/order of the points is not known/i);
+
+    const ok = tryUndo({ ...start, player1CurrentPoints: 2 });
+    expect(ok.ok && ok.state.player1CurrentPoints).toBe(1);
+  });
+
+  it('RUL-003 AC1: the open set\'s history is checked against its score; one that does not agree is refused', () => {
+    const open = { ...createMatchScoreState(5, 1), player1CurrentPoints: 3, player2CurrentPoints: 2 };
+    expect(tryUndo({ ...open, pointHistory: [1, 2, 1, 2, 1] }).ok).toBe(true);
+    // More points than the score, or more for a player than that player has.
+    expect(tryUndo({ ...open, pointHistory: [1, 2, 1, 2, 1, 1] })).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(tryUndo({ ...open, pointHistory: [2, 2, 2] })).toEqual({ ok: false, reason: 'order_unknown' });
+    // A finished set whose history does not end with the winner's point.
+    const finished = { ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 5, pointHistory: [...Array<1 | 2>(11).fill(1), ...Array<1 | 2>(5).fill(2)] };
+    expect(tryUndo(finished)).toEqual({ ok: false, reason: 'order_unknown' });
+  });
+
+  it('RUL-003 AC1: at 11:10 without a history the leader scored last, because the set could only come from 10:10', () => {
+    const at = { ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 10 };
+    const r = tryUndo(at);
+    expect(r.ok && [r.state.player1CurrentPoints, r.state.player2CurrentPoints]).toEqual([10, 10]);
+    const behind = tryUndo({ ...at, player1CurrentPoints: 10, player2CurrentPoints: 11 });
+    expect(behind.ok && [behind.state.player1CurrentPoints, behind.state.player2CurrentPoints]).toEqual([10, 10]);
+    // 12:11 too; but 10:10 itself and 9:8 are not forced.
+    expect(tryUndo({ ...at, player1CurrentPoints: 12, player2CurrentPoints: 11 }).ok).toBe(true);
+    expect(tryUndo({ ...at, player1CurrentPoints: 10, player2CurrentPoints: 10 })).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(tryUndo({ ...at, player1CurrentPoints: 9, player2CurrentPoints: 8 })).toEqual({ ok: false, reason: 'order_unknown' });
+  });
+
+  it('RUL-003 AC4: nothing of the history is in a finished match\'s result: it keeps sets and winner only', () => {
+    const { final } = play([set911, set11_0, deuce, run(2, 11), flip(set911), flip(deuce), flip(set911)]);
+    expect(final.setPointHistory).toHaveLength(6);
+    const retired = retirementResult(final, 2);
+    expect(Object.keys(retired).sort()).toEqual(['sets', 'winner']);
+    expect(retired.sets.every((x) => Object.keys(x).sort().join() === 'player1Points,player2Points')).toBe(true);
+    expect(JSON.stringify(retired)).not.toContain('History');
+    expect(Object.keys(walkoverResult(1, 5)[0]).sort()).toEqual(['player1Points', 'player2Points']);
   });
 });

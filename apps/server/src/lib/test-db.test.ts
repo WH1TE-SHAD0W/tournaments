@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createTestDatabase } from './test-db.js';
 import { sql } from 'drizzle-orm';
 import pkg from 'pg';
@@ -42,5 +42,34 @@ describe('PLT-009 AC1: Postgres test helper', () => {
     } finally {
       await adminClient.end();
     }
+  });
+
+  it('cleanup waits until every pool connection has closed before it connects to drop the database', async () => {
+    const testDb = await createTestDatabase();
+    const stillOpen = new Set<object>();
+    testDb.pool.on('connect', (client) => {
+      stillOpen.add(client);
+      client.once('end', () => stillOpen.delete(client));
+    });
+    await Promise.all(Array.from({ length: 8 }, () => testDb.pool.query('SELECT pg_sleep(0.02)')));
+    expect(stillOpen.size).toBeGreaterThan(1);
+
+    // cleanup() connects an admin client to drop the database; at that moment
+    // none of the pool's connections may still be open.
+    const openAtConnect: number[] = [];
+    const originalConnect = Client.prototype.connect;
+    const spy = vi.spyOn(Client.prototype, 'connect').mockImplementation(function (
+      this: InstanceType<typeof Client>,
+      ...args: unknown[]
+    ) {
+      openAtConnect.push(stillOpen.size);
+      return (originalConnect as (...a: unknown[]) => unknown).apply(this, args);
+    } as typeof Client.prototype.connect);
+    try {
+      await testDb.cleanup();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(openAtConnect).toEqual([0]);
   });
 });

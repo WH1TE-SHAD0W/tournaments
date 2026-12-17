@@ -24,17 +24,22 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
   2. Each table's next matches come first, grouped by table; then the rest.
   3. A live match locked by another device shows as live, with the referee name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9.
+  2026-12-17: Default: the list holds called and in-play matches (also on an out-of-service table, so a match can be taken over
+  after a phone dies) and the queued matches of tables that are in service; "the rest" is a called or in-play match with no
+  table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
+  started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
+  `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen waits for #341
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.
@@ -43,6 +48,14 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. The match becomes `in_play`, the referee name is saved on the match only and shown wherever the
      match appears, including TV mode, and the server stamps the first set's start.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9 and `docs/04-live-system.md`.
+  2026-12-17: Default: a `called` match, or a queued one on a table in service, can be started; a match with no table or
+  without both players, on an out-of-service table, in a division that is not started, finished, or whose table or
+  player is already in play, is refused with `409` `INVALID_STATE` and the current state; an already live match gets `409`
+  `MATCH_ALREADY_LIVE`. The lock lasts 2 minutes. The typed name is saved on the match and in the audit entry (ADM-005 item 1),
+  never in the reply. If the started match is not the table's `called` head, the head goes back to `scheduled` (its table is
+  busy, so its no-show timer must not run); a call of either player at another table is taken back the same way (the player is busy now); the started match leaves
+  its queue place and the queues refill at once.
+  (settled by default, 2026-12-17)
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted
@@ -58,7 +71,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 and 4 wait for the screen
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -66,16 +79,24 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. Each tap is applied by the server as LIV-001 and LIV-003 describe.
   4. Tap targets are at least 44×44 CSS pixels; the panels fill most of the screen.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/02-flows.md`.
+  2026-12-17: Default: a tap writes no audit entry (an entry per point would be a point history, which LIV-001 item 3
+  forbids); the version is checked but not raised by a tap, the sequence number orders taps; the holding device's tap
+  renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
 
 ### SCO-006 The app asks to finish a set
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
   3. Cancelling keeps the set open so a mis-tap can be undone; no point can be added past a finished
      score without undo.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+  2026-12-17: Default: a confirm takes the next sequence number like a tap and raises the match version by one (the reply carries
+  it); the version rises whenever stored match data changes (a set is written or reopened, status, winner, lock holder), not for a tap
+  or the undo of a point. A set that wins the match is stored, no next set opens, and the reply says `matchWon: true`.
+  Confirming a set also ends a running timeout.
+  (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
 - **Status:** accepted
@@ -112,20 +133,26 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
   2. The referee can record a retirement mid-match (RUL-014), after a confirmation.
-  3. The referee can flag an issue to the admin: injury, dispute or a table problem, with an optional
-     short note; it appears in the live control room (TAB-006).
+  3. The referee can flag an issue to the admin: injury, dispute or a table problem. There is no free
+     text. The flag stores the referee's name, and it appears in the live control room (TAB-006).
   4. Each of these writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9. 2026-12-16: owner's answer to the
+  schema questions (#184): item 3 drops the optional note and stores the referee's name.
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 server side by #323 (tournament setting `noShowMinutes` in `apps/server/src/modules/tournament/validation.ts`; `calledAt` and `noShowAt` in the referee match list); item 2 waits for the referee screen
 - **Acceptance:**
-  1. When a match is called, a no-show timer starts (default 10 minutes, configurable).
+  1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
+     the last change to the match, so changing a called match (moving it to another table, for
+     example) restarts it.
+     Default: the setting is a whole number of minutes from 1 to 60 (10 when absent or invalid); the
+     server sends the call time and the time the timer runs out with each called match.
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
   `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
-  of time to find the player").
+  of time to find the player"). 2026-12-16: owner's answer to the schema questions (#300): no separate
+  call time is stored; item 1 counts from the match's last change. 2026-12-17: settled by default: the timer range is 1 to 60 minutes.
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted
@@ -150,7 +177,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the total time and item 2 wait for the screens
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.
