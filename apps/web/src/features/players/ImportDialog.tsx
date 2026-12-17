@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileUp, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -88,7 +88,8 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
     onClose();
   }
 
-  useEffect(() => {
+  // Bound at commit (layout effect), so a key pressed right after a render never runs the previous render's handler.
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
