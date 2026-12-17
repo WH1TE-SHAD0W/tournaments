@@ -108,3 +108,26 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { failure: 'retry', refresh: true, keepDialog: false };
   return { failure: 'other', code: error.code, refresh: true, keepDialog: false };
 }
+
+/** One group as the lock confirmation needs it: its name and how many players it holds (DIV-008 AC1). */
+export interface GroupSize {
+  name: string;
+  players: number;
+}
+
+/**
+ * What the lock confirmation says about the groups: their count, the players in them, and the groups that will have no
+ * match. `lockGroupsAndGenerateFixtures` makes Berger matches only for a group with two or more players (`playerIds.length < 2`
+ * continues), so a group with 0 or 1 player is locked and gets no match. The rule that refuses such a lock is #821, not this screen.
+ */
+export function lockSizeSummary(groups: readonly GroupSize[]): {
+  groups: number;
+  players: number;
+  withoutMatches: Array<{ name: string; kind: 'empty' | 'one' }>;
+} {
+  return {
+    groups: groups.length,
+    players: groups.reduce((sum, group) => sum + group.players, 0),
+    withoutMatches: groups.flatMap((group) => (group.players >= 2 ? [] : [{ name: group.name, kind: group.players === 0 ? ('empty' as const) : ('one' as const) }])),
+  };
+}

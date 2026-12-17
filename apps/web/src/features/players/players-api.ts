@@ -128,16 +128,32 @@ export async function updatePlayer(id: string, body: PlayerEditInput): Promise<A
   return toAdminPlayer(answer.player);
 }
 
+/** What the withdrawal did to the player's matches (DIV-009 AC2): counts only, no names. */
+export interface WithdrawAnswer {
+  player: AdminPlayer;
+  walkovers: number;
+  matchesInPlay: number;
+  matchesWithoutOpponent: number;
+  matchesInClosedDivision: number;
+}
+
 /**
  * Withdraws a player (REG-007 AC1, DIV-009). No body: the request id is a function of the address, so the same
  * player's withdrawal repeated after a lost answer keeps its id and the server saves it once. An already withdrawn
  * player is answered as a success with the player (`status: withdrawn`).
  */
-export async function withdrawPlayer(id: string): Promise<AdminPlayer> {
+export async function withdrawPlayer(id: string): Promise<WithdrawAnswer> {
   const res = await api.api.admin.players[':id'].withdraw.$post({ param: { id } });
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
-  return toAdminPlayer(answer.player);
+  // A reply stored before the counts existed has none: they read as 0.
+  return {
+    player: toAdminPlayer(answer.player),
+    walkovers: answer.walkovers ?? 0,
+    matchesInPlay: answer.matchesInPlay ?? 0,
+    matchesWithoutOpponent: answer.matchesWithoutOpponent ?? 0,
+    matchesInClosedDivision: answer.matchesInClosedDivision ?? 0,
+  };
 }
 
 /**

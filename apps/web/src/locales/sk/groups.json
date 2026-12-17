@@ -37,5 +37,41 @@
   "lockedMeanwhile": "Skupina bola medzitým zamknutá. Zmena sa neuložila.",
   "retryLater": "Požiadavka sa ešte spracúva. Skontrolujte stav a skúste to znova.",
   "resultUnknown": "Výsledok zmeny nie je známy. Skontrolujte skupiny a v prípade potreby ich obnovte.",
-  "noAnswer": "Od servera neprišla odpoveď, takže nevieme, či sa zmena uložila. Skontrolujte skupiny a v prípade potreby ich obnovte."
+  "noAnswer": "Od servera neprišla odpoveď, takže nevieme, či sa zmena uložila. Skontrolujte skupiny a v prípade potreby ich obnovte.",
+  "schedule": {
+    "open": "Bergerov rozpis",
+    "eyebrow": "BERGEROVE TABUĽKY",
+    "title": "Rozpis skupinových zápasov",
+    "close": "Zavrieť rozpis",
+    "groupLabel": "Skupina",
+    "roundLabel": "Kolo rozpisu",
+    "allRounds": "Všetky kolá",
+    "round": "{{round}}. kolo",
+    "loading": "Rozpis sa načítava…",
+    "error": "Rozpis sa nepodarilo načítať.",
+    "notLocked": "Rozpis tejto skupiny ešte nie je. Vznikne, keď správca zamkne skupiny.",
+    "noMatches": "V tejto skupine nie sú žiadne zápasy.",
+    "noMatchesFew": "V tejto skupine nebudú žiadne zápasy: má menej ako dvoch hráčov.",
+    "count_one": "{{count}} zápas, každý s každým.",
+    "count_few": "{{count}} zápasy, každý s každým.",
+    "count_many": "{{count}} zápasov, každý s každým.",
+    "count_other": "{{count}} zápasov, každý s každým.",
+    "resting_one": "Odpočíva: {{names}}",
+    "resting_few": "Odpočívajú: {{names}}",
+    "resting_many": "Odpočívajú: {{names}}",
+    "resting_other": "Odpočívajú: {{names}}",
+    "noPlayer": "hráč sa neurčil",
+    "versus": "proti",
+    "status": {
+      "scheduled": "Čaká sa",
+      "called": "Zavolaný",
+      "in_play": "Hrá sa",
+      "completed": "Dohraný",
+      "walkover": "Kontumácia",
+      "retired": "Vzdanie",
+      "cancelled": "Zrušený"
+    },
+    "count": "{{count}} zápasov, každý s každým.",
+    "resting": "Odpočíva: {{names}}"
+  }
 }

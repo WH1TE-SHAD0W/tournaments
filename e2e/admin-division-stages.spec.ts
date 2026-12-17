@@ -49,6 +49,22 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
     }
     return json(404, { code: 'NOT_FOUND' });
   });
+  // The lock confirmation reads the groups of its division (DIV-008 AC1). The exact route comes after the broad one above, so it wins.
+  await page.route('**/api/admin/divisions/*/groups', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'g-1',
+          name: 'Skupina 1',
+          locked: false,
+          pinned: false,
+          members: state.players.map((p, i) => ({ playerId: p.id, name: ['Peter Novák', 'Mária Kováčová'][i] ?? 'Jozef Horváth', position: i + 1, pinned: false, preAssigned: false })),
+        },
+      ]),
+    }),
+  );
 }
 
 test('DIV-004 AC1-2: a pool division shows its stage, lists what the start locks, and moves to started on confirm', async ({ page }) => {
