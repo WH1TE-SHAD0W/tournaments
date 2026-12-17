@@ -30,9 +30,9 @@ files on the VM.
 | `app` stops at start and prints an invalid variable name such as `TURNSTILE_SITE_KEY (too_small)`. | Compose passes unset optional values as empty text, and the server rejects empty text (`apps/server/src/lib/env.ts` lines 79, 80, 86; Compose lines 47 to 49 in `compose/compose.yml`, lines 51 to 53 in the other two). | #691 |
 | You set `REFEREE_COOKIE_SECRET` and nothing changes. | The referee sign-in signs its cookie with `BETTER_AUTH_SECRET` (`apps/server/src/modules/scoring/auth.ts` line 20). | #692 |
 | The image crashes when it starts. | A startup fault in the image. The fix is waiting for your decision. | #673 |
-| The web app has no Sentry reports, and the Turnstile box on the registration page uses a test key. | The `Dockerfile` has no build arguments and `.github/workflows/image.yml` passes none. See "Build values for the web app". | #672 covers Sentry. The Turnstile site key has no issue yet (#TBD). |
-| Verification and reset emails are never sent. | Compose does not pass the `SMTP_*` values, so the mailer uses a dummy transport that sends nothing (`apps/server/src/lib/mailer.ts` lines 16 to 30). See "Step 4". | #TBD |
-| `IMAGE_TAG=latest` fails: manifest unknown. | The image workflow tags only with the full commit SHA (`.github/workflows/image.yml` lines 30 to 31). There is no `latest` tag. | #TBD |
+| The web app has no Sentry reports, and the Turnstile box on the registration page uses a test key. | The `Dockerfile` has no build arguments and `.github/workflows/image.yml` passes none. See "Build values for the web app". | #699 (#672 adds the Sentry code). |
+| Verification and reset emails are never sent. | Compose does not pass the `SMTP_*` values, so the mailer uses a dummy transport that sends nothing (`apps/server/src/lib/mailer.ts` lines 16 to 30). See "Step 4". | #698 |
+| `IMAGE_TAG=latest` fails: manifest unknown. | The image workflow tags only with the full commit SHA (`.github/workflows/image.yml` lines 30 to 31). There is no `latest` tag. | #700 |
 
 ## Order of the steps
 
@@ -374,11 +374,10 @@ VM cannot reach that port. Some networks block outbound SMTP. Ask whoever runs t
    `SMTP_FROM`. `SMTP_FROM` is the sender address, for example `noreply@<domain>`. Make sure this
    address passes SPF and DKIM of `<domain>`. Your mail provider explains how.
 
-**Known problem (#TBD):** `compose/*.yml` does not pass any `SMTP_*` value to the app. Until it does,
+**Known problem (#698):** `compose/*.yml` does not pass any `SMTP_*` value to the app. Until it does,
 the app cannot see them, and it uses a dummy transport that writes the mail to nowhere. You will see
-no error. The log shows "Email sent successfully" and no mail arrives. Also, the admin sign-in routes
-are not mounted in `apps/server/src/app.ts` (the handler in `apps/server/src/modules/auth/routes.ts`
-is never used), so you cannot trigger a mail from the app yet (#TBD).
+no error. The log shows "Email sent successfully" and no mail arrives. Also, admin sign-in does not
+work until #697 is merged, so you cannot trigger a mail from the app yet.
 
 ---
 
@@ -406,15 +405,16 @@ Where the values go:
 
 The site key is public by design. The secret key is not. Never put it in the repository.
 
-**Known problem (#TBD):** the `Dockerfile` has no build argument for `VITE_TURNSTILE_SITE_KEY`, and
+**Known problem (#699):** the `Dockerfile` has no build argument for `VITE_TURNSTILE_SITE_KEY`, and
 the image workflow passes none. The registration page therefore always uses Cloudflare's public
 test key `1x00000000000000000000AA` (the fallback on that line). A real secret key rejects tokens made
 with the test key. You will see the registration form answer with the error code `TURNSTILE_FAILED`
 (HTTP 403).
 
-Until that is fixed, on **staging only**, use Cloudflare's public test pair from `.env.example`
-(`.env.example` lines 10 and 11 in the repository root): the test secret
-`1x0000000000000000000000000000000AA` always passes. Do not use it on production. With an empty
+Until that is fixed, on **staging only**, you can use Cloudflare's public test pair from `.env.example`
+(lines 10 and 11 of the `.env.example` in the repository root). **These test keys accept everybody,
+including bots.** Never use them in production. They must be gone from staging before real
+registrations start. With an empty
 `TURNSTILE_SECRET_KEY` the server rejects every registration
 (`turnstile.ts` lines 9 to 14).
 
@@ -444,10 +444,10 @@ lines 38 to 48). A DSN in the usual form passes.
 - Nothing in the server code uses `SENTRY_DSN` yet. It is only checked at start. Nothing is sent.
   (PLT-006 waits for its issue.)
 - The web build does not read `VITE_SENTRY_DSN` yet on `main`. Pull request #672 adds it. The
-  `Dockerfile` and `.github/workflows/image.yml` pass no build argument for it (#TBD).
+  `Dockerfile` and `.github/workflows/image.yml` pass no build argument for it (#699).
 - The Content Security Policy allows only the app's own origin and Turnstile
   (`apps/server/src/lib/security-headers.ts` lines 12 to 14). A browser would block reports to Sentry.
-  The comment on line 7 says this is added with PLT-006.
+  Pull request #672 adds the Sentry address to the policy, so this needs #672 and is not a fault.
 
 ---
 
@@ -499,7 +499,7 @@ Compose does not pass has no effect on the VM.
 | Variable | What it is | How to get it | Required? | Where | In Compose? |
 |---|---|---|---|---|---|
 | `APP_IMAGE` | Image name. | Leave `ghcr.io/wh1te-shad0w/tournaments`. | Optional, has a default. | Server (Compose) | Used by Compose |
-| `IMAGE_TAG` | Which image to run. This is also how you roll back (PLT-008 item 3). | The full commit SHA of a build, from GitHub **Packages** or `git rev-parse` of the commit. | Required. `latest` does not exist (#TBD). | Server (Compose) | Used by Compose |
+| `IMAGE_TAG` | Which image to run. This is also how you roll back (PLT-008 item 3). | The full commit SHA of a build, from GitHub **Packages** or `git rev-parse` of the commit. | Required. `latest` does not exist (#700). | Server (Compose) | Used by Compose |
 | `NODE_ENV` | `production` on both VMs. | Type `production`. | Optional, default `production` in Compose. | Server | Yes |
 | `PORT` | Port inside the container. | Leave `3000`. If you change it, change the tunnel's Service URL. | Optional, default 3000. | Server | Yes |
 | `APP_ORIGIN` | The public address, with `https://` and no path. | `https://<staging-host>`. Must be an origin: no path, no `/` at the end. | Required by Compose. The server checks the form, nothing else reads it yet. | Server | Yes |
@@ -513,15 +513,15 @@ Compose does not pass has no effect on the VM.
 | `TURNSTILE_SITE_KEY` | Turnstile site key. | From the widget. | The server only checks it; nothing reads it. Keep it equal to the build value. | Server | Yes |
 | `SENTRY_DSN` | Where the server sends errors, step 6. | From the server Sentry project. | Optional. Must be empty or absent; today an empty value stops the server (#691). | Server | Yes |
 | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel token, step 3. | From the tunnel page. A secret. | Required. | Server (Compose) | Yes (both `cloudflared`) |
-| `SMTP_HOST` | Outgoing mail server. | From your mail provider, step 4. | Optional. Without it, no mail is sent. | Server | **No** (#TBD) |
+| `SMTP_HOST` | Outgoing mail server. | From your mail provider, step 4. | Optional. Without it, no mail is sent. | Server | **No** (#698) |
 | `SMTP_PORT` | Its port. | `587`, step 4. | Optional, needs `SMTP_HOST`. | Server | **No** |
 | `SMTP_USER` | Mailbox login. | Mail provider. | Optional. | Server | **No** |
 | `SMTP_PASS` | Mailbox password. | Mail provider. A secret. | Optional. | Server | **No** |
 | `SMTP_FROM` | Sender address. | `noreply@<domain>`. | Optional. Default is `noreply@tournaments.local` (`mailer.ts` line 47), which no provider accepts. | Server | **No** |
-| `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME`, `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` | The two admin accounts (ADM-001 item 3, `context.md` section 2). | You choose them. Use long passwords. | The code reads them (`apps/server/src/modules/auth/seed.ts` lines 27 to 33) but nothing calls that function at start, and Compose does not pass them (#TBD). | Server | **No** |
+| `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME`, `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` | The two admin accounts (ADM-001 item 3, `context.md` section 2). | You choose them. Use long passwords. | The code reads them (`apps/server/src/modules/auth/seed.ts` lines 27 to 33) but nothing calls that function at start, and Compose does not pass them (#697). | Server | **No** |
 | `BETTER_AUTH_URL` | The address Better Auth puts in its email links. | Not set anywhere in the repository. The Better Auth library may read it. Check its documentation before the first mail test. | Unknown. | Server | **No**. *Not verified.* |
 | `SESSION_SECRET` | Old fallback for the referee cookie secret (`scoring/auth.ts` line 20). | Do not set it. | No. | Server | No |
-| `VITE_TURNSTILE_SITE_KEY` | Turnstile site key inside the web app. | From the widget, step 5. | Optional. Without it the app uses a Cloudflare test key. | **Build** | Not applicable. The `Dockerfile` has no `ARG` for it (#TBD). |
+| `VITE_TURNSTILE_SITE_KEY` | Turnstile site key inside the web app. | From the widget, step 5. | Optional. Without it the app uses a Cloudflare test key. | **Build** | Not applicable. The `Dockerfile` has no `ARG` for it (#699). |
 | `VITE_SENTRY_DSN` | Sentry DSN inside the web app. | From the web Sentry project, step 6. Same ingest host as `SENTRY_DSN`. | Optional. | **Build** | Not applicable. Not read on `main`. PR #672. |
 
 Variables that the repository reads only for development, tests and tooling are not for the VMs:
@@ -635,7 +635,11 @@ curl -sI https://<staging-host>/
 You should see `HTTP/2 200` and the header `referrer-policy: no-referrer` (PLT-002 item 1 and `context.md`
 section 6). If you see `502` or `1033`, the tunnel is not connected or the Service URL is wrong.
 
-7. There is no `/health` route yet (PLT-005 is not built). Do not use that path for a check.
+7. There is no `/health` route yet (#256). Do not use that path for a check.
+8. Check that public sign-up is refused. Admin sign-in does not work until #697 is merged. After
+   that, creating an account through the public sign-up address must be refused. Try to create a test
+   account there with a synthetic address such as `test@example.test`. You should see a refusal and
+   no new account. If an account is created, stop and tell us. *Not tried yet.*
 
 Roll back or deploy a new version: change `IMAGE_TAG` in `.env`, then run `dc up -d`. See
 `docs/development.md`, "Deployment and Rollback".
@@ -703,15 +707,14 @@ If you have a Pro plan (two rules), you can split them:
 | Everything else | path starts with `/api/` | 3000 per 10 seconds per IP |
 
 This rule is a safety net against floods from one address. It is not a fine control. The fine
-controls are in the server: registration 10 per 10 minutes per IP and the referee PIN 5 failed tries
-per 10 minutes per IP.
+controls are in the server: a registration limit per IP and a limit on failed referee PIN tries per
+IP (PLT-004 item 1).
 
-**Warning, a problem you will have at the venue:** the server counts the registration limit per IP as
-well (`apps/server/src/modules/registration/routes.ts` line 113: 10 requests per 10 minutes). If
-players register on the venue Wi-Fi, all of them share one IP, and the 11th is refused with `429`.
-The edge rule does not change that. Players who register from home or on mobile data are not
-affected. The spec sets this limit (PLT-004 item 1), so this page does not change it. Please decide
-before the event (#TBD).
+**Open point for the owner:** the server also limits registration per IP address
+(`apps/server/src/modules/registration/routes.ts` line 113). Players on the venue Wi-Fi share one IP
+address, so the server limit may refuse some of them. The edge rule does not change that. Players who
+register from home or on mobile data are not affected. The spec sets this limit (PLT-004 item 1), so
+this page does not change it. It needs your decision before the event.
 
 ### Check the rule
 
