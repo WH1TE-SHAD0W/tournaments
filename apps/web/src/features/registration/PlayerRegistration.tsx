@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Tr
 import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
+import { handOverRegistrationStatus } from "@/lib/registration-handover";
 
 declare global {
   interface Window {
@@ -30,16 +31,23 @@ const PHONE_PATTERN = /^[0-9 +()-]{6,20}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // A field is shown only when the server says exactly `true`; anything else (an error, a reply without the key) is off.
-async function loadContactFields(registrationKey: string): Promise<ContactFields> {
-  if (!registrationKey) return NO_CONTACT_FIELDS;
+// `closed` is true only when the server says so (`open` or `valid` is exactly false): a wrong or old key looks
+// the same as a closed window. No answer at all (offline) is "unknown": the form stays and a send tells.
+type FormState = { fields: ContactFields; closed: boolean };
+async function loadFormState(registrationKey: string): Promise<FormState> {
   try {
-    const res = await fetch(`/api/register?t=${encodeURIComponent(registrationKey)}`);
-    const data = (await res.json()) as { fields?: { phone?: unknown; email?: unknown } } | null;
-    return { phone: data?.fields?.phone === true, email: data?.fields?.email === true };
+    const query = registrationKey ? `?t=${encodeURIComponent(registrationKey)}` : "";
+    const res = await fetch(`/api/register${query}`);
+    const data = (await res.json()) as { open?: unknown; valid?: unknown; fields?: { phone?: unknown; email?: unknown } } | null;
+    return {
+      fields: { phone: data?.fields?.phone === true, email: data?.fields?.email === true },
+      closed: data?.open === false || data?.valid === false,
+    };
   } catch (_err) {
-    return NO_CONTACT_FIELDS;
+    return { fields: NO_CONTACT_FIELDS, closed: false };
   }
 }
+const loadContactFields = async (registrationKey: string) => (await loadFormState(registrationKey)).fields;
 
 export function PlayerRegistration() {
   const navigate = useNavigate();
@@ -51,6 +59,9 @@ export function PlayerRegistration() {
   const [email, setEmail] = useState("");
   // REG-002 AC1: the admin decides which optional contact fields the form shows (all off until the server says so).
   const [contactFields, setContactFields] = useState<ContactFields>(NO_CONTACT_FIELDS);
+  // REG-001 AC3, REG-005 AC1: what the server says about the window and the cap, before and while sending.
+  const [closed, setClosed] = useState(false);
+  const [full, setFull] = useState(false);
   const [parentConsent, setParentConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
@@ -80,8 +91,10 @@ export function PlayerRegistration() {
       .catch(() => {});
 
     let cancelled = false;
-    void loadContactFields(new URLSearchParams(window.location.search).get("t") || "").then((fields) => {
-      if (!cancelled) setContactFields(fields);
+    void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+      if (cancelled) return;
+      setContactFields(state.fields);
+      if (state.closed) setClosed(true);
     });
 
     // Load Cloudflare Turnstile script dynamically
@@ -197,7 +210,8 @@ export function PlayerRegistration() {
         },
       });
 
-      const data = (await res.json()) as { personalToken?: string };
+      const data = (await res.json()) as { personalToken?: string; player?: { status?: unknown } };
+      handOverRegistrationStatus(data.player?.status);
       const token = data.personalToken || "";
       if (token) {
         // The token goes to local storage only; it never enters the address (REG-003, web rules item 8).
@@ -234,9 +248,13 @@ export function PlayerRegistration() {
     }
     switch (err.code) {
       case "REGISTRATION_CLOSED":
-        return { form: t("errors.registrationClosed") };
+        // Closed in between (REG-001 AC3): the closed page replaces the form; what was typed is kept in memory.
+        setClosed(true);
+        return {};
       case "REGISTRATION_FULL":
-        return { form: t("errors.registrationFull") };
+        // Full in between (REG-005 AC1): the full page, with a way back to the form and its input.
+        setFull(true);
+        return {};
       case "TURNSTILE_FAILED":
         return { turnstile: t("errors.turnstileFailed") };
       case "VALIDATION_ERROR":
@@ -300,7 +318,23 @@ export function PlayerRegistration() {
           <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo.venue}</span>
         </section>
 
-        <section className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
+        {(closed || full) && (
+          <section className="registration-form-wrap registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4" role="status">
+            <span className="registration-step text-xs font-bold text-primary tracking-wider uppercase block">{t("step")}</span>
+            <h2 className="text-2xl font-bold">{closed ? t("closedTitle") : t("fullTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{closed ? t("closedText") : t("errors.registrationFull")}</p>
+            <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground gap-2">
+              <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
+            </div>
+            {!closed && (
+              <button type="button" className="registration-submit w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors" onClick={() => setFull(false)}>
+                <span>{t("tryAgainBtn")}</span> <ArrowRight className="w-5 h-5" />
+              </button>
+            )}
+          </section>
+        )}
+        {!closed && (
+        <section hidden={full} className="registration-form-wrap bg-card p-8 rounded-2xl border shadow-sm">
           <div className="registration-form-heading mb-6">
             <span className="registration-step text-xs font-bold text-primary tracking-wider uppercase block mb-1">{t("step")}</span>
             <h2 className="text-2xl font-bold">{t("formHeading")}</h2>
@@ -460,6 +494,7 @@ export function PlayerRegistration() {
             <span>{tournamentInfo.name} {t("bulletSeparator")} {tournamentInfo.date.slice(0, 4)}</span>
           </div>
         </section>
+        )}
       </div>
       <footer className="player-flow-footer flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground border-t pt-4 mt-8">
         <span>{t("footerSeries")}</span>
