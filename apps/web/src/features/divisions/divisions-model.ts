@@ -23,6 +23,8 @@ export interface DivisionMembers {
   active: number;
   /** Ids of the players a split may move (every player who is not withdrawn), in the server's name order. */
   movable: string[];
+  /** Every player in the division, withdrawn ones included: a merge moves all of them (divisions/service.ts). */
+  everyone: number;
 }
 
 /** DIV-002 AC4: a division with fewer active players than this is flagged so the admin can merge it. */
@@ -42,13 +44,14 @@ export function hasLockedGroups(division: Pick<AdminDivision, 'stage'>): boolean
   return division.stage === 'group_stage' || division.stage === 'playoffs' || division.stage === 'completed';
 }
 
-/** Members of each division: withdrawn players are in no division for this screen. Order is the server's (name order). */
+/** Members of each division, in the server's order (name order). Withdrawn players count only in `everyone`. */
 export function membersByDivision(players: readonly PlayerMembership[]): Map<string, DivisionMembers> {
   const map = new Map<string, DivisionMembers>();
   for (const player of players) {
-    if (player.divisionId === null || player.status === 'withdrawn') continue;
-    const entry = map.get(player.divisionId) ?? { active: 0, movable: [] };
-    entry.movable.push(player.id);
+    if (player.divisionId === null) continue;
+    const entry = map.get(player.divisionId) ?? { active: 0, movable: [], everyone: 0 };
+    entry.everyone += 1;
+    if (player.status !== 'withdrawn') entry.movable.push(player.id);
     if (player.status === 'active') entry.active += 1;
     map.set(player.divisionId, entry);
   }
@@ -70,6 +73,11 @@ export function sortDivisions(divisions: readonly AdminDivision[]): AdminDivisio
  */
 export function splitPlayerIds(movableIds: readonly string[]): string[] {
   return movableIds.slice(Math.ceil(movableIds.length / 2));
+}
+
+/** How many players a split moves: the second half of `movable`, so the floor of half (the source keeps the extra one). */
+export function splitMoveCount(movableCount: number): number {
+  return Math.floor(movableCount / 2);
 }
 
 /** Names compare without case and outside spaces, as the prototype's duplicate check does. */

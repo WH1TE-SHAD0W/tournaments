@@ -7,6 +7,7 @@ import {
   isTooSmall,
   membersByDivision,
   sortDivisions,
+  splitMoveCount,
   splitPlayerIds,
   SMALL_DIVISION_MIN_PLAYERS,
   type AdminDivision,
@@ -71,8 +72,32 @@ describe('DIV-003 AC1: counts use active players, the split may move the others'
       { id: 'p3', divisionId: 'd1', status: 'pending' },
       { id: 'p4', divisionId: null, status: 'active' },
     ]);
-    expect(map.get('d1')).toEqual({ active: 1, movable: ['p1', 'p3'] });
+    expect(map.get('d1')).toEqual({ active: 1, movable: ['p1', 'p3'], everyone: 3 });
     expect(map.has('null')).toBe(false);
+  });
+
+  it('DIV-003 AC1: waitlisted and pending players are movable, and a merge moves withdrawn players too', () => {
+    const map = membersByDivision([
+      { id: 'p1', divisionId: 'd1', status: 'active' },
+      { id: 'p2', divisionId: 'd1', status: 'active' },
+      { id: 'p3', divisionId: 'd1', status: 'waitlist' },
+      { id: 'p4', divisionId: 'd1', status: 'waitlist' },
+      { id: 'p5', divisionId: 'd1', status: 'waitlist' },
+      { id: 'p6', divisionId: 'd1', status: 'withdrawn' },
+    ]);
+    const entry = map.get('d1');
+    expect(entry?.active).toBe(2);
+    expect(entry?.movable).toHaveLength(5);
+    expect(entry?.everyone).toBe(6);
+  });
+
+  it('DIV-003 AC1: a split moves the floor of half the movable players, the source keeps the extra one', () => {
+    expect(splitMoveCount(5)).toBe(2);
+    expect(splitMoveCount(4)).toBe(2);
+    expect(splitMoveCount(3)).toBe(1);
+    expect(splitMoveCount(2)).toBe(1);
+    expect(splitMoveCount(1)).toBe(0);
+    expect(splitPlayerIds(['a', 'b', 'c', 'd', 'e'])).toHaveLength(splitMoveCount(5));
   });
 });
 

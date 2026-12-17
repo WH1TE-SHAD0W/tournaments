@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowDownUp, CircleAlert, Pencil, Shuffle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { checkName, hasLockedGroups, isDivisionClosed, isTooSmall, type AdminDivision, type DivisionMembers, type FormProblem } from './divisions-model';
+import { checkName, hasLockedGroups, isDivisionClosed, isTooSmall, splitMoveCount, type AdminDivision, type DivisionMembers, type FormProblem } from './divisions-model';
 
 export type ActionKind = 'rename' | 'split' | 'merge';
 
@@ -86,7 +86,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
             {shownKind === 'split' ? (
               <SplitForm divisionId={division.id} movableCount={members?.movable.length ?? 0} taken={[...otherNames, division.name]} busy={busy} onSubmit={onSplit} onClose={onClose} />
             ) : shownKind === 'merge' && members ? (
-              <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
+              <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} totalCount={members.everyone} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
             ) : (
               <>
                 <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
@@ -186,7 +186,7 @@ function SplitForm({ divisionId, movableCount, taken, busy, onSubmit, onClose }:
       <button className="admin-text-button" type="button" onClick={onClose}>
         {t('screen.split.cancel')}
       </button>
-      <p className="admin-field-hint">{canSplit ? t('screen.split.hint') : t('screen.split.tooFew')}</p>
+      <p className="admin-field-hint">{canSplit ? t('screen.split.hint', { moves: t('screen.split.moves', { count: splitMoveCount(movableCount) }) }) : t('screen.split.tooFew')}</p>
       {problem && (
         <p id={errorId} className="admin-field-error" role="alert">
           {t(`screen.validation.${problem}`)}
@@ -204,6 +204,7 @@ function MergeForm({
   divisionId,
   sourceName,
   activeCount,
+  totalCount,
   targets,
   busy,
   onSubmit,
@@ -211,7 +212,10 @@ function MergeForm({
 }: {
   divisionId: string;
   sourceName: string;
+  /** Active players: the number on the card. */
   activeCount: number;
+  /** Every player of the source, withdrawn ones included: the number a merge moves. */
+  totalCount: number;
   targets: AdminDivision[];
   busy: boolean;
   onSubmit: (targetId: string) => void;
@@ -223,7 +227,9 @@ function MergeForm({
   const [confirming, setConfirming] = useState(false);
   // The confirm button is armed only after a short pause, so a quick second tap on the first step cannot confirm the merge.
   const [armed, setArmed] = useState(false);
+  const confirmTextRef = useRef<HTMLParagraphElement>(null);
   const target = targets.find((item) => item.id === targetId);
+  const targetExists = target !== undefined;
 
   useEffect(() => {
     if (!confirming) return;
@@ -233,6 +239,22 @@ function MergeForm({
       setArmed(false);
     };
   }, [confirming]);
+
+  // The chosen target left the list (a reload): the choice and any confirmation for it are cleared. Adjusting state
+  // during render, not in an effect, so the form never shows a confirmation for a target that is gone.
+  if (targetId !== '' && !targetExists) {
+    setTargetId('');
+    setConfirming(false);
+  }
+
+  const confirmShown = confirming && targetExists;
+  // The focus moves to the confirmation text when it opens; Escape on it closes the form (escapeCloses).
+  useEffect(() => {
+    if (confirmShown) confirmTextRef.current?.focus();
+  }, [confirmShown]);
+
+  const moved = t('screen.merge.movePlayers', { count: totalCount });
+  const others = totalCount !== activeCount ? ` ${t('screen.merge.withOthers')}` : '';
 
   if (targets.length === 0) {
     return (
@@ -248,8 +270,8 @@ function MergeForm({
   if (confirming && target) {
     return (
       <form key="confirm" className="admin-action-inline" onSubmit={(event) => event.preventDefault()} onKeyDown={escapeCloses(onClose)}>
-        <p className="admin-field-hint" role="status">
-          {t('screen.merge.confirm', { source: sourceName, target: target.name, players: t('screen.playersCount', { count: activeCount }) })}
+        <p ref={confirmTextRef} tabIndex={-1} className="admin-field-hint" role="status">
+          {t('screen.merge.confirm', { source: sourceName, target: target.name, moved, others })}
         </p>
         <button className="admin-small-primary" type="button" disabled={busy || !armed} onClick={() => onSubmit(target.id)}>
           {t('screen.merge.confirmSubmit')}
@@ -276,7 +298,10 @@ function MergeForm({
       <select
         id={`merge-${divisionId}`}
         value={targetId}
-        onChange={(event) => setTargetId(event.target.value)}
+        onChange={(event) => {
+          setTargetId(event.target.value);
+          setConfirming(false);
+        }}
         autoFocus
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? errorId : undefined}

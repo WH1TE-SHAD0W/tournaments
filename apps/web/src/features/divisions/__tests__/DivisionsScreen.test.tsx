@@ -18,6 +18,10 @@ interface FakeState {
   mutationStatus?: number;
   mutationCode?: string;
   dropNextPost?: boolean;
+  /** When set, the divisions list answers only after this resolves (a slow reload). */
+  holdDivisions?: Promise<unknown>;
+  /** When set, the players list answers only after this resolves (a slow players reload). */
+  holdPlayers?: Promise<unknown>;
 }
 
 const division = (id: string, name: string, extra: Partial<FakeDivision> = {}): FakeDivision => ({ id, name, minAge: 0, maxAge: 120, sexRule: 'any', stage: 'pool', ...extra });
@@ -57,10 +61,12 @@ function fakeServer(state: FakeState) {
     state.calls.push({ method, path: url.pathname, body });
 
     if (method === 'GET' && url.pathname === '/api/admin/divisions') {
+      if (state.holdDivisions) await state.holdDivisions;
       if (state.listStatus) return reply(state.listStatus, { code: 'INTERNAL_ERROR' });
       return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
     }
     if (method === 'GET' && url.pathname === '/api/admin/players') {
+      if (state.holdPlayers) await state.holdPlayers;
       if (state.playersStatus) return reply(state.playersStatus, { code: 'INTERNAL_ERROR' });
       return reply(200, { players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) });
     }
@@ -134,7 +140,28 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     expect(within(deti).getByText('3')).toBeInTheDocument();
     expect(within(deti).queryByRole('status')).toBeNull();
     expect(within(await region('Muži 18–35')).getByRole('status')).toHaveTextContent('V kategórii je málo hráčov.');
-    expect(screen.getByText('6 hráčov V 3 kategórie')).toBeInTheDocument();
+    expect(screen.getByText('6 hráčov V 3 kategóriách')).toBeInTheDocument();
+  });
+
+  it('DIV-003 AC1: the summary line takes the locative of kategória by count: "kategórii" for 1, "kategóriách" for every other number', () => {
+    const divisions = (count: number) => i18n.t('screen.divisionsCount', { ns: 'divisions', count });
+    expect(divisions(1)).toBe('1 kategórii');
+    expect(divisions(0)).toBe('0 kategóriách');
+    expect(divisions(2)).toBe('2 kategóriách');
+    expect(divisions(5)).toBe('5 kategóriách');
+    expect(i18n.t('screen.summary', { ns: 'divisions', players: '1 hráč', divisions: divisions(1) })).toBe('1 hráč V 1 kategórii');
+  });
+
+  it('DIV-003 AC1: the verb goes with the noun in the count: "presunie sa 1 hráč", "presunú sa 2 hráči", "presunie sa 5 hráčov"', () => {
+    const move = (count: number) => i18n.t('screen.merge.movePlayers', { ns: 'divisions', count });
+    const split = (count: number) => i18n.t('screen.split.moves', { ns: 'divisions', count });
+    expect(move(1)).toBe('presunie sa 1 hráč');
+    expect(move(2)).toBe('presunú sa 2 hráči');
+    expect(move(5)).toBe('presunie sa 5 hráčov');
+    expect(move(0)).toBe('presunie sa 0 hráčov');
+    expect(split(1)).toBe('Presunie sa 1 hráč.');
+    expect(split(2)).toBe('Presunú sa 2 hráči.');
+    expect(split(5)).toBe('Presunie sa 5 hráčov.');
   });
 
   it('DIV-003 AC1: creates a division with the entered age range and sex rule; the form then shows its defaults again', async () => {
@@ -262,7 +289,7 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fireEvent.click(submit);
     fireEvent.click(submit);
     expect(mutations(state)).toHaveLength(0);
-    expect(zeny.textContent).toContain('Zlúčiť Ženy do Muži 18–35: presunie sa 2 hráči.');
+    expect(zeny.textContent).toContain('Zlúčiť Ženy do Muži 18–35: presunú sa 2 hráči.');
 
     // The confirm button is not armed yet: a quick second tap on it sends nothing.
     const confirm = within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' });
@@ -346,6 +373,126 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fireEvent.click(within(deti).getByRole('button', { name: 'Uložiť' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Akciu sa nepodarilo dokončiť. Skúste to znova.');
     expect(screen.queryByText(/zamkli/)).toBeNull();
+    // A lost answer may have created the division, so the list is reloaded as well.
+    await waitFor(() => expect(listReads(state)).toBeGreaterThan(1));
+  });
+
+  it('DIV-003 AC1: the confirmation step takes the focus, and Escape on it closes the merge with the focus back on its button', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+
+    const text = within(zeny).getByText(/Zlúčiť Ženy do Muži 18–35/);
+    expect(text).toHaveFocus();
+    fireEvent.keyDown(text, { key: 'Escape' });
+    expect(within(zeny).queryByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeNull();
+    expect(within(zeny).getByRole('button', { name: 'Zlúčiť' })).toHaveFocus();
+    expect(mutations(state)).toHaveLength(0);
+  });
+
+  it('DIV-003 AC1: when the chosen merge target disappears on a reload, the confirmation closes and no merge is sent', async () => {
+    const state = setup();
+    fakeServer(state);
+    const client = renderScreen();
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    expect(within(zeny).getByText(/Zlúčiť Ženy do Muži 18–35/)).toBeInTheDocument();
+
+    state.divisions = state.divisions.filter((d) => d.id !== 'd-muzi');
+    await client.invalidateQueries({ queryKey: ['admin', 'divisions'] });
+    await waitFor(() => expect(within(zeny).queryByText(/Zlúčiť Ženy do/)).toBeNull());
+    expect(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' })).toHaveValue('');
+    expect(within(zeny).queryByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeNull();
+    expect(mutations(state)).toHaveLength(0);
+  });
+
+  it('DIV-003 AC1: after a merge the focus goes to the list only once the reload has answered, not to the removed card', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
+
+    let release: () => void = () => undefined;
+    state.holdDivisions = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
+    await waitFor(() => expect(mutations(state)).toHaveLength(1));
+    expect(await screen.findByText('Kategórie boli zlúčené.')).toBeInTheDocument();
+    // The list has not reloaded yet: the source card is still there and nothing has the focus.
+    expect(document.getElementById('divisions-list')).not.toHaveFocus();
+    expect(screen.getByRole('heading', { name: exactName('Ženy') })).toBeInTheDocument();
+
+    release();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: exactName('Ženy') })).toBeNull());
+    await waitFor(() => expect(document.getElementById('divisions-list')).toHaveFocus());
+  });
+
+  it('DIV-003 AC1: split and merge count the waitlisted players: 2 active and 3 waitlisted move 2 on a split and 5 on a merge', async () => {
+    const waitlisted = (n: number, status: string) => ({ id: pid(n), divisionId: 'd-deti', status });
+    const state = setup({ players: [waitlisted(1, 'active'), waitlisted(2, 'active'), waitlisted(3, 'waitlist'), waitlisted(4, 'waitlist'), waitlisted(5, 'waitlist')] });
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    expect(within(deti).getByText('2')).toBeInTheDocument();
+
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť' }));
+    expect(within(deti).getByText('Presunú sa 2 hráči.', { exact: false })).toBeInTheDocument();
+    fireEvent.click(within(deti).getByRole('button', { name: 'Zrušiť' }));
+
+    fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(deti).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-zeny' } });
+    fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    expect(within(deti).getByText(/Zlúčiť Deti do Ženy: presunie sa 5 hráčov vrátane čakajúcich a odhlásených\./)).toBeInTheDocument();
+  });
+
+  it('DIV-003 AC1: a new split division shows no count and no warning until the players reload has answered', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť' }));
+    fireEvent.change(within(deti).getByRole('textbox', { name: 'Názov novej kategórie' }), { target: { value: 'Deti 2' } });
+
+    let release: () => void = () => undefined;
+    state.holdPlayers = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť rovnomerne' }));
+    const fresh = await region('Deti 2');
+    expect(within(fresh).getByText('Načítavajú sa hráči…')).toBeInTheDocument();
+    expect(within(fresh).queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/hráčov V/)).toBeNull();
+
+    release();
+    await waitFor(() => expect(within(fresh).getByRole('status')).toHaveTextContent('V kategórii je málo hráčov.'));
+    expect(within(fresh).getByText('1')).toBeInTheDocument();
+  });
+
+  it('DIV-003 AC1: if the players reload after a split fails, the new division says its count is unavailable and the stale notice shows', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť' }));
+    fireEvent.change(within(deti).getByRole('textbox', { name: 'Názov novej kategórie' }), { target: { value: 'Deti 2' } });
+    state.playersStatus = 500;
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť rovnomerne' }));
+
+    const fresh = await region('Deti 2');
+    await waitFor(() => expect(within(fresh).getByText('Počet hráčov nie je k dispozícii.')).toBeInTheDocument());
+    expect(within(fresh).queryByText('V kategórii je málo hráčov.')).toBeNull();
+    expect(screen.getByText('Počty hráčov nemusia byť aktuálne.')).toBeInTheDocument();
   });
 
   it('DIV-003 AC1: a 404 answer says the record is gone and reloads the list', async () => {
@@ -406,7 +553,7 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     expect(within(zeny).getByRole('button', { name: 'Zlúčiť' })).toBeDisabled();
     state.playersStatus = undefined;
     fireEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
-    expect(await screen.findByText('6 hráčov V 3 kategórie')).toBeInTheDocument();
+    expect(await screen.findByText('6 hráčov V 3 kategóriách')).toBeInTheDocument();
   });
 
   it('DIV-003 AC1: while the list loads it says so, and a failed load offers a retry', async () => {

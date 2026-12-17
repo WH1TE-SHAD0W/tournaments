@@ -1,6 +1,6 @@
-/* Ported from the prototype's app/admin/admin.css and admin-polish.css (toolbar, division cards, stat cards, panel,
-   inline forms). Scoped under .admin-divisions so no other admin screen picks these up. Every control is at least
-   44 px high (the prototype's 32 to 38 px controls are raised to the touch target). */
+/* Ported from the prototype's app/admin/admin.css and admin-polish.css (toolbar, division cards, inline forms).
+   Scoped under .admin-divisions so no other admin screen picks these up. Every control is at least 44 px high
+   (the prototype's 32 to 38 px controls are raised to the touch target). */
 .admin-divisions { display: flex; flex-direction: column; gap: 12px; }
 .admin-divisions .admin-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .admin-divisions .admin-create-division { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }

@@ -5,5 +5,6 @@ when the first user-facing requirement of that module is implemented (FAC-005). 
 (`quick-start.md`) arrives with the scaffold.
 
 Pages:
+- `admin-divisions.md`: the divisions screen: create, rename, split, merge, the small-division warning.
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
 - `quick-start.md`: setting up a development machine.

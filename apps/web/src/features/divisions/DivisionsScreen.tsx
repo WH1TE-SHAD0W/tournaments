@@ -37,7 +37,8 @@ function failureOf(error: unknown): Failure {
     if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.locked', refresh: true };
     if (error.status === 404) return { code: error.code, refresh: true };
     if (error.status === 400 && error.field === 'playerIds') return { key: 'screen.error.stale', refresh: true };
-    if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { key: 'screen.error.retry', refresh: false };
+    // A conflict or a request still in progress may follow an earlier attempt that did create the division, so the list reloads.
+    if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { key: 'screen.error.retry', refresh: true };
     return { code: error.code, refresh: false };
   }
   if (error instanceof RpcNetworkError) return { key: 'screen.error.network', refresh: false };
@@ -81,6 +82,9 @@ export function DivisionsScreen() {
 
   const [notice, setNotice] = useState<Notice>(null);
   const [open, setOpen] = useState<OpenAction>(null);
+  // Divisions made by a split, mapped to the players query's update count at the split: until that count moves
+  // (a players reload has answered) such a division shows no count and no warning.
+  const [settling, setSettling] = useState<ReadonlyMap<string, number>>(new Map());
   // The element that gets the focus when the open form closes (the button that opened it, or the new-division field).
   const returnFocusTo = useRef<string | null>(null);
   const createAttempt = useRef<Attempt | null>(null);
@@ -92,16 +96,18 @@ export function DivisionsScreen() {
   const [newSex, setNewSex] = useState<AdminDivision['sexRule']>('any');
   const [createProblem, setCreateProblem] = useState<FormProblem | null>(null);
 
+  // The reloads are awaited by the mutations, so `busy` (and the focus) waits until the list shows the new state.
+  // The divisions key also covers the membership query (its key starts with it), so one reload refreshes both.
   const invalidateDivisions = () => queryClient.invalidateQueries({ queryKey: divisionsKey });
-  const failed = (error: unknown) => {
+  const failed = async (error: unknown) => {
     const { key, code, refresh } = failureOf(error);
     setNotice({ tone: 'error', text: key ? t(key) : translateErrorCode(code ?? 'INTERNAL_ERROR') });
-    if (refresh) void invalidateDivisions();
+    if (refresh) await invalidateDivisions();
   };
-  const succeeded = (text: string, movedPlayers: boolean) => {
+  const succeeded = async (text: string, movedPlayers: boolean) => {
     setNotice({ tone: 'status', text });
     setOpen(null);
-    void invalidateDivisions();
+    await invalidateDivisions();
     if (movedPlayers) void queryClient.invalidateQueries({ queryKey: playersKey });
   };
 
@@ -116,7 +122,7 @@ export function DivisionsScreen() {
       setNewSex('any');
       setCreateProblem(null);
       returnFocusTo.current = 'new-division';
-      succeeded(t('screen.create.created'), false);
+      return succeeded(t('screen.create.created'), false);
     },
     onError: failed,
   });
@@ -126,16 +132,23 @@ export function DivisionsScreen() {
     onError: failed,
   });
   const splitMutation = useMutation({
+    // `id` is the new division's id (the attempt id), which the split creates.
     mutationFn: (input: { id: string; body: Parameters<typeof splitDivision>[1] }) => adminRequest(queryClient, () => splitDivision(input.id, input.body)),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       splitAttempt.current = null;
-      succeeded(t('screen.split.done'), true);
+      const updatesBeforeReload = queryClient.getQueryState(membershipKey)?.dataUpdateCount ?? 0;
+      setSettling((current) => new Map(current).set(input.id, updatesBeforeReload));
+      return succeeded(t('screen.split.done'), true);
     },
     onError: failed,
   });
   const mergeMutation = useMutation({
     mutationFn: (input: { source: string; target: string }) => adminRequest(queryClient, () => mergeDivisions(input.source, input.target)),
-    onSuccess: () => succeeded(t('screen.merge.done'), true),
+    onSuccess: () => {
+      // The source card is gone after the reload, so the focus goes to the list, not to the merge button.
+      returnFocusTo.current = LIST_ID;
+      return succeeded(t('screen.merge.done'), true);
+    },
     onError: failed,
   });
   const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending;
@@ -157,7 +170,13 @@ export function DivisionsScreen() {
   const divisionsLoaded = divisionsQuery.data !== undefined;
   const loadFailed = divisionsQuery.isError && !divisionsLoaded;
   const stale = divisionsQuery.isError && divisionsLoaded;
-  const activeTotal = divisions.reduce((sum, division) => sum + (members.get(division.id)?.active ?? 0), 0);
+  // Settled once the players query has answered again after the split (its update count moved on). The count is read
+  // from the cache: the screen re-renders on every update of this query, so the value is current.
+  const membershipUpdates = queryClient.getQueryState(membershipKey)?.dataUpdateCount ?? 0;
+  const settlingNow = (id: string) => settling.has(id) && membershipUpdates === settling.get(id);
+  const anySettling = divisions.some((division) => settlingNow(division.id));
+  const countKnown = (id: string) => membersLoaded && !settlingNow(id);
+  const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,7 +254,7 @@ export function DivisionsScreen() {
             {t('screen.create.submit')}
           </button>
         </form>
-        {membersLoaded && divisionsLoaded && (
+        {membersLoaded && divisionsLoaded && !anySettling && (
           <span className="admin-muted-count">
             {t('screen.summary', { players: t('screen.playersCount', { count: activeTotal }), divisions: t('screen.divisionsCount', { count: divisions.length }) })}
           </span>
@@ -309,8 +328,8 @@ export function DivisionsScreen() {
               <DivisionCard
                 key={division.id}
                 division={division}
-                members={membersLoaded ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
-                membersFailed={membersFailed}
+                members={countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
+                membersFailed={membershipQuery.isError && (!membersLoaded || settlingNow(division.id))}
                 otherNames={others.map((other) => other.name)}
                 targets={others.filter((other) => !isDivisionClosed(other))}
                 openKind={openKind}
@@ -351,7 +370,7 @@ export function DivisionsScreen() {
   );
 }
 
-const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [] };
+const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [], everyone: 0 };
 
 /** Text for a failed load (the list of divisions): the same mapping as the actions. */
 function failureText(error: unknown, t: (key: ErrorKey) => string): string {

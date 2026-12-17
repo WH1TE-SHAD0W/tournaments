@@ -37,7 +37,7 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
 
 /**
  * DIV-003 AC1: creates a division. The id comes from the caller and is kept across retries of the same input
- * (see `useAttemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
+ * (see `attemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
  */
 export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
   const res = await divisionsRoutes.$post({ json: { id, ...input } });
