@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
 import { AdminGuard } from '../AdminGuard';
 import { AdminSignIn } from '../AdminSignIn';
-import { reportUnauthorized } from '../session';
+import { reportUnauthorized, SESSION_KEY } from '../session';
 
 const mockNavigate = vi.fn();
 const mockPush = vi.fn();
@@ -112,7 +112,7 @@ describe('ADM-001 AC2: admin route session guard', () => {
       ),
     );
     renderGuard();
-    await vi.advanceTimersByTimeAsync(4100);
+    await vi.advanceTimersByTimeAsync(10100);
     expect(await screen.findByText('Server neodpovedá')).toBeInTheDocument();
   });
 
@@ -173,6 +173,77 @@ describe('ADM-001 AC2: admin route session guard', () => {
   it('ADM-001 AC2: the sign-in screen says when the session ended', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, null)));
     render(<AdminSignIn sessionEnded />);
-    expect(await screen.findByText('Vaše prihlásenie skončilo. Prihláste sa znova.')).toBeInTheDocument();
+    expect(await screen.findByText('Vaše prihlásenie vypršalo. Prihláste sa znova.')).toBeInTheDocument();
+  });
+
+  it('ADM-001 AC2: a late 401 report with no guard mounted leaves no signed-out entry behind', () => {
+    const client = new QueryClient();
+    reportUnauthorized(client);
+    expect(client.getQueryData(SESSION_KEY)).toBeUndefined();
+    expect(client.getQueryCache().find({ queryKey: SESSION_KEY })).toBeUndefined();
+  });
+
+  it('ADM-001 AC2: signing in clears a leftover guard answer', async () => {
+    const { queryClient } = await import('@/queryClient');
+    queryClient.setQueryData(SESSION_KEY, 'signed-out');
+    const state = { signedIn: false };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/auth/sign-in/email') {
+          state.signedIn = true;
+          return reply(200, {});
+        }
+        return reply(200, state.signedIn ? SESSION : null);
+      }),
+    );
+    render(<AdminSignIn />);
+    fireEvent.change(await screen.findByLabelText('E-MAIL'), { target: { value: 'sprava@example.test' } });
+    fireEvent.change(screen.getByLabelText('HESLO'), { target: { value: 'test-password-not-real' } });
+    fireEvent.click(screen.getByRole('button', { name: /Prihlásiť sa/ }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(queryClient.getQueryData(SESSION_KEY)).toBeUndefined();
+  });
+
+  it('ADM-001 AC2: the unreachable card keeps its button, and the focus, while it retries', async () => {
+    let calls = 0;
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        calls += 1;
+        return calls === 1 ? Promise.resolve(reply(502, '<html></html>')) : new Promise<Response>((r) => (release = r));
+      }),
+    );
+    renderGuard();
+    const button = await screen.findByRole('button', { name: 'Skúsiť znova' });
+    button.focus();
+    fireEvent.click(button);
+    const retrying = await screen.findByRole('button', { name: 'Skúša sa...' });
+    expect(retrying).toBe(button);
+    expect(retrying).toHaveFocus();
+    expect(retrying).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Server neodpovedá' })).toBeInTheDocument();
+    release(reply(200, SESSION));
+    expect(await screen.findByText('Obsah správy')).toBeInTheDocument();
+  });
+
+  it('ADM-001 AC2: a server that sends headers and then stalls on the body still ends in unreachable', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_u: string, init?: RequestInit) =>
+        Promise.resolve({
+          status: 200,
+          ok: true,
+          statusText: 'OK',
+          headers: new Headers(),
+          text: () => new Promise<string>((_r, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('t', 'TimeoutError')))),
+        } as unknown as Response),
+      ),
+    );
+    renderGuard();
+    await vi.advanceTimersByTimeAsync(10100);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Server neodpovedá' })).toBeInTheDocument();
   });
 });

@@ -6,7 +6,8 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from './AuthShell';
 import { rateLimitText } from './rate-limit-text';
-import { safeAdminPath } from './session';
+import { queryClient } from '@/queryClient';
+import { safeAdminPath, SESSION_KEY } from './session';
 import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
 
 type ErrorState = Exclude<SignInResult, { kind: 'ok' }> | { kind: 'empty' } | { kind: 'sign-out' };
@@ -63,6 +64,8 @@ export function AdminSignIn({
     setPending(false);
     if (result.kind === 'ok') {
       setPassword('');
+      // Drop any leftover guard answer so the console starts from a fresh check.
+      queryClient.removeQueries({ queryKey: SESSION_KEY });
       goToTarget();
       return;
     }
@@ -149,8 +152,7 @@ export function AdminSignIn({
             <h2>{t('signIn.heading')}</h2>
             <p className="admin-signin-lead">{t('signIn.description')}</p>
             {sessionEnded && (
-              <p className="admin-signin-notice" role="status">
-                <Check aria-hidden="true" />
+              <p className="admin-signin-notice admin-signin-notice-plain" role="status">
                 {t('signIn.sessionEnded')}
               </p>
             )}

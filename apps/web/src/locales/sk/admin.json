@@ -46,7 +46,7 @@
     "forgot": "Zabudli ste heslo?",
     "passwordChanged": "Heslo je zmenené. Prihláste sa novým heslom.",
     "verifyAgain": "Poslať overovací odkaz znova",
-    "sessionEnded": "Vaše prihlásenie skončilo. Prihláste sa znova."
+    "sessionEnded": "Vaše prihlásenie vypršalo. Prihláste sa znova."
   },
   "forgot": {
     "kicker": "SPRÁVA TURNAJA",
@@ -127,6 +127,10 @@
     "unreachableTitle": "Server neodpovedá",
     "unreachableText": "Prihlásenie sa nepodarilo overiť. Skontrolujte pripojenie a skúste to znova.",
     "retry": "Skúsiť znova",
-    "retrying": "Skúša sa..."
+    "retrying": "Skúša sa...",
+    "kicker": "SPRÁVA TURNAJA",
+    "checkingTitle": "Overenie prihlásenia",
+    "unreachableHint": "Skontrolujte pripojenie. Kontrola sa zopakuje aj sama.",
+    "checkingSubtitle": "Správa je dostupná po overení prihlásenia."
   }
 }

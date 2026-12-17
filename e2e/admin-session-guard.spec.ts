@@ -71,6 +71,7 @@ test('ADM-001 AC2: a session that ends while the screen is open sends the visito
   await expect(page.getByRole('heading', { name: 'Administrácia' })).toBeVisible();
   server.signedIn = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-  await expect(page).toHaveURL(/\/admin\/sign-in\?/);
-  await expect(page.getByRole('status')).toContainText('Vaše prihlásenie skončilo');
+  // The page the visitor was on comes back as the return address, and the message says why they are here.
+  await expect(page).toHaveURL(/\/admin\/sign-in\?.*next=%2Fadmin/);
+  await expect(page.getByRole('status')).toContainText('Vaše prihlásenie vypršalo');
 });

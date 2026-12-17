@@ -29,14 +29,21 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */
 const SESSION_TIMEOUT_MS = 4000;
+/** The guard waits longer: slow venue Wi-Fi must not look like a lost session. */
+const GUARD_TIMEOUT_MS = 10000;
 const SIGN_IN_TIMEOUT_MS = 15000;
 
-/** fetch that gives up (throws) after `ms`, so a hang is handled like a lost connection. */
+/**
+ * fetch that gives up (throws) after `ms`. The timer also covers reading the body, so a server that sends headers
+ * and then stalls cannot hang the screen. The body is returned as a ready Response.
+ */
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const text = await res.text();
+    return new Response(text === '' ? null : text, { status: res.status, statusText: res.statusText, headers: res.headers });
   } finally {
     clearTimeout(timer);
   }
@@ -273,7 +280,7 @@ export type SessionState = 'signed-in' | 'signed-out' | 'unreachable';
 export async function getSessionState(): Promise<SessionState> {
   let res: Response;
   try {
-    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, GUARD_TIMEOUT_MS);
   } catch {
     return 'unreachable';
   }
