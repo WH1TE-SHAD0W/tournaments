@@ -19,7 +19,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
   3. There is no public sign-up: the admin accounts (email and initial password) are defined in the
      `.env` on each VM, and the server creates any of them that does not exist yet when it starts.
      The values are never logged and never committed (FAC-016).
-  4. Default: passwords are 12 to 128 characters. A wrong password is limited per browser, not per address: a browser that signed in before (a signed device cookie) is refused for the rest of 5 minutes after 10 wrong tries, and only that browser; a browser without the cookie is never refused, its answers come 1 to 2 seconds slower after 10 failures. Reset and verification mails: 3 per account and hour, the same answer every time. Sessions last 7 days.
+  4. Default: passwords are 12 to 128 characters. A wrong password is limited per browser, not per address: a browser that signed in before (a signed device cookie) is refused for the rest of 5 minutes after 10 wrong tries, and only that browser; a browser without the cookie is never locked: after 10 failures from its address such tries wait in a line, one at a time (1.5 to 2 seconds each), and a full line or 10 seconds of waiting gives "server busy" (`503`, `SERVER_BUSY`, `Retry-After`) and never a lock; the next try may work. Reset and verification mails: 3 per account and hour, the same answer every time. Sessions last 7 days.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
   (two accounts do not need a sign-up page). 2026-12-14: owner's answer to `context.md` §8 item 10
   (#51): the admin accounts are defined in the `.env`; item 3 changed. Paid sign-in for other users

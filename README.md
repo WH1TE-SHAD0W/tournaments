@@ -39,15 +39,15 @@ full acceptance criteria.
   - `I18N-005`: Names sort in Slovak order via PostgreSQL ICU `sk_sk_icu` collation and `Intl.Collator('sk')` (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
   - `I18N-006`: Name search ignores diacritics and case via PostgreSQL `unaccent` extension (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
 
+#### Admin console ([`docs/specs/admin.md`](docs/specs/admin.md))
+- **Implemented:**
+  - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
+
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); item 3, the stored reply for a repeated request id, awaits #705.
-
-#### Admin console ([`docs/specs/admin.md`](docs/specs/admin.md))
-- **Implemented:**
-  - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
