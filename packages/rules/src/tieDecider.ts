@@ -6,11 +6,7 @@
 
 import type { FinishedMatch } from './groupTable.js';
 import { playerMatchResult } from './matchResult.js';
-import {
-  crossGroupTally,
-  type RankedGroup,
-  type TiedPlayer,
-} from './qualifiers.js';
+import { crossGroupTally, type GroupTie, type RankedGroup, type TiedPlayer } from './qualifiers.js';
 
 /** The division's tie-break criterion (`tie_decider` of the division): head-to-head is the default. */
 export type TieCriterion = 'head_to_head' | 'sets_diff' | 'points_diff';
@@ -29,6 +25,11 @@ export interface OpenTie {
    * for players of one group: nothing is left out.
    */
   readonly position?: number;
+}
+
+/** An entry of `groupTies` as an open tie: the same decider settles it (spots = the spots it has). */
+export function groupTieToOpenTie(tie: GroupTie): OpenTie {
+  return { players: tie.players.map((playerId) => ({ playerId, groupId: tie.groupId })), spots: tie.spots };
 }
 
 /** What is settled and what is not; the common result of every decider. */
