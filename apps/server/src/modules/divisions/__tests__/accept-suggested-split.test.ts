@@ -53,9 +53,8 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         },
       ]);
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
-        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)),
+        new Hono().route('/api/divisions', createDivisionsRoutes(db)),
       );
 
       // Suggestion assigns nothing in DB (DIV-002 AC2)
@@ -147,7 +146,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         sexRule: 'any',
         groupSize: 4,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',
@@ -212,10 +211,9 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         },
       ]);
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
         new Hono()
-          .route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+          .route('/api/divisions', createDivisionsRoutes(db))
           .route('/api/admin/players', createRegistrationRoutes(db)),
       );
 
@@ -399,9 +397,8 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
         },
       ]);
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
-        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)),
+        new Hono().route('/api/divisions', createDivisionsRoutes(db)),
       );
 
       // Invalid UUID in assignments -> 400 VALIDATION_ERROR without echoing input

@@ -55,17 +55,18 @@ compose/                       staging and production Compose files, .env.exampl
 ```
 
 Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`, `playoffs`,
-`public`, `admin`, `privacy`. A module uses another only through that module's `service.ts`.
+`public`, `config` (the two public settings the web app needs at start), `admin`, `privacy`. A module uses another only through that module's `service.ts`.
 
 ## Who may call what
 
 | Caller | How it is checked | Routes |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /health` |
+| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
 | Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
 | Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
+| Admin signing in | JSON only, `Origin` equal to `APP_ORIGIN`, wrong passwords counted per browser (ADM-001) | `/api/auth/*`: only sign-in, sign-out, get-session, password reset and e-mail verification; sign-up and everything else answer `404` |
 
 A new public route needs a spec requirement that asks for it.
 

@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
+const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
 export const addPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters'),
   age: z.number().int().min(4).max(100),
   sex: z.enum(['M', 'F', 'other'], { message: 'Sex must be M, F or other' }),
-  phone: z.string().optional().nullable(),
-  email: z.string().email('Invalid email address').optional().nullable(),
+  // REG-002 AC1: optional; a blank value counts as absent. Phone 6-20 characters (digits, spaces, +, -, brackets), email up to 254.
+  phone: z.preprocess(blankToNull, z.string().trim().min(6).max(20).regex(/^[0-9 +()-]+$/).optional().nullable()),
+  email: z.preprocess(blankToNull, z.string().trim().max(254).email('Invalid email address').optional().nullable()),
   parentConsent: z.boolean().optional(),
 }).refine((data) => {
   if (data.age < 16 && !data.parentConsent) {

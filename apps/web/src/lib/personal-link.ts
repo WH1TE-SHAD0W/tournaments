@@ -50,6 +50,32 @@ export function buildPersonalLink(token: string): string {
   return `/player?token=${encodeURIComponent(trimmed)}`;
 }
 
+/**
+ * The browser's storage, or `null` when it is missing or blocked. Even `typeof localStorage` throws
+ * when the visitor blocks site data, so every access goes through this one guarded read.
+ */
+function getStorage(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// The token of the registration that has just happened, handed from the form to the confirmation
+// page in memory (never in the address, never needing storage). Gone after a reload, by design.
+let handedOverToken: string | null = null;
+
+/** Keeps the new player's token in memory for the confirmation page. */
+export function handOverPersonalToken(linkOrToken: string): void {
+  handedOverToken = extractTokenFromPersonalLink(linkOrToken);
+}
+
+/** The token handed over by the form, if any (stays available until the next registration). */
+export function getHandedOverPersonalToken(): string | null {
+  return handedOverToken;
+}
+
 function notifyPersonalLinkChanged(): void {
   if (typeof globalThis.window === 'undefined' || typeof globalThis.CustomEvent === 'undefined') {
     return;
@@ -63,16 +89,18 @@ function notifyPersonalLinkChanged(): void {
 
 /**
  * Stores the player's personal link (`/player?token=<token>`) in `localStorage`.
- * Returns the stored link, or `null` if the input does not contain a valid token.
+ * Returns the link, or `null` if the input does not contain a valid token. Never throws; use
+ * `isPersonalLinkStored` to learn whether the browser really kept it.
  */
 export function storePersonalLink(linkOrToken: string): string | null {
   const token = extractTokenFromPersonalLink(linkOrToken);
   if (!token) return null;
 
   const link = buildPersonalLink(token);
-  if (typeof globalThis.localStorage !== 'undefined') {
+  const storage = getStorage();
+  if (storage) {
     try {
-      globalThis.localStorage.setItem(PERSONAL_LINK_STORAGE_KEY, link);
+      storage.setItem(PERSONAL_LINK_STORAGE_KEY, link);
       notifyPersonalLinkChanged();
     } catch {
       // Ignore storage errors (e.g. private browsing / quota exceeded)
@@ -81,23 +109,27 @@ export function storePersonalLink(linkOrToken: string): string | null {
   return link;
 }
 
+/** True when the browser holds exactly this token as the stored personal link (a refused write is false). */
+export function isPersonalLinkStored(linkOrToken: string): boolean {
+  const token = extractTokenFromPersonalLink(linkOrToken);
+  return token !== null && getStoredPersonalToken() === token;
+}
+
 /**
  * Reads the stored personal link (`/player?token=<token>`) from `localStorage`.
  * Falls back to the legacy `rally_player_token` key if present.
  */
 export function getStoredPersonalLink(): string | null {
-  if (typeof globalThis.localStorage === 'undefined') {
-    return null;
-  }
-
   try {
-    const storedLink = globalThis.localStorage.getItem(PERSONAL_LINK_STORAGE_KEY);
+    const storage = getStorage();
+    if (!storage) return null;
+    const storedLink = storage.getItem(PERSONAL_LINK_STORAGE_KEY);
     const tokenFromLink = extractTokenFromPersonalLink(storedLink);
     if (tokenFromLink) {
       return buildPersonalLink(tokenFromLink);
     }
 
-    const legacyToken = globalThis.localStorage.getItem(LEGACY_PLAYER_TOKEN_KEY);
+    const legacyToken = storage.getItem(LEGACY_PLAYER_TOKEN_KEY);
     const extractedLegacy = extractTokenFromPersonalLink(legacyToken);
     if (extractedLegacy) {
       return buildPersonalLink(extractedLegacy);
@@ -120,13 +152,12 @@ export function getStoredPersonalToken(): string | null {
  * Removes any stored personal link from `localStorage`.
  */
 export function clearStoredPersonalLink(): void {
-  if (typeof globalThis.localStorage === 'undefined') {
-    return;
-  }
+  const storage = getStorage();
+  if (!storage) return;
 
   try {
-    globalThis.localStorage.removeItem(PERSONAL_LINK_STORAGE_KEY);
-    globalThis.localStorage.removeItem(LEGACY_PLAYER_TOKEN_KEY);
+    storage.removeItem(PERSONAL_LINK_STORAGE_KEY);
+    storage.removeItem(LEGACY_PLAYER_TOKEN_KEY);
     notifyPersonalLinkChanged();
   } catch {
     // Ignore storage errors

@@ -5,7 +5,7 @@ import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from './AuthShell';
-import { rateLimitText } from './rate-limit-text';
+import { busyText, rateLimitText } from './rate-limit-text';
 import { queryClient } from '@/queryClient';
 import { safeAdminPath, SESSION_KEY } from './session';
 import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
@@ -102,6 +102,8 @@ export function AdminSignIn({
         return t('signIn.error.signOut');
       case 'rate-limited':
         return rateLimitText(t, state.retryAfterSeconds);
+      case 'busy':
+        return busyText(t, state.retryAfterSeconds);
       default:
         return t('signIn.error.general');
     }

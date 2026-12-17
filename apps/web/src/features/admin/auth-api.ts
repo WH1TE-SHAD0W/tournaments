@@ -13,6 +13,10 @@ const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
  * Where the emailed verification link ends: GET /api/auth/verify-email redirects here, with no query on success
  * or ?error=<CODE> (TOKEN_EXPIRED, INVALID_TOKEN, USER_NOT_FOUND) on failure (dist/api/routes/email-verification.mjs).
  */
+/*
+ * The page is also opened without a marker (typed in, or from the sign-in refusal EMAIL_NOT_VERIFIED), so it must not
+ * claim that the address is unverified: its heading is neutral.
+ */
 export const VERIFY_PAGE_PATH = '/admin/verify-email';
 /** Our own marker in the callback: only a link that ended here without an error is a verified email. */
 const VERIFY_CALLBACK = `${VERIFY_PAGE_PATH}?verified=true`;
@@ -64,6 +68,8 @@ export type SignInResult =
   | { kind: 'invalid' }
   | { kind: 'not-verified' }
   | { kind: 'rate-limited'; retryAfterSeconds: number | null }
+  /** 503 SERVER_BUSY: the server's queue for sign-in tries is full; not a lock, the next try may work. */
+  | { kind: 'busy'; retryAfterSeconds: number | null }
   | { kind: 'network' }
   | { kind: 'error' };
 
@@ -111,6 +117,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
   if (res.ok) return (await hasSession()) ? { kind: 'ok' } : { kind: 'error' };
   if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
   const code = await readCode(res);
+  if (res.status === 503 && code === 'SERVER_BUSY') return { kind: 'busy', retryAfterSeconds: readRetryAfter(res) };
   if (res.status === 403 && code === 'EMAIL_NOT_VERIFIED') return { kind: 'not-verified' };
   if (code !== null && CREDENTIAL_CODES.has(code)) return { kind: 'invalid' };
   return { kind: 'error' };
