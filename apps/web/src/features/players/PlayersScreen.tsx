@@ -333,7 +333,7 @@ export function PlayersScreen() {
             onRefreshList={refreshAfterChange}
           />
         )}
-        {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} />}
+        {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
           <div className="admin-players-error" role="alert">

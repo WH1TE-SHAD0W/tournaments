@@ -85,11 +85,11 @@
 .admin-form-actions { display: flex; justify-content: flex-end; gap: 9px; }
 
 /* The withdraw confirmation (REG-007 AC1): a dialog over the list; the safe default (Cancel) comes first. */
-.admin-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, #000, transparent 45%); }
+.admin-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--background), transparent 15%); }
 .admin-dialog { width: min(480px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 7px; padding: 16px; background: var(--surface); color: var(--foreground); }
 .admin-dialog-heading { display: flex; align-items: center; gap: 9px; }
 .admin-dialog-heading svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--danger); }
-.admin-dialog-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; letter-spacing: -.03em; }
+.admin-dialog-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .admin-dialog-text { display: flex; flex-direction: column; gap: 8px; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; }
 .admin-dialog-text p { margin: 0; }
 .admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }

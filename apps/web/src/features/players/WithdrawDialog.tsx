@@ -1,44 +1,56 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserMinus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { playersListPrefix, withdrawPlayer, type AdminPlayer } from './players-api';
+import { withdrawPlayer, type AdminPlayer } from './players-api';
 
-/** What the dialog reports to the screen: the player as the server now has him, or that he is gone. */
+/** What the dialog reports to the screen: the player as the server now has him, or that he is no longer in the tournament. */
 export type WithdrawOutcome = { kind: 'withdrawn'; player: AdminPlayer } | { kind: 'gone' };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /**
- * The withdraw confirmation (REG-007 AC1, DIV-009), a real dialog: the focus starts on the safe default, Cancel; Tab
- * stays inside; Escape closes it unless the request is on its way. The text says only what the server does now: a
- * player leaves his group and division while the groups are not locked; after the lock he stays, and his remaining
- * matches are not changed (kontumácia comes with DIV-009 AC2, #292). A lost answer keeps the dialog open: the same
- * request sent again carries the same request id, so the server withdraws him once.
+ * An answer that does not say whether the withdrawal was saved: no answer at all, a request with the same id still
+ * running (REQUEST_IN_PROGRESS), a conflict of ids (CONFLICT), or a gateway failure (520 and above). The text must not
+ * say that nothing changed then.
+ */
+function outcomeUnknown(error: unknown): boolean {
+  if (isNoAnswer(error)) return true;
+  if (!(error instanceof RpcError)) return false;
+  return error.code === 'REQUEST_IN_PROGRESS' || error.code === 'CONFLICT' || error.status >= 520;
+}
+
+/**
+ * The withdraw confirmation (REG-007 AC1, DIV-009), a real dialog. The focus starts on the safe default, Cancel. Tab and
+ * Shift+Tab stay inside, also when the focus has fallen out (a disabled button); Escape closes it unless the request is
+ * on its way. The text says only what the server does now: a player leaves his group and division while the groups are
+ * not locked; after the lock he stays, and his remaining matches are not changed (kontumácia comes with DIV-009 AC2,
+ * #292). Every failure reads the lists again. A lost or unknown answer keeps the dialog open: the same request sent again
+ * carries the same request id, so the server withdraws him once.
  */
 export function WithdrawDialog({
   player,
   onCancel,
   onDone,
+  onRefresh,
 }: {
   player: AdminPlayer;
   /** Closes without a change; the screen puts the focus back where it still exists. */
   onCancel: () => void;
   onDone: (outcome: WithdrawOutcome) => void;
+  /** Reads the players, divisions and groups again: after every failure, since the answer may have been saved. */
+  onRefresh: () => void;
 }) {
   const { t } = useTranslation('players');
   const queryClient = useQueryClient();
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
-
-  // REG-007 AC1: the focus moves into the dialog, onto the safe default.
-  useEffect(() => {
-    cancel.current?.focus();
-  }, []);
+  /** Set by a failed answer: once the request is over, the focus goes back onto a dialog button. */
+  const failedNow = useRef(false);
 
   const withdraw = useMutation({
     mutationFn: () => adminRequest(queryClient, () => withdrawPlayer(player.id)),
@@ -47,9 +59,10 @@ export function WithdrawDialog({
       onDone({ kind: 'withdrawn', player: updated });
     },
     onError: (error) => {
-      if (isNoAnswer(error)) {
+      failedNow.current = true;
+      onRefresh();
+      if (outcomeUnknown(error)) {
         setFailure(t('withdraw.noAnswer'));
-        void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
         return;
       }
       if (error instanceof RpcError && error.code === 'NOT_FOUND') {
@@ -61,38 +74,61 @@ export function WithdrawDialog({
   });
   const busy = withdraw.isPending;
 
-  function focusables(): HTMLElement[] {
-    return dialog.current ? Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
-  }
+  // REG-007 AC1: the focus moves into the dialog, onto the safe default.
+  useEffect(() => {
+    cancel.current?.focus();
+  }, []);
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      if (!busy) onCancel();
+  // While the request runs every button is off, so the focus goes to the dialog itself (it stays inside). After a failure
+  // the request is over and the focus goes back onto a dialog button.
+  useEffect(() => {
+    if (busy) {
+      dialog.current?.focus();
       return;
     }
-    if (event.key !== 'Tab') return;
-    const items = focusables();
-    if (items.length === 0) {
-      event.preventDefault();
-      return;
+    if (failedNow.current) {
+      failedNow.current = false;
+      cancel.current?.focus();
     }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    const inside = active instanceof HTMLElement && dialog.current?.contains(active);
-    if (event.shiftKey && (!inside || active === first)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (!inside || active === last)) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
+  }, [busy]);
+
+  // Escape and Tab are read at the document, like the referee's action sheet: the focus can be on the body while a
+  // request runs, and Tab must still stay in the dialog then.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!busy) onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const sheet = dialog.current;
+      if (!sheet) return;
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) {
+        event.preventDefault();
+        sheet.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !(active instanceof Node) || !sheet.contains(active);
+      if (event.shiftKey && (active === first || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onCancel]);
 
   return (
     <div className="admin-dialog-backdrop">
-      <section ref={dialog} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="withdraw-title" aria-describedby="withdraw-text" onKeyDown={onKeyDown}>
+      <section ref={dialog} tabIndex={-1} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="withdraw-title" aria-describedby="withdraw-text">
         <header className="admin-dialog-heading">
           <UserMinus aria-hidden="true" />
           <h2 id="withdraw-title">{t('withdraw.dialog.title', { name: player.name })}</h2>

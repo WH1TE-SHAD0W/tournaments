@@ -171,7 +171,6 @@
     "row": "Odhlásiť",
     "rowLabel": "Odhlásiť hráča {{name}}",
     "dialog": {
-      "label": "Odhlásenie hráča",
       "title": "Odhlásiť hráča {{name}}?",
       "unlocked": "Ak skupiny kategórie ešte nie sú zamknuté, hráč sa odstráni zo skupiny aj z kategórie.",
       "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zostávajúce zápasy sa týmto krokom nemenia a kontumácia sa zatiaľ neudeľuje.",
@@ -182,8 +181,8 @@
       "submitting": "Odhlasuje sa…"
     },
     "done": "Hráč {{name}} je odhlásený.",
-    "noAnswer": "Odpoveď servera nedorazila, preto nie je isté, či sa hráč odhlásil. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
-    "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje a nič sa nezmenilo.",
+    "noAnswer": "Nie je isté, či sa hráč odhlásil: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
+    "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.",
     "refused": "Hráč nebol odhlásený. Nič sa nezmenilo."
   },
   "states": {

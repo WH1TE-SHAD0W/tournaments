@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
@@ -27,18 +27,17 @@ const DIVISIONS = [{ id: 'd1', name: 'Muži 18–35', stage: 'groups' }];
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-interface WithdrawCall {
-  path: string;
-  requestId: string | null;
-}
+type Answer = () => Response | Promise<Response>;
 
 /**
  * Fake server for the withdraw flow. `withdrawAnswers` is used in order for each withdraw request: a function returns the
- * answer, or throws to model a lost answer. After a 200 the player's status is changed, as the server does.
+ * answer (or a promise of it), or throws to model a lost answer. After a 200 the player's status changes, as the server does.
  */
-function fakeServer(opts: { withdrawAnswers?: Array<() => Response> } = {}) {
+function fakeServer(opts: { withdrawAnswers?: Answer[] } = {}) {
   const db: FakePlayer[] = PLAYERS.map((p) => ({ ...p }));
-  const withdraws: WithdrawCall[] = [];
+  const withdraws: Array<{ path: string; requestId: string | null }> = [];
+  /** How many times the players list was read: a refresh after a failure shows up here. */
+  const lists = { count: 0 };
   const answers = [...(opts.withdrawAnswers ?? [])];
   const m = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -48,6 +47,7 @@ function fakeServer(opts: { withdrawAnswers?: Array<() => Response> } = {}) {
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
     if (url.pathname === '/api/admin/players' && method === 'GET') {
+      lists.count += 1;
       return reply(200, { players: db.map((p) => ({ ...p })) });
     }
     const withdraw = /^\/api\/admin\/players\/([^/]+)\/withdraw$/.exec(url.pathname);
@@ -64,7 +64,7 @@ function fakeServer(opts: { withdrawAnswers?: Array<() => Response> } = {}) {
     throw new Error(`unexpected ${method} ${url.pathname}`);
   });
   vi.stubGlobal('fetch', m);
-  return { withdraws };
+  return { withdraws, lists };
 }
 
 function renderScreen() {
@@ -84,6 +84,8 @@ async function rowOf(name: string) {
 
 const withdrawButtonOf = async (name: string) => within(await rowOf(name)).getByRole('button', { name: `Odhlásiť hráča ${name}` });
 const dialogEl = () => screen.getByRole('dialog');
+const confirmIn = () => within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' });
+const cancelIn = () => within(dialogEl()).getByRole('button', { name: 'Zrušiť' });
 
 describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)', () => {
   beforeEach(() => {
@@ -110,35 +112,56 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     renderScreen();
     const opener = await withdrawButtonOf('Mária Kováčová');
     fireEvent.click(opener);
-    const dialog = dialogEl();
-    expect(within(dialog).getByRole('heading', { name: 'Odhlásiť hráča Mária Kováčová?' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Zrušiť' })).toHaveFocus();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(within(dialogEl()).getByRole('heading', { name: 'Odhlásiť hráča Mária Kováčová?' })).toBeInTheDocument();
+    expect(cancelIn()).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(withdraws).toHaveLength(0);
     expect(opener).toHaveFocus();
   });
 
-  it('REG-007 AC1: Tab from the last button goes back to the first, so focus stays in the dialog', async () => {
+  it('REG-007 AC1: Tab from the last button goes to the first, and Shift+Tab from the first goes to the last', async () => {
     fakeServer();
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    const dialog = dialogEl();
-    const confirm = within(dialog).getByRole('button', { name: 'Odhlásiť hráča' });
-    confirm.focus();
-    fireEvent.keyDown(dialog, { key: 'Tab' });
-    // The first button in the dialog is the header's close box.
-    expect(within(dialog).getByRole('button', { name: 'Zavrieť formulár' })).toHaveFocus();
+    const items = within(dialogEl()).getAllByRole('button');
+    const first = items[0];
+    const last = items[items.length - 1];
+    last.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
   });
 
-  it('REG-007 AC1: confirming withdraws the player, shows him as withdrawn and says so', async () => {
+  it('REG-007 AC1: while the request runs, Escape does nothing and the buttons are off; Tab stays in the dialog', async () => {
+    let release: (r: Response) => void = () => undefined;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    fakeServer({ withdrawAnswers: [() => gate] });
+    renderScreen();
+    fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
+    fireEvent.click(confirmIn());
+    expect(await within(dialogEl()).findByRole('button', { name: 'Odhlasuje sa…' })).toBeDisabled();
+    expect(cancelIn()).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    await act(async () => release(reply(200, { player: { ...PLAYERS[0], status: 'withdrawn', divisionId: null } })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('REG-007 AC1: confirming withdraws the player, shows him as withdrawn and says so; the notice takes the focus', async () => {
     const { withdraws } = fakeServer();
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
+    fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(withdraws).toEqual([{ path: '/api/admin/players/p1/withdraw', requestId: expect.any(String) }]);
-    expect(await screen.findByText('Hráč Mária Kováčová je odhlásený.')).toBeInTheDocument();
+    const notice = await screen.findByText('Hráč Mária Kováčová je odhlásený.');
+    expect(notice).toHaveFocus();
     await waitFor(async () => expect(within(await rowOf('Mária Kováčová')).getByText('Odhlásený')).toBeInTheDocument());
     expect(within(await rowOf('Mária Kováčová')).queryByRole('button', { name: /Odhlásiť/ })).toBeNull();
   });
@@ -150,27 +173,54 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     fireEvent.click(within(row).getByRole('checkbox'));
     expect(await screen.findByText('Vybraný 1 hráč')).toBeInTheDocument();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
+    fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByText('Vybraný 1 hráč')).toBeNull());
   });
 
-  it('REG-007 AC1 and PLT-001: a lost answer keeps the dialog open with the no-answer text; the repeat carries the same request id', async () => {
-    const { withdraws } = fakeServer({ withdrawAnswers: [() => { throw new TypeError('Failed to fetch'); }] });
+  it('REG-007 AC1: the header box counts only players who have a box; a withdrawn row is not selected by it', async () => {
+    fakeServer();
     renderScreen();
+    await rowOf('Ján Varga');
+    const header = screen.getAllByRole('columnheader')[0];
+    fireEvent.click(within(header).getByRole('checkbox', { name: 'Vybrať všetkých zobrazených hráčov' }));
+    expect(await screen.findByText('Vybraní 2 hráči')).toBeInTheDocument();
+    expect(within(header).getByRole('checkbox', { name: 'Vybrať všetkých zobrazených hráčov' })).toBeChecked();
+    expect(within(await rowOf('Ján Varga')).queryByRole('checkbox')).toBeNull();
+  });
+
+  it('REG-007 AC1 and PLT-001: a lost answer keeps the dialog open with the unknown-result text, reads the lists again; the repeat carries the same request id', async () => {
+    const { withdraws, lists } = fakeServer({ withdrawAnswers: [() => { throw new TypeError('Failed to fetch'); }] });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    const before = lists.count;
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
-    expect(await within(dialogEl()).findByRole('alert')).toHaveTextContent('Odpoveď servera nedorazila');
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
+    fireEvent.click(confirmIn());
+    expect(await within(dialogEl()).findByRole('alert')).toHaveTextContent('Nie je isté, či sa hráč odhlásil');
+    await waitFor(() => expect(lists.count).toBeGreaterThan(before));
+    expect(cancelIn()).toHaveFocus();
+    fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(withdraws).toHaveLength(2);
     expect(withdraws[1].requestId).toBe(withdraws[0].requestId);
+  });
+
+  it('REG-007 AC1: a 409 REQUEST_IN_PROGRESS and a 520 are unknown results, not refusals: no "nothing changed" text', async () => {
+    fakeServer({ withdrawAnswers: [() => reply(409, { code: 'REQUEST_IN_PROGRESS' }), () => reply(520, { code: 'INTERNAL_ERROR' })] });
+    renderScreen();
+    fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
+    fireEvent.click(confirmIn());
+    const alert = await within(dialogEl()).findByRole('alert');
+    expect(alert).toHaveTextContent('Nie je isté, či sa hráč odhlásil');
+    expect(alert).not.toHaveTextContent('Nič sa nezmenilo');
+    fireEvent.click(confirmIn());
+    await waitFor(() => expect(within(dialogEl()).getByRole('alert')).toHaveTextContent('Nie je isté, či sa hráč odhlásil'));
   });
 
   it('REG-007 AC1: a player withdrawn meanwhile by another admin is an answer, not an error', async () => {
     fakeServer({ withdrawAnswers: [() => reply(200, { player: { ...PLAYERS[0], status: 'withdrawn', divisionId: null } })] });
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
+    fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Hráč Mária Kováčová je odhlásený.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -180,18 +230,22 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     fakeServer({ withdrawAnswers: [() => reply(404, { code: 'NOT_FOUND' })] });
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
+    fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Hráča sa v turnaji nenašiel. Zoznam sa obnovuje a nič sa nezmenilo.')).toBeInTheDocument();
+    expect(await screen.findByText('Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.')).toBeInTheDocument();
   });
 
-  it('REG-007 AC1: another refusal says that nothing changed, with the code text', async () => {
-    fakeServer({ withdrawAnswers: [() => reply(500, { code: 'INTERNAL_ERROR' })] });
+  it('REG-007 AC1: another refusal says that nothing changed, with the code text; the dialog stays and gets the focus back', async () => {
+    const { lists } = fakeServer({ withdrawAnswers: [() => reply(400, { code: 'VALIDATION_ERROR' })] });
     renderScreen();
+    await rowOf('Mária Kováčová');
+    const before = lists.count;
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
-    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Odhlásiť hráča' }));
-    expect(await within(dialogEl()).findByRole('alert')).toHaveTextContent('Hráč nebol odhlásený. Nič sa nezmenilo.');
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(confirmIn());
+    const alert = await within(dialogEl()).findByRole('alert');
+    expect(alert).toHaveTextContent('Hráč nebol odhlásený. Nič sa nezmenilo.');
+    expect(cancelIn()).toHaveFocus();
+    await waitFor(() => expect(lists.count).toBeGreaterThan(before));
   });
 
   it('REG-007 AC1: the dialog states what the server does in both cases and that it cannot be undone here', async () => {

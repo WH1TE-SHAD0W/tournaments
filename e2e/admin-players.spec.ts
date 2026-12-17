@@ -34,8 +34,9 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 
 // Better Auth shapes (dist/api/routes/session.mjs): get-session answers {session, user} or null.
 // The list, the add and the edit routes share one mutable copy of the players, so a refresh shows what was saved.
-async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersStatus?: number } = {}) {
+async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersStatus?: number; withdrawFailOnce?: number } = {}) {
   const db: FakePlayer[] = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
+  let withdrawFailed = false;
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
@@ -46,6 +47,10 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersSta
     const request = route.request();
     const withdrawMatch = /\/api\/admin\/players\/([^/]+)\/withdraw$/.exec(new URL(request.url()).pathname);
     if (request.method() === 'POST' && withdrawMatch) {
+      if (opts.withdrawFailOnce && !withdrawFailed) {
+        withdrawFailed = true;
+        return route.fulfill({ status: opts.withdrawFailOnce, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR' }) });
+      }
       const target = db.find((p) => p.id === withdrawMatch[1]);
       if (!target) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) });
       target.status = 'withdrawn';
@@ -190,6 +195,36 @@ test('REG-007 AC1: at phone size the withdraw dialog is usable: buttons are 44 p
   }
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('REG-007 AC1: after a failed answer the focus stays in the dialog: Tab stays inside, Escape closes it', async ({ page }) => {
+  await fakeServer(page, { withdrawFailOnce: 500 });
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: 'Odhlásiť hráča Mária Kováčová' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Odhlásiť hráča Mária Kováčová?' });
+  await dialog.getByRole('button', { name: 'Odhlásiť hráča' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Hráč nebol odhlásený. Nič sa nezmenilo.');
+  for (let i = 0; i < 4; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.querySelector('.admin-dialog')?.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('REG-007 AC1: a long one-word name at phone size fits the dialog: no sideways scroll, and the close box is 44 px', async ({ page }) => {
+  const LONG = 'Dlhomenovzdialeneokrajovanova';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeServer(page, { players: [{ ...PLAYERS[0], name: LONG }, PLAYERS[1], PLAYERS[2]] });
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: `Odhlásiť hráča ${LONG}` }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toContainText(LONG);
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(sideways).toBe(false);
+  const close = await dialog.getByRole('button', { name: 'Zavrieť formulár' }).boundingBox();
+  expect(close?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(close?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 
 test('REG-007 AC1: Escape asks before a form with changes is closed', async ({ page }) => {
