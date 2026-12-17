@@ -32,7 +32,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
-- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`); the bracket and the player by token remain; item 3 by #699 (`apps/server/src/modules/config`)
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`); the player by token by #313 (`GET /api/player?token=`); the bracket remains; item 3 by #699 (`apps/server/src/modules/config`)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.

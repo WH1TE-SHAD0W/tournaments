@@ -61,7 +61,7 @@ Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`,
 
 | Caller | How it is checked | Routes |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /ws` (LIV-004: read-only WebSocket, Origin checked, socket caps instead of the rate limit), `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
+| Public | nothing, rate-limited | `GET /ws` (LIV-004: read-only WebSocket, Origin checked, socket caps instead of the rate limit), `GET /api/public/*` (PLT-002), `GET /api/player?token=` (REG-003 items 3-4: the player's own page by a 128-bit personal link, no login, no-store, not rate-limited), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
 | Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
