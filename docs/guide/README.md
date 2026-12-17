@@ -4,4 +4,6 @@ One page per module the admins, referees or players can use, written from the sp
 when the first user-facing requirement of that module is implemented (FAC-005). The quick start
 (`quick-start.md`) arrives with the scaffold.
 
-Nothing is built yet.
+Pages:
+- `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
+- `quick-start.md`: setting up a development machine.

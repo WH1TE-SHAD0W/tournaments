@@ -1,0 +1,69 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// REG-001 AC3, REG-005 AC1 and AC3: the closed, full and status states.
+async function stubPage(page: Page, formState: { open: boolean; valid: boolean }) {
+  await page.route('**/api/public/tournament', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
+  );
+  await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.turnstile = { render: function(_c, o) { o.callback('mock-cf-token'); return 'w1'; }, reset: function() {} };` }),
+  );
+  await page.route((url) => url.pathname === '/api/register', (route) => {
+    if (route.request().method() === 'POST') return route.fallback();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...formState, fields: { phone: false, email: false } }) });
+  });
+}
+
+async function noOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+test('REG-001 AC3: a closed window shows the closed page, with focus on its heading and no form', async ({ page }) => {
+  await stubPage(page, { open: false, valid: true });
+  await page.goto('/register?t=e2e-key-not-real');
+  const heading = page.getByRole('heading', { name: 'Registrácia je uzavretá' });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(page.locator('form')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('REG-005 AC1: a full registration shows the full page and "try again" returns to the form with the input kept', async ({ page }) => {
+  await stubPage(page, { open: true, valid: true });
+  await page.route((url) => url.pathname === '/api/register', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'REGISTRATION_FULL' }) })
+      : route.fallback(),
+  );
+  await page.goto('/register?t=e2e-key-not-real');
+  await page.getByLabel('Meno a priezvisko').fill('Jakub Kováč');
+  await page.getByLabel('Vek').fill('24');
+  await page.getByLabel('Pohlavie').selectOption('Muž');
+  await page.getByRole('button', { name: 'Prihlásiť do žrebu' }).click();
+  const heading = page.getByRole('heading', { name: 'Registrácia je plná' });
+  await expect(heading).toBeFocused();
+  await noOverflow(page);
+  await page.getByRole('button', { name: 'Skúsiť znova' }).click();
+  await expect(page.getByLabel('Meno a priezvisko')).toBeFocused();
+  await expect(page.getByLabel('Meno a priezvisko')).toHaveValue('Jakub Kováč');
+});
+
+for (const [status, text] of [['active', 'V žrebe'], ['waitlist', 'Na čakacej listine'], ['pending', 'Čaká na schválenie']] as const) {
+  test(`REG-005 AC3: the confirmation page says "${text}" for ${status}`, async ({ page }) => {
+    await stubPage(page, { open: true, valid: true });
+    await page.route((url) => url.pathname === '/api/register', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: { id: 'p1', name: 'Jakub Kováč', status }, personalToken: 'e2e_status_token_1234' }) })
+        : route.fallback(),
+    );
+    await page.goto('/register?t=e2e-key-not-real');
+    await page.getByLabel('Meno a priezvisko').fill('Jakub Kováč');
+    await page.getByLabel('Vek').fill('24');
+    await page.getByLabel('Pohlavie').selectOption('Muž');
+    await page.getByRole('button', { name: 'Prihlásiť do žrebu' }).click();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByText('REGISTRÁCIA POTVRDENÁ')).toHaveCount(status === 'active' ? 1 : 0);
+    await noOverflow(page);
+  });
+}

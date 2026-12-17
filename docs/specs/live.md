@@ -35,7 +35,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-003 Taps are applied strictly in order, once
 - **Status:** accepted
-- **Delivered by:** items 1, 2 and 4 by #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); item 3 waits for the stored reply inside the transaction (#705)
+- **Delivered by:** items 1, 2 and 4 by #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); item 3 waits for the stored reply inside the transaction (#362)
 - **Acceptance:**
   1. Each tap carries the match id, a per-match sequence number and the device id.
   2. The server applies a tap only if its sequence number is the next one for that match; an
@@ -78,7 +78,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-007 Finishing a set or match persists it before the events go out
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #364 (`confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); item 2 waits for its issue
 - **Acceptance:**
   1. Finishing a set writes its Game row (points, started at, ended at) and an audit entry in one
      transaction with its events.
