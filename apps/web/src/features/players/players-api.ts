@@ -8,9 +8,9 @@ export type PlayerSource = 'qr' | 'admin';
 export type PlayerSex = 'M' | 'F' | 'other';
 
 /**
- * One row of the admin players list: only the fields ADM-003 AC1 shows. The server answer also carries
- * contact fields and token hashes; they are not read here, so they never reach the screen's state.
- * `age` and `sex` are `null` when the player did not give them (since #725).
+ * One player of the admin list. The list shows the AC1 fields; `phone` and `email` are kept only for the edit
+ * form (the admin answer carries them; the list never renders them). `age` and `sex` are `null` when the player
+ * did not give them (since #725). Age and sex are for the admin only: they never go into a URL or a cache key.
  */
 export interface AdminPlayer {
   id: string;
@@ -20,6 +20,8 @@ export interface AdminPlayer {
   status: PlayerStatus;
   source: PlayerSource;
   divisionId: string | null;
+  phone: string | null;
+  email: string | null;
 }
 
 export interface AdminDivisionOption {
@@ -30,8 +32,6 @@ export interface AdminDivisionOption {
 /**
  * What the list is filtered by. The name search (`q`, ADM-003 AC2, I18N-006) is answered by the server;
  * the division filter is `divisionId`. Empty values are left out of the request.
- * Later row actions (#270, #271, #290, #347, #371, #373) add their own calls next to `fetchPlayers`
- * and reuse `playersKey` so a change refreshes the list.
  */
 export interface PlayersFilter {
   q?: string;
@@ -41,8 +41,56 @@ export interface PlayersFilter {
 /** Cache key of one list answer; under `adminKey()`, so a sign-out drops it with the others. */
 export const playersKey = (filter: PlayersFilter) => [...adminKey('players', 'list'), filter] as const;
 
+/** Prefix of every list answer: refreshing it refreshes all filtered lists. */
+export const playersListPrefix = () => adminKey('players', 'list');
+
 /** Cache key of the division options used by the filter. */
 export const divisionOptionsKey = () => adminKey('players', 'divisions');
+
+/** The body of `POST /api/admin/players` (REG-007 AC1), with the fields the route accepts. */
+export interface NewPlayerInput {
+  name: string;
+  age: number;
+  sex: PlayerSex;
+  phone?: string | null;
+  email?: string | null;
+  parentConsent?: boolean;
+}
+
+/** The body of `PATCH /api/admin/players/:id`: only the fields the admin changed, from the fields the route accepts. */
+export interface PlayerEditInput {
+  name?: string;
+  age?: number;
+  sex?: PlayerSex;
+  phone?: string | null;
+  email?: string | null;
+}
+
+interface PlayerAnswer {
+  id: string;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  status: string;
+  source: string;
+  divisionId: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
+  return {
+    id: player.id,
+    name: player.name,
+    age: player.age,
+    sex: player.sex as PlayerSex | null,
+    status: player.status as PlayerStatus,
+    source: player.source as PlayerSource,
+    divisionId: player.divisionId,
+    phone: player.phone,
+    email: player.email,
+  };
+}
 
 export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]> {
   const query: Record<string, string> = {};
@@ -51,15 +99,27 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
   const res = await api.api.admin.players.$get({ query });
   const body = await res.json();
   if (!('players' in body)) throw new RpcError(res.status, body.code, body.field);
-  return body.players.map((player) => ({
-    id: player.id,
-    name: player.name,
-    age: player.age,
-    sex: player.sex as PlayerSex | null,
-    status: player.status as PlayerStatus,
-    source: player.source as PlayerSource,
-    divisionId: player.divisionId,
-  }));
+  return body.players.map(toAdminPlayer);
+}
+
+/**
+ * Adds a player to the shared pool (REG-007 AC1). The request id comes from the RPC client: the same request sent
+ * again after a lost answer keeps its id, so the server saves it once. `isDuplicate` is the REG-004 flag.
+ */
+export async function createPlayer(body: NewPlayerInput): Promise<{ player: AdminPlayer; isDuplicate: boolean }> {
+  const res = await api.api.admin.players.$post({ json: body });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return { player: toAdminPlayer(answer.player), isDuplicate: answer.player.isDuplicate };
+}
+
+/** Edits a player (REG-007 AC1). The division never changes here; the route refuses it. */
+export async function updatePlayer(id: string, body: PlayerEditInput): Promise<AdminPlayer> {
+  // The route's body is read as JSON (the typed client has no body type for it): sent as text with its content type.
+  const res = await api.api.admin.players[':id'].$patch({ param: { id } }, { init: { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return toAdminPlayer(answer.player);
 }
 
 /**
