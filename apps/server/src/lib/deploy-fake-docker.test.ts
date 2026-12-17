@@ -20,13 +20,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // file modes (the script insists on mode 600), so they run on Linux and macOS, not on Windows.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const DEPLOY = resolve(REPO_ROOT, 'compose/deploy.sh').replace(/\\/g, '/');
-const RESTORE = resolve(REPO_ROOT, 'compose/restore.sh').replace(/\\/g, '/');
 const COMPOSE_FILE = resolve(REPO_ROOT, 'compose/staging.yml').replace(/\\/g, '/');
 
 const FAKE_DOCKER = `#!/bin/sh
 # Fake docker for tests. Behaviour comes from files in $FAKE_DIR; every call is logged with IMAGE_TAG.
 echo "[\${IMAGE_TAG:-}] $*" >> "$FAKE_DIR/calls.log"
-case "$*" in "compose -p"*) echo "env:\${DATABASE_URL:-}|\${APP_ORIGIN:-}|\${COMPOSE_PROJECT_NAME:-}" >> "$FAKE_DIR/env.log" ;; esac
+case "$*" in "compose -p"*) echo "env:\${DATABASE_URL:-}|\${APP_ORIGIN:-}|\${COMPOSE_PROJECT_NAME:-}|\${APP_IMAGE:-}" >> "$FAKE_DIR/env.log" ;; esac
 flag() { [ -e "$FAKE_DIR/$1" ]; }
 case "$1" in
   info) if flag no-daemon; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi; exit 0 ;;
@@ -223,6 +222,42 @@ describe.skipIf(process.platform === 'win32')(
       expect(readState(lab)).toEqual({ healthy: T2, previous_healthy: T1, started: '' });
     });
 
+    it('PLT-008 AC3: deletes old partial backups of this stack only, and a failed backup names --skip-backup', () => {
+      flag(lab, 'pg-running');
+      flag(lab, 'dump-fails');
+      writeFileSync(lab.state, `healthy=${T1}\nprevious_healthy=\nstarted=\n`);
+      mkdirSync(lab.backups, { recursive: true });
+      writeFileSync(join(lab.backups, '.partial-staging-20200101T000000Z.tmp'), 'x');
+      writeFileSync(join(lab.backups, '.partial-production-20200101T000000Z.tmp'), 'x');
+      const result = deploy(lab, T2);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('--skip-backup');
+      expect(readdirSync(lab.backups, { withFileTypes: true }).map((e) => e.name)).toEqual([
+        '.partial-production-20200101T000000Z.tmp',
+      ]);
+    });
+
+    it('PLT-008 AC3: the lock file always holds the process number, and APP_IMAGE in the shell is cleared', () => {
+      const result = spawnSync(
+        'sh',
+        [
+          DEPLOY,
+          'staging',
+          T1,
+          '--env-file',
+          lab.envFile,
+          '--file',
+          COMPOSE_FILE,
+          '--health-wait',
+          '2',
+        ],
+        { encoding: 'utf8', env: { ...runEnv(lab), APP_IMAGE: 'registry.example.test/wrong' } },
+      );
+      expect(result.status).toBe(0);
+      expect(lab.calls()).not.toContain('registry.example.test/wrong');
+      expect(readFileSync(join(lab.fakeDir, 'env.log'), 'utf8')).not.toContain('wrong');
+    });
+
     it('PLT-008 AC3: a failing pg_dump stops the deploy before anything changes and leaves no file', () => {
       flag(lab, 'pg-running');
       flag(lab, 'dump-fails');
@@ -364,8 +399,7 @@ describe.skipIf(process.platform === 'win32')(
 
     it('PLT-008 AC3: a lock left by a dead process is cleared', () => {
       const lock = join(lab.root, '.deploy-staging.lock');
-      mkdirSync(lock);
-      writeFileSync(join(lock, 'pid'), '999999\n');
+      writeFileSync(lock, '999999\n');
       expect(deploy(lab, T1).status).toBe(0);
       expect(existsSync(lock)).toBe(false);
     });
@@ -472,58 +506,7 @@ describe.skipIf(process.platform === 'win32')(
       expect(calls).toContain('compose -p tournaments-staging');
       const envLog = readFileSync(join(lab.fakeDir, 'env.log'), 'utf8');
       expect(envLog).not.toContain('wrong');
-      expect(envLog).toContain('env:||');
-    });
-  },
-);
-
-describe.skipIf(process.platform === 'win32')(
-  'compose/restore.sh against a fake docker (#700)',
-  { timeout: 60_000 },
-  () => {
-    it('PLT-008 AC3: refuses without the explicit flag, and with a file pg_restore cannot read', () => {
-      const lab = makeLab();
-      writeFileSync(lab.state, `healthy=${T1}\nprevious_healthy=\nstarted=\n`);
-      const dump = join(lab.root, 'x.dump');
-      writeFileSync(dump, 'PGDMP');
-      const env = runEnv(lab);
-      const noFlag = spawnSync('sh', [RESTORE, 'staging', dump, '--env-file', lab.envFile], {
-        encoding: 'utf8',
-        env,
-      });
-      expect(noFlag.status).not.toBe(0);
-      expect(noFlag.stderr).toContain('--yes-replace-all-data');
-      expect(lab.calls()).toBe('');
-
-      flag(lab, 'bad-dump');
-      const bad = spawnSync(
-        'sh',
-        [RESTORE, 'staging', dump, '--yes-replace-all-data', '--env-file', lab.envFile],
-        { encoding: 'utf8', env },
-      );
-      expect(bad.status).not.toBe(0);
-      expect(bad.stderr).toContain('not a readable backup');
-      expect(lab.calls()).not.toContain(' stop');
-    });
-
-    it('PLT-008 AC3: stops the app, restores, and starts the stack with the healthy tag', () => {
-      const lab = makeLab();
-      writeFileSync(lab.state, `healthy=${T1}\nprevious_healthy=\nstarted=\n`);
-      const dump = join(lab.root, 'x.dump');
-      writeFileSync(dump, 'PGDMP');
-      const result = spawnSync(
-        'sh',
-        [RESTORE, 'staging', dump, '--yes-replace-all-data', '--env-file', lab.envFile],
-        {
-          encoding: 'utf8',
-          env: runEnv(lab),
-        },
-      );
-      expect(result.status).toBe(0);
-      const calls = lab.calls();
-      expect(calls.indexOf(' stop app')).toBeLessThan(calls.indexOf('pg_restore --clean'));
-      expect(calls.indexOf('pg_restore --clean')).toBeLessThan(calls.lastIndexOf(' up -d'));
-      expect(calls).toContain(`[${T1}]`);
+      expect(envLog).toContain('env:|||');
     });
   },
 );

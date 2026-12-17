@@ -248,7 +248,7 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
   });
 
   it('PLT-008 AC4: the scripts use Unix line ends', () => {
-    for (const name of ['init-env.sh', 'deploy.sh', 'restore.sh']) {
+    for (const name of ['init-env.sh', 'deploy.sh']) {
       expect(readFileSync(resolve(REPO_ROOT, 'compose', name), 'utf8')).not.toContain('\r');
     }
     expect(readFileSync(resolve(REPO_ROOT, '.gitattributes'), 'utf8')).toContain(

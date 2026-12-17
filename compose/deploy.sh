@@ -67,7 +67,7 @@ esac
 ENV_DIR=$(CDPATH= cd -- "$(dirname -- "$ENV_FILE")" && pwd)
 ENV_FILE="$ENV_DIR/$(basename -- "$ENV_FILE")"
 STATE_FILE="$ENV_DIR/.deploy-$STACK.tags"
-LOCK_DIR="$ENV_DIR/.deploy-$STACK.lock"
+LOCK_FILE="$ENV_DIR/.deploy-$STACK.lock"
 PROJECT="tournaments-$STACK"
 
 # ------------------------------------------------------------ 1. Docker, lock, .env
@@ -79,28 +79,31 @@ docker compose version >/dev/null 2>&1 || die 'the Docker Compose plugin (v2) is
 LOCK_OWNED=0
 release_lock() {
   if [ "$LOCK_OWNED" = 1 ]; then
-    rm -f "$LOCK_DIR/pid"
-    rmdir "$LOCK_DIR" 2>/dev/null || true
+    rm -f "$LOCK_FILE"
     LOCK_OWNED=0
   fi
+  rm -f "$LOCK_TMP" 2>/dev/null || true
 }
 trap release_lock EXIT
 trap 'release_lock; exit 130' INT
 trap 'release_lock; exit 143' TERM
 trap 'release_lock; exit 129' HUP
 
-if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-  other=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+# The lock is a file that holds the process number. It is written under a temporary name and then
+# linked to the lock name in one step, so the lock never exists without its process number.
+LOCK_TMP="$LOCK_FILE.$$.tmp"
+printf '%s\n' "$$" >"$LOCK_TMP"
+if ! ln "$LOCK_TMP" "$LOCK_FILE" 2>/dev/null; then
+  other=$(cat "$LOCK_FILE" 2>/dev/null || true)
   if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
     die "another deploy of $STACK is running (process $other). Wait until it ends."
   fi
   # The process that made the lock is gone: the lock is old.
-  rm -f "$LOCK_DIR/pid"
-  rmdir "$LOCK_DIR" 2>/dev/null || die "the lock $LOCK_DIR is in the way. Check that no deploy runs, then remove that folder."
-  mkdir "$LOCK_DIR" 2>/dev/null || die "another deploy of $STACK just started."
+  rm -f "$LOCK_FILE"
+  ln "$LOCK_TMP" "$LOCK_FILE" 2>/dev/null || die "another deploy of $STACK just started."
 fi
 LOCK_OWNED=1
-printf '%s\n' "$$" >"$LOCK_DIR/pid"
+rm -f "$LOCK_TMP"
 
 # mode and owner of a file, without printing anything but the answer
 file_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null; }
@@ -138,7 +141,7 @@ esac
 
 # Values in the shell beat --env-file in Compose: Compose runs with every name the .env sets, and
 # Compose's own settings, removed from its environment (the project name is passed with -p).
-UNSET_ARGS='-u COMPOSE_PROJECT_NAME -u COMPOSE_FILE -u COMPOSE_PROFILES -u COMPOSE_ENV_FILES'
+UNSET_ARGS='-u APP_IMAGE -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE -u COMPOSE_PROFILES -u COMPOSE_ENV_FILES'
 for name in $(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$ENV_FILE"); do
   [ "$name" = IMAGE_TAG ] || UNSET_ARGS="$UNSET_ARGS -u $name"
 done
@@ -235,19 +238,20 @@ have_data_volume() {
 
 do_backup() {
   (umask 077 && mkdir -p "$BACKUP_DIR")
+  # Old partial files of this stack (a crashed run); safe to delete, we hold the lock.
+  rm -f "$BACKUP_DIR"/.partial-"$STACK"-*.tmp
   _stamp=$(date -u +%Y%m%dT%H%M%SZ)
   _final="$BACKUP_DIR/$STACK-$_stamp.dump"
   _tmp="$BACKUP_DIR/.partial-$STACK-$_stamp.tmp"
-  rm -f "$_tmp"
   say "Backing up the database to $_final (it holds personal data: keep it private)"
   # No pipe: the exit code is pg_dump's own.
   if ! (umask 077 && dc exec -T postgres sh -c 'pg_dump --format=custom --no-password -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >"$_tmp"); then
     rm -f "$_tmp"
-    die 'the backup failed (pg_dump gave an error). Nothing was changed.'
+    die 'the backup failed (pg_dump gave an error). Nothing was changed. If you are going back to a tag that already ran, you may add --skip-backup.'
   fi
   if ! dc exec -T postgres pg_restore --list <"$_tmp" >/dev/null 2>&1; then
     rm -f "$_tmp"
-    die 'the backup cannot be read back (pg_restore --list failed). Nothing was changed.'
+    die 'the backup cannot be read back (pg_restore --list failed). Nothing was changed. If you are going back to a tag that already ran, you may add --skip-backup.'
   fi
   chmod 600 "$_tmp"
   mv -f "$_tmp" "$_final"
