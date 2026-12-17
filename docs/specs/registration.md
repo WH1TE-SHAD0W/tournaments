@@ -57,7 +57,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
-- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328 (merge waits for #348, delete for #372)
+- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 (the screen waits; delete waits for #372)
 - **Acceptance:**
   1. A registration with the same name (compared ignoring case and diacritics) and age as an existing
      player of the tournament is accepted but flagged as a possible duplicate.
@@ -65,6 +65,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      if any) or delete one (PRV-004).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1. Comparison rule in item 1 settled
   by default.
+  2026-12-17: **Default:** merging two players (#348): the admin chooses which record is kept and its own data wins (name, age, sex, contact, personal link); the other record is deleted, and with it its personal link. Its group place and matches move to the kept player. It is refused (`409`, a reason and the ids of the matches in the way) when either player has a match in play or under a live referee lock (`MATCH_ALREADY_LIVE`), when both are in a group (withdraw the duplicate first, DIV-009), when the two are in different divisions, when the kept player is not active while the other has a place or matches, or when a moved match would give the kept player a match against himself, against the same opponent twice, or two matches in one round. Confirmed sets stay with their matches. Tables that show a moved match, their queues, the standings and the bracket are refreshed with live events. Audit entries about the removed player lose their copies of his data, and stored request replies that mention him are cleared; one audit entry with ids and counts only is written.
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
