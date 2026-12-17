@@ -58,7 +58,7 @@
       "eyebrow": "NOVÝ HRÁČ",
       "title": "Pridať hráča",
       "submit": "Pridať hráča",
-      "note": "Nový hráč sa pridá do spoločného žrebu bez kategórie."
+      "note": "Nový hráč sa pridá do spoločného žrebu bez kategórie. Ak je turnaj plný a čakacia listina je zapnutá, hráč ide na čakaciu listinu."
     },
     "edit": {
       "eyebrow": "ÚPRAVA HRÁČA",
@@ -116,6 +116,7 @@
   "notice": {
     "added": "Hráč bol pridaný.",
     "edited": "Zmeny boli uložené.",
+    "waitlist": "Hráč bol pridaný na čakaciu listinu, lebo turnaj je plný.",
     "duplicate": "Pozor: hráč s rovnakým menom a vekom už v zozname je. Hráč je uložený a označený ako možný duplikát."
   },
   "states": {

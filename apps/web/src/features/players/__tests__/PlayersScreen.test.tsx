@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
 import { PlayersScreen } from '../PlayersScreen';
+import { divisionOptionsKey } from '../players-api';
 
 /** A player as the admin answer carries it (the contact fields and the hash included). */
 type FakePlayer = {
@@ -55,12 +56,13 @@ interface Call {
  * Fake server: the admin players list (filtered by `q` and `divisionId` as the server does), its add and edit
  * routes (over a mutable copy of the players, so a refresh shows what was saved) and the public tournament.
  */
-function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; divisionsStatus?: number; writeStatus?: number; writeBody?: unknown; networkFailOnce?: boolean; duplicate?: boolean } = {}) {
+function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; divisionsStatus?: number; divisionsFailAfterFirst?: boolean; writeStatus?: number; writeBody?: unknown; patchStatus?: number; patchBody?: unknown; networkFailOnce?: boolean; duplicate?: boolean; createdStatus?: string; gate?: Promise<void> } = {}) {
   const db: FakePlayer[] = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
   const calls: Call[] = [];
   /** The list requests (GET), for the search and filter checks. */
   const gets: URL[] = [];
   let failedOnce = false;
+  let divisionCalls = 0;
   const m = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const url = new URL(raw, 'http://localhost');
@@ -70,7 +72,9 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
     if (method !== 'GET') calls.push({ method, url, body, requestId: headers.get('X-Request-ID') });
     else gets.push(url);
     if (url.pathname === '/api/public/tournament') {
+      divisionCalls += 1;
       if (opts.divisionsStatus) return reply(opts.divisionsStatus, { code: 'INTERNAL_ERROR' });
+      if (opts.divisionsFailAfterFirst && divisionCalls > 1) return reply(500, { code: 'INTERNAL_ERROR' });
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
     if (url.pathname === '/api/admin/players' && method === 'GET') {
@@ -81,6 +85,7 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
       return reply(200, { players: list });
     }
     if (url.pathname === '/api/admin/players' && method === 'POST') {
+      if (opts.gate) await opts.gate;
       if (opts.networkFailOnce && !failedOnce) {
         failedOnce = true;
         throw new TypeError('Failed to fetch');
@@ -94,7 +99,7 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
         phone: (body?.phone as string | null) ?? null,
         email: (body?.email as string | null) ?? null,
         personalTokenHash: 'hash-not-real',
-        status: 'active',
+        status: opts.createdStatus ?? 'active',
         source: 'admin',
         divisionId: null,
         divisionManual: false,
@@ -107,6 +112,12 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
     }
     const patch = /^\/api\/admin\/players\/([^/]+)$/.exec(url.pathname);
     if (patch && method === 'PATCH') {
+      if (opts.gate) await opts.gate;
+      if (opts.networkFailOnce && !failedOnce) {
+        failedOnce = true;
+        throw new TypeError('Failed to fetch');
+      }
+      if (opts.patchStatus) return reply(opts.patchStatus, opts.patchBody ?? { code: 'INTERNAL_ERROR' });
       const target = db.find((p) => p.id === patch[1]);
       if (!target) return reply(404, { code: 'NOT_FOUND' });
       if (body?.name !== undefined) target.name = String(body.name);
@@ -123,11 +134,13 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
 }
 
 function renderScreen() {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
       <PlayersScreen />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 async function rowOf(name: string) {
@@ -359,9 +372,8 @@ describe('ADM-003 AC2: search and division filter', () => {
     releaseOld();
     // Wait until the late answer has been handed over, and until the old row would have appeared.
     await waitFor(() => expect(oldAnswered).toBe(true));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    // A real 50 ms wait lets the late answer reach the screen before the check.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     await waitFor(() => expect(screen.queryByText('Mária Kováčová')).toBeNull());
     expect(screen.getByText('Ján Varga')).toBeInTheDocument();
   });
@@ -633,5 +645,182 @@ describe('REG-007 AC1: the admin adds and edits a player', () => {
     expect(calls.every((c) => !c.url.searchParams.has('age') && !c.url.searchParams.has('sex'))).toBe(true);
     // The save changes the age in the body only.
     expect(calls[0].body).toEqual({ age: 35 });
+  });
+});
+
+describe('REG-007 AC1: review fixes of the add and edit form', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('REG-007 AC1: row edit buttons are disabled while a form is open, so typed data cannot be lost', async () => {
+    fakeServer();
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    const edit = within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' });
+    expect(edit).toBeEnabled();
+    fireEvent.click(openAddButton());
+    expect(within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' })).toBeDisabled();
+  });
+
+  it('REG-007 AC1: while a save is on its way the form cannot be closed or changed; Escape and the buttons do nothing', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fakeServer({ gate });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.click(submitOf());
+    await waitFor(() => expect(submitOf()).toBeDisabled());
+    expect(document.getElementById('player-form-name')).toBeDisabled();
+    expect(document.getElementById('player-form-age')).toBeDisabled();
+    fireEvent.keyDown(document.getElementById('player-form-name') as HTMLInputElement, { key: 'Escape' });
+    expect(formEl()).not.toBeNull();
+    expect(within(formSection()).getByRole('button', { name: 'Zrušiť' })).toBeDisabled();
+    expect(within(formSection()).getByRole('button', { name: 'Zavrieť formulár' })).toBeDisabled();
+    release();
+    expect(await screen.findByText('Hráč bol pridaný.')).toBeInTheDocument();
+    expect(formEl()).toBeNull();
+  });
+
+  it('REG-007 AC1: an edit sends sex, phone and email when they changed, and a cleared phone is sent as null', async () => {
+    const { calls, db } = fakeServer();
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    fireEvent.click(within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }));
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'M' } });
+    fireEvent.change(document.getElementById('player-form-phone') as HTMLInputElement, { target: { value: '' } });
+    fireEvent.change(document.getElementById('player-form-email') as HTMLInputElement, { target: { value: 'maria.nova@example.test' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Zmeny boli uložené.')).toBeInTheDocument();
+    expect(calls[0].body).toEqual({ sex: 'M', phone: null, email: 'maria.nova@example.test' });
+    expect(db[0].phone).toBeNull();
+    expect(db[0].email).toBe('maria.nova@example.test');
+  });
+
+  it('REG-007 AC1: an edit does not send phone or email that were not changed, even when the saved value would not pass today', async () => {
+    const { calls } = fakeServer({
+      players: [{ ...PLAYERS[0], phone: '+421 900 00', email: 'old-address' }],
+    });
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    fireEvent.click(within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }));
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Mária Balážová' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Zmeny boli uložené.')).toBeInTheDocument();
+    expect(calls[0].body).toEqual({ name: 'Mária Balážová' });
+  });
+
+  it('REG-007 AC1: a failed edit shows the server text and keeps the typed values', async () => {
+    fakeServer({ patchStatus: 500, patchBody: { code: 'INTERNAL_ERROR' } });
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    fireEvent.click(within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }));
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Mária Balážová' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Nastala neočakávaná chyba servera. Skúste to neskôr znova.')).toBeInTheDocument();
+    expect((document.getElementById('player-form-name') as HTMLInputElement).value).toBe('Mária Balážová');
+    expect(formEl()).not.toBeNull();
+  });
+
+  it('REG-007 AC1: a full tournament says it is full, with the code text, and keeps the form', async () => {
+    fakeServer({ writeStatus: 409, writeBody: { code: 'REGISTRATION_FULL' } });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Kapacita registrácie na turnaj je naplnená.')).toBeInTheDocument();
+    expect(formEl()).not.toBeNull();
+  });
+
+  it('REG-007 AC1: a player the server put on the waitlist gets a notice that says so', async () => {
+    fakeServer({ createdStatus: 'waitlist' });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Hráč bol pridaný na čakaciu listinu, lebo turnaj je plný.')).toBeInTheDocument();
+    expect(screen.queryByText('Hráč bol pridaný.')).toBeNull();
+  });
+
+  it('REG-007 AC1: a server refusal that names a field puts the focus in that field', async () => {
+    fakeServer({ writeStatus: 400, writeBody: { code: 'VALIDATION_ERROR', field: 'phone' } });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.change(document.getElementById('player-form-phone') as HTMLInputElement, { target: { value: '+421 900 000 002' } });
+    fireEvent.click(submitOf());
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('player-form-phone')));
+  });
+
+  it('REG-007 AC1: "Pokračovať v úprave" puts the focus back in a field', async () => {
+    fakeServer();
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.keyDown(document.getElementById('player-form-name') as HTMLInputElement, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pokračovať v úprave' }));
+    expect(document.activeElement).toBe(document.getElementById('player-form-name'));
+  });
+
+  it('REG-007 AC1: a lost answer reloads the list, so a save that did go through shows at once', async () => {
+    const { gets } = fakeServer({ networkFailOnce: true });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    const before = gets.length;
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.')).toBeInTheDocument();
+    await waitFor(() => expect(gets.length).toBeGreaterThan(before));
+  });
+
+  it('REG-007 AC1: after a lost edit the retry sends the fields that were tried, even if they are back at the start', async () => {
+    const { calls } = fakeServer({ networkFailOnce: true });
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    fireEvent.click(within(row).getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }));
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Mária Balážová' } });
+    fireEvent.change(document.getElementById('player-form-phone') as HTMLInputElement, { target: { value: '' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Mária Kováčová' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Zmeny boli uložené.')).toBeInTheDocument();
+    expect(calls.length).toBe(2);
+    expect(calls[1].body).toEqual({ name: 'Mária Kováčová', phone: null });
+    // The body differs from the first try (the name is the start again), so it is a new request.
+    expect(calls[1].requestId).not.toBe(calls[0].requestId);
+  });
+
+  it('ADM-003 AC1: a failed division refresh keeps the names already loaded and says the refresh failed', async () => {
+    fakeServer({ divisionsFailAfterFirst: true });
+    const queryClient = renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    expect(within(row).getByText('Muži 18–35')).toBeInTheDocument();
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: divisionOptionsKey() });
+    });
+    expect(within(row).getByText('Muži 18–35')).toBeInTheDocument();
+    expect(await screen.findByText('Kategórie sa nepodarilo načítať.')).toBeInTheDocument();
   });
 });

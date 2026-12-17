@@ -44,7 +44,17 @@ function DivisionCell({ divisionId, lookup }: { divisionId: string | null; looku
  * One row of the admin players list. The row's action cell is where the later row actions (ADM-003 AC3: withdraw,
  * merge, move, import, export, delete; #271, #290, #347, #371, #373) go; only edit is built here.
  */
-function PlayerRow({ player, lookup, onEdit }: { player: AdminPlayer; lookup: DivisionLookup; onEdit: (player: AdminPlayer, opener: HTMLElement) => void }) {
+function PlayerRow({
+  player,
+  lookup,
+  onEdit,
+  editDisabled,
+}: {
+  player: AdminPlayer;
+  lookup: DivisionLookup;
+  onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
+  editDisabled: boolean;
+}) {
   const { t } = useTranslation('players');
   return (
     <tr>
@@ -66,7 +76,7 @@ function PlayerRow({ player, lookup, onEdit }: { player: AdminPlayer; lookup: Di
         <DivisionCell divisionId={player.divisionId} lookup={lookup} />
       </td>
       <td className="admin-row-actions">
-        <button type="button" className="admin-secondary-button" aria-label={t('row.editLabel', { name: player.name })} onClick={(event) => onEdit(player, event.currentTarget)}>
+        <button type="button" className="admin-secondary-button" aria-label={t('row.editLabel', { name: player.name })} disabled={editDisabled} onClick={(event) => onEdit(player, event.currentTarget)}>
           <Pencil aria-hidden="true" />
           {t('row.edit')}
         </button>
@@ -79,10 +89,13 @@ export function PlayersTable({
   players,
   divisions,
   onEdit,
+  editDisabled,
 }: {
   players: readonly AdminPlayer[];
   divisions: DivisionLookup;
   onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
+  /** While a form is open the row buttons are off, so typed data cannot be lost by opening another player. */
+  editDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
   return (
@@ -104,7 +117,7 @@ export function PlayersTable({
         </thead>
         <tbody>
           {players.map((player) => (
-            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} />
+            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} editDisabled={editDisabled} />
           ))}
         </tbody>
       </table>

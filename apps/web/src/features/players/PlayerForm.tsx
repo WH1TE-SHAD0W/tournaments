@@ -5,13 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { PanelHeading } from '../admin/shared';
-import { createPlayer, updatePlayer, type AdminPlayer, type NewPlayerInput, type PlayerEditInput, type PlayerSex } from './players-api';
+import { createPlayer, playersListPrefix, updatePlayer, type AdminPlayer, type NewPlayerInput, type PlayerEditInput, type PlayerSex, type PlayerStatus } from './players-api';
 
 export type PlayerFormMode = { kind: 'add' } | { kind: 'edit'; player: AdminPlayer };
 
 /** What a save did, for the list's notice. */
-export type SaveResult = { kind: 'added'; isDuplicate: boolean } | { kind: 'edited' };
+export type SaveResult = { kind: 'added'; isDuplicate: boolean; status: PlayerStatus } | { kind: 'edited' };
 
 type FieldName = 'name' | 'age' | 'sex' | 'phone' | 'email' | 'parentConsent';
 
@@ -31,6 +30,7 @@ const AGE_MAX = 100;
 const PARENT_AGE = 16;
 const PHONE_PATTERN = /^[0-9 +()-]+$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FIELD_ORDER: readonly FieldName[] = ['name', 'age', 'sex', 'phone', 'email', 'parentConsent'];
 
 function initialValues(mode: PlayerFormMode): Values {
   if (mode.kind === 'add') return { name: '', age: '', sex: '', phone: '', email: '', parentConsent: false };
@@ -54,8 +54,9 @@ function parseAge(text: string): number | null {
 
 /**
  * The add and edit form (REG-007 AC1), an inline panel of the players list composed from the prototype's panel,
- * field and button parts. It offers exactly the fields the routes accept. The save sends one request with a request
- * id from the RPC client, so a retry after a lost answer keeps the id and a double tap is one save.
+ * field and button parts. It offers the fields of this issue: name, age, sex, phone and email, and the parent or
+ * guardian confirmation on add. Status and division belong to their own issues. A save sends one request with an
+ * id from the RPC client; a retry after a lost answer repeats the same body, so the server saves it once.
  */
 export function PlayerForm({
   mode,
@@ -73,9 +74,13 @@ export function PlayerForm({
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [askDiscard, setAskDiscard] = useState(false);
+  // A new object per request, so the same field can be named again after the focus has moved away.
+  const [focusField, setFocusField] = useState<{ field: FieldName } | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
+  /** Fields of an edit whose answer never came: the next save sends them again, even if they are back to the start. */
+  const triedFields = useRef<Set<FieldName>>(new Set());
 
   const isEdit = mode.kind === 'edit';
   const age = parseAge(values.age);
@@ -89,36 +94,40 @@ export function PlayerForm({
   useEffect(() => {
     if (askDiscard) keepEditing.current?.focus();
   }, [askDiscard]);
+  // A field named by a refusal gets the focus, so the admin sees what to correct.
+  useEffect(() => {
+    if (focusField) document.getElementById(`player-form-${focusField.field}`)?.focus();
+  }, [focusField]);
 
   const save = useMutation({
     mutationFn: async (plan: { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; body: PlayerEditInput }): Promise<SaveResult> => {
       if (plan.kind === 'add') {
-        const { isDuplicate } = await adminRequest(queryClient, () => createPlayer(plan.body));
-        return { kind: 'added', isDuplicate };
+        const { player, isDuplicate } = await adminRequest(queryClient, () => createPlayer(plan.body));
+        return { kind: 'added', isDuplicate, status: player.status };
       }
       await adminRequest(queryClient, () => updatePlayer(plan.id, plan.body));
       return { kind: 'edited' };
     },
-    onSuccess: (result) => onSaved(result),
-    onError: (error) => setFormError(serverText(error)),
+    onSuccess: (result) => {
+      triedFields.current = new Set();
+      onSaved(result);
+    },
+    onError: (error) => {
+      if (error instanceof RpcNetworkError) {
+        // No answer: the list may already show the save, so it is read again.
+        void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+      } else {
+        // The server answered, so the next save is a new request.
+        triedFields.current = new Set();
+      }
+      setFormError(serverText(error));
+    },
     onSettled: () => {
       inFlight.current = false;
     },
   });
-
-  /** Text for a refusal: the field's own text when the server names the field, else the code's text. */
-  function serverText(error: unknown): string {
-    if (error instanceof RpcNetworkError) return t('states.error.network');
-    if (error instanceof RpcError) {
-      const field = error.field as FieldName | undefined;
-      if (error.code === 'VALIDATION_ERROR' && field && field in fieldMessages) {
-        setErrors((current) => ({ ...current, [field]: fieldMessages[field] }));
-        return t('form.checkFields');
-      }
-      return translateErrorCode(error.code);
-    }
-    return t('form.errors.general');
-  }
+  // Nothing can be closed or changed while the save is on its way.
+  const busy = save.isPending;
 
   const fieldMessages: Record<FieldName, string> = {
     name: t('form.errors.name'),
@@ -129,7 +138,22 @@ export function PlayerForm({
     parentConsent: t('form.errors.parentConsent'),
   };
 
-  /** Client checks that mirror the routes; the server checks again. Returns the field errors found. */
+  /** Text for a refusal: the field's own text and focus when the server names the field, else the code's text. */
+  function serverText(error: unknown): string {
+    if (error instanceof RpcNetworkError) return t('states.error.network');
+    if (error instanceof RpcError) {
+      const field = error.field as FieldName | undefined;
+      if (error.code === 'VALIDATION_ERROR' && field && field in fieldMessages) {
+        setErrors((current) => ({ ...current, [field]: fieldMessages[field] }));
+        setFocusField({ field });
+        return t('form.checkFields');
+      }
+      return translateErrorCode(error.code);
+    }
+    return t('form.errors.general');
+  }
+
+  /** Client checks that mirror the routes; the server checks again. Phone and email are checked only when they changed. */
   function check(): Partial<Record<FieldName, string>> {
     const found: Partial<Record<FieldName, string>> = {};
     const name = values.name.trim();
@@ -144,9 +168,13 @@ export function PlayerForm({
       if (values.sex === '') found.sex = fieldMessages.sex;
     }
     const phone = values.phone.trim();
-    if (phone !== '' && (phone.length < 6 || phone.length > 20 || !PHONE_PATTERN.test(phone))) found.phone = fieldMessages.phone;
+    if ((!isEdit || phone !== initial.phone.trim()) && phone !== '' && (phone.length < 6 || phone.length > 20 || !PHONE_PATTERN.test(phone))) {
+      found.phone = fieldMessages.phone;
+    }
     const email = values.email.trim();
-    if (email !== '' && (email.length > 254 || !EMAIL_PATTERN.test(email))) found.email = fieldMessages.email;
+    if ((!isEdit || email !== initial.email.trim()) && email !== '' && (email.length > 254 || !EMAIL_PATTERN.test(email))) {
+      found.email = fieldMessages.email;
+    }
     if (!isEdit && isMinor && !values.parentConsent) found.parentConsent = fieldMessages.parentConsent;
     return found;
   }
@@ -167,13 +195,16 @@ export function PlayerForm({
         },
       };
     }
-    // Edit: only the fields the admin changed; an unchanged field is not sent.
+    // Edit: the fields the admin changed, plus every field of an earlier unanswered save (even if it is back to
+    // the start), so the retry is the same request and the server saves it once.
+    const tried = triedFields.current;
+    const changed = (field: FieldName, differs: boolean) => differs || tried.has(field);
     const body: PlayerEditInput = {};
-    if (values.name.trim() !== initial.name.trim()) body.name = values.name.trim();
-    if (values.age.trim() !== initial.age.trim() && age !== null) body.age = age;
-    if (values.sex !== initial.sex && values.sex !== '') body.sex = values.sex;
-    if (values.phone.trim() !== initial.phone.trim()) body.phone = phone;
-    if (values.email.trim() !== initial.email.trim()) body.email = email;
+    if (changed('name', values.name.trim() !== initial.name.trim())) body.name = values.name.trim();
+    if (changed('age', values.age.trim() !== initial.age.trim()) && age !== null) body.age = age;
+    if (changed('sex', values.sex !== initial.sex) && values.sex !== '') body.sex = values.sex;
+    if (changed('phone', values.phone.trim() !== initial.phone.trim())) body.phone = phone;
+    if (changed('email', values.email.trim() !== initial.email.trim())) body.email = email;
     if (Object.keys(body).length === 0) return null;
     return { kind: 'edit', id: mode.player.id, body };
   }
@@ -181,14 +212,14 @@ export function PlayerForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // A double tap is one save: the second submit is ignored while the first is on its way.
-    if (inFlight.current || save.isPending) return;
+    if (inFlight.current || busy) return;
     setFormError(null);
     const found = check();
     setErrors(found);
-    const firstField = (['name', 'age', 'sex', 'phone', 'email', 'parentConsent'] as const).find((field) => found[field]);
+    const firstField = FIELD_ORDER.find((field) => found[field]);
     if (firstField) {
       setFormError(t('form.checkFields'));
-      document.getElementById(`player-form-${firstField}`)?.focus();
+      setFocusField({ field: firstField });
       return;
     }
     const plan = buildPlan();
@@ -196,12 +227,16 @@ export function PlayerForm({
       onClose();
       return;
     }
+    if (plan.kind === 'edit') {
+      triedFields.current = new Set(Object.keys(plan.body) as FieldName[]);
+    }
     inFlight.current = true;
     save.mutate(plan);
   }
 
   function requestClose() {
-    if (dirty && !save.isPending) {
+    if (busy) return;
+    if (dirty) {
       setAskDiscard(true);
       return;
     }
@@ -221,143 +256,150 @@ export function PlayerForm({
 
   return (
     <section className="admin-panel admin-player-form" aria-labelledby="player-form-heading" onKeyDown={onKeyDown}>
-      <PanelHeading
-        eyebrow={eyebrow}
-        title={heading}
-        action={
-          <button type="button" className="admin-icon-button" aria-label={t('form.close')} onClick={requestClose}>
-            <X aria-hidden="true" />
-          </button>
-        }
-      />
-      <h2 id="player-form-heading" className="sr-only">
-        {heading}
-      </h2>
+      <header className="admin-panel-heading">
+        <div>
+          <span>{eyebrow}</span>
+          <h2 id="player-form-heading">{heading}</h2>
+        </div>
+        <button type="button" className="admin-icon-button" aria-label={t('form.close')} onClick={requestClose} disabled={busy}>
+          <X aria-hidden="true" />
+        </button>
+      </header>
       <form className="admin-form-grid" onSubmit={submit} noValidate>
-        <label className="admin-field">
-          <span>
-            {t('form.name.label')} <em>{t('form.required')}</em>
-          </span>
-          <input
-            id="player-form-name"
-            ref={nameInput}
-            type="text"
-            autoComplete="off"
-            maxLength={200}
-            placeholder={t('form.name.placeholder')}
-            value={values.name}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={describedBy('name')}
-            onChange={(event) => setValues({ ...values, name: event.target.value })}
-          />
-          {errors.name && <small id="player-form-name-error" role="alert">{errors.name}</small>}
-        </label>
-        <label className="admin-field">
-          <span>
-            {t('form.age.label')} <em>{t('form.required')}</em>
-          </span>
-          <input
-            id="player-form-age"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={t('form.age.placeholder')}
-            value={values.age}
-            aria-invalid={errors.age ? true : undefined}
-            aria-describedby={describedBy('age')}
-            onChange={(event) => setValues({ ...values, age: event.target.value })}
-          />
-          {errors.age && <small id="player-form-age-error" role="alert">{errors.age}</small>}
-        </label>
-        <label className="admin-field">
-          <span>
-            {t('form.sex.label')} <em>{t('form.required')}</em>
-          </span>
-          <select
-            id="player-form-sex"
-            value={values.sex}
-            aria-invalid={errors.sex ? true : undefined}
-            aria-describedby={describedBy('sex')}
-            onChange={(event) => setValues({ ...values, sex: event.target.value as Values['sex'] })}
-          >
-            <option value="">{t('form.sex.choose')}</option>
-            <option value="M">{t('sex.M')}</option>
-            <option value="F">{t('sex.F')}</option>
-            <option value="other">{t('sex.other')}</option>
-          </select>
-          {errors.sex && <small id="player-form-sex-error" role="alert">{errors.sex}</small>}
-        </label>
-        <label className="admin-field">
-          <span>
-            {t('form.phone.label')} <em>{t('form.optional')}</em>
-          </span>
-          <input
-            id="player-form-phone"
-            type="tel"
-            autoComplete="off"
-            placeholder={t('form.phone.placeholder')}
-            value={values.phone}
-            aria-invalid={errors.phone ? true : undefined}
-            aria-describedby={describedBy('phone')}
-            onChange={(event) => setValues({ ...values, phone: event.target.value })}
-          />
-          {errors.phone && <small id="player-form-phone-error" role="alert">{errors.phone}</small>}
-        </label>
-        <label className="admin-field">
-          <span>
-            {t('form.email.label')} <em>{t('form.optional')}</em>
-          </span>
-          <input
-            id="player-form-email"
-            type="email"
-            autoComplete="off"
-            autoCapitalize="none"
-            placeholder={t('form.email.placeholder')}
-            value={values.email}
-            aria-invalid={errors.email ? true : undefined}
-            aria-describedby={describedBy('email')}
-            onChange={(event) => setValues({ ...values, email: event.target.value })}
-          />
-          {errors.email && <small id="player-form-email-error" role="alert">{errors.email}</small>}
-        </label>
-        {!isEdit && isMinor && (
-          <label className="admin-field admin-field-wide admin-consent">
+        <fieldset className="admin-form-fields" disabled={busy}>
+          <label className="admin-field">
+            <span>
+              {t('form.name.label')} <em>{t('form.required')}</em>
+            </span>
             <input
-              id="player-form-parentConsent"
-              type="checkbox"
-              checked={values.parentConsent}
-              aria-invalid={errors.parentConsent ? true : undefined}
-              aria-describedby={describedBy('parentConsent')}
-              onChange={(event) => setValues({ ...values, parentConsent: event.target.checked })}
+              id="player-form-name"
+              ref={nameInput}
+              type="text"
+              autoComplete="off"
+              maxLength={200}
+              placeholder={t('form.name.placeholder')}
+              value={values.name}
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={describedBy('name')}
+              onChange={(event) => setValues({ ...values, name: event.target.value })}
             />
-            <span>{t('form.parentConsent.label')}</span>
-            {errors.parentConsent && <small id="player-form-parentConsent-error" role="alert">{errors.parentConsent}</small>}
+            {errors.name && <small id="player-form-name-error" role="alert">{errors.name}</small>}
           </label>
-        )}
-        <p className="admin-field-wide admin-form-note">{isEdit ? t('form.edit.note') : t('form.add.note')}</p>
+          <label className="admin-field">
+            <span>
+              {t('form.age.label')} <em>{t('form.required')}</em>
+            </span>
+            <input
+              id="player-form-age"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={t('form.age.placeholder')}
+              value={values.age}
+              aria-invalid={errors.age ? true : undefined}
+              aria-describedby={describedBy('age')}
+              onChange={(event) => setValues({ ...values, age: event.target.value })}
+            />
+            {errors.age && <small id="player-form-age-error" role="alert">{errors.age}</small>}
+          </label>
+          <label className="admin-field">
+            <span>
+              {t('form.sex.label')} <em>{t('form.required')}</em>
+            </span>
+            <select
+              id="player-form-sex"
+              value={values.sex}
+              aria-invalid={errors.sex ? true : undefined}
+              aria-describedby={describedBy('sex')}
+              onChange={(event) => setValues({ ...values, sex: event.target.value as Values['sex'] })}
+            >
+              <option value="">{t('form.sex.choose')}</option>
+              <option value="M">{t('sex.M')}</option>
+              <option value="F">{t('sex.F')}</option>
+              <option value="other">{t('sex.other')}</option>
+            </select>
+            {errors.sex && <small id="player-form-sex-error" role="alert">{errors.sex}</small>}
+          </label>
+          <label className="admin-field">
+            <span>
+              {t('form.phone.label')} <em>{t('form.optional')}</em>
+            </span>
+            <input
+              id="player-form-phone"
+              type="tel"
+              autoComplete="off"
+              placeholder={t('form.phone.placeholder')}
+              value={values.phone}
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={describedBy('phone')}
+              onChange={(event) => setValues({ ...values, phone: event.target.value })}
+            />
+            {errors.phone && <small id="player-form-phone-error" role="alert">{errors.phone}</small>}
+          </label>
+          <label className="admin-field">
+            <span>
+              {t('form.email.label')} <em>{t('form.optional')}</em>
+            </span>
+            <input
+              id="player-form-email"
+              type="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              placeholder={t('form.email.placeholder')}
+              value={values.email}
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={describedBy('email')}
+              onChange={(event) => setValues({ ...values, email: event.target.value })}
+            />
+            {errors.email && <small id="player-form-email-error" role="alert">{errors.email}</small>}
+          </label>
+          {!isEdit && isMinor && (
+            <label className="admin-field admin-field-wide admin-consent">
+              <input
+                id="player-form-parentConsent"
+                type="checkbox"
+                checked={values.parentConsent}
+                aria-invalid={errors.parentConsent ? true : undefined}
+                aria-describedby={describedBy('parentConsent')}
+                onChange={(event) => setValues({ ...values, parentConsent: event.target.checked })}
+              />
+              <span>{t('form.parentConsent.label')}</span>
+              {errors.parentConsent && <small id="player-form-parentConsent-error" role="alert">{errors.parentConsent}</small>}
+            </label>
+          )}
+        </fieldset>
+        <p className="admin-form-note">{isEdit ? t('form.edit.note') : t('form.add.note')}</p>
         {formError && (
-          <p className="admin-field-wide admin-form-error" role="alert">
+          <p className="admin-form-error" role="alert">
             {formError}
           </p>
         )}
         {askDiscard && (
-          <div className="admin-field-wide admin-discard" role="group" aria-label={t('form.discard.label')}>
+          <div className="admin-discard" role="group" aria-label={t('form.discard.label')}>
             <span>{t('form.discard.text')}</span>
             <button type="button" className="admin-secondary-button" onClick={onClose}>
               {t('form.discard.confirm')}
             </button>
-            <button type="button" className="admin-primary-button" ref={keepEditing} onClick={() => setAskDiscard(false)}>
+            <button
+              type="button"
+              className="admin-primary-button"
+              ref={keepEditing}
+              onClick={() => {
+                setAskDiscard(false);
+                nameInput.current?.focus();
+              }}
+            >
               {t('form.discard.keep')}
             </button>
           </div>
         )}
-        <div className="admin-field-wide admin-form-actions">
-          <button type="button" className="admin-secondary-button" onClick={requestClose}>
+        <div className="admin-form-actions">
+          <button type="button" className="admin-secondary-button" onClick={requestClose} disabled={busy}>
             {t('form.cancel')}
           </button>
-          <button type="submit" className="admin-primary-button" disabled={save.isPending}>
+          <button type="submit" className="admin-primary-button" disabled={busy}>
             <Check aria-hidden="true" />
-            {save.isPending ? t('form.saving') : isEdit ? t('form.edit.submit') : t('form.add.submit')}
+            {busy ? t('form.saving') : isEdit ? t('form.edit.submit') : t('form.add.submit')}
           </button>
         </div>
       </form>

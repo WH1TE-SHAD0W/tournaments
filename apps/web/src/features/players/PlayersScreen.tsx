@@ -101,8 +101,13 @@ export function PlayersScreen() {
     // The list is refreshed after every save; a new player enters the pool without a division, and an edit never
     // moves a player, so the division options (names only) do not change.
     void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
-    const text = result.kind === 'added' ? t('notice.added') : t('notice.edited');
-    setNotice(result.kind === 'added' && result.isDuplicate ? `${text} ${t('notice.duplicate')}` : text);
+    if (result.kind === 'edited') {
+      setNotice(t('notice.edited'));
+    } else {
+      // The server says where the player went: the pool, or the waitlist when the tournament is full.
+      const text = result.status === 'waitlist' ? t('notice.waitlist') : t('notice.added');
+      setNotice(result.isDuplicate ? `${text} ${t('notice.duplicate')}` : text);
+    }
     closeForm();
   }
 
@@ -135,7 +140,7 @@ export function PlayersScreen() {
       <EmptyState title={t('states.empty.title')} detail={t('states.empty.detail')} />
     );
   } else {
-    body = <PlayersTable players={rows} divisions={lookup} onEdit={(player, opener) => openEdit(player, opener)} />;
+    body = <PlayersTable players={rows} divisions={lookup} editDisabled={form !== null} onEdit={(player, opener) => openEdit(player, opener)} />;
   }
 
   return (
