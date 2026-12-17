@@ -6,6 +6,15 @@ import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, split
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
+/**
+ * The admin who made the request: the admin middleware puts the signed-in user on the context.
+ * Falls back to the shared admin address only when a router is used without that middleware (tests).
+ */
+function actorOf(c: Context): string {
+  const user = c.get('user' as never) as { email?: string } | undefined;
+  return user?.email || 'admin@tournaments.sk';
+}
+
 export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
   const service = createDivisionsService();
   const idempotency = createIdempotencyMiddleware(db);
@@ -43,7 +52,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: createDivisionSchema }),
     async (c) => {
       const input = await c.req.json();
-      const created = await service.createDivision(db, input);
+      const created = await service.createDivision(db, input, actorOf(c));
       return c.json({
         id: created.id,
         tournamentId: created.tournamentId,
@@ -74,7 +83,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       if (!parsed.success) {
         throw parsed.error;
       }
-      const updated = await service.updateDivision(db, id, parsed.data);
+      const updated = await service.updateDivision(db, id, parsed.data, actorOf(c));
       return c.json({
         id: updated.id,
         tournamentId: updated.tournamentId,
@@ -100,7 +109,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     idempotency,
     async (c) => {
       const id = c.req.param('id');
-      await service.deleteDivision(db, id);
+      await service.deleteDivision(db, id, actorOf(c));
       return c.json({ success: true });
     }
   );
@@ -113,7 +122,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: mergeDivisionsSchema }),
     async (c) => {
       const input = await c.req.json();
-      const merged = await service.mergeDivisions(db, input);
+      const merged = await service.mergeDivisions(db, input, actorOf(c));
       return c.json({
         id: merged.id,
         tournamentId: merged.tournamentId,
@@ -140,7 +149,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: movePlayersSchema }),
     async (c) => {
       const input = await c.req.json();
-      const result = await service.movePlayersDivision(db, input);
+      const result = await service.movePlayersDivision(db, input, actorOf(c));
       return c.json(result);
     }
   );
@@ -153,7 +162,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: splitDivisionSchema }),
     async (c) => {
       const input = await c.req.json();
-      const split = await service.splitDivision(db, input);
+      const split = await service.splitDivision(db, input, actorOf(c));
       return c.json({
         id: split.id,
         tournamentId: split.tournamentId,
@@ -193,7 +202,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     async (c) => {
       const contentType = c.req.header('content-type') || '';
       const input = contentType.includes('application/json') ? await c.req.json() : {};
-      const result = await service.acceptDivisionSplit(db, input);
+      const result = await service.acceptDivisionSplit(db, input, actorOf(c));
       return c.json(result);
     }
   );
@@ -218,7 +227,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
-      const result = await service.runDivisionDraw(db, id, input);
+      const result = await service.runDivisionDraw(db, id, input, actorOf(c));
       return c.json(result);
     }
   );
@@ -231,7 +240,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: placePlayerSchema }),
     async (c) => {
       const input = await c.req.json();
-      return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input));
+      return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input, actorOf(c)));
     }
   );
 
@@ -243,7 +252,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: pinPlayerSchema }),
     async (c) => {
       const input = await c.req.json();
-      return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input));
+      return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
   );
 
@@ -255,7 +264,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: pinGroupSchema }),
     async (c) => {
       const input = await c.req.json();
-      return c.json(await service.setGroupPin(db, c.req.param('id') || '', input));
+      return c.json(await service.setGroupPin(db, c.req.param('id') || '', input, actorOf(c)));
     }
   );
 
@@ -268,7 +277,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
-      const result = await service.lockDivisionGroupsAndGenerateFixtures(db, id, input);
+      const result = await service.lockDivisionGroupsAndGenerateFixtures(db, id, input, actorOf(c));
       return c.json(result);
     }
   );
@@ -282,7 +291,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       const id = c.req.param('id') || '';
       const contentType = c.req.header('content-type') || '';
       const input = contentType.includes('application/json') ? await c.req.json() : {};
-      const result = await service.startDivision(db, id, input);
+      const result = await service.startDivision(db, id, input, actorOf(c));
       return c.json({
         division: {
           id: result.division.id,
@@ -315,7 +324,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     async (c) => {
       const id = c.req.param('id');
       const input = await c.req.json();
-      const result = await service.updateDivisionStage(db, id, input);
+      const result = await service.updateDivisionStage(db, id, input, actorOf(c));
       return c.json({
         division: {
           id: result.division.id,
@@ -346,7 +355,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: swapPlayersSchema }),
     async (c) => {
       const input = await c.req.json();
-      const result = await service.swapPlayers(db, input);
+      const result = await service.swapPlayers(db, input, actorOf(c));
       return c.json(result);
     }
   );
@@ -359,7 +368,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
     validateRequest({ body: movePlayerSchema }),
     async (c) => {
       const input = await c.req.json();
-      const result = await service.movePlayer(db, input);
+      const result = await service.movePlayer(db, input, actorOf(c));
       return c.json(result);
     }
   );

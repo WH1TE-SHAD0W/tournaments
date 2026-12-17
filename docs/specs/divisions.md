@@ -78,7 +78,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      else is shuffled.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-14: owner's answer to
   `context.md` §8 item 13 (#48, option b): no seeds; pre-assigned players stay locked in their group
-  and only the others are shuffled. Item 1 is random only; item 3 retired.
+  and only the others are shuffled. Item 1 is random only; item 3 retired. 2026-12-17: pinned-group fill, tiny-group warning and
+  placing before the draw settled by default (#230).
+- **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
 - **Status:** accepted

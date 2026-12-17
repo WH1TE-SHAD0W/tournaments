@@ -68,7 +68,6 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
       await service.setPlayerPin(db, 'div-a', { playerId: pinnedPlayer, pinned: true });
       await service.placePlayerInGroup(db, 'div-a', { playerId: placedPlayer, groupId: targetGroup });
 
-      const others = new Set<string>();
       const layouts = new Set<string>();
       for (const seed of [2, 3, 4, 5, 6, 7]) {
         await service.runDivisionDraw(db, 'div-a', { seed });
@@ -78,7 +77,6 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
         expect(cur.byPlayer.size).toBe(10);
         expect(cur.sizes[0] - cur.sizes[cur.sizes.length - 1]).toBeLessThanOrEqual(1);
         layouts.add(ids.slice(2).map((p) => cur.byPlayer.get(p)!.groupId).join());
-        others.add(seed.toString());
       }
       expect(layouts.size).toBeGreaterThan(1);
     } finally {
@@ -108,22 +106,52 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
     }
   });
 
-  it('DIV-006 AC2: a pinned group keeps all its members, gets nobody new, and sizes stay balanced around it', async () => {
+  it('DIV-006 AC2: a group pin alone keeps its members, the group is filled to its normal size, and removing the pin releases them', async () => {
     const { db, cleanup, ids, service } = await setup(10);
     try {
-      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
-      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[1], groupNumber: 1 });
-      const { gs } = await membershipsOf(db, 'div-a');
-      const groupA = gs.find((g) => g.name === 'Skupina A')!;
+      await service.runDivisionDraw(db, 'div-a', { seed: 5 });
+      const drawn = await membershipsOf(db, 'div-a');
+      const groupA = drawn.gs.find((g) => g.name === 'Skupina A')!;
+      const members = [...drawn.byPlayer.entries()].filter(([, m]) => m.groupId === groupA.id).map(([p]) => p).sort();
+      // The members carry no flag of their own: only the group pin holds them.
+      expect([...drawn.byPlayer.values()].every((m) => !m.pinned && !m.preAssigned)).toBe(true);
       await service.setGroupPin(db, 'div-a', { groupId: groupA.id, pinned: true });
-      // Unpin the individual flags so only the group pin holds the members.
+
       for (const seed of [21, 22, 23, 24]) {
         await service.runDivisionDraw(db, 'div-a', { seed });
         const cur = await membershipsOf(db, 'div-a');
         const inA = [...cur.byPlayer.entries()].filter(([, m]) => m.groupId === groupA.id).map(([p]) => p).sort();
-        expect(inA).toEqual([ids[0], ids[1]].sort());
-        expect(cur.sizes).toEqual([4, 4, 2]);
-        expect(cur.gs.find((g) => g.id === groupA.id)!.pinned).toBe(true);
+        expect(inA).toEqual(members);
+        expect(cur.sizes).toEqual([4, 3, 3]);
+      }
+
+      await service.setGroupPin(db, 'div-a', { groupId: groupA.id, pinned: false });
+      const moved = new Set<string>();
+      for (let seed = 50; seed < 62; seed++) {
+        await service.runDivisionDraw(db, 'div-a', { seed });
+        const cur = await membershipsOf(db, 'div-a');
+        for (const p of members) if (cur.byPlayer.get(p)!.groupId !== groupA.id) moved.add(p);
+      }
+      expect(moved.size).toBeGreaterThan(0);
+      expect(ids.length).toBe(10);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: a pinned group is filled to its normal size and pins that force a tiny group draw with a warning code', async () => {
+    const { db, cleanup, ids, service } = await setup(7);
+    try {
+      for (let i = 0; i < 5; i++) await service.placePlayerInGroup(db, 'div-a', { playerId: ids[i], groupNumber: 1 });
+      const res = await service.runDivisionDraw(db, 'div-a', { seed: 3 });
+      const cur = await membershipsOf(db, 'div-a');
+      expect(cur.sizes).toEqual([5, 2]);
+      expect(res.unevenWarning).toBe('UNEVEN_GROUP_SIZES');
+      const ok = await setup(10);
+      try {
+        expect((await ok.service.runDivisionDraw(ok.db, 'div-a', { seed: 1 })).unevenWarning).toBeUndefined();
+      } finally {
+        await ok.cleanup();
       }
     } finally {
       await cleanup();
@@ -231,6 +259,11 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
       expect(mine.filter((a) => a.what === 'division.pin_player')).toHaveLength(1);
       expect(mine.filter((a) => a.what === 'division.pin_group')).toHaveLength(1);
       expect(mine.filter((a) => a.what !== 'division.pin_group').every((a) => a.playerId === ids[0])).toBe(true);
+      const pinEntry = mine.find((a) => a.what === 'division.pin_player')!;
+      expect(pinEntry.before).toMatchObject({ fixed: false, placed: true });
+      expect(pinEntry.after).toMatchObject({ fixed: true, placed: true });
+      const placeEntry = mine.find((a) => a.what === 'division.place_player')!;
+      expect(placeEntry.after).toMatchObject({ fixed: false, placed: true });
     } finally {
       await cleanup();
     }
@@ -258,6 +291,124 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
       expect(ids.slice(0, 8).map((p) => after.get(p)!.groupId)).toEqual(snapshot);
     } finally {
       await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: a start keeps the drawn, swapped and moved layout exactly', async () => {
+    const { db, cleanup, ids, service } = await setup(10);
+    try {
+      await service.runDivisionDraw(db, 'div-a', { seed: 8 });
+      const before = await membershipsOf(db, 'div-a');
+      const [a, b] = [...before.byPlayer.entries()].filter(([p]) => ids.includes(p));
+      const other = [...before.byPlayer.entries()].find(([p, m]) => m.groupId !== a[1].groupId && p !== b[0])!;
+      await service.swapPlayers(db, { player1Id: a[0], player2Id: other[0] });
+      const target = before.gs.find((g) => g.id !== a[1].groupId && g.id !== other[1].groupId) ?? before.gs[0];
+      await service.movePlayer(db, { playerId: b[0], targetGroupId: target.id });
+      const laidOut = await membershipsOf(db, 'div-a');
+      const layout = (m: typeof laidOut) => ids.map((p) => `${p}:${m.byPlayer.get(p)!.groupId}`).join();
+      await service.startDivision(db, 'div-a', { seed: 99 });
+      expect(layout(await membershipsOf(db, 'div-a'))).toBe(layout(laidOut));
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: placing one player then starting or changing the stage gives every player a group; locking refuses until all are placed', async () => {
+    const { db, cleanup, ids, service } = await setup(10, ['div-a', 'div-b']);
+    try {
+      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
+      // Locking with unplaced players refuses with a code and locks nothing.
+      expect(await code(service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a'))).toMatchObject({ status: 409, code: 'INVALID_STATE' });
+      expect((await membershipsOf(db, 'div-a')).gs.some((g) => g.locked)).toBe(false);
+
+      await service.startDivision(db, 'div-a', { seed: 4 });
+      const started = await membershipsOf(db, 'div-a');
+      expect(started.byPlayer.size).toBe(10);
+      expect(started.byPlayer.get(ids[0])).toMatchObject({ preAssigned: true });
+      expect(started.sizes).toEqual([4, 3, 3]);
+      await service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a');
+
+      // Same through the stage change on another division.
+      await db.update(players).set({ divisionId: 'div-b' }).where(eq(players.id, ids[1]));
+      await db.update(players).set({ divisionId: 'div-b' }).where(eq(players.id, ids[2]));
+      await db.update(players).set({ divisionId: 'div-b' }).where(eq(players.id, ids[3]));
+      await service.placePlayerInGroup(db, 'div-b', { playerId: ids[1], groupNumber: 1 });
+      await service.updateDivisionStage(db, 'div-b', { stage: 'started' });
+      expect((await membershipsOf(db, 'div-b')).byPlayer.size).toBe(3);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: placing a player does not close the division to the split; a draw does; unpinning before the draw unplaces', async () => {
+    const { db, cleanup, ids, service } = await setup(10);
+    try {
+      await db.update(players).set({ divisionId: null });
+      const open = async () => (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts.find((c) => c.divisionId === 'div-a')?.count ?? 0;
+      expect(await open()).toBe(10);
+      await db.update(players).set({ divisionId: 'div-a' });
+      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
+      expect(await open()).toBe(10);
+
+      await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
+      expect((await membershipsOf(db, 'div-a')).byPlayer.size).toBe(0);
+
+      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
+      await service.runDivisionDraw(db, 'div-a', { seed: 2 });
+      expect(await open()).toBe(0);
+      // After the draw, unpinning only releases the flags.
+      await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
+      expect((await membershipsOf(db, 'div-a')).byPlayer.size).toBe(10);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: a draw against a group lock, a draw against a move and two starts never interleave', async () => {
+    const { db, cleanup, ids, service } = await setup(10);
+    try {
+      await service.runDivisionDraw(db, 'div-a', { seed: 1 });
+      const [r1, r2] = await Promise.allSettled([service.runDivisionDraw(db, 'div-a', { seed: 2 }), service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a')]);
+      expect(r2.status).toBe('fulfilled');
+      if (r1.status === 'rejected') expect((r1.reason as AppError).code).toBe('MATCH_LOCKED');
+      const locked = await membershipsOf(db, 'div-a');
+      const expectedMatches = locked.sizes.reduce((n, k) => n + (k * (k - 1)) / 2, 0);
+      const { matches } = await import('../../scoring/schema.js');
+      expect((await db.select().from(matches)).length).toBe(expectedMatches);
+      expect(locked.gs.every((g) => g.locked)).toBe(true);
+    } finally {
+      await cleanup();
+    }
+
+    const second = await setup(10);
+    try {
+      await second.service.runDivisionDraw(second.db, 'div-a', { seed: 1 });
+      const cur = await membershipsOf(second.db, 'div-a');
+      const [pid, m] = [...cur.byPlayer.entries()][0];
+      const target = cur.gs.find((g) => g.id !== m.groupId)!;
+      await Promise.all([
+        second.service.runDivisionDraw(second.db, 'div-a', { seed: 7 }),
+        second.service.movePlayer(second.db, { playerId: pid, targetGroupId: target.id }),
+      ]);
+      const after = await membershipsOf(second.db, 'div-a');
+      expect(after.byPlayer.size).toBe(10);
+      expect((await second.db.select().from(groupMemberships)).length).toBe(10);
+    } finally {
+      await second.cleanup();
+    }
+
+    const third = await setup(10);
+    try {
+      const results = await Promise.allSettled([
+        third.service.startDivision(third.db, 'div-a', { seed: 1 }),
+        third.service.startDivision(third.db, 'div-a', { seed: 2 }),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect((failed.reason as AppError).status).toBe(409);
+      expect((await third.db.select().from(groupMemberships)).length).toBe(10);
+    } finally {
+      await third.cleanup();
     }
   });
 });

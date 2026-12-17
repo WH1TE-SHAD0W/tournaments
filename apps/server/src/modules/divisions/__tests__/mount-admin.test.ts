@@ -55,6 +55,8 @@ describe('DIV-006 AC2: divisions router is mounted under the admin API', () => {
 
       expect((await send(calls[0], adminCookie, 'rid-a0')).status).toBe(200);
       expect((await send(calls[1], adminCookie, 'rid-a1')).status).toBe(200);
+      const { auditEntries } = await import('../../audit/schema.js');
+      expect((await db.select().from(auditEntries)).find((a) => a.what === 'division.place_player')?.who).toBe('admin@example.test');
       expect((await send(calls[2], adminCookie, 'rid-a2')).status).toBe(200);
       // Unknown group: the endpoint is reached and refuses with a code, not 401.
       expect((await send(calls[3], adminCookie, 'rid-a3')).status).toBe(404);
