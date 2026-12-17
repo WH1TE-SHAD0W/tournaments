@@ -83,7 +83,8 @@ describe('ADM-002: Tournament details read and update', () => {
       const auditEntries = await db.select().from(auditLogModule.auditEntries);
       // Check all audit entries for any occurrence of '1234' or '98765432'
       for (const entry of auditEntries) {
-        const str = JSON.stringify(entry);
+        // only the audited content: the random id and the timestamp can contain '1234' by chance
+        const str = JSON.stringify({ who: entry.who, what: entry.what, before: entry.before, after: entry.after });
         expect(str.includes('1234')).toBe(false);
         expect(str.includes('98765432')).toBe(false);
       }
