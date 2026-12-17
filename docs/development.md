@@ -35,8 +35,8 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 
 ### Deployment and Rollback
 1. **Cloudflare Tunnel:** Two replicas of `cloudflared` run in each stack, connecting outbound via `CLOUDFLARE_TUNNEL_TOKEN` to Cloudflare's edge. No inbound ports are open at DkIT (PLT-008 item 5).
-2. **Deploying:** Change `IMAGE_TAG` (or `APP_IMAGE`) in the stack's `.env` file or via Arcane UI management, then restart or re-pull/up the stack (e.g. `docker compose -f staging.yml up -d`). The one-off `migrate` service runs database migrations successfully before the new `app` container starts.
-3. **Rolling back:** Revert `IMAGE_TAG` in `.env` to the previous known-good image tag and re-deploy. Note that database schema migrations applied prior cannot be automatically rolled back if breaking, but non-breaking backward-compatible changes allow seamless version rollback.
+2. **Deploying:** Update the clone (`git pull`), then run `sh compose/deploy.sh <staging|production> <image-tag>`. The script checks the `.env` and the Compose file, takes a backup of the database, runs the one-off `migrate` service before the new `app` starts, waits for the health check and records the tag. `IMAGE_TAG` is set by the script and is not kept in the `.env`. The first time, create the `.env` with `sh compose/init-env.sh`. If a deploy fails, the script prints the status, the last log lines and the exact command to go back.
+3. **Rolling back:** Run `sh compose/deploy.sh <stack> previous --skip-backup` (or give the tag). `previous` always means the last healthy tag. Migrations that already ran are not undone, so old code must cope with the new schema. To put a backup back, use `sh compose/restore.sh <stack> <backup-file> --yes-replace-all-data`; this replaces all data.
 4. **No migrations after 27 December** freeze. Agents never deploy.
 
 ## Event day
