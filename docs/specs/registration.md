@@ -47,8 +47,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   admin turns them on, and a field that is off is refused with its name.
 
 ### REG-003 A registered player gets a personal link
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; the player view (item 3) waits for its web issue
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
      shown as a URL and a QR code, and the link is stored in the browser.
@@ -120,3 +120,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-17: **Default:** saving an import (#349): all rows in one transaction, one audit entry with counts only. The player cap applies as for a player added by hand: past it rows go to the waitlist when it is enabled, otherwise they are not imported (`REGISTRATION_FULL`). Rows under 16 are invalid (`PARENT_CONFIRMATION_REQUIRED`) unless the admin confirms parent or guardian agreement for the whole import. A repeated request id imports nothing twice.
   2026-12-17: **Default:** editing a player (#753, #327): an edit never changes the division (a different `divisionId` is refused, `VALIDATION_ERROR` on field `divisionId`; moving is the move action, and the spec asks for no way back to the pool) and never activates a pending or waitlisted player (`status: active` is refused, `INVALID_STATE`; accept does that).
   2026-12-17: **Default:** an edit that lowers a player's age below 16 needs no new parent or guardian confirmation; the desk handles it. The edit form does not ask for the checkbox (only the add form does, REG-002 AC1), and the stored answer is not changed by an edit (#270).
+  2026-12-17: **Default:** an edit refuses `status: withdrawn` (only the withdraw route withdraws: it walks over the unplayed matches and writes its audit, `INVALID_STATE`, field `status`), and a withdrawn player becomes `active` only while he has no group place (`INVALID_STATE`, field `status`) (#292).

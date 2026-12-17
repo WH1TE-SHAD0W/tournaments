@@ -345,6 +345,25 @@ async function seedTables(db: Db) {
 }
 
 describe('TAB-005 / DSH-006 / RUL-012: the next match follows the table queues', () => {
+  it('TAB-005 AC2: each of the player\'s matches carries its table id (null before a table), so the page can follow that table live', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva]);
+      await addMatch(db, { id: 'm1', round: 1, a: jan, b: peter, status: 'scheduled', tableId: null, queuePosition: 1 });
+      await addMatch(db, { id: 'm2', round: 2, a: jan, b: eva, status: 'called', tableId: 't1', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.matches.find((m) => m.id === 'm1')?.tableId).toBeNull();
+      expect(body.matches.find((m) => m.id === 'm2')?.tableId).toBe('t1');
+      expect(body.called?.matchId).toBe('m2');
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('TAB-005 AC1 / DSH-006 AC2: a match back in the pool (no table) does not come before a match queued at a table; the table is shown', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

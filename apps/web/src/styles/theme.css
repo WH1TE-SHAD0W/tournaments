@@ -74,3 +74,7 @@
   button { cursor: pointer; }
   button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 }
+
+/* Orange for small text: the accent itself is 2.9:1 on white, so the light theme uses a darker orange (4.5:1 or more). */
+:root, .dark { --accent-text: var(--primary); }
+.light, .light-mode { --accent-text: #B43E00; }

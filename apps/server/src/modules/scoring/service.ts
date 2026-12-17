@@ -7,7 +7,7 @@ import { liveMatchStates } from './live-schema.js';
 import { groups } from '../divisions/group-schema.js';
 import { players } from '../registration/schema.js';
 import { tables } from '../tables/schema.js';
-import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 /**
@@ -95,6 +95,8 @@ export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js
 export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
+export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';
+export { isLockTimeout } from './live-guard.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {
   MatchConflictError,
@@ -142,7 +144,19 @@ export interface RefereeListMatch {
    * `lastTapSeq` (LIV-003) is sent only to the device that holds the lock, so its next tap carries the right sequence number
    * after a reload; every other device gets null.
    */
-  score: { currentSet: number; pointsA: number; pointsB: number; setsA: number; setsB: number; lastTapSeq: number | null } | null;
+  score: {
+    currentSet: number;
+    pointsA: number;
+    pointsB: number;
+    setsA: number;
+    setsB: number;
+    lastTapSeq: number | null;
+    /**
+     * The finished sets of the match (SCO-007 AC1): the points of each one, in order. The same data the sets count
+     * above is counted from, so a phone can take both from one list. Empty when no set is finished yet.
+     */
+    games: { index: number; pointsA: number; pointsB: number }[];
+  } | null;
 }
 
 export interface RefereeMatchList {
@@ -169,9 +183,23 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  * Order: tables by label (numeric aware: "9" before "10"); in a table in play, called, then the queue by
  * position; `rest` (a called or live match with no table) by division name, round, id.
  */
+/**
+ * The referee's list as ONE snapshot (repeatable read, read only): the rows and the finished sets of the live matches
+ * agree with each other, as `readRefereeMatchState` does for one match.
+ */
 export async function listRefereeMatches(
   db: Db,
   options: { deviceId?: string } = {},
+): Promise<RefereeMatchList> {
+  return db.transaction((tx) => listRefereeMatchesIn(tx as unknown as Db, options), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+}
+
+async function listRefereeMatchesIn(
+  db: Db,
+  options: { deviceId?: string },
 ): Promise<RefereeMatchList> {
   const pa = alias(players, 'player_a');
   const pb = alias(players, 'player_b');
@@ -225,6 +253,22 @@ export async function listRefereeMatches(
       ),
     );
 
+  // The finished sets of the live matches listed, in one query for all of them (never one per match), in set order.
+  const liveIds = rows.filter((r) => r.status === 'in_play' && r.currentSet !== null).map((r) => r.id);
+  const finishedSets = liveIds.length === 0
+    ? []
+    : await db
+        .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+        .from(games)
+        .where(and(inArray(games.matchId, liveIds), isNotNull(games.endedAt)))
+        .orderBy(asc(games.matchId), asc(games.index));
+  const gamesByMatch = new Map<string, { index: number; pointsA: number; pointsB: number }[]>();
+  for (const g of finishedSets) {
+    const list = gamesByMatch.get(g.matchId) ?? [];
+    list.push({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB });
+    gamesByMatch.set(g.matchId, list);
+  }
+
   const shaped = rows.map((r) => {
     const live = r.status === 'in_play';
     let lock: RefereeLockState = 'none';
@@ -251,7 +295,15 @@ export async function listRefereeMatches(
       noShowAt: r.status === 'called' ? new Date(r.updatedAt.getTime() + resolveNoShowMinutes(r.tournamentSettings) * 60_000).toISOString() : null,
       score:
         live && r.currentSet !== null
-          ? { currentSet: r.currentSet, pointsA: r.pointsA ?? 0, pointsB: r.pointsB ?? 0, setsA: r.setsA, setsB: r.setsB, lastTapSeq: lock === 'own' ? r.lastTapSeq : null }
+          ? {
+              currentSet: r.currentSet,
+              pointsA: r.pointsA ?? 0,
+              pointsB: r.pointsB ?? 0,
+              setsA: r.setsA,
+              setsB: r.setsB,
+              lastTapSeq: lock === 'own' ? r.lastTapSeq : null,
+              games: gamesByMatch.get(r.id) ?? [],
+            }
           : null,
     };
     return { match, tableId: r.tableId, tableLabel: r.tableLabel, tableStatus: r.tableStatus };

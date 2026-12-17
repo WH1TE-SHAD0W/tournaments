@@ -74,7 +74,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-005 Players are called
 - **Status:** accepted
-- **Delivered by:** item 1 server side by #300 (`callCurrentMatches` in `apps/server/src/modules/tables/service.ts`; the call time is the match's `updated_at`); the called block on the player page (server) by #313; the dashboard and TV display and item 2 wait for their issues
+- **Delivered by:** item 1 server side by #300 (`callCurrentMatches` in `apps/server/src/modules/tables/service.ts`; the call time is the match's `updated_at`); the called block on the player page (server) by #313; item 2, the banner on the player page, by #350; the call on the dashboard and TV card (item 1, screen side) waits for its issues
 - **Acceptance:**
   1. When a match becomes its table's current match, its status becomes `called` and the call shows
      on the dashboard and TV card.

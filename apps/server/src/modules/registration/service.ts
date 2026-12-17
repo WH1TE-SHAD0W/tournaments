@@ -6,7 +6,12 @@ import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
-import { divisionsService } from '../divisions/service.js';
+import { divisionsService, lockDivisions } from '../divisions/service.js';
+import { divisions } from '../divisions/schema.js';
+import { groups, groupMemberships } from '../divisions/group-schema.js';
+import { lockTableQueues } from '../tables/service.js';
+import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalWalkovers, type WithdrawalWalkoverCounts } from '../scoring/service.js';
+import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -30,38 +35,105 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
   };
 }
 
-export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
-  return await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
-    if (!existing) {
-      return null;
-    }
+/** The answer of a withdrawal: the player (no secrets) and what happened to his unplayed matches (DIV-009 AC2). */
+export interface WithdrawPlayerResult extends WithdrawalWalkoverCounts {
+  player: NonNullable<ReturnType<typeof sanitizePlayerRecord>>;
+}
 
-    if (existing.status === 'withdrawn') {
-      return sanitizePlayerRecord(existing);
-    }
+const TOURNAMENT_ID = 'current';
 
-    // Call divisionsService across module boundaries (DIV-009)
-    const { unlocked } = await divisionsService.removePlayerFromUnlockedGroup(tx as unknown as Db, playerId);
-
-    await tx.update(players).set({
-      status: 'withdrawn',
-      ...(unlocked ? { divisionId: null, divisionManual: false } : {}),
-      updatedAt: new Date(),
-    }).where(eq(players.id, playerId));
-
-    const [updated] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
-
-    await auditService.record(tx as unknown as Db, {
-      who: actorWho,
-      what: 'player.withdraw',
-      before: sanitizePlayerRecord(existing) as Record<string, unknown>,
-      after: sanitizePlayerRecord(updated) as Record<string, unknown>,
-      playerId: updated.id,
+/**
+ * DIV-009 (REG-007 AC3): withdraws a player. Before the groups lock he is taken out of his group and his division
+ * (item 1). After the lock he keeps his division and his group, his unplayed matches become walkovers to the
+ * opponents, and his played matches stand (item 2, `recordWithdrawalWalkovers`). One transaction: the status, the
+ * walkovers, the tables, the queues, the audit entries and the events.
+ *
+ * LOCK ORDER, the one order of the repository (as merge.ts; the same order as the walkover, start and finish paths):
+ *   1. the registration lock;
+ *   2. the division locks of EVERY division of the tournament (sorted; read again until the list is stable);
+ *   3. the queue lock of the tournament (`lockTableQueues`);
+ *   4. the player row (FOR UPDATE), then his matches (FOR UPDATE, by id, inside `recordWithdrawalWalkovers`).
+ * Nothing about the player, his group or his matches is read before the locks. The player row is read again after
+ * the locks and the decision is made on that row: a withdrawal at the same moment as a move into a locked group, a
+ * merge, a start or a finish waits for the same lock, then finds the row it was waiting for. A second withdrawal
+ * waits for the registration lock and then finds the player withdrawn.
+ *
+ * Waiting is bounded by `START_LOCK_TIMEOUT_MS`: a lock that is not free in time throws `MatchBusyError` (503
+ * SERVER_BUSY) and nothing is changed. A player already withdrawn gets his record back and no change at all (no audit,
+ * no walkover). Returns null when the player does not exist.
+ */
+export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk'): Promise<WithdrawPlayerResult | null> {
+  try {
+    return await db.transaction(async (tx) => {
+      // The first statement, so the lock waits of this transaction are bounded (transaction-local).
+      await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
+      return await withdrawInTx(tx as unknown as Db, playerId, actorWho);
     });
+  } catch (err) {
+    if (isLockTimeout(err)) throw new MatchBusyError();
+    throw err;
+  }
+}
 
-    return sanitizePlayerRecord(updated);
+async function tournamentDivisionIds(db: Db): Promise<string[]> {
+  const rows = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
+  return rows.map((d) => d.id).sort();
+}
+
+async function withdrawInTx(db: Db, playerId: string, actorWho: string): Promise<WithdrawPlayerResult | null> {
+  const tx = db as unknown as DbTransaction;
+  await lockRegistrations(db);
+  let divisionIds = await tournamentDivisionIds(db);
+  for (;;) {
+    await lockDivisions(db, divisionIds);
+    const again = await tournamentDivisionIds(db);
+    if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
+    divisionIds = again;
+  }
+  await lockTableQueues(tx, TOURNAMENT_ID);
+
+  const [existing] = await db.select().from(players).where(eq(players.id, playerId)).for('update').limit(1);
+  if (!existing) return null;
+  if (existing.status === 'withdrawn') {
+    return { player: sanitizePlayerRecord(existing)!, walkovers: 0, matchesInPlay: 0, matchesWithoutOpponent: 0, matchesInClosedDivision: 0 };
+  }
+
+  // Locked (DIV-009 AC2): the division is past the draw, or his group is locked. Then he keeps both.
+  const [own] = existing.divisionId
+    ? await db.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, existing.divisionId)).limit(1)
+    : [];
+  const [lockedGroup] = await db
+    .select({ id: groups.id })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(and(eq(groupMemberships.playerId, playerId), eq(groups.locked, true)))
+    .limit(1);
+  const locked = (own !== undefined && own.stage !== 'pool' && own.stage !== 'started') || lockedGroup !== undefined;
+
+  // Before the lock (DIV-009 AC1): out of his group and out of his division, as before.
+  if (!locked) await divisionsService.removePlayerFromUnlockedGroup(db, playerId);
+
+  await db
+    .update(players)
+    .set({
+      status: 'withdrawn',
+      ...(locked ? {} : { divisionId: null, divisionManual: false }),
+      updatedAt: new Date(),
+    })
+    .where(eq(players.id, playerId));
+
+  const counts = await recordWithdrawalWalkovers(tx, playerId, actorWho);
+
+  const [updated] = await db.select().from(players).where(eq(players.id, playerId)).limit(1);
+  await auditService.record(db, {
+    who: actorWho,
+    what: 'player.withdraw',
+    before: sanitizePlayerRecord(existing) as Record<string, unknown>,
+    after: sanitizePlayerRecord(updated) as Record<string, unknown>,
+    playerId: updated.id,
   });
+
+  return { player: sanitizePlayerRecord(updated)!, ...counts };
 }
 
 export function hashPersonalToken(token: string): string {
@@ -318,6 +390,15 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     // REG-005 AC2: a pending or waitlisted player becomes active only through accept (lock, cap, audit).
     if (input.status === 'active' && (existing.status === 'pending' || existing.status === 'waitlist')) {
       throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    // DIV-009 (#292): a withdrawal goes through the withdraw route only: it walks over the unplayed matches and writes
+    // its audit. A withdrawn player returns to active only without a group place, since his matches are given away.
+    if (input.status === 'withdrawn' && existing.status !== 'withdrawn') {
+      throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    if (input.status === 'active' && existing.status === 'withdrawn') {
+      const [place] = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.playerId, playerId)).limit(1);
+      if (place) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
 
     const updateData: Record<string, unknown> = {};
@@ -689,7 +770,9 @@ export async function executeBulkImport(
  * (divisionId stays null until a division is assigned). Lock first, then read the player and the
  * active count. Returns null when the player does not exist; an already active player is returned
  * unchanged (nothing audited); a withdrawn player is refused (`INVALID_STATE`); a full cap is
- * refused (`REGISTRATION_FULL`). The audit entry carries statuses only.
+ * refused (`REGISTRATION_FULL`). The audit entry carries statuses only. The registration lock is taken first, as the
+ * withdrawal and the merge take it (the one lock order), then the player row FOR UPDATE; a withdrawal that waits for the
+ * same lock finds the row it was waiting for.
  */
 export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {

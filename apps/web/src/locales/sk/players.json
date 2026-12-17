@@ -173,7 +173,7 @@
     "dialog": {
       "title": "Odhlásiť hráča {{name}}?",
       "unlocked": "Ak skupiny kategórie ešte nie sú zamknuté, hráč sa odstráni zo skupiny aj z kategórie.",
-      "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zostávajúce zápasy sa týmto krokom nemenia a kontumácia sa zatiaľ neudeľuje.",
+      "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zápasy, ktoré sa ešte nezačali, vyhrajú súperi kontumačne. Rozohraný zápas sa nemení, dokončí ho rozhodca.",
       "stays": "Hráč zostane v zozname so stavom Odhlásený.",
       "irreversible": "Späť sa to na tejto obrazovke vrátiť nedá.",
       "cancel": "Zrušiť",
@@ -181,6 +181,14 @@
       "submitting": "Odhlasuje sa…"
     },
     "done": "Hráč {{name}} je odhlásený.",
+    "walkovers": "{{count}} zápasov sa zmenilo na kontumačnú výhru pre súperov.",
+    "walkovers_one": "{{count}} zápas sa zmenil na kontumačnú výhru pre súpera.",
+    "walkovers_few": "{{count}} zápasy sa zmenili na kontumačnú výhru pre súperov.",
+    "walkovers_other": "{{count}} zápasov sa zmenilo na kontumačnú výhru pre súperov.",
+    "inPlay": "{{count}} zápasov sa ešte hrá; dokončí ich rozhodca.",
+    "inPlay_one": "{{count}} zápas sa ešte hrá; dokončí ho rozhodca.",
+    "inPlay_few": "{{count}} zápasy sa ešte hrajú; dokončí ich rozhodca.",
+    "inPlay_other": "{{count}} zápasov sa ešte hrá; dokončí ich rozhodca.",
     "noAnswer": "Nie je isté, či sa hráč odhlásil: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
     "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.",
     "refused": "Hráč nebol odhlásený. Nič sa nezmenilo.",

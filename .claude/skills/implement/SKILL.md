@@ -11,7 +11,7 @@ description: "Implementation and QA checklist for tournament app features and fi
 - **Server (`apps/server`):** routes call services; services own queries; cross-module calls go through `service.ts`. Tap writes `LiveMatchState` + same-tx `NOTIFY`. One Drizzle schema file per module; never edit applied migrations (use `pnpm --filter server db:generate`). Ask instead of defaulting unsettled DB schema (`AGENTS.md` §1).
 - **Privacy & text:** never log names, ages, contact details, tokens, keys, or PIN; use the `pii-sanitizer` skill on free-text logs/errors. Public endpoints return public fields only. UI strings only in `apps/web/src/locales/sk/`; server returns error codes.
 - **v0 screens (ADRs 0012, 0015):** port from `design/v0/` (`design/v0/README.md`). Keep layout, components, classes, colours, and copy; replace only Next.js APIs, mocks, and fake handlers. Missing design → compose it from the prototype's existing parts and the spec; list the parts used in the PR.
-- **Spec status:** set each delivered requirement's **Status** to `implemented` and fill **Delivered by** in `docs/specs/`; change nothing else in the spec.
+- **Spec status:** set each delivered requirement's **Status** to `implemented` and fill **Delivered by** in `docs/specs/`; for a routine gap, add its `Default:` and a **History** line (FAC-012); change nothing else in the spec.
 
 ## Test rules (`factory/rules/tests.md`)
 - **`packages/rules`:** Vitest unit tests from worked examples in `docs/01-rules.md`.

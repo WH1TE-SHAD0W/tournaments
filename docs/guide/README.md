@@ -11,9 +11,10 @@ Pages:
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), and the referee PIN (ADM-004).
 - `admin-tables.md`: the tables panel on the setup screen: labels, adding and removing, the 4 to 10 limit (TAB-001 item 1).
 - `admin-registration.md`: the registration window on the setup screen: open and close, the QR code and address, print, projected view (REG-001 item 1).
+- `admin-lifecycle.md`: starting and completing the tournament on the setup screen, with the confirmation and the warnings (ADM-002 item 2).
 - `admin-match-formats.md`: the sets of a match, per stage and round, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
-- `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007).
+- `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007), locking the groups and reading the schedule (DIV-008 AC1).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
 - `admin-import.md`: importing players from a pasted list or a CSV or text file: the preview of every row, the parent confirmation and the confirmed save (REG-007 AC2).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
@@ -21,4 +22,5 @@ Pages:
 - `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
+- `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
 - `quick-start.md`: setting up a development machine.

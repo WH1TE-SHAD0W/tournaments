@@ -57,11 +57,86 @@ export function keepWorking(reason) {
   process.exit(2);
 }
 
-// Split a shell command line into simple command segments on ; && || | and newlines.
-// Deliberately conservative: anything it cannot reason about is treated as its own segment.
+// Words that may stand before the command itself without changing what runs: compound-statement
+// keywords (loops, if, groups), `!`, wrappers (command, env, exec, time, nohup) and variable
+// assignments (`X=1`, `X="a b"`). Removed repeatedly from the front of a segment.
+const LEAD = /^(?:(?:do|then|else|elif|if|while|until|command|env|exec|time|nohup)(?=\s|$)|!|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*))\s*/;
+
+// Split a shell command line into simple command segments: on ; && || | & newlines, and where a
+// new command can begin inside brackets, $(...), backticks or braces. Quoted text is kept whole,
+// except that $(...) and backticks still expand inside double quotes. An unbalanced quote falls
+// back to splitting everywhere. Each segment has its leading keywords, wrappers and assignments
+// removed, so `for x in 1; do gh ...` yields `gh ...`. Deliberately conservative: anything it
+// cannot reason about is treated as its own segment.
 export function segments(cmd) {
+  const out = [];
+  let cur = "";
+  let quote = null; // null, "'" or '"'
+  const flush = () => {
+    out.push(cur);
+    cur = "";
+  };
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    const n = cmd[i + 1] ?? "";
+    if (quote === "'") {
+      cur += c;
+      if (c === "'") quote = null;
+      continue;
+    }
+    if (c === "\\") {
+      cur += c + n;
+      i++;
+      continue;
+    }
+    if (quote === '"') {
+      if (c === '"') {
+        quote = null;
+        cur += c;
+      } else if (c === "`" || (c === "$" && n === "(")) {
+        flush();
+        if (c === "$") i++;
+      } else {
+        cur += c;
+      }
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      quote = c;
+      cur += c;
+    } else if (c === "$" && n === "(") {
+      flush();
+      i++;
+    } else if (c === "&" && (n === "&" || (!/[<>]/.test(cmd[i - 1] ?? "") && n !== ">"))) {
+      flush();
+      if (n === "&") i++;
+    } else if (c === "|") {
+      flush();
+      if (n === "|") i++;
+    } else if (/[;`(){}\r\n]/.test(c)) {
+      flush();
+    } else {
+      cur += c;
+    }
+  }
+  if (quote) return segmentsLoose(cmd);
+  flush();
+  return out.map(unwrap).filter(Boolean);
+}
+
+// Fallback when quotes do not balance: split on every separator, quotes ignored.
+function segmentsLoose(cmd) {
   return cmd
-    .split(/\|\||&&|;|\||\r?\n/)
-    .map((s) => s.trim())
+    .split(/\|\||&&|;|\||\r?\n|\$\(|[`(){}]|&/)
+    .map(unwrap)
     .filter(Boolean);
+}
+
+function unwrap(seg) {
+  let s = seg.trim();
+  for (let prev = null; prev !== s; ) {
+    prev = s;
+    s = s.replace(LEAD, "").trim();
+  }
+  return s;
 }

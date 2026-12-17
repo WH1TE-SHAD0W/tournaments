@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rpc';
+import { RpcError, RpcNetworkError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
@@ -132,7 +132,7 @@ export function TablesPanel() {
     if (error instanceof RpcError && error.code === 'REQUEST_IN_PROGRESS') {
       return { text: t('setup.tables.refused.inProgress'), keepId: true, gone: false };
     }
-    if (isNoAnswer(error) || error instanceof RpcNetworkError || (error instanceof RpcError && error.status >= 520)) {
+    if (isUnanswered(error) || error instanceof RpcNetworkError) {
       return { text: t('setup.tables.refused.noAnswer'), keepId: true, gone: false };
     }
     if (error instanceof RpcError) {

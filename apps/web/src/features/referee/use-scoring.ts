@@ -3,26 +3,35 @@ import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDeviceId } from "@/lib/device";
 import { randomRequestId } from "@/lib/rpc";
-import { refereeMatchesKey, type RefereeMatch } from "./matches-query";
+import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./matches-query";
+import { rememberStoredResult } from "./finish-notice";
 import { useRefereeMatches } from "./use-referee-matches";
 import {
+  setsOf,
   canConfirm,
+  canFinish,
   canTap,
   canUndo,
   displayed,
+  finishMatchOpen,
   finishPromptOpen,
   initialTapState,
   reduceTap,
   retryDelayMs,
   toBestOf,
+  type Confirmed,
   type ConfirmReply,
+  type FinishedSet,
+  type FinishReply,
   type ListSeed,
+  type Refusal,
   type Side,
   type Stop,
+  type TapAction,
   type TapState,
   type UndoReply,
 } from "./tap-queue";
-import { sendConfirm, sendTap, sendUndo, type ConfirmOutcome, type UndoOutcome } from "./tap-send";
+import { sendConfirm, sendFinish, sendTap, sendUndo, type ConfirmOutcome, type FinishOutcome, type UndoOutcome } from "./tap-send";
 
 /** How long one tap may wait for its answer before it counts as lost and is sent again (same id, same seq). */
 export const SEND_TIMEOUT_MS = 8_000;
@@ -44,19 +53,64 @@ export function stopOf(match: RefereeMatch): Stop | null {
  */
 export function seedOf(match: RefereeMatch): ListSeed | null {
   if (!match.score) return null;
+  // The sets are counted from the finished sets the same list carries (SCO-007 AC1), so the count and the points agree;
+  // an older reply has no finished sets, and then the count it gives is shown.
+  const games = match.score.games ?? null;
   return {
     version: match.version,
     lastTapSeq: match.lock === "own" ? match.score.lastTapSeq : null,
     points: [match.score.pointsA, match.score.pointsB],
-    sets: [match.score.setsA, match.score.setsB],
+    sets: setsOf(games, [match.score.setsA, match.score.setsB]),
+    games,
     currentSet: match.score.currentSet,
     bestOf: toBestOf(match.bestOf),
   };
 }
 
+/** The list without a match that the server has finished: the list must not show it as in play after the finish (SCO-007 AC3). */
+function withoutMatch(data: RefereeMatches, id: string): RefereeMatches {
+  return {
+    ...data,
+    tables: data.tables.map((tb) => ({ ...tb, matches: tb.matches.filter((m) => m.id !== id) })),
+    rest: data.rest.filter((m) => m.id !== id),
+  };
+}
+
+/** The request that changes the match's data and is sent by the one side sender: an undo, the confirm of a set, or the finish. */
+type SideKind = "undo" | "confirm" | "finish";
+
+function sideSent(kind: SideKind): TapAction {
+  if (kind === "undo") return { type: "undo-sent" };
+  if (kind === "confirm") return { type: "confirm-sent" };
+  return { type: "finish-sent" };
+}
+
+function sideNoAnswer(kind: SideKind, requestId: string, at: number, retryAfterMs: number | null): TapAction {
+  if (kind === "undo") return { type: "undo-no-answer", requestId, at, retryAfterMs };
+  if (kind === "confirm") return { type: "confirm-no-answer", requestId, at, retryAfterMs };
+  return { type: "finish-no-answer", requestId, at, retryAfterMs };
+}
+
+function sideRefused(
+  kind: SideKind,
+  requestId: string,
+  outcome: { code: Refusal; server: Confirmed | null; status?: string; games?: FinishedSet[] },
+  at: number,
+): TapAction {
+  if (kind === "undo") return { type: "undo-refused", requestId, code: outcome.code, server: outcome.server, at };
+  if (kind === "confirm") return { type: "confirm-refused", requestId, code: outcome.code, server: outcome.server, at };
+  return { type: "finish-refused", requestId, code: outcome.code, server: outcome.server, status: outcome.status ?? null, games: outcome.games ?? null, at };
+}
+
+function sideApplied(kind: SideKind, requestId: string, reply: unknown): TapAction {
+  if (kind === "undo") return { type: "undone", requestId, reply: reply as UndoReply };
+  if (kind === "confirm") return { type: "set-confirmed", requestId, reply: reply as ConfirmReply };
+  return { type: "finished", requestId, reply: reply as FinishReply };
+}
+
 /**
- * The scoring screen's state and its one sender (SCO-005, SCO-006, SCO-008, LIV-003). The reducer decides; this hook
- * sends the head of the queue, or the one undo or confirm that is out, one request at a time, and feeds the answers
+ * The scoring screen's state and its one sender (SCO-005, SCO-006, SCO-007, SCO-008, LIV-003). The reducer decides; this hook
+ * sends the head of the queue, or the one undo, confirm or finish that is out, one request at a time, and feeds the answers
  * back. Nothing is shown from the list until a list fetched after this screen mounted has arrived: a cached list can
  * be older than the last start or the last tap.
  */
@@ -86,7 +140,16 @@ export function useScoring(matchId: string) {
     return all.find((m) => m.id === matchId) ?? null;
   }, [query.data, matchId]);
 
+  // The last match the list showed: while a finish is out, the list may already have taken the match off (the server
+  // stored it), and the question keeps its names and sets until the answer is known (SCO-007 AC3).
+  const [lastMatch, setLastMatch] = useState<RefereeMatch | null>(match);
+  if (match && match !== lastMatch) setLastMatch(match);
+
+  // A stored finish (SCO-007 AC3) is read here, before the list effect: the list does not report the match missing after it.
+  const stored = state.stored;
+
   useEffect(() => {
+    if (stored) return;
     if (ended) {
       dispatch({ type: "list", stop: "session", seed: null, fetchedAt: Date.now() });
       return;
@@ -97,11 +160,11 @@ export function useScoring(matchId: string) {
       return;
     }
     dispatch({ type: "list", stop: stopOf(match), seed: seedOf(match), fetchedAt: dataUpdatedAt });
-  }, [ended, fresh, match, dataUpdatedAt]);
+  }, [ended, fresh, match, dataUpdatedAt, stored]);
 
-  // The one side request that is out or waiting: an undo or the confirm of a finished set. Never both at once (the reducer).
-  const sideKind: "undo" | "confirm" | null = state.undo !== null ? "undo" : state.confirm !== null ? "confirm" : null;
-  const side = state.undo ?? state.confirm;
+  // The one side request that is out or waiting: an undo, the confirm of a finished set or the finish. Never two at once (the reducer).
+  const sideKind: SideKind | null = state.undo !== null ? "undo" : state.confirm !== null ? "confirm" : state.finish !== null ? "finish" : null;
+  const side = state.undo ?? state.confirm ?? state.finish;
   const sideRequestId = side?.requestId;
   const sideSeq = side?.seq;
   const sideVersion = side?.version;
@@ -109,7 +172,7 @@ export function useScoring(matchId: string) {
   const sideAttempts = side?.attempts ?? 0;
   const sideRetryAfterMs = side?.retryAfterMs ?? null;
 
-  // One sender: a tap, an undo and a confirm are never out at the same time (the reducer keeps them apart).
+  // One sender: a tap, an undo, a confirm and a finish are never out at the same time (the reducer keeps them apart).
   const head = state.queue[0];
   const version = state.confirmed?.version;
   const { attempts, sending, stop, retryAfterMs } = state;
@@ -143,69 +206,67 @@ export function useScoring(matchId: string) {
     return () => clearTimeout(timer);
   }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, sideKind]);
 
-  // The side request's own sender: the same request id, seq and version on every retry (SCO-008, SCO-006, LIV-003 AC3).
-  // An undo is answered with `undone`, a confirm with `set-confirmed`; the refusals and the lost answers are the same.
+  // The side request's own sender: the same request id, seq and version on every retry (SCO-008, SCO-006, SCO-007, LIV-003 AC3).
+  // An undo is answered with `undone`, a confirm with `set-confirmed`, a finish with `finished`; the refusals and the lost answers are the same.
   useEffect(() => {
     if (sideKind === null || sideRequestId === undefined || sideSeq === undefined || sideVersion === undefined) return;
     if (sideSending || stop !== null) return;
     const delay = Math.max(retryDelayMs(sideAttempts), sideRetryAfterMs ?? 0);
     const timer = setTimeout(() => {
       if (!alive.current) return;
-      dispatch({ type: sideKind === "undo" ? "undo-sent" : "confirm-sent" });
+      dispatch(sideSent(sideKind));
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
       const input = { deviceId: getDeviceId(), signal: controller.signal };
       const target = { requestId: sideRequestId, seq: sideSeq, version: sideVersion };
-      const request: Promise<UndoOutcome | ConfirmOutcome> =
-        sideKind === "undo" ? sendUndo(matchId, target, input) : sendConfirm(matchId, target, input);
+      const request: Promise<UndoOutcome | ConfirmOutcome | FinishOutcome> =
+        sideKind === "undo" ? sendUndo(matchId, target, input) : sideKind === "confirm" ? sendConfirm(matchId, target, input) : sendFinish(matchId, target, input);
       void request
         .then((outcome) => {
           clearTimeout(timeout);
           if (!alive.current) return;
           const at = Date.now();
           if (outcome.kind === "no-answer") {
-            dispatch(
-              sideKind === "undo"
-                ? { type: "undo-no-answer", requestId: sideRequestId, at, retryAfterMs: outcome.retryAfterMs }
-                : { type: "confirm-no-answer", requestId: sideRequestId, at, retryAfterMs: outcome.retryAfterMs },
-            );
+            dispatch(sideNoAnswer(sideKind, sideRequestId, at, outcome.retryAfterMs));
           } else if (outcome.kind === "refused") {
-            dispatch(
-              sideKind === "undo"
-                ? { type: "undo-refused", requestId: sideRequestId, code: outcome.code, server: outcome.server, at }
-                : { type: "confirm-refused", requestId: sideRequestId, code: outcome.code, server: outcome.server, at },
-            );
+            dispatch(sideRefused(sideKind, sideRequestId, outcome, at));
             if (outcome.code !== "SESSION") void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-          } else if (sideKind === "undo") {
-            dispatch({ type: "undone", requestId: sideRequestId, reply: outcome.reply as UndoReply });
           } else {
-            dispatch({ type: "set-confirmed", requestId: sideRequestId, reply: outcome.reply as ConfirmReply });
+            dispatch(sideApplied(sideKind, sideRequestId, outcome.reply));
             // The list is refreshed too: the next set's score is the server's, and the list keeps it for a reload.
-            void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+            // A finished match is taken off the list at once when the screen leaves (the stored effect below).
+            if (sideKind === "confirm") void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
           }
         })
         .catch(() => {
           clearTimeout(timeout);
           if (!alive.current) return;
-          dispatch(
-            sideKind === "undo"
-              ? { type: "undo-no-answer", requestId: sideRequestId, at: Date.now(), retryAfterMs: null }
-              : { type: "confirm-no-answer", requestId: sideRequestId, at: Date.now(), retryAfterMs: null },
-          );
+          dispatch(sideNoAnswer(sideKind, sideRequestId, Date.now(), null));
         });
     }, delay);
     return () => clearTimeout(timer);
   }, [sideKind, sideRequestId, sideSeq, sideVersion, sideSending, sideAttempts, sideRetryAfterMs, stop, matchId, queryClient]);
 
-  const unansweredSince = state.unansweredSince ?? state.undo?.unansweredSince ?? state.confirm?.unansweredSince ?? null;
+  // A stored finish (SCO-007 AC3): the match is off the list at once, the list is read again, and the screen goes back to it.
+  // The notice for the list is remembered for one visit; the leave question stays off (no request waits any more).
+  useEffect(() => {
+    if (!stored) return;
+    rememberStoredResult();
+    queryClient.setQueryData<RefereeMatches>(refereeMatchesKey, (old) => (old ? withoutMatch(old, matchId) : old));
+    void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+    void navigate({ to: "/referee", ignoreBlocker: true });
+  }, [stored, matchId, navigate, queryClient]);
+
+  const unansweredSince =
+    state.unansweredSince ?? state.undo?.unansweredSince ?? state.confirm?.unansweredSince ?? state.finish?.unansweredSince ?? null;
   useEffect(() => {
     if (unansweredSince === null) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, unansweredSince + DESK_HINT_MS - Date.now()) + 50);
     return () => clearTimeout(timer);
   }, [unansweredSince]);
 
-  // Waiting points and a waiting undo or confirm are not silently lost: leaving the screen in the app asks first, and reloading asks too.
-  const waiting = state.queue.length > 0 || state.undo !== null || state.confirm !== null;
+  // Waiting points and a waiting undo, confirm or finish are not silently lost: leaving the screen in the app asks first, and reloading asks too.
+  const waiting = state.queue.length > 0 || state.undo !== null || state.confirm !== null || state.finish !== null;
   const blocker = useBlocker({
     shouldBlockFn: () => true,
     disabled: !waiting,
@@ -216,8 +277,11 @@ export function useScoring(matchId: string) {
   const tap = useCallback((side: Side) => dispatch({ type: "tap", side, requestId: randomRequestId() }), []);
   const undoLast = useCallback(() => dispatch({ type: "undo-start", requestId: randomRequestId() }), []);
   const confirmSet = useCallback(() => dispatch({ type: "confirm-start", requestId: randomRequestId() }), []);
+  const confirmFinish = useCallback(() => dispatch({ type: "finish-start", requestId: randomRequestId() }), []);
   const cancelPrompt = useCallback(() => dispatch({ type: "prompt-cancel" }), []);
+  const cancelFinish = useCallback(() => dispatch({ type: "finish-cancel" }), []);
   const openPrompt = useCallback(() => dispatch({ type: "prompt-open" }), []);
+  const openFinish = useCallback(() => dispatch({ type: "finish-reopen" }), []);
   const leaveToPin = useCallback(() => {
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
     void navigate({ to: "/referee/pin", replace: true });
@@ -232,13 +296,15 @@ export function useScoring(matchId: string) {
   const retry = useCallback(() => void query.refetch(), [query]);
 
   const promptOpen = finishPromptOpen(state);
+  const finishOpen = finishMatchOpen(state);
   const sideWaiting = sideKind !== null;
   return {
     loaded: fresh,
     failed,
     ended,
     offline,
-    match,
+    // The match as the list shows it; while a finish is out or stored, the last one it showed (the names stay on the question).
+    match: match ?? (state.finish !== null || stored ? lastMatch : null),
     state,
     shown: displayed(state),
     canTap: canTap(state),
@@ -258,6 +324,17 @@ export function useScoring(matchId: string) {
     confirmSet,
     cancelPrompt,
     openPrompt,
+    /** The finish question is open for a stored won match (SCO-007 AC1). */
+    finishOpen,
+    /** The visible button may open the finish question (not while it is open or a request waits). */
+    canOpenFinish: !finishOpen && canFinish(state),
+    /** The finish is out or waiting for its answer: the question says it waits. */
+    finishWaiting: state.finish !== null,
+    confirmFinish,
+    cancelFinish,
+    openFinish,
+    /** The match is stored as completed: the screen is leaving for the list (SCO-007 AC3). */
+    stored,
     dismiss,
     retry,
     blocker,

@@ -144,7 +144,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<staging-host>/health
 
 The expected output is `200`.
 
-**The Compose health check still asks `GET /`** (`compose/compose.yml:64-75`), which passes for any answer below 500.
+**The Compose health check still asks `GET /`** (`compose/compose.yml:64-75`, #820), which passes for any answer below 500.
 So `deploy.sh` can print `The app is healthy.` while `/health` gives `503`. The owner must check `/health` after each
 deploy; a `503` means the deploy is not healthy, whatever the script said.
 
@@ -206,8 +206,8 @@ git -C /srv/tournaments/repo diff <last-good-sha> <new-sha> -- 'apps/server/migr
   - **29 December (event day):** do not roll back and do not restore. Leave the new version running and open the
     issue the same way.
 
-There is no restore script. The restore steps are written by #228 and tested by #252; until both are merged
-and tested, do not restore a dump yourself.
+There is no restore script yet: the command is built by #748, the steps are written by #228 and tested by
+#252. Until all three are merged and tested, do not restore a dump yourself.
 
 ---
 
@@ -234,8 +234,8 @@ Problems in the scripts are reported, not changed here.
 | What you will see or risk | Where | Issue |
 |---|---|---|
 | `previous` after a failed pull or backup goes one version too far. Use the SHA instead (section 5). | `compose/deploy.sh:162`, `:283`, `:286` | none yet |
-| The Compose health check is `GET /`, so a broken database can still pass the script's check. Check `/health` by hand (section 3). | `compose/compose.yml:64-75` | none yet |
-| Restore steps are not written and not tested. | `docs/development.md`, Event day | #228 (write), #252 (test) |
+| The Compose health check is `GET /`, so a broken database can still pass the script's check. Check `/health` by hand (section 3). | `compose/compose.yml:64-75` | #820 |
+| Restore steps are not written and not tested, and there is no restore command. | `docs/development.md`, Event day | #748 (command), #228 (write), #252 (test) |
 | Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
 | The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |
 | No script blocks a migration after 27 December. | `compose/deploy.sh:307` | none yet |

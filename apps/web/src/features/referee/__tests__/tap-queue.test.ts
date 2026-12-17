@@ -252,11 +252,23 @@ describe('SCO-004 AC1, AC2, SCO-003 AC3: the list seeds the state only when it i
         bestOf: 5,
         live: { currentSet: 2, pointsA: 4, pointsB: 1, lastTapSeq: 9 },
         games: [
-          { pointsA: 11, pointsB: 5 },
-          { pointsA: 3, pointsB: 11 },
+          { index: 1, pointsA: 11, pointsB: 5 },
+          { index: 2, pointsA: 3, pointsB: 11 },
         ],
       }),
-    ).toEqual({ version: 2, lastTapSeq: 9, points: [4, 1], sets: [1, 1], currentSet: 2, bestOf: 5, matchWon: false });
+    ).toEqual({
+      version: 2,
+      lastTapSeq: 9,
+      points: [4, 1],
+      sets: [1, 1],
+      games: [
+        { index: 1, pointsA: 11, pointsB: 5 },
+        { index: 2, pointsA: 3, pointsB: 11 },
+      ],
+      currentSet: 2,
+      bestOf: 5,
+      matchWon: false,
+    });
   });
 
   it('the formats are only 3, 5 and 7; any other number is unknown', () => {

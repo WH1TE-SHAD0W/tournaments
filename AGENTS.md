@@ -13,7 +13,7 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
 - **Docs/tickets:** `docs/01-rules.md`–`docs/05-slovak.md`, `docs/architecture.md`, `docs/data-model.md`, `docs/adr/`, `docs/roadmap.md`. Issues on `origin`: fetch exact `#N` or stop; never substitute. Spec decides behaviour; ticket decides scope; report conflicts.
 
 ## Boundaries & architecture
-- **Ownership:** App (`apps/server/src/`, `apps/server/migrations/`, `apps/web/src/`, `packages/rules/src/`) → `developer`. Tests (`**/*.test.ts*`, `e2e/`, `load/`) → `tester`. Docs (`docs/`, `README.md`, not `docs/specs/`) → `documenter`. Specs (`docs/specs/`) → `spec-writer` (impl PRs edit only **Status**/**Delivered by**). Factory (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` + generated, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) → `factory-steward` via `factory:lesson` (ADR 0003). Infra (`compose/`, `Dockerfile`, `.github/workflows/`) only via explicit issue.
+- **Ownership:** App (`apps/server/src/`, `apps/server/migrations/`, `apps/web/src/`, `packages/rules/src/`) → `developer`. Tests (`**/*.test.ts*`, `e2e/`, `load/`) → `tester`. Docs (`docs/`, `README.md`, not `docs/specs/`) → `documenter`. Specs (`docs/specs/`) → `spec-writer` (impl PRs edit only **Status**/**Delivered by**, **History**, and a routine gap's `Default:`). Factory (`AGENTS.md`, `CLAUDE.md`, `factory/`, `.agents/skills/` + generated, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`) → `factory-steward` via `factory:lesson` (ADR 0003). Infra (`compose/`, `Dockerfile`, `.github/workflows/`) only via explicit issue.
 - `context.md`, `context/` human-owned; `design/v0/` read-only (ADR 0012). Never deploy, alter stacks, touch DkIT VMs, Cloudflare, GHCR tags, or migrate staging/prod unless asked.
 - **Architecture (ADRs 0005, 0006, 0010, 0011):**
   - **Rules:** pure functions (no I/O, clock, randomness except injected RNG), tested from `docs/01-rules.md`, shared by server & phone.
@@ -34,7 +34,7 @@ Never re-read `AGENTS.md`. Use `node factory/scripts/gather-ticket.mjs <N>` & li
 
 ## 1. The owner decides; you implement
 - Owner sets defaults, vetoes by exception (2 weeks to 27 Dec freeze).
-- **Routine gaps (non-schema):** pick recommended option; record user-observable → `Default:` + `History` ("settled by default, <date>") via `spec-writer`, internal → PR **Decisions taken** under *Approach* (choice, rejected, why).
+- **Routine gaps (non-schema):** pick recommended option; record user-observable → `Default:` + `History` ("settled by default, <date>") in the PR (FAC-012), internal → PR **Decisions taken** under *Approach* (choice, rejected, why).
 - **Ask only when** (one batch/issue, numbered, ★ on routine): (1) behaviour not in spec; (2) contradicts spec/ADR/`context.md`/prior answer; (3) gated/irreversible (deploy, stack, staging/prod migration, Cloudflare, auth, new public route, deleting data); (4) exposes personal data/secrets; (5) unsettled DB schema (table, column, type, default, nullability, index, constraint, enum, migration). Missing visuals are never asked (ADR 0015).
 - **Never re-ask** answers in specs, issue comments, ADRs, or `context/brainstorm-log.md` (later wins). Never edit `context.md`, `context/`, or ADR decisions unless asked. Epics: `.agents/skills/feature-breakdown/SKILL.md`.
 

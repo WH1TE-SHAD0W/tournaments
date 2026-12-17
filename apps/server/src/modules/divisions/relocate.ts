@@ -6,8 +6,8 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { players } from '../registration/schema.js';
 import { matches } from '../scoring/schema.js';
-import { nextMatchVersion, resolveMatchBestOf } from '../scoring/service.js';
-import { emitQueueChanged } from '../live/service.js';
+import { nextMatchVersion, recordWalkoverOnNewMatchInTx, resolveMatchBestOf } from '../scoring/service.js';
+import { emitQueueChanged, emitStandingsChanged } from '../live/service.js';
 import { lockTableQueues, refillTableQueues } from '../tables/service.js';
 import { divisions } from './schema.js';
 import { groups, groupMemberships } from './group-schema.js';
@@ -37,6 +37,8 @@ interface Pending {
   divisionIds: Set<string>;
   removed: number;
   created: number;
+  /** New matches against a withdrawn member, written at once as walkovers (DIV-009 AC2): never queued. */
+  walkedOver: number;
 }
 
 /** True when this move needs the relocation path: the source or the target division has locked groups. */
@@ -73,7 +75,7 @@ export async function relocatePlayersAfterLock(
   if (!first) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetDivisionId');
   await lockTableQueues(tx, first.tournamentId);
 
-  const pending: Pending = { tournamentId: first.tournamentId, lowest: new Map(), touchedTables: new Set(), divisionIds: new Set(), removed: 0, created: 0 };
+  const pending: Pending = { tournamentId: first.tournamentId, lowest: new Map(), touchedTables: new Set(), divisionIds: new Set(), removed: 0, created: 0, walkedOver: 0 };
   for (const req of reqs) await relocateOne(tx, req, actorWho, pending);
 
   // Close up the queues that lost matches: the waiting matches are numbered from the table's lowest
@@ -93,6 +95,8 @@ export async function relocatePlayersAfterLock(
     }
   }
 
+  // The walkovers of the new matches changed the standings; one refresh for the relocation, before the refill.
+  if (pending.walkedOver > 0) await emitStandingsChanged(tx, { tournamentId: pending.tournamentId });
   const dealt = await refillTableQueues(tx, { tournamentId: pending.tournamentId, actorWho });
   const quiet = [...pending.touchedTables].filter((t) => !dealt.affectedTableIds.includes(t)).sort();
   if (quiet.length > 0) await emitQueueChanged(tx, quiet);
@@ -226,6 +230,11 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   let created = 0;
   if (tgroup) {
     const others = (await tx.select({ playerId: groupMemberships.playerId }).from(groupMemberships).where(eq(groupMemberships.groupId, tgroup.id))).map((r) => r.playerId).filter((id) => id !== player.id);
+    // A member already withdrawn keeps his place in the locked group: the match against him is given to the moved
+    // player as a walkover at once (DIV-009 AC2, RUL-014), not scheduled.
+    const withdrawnOthers = new Set(
+      others.length === 0 ? [] : (await tx.select({ id: players.id }).from(players).where(and(inArray(players.id, others), eq(players.status, 'withdrawn')))).map((r) => r.id),
+    );
     const existing = await tx.select().from(matches).where(and(eq(matches.groupId, tgroup.id), eq(matches.stage, 'group')));
     const busyRounds = new Map<string, Set<number>>();
     const mark = (pid: string | null, round: number) => {
@@ -245,8 +254,9 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
       if (round > lastRound) lastRound = round;
       mark(player.id, round);
       mark(other, round);
+      const matchId = randomUUID();
       await tx.insert(matches).values({
-        id: randomUUID(),
+        id: matchId,
         divisionId: tgroup.divisionId,
         groupId: tgroup.id,
         stage: 'group',
@@ -256,6 +266,10 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
         status: 'scheduled',
         bestOf: await resolveMatchBestOf(tx as unknown as Db, tgroup.divisionId, 'group', round),
       });
+      if (withdrawnOthers.has(other)) {
+        await recordWalkoverOnNewMatchInTx(tx, matchId, 'A', actorWho);
+        pending.walkedOver += 1;
+      }
       created++;
     }
   }
