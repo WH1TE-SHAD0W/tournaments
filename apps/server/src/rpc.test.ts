@@ -26,12 +26,24 @@ describe('RPC AppType export (PLT-001)', () => {
   });
 
   it('PLT-001 AC5: SPA client imports AppType as type-only without runtime server imports', () => {
-    const apiClientPath = fileURLToPath(new URL('../../web/src/lib/api.ts', import.meta.url));
-    const source = readFileSync(apiClientPath, 'utf8');
+    const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+    const rpcSource = read('../../web/src/lib/rpc.ts');
+    const apiSource = read('../../web/src/lib/api.ts');
+    // The one pure module of the server that the SPA may import at runtime (error codes and AppError).
+    const allowedRuntime = '@tournaments/server/lib/errors';
 
-    expect(source).toMatch(
-      /import\s+type\s+\{\s*AppType\s*\}\s+from\s+['"]@tournaments\/server\/rpc['"]/,
-    );
-    expect(source).not.toMatch(/import\s+(?!type\b)[^;]*@tournaments\/server/);
+    // AppType is imported type-only, in the file that uses it.
+    expect(rpcSource).toMatch(/import\s+type\s+\{\s*AppType\s*\}\s+from\s+['"]@tournaments\/server\/rpc['"]/);
+
+    // Neither file has a runtime import from the server, except the named pure module.
+    for (const source of [rpcSource, apiSource]) {
+      const runtimeServerImports = [...source.matchAll(/import\s+(?!type\b)[^;]*?from\s+['"](@tournaments\/server[^'"]*)['"]/g)].map((m) => m[1]);
+      expect(runtimeServerImports.filter((from) => from !== allowedRuntime)).toEqual([]);
+    }
+
+    // That module itself imports nothing from node or the server.
+    const errorsSource = read('./lib/errors.ts');
+    const errorsImports = [...errorsSource.matchAll(/(?:import|export)[^;]*?from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    expect(errorsImports.filter((from) => from.startsWith('node:') || from.startsWith('.') || from.startsWith('@tournaments/server'))).toEqual([]);
   });
 });
