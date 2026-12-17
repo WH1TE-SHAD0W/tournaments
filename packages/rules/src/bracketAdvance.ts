@@ -1,62 +1,74 @@
 /**
- * Advancing players through a built bracket (BRK-005 items 1 and 2).
+ * Advancing players through a bracket stored as match rows (BRK-005 items 1 and 2; the rules
+ * part, the server part is #422).
  *
- * Pure: `advance` returns a new state and never changes its input. Nothing here throws on data;
- * a refused call returns a typed reason.
+ * The state is plain data, one `MatchRow` per bracket match with the columns the server stores
+ * (`matches`: id, stage, round, player A and B, winner, next match and slot, loser's next match
+ * and slot; #186). `advance` uses only those rows, never the qualifiers, so it works on what
+ * is stored even after a later group correction would give other seeds. `rowsFromBracket` makes
+ * the first set of rows from a bracket that `buildBracket` built.
  *
- * A bracket from `buildBracket` only names where each slot gets its player from
- * (`SlotSource`). `BracketState` keeps that source on every slot and adds the player once it is
- * known, so the origin of a slot (a seed straight from the draw, a play-in winner, a semi-final
- * loser) is never lost: the server writes `slot.player` to the match row and keeps the links
- * (`nextMatchKey`/`nextSlot`, `loserNextMatchKey`/`loserNextSlot`, the 'A' or 'B' of #186) from
- * the bracket. A bye is not a match, so it never appears here; the bye seed is simply a known
- * player of its round 2 match from the start.
+ * Pure: `advance` returns new rows and never changes its input. Nothing throws on data; a
+ * refused call returns a typed reason. Links are looked up by match id, never by position.
  *
- * Fewer than 4 qualifiers have no third-place match (RUL-011), so no loser is routed anywhere:
- * with 2 or 3 qualifiers only the final exists (BRK-006 then has placings 1 and 2 only; the
- * loser of the final is second, nobody is placed third by a match).
+ * A bye is not a match, so it has no row: the bye seed is simply the known player of its round 2
+ * match from the start. With 3 qualifiers there are two matches (the first, then the final) and
+ * no third-place match, so the loser of the first match is routed nowhere; what that means for
+ * the placings is BRK-006, not decided here.
  *
- * Changing a winner later (SCO-012, #402, #429) is not done here: `advance` refuses a different
- * winner for a decided match (`already_decided`). To redo a bracket after a correction, build a
- * fresh state with `startBracket` and replay the recorded results with `advance`, round by
- * round, leaving out the matches that must be reset.
+ * Changing a winner later (SCO-012, #402, #429) is not done by `advance`: it refuses a different
+ * winner for a decided match (`already_decided`); `knockOn` (bracketKnockOn.ts) shows the effect.
  */
 
-import type { Bracket, BracketMatch, SlotName, SlotSource } from './bracket.js';
+import type { Bracket, SlotName } from './bracket.js';
 
-export interface KnownPlayer {
-  readonly seed: number;
-  readonly playerId: string;
-}
-
-export interface SlotState {
-  /** Where the slot gets its player from; never changes. */
-  readonly source: SlotSource;
-  /** The player once known, otherwise null. */
-  readonly player: KnownPlayer | null;
+export interface MatchRow {
+  readonly id: string;
+  readonly stage: 'play_in' | 'main' | 'third_place';
+  readonly round: number;
+  readonly playerA: string | null;
+  readonly playerB: string | null;
+  readonly winnerId: string | null;
+  readonly nextMatchId: string | null;
+  readonly nextSlot: SlotName | null;
+  readonly loserNextMatchId: string | null;
+  readonly loserNextSlot: SlotName | null;
 }
 
 /** `waiting`: a player is not known yet; `ready`: both known, not played; `completed`: decided. */
 export type MatchStatus = 'waiting' | 'ready' | 'completed';
 
-export interface MatchState {
-  readonly key: string;
-  readonly stage: BracketMatch['stage'];
-  readonly round: number;
-  readonly position: number;
-  readonly slotA: SlotState;
-  readonly slotB: SlotState;
-  readonly status: MatchStatus;
-  readonly winnerId: string | null;
-  readonly loserId: string | null;
+export const matchStatus = (m: MatchRow): MatchStatus =>
+  m.winnerId !== null ? 'completed' : m.playerA !== null && m.playerB !== null ? 'ready' : 'waiting';
+
+/**
+ * Rows for a fresh bracket, in bracket order. Players are known where the slot is a seed: a
+ * play-in, a round 1 match without a play-in winner, and with byes any round 2 match whose two
+ * players both have byes (for 5 qualifiers seeds 2 and 3). The ids are the bracket's match keys.
+ */
+export function rowsFromBracket(bracket: Bracket): MatchRow[] {
+  return bracket.matches.map((m) => ({
+    id: m.key,
+    stage: m.stage,
+    round: m.round,
+    playerA: m.slotA.kind === 'seed' ? m.slotA.playerId : null,
+    playerB: m.slotB.kind === 'seed' ? m.slotB.playerId : null,
+    winnerId: null,
+    nextMatchId: m.nextMatchKey,
+    nextSlot: m.nextSlot,
+    loserNextMatchId: m.loserNextMatchKey,
+    loserNextSlot: m.loserNextSlot,
+  }));
 }
 
-export interface BracketState {
-  readonly bracket: Bracket;
-  /** In the order of `bracket.matches`. */
-  readonly matches: readonly MatchState[];
-  /** Winner of the final, once decided. */
-  readonly championId: string | null;
+/** Ids of the matches that can be played now, in row order. */
+export function readyMatches(rows: readonly MatchRow[]): string[] {
+  return rows.filter((m) => matchStatus(m) === 'ready').map((m) => m.id);
+}
+
+/** Winner of the final (the main match that leads nowhere), once decided. */
+export function champion(rows: readonly MatchRow[]): string | null {
+  return rows.find((m) => m.stage === 'main' && m.nextMatchId === null)?.winnerId ?? null;
 }
 
 export type AdvanceRefusal =
@@ -64,119 +76,75 @@ export type AdvanceRefusal =
   | 'players_not_known'
   | 'winner_not_in_match'
   | 'already_decided'
-  | 'slot_taken';
+  | 'slot_taken'
+  | 'missing_target';
 
 export interface Filled {
-  readonly matchKey: string;
+  readonly matchId: string;
   readonly slot: SlotName;
-  readonly player: KnownPlayer;
-  /** `winner` of the decided match or `loser` (a semi-final loser to the third-place match). */
+  readonly playerId: string;
+  /** The player is the `winner` of the decided match, or its `loser` (a semi-final loser). */
   readonly as: 'winner' | 'loser';
 }
 
 export type AdvanceResult =
   | {
       readonly ok: true;
-      /** False when the same result was given again: the state is returned unchanged. */
+      /** False when nothing had to change (the result was recorded and the slots are filled). */
       readonly changed: boolean;
-      readonly state: BracketState;
+      readonly rows: readonly MatchRow[];
       /** Slots filled by this call. */
       readonly filled: readonly Filled[];
-      /** Keys of the matches that became ready (both players known) by this call. */
+      /** Ids of the matches that became ready (both players known) by this call. */
       readonly ready: readonly string[];
     }
   | { readonly ok: false; readonly reason: AdvanceRefusal };
 
-const statusOf = (a: SlotState, b: SlotState, decided: boolean): MatchStatus =>
-  decided ? 'completed' : a.player && b.player ? 'ready' : 'waiting';
-
-/** A fresh state: seeds are known, winners and losers are not. Play-in and round 1 matches are ready. */
-export function startBracket(bracket: Bracket): BracketState {
-  const slot = (source: SlotSource): SlotState => ({
-    source,
-    player: source.kind === 'seed' ? { seed: source.seed, playerId: source.playerId } : null,
-  });
-  return {
-    bracket,
-    matches: bracket.matches.map((m) => {
-      const slotA = slot(m.slotA);
-      const slotB = slot(m.slotB);
-      return {
-        key: m.key,
-        stage: m.stage,
-        round: m.round,
-        position: m.position,
-        slotA,
-        slotB,
-        status: statusOf(slotA, slotB, false),
-        winnerId: null,
-        loserId: null,
-      };
-    }),
-    championId: null,
-  };
-}
-
-/** Keys of the matches that can be played now, in bracket order. */
-export function readyMatches(state: BracketState): string[] {
-  return state.matches.filter((m) => m.status === 'ready').map((m) => m.key);
-}
-
 /**
- * Records the winner (a `playerId`) of a match: the winner goes to the linked slot of the next
- * match and, from a semi-final, the loser to the third-place match. Giving the same result again
- * changes nothing (`changed: false`).
+ * Records `winnerId` as the winner of match `matchId`: the winner goes to the linked slot of the
+ * next match and, from a semi-final, the loser to the third-place match.
+ *
+ * It does not matter whether the rows already hold the winner: if the winner is stored but a
+ * linked slot is still empty, the slot is filled (so storing the result first cannot make the
+ * winner skip the next match). Giving the same result again once the slots are filled changes
+ * nothing (`changed: false`).
  */
-export function advance(state: BracketState, matchKey: string, winnerId: string): AdvanceResult {
-  const index = state.matches.findIndex((m) => m.key === matchKey);
-  if (index < 0) return { ok: false, reason: 'unknown_match' };
-  const match = state.matches[index]!;
-  const def = state.bracket.matches[index]!;
-  if (!match.slotA.player || !match.slotB.player) return { ok: false, reason: 'players_not_known' };
-  const [a, b] = [match.slotA.player, match.slotB.player];
-  if (winnerId !== a.playerId && winnerId !== b.playerId) return { ok: false, reason: 'winner_not_in_match' };
-  if (match.winnerId !== null) {
-    if (match.winnerId === winnerId) return { ok: true, changed: false, state, filled: [], ready: [] };
-    return { ok: false, reason: 'already_decided' };
-  }
-  const winner = winnerId === a.playerId ? a : b;
-  const loser = winner === a ? b : a;
+export function advance(rows: readonly MatchRow[], matchId: string, winnerId: string): AdvanceResult {
+  const byId = new Map(rows.map((m) => [m.id, m]));
+  const match = byId.get(matchId);
+  if (!match) return { ok: false, reason: 'unknown_match' };
+  if (match.playerA === null || match.playerB === null) return { ok: false, reason: 'players_not_known' };
+  if (winnerId !== match.playerA && winnerId !== match.playerB) return { ok: false, reason: 'winner_not_in_match' };
+  if (match.winnerId !== null && match.winnerId !== winnerId) return { ok: false, reason: 'already_decided' };
+  const loserId = winnerId === match.playerA ? match.playerB : match.playerA;
 
-  const targets: { key: string; slot: SlotName; player: KnownPlayer; as: 'winner' | 'loser' }[] = [];
-  if (def.nextMatchKey !== null && def.nextSlot !== null) {
-    targets.push({ key: def.nextMatchKey, slot: def.nextSlot, player: winner, as: 'winner' });
+  const targets: { id: string; slot: SlotName; playerId: string; as: 'winner' | 'loser' }[] = [];
+  if (match.nextMatchId !== null && match.nextSlot !== null) {
+    targets.push({ id: match.nextMatchId, slot: match.nextSlot, playerId: winnerId, as: 'winner' });
   }
-  if (def.loserNextMatchKey !== null && def.loserNextSlot !== null) {
-    targets.push({ key: def.loserNextMatchKey, slot: def.loserNextSlot, player: loser, as: 'loser' });
+  if (match.loserNextMatchId !== null && match.loserNextSlot !== null) {
+    targets.push({ id: match.loserNextMatchId, slot: match.loserNextSlot, playerId: loserId, as: 'loser' });
   }
+  const filled: Filled[] = [];
   for (const t of targets) {
-    const target = state.matches.find((m) => m.key === t.key)!;
-    const current = (t.slot === 'A' ? target.slotA : target.slotB).player;
-    if (current !== null && current.playerId !== t.player.playerId) return { ok: false, reason: 'slot_taken' };
+    const target = byId.get(t.id);
+    if (!target) return { ok: false, reason: 'missing_target' };
+    const current = t.slot === 'A' ? target.playerA : target.playerB;
+    if (current !== null && current !== t.playerId) return { ok: false, reason: 'slot_taken' };
+    if (current === null) filled.push({ matchId: t.id, slot: t.slot, playerId: t.playerId, as: t.as });
+  }
+  if (match.winnerId !== null && filled.length === 0) {
+    return { ok: true, changed: false, rows, filled: [], ready: [] };
   }
 
-  const matches = state.matches.map((m, i): MatchState => {
-    if (i === index) return { ...m, status: 'completed', winnerId: winner.playerId, loserId: loser.playerId };
-    const filling = targets.filter((t) => t.key === m.key);
-    if (filling.length === 0) return m;
-    let slotA = m.slotA;
-    let slotB = m.slotB;
-    for (const t of filling) {
-      if (t.slot === 'A') slotA = { ...slotA, player: t.player };
-      else slotB = { ...slotB, player: t.player };
+  const next = rows.map((m): MatchRow => {
+    let row = m;
+    if (m.id === matchId) row = { ...row, winnerId };
+    for (const f of filled) {
+      if (f.matchId === m.id) row = f.slot === 'A' ? { ...row, playerA: f.playerId } : { ...row, playerB: f.playerId };
     }
-    return { ...m, slotA, slotB, status: statusOf(slotA, slotB, m.status === 'completed') };
+    return row;
   });
-  const ready = matches.filter((m, i) => m.status === 'ready' && state.matches[i]!.status !== 'ready').map((m) => m.key);
-  return {
-    ok: true,
-    changed: true,
-    state: {
-      bracket: state.bracket,
-      matches,
-      championId: def.stage === 'main' && def.nextMatchKey === null ? winner.playerId : state.championId,
-    },
-    filled: targets.map((t) => ({ matchKey: t.key, slot: t.slot, player: t.player, as: t.as })),
-    ready,
-  };
+  const ready = next.filter((m, i) => matchStatus(m) === 'ready' && matchStatus(rows[i]!) !== 'ready').map((m) => m.id);
+  return { ok: true, changed: true, rows: next, filled, ready };
 }

@@ -57,7 +57,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-005 Winners advance
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner; the confirm step and the reset itself are server work)
+- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part (#422) and the confirm and reset steps wait for their issues
 - **Acceptance:**
   1. When a bracket match completes, its winner fills the linked slot of the next match; a match whose
      two players are known becomes `scheduled` and enters the dealing order.
