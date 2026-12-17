@@ -59,7 +59,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** server side of item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`): #209; the client side of items 1 and 2 in `apps/web/src/lib/live` (#281): a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found; item 3 (the referee device) waits for its issue
+- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 3 (the referee device) waits for its issue
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
