@@ -49,6 +49,9 @@ export interface ReviewRow {
 export interface Review {
   rows: ReviewRow[];
   targets: AdminDivision[];
+  /** Active players each target had when the review opened: the counts come from this snapshot, never from live data. */
+  existing: Record<string, number>;
+  /** The data the review depends on, at the time it opened (see basisOf). */
   basis: string;
 }
 
@@ -97,18 +100,36 @@ export function reasonOf(player: Pick<SplitPlayer, 'age' | 'sex'>, closed: reado
 }
 
 /**
- * The fingerprint of the server data behind a review: the suggestion, the players that matter to it and the divisions.
- * Names are left out (a rename does not change the split); the stage, the age range and the player's division are in.
+ * The data a review depends on: its rows (for each row player: still waiting, and the division the suggestion gives them
+ * now) and its targets (for each: still open, and how many active players it has). Anything else (an unrelated waiting
+ * player, a rename, a player in another division) does not make the review stale.
  */
-export function basisOf(suggestion: SuggestionReply, players: readonly SplitPlayer[], divisions: readonly AdminDivision[]): string {
-  const sorted = (items: readonly unknown[]) => items.map((item) => JSON.stringify(item)).sort();
-  return JSON.stringify({
-    a: sorted(suggestion.assignments.map((a) => [a.playerId, a.divisionId])),
-    u: sorted(suggestion.unplaced),
-    c: sorted(suggestion.counts.map((c) => [c.divisionId, c.count])),
-    p: sorted(players.map((p) => [p.id, p.divisionId, p.status, p.age, p.sex, p.divisionManual])),
-    d: sorted(divisions.map((d) => [d.id, d.name, d.stage, d.minAge, d.maxAge, d.sexRule])),
+export function basisOf(
+  rows: readonly Pick<ReviewRow, 'playerId'>[],
+  targets: readonly Pick<AdminDivision, 'id'>[],
+  suggestion: SuggestionReply,
+  players: readonly SplitPlayer[],
+): string {
+  const suggestedBy = new Map(suggestion.assignments.map((a) => [a.playerId, a.divisionId]));
+  const open = new Set(suggestion.counts.map((c) => c.divisionId));
+  const playerById = new Map(players.map((p) => [p.id, p]));
+  const rowState = rows.map((row) => {
+    const player = playerById.get(row.playerId);
+    const waiting = player !== undefined && player.status === 'active' && player.divisionId === null && !player.divisionManual;
+    return [row.playerId, waiting ? (suggestedBy.get(row.playerId) ?? null) : 'gone'];
   });
+  const targetState = targets.map((target) => [
+    target.id,
+    open.has(target.id),
+    players.filter((p) => p.status === 'active' && p.divisionId === target.id).length,
+  ]);
+  return JSON.stringify({ rows: rowState, targets: targetState });
+}
+
+/** True when the data behind an opened review changed: the review then cannot be accepted until it is read again. */
+export function isStale(review: Review, suggestion: SuggestionReply | undefined, players: readonly SplitPlayer[] | undefined): boolean {
+  if (!suggestion || !players) return true;
+  return basisOf(review.rows, review.targets, suggestion, players) !== review.basis;
 }
 
 /** The review the admin sees: each suggested or unplaced player with the suggested division preselected. */
@@ -134,16 +155,19 @@ export function buildReview(suggestion: SuggestionReply, players: readonly Split
       chosen: suggested,
     });
   }
-  return { rows: sortSlovak(rows, (row) => row.name), targets, basis: basisOf(suggestion, players, divisions) };
+  const existing: Record<string, number> = {};
+  for (const target of targets) existing[target.id] = players.filter((p) => p.status === 'active' && p.divisionId === target.id).length;
+  const sorted = sortSlovak(rows, (row) => row.name);
+  return { rows: sorted, targets, existing, basis: basisOf(sorted, targets, suggestion, players) };
 }
 
 /**
  * What each open division will have after accepting the review (DIV-002 AC4). Existing active players count; the rows the
  * admin keeps in the division are added. A division under 3 players is flagged for a merge.
  */
-export function afterAccept(review: Review, players: readonly SplitPlayer[]): TargetCount[] {
+export function afterAccept(review: Review): TargetCount[] {
   return review.targets.map((target) => {
-    const existing = players.filter((p) => p.status === 'active' && p.divisionId === target.id).length;
+    const existing = review.existing[target.id] ?? 0;
     const suggested = review.rows.filter((row) => row.suggested === target.id).length;
     const added = review.rows.filter((row) => row.chosen === target.id).length;
     const after = existing + added;

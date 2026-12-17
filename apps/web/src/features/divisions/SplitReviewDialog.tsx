@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { RefreshCw, Shuffle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { afterAccept, type Review, type ReviewRow, type SplitPlayer } from './split-model';
+import { afterAccept, type Review, type ReviewRow } from './split-model';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -12,7 +12,6 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  */
 export function SplitReviewDialog({
   review,
-  players,
   stale,
   busy,
   failure,
@@ -23,7 +22,6 @@ export function SplitReviewDialog({
   onRefresh,
 }: {
   review: Review;
-  players: readonly SplitPlayer[];
   stale: boolean;
   busy: boolean;
   /** The text of a refusal or a lost answer; the dialog stays open so the admin can read the list again. */
@@ -38,7 +36,10 @@ export function SplitReviewDialog({
   const { t } = useTranslation('divisions');
   const dialog = useRef<HTMLElement>(null);
   const ignore = useRef<HTMLButtonElement>(null);
-  const counts = afterAccept(review, players);
+  const refresh = useRef<HTMLButtonElement>(null);
+  const sawBusy = useRef(false);
+  const sawStale = useRef(false);
+  const counts = afterAccept(review);
   const kept = review.rows.filter((row) => row.chosen !== null).length;
   const acceptBlocked = busy || stale || kept === 0;
 
@@ -46,6 +47,30 @@ export function SplitReviewDialog({
   useEffect(() => {
     ignore.current?.focus();
   }, []);
+
+  // While a request runs the buttons are off, so the focus stays on the dialog. When it ends (a refusal, a lost answer)
+  // the focus goes to the safe default, so it is never lost on a disabled button (as StageDialog does).
+  useEffect(() => {
+    if (busy) {
+      sawBusy.current = true;
+      dialog.current?.focus();
+    } else if (sawBusy.current) {
+      sawBusy.current = false;
+      ignore.current?.focus();
+    }
+  }, [busy]);
+
+  // The accept is off while the review is stale: the focus goes to the refresh that answers it. After a refresh (the
+  // stale notice is gone) the focus goes to the safe default.
+  useEffect(() => {
+    if (stale) {
+      sawStale.current = true;
+      refresh.current?.focus();
+    } else if (sawStale.current) {
+      sawStale.current = false;
+      ignore.current?.focus();
+    }
+  }, [stale]);
 
   // Escape and Tab are read at the document, so Tab stays inside the dialog while a request runs (as StageDialog does).
   useEffect(() => {
@@ -97,7 +122,7 @@ export function SplitReviewDialog({
         {stale && (
           <div className="admin-notice admin-notice-stale" role="alert">
             <span>{t('suggestion.dialog.stale')}</span>
-            <button className="admin-secondary-button" type="button" onClick={onRefresh} disabled={busy}>
+            <button ref={refresh} className="admin-secondary-button" type="button" onClick={onRefresh} disabled={busy}>
               <RefreshCw aria-hidden="true" />
               {t('suggestion.refresh')}
             </button>
@@ -110,7 +135,7 @@ export function SplitReviewDialog({
           </p>
         )}
 
-        <ul className="admin-split-targets" aria-label={t('suggestion.countsHeading')}>
+        <ul className="admin-split-targets" aria-label={t('suggestion.dialog.countsLabel')}>
           {counts.map((count) => (
             <li key={count.divisionId} className={count.small ? 'admin-split-small' : undefined}>
               <span>{t('suggestion.afterAccept', { name: count.name, count: count.after })}</span>

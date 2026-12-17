@@ -6,7 +6,7 @@ import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { translateErrorCode } from '@/lib/i18n';
-import { playersKey } from './divisions-api';
+import { playersKey, divisionsKey } from './divisions-api';
 import { acceptSuggestion, fetchSplitPlayers, fetchSuggestion, splitKey, type AcceptReply } from './split-api';
 import { SplitReviewDialog } from './SplitReviewDialog';
 import type { AdminDivision } from './divisions-model';
@@ -16,22 +16,33 @@ import {
   afterAccept,
   buildReview,
   countsByDivision,
+  isStale,
   refusalOf,
   type AcceptAssignment,
   type RefusalInfo,
   type Review,
+  type SplitPlayer,
 } from './split-model';
 
-/** The element ids the focus moves to: the card's heading and the message the last accept wrote. */
 const OPEN_ID = 'split-open';
 const MESSAGE_ID = 'split-message';
+const TITLE_ID = 'split-title';
 
 /**
  * The suggested split of the pool (DIV-002 AC1-4) on the divisions screen. The card shows the summary of the current
- * suggestion; the admin opens the review (a dialog) to change single players and then accepts, or ignores it. Nothing
- * is assigned until the accept; the accept sends exactly the rows of the review on screen.
+ * suggestion; the admin opens the review (a dialog), changes single players and accepts, or ignores it. Nothing is
+ * assigned until the accept, and the accept sends exactly the rows of the review on screen.
  */
-export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] | undefined }) {
+export function SplitSuggestionCard({
+  divisions,
+  divisionsFailed,
+  onRetryDivisions,
+}: {
+  divisions: AdminDivision[] | undefined;
+  /** The divisions read failed and has no data: the card says so and offers a retry. */
+  divisionsFailed: boolean;
+  onRetryDivisions: () => void;
+}) {
   const { t } = useTranslation('divisions');
   const queryClient = useQueryClient();
 
@@ -55,25 +66,26 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
     () => (suggestion && players && divisions ? buildReview(suggestion, players, divisions) : null),
     [suggestion, players, divisions],
   );
-  const loadFailed = (suggestionQuery.isError && suggestion === undefined) || (playersQuery.isError && players === undefined);
+  const loadFailed = divisionsFailed || (suggestionQuery.isError && suggestion === undefined) || (playersQuery.isError && players === undefined);
 
   const [review, setReview] = useState<Review | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [refreshedNote, setRefreshedNote] = useState<string | null>(null);
-  const [showCounts, setShowCounts] = useState(false);
-  // Set when the review opens: the focus goes back to the button that opened it, once the dialog has closed.
+  // The counts after an accept: shown until the next review opens.
+  const [afterCounts, setAfterCounts] = useState(false);
+  // Set when a review opens: the focus goes back to its button (or the heading) once the dialog has closed.
   const returnFocus = useRef(false);
   // Blocks a second accept sent in the same tick as the first (a double click before the button is disabled).
   const inFlight = useRef(false);
 
-  // A review is stale when the data behind it changed: the accept is then blocked until the admin reads it again.
-  const stale = review !== null && (current === null || review.basis !== current.basis);
+  // A review is stale when the data it depends on changed: the accept is then blocked until it is read again.
+  const stale = review !== null && isStale(review, suggestion, players);
 
   useEffect(() => {
     if (review === null && returnFocus.current) {
       returnFocus.current = false;
-      document.getElementById(OPEN_ID)?.focus();
+      (document.getElementById(OPEN_ID) ?? document.getElementById(TITLE_ID))?.focus();
     }
   }, [review]);
 
@@ -82,30 +94,52 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
     if (message !== null) document.getElementById(MESSAGE_ID)?.focus();
   }, [message]);
 
-  const refreshAfterChange = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['admin', 'divisions'] }),
+  /** Reads the suggestion, the players and the divisions again. True when all three answered (the lists are current). */
+  async function refreshAfterChange(): Promise<boolean> {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: divisionsKey }),
       queryClient.invalidateQueries({ queryKey: adminKey('groups') }),
       queryClient.invalidateQueries({ queryKey: playersKey }),
     ]);
+    return [divisionsKey, splitKey('suggestion'), splitKey('players')].every((key) => queryClient.getQueryState(key)?.status === 'success');
+  }
+
+  /** After a lost answer: the rows of the review are stored when the reloaded players sit in the chosen divisions. */
+  function storedAfterLost(sent: AcceptAssignment[]): boolean {
+    const fresh = queryClient.getQueryData<SplitPlayer[]>(splitKey('players'));
+    if (!fresh) return false;
+    return sent.every((item) => fresh.some((p) => p.id === item.playerId && p.divisionId === item.divisionId));
+  }
 
   const acceptMutation = useMutation({
-    mutationFn: (assignments: AcceptAssignment[]) => adminRequest(queryClient, () => acceptSuggestion(assignments)),
-    onSuccess: async (reply: AcceptReply, assignments) => {
+    mutationFn: (sent: AcceptAssignment[]) => adminRequest(queryClient, () => acceptSuggestion(sent)),
+    onSuccess: async (reply: AcceptReply, sent) => {
       inFlight.current = false;
-      const outcome = acceptOutcome(assignments.length, reply);
+      const outcome = acceptOutcome(sent.length, reply);
+      returnFocus.current = false;
       setFailure(null);
       setRefreshedNote(null);
       setReview(null);
-      setShowCounts(true);
+      setAfterCounts(true);
       setMessage(acceptedText(outcome));
       await refreshAfterChange();
     },
-    onError: async (error) => {
+    onError: async (error, sent) => {
       inFlight.current = false;
       const info: RefusalInfo = refusalOf(error);
-      setFailure(refusalText(info));
-      if (info.refresh) await refreshAfterChange();
+      const reloaded = info.refresh ? await refreshAfterChange() : false;
+      if (info.key === 'noAnswer' && reloaded && storedAfterLost(sent)) {
+        // The lost answer did its work: the reloaded players sit where the review sent them.
+        returnFocus.current = false;
+        setFailure(null);
+        setRefreshedNote(null);
+        setReview(null);
+        setAfterCounts(true);
+        setMessage(t('suggestion.storedAfterLost', { count: sent.length }));
+        return;
+      }
+      const text = refusalText(info);
+      setFailure(info.refresh ? `${text} ${t(reloaded ? 'suggestion.reloaded' : 'suggestion.reloadFailed')}` : text);
     },
   });
 
@@ -125,6 +159,7 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
     setMessage(null);
     setFailure(null);
     setRefreshedNote(null);
+    setAfterCounts(false);
     returnFocus.current = true;
     setReview(current);
   }
@@ -154,20 +189,32 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
     acceptMutation.mutate(acceptAssignments(review.rows));
   }
 
+  function retryAll() {
+    onRetryDivisions();
+    void suggestionQuery.refetch();
+    void playersQuery.refetch();
+  }
+
   const busy = acceptMutation.isPending;
   const rows = current?.rows ?? [];
   const unplaced = rows.filter((row) => row.suggested === null);
-  const counts = current ? afterAccept(current, players ?? []) : [];
-  const shownCounts = showCounts && divisions && players ? countsByDivision(players, divisions) : [];
+  const counts = current ? afterAccept(current) : [];
+  const countsList = afterCounts && divisions && players ? countsByDivision(players, divisions) : [];
+  // "Everyone has a division" is said only when it is true: every active player has one. Otherwise nobody waits.
+  const active = players?.filter((p) => p.status === 'active') ?? [];
+  const everyonePlaced = active.length > 0 && active.every((p) => p.divisionId !== null);
+  const hasSuggestion = rows.length > 0;
 
   return (
-    <section className="admin-split-card" aria-labelledby="split-title">
+    <section className="admin-split-card" aria-labelledby={TITLE_ID}>
       <header className="admin-split-heading">
-        <span className="admin-split-pill">
-          <i aria-hidden="true" />
-          {t('suggestion.pill')}
-        </span>
-        <h2 id="split-title" tabIndex={-1}>
+        {hasSuggestion && (
+          <span className="admin-split-pill">
+            <i aria-hidden="true" />
+            {t('suggestion.pill')}
+          </span>
+        )}
+        <h2 id={TITLE_ID} tabIndex={-1}>
           {t('suggestion.title')}
         </h2>
       </header>
@@ -182,14 +229,7 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
         {loadFailed && (
           <div className="admin-notice admin-notice-error">
             <span>{t('suggestion.loadError')}</span>
-            <button
-              className="admin-secondary-button"
-              type="button"
-              onClick={() => {
-                void suggestionQuery.refetch();
-                void playersQuery.refetch();
-              }}
-            >
+            <button className="admin-secondary-button" type="button" onClick={retryAll}>
               <RefreshCw aria-hidden="true" />
               {t('suggestion.refresh')}
             </button>
@@ -199,13 +239,15 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
 
       {!loadFailed && current === null && <p className="admin-muted-count">{t('suggestion.loading')}</p>}
 
-      {current !== null && rows.length === 0 && <p className="admin-split-quiet">{t('suggestion.nothing')}</p>}
+      {current !== null && !hasSuggestion && (
+        <p className="admin-split-quiet">{everyonePlaced ? t('suggestion.everyonePlaced') : t('suggestion.noPool')}</p>
+      )}
 
-      {current !== null && rows.length > 0 && (
+      {current !== null && hasSuggestion && (
         <>
           <p className="admin-split-covers">{t('suggestion.covers', { count: rows.length })}</p>
           {counts.length > 0 && (
-            <ul className="admin-split-targets" aria-label={t('suggestion.countsHeading')}>
+            <ul className="admin-split-targets" aria-label={t('suggestion.countsSuggested')}>
               {counts.map((count) => (
                 <li key={count.divisionId} className={count.small ? 'admin-split-small' : undefined}>
                   <span>{t('suggestion.perDivision', { name: count.name, count: count.suggested })}</span>
@@ -232,9 +274,9 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
         </>
       )}
 
-      {shownCounts.length > 0 && (
-        <ul className="admin-split-targets" aria-label={t('suggestion.countsHeading')}>
-          {shownCounts.map((count) => (
+      {countsList.length > 0 && (
+        <ul className="admin-split-targets" aria-label={t('suggestion.countsAfter')}>
+          {countsList.map((count) => (
             <li key={count.divisionId}>{t('suggestion.perDivision', { name: count.name, count: count.active })}</li>
           ))}
         </ul>
@@ -243,7 +285,6 @@ export function SplitSuggestionCard({ divisions }: { divisions: AdminDivision[] 
       {review !== null && (
         <SplitReviewDialog
           review={review}
-          players={players ?? []}
           stale={stale}
           busy={busy}
           failure={failure}

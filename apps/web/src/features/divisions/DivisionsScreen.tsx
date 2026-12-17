@@ -104,7 +104,7 @@ interface StageDialogState {
 
 /**
  * The admin divisions screen (DIV-003 AC1): create, rename, split and merge divisions while their groups are not
- * locked. Moving players between divisions is not here (it waits for #271 and #289).
+ * locked. Moving players between divisions one by one is not delivered yet (no issue); the split review is in SplitSuggestionCard.
  */
 export function DivisionsScreen() {
   const { t } = useTranslation('divisions');
@@ -408,7 +408,11 @@ export function DivisionsScreen() {
         </p>
       )}
 
-      <SplitSuggestionCard divisions={divisionsQuery.data} />
+      <SplitSuggestionCard
+        divisions={divisionsQuery.data}
+        divisionsFailed={divisionsQuery.isError && divisionsQuery.data === undefined}
+        onRetryDivisions={() => void divisionsQuery.refetch()}
+      />
 
       {membersFailed && (
         <div className="admin-notice admin-notice-stale" role="alert">

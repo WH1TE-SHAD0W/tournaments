@@ -196,7 +196,6 @@
     "covers_few": "Návrh pokrýva {{count}} hráčov.",
     "covers_many": "Návrh pokrýva {{count}} hráčov.",
     "covers_other": "Návrh pokrýva {{count}} hráčov.",
-    "nothing": "Nie je čo navrhnúť: všetci hráči už majú kategóriu.",
     "perDivision": "{{name}}: {{count}}",
     "afterAccept": "{{name}}: po potvrdení {{count}}",
     "tooFew": "Kategória {{name}} má po potvrdení málo hráčov ({{count}}). Na skupinovú fázu sú potrební aspoň 3. Zlúčte ju s inou kategóriou tlačidlom Zlúčiť na jej karte.",
@@ -226,7 +225,6 @@
     "kept_few": "{{count}} ďalší hráči sa nezmenili: medzitým už boli zaradení inde.",
     "kept_many": "{{count}} ďalších hráčov sa nezmenilo: medzitým už boli zaradení inde.",
     "kept_other": "{{count}} ďalších hráčov sa nezmenilo: medzitým už boli zaradení inde.",
-    "countsHeading": "Počty hráčov podľa kategórií",
     "dialog": {
       "intro": "Nič sa nezmení, kým návrh nepotvrdíte. Kategóriu môžete zmeniť pri každom hráčovi alebo ho nechať nezaradeného.",
       "chooseFor": "Kategória pre {{name}}",
@@ -242,19 +240,31 @@
       "ignore": "Zavrieť bez zmeny",
       "accept": "Potvrdiť zaradenie",
       "close": "Zavrieť",
-      "refreshed": "Návrh je obnovený; úpravy v tomto okne sa zrušili."
+      "refreshed": "Návrh je obnovený; úpravy v tomto okne sa zrušili.",
+      "countsLabel": "Počty po potvrdení"
     },
     "error": {
-      "locked": "Kategória medzitým začala, takže návrh sa zmenil. Zoznam sa znovu načítal: skontrolujte ho a potvrďte znova.",
-      "notFound": "Hráč alebo kategória už neexistuje. Zoznam sa znovu načítal: skontrolujte ho a potvrďte znova.",
-      "withdrawn": "Hráč bol medzitým odhlásený, takže sa nezaradí. Zoznam sa znovu načítal: skontrolujte ho a potvrďte znova.",
+      "locked": "Kategória medzitým začala, takže návrh sa zmenil. Skontrolujte návrh a potvrďte ho znova.",
+      "notFound": "Hráč alebo kategória už neexistuje. Skontrolujte návrh a potvrďte ho znova.",
+      "withdrawn": "Hráč bol medzitým odhlásený, takže sa nezaradí. Skontrolujte návrh a potvrďte ho znova.",
       "session": "Relácia skončila. Prihláste sa znova a potom návrh potvrďte.",
-      "noAnswer": "Odpoveď nepríde, takže nie je isté, či sa návrh uložil. Zoznam sa znovu načítal. Ak sa nezmenil, potvrďte ho znova."
+      "noAnswer": "Odpoveď nepríde, takže nie je isté, či sa návrh uložil. Ak sa nezmenil, potvrďte ho znova."
     },
     "accepted": "Zaradených {{count}} hráčov.",
     "skipped": "{{count}} ručne presunutých hráčov ostalo nezmenených.",
     "kept": "{{count}} ďalších hráčov sa nezmenilo: medzitým už boli zaradení inde.",
     "covers": "Návrh pokrýva {{count}} hráčov.",
-    "unplacedCount": "Nezaradených {{count}} hráčov."
+    "unplacedCount": "Nezaradených {{count}} hráčov.",
+    "everyonePlaced": "Všetci aktívni hráči už majú kategóriu: nie je čo navrhnúť.",
+    "noPool": "Na zaradenie teraz nečakajú žiadni aktívni hráči.",
+    "countsSuggested": "Návrh podľa kategórií",
+    "countsAfter": "Počty hráčov podľa kategórií",
+    "storedAfterLost_one": "Návrh bol uložený: zaradený {{count}} hráč.",
+    "storedAfterLost_few": "Návrh bol uložený: zaradení {{count}} hráči.",
+    "storedAfterLost_many": "Návrh bol uložený: zaradených {{count}} hráčov.",
+    "storedAfterLost_other": "Návrh bol uložený: zaradených {{count}} hráčov.",
+    "storedAfterLost": "Návrh bol uložený: zaradených {{count}} hráčov.",
+    "reloaded": "Zoznam sa znovu načítal.",
+    "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh."
   }
 }
