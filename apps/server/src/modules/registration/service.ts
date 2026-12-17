@@ -670,6 +670,8 @@ export async function executeBulkImport(
     if (!options.requestId) return run();
     // The reply is stored in this transaction (checkAndStore, only `tx` inside, commit right after),
     // after the lock, so a concurrent repeat finds it. Behind the route's middleware the claim is its own.
+    // Fallback for direct callers (tests, scripts): this service polls up to 30 seconds for a claim
+    // while the registration lock above is held, so routes MUST pass the middleware's own service.
     const service = options.idempotency?.service ?? createIdempotencyService(db);
     const route = options.idempotency?.route ?? routeKey('POST', '/api/admin/players/import/execute');
     const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 201, body: await run() }), txDb);

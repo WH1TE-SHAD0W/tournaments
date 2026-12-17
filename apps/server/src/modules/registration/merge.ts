@@ -254,6 +254,8 @@ export async function mergePlayers(
 
     if (!options.requestId) return merge();
     // The reply is stored in this transaction after the registration lock (checkAndStore, only `tx`).
+    // Fallback for direct callers (tests, scripts): this service polls up to 30 seconds for a claim
+    // while the registration lock above is held, so routes MUST pass the middleware's own service.
     const service = options.idempotency?.service ?? createIdempotencyService(db);
     const route = options.idempotency?.route ?? routeKey('POST', '/api/admin/players/merge');
     const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 200, body: await merge() }), tx as unknown as Db);
