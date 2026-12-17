@@ -202,6 +202,19 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
     }
   });
 
+  it('SCO-001 AC2 & LIV-003 AC4: a tap with the cookie of an old PIN version is 401 and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      await updateTournamentDetails(db, { refereePin: '5678' }, 'admin@tournaments.sk');
+      const res = await tap(f, tapBody());
+      expect(res.status).toBe(401);
+      expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('PLT-001 AC2 & LIV-003 AC3: a repeated request id returns the first result and does not score twice; the reply holds no referee name', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

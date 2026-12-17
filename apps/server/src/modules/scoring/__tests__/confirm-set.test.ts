@@ -246,27 +246,33 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
     }
   });
 
-  it('SCO-006 AC3 & RUL-003 AC2: the stored rows let the rules reopen the confirmed set at its final score (undo builds on it); before the confirm, undo of the last point still works', async () => {
+  it('SCO-006 AC3 & RUL-003 AC2: the stored rows let the rules reopen the confirmed set with its exact point order (undo builds on it); before the confirm, undo of the last point still works', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const f = await setup(db, {}, { pointsA: 11, pointsB: 7, lastTapSeq: 18, undoHistory: Array(18).fill(1).map((_, i) => (i < 11 ? 1 : 2)) });
-      // Before the confirm: the live row's undo list is the rules' point history, so undo removes the last point.
+      const order: (1 | 2)[] = [1, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1]; // 11 for A, 7 for B
+      const f = await setup(db, {}, { pointsA: 11, pointsB: 7, lastTapSeq: 18, undoHistory: { pointHistory: order, setPointHistory: [] } });
       const l0 = await live(f);
-      const state0 = { ...createMatchScoreState(3, 1), player1CurrentPoints: l0.pointsA, player2CurrentPoints: l0.pointsB, pointHistory: l0.undoHistory as (1 | 2)[], lastScorer: 2 as const };
-      expect(undo(state0)).toMatchObject({ player1CurrentPoints: 11, player2CurrentPoints: 6 });
+      const raw0 = l0.undoHistory as { pointHistory: (1 | 2)[] };
+      const state0 = { ...createMatchScoreState(3, 1), player1CurrentPoints: l0.pointsA, player2CurrentPoints: l0.pointsB, pointHistory: raw0.pointHistory, lastScorer: 1 as const };
+      expect(undo(state0)).toMatchObject({ player1CurrentPoints: 10, player2CurrentPoints: 7 });
+
       await confirm(f, body({ seq: 19 }));
       const l1 = await live(f);
-      const done = await db.select().from(games).where(eq(games.matchId, f.id));
-      const finished = done.find((g) => g.endedAt !== null)!;
+      const stored = l1.undoHistory as { pointHistory: (1 | 2)[]; setPointHistory: (1 | 2)[][] };
+      expect(stored).toEqual({ pointHistory: [], setPointHistory: [order] });
+      const done = (await db.select().from(games).where(eq(games.matchId, f.id))).find((g) => g.endedAt !== null)!;
       const state1 = {
         ...createMatchScoreState(3, 1),
-        sets: [{ player1Points: finished.pointsA, player2Points: finished.pointsB }],
+        sets: [{ player1Points: done.pointsA, player2Points: done.pointsB }],
         player1CurrentPoints: l1.pointsA,
         player2CurrentPoints: l1.pointsB,
         setIndex: l1.currentSet - 1,
-        pointHistory: [] as (1 | 2)[],
+        pointHistory: stored.pointHistory,
+        setPointHistory: stored.setPointHistory,
       };
-      expect(undo(state1)).toMatchObject({ player1CurrentPoints: 11, player2CurrentPoints: 7, setIndex: 0, sets: [] });
+      const reopened = undo(state1);
+      expect(reopened).toMatchObject({ player1CurrentPoints: 11, player2CurrentPoints: 7, setIndex: 0, sets: [] });
+      expect(reopened.pointHistory).toEqual(order);
     } finally {
       await cleanup();
     }

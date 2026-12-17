@@ -39,10 +39,10 @@ export interface LiveGuardInput {
 }
 
 /**
- * The shared start of every live mutation, in one round trip, inside the caller's transaction.
+ * The shared start of every live mutation, inside the caller's transaction.
  *
- * Reads the match row and its live row, both locked (`FOR UPDATE OF m, l`: the only locks a live mutation
- * takes) and the finished sets. The live row MUST be locked too: a joined row that is not locked is read from
+ * Reads the match row and its live row in one statement, both locked (`FOR UPDATE OF m, l`: the only locks a live mutation
+ * takes) (the finished sets are a second statement, read after the locks are held). The live row MUST be locked too: a joined row that is not locked is read from
  * the statement's old snapshot, so a second writer that waited for the match row would still see the previous
  * `last_tap_seq` and apply the same change again.
  *
