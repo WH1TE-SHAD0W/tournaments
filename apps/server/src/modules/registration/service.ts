@@ -559,7 +559,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
  * The registration lock (same key as createPlayerInPool): taken as the first statement of every
  * transaction that reads the cap or the duplicates and then inserts players. Released on commit.
  */
-async function lockRegistrations(tx: Db): Promise<void> {
+export async function lockRegistrations(tx: Db): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
 }
 
