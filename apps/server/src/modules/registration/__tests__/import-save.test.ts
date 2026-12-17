@@ -9,7 +9,7 @@ import { getOrCreateTournament, updateTournamentDetails } from '../../tournament
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { players } from '../schema.js';
-import { addPlayerByHand, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
+import { addPlayerByHand, editPlayer, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 
@@ -257,6 +257,31 @@ describe('REG-005 AC2: accepting a pending or waitlisted player', () => {
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-002 AC1: edit keeps older contact data editable', () => {
+  it('REG-002 AC1: a changed phone or email must meet the limits; an unchanged older value sent back is accepted', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const added = await addPlayerByHand(db, { name: 'Peter Malý', age: 30, sex: 'M' });
+      // older data that would not pass today's limits
+      await db.update(players).set({ phone: '123', email: 'old-address' }).where(eq(players.id, added.player.id));
+
+      const unchanged = await editPlayer(db, added.player.id, { name: 'Peter Malý ml.', phone: '123', email: 'old-address' });
+      expect(unchanged).toMatchObject({ name: 'Peter Malý ml.', phone: '123', email: 'old-address' });
+
+      await expect(editPlayer(db, added.player.id, { phone: '12345' })).rejects.toMatchObject({ status: 400, field: 'phone' });
+      await expect(editPlayer(db, added.player.id, { phone: '0900 abc 123' })).rejects.toMatchObject({ status: 400, field: 'phone' });
+      await expect(editPlayer(db, added.player.id, { email: 'not-an-email' })).rejects.toMatchObject({ status: 400, field: 'email' });
+      await expect(editPlayer(db, added.player.id, { email: `${'a'.repeat(250)}@example.test` })).rejects.toMatchObject({ status: 400, field: 'email' });
+
+      const changed = await editPlayer(db, added.player.id, { phone: '+421 900 123 456', email: 'peter@example.test' });
+      expect(changed).toMatchObject({ phone: '+421 900 123 456', email: 'peter@example.test' });
+    } finally {
       await cleanup();
     }
   });

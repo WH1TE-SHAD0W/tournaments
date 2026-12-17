@@ -2,13 +2,17 @@ import { z } from 'zod';
 
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
+/** REG-002 AC1 limits: phone 6-20 characters (digits, spaces, +, -, brackets), email up to 254. */
+export const phoneValueSchema = z.string().trim().min(6).max(20).regex(/^[0-9 +()-]+$/);
+export const emailValueSchema = z.string().trim().max(254).email('Invalid email address');
+
 export const addPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters'),
   age: z.number().int().min(4).max(100),
   sex: z.enum(['M', 'F', 'other'], { message: 'Sex must be M, F or other' }),
   // REG-002 AC1: optional; a blank value counts as absent. Phone 6-20 characters (digits, spaces, +, -, brackets), email up to 254.
-  phone: z.preprocess(blankToNull, z.string().trim().min(6).max(20).regex(/^[0-9 +()-]+$/).optional().nullable()),
-  email: z.preprocess(blankToNull, z.string().trim().max(254).email('Invalid email address').optional().nullable()),
+  phone: z.preprocess(blankToNull, phoneValueSchema.optional().nullable()),
+  email: z.preprocess(blankToNull, emailValueSchema.optional().nullable()),
   parentConsent: z.boolean().optional(),
 }).refine((data) => {
   if (data.age < 16 && !data.parentConsent) {
@@ -24,8 +28,10 @@ export const editPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters').optional(),
   age: z.number().int().min(4).max(100).optional(),
   sex: z.string().min(1).optional(),
-  phone: z.string().optional().nullable(),
-  email: z.string().email().optional().nullable(),
+  // Same limits as the add form, but enforced in editPlayer only for a value that CHANGES, so a
+  // player with older data can still be edited when the form sends these fields back unchanged.
+  phone: z.string().max(254).optional().nullable(),
+  email: z.string().max(254).optional().nullable(),
   status: z.enum(['active', 'withdrawn', 'waitlist', 'pending']).optional(),
   divisionId: z.string().min(1).optional().nullable(),
 });

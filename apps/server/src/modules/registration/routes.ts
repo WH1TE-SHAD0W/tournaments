@@ -62,7 +62,10 @@ export function createRegistrationRoutes(db: Db) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
         return c.json({ player: updated });
-      } catch (_err) {
+      } catch (err) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })

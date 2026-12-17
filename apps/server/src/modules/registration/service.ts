@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
 import { idempotencyRequests } from '../idempotency/schema.js';
 import { divisionsService } from '../divisions/service.js';
-import { type AddPlayerInput, type EditPlayerInput } from './validation.js';
+import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 
@@ -293,6 +293,14 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
     if (!existing) {
       return null;
+    }
+
+    // REG-002 AC1 limits apply to a phone or email that changes, not to unchanged older data.
+    if (input.phone !== undefined && input.phone !== null && input.phone !== existing.phone && !phoneValueSchema.safeParse(input.phone).success) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'phone');
+    }
+    if (input.email !== undefined && input.email !== null && input.email !== existing.email && !emailValueSchema.safeParse(input.email).success) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'email');
     }
 
     const updateData: Record<string, unknown> = {};
