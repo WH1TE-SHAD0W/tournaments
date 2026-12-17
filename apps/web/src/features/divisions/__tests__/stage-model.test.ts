@@ -27,7 +27,7 @@ describe('DIV-004 AC1: the five stages and the next move', () => {
 
 describe('DIV-004 AC2: the confirmation lists what the server does', () => {
   it('DIV-004 AC2: the start lists the draw, the registration close, the start time, the open groups and that a stage never goes back', () => {
-    expect(confirmLines('start')).toEqual(['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'noBack']);
+    expect(confirmLines('start')).toEqual(['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']);
   });
 
   it('DIV-004 AC2: the lock lists the lock, the matches, the table queues, the every-player rule and that a stage never goes back', () => {
@@ -58,6 +58,11 @@ describe('DIV-004 AC2: every refusal has its own text, and only a lost answer ke
   it('DIV-004 AC2: a conflict or a request still running asks for another try', () => {
     expect(moveFailureOf('lock', refused(409, 'CONFLICT')).failure).toBe('retry');
     expect(moveFailureOf('lock', refused(409, 'REQUEST_IN_PROGRESS')).failure).toBe('retry');
+  });
+
+  it('DIV-004 AC2: a hand-placed player who does not fit the new group count (409 CONFLICT on groupId) is permanent, not a retry', () => {
+    expect(moveFailureOf('start', refused(409, 'CONFLICT', 'groupId'))).toEqual({ failure: 'placedNoRoom', refresh: true, keepDialog: false });
+    expect(moveFailureOf('start', refused(409, 'CONFLICT')).failure).toBe('retry');
   });
 
   it('DIV-004 AC2: no answer keeps the dialog open and reloads the list', () => {

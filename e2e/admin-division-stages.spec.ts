@@ -70,7 +70,7 @@ test('DIV-004 AC1-2: a pool division shows its stage, lists what the start locks
 
   await deti.getByRole('button', { name: 'Spustiť kategóriu' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Spustiť kategóriu' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Kategória začala.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Kategória Deti začala.' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Deti', exact: true }).getByText('Začatá')).toHaveAttribute('aria-current', 'step');
   expect(state.divisions[0].stage).toBe('started');
 });
@@ -83,7 +83,7 @@ test('DIV-004 AC1: a group-stage division shows the bracket step disabled, with 
   await expect(zeny.getByText('Najprv treba rozpis play-off.', { exact: false })).toBeVisible();
 });
 
-test('DIV-004 AC1: the stage strip and the move button are at least 44 px and the screen has no sideways scroll', async ({ page }) => {
+test('DIV-004 AC1-2: the start and the dialog buttons are at least 44 px, the dialog is fixed on a direct load, and the screen has no sideways scroll', async ({ page }) => {
   await fakeAdmin(page, freshState());
   await page.goto('/admin/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
@@ -91,4 +91,15 @@ test('DIV-004 AC1: the stage strip and the move button are at least 44 px and th
   expect(box!.height).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+
+  await deti.getByRole('button', { name: 'Spustiť kategóriu' }).click();
+  const dialog = page.getByRole('dialog');
+  for (const name of ['Zrušiť', 'Spustiť kategóriu']) {
+    const button = await dialog.getByRole('button', { name }).boundingBox();
+    expect(button!.height).toBeGreaterThanOrEqual(44);
+  }
+  const close = await dialog.getByRole('button', { name: 'Zavrieť' }).boundingBox();
+  expect(close!.width).toBeLessThanOrEqual(60);
+  const backdrop = page.locator('.admin-dialog-backdrop');
+  expect(await backdrop.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
 });
