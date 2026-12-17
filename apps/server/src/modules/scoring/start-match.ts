@@ -64,7 +64,8 @@ function isLockTimeout(err: unknown): boolean {
  * the version). Every refusal carries the current referee-safe state (match-version.ts).
  *
  * If the started match is not the table's `called` head, the head goes back to `scheduled` (its table is
- * busy, so its no-show timer must not run). The started match leaves its queue place; the rest keeps its
+ * busy, so its no-show timer must not run). The same for a match of either player that is called at another
+ * table (the player is busy now; that table gets a `match` event). The started match leaves its queue place; the rest keeps its
  * positions, and the queues are refilled in the same transaction (TAB-003 AC1).
  *
  * Throws `MatchBusyError` when the locks cannot be taken within `lockTimeoutMs`; nothing was changed.

@@ -77,7 +77,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 and 4 wait for the screen
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -85,6 +85,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. Each tap is applied by the server as LIV-001 and LIV-003 describe.
   4. Tap targets are at least 44×44 CSS pixels; the panels fill most of the screen.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/02-flows.md`.
+  2026-12-17: Default: a tap writes no audit entry (an entry per point would be a point history, which LIV-001 item 3
+  forbids); the version is checked but not raised by a tap, the sequence number orders taps; the holding device's tap
+  renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
 
 ### SCO-006 The app asks to finish a set
 - **Status:** accepted
