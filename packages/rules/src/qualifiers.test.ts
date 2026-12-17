@@ -274,14 +274,14 @@ describe('qualifiers (RUL-009)', () => {
     expect(ranked.tiedGroups).toHaveLength(1);
     const a: RankedGroup = { groupId: 'A', ranking: ranked.ranking, matches: [], unresolvedTies: ranked.tiedGroups };
     const r = ok(qualifiers([a], { perGroup: 2 }));
-    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A2', 'A3'], positionFrom: 2, positionTo: 3, spots: 1, heldBack: true }]);
+    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A2', 'A3'], positionFrom: 2, positionTo: 3, positionsCompared: 1, qualified: 1, heldBack: true }]);
   });
 
   it('RUL-009 AC3: a group tie that crosses the cut is held back with its open spots and the result is not final', () => {
     const a: RankedGroup = { ...group('A', 3), unresolvedTies: [['A2', 'A3']] };
     const r = ok(qualifiers([a, group('B', 3)], { perGroup: 2 }));
     expect(r.status).toBe('ties_to_settle');
-    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A2', 'A3'], positionFrom: 2, positionTo: 3, spots: 1, heldBack: true }]);
+    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A2', 'A3'], positionFrom: 2, positionTo: 3, positionsCompared: 1, qualified: 1, heldBack: true }]);
     expect(ids(r)).not.toContain('A2');
     expect(ids(r)).not.toContain('A3');
     expect(ids(r)).toEqual(expect.arrayContaining(['A1', 'B1', 'B2']));
@@ -291,7 +291,7 @@ describe('qualifiers (RUL-009)', () => {
   it('RUL-009 AC3: a tie inside one group above the last spot is reported too, because it decides seeds', () => {
     const a: RankedGroup = { ...group('A', 4), unresolvedTies: [['A1', 'A2']] };
     const r = ok(qualifiers([a, group('B', 4)], { perGroup: 3 }));
-    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A1', 'A2'], positionFrom: 1, positionTo: 2, spots: 2, heldBack: false }]);
+    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A1', 'A2'], positionFrom: 1, positionTo: 2, positionsCompared: 2, qualified: 2, heldBack: false }]);
     expect(r.status).toBe('ties_to_settle');
     expect(ids(r)).toEqual(expect.arrayContaining(['A1', 'A2']));
   });
@@ -300,7 +300,7 @@ describe('qualifiers (RUL-009)', () => {
     const a: RankedGroup = { ...group('A', 4), unresolvedTies: [['A3', 'A4']] };
     const r = ok(qualifiers([a, group('B', 4)], { perGroup: 2 }));
     expect(r.groupTies).toEqual([]);
-    expect(r.status).toBe('settled'); // the seed ties across the groups do not count as ties to settle
+    expect(r.status).toBe('seed_ties'); // the qualifiers are final, the seeds across the groups are not
   });
 
   it('RUL-009 AC3: two groups of 4, total 3: a circle of ties behind the winner names every player who has the claim', () => {
@@ -315,7 +315,8 @@ describe('qualifiers (RUL-009)', () => {
       ['A', ['A2', 'A3', 'A4']],
       ['B', ['B2', 'B3', 'B4']],
     ]);
-    expect(r.groupTies.every((t) => t.spots === 1 && t.heldBack)).toBe(true);
+    // A2 and B2 are in the last-spot tie, so no member of these ties is among the qualifiers yet.
+    expect(r.groupTies.every((t) => t.positionsCompared === 1 && t.qualified === 0 && !t.heldBack)).toBe(true);
   });
 
   it('RUL-009 AC3: groups of 5 and 4, total 3: a tie that crosses the left-out line decides who is fifth, and is reported', () => {
@@ -325,12 +326,35 @@ describe('qualifiers (RUL-009)', () => {
     const run = (order: string[]) =>
       ok(qualifiers([{ ...group('A', 5, a), ranking: order, unresolvedTies: [['A3', 'A4', 'A5']] }, group('B', 4, b)], { total: 3 }));
     const fifthA5 = run(['A1', 'A2', 'A3', 'A4', 'A5']); // A5 is left out: A2 counts -3 +1 +3 = +1, below B2's +2
-    expect(fifthA5.groupTies).toEqual([{ groupId: 'A', players: ['A3', 'A4', 'A5'], positionFrom: 3, positionTo: 5, spots: 0, heldBack: false }]);
+    expect(fifthA5.groupTies).toEqual([{ groupId: 'A', players: ['A3', 'A4', 'A5'], positionFrom: 3, positionTo: 5, positionsCompared: 0, qualified: 0, heldBack: false }]);
     expect(fifthA5.status).toBe('ties_to_settle');
     expect(ids(fifthA5)).toContain('B2');
     const fifthA3 = run(['A1', 'A2', 'A4', 'A5', 'A3']); // A3 is left out: A2 counts -3 +3 +3 = +3, above B2
     expect(ids(fifthA3)).toContain('A2');
     expect(ids(fifthA3)).not.toContain('B2');
+  });
+
+  it('RUL-009 AC3: two groups of 4, total 5, the top three of each in a circle: the tie is held back although the list order would let two in', () => {
+    const circle = (g: string): FinishedMatch[] => [
+      five(`${g}1`, `${g}2`, 0), five(`${g}2`, `${g}3`, 0), five(`${g}3`, `${g}1`, 0),
+      five(`${g}1`, `${g}4`, 0), five(`${g}2`, `${g}4`, 0), five(`${g}3`, `${g}4`, 0),
+    ];
+    const make = (g: string): RankedGroup => ({ ...group(g, 4, circle(g)), unresolvedTies: [[`${g}1`, `${g}2`, `${g}3`]] });
+    const r = ok(qualifiers([make('A'), make('B')], { total: 5 }));
+    expect(r.status).toBe('ties_to_settle');
+    expect(r.groupTies.map((t) => [t.groupId, t.qualified, t.heldBack])).toEqual([['A', 2, true], ['B', 2, true]]);
+    expect(ids(r)).toEqual([]);
+  });
+
+  it('RUL-009 AC3: the status says whether the seeds are final: settled, seed_ties or ties_to_settle', () => {
+    const settled = ok(qualifiers([group('A', 4, 'round-robin', 2), group('B', 4, 'round-robin', 6)], { perGroup: 2 }));
+    expect(settled.status).toBe('settled');
+    const seedTies = ok(qualifiers([group('A', 4), group('B', 4)], { perGroup: 2 }));
+    expect(seedTies.status).toBe('seed_ties');
+    expect(seedTies.ties.length).toBeGreaterThan(0);
+    expect(seedTies.lastSpotTie).toBeNull();
+    const open = ok(qualifiers([group('A', 4), group('B', 4), group('C', 4)], { total: 4 }));
+    expect(open.status).toBe('ties_to_settle');
   });
 
   it('RUL-009 AC3: the loop: settle the group tie, run again with the settled ranking, and the result is final', () => {
@@ -473,7 +497,15 @@ describe('qualifiers (RUL-009)', () => {
       );
       const heldIds = new Set(r.groupTies.filter((t) => t.heldBack).flatMap((t) => t.players));
       for (const id of heldIds) expect(ids(r)).not.toContain(id);
-      expect(r.status).toBe(r.groupTies.length === 0 && r.lastSpotTie === null ? 'settled' : 'ties_to_settle');
+      // heldBack from the words: some but not all of the tied players are among the qualifiers (read off the run without ties).
+      const inPlain = new Set(plainRun.qualifiers.map((q) => q.playerId));
+      for (const t of r.groupTies) {
+        const inCount = t.players.filter((id) => inPlain.has(id)).length;
+        expect(t.qualified).toBe(inCount);
+        expect(t.heldBack).toBe(inCount > 0 && inCount < t.players.length);
+      }
+      const wantStatus = r.groupTies.length > 0 || r.lastSpotTie !== null ? 'ties_to_settle' : r.ties.length > 0 ? 'seed_ties' : 'settled';
+      expect(r.status).toBe(wantStatus);
       groupTieCases += r.groupTies.length;
       heldCases += r.groupTies.filter((t) => t.heldBack).length;
 

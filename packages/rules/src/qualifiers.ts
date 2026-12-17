@@ -70,30 +70,49 @@ export interface LastSpotTie {
  * A tie inside one group that is not settled and matters for the result: it starts at or above the last
  * position compared, or it crosses the line below which the players of a larger group are left out of
  * the comparison (RUL-009 item 2). The tied players stand in positions `positionFrom` to `positionTo`
- * of the group, in an arbitrary order that is provisional. `spots` of those positions were compared
- * (are at or above the last position compared). When `spots` is less than the number of players the tie
- * decides who qualifies: `heldBack` is true and none of its players is in `qualifiers`.
+ * of the group, in an arbitrary order that is provisional.
+ * - `positionsCompared`: how many of those positions were compared (are at or above the last position
+ *   compared). This is not a number of open places.
+ * - `qualified`: how many of the tied players are among `qualifiers` by that provisional order.
+ * - `heldBack`: some but not all of them qualify, so the tie decides who does: none of its players is in
+ *   `qualifiers` (the ones the provisional order let in are taken out until the tie is settled).
  */
 export interface GroupTie {
   readonly groupId: string;
   readonly players: readonly string[];
   readonly positionFrom: number;
   readonly positionTo: number;
-  readonly spots: number;
+  readonly positionsCompared: number;
+  readonly qualified: number;
   readonly heldBack: boolean;
 }
 
 interface QualifiersBase {
   readonly ok: true;
-  /** Qualifiers in seed order. */
+  /**
+   * Qualifiers in seed order. A `seed` number is final only when `status` is `settled`; in every other
+   * status it is provisional.
+   */
   readonly qualifiers: readonly Qualifier[];
-  /** Ties that remain among the qualifiers' seeds, in seed order (not broken by group or id). */
-  readonly ties: readonly SamePositionTie[];
 }
 
-/** Nothing is left to settle: `qualifiers` is final (apart from the seed `ties`). */
+/** Nothing is left to settle: the qualifiers and their seeds are final. */
 export interface SettledQualifiers extends QualifiersBase {
   readonly status: 'settled';
+  readonly ties: readonly [];
+  readonly lastSpotTie: null;
+  readonly groupTies: readonly [];
+}
+
+/**
+ * The qualifiers are final but some seeds are not: players of different groups are level on every
+ * criterion (`ties`), and until they are settled their seeds follow `groupId` order, which can decide a
+ * bye. The caller has to settle them (RUL-010) before it builds the bracket.
+ */
+export interface SeedTiesQualifiers extends QualifiersBase {
+  readonly status: 'seed_ties';
+  /** Players level on all criteria, in seed order (never broken by group or id). Not empty. */
+  readonly ties: readonly SamePositionTie[];
   readonly lastSpotTie: null;
   readonly groupTies: readonly [];
 }
@@ -105,13 +124,14 @@ export interface SettledQualifiers extends QualifiersBase {
  */
 export interface UnsettledQualifiers extends QualifiersBase {
   readonly status: 'ties_to_settle';
+  readonly ties: readonly SamePositionTie[];
   /** The tie for the last spot, or null. None of its players is in `qualifiers`. */
   readonly lastSpotTie: LastSpotTie | null;
   /** Unsettled ties inside a group that matter, in group id order. */
   readonly groupTies: readonly GroupTie[];
 }
 
-export type QualifiersResult = SettledQualifiers | UnsettledQualifiers;
+export type QualifiersResult = SettledQualifiers | SeedTiesQualifiers | UnsettledQualifiers;
 
 export type QualifiersError = {
   readonly ok: false;
@@ -254,6 +274,7 @@ export function qualifiers(
   const lastCompared = Math.max(0, ...out.map((q) => q.position), lastSpotTie?.position ?? 0, rule.perGroup === undefined ? 0 : lastPosition);
   const leftOutFrom = (position: number) =>
     ordered.filter((g) => g.ranking.length >= position).reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
+  const provisional = new Set(out.map((q) => q.playerId));
   const groupTies: GroupTie[] = [];
   for (const g of ordered) {
     for (const tie of g.unresolvedTies) {
@@ -266,14 +287,15 @@ export function qualifiers(
         if (g.ranking.length > smallest && from <= smallest && smallest < to) crossesLine = true;
       }
       if (from > lastCompared && !crossesLine) continue;
-      const spots = Math.max(0, Math.min(to, lastCompared) - from + 1);
+      const qualified = tie.filter((id) => provisional.has(id)).length;
       groupTies.push({
         groupId: g.groupId,
         players: [...tie].sort((x, y) => g.ranking.indexOf(x) - g.ranking.indexOf(y)),
         positionFrom: from,
         positionTo: to,
-        spots,
-        heldBack: spots > 0 && spots < tie.length,
+        positionsCompared: Math.max(0, Math.min(to, lastCompared) - from + 1),
+        qualified,
+        heldBack: qualified > 0 && qualified < tie.length,
       });
     }
   }
@@ -292,7 +314,8 @@ export function qualifiers(
     });
 
   if (groupTies.length === 0 && lastSpotTie === null) {
-    return { ok: true, status: 'settled', qualifiers: kept, ties: keptTies, lastSpotTie: null, groupTies: [] };
+    if (keptTies.length === 0) return { ok: true, status: 'settled', qualifiers: kept, ties: [], lastSpotTie: null, groupTies: [] };
+    return { ok: true, status: 'seed_ties', qualifiers: kept, ties: keptTies, lastSpotTie: null, groupTies: [] };
   }
   return { ok: true, status: 'ties_to_settle', qualifiers: kept, ties: keptTies, lastSpotTie, groupTies };
 }
