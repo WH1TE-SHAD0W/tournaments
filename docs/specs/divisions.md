@@ -50,7 +50,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation). The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
