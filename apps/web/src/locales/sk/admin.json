@@ -137,5 +137,73 @@
     "checkingTitle": "Overenie prihlásenia",
     "unreachableHint": "Skontrolujte pripojenie. Kontrola sa zopakuje aj sama.",
     "checkingSubtitle": "Správa je dostupná po overení prihlásenia."
+  },
+  "console": {
+    "context": "SPRÁVA TURNAJA",
+    "role": "SPRÁVCA",
+    "currentTournament": "AKTUÁLNY TURNAJ",
+    "navLabel": "Časti správy turnaja",
+    "refereeLink": "Konzola rozhodcu",
+    "signOut": "Odhlásiť sa",
+    "placeholder": {
+      "title": "Zatiaľ tu nič nie je",
+      "detail": "Táto časť správy sa ešte pripravuje."
+    },
+    "sections": {
+      "setup": {
+        "label": "Nastavenie",
+        "eyebrow": "OVLÁDANIE PODUJATIA",
+        "title": "Nastavenie turnaja",
+        "description": "Uprav údaje turnaja a priprav podujatie pred prvým zápasom."
+      },
+      "divisions": {
+        "label": "Kategórie",
+        "eyebrow": "ŠTRUKTÚRA ŽREBU",
+        "title": "Vekové kategórie",
+        "description": "Vytváraj kategórie, vyvažuj skupiny a spravuj hráčov."
+      },
+      "players": {
+        "label": "Hráči",
+        "eyebrow": "ZOZNAM HRÁČOV",
+        "title": "Hráči",
+        "description": "Vyhľadaj prihlášky a uprav kategóriu hráča."
+      },
+      "groups": {
+        "label": "Skupiny",
+        "eyebrow": "SKUPINOVÁ FÁZA",
+        "title": "Náhľad skupín",
+        "description": "Rozdeľ hráčov do skupín a priprav spravodlivý rozpis."
+      },
+      "bracket": {
+        "label": "Pavúk",
+        "eyebrow": "PLAY-OFF",
+        "title": "Náhľad pavúka",
+        "description": "Skontroluj postupujúcich a vymeň ich nasadenie v pavúku."
+      },
+      "control": {
+        "label": "Živá réžia",
+        "eyebrow": "TURNAJOVÁ HALA",
+        "title": "Živá réžia",
+        "description": "Sleduj stoly, automaticky rozdeľ zápasy a uprav priradenia."
+      },
+      "issues": {
+        "label": "Hlásenia",
+        "eyebrow": "ROZHODCOVSKÝ PULT",
+        "title": "Hlásenia rozhodcov",
+        "description": "Skontroluj nahlásené problémy a uzavri vyriešené prípady."
+      },
+      "audit": {
+        "label": "Záznam zmien",
+        "eyebrow": "HISTÓRIA AKTIVÍT",
+        "title": "Záznam zmien",
+        "description": "Prehľad zmien vykonaných v správe turnaja."
+      },
+      "export": {
+        "label": "Export",
+        "eyebrow": "EXPORT",
+        "title": "Export údajov",
+        "description": "Stiahni CSV súbory z aktuálnych údajov turnaja."
+      }
+    }
   }
 }

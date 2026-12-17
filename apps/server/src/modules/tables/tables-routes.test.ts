@@ -5,10 +5,10 @@ import { createTestDatabase } from '../../lib/test-db.js';
 import type { Db } from '../../lib/db.js';
 import { registerErrorHandlers } from '../../lib/errors.js';
 import { tournaments } from '../tournament/schema.js';
-import { divisions } from '../divisions/schema.js';
-import { matches } from '../scoring/schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { tables } from './schema.js';
+import { divisions } from '../divisions/schema.js';
+import { matches } from '../scoring/schema.js';
 import { createTablesRoutes } from './routes.js';
 
 type Body = { id?: string; code?: string; field?: string; eventSeq?: number; label?: string; status?: string };
@@ -86,18 +86,6 @@ describe('TAB-001 & PLT-001: tables routes', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-001 AC3: a table with queued matches cannot be marked out of service; an empty one can', async () => {
-    const { db, cleanup } = await createTestDatabase();
-    try {
-      const { app } = await setup(db);
-      await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Open' });
-      await db.insert(matches).values({ id: crypto.randomUUID(), divisionId: 'd1', stage: 'group', round: 1, tableId: 'tbl-1', queuePosition: 1, status: 'scheduled', bestOf: 3 });
-      expect(await call(app, 'PATCH', '/tbl-1', { status: 'out_of_service' })).toMatchObject({ status: 409, body: { code: 'INVALID_STATE', field: 'status' } });
-      expect((await db.select().from(tables).where(eq(tables.id, 'tbl-1')))[0].status).toBe('free');
-      expect((await call(app, 'PATCH', '/tbl-2', { status: 'out_of_service' })).status).toBe(200);
-    } finally { await cleanup(); }
-  }, 60000);
-
   it('TAB-001 AC1 & LIV-002 AC2: a label or status change sends an event on the table, a no-change patch does not', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -119,6 +107,24 @@ describe('TAB-001 & PLT-001: tables routes', () => {
       const { app, denied } = await setup(db);
       expect((await call(denied, 'GET', '/')).status).toBe(401);
       expect((await call(app, 'GET', '/')).status).toBe(200);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC2: `free` cannot be set by hand from in_play (out of service it comes back as in_play); an unknown tournament is 404 and a NUL in a path id is 400', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app } = await setup(db);
+      await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Open' });
+      await db.insert(matches).values({ id: crypto.randomUUID(), divisionId: 'd1', stage: 'group', round: 1, tableId: 'tbl-1', status: 'in_play', bestOf: 3 });
+      await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 'tbl-1'));
+      expect(await call(app, 'PATCH', '/tbl-1', { status: 'free' })).toMatchObject({ status: 409, body: { code: 'INVALID_STATE', field: 'status' } });
+      expect((await db.select().from(tables).where(eq(tables.id, 'tbl-1')))[0].status).toBe('in_play');
+      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 'tbl-1'));
+      expect(await call(app, 'PATCH', '/tbl-1', { status: 'free' })).toMatchObject({ status: 200, body: { status: 'in_play' } });
+      expect(await call(app, 'POST', '/', { label: 'Stôl 5', tournamentId: 'a\u0000b' })).toMatchObject({ status: 400 });
+      expect(await call(app, 'POST', '/', { label: 'Stôl 5', tournamentId: 'no-such-tournament' })).toMatchObject({ status: 404, body: { code: 'NOT_FOUND', field: 'tournamentId' } });
+      expect((await call(app, 'PATCH', '/a%00b', { label: 'X' })).status).toBe(400);
+      expect((await call(app, 'DELETE', '/a%00b')).status).toBe(400);
     } finally { await cleanup(); }
   }, 60000);
 });

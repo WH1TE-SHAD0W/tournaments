@@ -31,27 +31,27 @@ async function signIn(page: Page) {
 
 test('ADM-001 AC2: a signed-out visitor is sent to sign-in and back to the page asked for', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin?tab=audit');
+  await page.goto('/admin/audit');
   await expect(page).toHaveURL(/\/admin\/sign-in\?next=/);
   await expect(page.getByLabel('E-MAIL')).toBeVisible();
   await signIn(page);
-  await expect(page).toHaveURL(/\/admin\?tab=audit$/);
-  await expect(page.getByRole('heading', { name: 'Administrácia' })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/audit$/);
+  await expect(page.getByRole('heading', { name: 'Záznam zmien' })).toBeVisible();
 });
 
 test('ADM-001 AC2: a return address on another site is ignored', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/admin/sign-in?next=https://evil.example/admin');
   await signIn(page);
-  await expect(page).toHaveURL(/127\.0\.0\.1:4173\/admin$/);
+  await expect(page).toHaveURL(/127\.0\.0\.1:4173\/admin\/setup$/);
 });
 
 test('ADM-001 AC2: no admin content shows while the session is being checked', async ({ page }) => {
   await fakeServer(page, { signedIn: true, delayMs: 1500 });
   await page.goto('/admin');
   await expect(page.getByText('Overuje sa prihlásenie...')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Administrácia' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Administrácia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nastavenie turnaja' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Nastavenie turnaja' })).toBeVisible();
 });
 
 test('ADM-001 AC2: an unreachable server shows its own state, then recovers on retry', async ({ page }) => {
@@ -59,16 +59,16 @@ test('ADM-001 AC2: an unreachable server shows its own state, then recovers on r
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Server neodpovedá' })).toBeVisible();
   await expect(page.getByLabel('E-MAIL')).toHaveCount(0);
-  expect(page.url()).toMatch(/\/admin$/);
+  expect(page.url()).toMatch(/\/admin(\/setup)?$/);
   server.down = false;
   await page.getByRole('button', { name: 'Skúsiť znova' }).click();
-  await expect(page.getByRole('heading', { name: 'Administrácia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nastavenie turnaja' })).toBeVisible();
 });
 
 test('ADM-001 AC2: a session that ends while the screen is open sends the visitor to sign-in with a message', async ({ page }) => {
   const server = await fakeServer(page, { signedIn: true });
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Administrácia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nastavenie turnaja' })).toBeVisible();
   server.signedIn = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
   // The page the visitor was on comes back as the return address, and the message says why they are here.

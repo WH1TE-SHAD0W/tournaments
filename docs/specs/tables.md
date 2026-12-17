@@ -11,14 +11,18 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-001 The admin defines the tables
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 and item 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); items 1 and the screen wait for their issues
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
      service and back at any time.
   3. A table marked out of service gets no new matches; its queued matches are dealt to other tables
      and an event is sent on every affected channel.
+     Default: its waiting and called matches go back to the pool (a called match loses its call) and
+     are dealt again like any other match, so they wait in the pool while the other queues are full; a
+     match in play there stays and finishes. Playoff matches are dealt by the playoff issues.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 3 settled by default.
+  2026-12-17: Default: a table's waiting matches return to the pool and are dealt again; a match in play stays (settled by default, 2026-12-17).
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
@@ -45,7 +49,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted
-- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the app mount and the drag UI wait for their issues
+- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the drag UI waits for its issue
 - **Acceptance:**
   1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
      matches, at any time.
@@ -53,9 +57,10 @@ shared across divisions; the admin can rearrange anything at any time.
      dealing, which adds nothing until the queue is below its depth again. A match with no table yet
      can be moved into a queue. A match in play cannot be moved. A called match keeps its call only
      as the first match of its queue (a moved one restarts its no-show timer, SCO-011 item 1); one
-     that lands or is pushed behind another match becomes `scheduled` again, because only a table's
-     current match is called (TAB-005 item 1). The change does not call a new first match. A move or
-     swap onto an out-of-service table is refused.
+     that lands or is pushed behind another match, or lands first at a table with a match in play,
+     becomes `scheduled` again, because only a table's current match is called (TAB-005 item 1). The
+     match that becomes a table's first is called by the change. A move or swap onto an out-of-service
+     table is refused.
   2. A change that would put a player in two matches at once is refused with the reason.
   3. Every queue change writes an audit entry and sends an event on each affected table's channel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
@@ -65,12 +70,19 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-005 Players are called
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 server side by #300 (`callCurrentMatches` in `apps/server/src/modules/tables/service.ts`; the call time is the match's `updated_at`); the dashboard and TV display and item 2 wait for their issues
 - **Acceptance:**
   1. When a match becomes its table's current match, its status becomes `called` and the call shows
      on the dashboard and TV card.
+     Default: only the first queued match of an in-service table with nothing in play is called, once
+     (a match that is already called keeps its timer). A first match whose player is in play at
+     another table or in a match that is already called is not called until it is swapped for a ready
+     match (RUL-013) or the player is free; of two such first matches that share a player, the one at
+     the table that comes first in the label order is called (numbers sort as numbers; labels that
+     compare equal go by table id). A first match whose rival could not be called is not blocked by it.
   2. A player who has their personal link open sees a banner with the table and opponent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+  2026-12-17: Default: only a table's first queued match is called; a first match blocked by a busy player is not called (settled by default, 2026-12-17).
 
 ### TAB-006 The live control room
 - **Status:** accepted
