@@ -47,7 +47,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-004 Screens subscribe only to what they show
 - **Status:** accepted
-- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; items 2 and 3 are screen behaviour and wait for #281
+- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, subscriptions for the tables shown and for all tables, in `apps/web/src/lib/live`): #281 and #296; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
 - **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 256 KiB unsent is cut off; a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back every socket gets `{"type":"resync"}` and reloads its tables.
 - **Acceptance:**
   1. There is one channel per table.
