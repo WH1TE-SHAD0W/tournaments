@@ -135,10 +135,18 @@ Healthy means all four hold: `dc ps -a` shows `postgres` and `app` healthy (2.3)
 `Admin accounts checked at start` line appears (2.4); the public address answers `200` (`curl -sI https://<staging-host>/`, `HTTP/2 200`; `502` or error `1033` means the tunnel is down, see [server-setup 8.7](server-setup.md#87-from-outside)); the tunnel
 shows two connectors.
 
-**The app's health check is not a real check yet.** Compose checks `GET /`, which passes for any answer below 500
-(`compose/compose.yml:64-75`). `/health` answers `200` today with the web page, because the app falls back to the
-page for any path that is not an API path (`apps/server/src/app.ts:102-109`). It proves nothing until #256 (open)
-makes it answer from Postgres and the LISTEN connection. Do not use `/health` as a check before then.
+`/health` answers `200` only when the database answers, the migrations are applied and the LISTEN connection is up;
+otherwise `503`. Check it after each deploy, from outside:
+
+```
+curl -s -o /dev/null -w '%{http_code}\n' https://<staging-host>/health
+```
+
+The expected output is `200`.
+
+**The Compose health check still asks `GET /`** (`compose/compose.yml:64-75`), which passes for any answer below 500.
+So `deploy.sh` can print `The app is healthy.` while `/health` gives `503`. The owner must check `/health` after each
+deploy; a `503` means the deploy is not healthy, whatever the script said.
 
 ---
 
@@ -226,7 +234,7 @@ Problems in the scripts are reported, not changed here.
 | What you will see or risk | Where | Issue |
 |---|---|---|
 | `previous` after a failed pull or backup goes one version too far. Use the SHA instead (section 5). | `compose/deploy.sh:162`, `:283`, `:286` | none yet |
-| The health check is `GET /`, so a broken database can still pass. | `compose/compose.yml:64-75`; `apps/server/src/app.ts:102-109` | #256 (open) |
+| The Compose health check is `GET /`, so a broken database can still pass the script's check. Check `/health` by hand (section 3). | `compose/compose.yml:64-75` | none yet |
 | Restore steps are not written and not tested. | `docs/development.md`, Event day | #228 (write), #252 (test) |
 | Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
 | The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |

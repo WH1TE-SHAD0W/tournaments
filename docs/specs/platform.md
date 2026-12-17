@@ -32,7 +32,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
-- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches; tables, bracket and player by token remain); item 3 by #699 (`apps/server/src/modules/config`)
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`); the bracket and the player by token remain; item 3 by #699 (`apps/server/src/modules/config`)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
@@ -79,10 +79,10 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
   2. An external monitor outside DkIT checks the public address and `/health` and alerts a phone.
-- **Default:** "The `/health` migration check passes when the database has applied at least as many
+- **Default:** The `/health` migration check passes when the database has applied at least as many
   migrations as the running image lists, so a rollback to an older image on a newer database stays
   healthy; fewer applied than listed is `503`. The database check uses its own connection with one
-  2-second limit, so a hanging database cannot use up the app's connections."
+  2-second limit, so a hanging database cannot use up the app's connections.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
   database limit settled by default.
 

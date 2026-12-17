@@ -46,8 +46,10 @@ full acceptance criteria.
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
+  - `LIV-009` (items 1, 2): Two server instances deliver every event; a reconnecting screen loads the table's snapshot and continues from the next event (`apps/server/src/modules/live/`, `apps/web/src/lib/live/`).
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
+  - `LIV-005` (items 1, 2): `GET /api/public/tables/:id` gives one table's state with the sequence number it reflects; the screen loads it after `subscribed` and reloads it after a gap or a resync (`apps/server/src/modules/live/snapshot.ts`, `apps/web/src/lib/live/snapshot-loader.ts`); item 3, the referee device, awaits its issue.
 
 #### Referee scoring ([`docs/specs/scoring.md`](docs/specs/scoring.md))
 - **Partially delivered (remaining items await their issues):**
@@ -57,6 +59,7 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
+  - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
 The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+.
 
