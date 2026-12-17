@@ -78,8 +78,7 @@
     "back": "Späť na zápasy",
     "live": "ZÁPAS PREBIEHA",
     "not_found": "Tento zápas už nie je v zozname.",
-    "score_sets": "SETY",
-    "score_points": "BODY",
-    "referee": "Rozhodca"
+    "points_line": "BODY {{a}}:{{b}}",
+    "referee_line": "Rozhodca: {{name}}"
   }
 }

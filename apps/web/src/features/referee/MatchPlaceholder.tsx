@@ -24,8 +24,8 @@ export function MatchPlaceholder({ matchId }: { matchId: string }) {
             <div className="ref-player-line"><strong>{match.playerA.name}</strong><b>{match.score?.setsA ?? 0}</b></div>
             <div className="ref-player-line"><strong>{match.playerB.name}</strong><b>{match.score?.setsB ?? 0}</b></div>
             <div className="ref-current-match-foot">
-              <span>{t("match.score_points")} {match.score?.pointsA ?? 0}:{match.score?.pointsB ?? 0}</span>
-              <span>{t("match.referee")}: {match.refereeName ?? "—"}</span>
+              <span>{t("match.points_line", { a: match.score?.pointsA ?? 0, b: match.score?.pointsB ?? 0 })}</span>
+              <span>{t("match.referee_line", { name: match.refereeName ?? "—" })}</span>
             </div>
           </article>
         ) : (
