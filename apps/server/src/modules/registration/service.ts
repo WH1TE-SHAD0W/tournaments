@@ -746,6 +746,18 @@ export async function updatePlayersDivision(
   await db.update(players).set(setFields).where(inArray(players.id, playerIds));
 }
 
+/**
+ * A timestamp as ISO 8601 text. The raw query reads Postgres text ("2026-12-02 09:00:00.123456+00"), which some browsers
+ * cannot parse, so the admin list sends the one format every client reads (REG-005 AC2: the review order).
+ */
+function isoTime(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return value.toISOString();
+  const text = String(value).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00');
+  const time = new Date(text);
+  return Number.isNaN(time.getTime()) ? text : time.toISOString();
+}
+
 export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
   const conditions: SQL[] = [];
 
@@ -787,7 +799,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
     divisionManual: Boolean(row.divisionManual),
     personalTokenHash: String(row.personalTokenHash),
     isDuplicate: Boolean(row.isDuplicate),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    createdAt: isoTime(row.createdAt),
+    updatedAt: isoTime(row.updatedAt),
   }));
 }
