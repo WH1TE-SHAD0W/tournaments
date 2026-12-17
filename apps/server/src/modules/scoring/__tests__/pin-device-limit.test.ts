@@ -122,4 +122,31 @@ describe('Referee PIN limit per device, not per address (SCO-001 AC3, PLT-004 AC
     expect((await queued).status).toBe(401);
     expect(Date.now() - started).toBeGreaterThanOrEqual(1400); // the 101st try was held 1.5 to 2 s
   }, 120_000);
+
+  it('SCO-001 AC3: over the address limit, a cookie from a wrong PIN still waits in the queue, and a cookie from a correct PIN does not', async () => {
+    // The same route with a short wait (the option the limiter takes), so the test does not sleep for seconds.
+    const quick = new Hono().route('/api/referee', createRefereeAuthRoutes(db, { slowDownMs: 500 }));
+    const from = (address: string, pin: string, cookie?: string) =>
+      quick.request('/api/referee/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address, ...(cookie ? { cookie } : {}) },
+        body: JSON.stringify({ pin }),
+      });
+    const address = '10.98.0.1';
+    const wrongCookie = deviceCookie(await from(address, '000000'));
+    expect(wrongCookie).toMatch(/\.u\./);
+    const rightCookie = deviceCookie(await from('10.98.0.9', PIN));
+    expect(rightCookie).toMatch(/\.p\./);
+    for (let i = 0; i < 99; i += 1) {
+      await from(address, '000000'); // the address is at 100 tries now
+    }
+
+    let started = Date.now();
+    expect((await from(address, '000000', wrongCookie ?? '')).status).toBe(401);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(450); // waited in the queue
+
+    started = Date.now();
+    expect((await from(address, PIN, rightCookie ?? '')).status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(400); // skipped the queue
+  });
 });

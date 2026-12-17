@@ -135,7 +135,7 @@ const pinCheckGate = new Gate(2, 50);
  * cookie wait in a queue (one at a time per address, 1.5 to 2 s each; 503 SERVER_BUSY when it is full) and a
  * log line is written. The PIN version is part of the counted subject.
  */
-export function createRefereeAuthRoutes(db: Db) {
+export function createRefereeAuthRoutes(db: Db, options: { slowDownMs?: number } = {}) {
   const limiter = createDeviceLimiter({
     db,
     scope: 'referee',
@@ -149,6 +149,8 @@ export function createRefereeAuthRoutes(db: Db) {
     countAddressAlways: true,
     issueCookieOnFailure: true,
     checkGate: pinCheckGate,
+    // Tests pass a short wait; the default is the 1.5 to 2 s of SCO-001 AC3.
+    slowDownMs: options.slowDownMs,
   });
 
   // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
