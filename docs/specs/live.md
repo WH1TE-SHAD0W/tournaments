@@ -59,7 +59,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** the client side of items 1 and 2 in `apps/web/src/lib/live` (#281, in review): a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found; the load itself waits for the table snapshot route (#209), which is not on main, so no loader is configured yet; item 3 (the referee device) waits for its issue
+- **Delivered by:** the client side of items 1 and 2 in `apps/web/src/lib/live` (#281): a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found; the load itself waits for the table snapshot route (#209), which is not on main, so no loader is configured yet; item 3 (the referee device) waits for its issue
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
