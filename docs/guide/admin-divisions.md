@@ -20,7 +20,7 @@ age range, sex rule and number of active players.
 A division with fewer than 3 active players shows a warning. Merge it with another division.
 
 ## When the actions are closed
-Names and players can change only while a division is in its first stage. Once its groups have been generated
+Names, splits and merges can change only while a division is in its first stage. Players can be moved, one by one or in bulk, until the division's groups are locked: see [admin-players.md](admin-players.md). Once its groups have been generated
 the screen says **Kategória už začala, úpravy nie sú možné.**, and once they are locked
 (**Skupiny sú zamknuté.**) the division can no longer be renamed, split or merged. A merge target must still be
 in its first stage, before its groups are generated: a division whose groups exist, locked or not, is not offered as a target, and the server refuses it.
