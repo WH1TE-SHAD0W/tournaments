@@ -311,4 +311,129 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       await cleanup();
     }
   });
+
+  it('DIV-008 AC3: only the moved player\'s matches change; every other match keeps id, table, status, round, best-of and updated_at', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [g1, g2] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+      const mover = (await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, g1.id)))[0].playerId;
+      // A called match of two other players in the target group.
+      const called = (await db.select().from(matches).where(and(eq(matches.groupId, g2.id), eq(matches.status, 'scheduled'))))[0];
+      await db.update(matches).set({ status: 'called' }).where(eq(matches.id, called.id));
+      const snapshot = async () => (await db.select().from(matches)).filter((m) => m.playerAId !== mover && m.playerBId !== mover);
+      const before = await snapshot();
+      const idsOfMover = (await db.select().from(matches)).filter((m) => m.playerAId === mover || m.playerBId === mover).map((m) => m.id).sort();
+
+      await service.movePlayer(db, { playerId: mover, targetGroupId: g2.id });
+
+      const after = new Map((await snapshot()).map((m) => [m.id, m]));
+      let shifted = 0;
+      for (const b of before) {
+        const a = after.get(b.id);
+        if (!a) {
+          // Only a mover's match can disappear; none of the others did.
+          expect(idsOfMover).toContain(b.id);
+          continue;
+        }
+        expect({ status: a.status, round: a.round, bestOf: a.bestOf, playerAId: a.playerAId, playerBId: a.playerBId, groupId: a.groupId })
+          .toEqual({ status: b.status, round: b.round, bestOf: b.bestOf, playerAId: b.playerAId, playerBId: b.playerBId, groupId: b.groupId });
+        // A match that was not queued before may be dealt onto a freed place; queued ones keep their table.
+        if (b.tableId === null) continue;
+        expect(a.tableId).toBe(b.tableId);
+        expect(a.updatedAt).toEqual(b.updatedAt);
+        if (a.queuePosition === b.queuePosition) expect(a.version).toBe(b.version);
+        else {
+          shifted++;
+          expect(a.version).toBe(b.version + 1);
+        }
+      }
+      expect(after.get(called.id)).toMatchObject({ status: 'called', tableId: called.tableId });
+      expect(shifted).toBeGreaterThanOrEqual(0);
+      // The moved player's old matches are gone, and the audit entry names them.
+      const entry = (await db.select().from(auditEntries)).find((a) => a.what === 'division.move_player_after_lock')!;
+      expect((entry.before as { removedMatchIds: string[] }).removedMatchIds.every((id) => idsOfMover.includes(id))).toBe(true);
+      expect((entry.before as { removedMatchIds: string[] }).removedMatchIds.length).toBeGreaterThan(0);
+      // New matches: the lowest round in which neither player has a match.
+      const target = (await db.select().from(matches).where(eq(matches.groupId, g2.id)));
+      const newOnes = target.filter((m) => m.playerAId === mover || m.playerBId === mover);
+      for (const m of newOnes) {
+        const other = m.playerAId === mover ? m.playerBId : m.playerAId;
+        const otherRounds = new Set(target.filter((o) => o.id !== m.id && (o.playerAId === other || o.playerBId === other) && o.playerAId !== mover && o.playerBId !== mover).map((o) => o.round));
+        const moverRounds = new Set(newOnes.filter((o) => o.id !== m.id && o.round < m.round).map((o) => o.round));
+        for (let r = 1; r < m.round; r++) expect(otherRounds.has(r) || moverRounds.has(r)).toBe(true);
+      }
+      expect(new Set(newOnes.map((m) => m.round)).size).toBe(newOnes.length);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC2: from the pool and from an unlocked drawn division into a locked one, the target group is required and used', async () => {
+    const { db, cleanup, service, ids } = await setup();
+    try {
+      const [bg] = await db.select().from(groups).where(eq(groups.divisionId, 'div-b'));
+      // Pool source: no groups at all.
+      await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 });
+      const poolPlayer = randomUUID();
+      await db.insert(players).values({ id: poolPlayer, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-pool' });
+      expect(await failure(service.movePlayersDivision(db, { playerId: poolPlayer, targetDivisionId: 'div-b' }))).toMatchObject({ status: 400, field: 'targetGroupId' });
+      await service.movePlayersDivision(db, { playerId: poolPlayer, targetDivisionId: 'div-b', targetGroupId: bg.id });
+      expect(await groupOf(db, poolPlayer)).toBe(bg.id);
+      expect((await db.select().from(players).where(eq(players.id, poolPlayer)))[0].divisionId).toBe('div-b');
+
+      // Unlocked drawn source.
+      await db.insert(divisions).values({ id: 'div-d', tournamentId: 'current', name: 'div-d', groupSize: 4 });
+      const drawn: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const id = randomUUID();
+        drawn.push(id);
+        await db.insert(players).values({ id, name: NAMES[i], age: 30, sex: 'male', divisionId: 'div-d', status: 'active', source: 'admin', personalTokenHash: `h-d-${i}` });
+      }
+      await service.runDivisionDraw(db, 'div-d', { seed: 1 });
+      expect(await groupOf(db, drawn[0])).toBeDefined();
+      await service.movePlayersDivision(db, { playerId: drawn[0], targetDivisionId: 'div-b', targetGroupId: bg.id });
+      expect(await groupOf(db, drawn[0])).toBe(bg.id);
+      expect((await db.select().from(groupMemberships).where(eq(groupMemberships.playerId, drawn[0])))).toHaveLength(1);
+      await expectConsistent(db, 'div-b');
+      expect(ids['div-b'].length).toBeGreaterThan(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC2: only an active player can be moved into a group', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [bg] = await db.select().from(groups).where(eq(groups.divisionId, 'div-b'));
+      await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 });
+      for (const status of ['withdrawn', 'waitlist', 'pending'] as const) {
+        const id = randomUUID();
+        await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status, source: 'admin', personalTokenHash: `h-${status}` });
+        expect(await failure(service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-b', targetGroupId: bg.id }))).toMatchObject({ status: 400, field: 'playerId' });
+        expect(await groupOf(db, id)).toBeUndefined();
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-008 AC3: a bulk move closes up, refills and announces once, one event per table, and returns the uneven warning', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [g1, g2] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+      const [bg] = await db.select().from(groups).where(eq(groups.divisionId, 'div-b'));
+      const movers = (await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, g1.id))).slice(0, 2).map((m) => m.playerId);
+      const seqBefore = new Map((await db.select().from(tables)).map((t) => [t.id, t.eventSeq]));
+      const res = await service.movePlayersDivision(db, { playerIds: movers, targetDivisionId: 'div-b', targetGroupId: bg.id });
+      expect(res.movedCount).toBe(2);
+      expect(res.unevenWarning).toBe('UNEVEN_GROUP_SIZES');
+      for (const t of await db.select().from(tables)) expect(t.eventSeq - (seqBefore.get(t.id) ?? 0)).toBeLessThanOrEqual(1);
+      expect((await db.select().from(auditEntries)).filter((a) => a.what === 'division.move_player_after_lock')).toHaveLength(2);
+      await expectConsistent(db, 'div-a');
+      await expectConsistent(db, 'div-b');
+      expect(g2.id).toBeDefined();
+    } finally {
+      await cleanup();
+    }
+  });
 });

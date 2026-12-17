@@ -13,7 +13,7 @@ import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
 import { refillTableQueues } from '../tables/service.js';
-import { relocatePlayerAfterLock } from './relocate.js';
+import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
 
 export interface PlacedMembership {
   id: string;
@@ -52,7 +52,7 @@ export interface DivisionsService {
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
     unevenWarning?: string;
   }>;
-  movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number }>;
+  movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number; unevenWarning?: string }>;
   swapPlayers(db: Db, input: SwapPlayersInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   movePlayer(db: Db, input: MovePlayerInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   lockDivisionGroupsAndGenerateFixtures(db: Db, divisionId: string, input?: LockGroupsInput, actorWho?: string): Promise<{
@@ -1065,21 +1065,21 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
 
-        // After the groups lock a player who has not played can still move; the unplayed fixtures of the
-        // groups involved are regenerated (DIV-003 AC2, DIV-008 AC3). Each such move writes its own audit entry.
+        // A player who has not played can still move when the source or the target division is locked
+        // (DIV-003 AC2): into a locked division a target group is required. Everybody is moved first;
+        // then the queues are closed up, refilled and announced once (DIV-008 AC3). Each player gets his
+        // own audit entry.
         const relocated = new Set<string>();
         for (const player of playerRecords) {
-          if (!player.divisionId) continue;
-          const divisionGroups = await tx.select().from(groups).where(eq(groups.divisionId, player.divisionId));
-          if (divisionGroups.some((g) => g.locked)) {
-            await relocatePlayerAfterLock(
-              tx,
-              { playerId: player.id, targetDivisionId: input.targetDivisionId, targetGroupId: input.targetGroupId, manual: true },
-              actorWho
-            );
-            relocated.add(player.id);
-          }
+          if (await needsRelocation(tx, player.divisionId, input.targetDivisionId)) relocated.add(player.id);
         }
+        const relocation = await relocatePlayersAfterLock(
+          tx,
+          playerRecords
+            .filter((p) => relocated.has(p.id))
+            .map((p) => ({ playerId: p.id, targetDivisionId: input.targetDivisionId, targetGroupId: input.targetGroupId })),
+          actorWho
+        );
 
         // Before the lock: update players division and remove them from the previous division's groups.
         const plain = playerRecords.filter((p) => !relocated.has(p.id));
@@ -1112,7 +1112,7 @@ export function createDivisionsService(): DivisionsService {
           });
         }
 
-        return { movedCount: pIds.length };
+        return { movedCount: pIds.length, unevenWarning: relocation.unevenWarning };
       });
     },
 
@@ -1244,7 +1244,7 @@ export function createDivisionsService(): DivisionsService {
           if (mem.groupLocked && targetGroup.locked && targetGroup.divisionId === mem.divisionId) {
             const moved = await relocatePlayerAfterLock(
               tx,
-              { playerId: input.playerId, targetDivisionId: mem.divisionId, targetGroupId: input.targetGroupId, manual: false },
+              { playerId: input.playerId, targetDivisionId: mem.divisionId, targetGroupId: input.targetGroupId },
               actorWho
             );
             return { success: true as const, unevenWarning: moved.unevenWarning };
