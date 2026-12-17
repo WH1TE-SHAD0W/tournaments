@@ -2,38 +2,63 @@ import './divisions.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Braces, CircleAlert, Plus, RefreshCw, Users } from 'lucide-react';
+import { CircleAlert, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminRequest } from '../admin/admin-api';
-import { EmptyState, PanelHeading, StatCard } from '../admin/shared';
-import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { EmptyState } from '../admin/shared';
+import { RpcError, RpcNetworkError, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, divisionsKey, membershipKey } from './divisions-api';
+import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, divisionsKey, membershipKey, playersKey } from './divisions-api';
 import {
   checkDivisionForm,
-  isDivisionLocked,
-  isTooSmall,
+  isDivisionClosed,
   membersByDivision,
   sortDivisions,
   splitPlayerIds,
   type AdminDivision,
+  type DivisionMembers,
   type FormProblem,
 } from './divisions-model';
 
 type OpenAction = { kind: ActionKind; divisionId: string } | null;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
-
-/** What the admin sees when a request fails: a lock or a changed list is shown as such, the server's code otherwise. */
-function describeError(error: unknown, t: (key: 'screen.error.locked' | 'screen.error.stale' | 'screen.error.network' | 'screen.error.unknown') => string): { text: string; refresh: boolean } {
-  if (error instanceof RpcError) {
-    if (error.status === 409) return { text: t('screen.error.locked'), refresh: true };
-    if (error.status === 400 && error.field === 'playerIds') return { text: t('screen.error.stale'), refresh: true };
-    return { text: translateErrorCode(error.code), refresh: false };
-  }
-  if (error instanceof RpcNetworkError) return { text: t('screen.error.network'), refresh: false };
-  return { text: t('screen.error.unknown'), refresh: false };
+type ErrorKey = 'screen.error.locked' | 'screen.error.stale' | 'screen.error.retry' | 'screen.error.network';
+/** What a failed request shows: a text key of this screen, or the server's code when the screen has no text for it. */
+interface Failure {
+  key?: ErrorKey;
+  code?: string;
+  refresh: boolean;
 }
+
+/** Only MATCH_LOCKED means the groups are locked; a conflict or a request still in progress asks for another try. */
+function failureOf(error: unknown): Failure {
+  if (error instanceof RpcError) {
+    if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.locked', refresh: true };
+    if (error.status === 404) return { code: error.code, refresh: true };
+    if (error.status === 400 && error.field === 'playerIds') return { key: 'screen.error.stale', refresh: true };
+    if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { key: 'screen.error.retry', refresh: false };
+    return { code: error.code, refresh: false };
+  }
+  if (error instanceof RpcNetworkError) return { key: 'screen.error.network', refresh: false };
+  return { key: 'screen.error.retry', refresh: false };
+}
+
+interface Attempt {
+  fingerprint: string;
+  id: string;
+}
+
+/**
+ * The id of a create or a split is made at its first attempt and kept while the input stays the same, so a retry
+ * after a lost answer is the same request and cannot make a second division. A changed input gets a new id.
+ */
+function attemptId(slot: { current: Attempt | null }, fingerprint: string): string {
+  if (slot.current?.fingerprint !== fingerprint) slot.current = { fingerprint, id: `div-${randomRequestId()}` };
+  return slot.current.id;
+}
+
+const LIST_ID = 'divisions-list';
 
 /**
  * The admin divisions screen (DIV-003 AC1): create, rename, split and merge divisions while their groups are not
@@ -56,73 +81,92 @@ export function DivisionsScreen() {
 
   const [notice, setNotice] = useState<Notice>(null);
   const [open, setOpen] = useState<OpenAction>(null);
+  // The element that gets the focus when the open form closes (the button that opened it, or the new-division field).
   const returnFocusTo = useRef<string | null>(null);
+  const createAttempt = useRef<Attempt | null>(null);
+  const splitAttempt = useRef<Attempt | null>(null);
 
-  // Create form state.
   const [newName, setNewName] = useState('');
   const [newMin, setNewMin] = useState('0');
   const [newMax, setNewMax] = useState('120');
   const [newSex, setNewSex] = useState<AdminDivision['sexRule']>('any');
   const [createProblem, setCreateProblem] = useState<FormProblem | null>(null);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: divisionsKey });
+  const invalidateDivisions = () => queryClient.invalidateQueries({ queryKey: divisionsKey });
   const failed = (error: unknown) => {
-    const { text, refresh } = describeError(error, t);
-    setNotice({ tone: 'error', text });
-    if (refresh) void invalidate();
+    const { key, code, refresh } = failureOf(error);
+    setNotice({ tone: 'error', text: key ? t(key) : translateErrorCode(code ?? 'INTERNAL_ERROR') });
+    if (refresh) void invalidateDivisions();
   };
-  const succeeded = (text: string) => {
+  const succeeded = (text: string, movedPlayers: boolean) => {
     setNotice({ tone: 'status', text });
     setOpen(null);
-    void invalidate();
+    void invalidateDivisions();
+    if (movedPlayers) void queryClient.invalidateQueries({ queryKey: playersKey });
   };
 
   const createMutation = useMutation({
-    mutationFn: (input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) =>
-      adminRequest(queryClient, () => createDivision(input)),
+    mutationFn: (input: { id: string; name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) =>
+      adminRequest(queryClient, () => createDivision(input.id, input)),
     onSuccess: () => {
+      createAttempt.current = null;
       setNewName('');
-      succeeded(t('screen.create.created'));
+      setNewMin('0');
+      setNewMax('120');
+      setNewSex('any');
+      setCreateProblem(null);
+      returnFocusTo.current = 'new-division';
+      succeeded(t('screen.create.created'), false);
     },
     onError: failed,
   });
   const renameMutation = useMutation({
     mutationFn: (input: { id: string; name: string }) => adminRequest(queryClient, () => renameDivision(input.id, input.name)),
-    onSuccess: () => succeeded(t('screen.rename.saved')),
+    onSuccess: () => succeeded(t('screen.rename.saved'), false),
     onError: failed,
   });
   const splitMutation = useMutation({
-    mutationFn: (input: Parameters<typeof splitDivision>[0]) => adminRequest(queryClient, () => splitDivision(input)),
-    onSuccess: () => succeeded(t('screen.split.done')),
+    mutationFn: (input: { id: string; body: Parameters<typeof splitDivision>[1] }) => adminRequest(queryClient, () => splitDivision(input.id, input.body)),
+    onSuccess: () => {
+      splitAttempt.current = null;
+      succeeded(t('screen.split.done'), true);
+    },
     onError: failed,
   });
   const mergeMutation = useMutation({
     mutationFn: (input: { source: string; target: string }) => adminRequest(queryClient, () => mergeDivisions(input.source, input.target)),
-    onSuccess: () => succeeded(t('screen.merge.done')),
+    onSuccess: () => succeeded(t('screen.merge.done'), true),
     onError: failed,
   });
   const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending;
 
-  // After Escape or a finished action, focus goes back to the button that opened the form.
+  // Focus goes back once the form has closed and no request is running: to the opener, or to the list when the
+  // opener has gone (a merge removes its source).
   useEffect(() => {
-    if (open === null && returnFocusTo.current) {
-      document.getElementById(returnFocusTo.current)?.focus();
-      returnFocusTo.current = null;
-    }
-  }, [open]);
+    if (open !== null || busy || returnFocusTo.current === null) return;
+    const element = document.getElementById(returnFocusTo.current) ?? document.getElementById(LIST_ID);
+    element?.focus();
+    returnFocusTo.current = null;
+  }, [open, busy]);
 
   const divisions = useMemo(() => sortDivisions(divisionsQuery.data ?? []), [divisionsQuery.data]);
+  const membersLoaded = membershipQuery.data !== undefined;
+  const membersFailed = membershipQuery.isError && !membersLoaded;
+  const membersStale = membershipQuery.isError && membersLoaded;
   const members = useMemo(() => membersByDivision(membershipQuery.data ?? []), [membershipQuery.data]);
-  const smallCount = divisions.filter((division) => isTooSmall(members.get(division.id)?.length ?? 0)).length;
-  const playerTotal = divisions.reduce((sum, division) => sum + (members.get(division.id)?.length ?? 0), 0);
+  const divisionsLoaded = divisionsQuery.data !== undefined;
+  const loadFailed = divisionsQuery.isError && !divisionsLoaded;
+  const stale = divisionsQuery.isError && divisionsLoaded;
+  const activeTotal = divisions.reduce((sum, division) => sum + (members.get(division.id)?.active ?? 0), 0);
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = checkDivisionForm({ name: newName, minAge: newMin, maxAge: newMax });
+    const problem = checkDivisionForm({ name: newName, minAge: newMin, maxAge: newMax, taken: divisions.map((division) => division.name) });
     setCreateProblem(problem);
     if (problem) return;
     setNotice(null);
-    createMutation.mutate({ name: newName.trim(), minAge: Number(newMin), maxAge: Number(newMax), sexRule: newSex });
+    const input = { name: newName.trim(), minAge: Number(newMin), maxAge: Number(newMax), sexRule: newSex };
+    createMutation.mutate({ id: attemptId(createAttempt, JSON.stringify(input)), ...input });
   }
 
   function openAction(kind: ActionKind, divisionId: string, triggerId: string) {
@@ -131,13 +175,9 @@ export function DivisionsScreen() {
     setOpen({ kind, divisionId });
   }
 
-  function closeAction() {
-    setOpen(null);
-  }
-
-  const divisionsLoaded = divisionsQuery.data !== undefined;
-  const loadFailed = divisionsQuery.isError && !divisionsLoaded;
-  const stale = divisionsQuery.isError && divisionsLoaded;
+  const createErrorShown = createProblem !== null;
+  const createInvalidName = createProblem === 'nameRequired' || createProblem === 'duplicateName';
+  const createInvalidAge = createProblem === 'ageInvalid' || createProblem === 'ageRange';
 
   return (
     <div className="admin-screen-content admin-divisions">
@@ -151,16 +191,35 @@ export function DivisionsScreen() {
                 placeholder={t('screen.create.placeholder')}
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
-                aria-invalid={createProblem === 'nameRequired' ? true : undefined}
+                aria-invalid={createInvalidName ? true : undefined}
+                aria-describedby={createErrorShown ? 'new-division-error' : undefined}
               />
             </label>
             <label className="admin-field">
               <span>{t('screen.create.minAge')}</span>
-              <input type="number" inputMode="numeric" min={0} max={120} value={newMin} onChange={(event) => setNewMin(event.target.value)} />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={120}
+                value={newMin}
+                onChange={(event) => setNewMin(event.target.value)}
+                aria-invalid={createInvalidAge ? true : undefined}
+                aria-describedby={createErrorShown ? 'new-division-error' : undefined}
+              />
             </label>
             <label className="admin-field">
               <span>{t('screen.create.maxAge')}</span>
-              <input type="number" inputMode="numeric" min={0} max={120} value={newMax} onChange={(event) => setNewMax(event.target.value)} />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={120}
+                value={newMax}
+                onChange={(event) => setNewMax(event.target.value)}
+                aria-invalid={createInvalidAge ? true : undefined}
+                aria-describedby={createErrorShown ? 'new-division-error' : undefined}
+              />
             </label>
             <label className="admin-field">
               <span>{t('screen.create.sex')}</span>
@@ -176,17 +235,16 @@ export function DivisionsScreen() {
             {t('screen.create.submit')}
           </button>
         </form>
+        {membersLoaded && divisionsLoaded && (
+          <span className="admin-muted-count">
+            {t('screen.summary', { players: t('screen.playersCount', { count: activeTotal }), divisions: t('screen.divisionsCount', { count: divisions.length }) })}
+          </span>
+        )}
         {createProblem && (
-          <p className="admin-field-error" role="alert">
+          <p id="new-division-error" className="admin-field-error" role="alert">
             {t(`screen.validation.${createProblem}`)}
           </p>
         )}
-      </div>
-
-      <div className="admin-stat-row">
-        <StatCard label={t('screen.stats.divisions')} value={divisions.length} icon={<Braces aria-hidden="true" />} meta={t('screen.stats.divisionsMeta')} />
-        <StatCard label={t('screen.stats.players')} value={playerTotal} icon={<Users aria-hidden="true" />} meta={t('screen.stats.playersMeta')} />
-        <StatCard label={t('screen.stats.small')} value={smallCount} icon={<CircleAlert aria-hidden="true" />} meta={t('screen.stats.smallMeta')} />
       </div>
 
       {notice && (
@@ -195,77 +253,95 @@ export function DivisionsScreen() {
         </p>
       )}
 
-      <section className="admin-panel">
-        <PanelHeading eyebrow={t('screen.list.eyebrow')} title={t('screen.list.title')} />
+      {membersFailed && (
+        <div className="admin-notice admin-notice-stale" role="alert">
+          <span>{t('screen.members.failed')}</span>
+          <button className="admin-secondary-button" type="button" onClick={() => void membershipQuery.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {t('screen.refresh')}
+          </button>
+        </div>
+      )}
+      {membersStale && (
+        <div className="admin-notice admin-notice-stale" role="alert">
+          <span>{t('screen.members.stale')}</span>
+          <button className="admin-secondary-button" type="button" onClick={() => void membershipQuery.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {t('screen.refresh')}
+          </button>
+        </div>
+      )}
 
-        {divisionsQuery.isPending && (
-          <p className="admin-loading" role="status" aria-busy="true">
-            {t('screen.loading')}
-          </p>
-        )}
+      {divisionsQuery.isPending && (
+        <p className="admin-loading" role="status" aria-busy="true">
+          {t('screen.loading')}
+        </p>
+      )}
 
-        {loadFailed && (
-          <div className="admin-load-error">
-            <EmptyState title={t('screen.loadError.title')} detail={`${t('screen.loadError.detail')} ${describeError(divisionsQuery.error, t).text}`} />
-            <button className="admin-secondary-button" type="button" onClick={() => void divisionsQuery.refetch()}>
-              <RefreshCw aria-hidden="true" />
-              {t('screen.refresh')}
-            </button>
-          </div>
-        )}
+      {loadFailed && (
+        <div className="admin-load-error">
+          <EmptyState title={t('screen.loadError.title')} detail={`${t('screen.loadError.detail')} ${failureText(divisionsQuery.error, t)}`} />
+          <button className="admin-secondary-button" type="button" onClick={() => void divisionsQuery.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {t('screen.refresh')}
+          </button>
+        </div>
+      )}
 
-        {stale && (
-          <div className="admin-notice admin-notice-stale" role="alert">
-            <span>{t('screen.stale')}</span>
-            <button className="admin-secondary-button" type="button" onClick={() => void divisionsQuery.refetch()}>
-              <RefreshCw aria-hidden="true" />
-              {t('screen.refresh')}
-            </button>
-          </div>
-        )}
+      {stale && (
+        <div className="admin-notice admin-notice-stale" role="alert">
+          <span>{t('screen.stale')}</span>
+          <button className="admin-secondary-button" type="button" onClick={() => void divisionsQuery.refetch()}>
+            <RefreshCw aria-hidden="true" />
+            {t('screen.refresh')}
+          </button>
+        </div>
+      )}
 
-        {divisionsLoaded && divisions.length === 0 && <EmptyState title={t('screen.empty.title')} detail={t('screen.empty.detail')} />}
+      {divisionsLoaded && divisions.length === 0 && <EmptyState title={t('screen.empty.title')} detail={t('screen.empty.detail')} />}
 
-        {divisionsLoaded && divisions.length > 0 && (
-          <div className="admin-division-list">
-            {divisions.map((division) => {
-              const pool = divisions.filter((other) => other.id !== division.id && !isDivisionLocked(other));
-              const openKind = open?.divisionId === division.id ? open.kind : null;
-              return (
-                <DivisionCard
-                  key={division.id}
-                  division={division}
-                  memberCount={members.get(division.id)?.length ?? 0}
-                  targets={pool}
-                  openKind={openKind}
-                  busy={busy}
-                  onOpen={(kind, triggerId) => openAction(kind, division.id, triggerId)}
-                  onClose={closeAction}
-                  onRename={(name) => {
-                    setNotice(null);
-                    renameMutation.mutate({ id: division.id, name });
-                  }}
-                  onSplit={(name) => {
-                    setNotice(null);
-                    splitMutation.mutate({
-                      sourceDivisionId: division.id,
-                      newName: name,
-                      minAge: division.minAge,
-                      maxAge: division.maxAge,
-                      sexRule: division.sexRule,
-                      playerIds: splitPlayerIds(members.get(division.id) ?? []),
-                    });
-                  }}
-                  onMerge={(targetId) => {
-                    setNotice(null);
-                    mergeMutation.mutate({ source: division.id, target: targetId });
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
-      </section>
+      {divisionsLoaded && divisions.length > 0 && (
+        <div id={LIST_ID} tabIndex={-1} className="admin-division-list">
+          {divisions.map((division) => {
+            const others = divisions.filter((other) => other.id !== division.id);
+            const openKind = open?.divisionId === division.id ? open.kind : null;
+            return (
+              <DivisionCard
+                key={division.id}
+                division={division}
+                members={membersLoaded ? members.get(division.id) ?? EMPTY_MEMBERS : undefined}
+                membersFailed={membersFailed}
+                otherNames={others.map((other) => other.name)}
+                targets={others.filter((other) => !isDivisionClosed(other))}
+                openKind={openKind}
+                busy={busy}
+                onOpen={(kind, triggerId) => openAction(kind, division.id, triggerId)}
+                onClose={() => setOpen(null)}
+                onRename={(name) => {
+                  setNotice(null);
+                  renameMutation.mutate({ id: division.id, name });
+                }}
+                onSplit={(name) => {
+                  setNotice(null);
+                  const body = {
+                    sourceDivisionId: division.id,
+                    newName: name,
+                    minAge: division.minAge,
+                    maxAge: division.maxAge,
+                    sexRule: division.sexRule,
+                    playerIds: splitPlayerIds(members.get(division.id)?.movable ?? []),
+                  };
+                  splitMutation.mutate({ id: attemptId(splitAttempt, JSON.stringify(body)), body });
+                }}
+                onMerge={(targetId) => {
+                  setNotice(null);
+                  mergeMutation.mutate({ source: division.id, target: targetId });
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
 
       <div className="admin-info-strip">
         <CircleAlert aria-hidden="true" />
@@ -273,4 +349,12 @@ export function DivisionsScreen() {
       </div>
     </div>
   );
+}
+
+const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [] };
+
+/** Text for a failed load (the list of divisions): the same mapping as the actions. */
+function failureText(error: unknown, t: (key: ErrorKey) => string): string {
+  const { key, code } = failureOf(error);
+  return key ? t(key) : translateErrorCode(code ?? 'INTERNAL_ERROR');
 }

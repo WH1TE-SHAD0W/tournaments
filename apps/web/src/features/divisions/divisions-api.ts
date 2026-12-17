@@ -1,5 +1,4 @@
 import { api } from '@/lib/api';
-import { randomRequestId } from '@/lib/rpc';
 import type { AdminDivision, PlayerMembership } from './divisions-model';
 
 /**
@@ -20,6 +19,8 @@ const divisionsRoutes = (api.api.admin as unknown as { divisions: DivisionsRoute
 /** Cache keys: they start with `admin`, so a sign-out drops them with the rest (see admin-api.ts). */
 export const divisionsKey = ['admin', 'divisions'] as const;
 export const membershipKey = ['admin', 'divisions', 'membership'] as const;
+/** The admin players list (owned by the players screen); a split or merge moves players, so it is refreshed too. */
+export const playersKey = ['admin', 'players'] as const;
 
 /** Lists the divisions of the current tournament (DIV-001). */
 export async function fetchDivisions(): Promise<AdminDivision[]> {
@@ -34,9 +35,12 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
   return body.players.map((player) => ({ id: player.id, divisionId: player.divisionId, status: player.status }));
 }
 
-/** DIV-003 AC1: creates a division; its id is made here, the server only needs it to be unique. */
-export async function createDivision(input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
-  const res = await divisionsRoutes.$post({ json: { id: `div-${randomRequestId()}`, ...input } });
+/**
+ * DIV-003 AC1: creates a division. The id comes from the caller and is kept across retries of the same input
+ * (see `useAttemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
+ */
+export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
+  const res = await divisionsRoutes.$post({ json: { id, ...input } });
   return res.json();
 }
 
@@ -50,7 +54,7 @@ export async function renameDivision(id: string, name: string) {
  * DIV-003 AC1: splits a division. The new division takes the given players and the rule of its source;
  * the server refuses a source whose groups are locked.
  */
-export async function splitDivision(input: {
+export async function splitDivision(id: string, input: {
   sourceDivisionId: string;
   newName: string;
   minAge: number;
@@ -62,7 +66,7 @@ export async function splitDivision(input: {
     json: {
       sourceDivisionId: input.sourceDivisionId,
       newDivision: {
-        id: `div-${randomRequestId()}`,
+        id,
         name: input.newName,
         minAge: input.minAge,
         maxAge: input.maxAge,

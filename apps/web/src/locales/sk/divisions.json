@@ -11,24 +11,19 @@
       "title": "Zatiaľ nie sú žiadne kategórie.",
       "detail": "Vytvorte prvú vekovú kategóriu."
     },
-    "stats": {
-      "divisions": "KATEGÓRIE",
-      "divisionsMeta": "vekové kategórie turnaja",
-      "players": "HRÁČI V KATEGÓRIÁCH",
-      "playersMeta": "bez odstúpených hráčov",
-      "small": "MALÉ KATEGÓRIE",
-      "smallMeta": "pod 3 hráče"
-    },
+    "summary": "{{players}} V {{divisions}}",
     "playersCount_one": "{{count}} hráč",
+    "playersCount": "{{count}} hráčov",
     "playersCount_few": "{{count}} hráči",
     "playersCount_many": "{{count}} hráča",
     "playersCount_other": "{{count}} hráčov",
     "divisionsCount_one": "{{count}} kategória",
+    "divisionsCount": "{{count}} kategórií",
     "divisionsCount_few": "{{count}} kategórie",
     "divisionsCount_many": "{{count}} kategórie",
     "divisionsCount_other": "{{count}} kategórií",
     "ageSex": "Vek {{min}}–{{max}} · {{sex}}",
-    "info": "Odporúčaný počet pre jednu skupinu sú 4 hráči. Kategórie s menším počtom označujeme upozornením.",
+    "info": "Odporúčaný počet pre jednu skupinu sú 4 hráči. Kategórie, v ktorých je menej ako 3 hráči, označujeme upozornením.",
     "create": {
       "label": "Názov novej kategórie",
       "placeholder": "Vytvoriť vekovú kategóriu…",
@@ -47,11 +42,18 @@
       "kind": "SKUPINY · BERGEROV ROZPIS · PLAY-OFF",
       "playerCount": "HRÁČI"
     },
+    "members": {
+      "loading": "Načítavajú sa hráči…",
+      "unavailable": "Počet hráčov nie je k dispozícii.",
+      "failed": "Hráčov sa nepodarilo načítať. Počty a upozornenia sa nezobrazia.",
+      "stale": "Počty hráčov nemusia byť aktuálne."
+    },
     "small": {
       "title": "V kategórii je málo hráčov.",
       "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
     },
     "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.",
+    "started": "Kategória už začala, úpravy nie sú možné.",
     "actions": {
       "rename": "Premenovať",
       "split": "Rozdeliť",
@@ -67,7 +69,7 @@
       "label": "Názov novej kategórie",
       "submit": "Rozdeliť rovnomerne",
       "cancel": "Zrušiť",
-      "hint": "Polovica hráčov prejde do novej kategórie.",
+      "hint": "Druhá polovica hráčov podľa mena prejde do novej kategórie a stratí miesta v skupinách. Vek a pohlavie sa skopírujú zo zdrojovej kategórie.",
       "tooFew": "Na rozdelenie sú potrební aspoň 2 hráči.",
       "done": "Kategória bola rozdelená."
     },
@@ -75,13 +77,17 @@
       "label": "Zlúčiť do kategórie",
       "placeholder": "Zlúčiť do…",
       "submit": "Zlúčiť hráčov",
+      "confirm": "Zlúčiť {{source}} do {{target}}: presunie sa {{players}}. Hráči stratia miesta v skupinách a kategória {{source}} sa zruší.",
+      "confirmSubmit": "Potvrdiť zlúčenie",
       "cancel": "Zrušiť",
-      "hint": "Hráči prejdú do cieľovej kategórie a zdrojová kategória sa zruší.",
+      "hint": "Hráči prejdú do cieľovej kategórie a stratia miesta v skupinách. Zdrojová kategória sa zruší.",
       "none": "Nie je žiadna iná kategória, do ktorej by sa dala zlúčiť.",
       "done": "Kategórie boli zlúčené."
     },
     "validation": {
       "nameRequired": "Zadajte názov kategórie.",
+      "duplicateName": "Zadaj jedinečný názov kategórie.",
+      "duplicateNewName": "Zadaj jedinečný názov novej kategórie.",
       "ageInvalid": "Zadajte celé číslo od 0 do 120.",
       "ageRange": "Najnižší vek nesmie byť vyšší ako najvyšší.",
       "targetRequired": "Vyberte cieľovú kategóriu."
@@ -89,12 +95,8 @@
     "error": {
       "locked": "Skupiny sa medzitým zamkli. Zoznam sa obnovil.",
       "stale": "Údaje sa medzitým zmenili. Zoznam sa obnovil.",
-      "network": "Nie je spojenie so serverom. Skúste to znova.",
-      "unknown": "Akciu sa nepodarilo vykonať. Skúste to znova."
-    },
-    "list": {
-      "eyebrow": "VEKOVÉ KATEGÓRIE",
-      "title": "Kategórie a hráči"
+      "retry": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
+      "network": "Nie je spojenie so serverom. Skúste to znova."
     }
   }
 }

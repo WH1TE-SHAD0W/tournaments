@@ -107,6 +107,9 @@ test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and
   await seniori.getByRole('button', { name: 'Zlúčiť' }).click();
   await seniori.getByRole('combobox', { name: 'Zlúčiť do kategórie' }).selectOption({ label: 'Mladší žiaci 2' });
   await seniori.getByRole('button', { name: 'Zlúčiť hráčov' }).click();
+  // The first step names the source, the target and the players; the confirm button arms after a short pause.
+  await expect(seniori.getByText('Zlúčiť Seniori do Mladší žiaci 2: presunie sa 0 hráčov.')).toBeVisible();
+  await seniori.getByRole('button', { name: 'Potvrdiť zlúčenie' }).click();
   await expect(page.getByRole('heading', { level: 3, name: 'Seniori', exact: true })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Kategórie boli zlúčené.' })).toBeVisible();
 });

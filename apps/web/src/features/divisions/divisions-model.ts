@@ -17,31 +17,46 @@ export interface PlayerMembership {
   status: string;
 }
 
-/** DIV-002 AC4: a division with fewer players than this is flagged so the admin can merge it. */
+/** The players of one division as this screen counts them. */
+export interface DivisionMembers {
+  /** Active players: the number shown and the basis of the too-small warning (DIV-002 AC4). */
+  active: number;
+  /** Ids of the players a split may move (every player who is not withdrawn), in the server's name order. */
+  movable: string[];
+}
+
+/** DIV-002 AC4: a division with fewer active players than this is flagged so the admin can merge it. */
 export const SMALL_DIVISION_MIN_PLAYERS = 3;
 
 /**
- * DIV-003 AC1: reshaping is allowed only while the division's groups are not locked. The server refuses
- * every change once the stage has left `pool`, so the screen shows the same state instead of a failed request.
+ * DIV-003 AC1: changes are allowed only while the division is in stage `pool`. The server refuses every change
+ * once the stage has left `pool`, `started` included (groups generated, not yet locked), so the screen closes the
+ * actions in the same stages instead of letting the request fail.
  */
-export function isDivisionLocked(division: Pick<AdminDivision, 'stage'>): boolean {
+export function isDivisionClosed(division: Pick<AdminDivision, 'stage'>): boolean {
   return division.stage !== 'pool';
 }
 
-/** Members of each division: withdrawn players are not in a division for this screen. */
-export function membersByDivision(players: readonly PlayerMembership[]): Map<string, string[]> {
-  const map = new Map<string, string[]>();
+/** True only once the groups are locked, which happens at `group_stage` and later. */
+export function hasLockedGroups(division: Pick<AdminDivision, 'stage'>): boolean {
+  return division.stage === 'group_stage' || division.stage === 'playoffs' || division.stage === 'completed';
+}
+
+/** Members of each division: withdrawn players are in no division for this screen. Order is the server's (name order). */
+export function membersByDivision(players: readonly PlayerMembership[]): Map<string, DivisionMembers> {
+  const map = new Map<string, DivisionMembers>();
   for (const player of players) {
     if (player.divisionId === null || player.status === 'withdrawn') continue;
-    const list = map.get(player.divisionId);
-    if (list) list.push(player.id);
-    else map.set(player.divisionId, [player.id]);
+    const entry = map.get(player.divisionId) ?? { active: 0, movable: [] };
+    entry.movable.push(player.id);
+    if (player.status === 'active') entry.active += 1;
+    map.set(player.divisionId, entry);
   }
   return map;
 }
 
-export function isTooSmall(memberCount: number): boolean {
-  return memberCount < SMALL_DIVISION_MIN_PLAYERS;
+export function isTooSmall(activeCount: number): boolean {
+  return activeCount < SMALL_DIVISION_MIN_PLAYERS;
 }
 
 /** Divisions in Slovak order by name (I18N-005), without touching the input. */
@@ -50,23 +65,42 @@ export function sortDivisions(divisions: readonly AdminDivision[]): AdminDivisio
 }
 
 /**
- * The players who move into the new division when a division is split evenly: the second half in the
- * given order. With an odd count the source keeps the extra player.
+ * The players who move into the new division when a division is split evenly: the second half of the movable
+ * players in the given order (by name). With an odd count the source keeps the extra player.
  */
-export function splitPlayerIds(memberIds: readonly string[]): string[] {
-  return memberIds.slice(Math.ceil(memberIds.length / 2));
+export function splitPlayerIds(movableIds: readonly string[]): string[] {
+  return movableIds.slice(Math.ceil(movableIds.length / 2));
 }
 
-export type FormProblem = 'nameRequired' | 'ageInvalid' | 'ageRange';
+/** Names compare without case and outside spaces, as the prototype's duplicate check does. */
+export function isDuplicateName(name: string, taken: readonly string[]): boolean {
+  const key = name.trim().toLocaleLowerCase('sk');
+  return taken.some((other) => other.trim().toLocaleLowerCase('sk') === key);
+}
 
-/** Checks a division's name and age range the way the server does (DIV-001 AC1-3, createDivisionSchema). */
-export function checkDivisionForm(input: { name: string; minAge: string; maxAge: string }): FormProblem | null {
+export type FormProblem = 'nameRequired' | 'ageInvalid' | 'ageRange' | 'duplicateName' | 'duplicateNewName';
+
+/**
+ * Checks a division's name and age range the way the server does (DIV-001 AC1-3, createDivisionSchema), and the name
+ * against the other divisions (`taken`, the names that may not repeat).
+ */
+export function checkDivisionForm(input: { name: string; minAge: string; maxAge: string; taken: readonly string[] }): FormProblem | null {
   if (input.name.trim() === '') return 'nameRequired';
+  if (isDuplicateName(input.name, input.taken)) return 'duplicateName';
   const min = toAge(input.minAge);
   const max = toAge(input.maxAge);
   if (min === null || max === null) return 'ageInvalid';
   if (min > max) return 'ageRange';
   return null;
+}
+
+/**
+ * The name check of a rename or a split. The duplicate message differs as in the prototype: "názov kategórie" for a
+ * rename, "názov novej kategórie" for a split (`duplicate`).
+ */
+export function checkName(name: string, taken: readonly string[], duplicate: 'duplicateName' | 'duplicateNewName'): FormProblem | null {
+  if (name.trim() === '') return 'nameRequired';
+  return isDuplicateName(name, taken) ? duplicate : null;
 }
 
 function toAge(text: string): number | null {

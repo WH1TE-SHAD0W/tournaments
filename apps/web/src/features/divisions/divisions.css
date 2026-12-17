@@ -35,16 +35,6 @@
 .admin-divisions .admin-small-primary:disabled { cursor: not-allowed; opacity: .45; }
 .admin-divisions .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
 .admin-divisions .admin-secondary-button:hover { border-color: var(--primary); color: var(--primary); }
-.admin-divisions .admin-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.admin-divisions .admin-stat-card { min-height: 84px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 10px; background: var(--surface); }
-.admin-divisions .admin-stat-card header { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .06em; }
-.admin-divisions .admin-stat-card header svg { width: 14px; height: 14px; }
-.admin-divisions .admin-stat-card > strong { margin-top: 6px; font: 720 26px 'Geist Mono', monospace; letter-spacing: -.06em; }
-.admin-divisions .admin-stat-card small { margin-top: 2px; color: var(--muted-foreground); font-size: 11px; }
-.admin-divisions .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--surface); }
-.admin-divisions .admin-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.admin-divisions .admin-panel-heading > div > span { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .09em; }
-.admin-divisions .admin-panel-heading h2 { margin: 4px 0 0; font-size: 18px; letter-spacing: -.03em; }
 .admin-divisions .admin-division-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .admin-divisions .admin-division-card { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--background); }
 .admin-divisions .admin-division-card.division-small { border-color: color-mix(in srgb, var(--warning), transparent 52%); }
@@ -88,13 +78,13 @@
 .admin-divisions .admin-info-strip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
 .admin-divisions .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
 
+.admin-divisions .admin-muted-count { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
+.admin-divisions .admin-division-count-note { max-width: 96px; color: var(--muted-foreground); font-size: 11px; text-align: right; }
+
 @media (max-width: 1050px) {
   .admin-divisions .admin-division-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .admin-divisions .admin-stat-row { grid-template-columns: 1fr; gap: 6px; }
-  .admin-divisions .admin-stat-card { min-height: 0; }
-  .admin-divisions .admin-stat-card > strong { font-size: 22px; }
   .admin-divisions .admin-create-fields .admin-field { flex: 1 1 calc(50% - 8px); }
   .admin-divisions .admin-create-fields .admin-field:first-child { flex: 1 1 100%; }
   .admin-divisions .admin-create-division .admin-primary-button { width: 100%; }

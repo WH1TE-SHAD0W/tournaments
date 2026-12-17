@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { DivisionsScreen } from '../DivisionsScreen';
 
-// Synthetic data only (docs/05-slovak.md names); the fake server keeps state between the calls of one test.
+// Synthetic data only: division names from the admin prototype, player ids made up for this test.
 interface FakeDivision { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string }
 interface FakePlayer { id: string; divisionId: string | null; status: string }
 interface FakeState {
@@ -14,19 +14,14 @@ interface FakeState {
   players: FakePlayer[];
   calls: Array<{ method: string; path: string; body: unknown }>;
   listStatus?: number;
+  playersStatus?: number;
   mutationStatus?: number;
   mutationCode?: string;
+  dropNextPost?: boolean;
 }
 
-const division = (id: string, name: string, extra: Partial<FakeDivision> = {}): FakeDivision => ({
-  id,
-  name,
-  minAge: 0,
-  maxAge: 120,
-  sexRule: 'any',
-  stage: 'pool',
-  ...extra,
-});
+const division = (id: string, name: string, extra: Partial<FakeDivision> = {}): FakeDivision => ({ id, name, minAge: 0, maxAge: 120, sexRule: 'any', stage: 'pool', ...extra });
+const pid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 function setup(overrides: Partial<FakeState> = {}): FakeState {
   return {
@@ -35,14 +30,15 @@ function setup(overrides: Partial<FakeState> = {}): FakeState {
       division('d-deti', 'Deti', { minAge: 0, maxAge: 17 }),
       division('d-muzi', 'Muži 18–35', { minAge: 18, maxAge: 35, sexRule: 'male' }),
     ],
+    // Deti: three active players and one withdrawn (not counted). Ženy: two active. Muži 18–35: one active.
     players: [
-      { id: '00000000-0000-4000-8000-000000000001', divisionId: 'd-deti', status: 'active' },
-      { id: '00000000-0000-4000-8000-000000000002', divisionId: 'd-deti', status: 'active' },
-      { id: '00000000-0000-4000-8000-000000000003', divisionId: 'd-deti', status: 'withdrawn' },
-      { id: '00000000-0000-4000-8000-000000000004', divisionId: 'd-deti', status: 'active' },
-      { id: '00000000-0000-4000-8000-000000000005', divisionId: 'd-zeny', status: 'active' },
-      { id: '00000000-0000-4000-8000-000000000006', divisionId: 'd-zeny', status: 'active' },
-      { id: '00000000-0000-4000-8000-000000000007', divisionId: 'd-muzi', status: 'active' },
+      { id: pid(1), divisionId: 'd-deti', status: 'active' },
+      { id: pid(2), divisionId: 'd-deti', status: 'active' },
+      { id: pid(3), divisionId: 'd-deti', status: 'withdrawn' },
+      { id: pid(4), divisionId: 'd-deti', status: 'active' },
+      { id: pid(5), divisionId: 'd-zeny', status: 'active' },
+      { id: pid(6), divisionId: 'd-zeny', status: 'active' },
+      { id: pid(7), divisionId: 'd-muzi', status: 'active' },
     ],
     calls: [],
     ...overrides,
@@ -51,7 +47,7 @@ function setup(overrides: Partial<FakeState> = {}): FakeState {
 
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-/** Answers the admin divisions endpoints like the server does for the calls this screen makes. */
+/** Answers the admin divisions and players endpoints from `state`, the way the server does for the calls this screen makes. */
 function fakeServer(state: FakeState) {
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -65,7 +61,12 @@ function fakeServer(state: FakeState) {
       return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
     }
     if (method === 'GET' && url.pathname === '/api/admin/players') {
+      if (state.playersStatus) return reply(state.playersStatus, { code: 'INTERNAL_ERROR' });
       return reply(200, { players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) });
+    }
+    if (method === 'POST' && url.pathname === '/api/admin/divisions' && state.dropNextPost) {
+      state.dropNextPost = false;
+      throw new TypeError('Failed to fetch');
     }
     if (state.mutationStatus) return reply(state.mutationStatus, { code: state.mutationCode ?? 'MATCH_LOCKED' });
 
@@ -100,15 +101,18 @@ function fakeServer(state: FakeState) {
 
 function renderScreen() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <DivisionsScreen />
     </QueryClientProvider>,
   );
+  return client;
 }
 
-const card = (name: string) => screen.findByRole('region', { name }).then((el) => el);
+const exactName = (wanted: string) => (accessible: string) => accessible === wanted;
+const region = (name: string) => screen.findByRole('region', { name: exactName(name) });
 const mutations = (state: FakeState) => state.calls.filter((c) => c.method !== 'GET');
+const listReads = (state: FakeState) => state.calls.filter((c) => c.method === 'GET' && c.path === '/api/admin/divisions').length;
 
 describe('DIV-003 AC1: the admin divisions screen', () => {
   beforeEach(async () => {
@@ -119,120 +123,178 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     vi.unstubAllGlobals();
   });
 
-  it('DIV-003 AC1: lists the divisions in Slovak order with their age rule and player count, and flags the one with fewer than 3 players', async () => {
-    const state = setup();
-    fakeServer(state);
+  it('DIV-003 AC1: lists the divisions in Slovak order with their age rule and active player count, and flags those under 3', async () => {
+    fakeServer(setup());
     renderScreen();
 
     const names = (await screen.findAllByRole('heading', { level: 3 })).map((h) => h.textContent);
     expect(names).toEqual(['Deti', 'Muži 18–35', 'Ženy']);
-
-    const deti = await card('Deti');
+    const deti = await region('Deti');
     expect(within(deti).getByText('Vek 0–17 · Bez rozdielu')).toBeInTheDocument();
-    // Three players are in Deti, one of them withdrawn: two active players and one withdrawn is 3 members; the withdrawn one is not counted.
     expect(within(deti).getByText('3')).toBeInTheDocument();
     expect(within(deti).queryByRole('status')).toBeNull();
-
-    const muzi = await card('Muži 18–35');
-    expect(within(muzi).getByRole('status')).toHaveTextContent('V kategórii je málo hráčov.');
+    expect(within(await region('Muži 18–35')).getByRole('status')).toHaveTextContent('V kategórii je málo hráčov.');
+    expect(screen.getByText('6 hráčov V 3 kategórie')).toBeInTheDocument();
   });
 
-  it('DIV-003 AC1: creates a division with the entered age range and sex rule, and the list shows it', async () => {
-    const state = setup({ mutationStatus: undefined });
+  it('DIV-003 AC1: creates a division with the entered age range and sex rule; the form then shows its defaults again', async () => {
+    const state = setup();
     fakeServer(state);
     renderScreen();
-    await screen.findByRole('heading', { name: 'Ženy' });
+    await screen.findByRole('heading', { name: exactName('Ženy') });
 
     fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'Seniori' } });
     fireEvent.change(screen.getByLabelText('Najnižší vek'), { target: { value: '66' } });
-    fireEvent.change(screen.getByLabelText('Najvyšší vek'), { target: { value: '120' } });
     fireEvent.change(screen.getByLabelText('Pohlavie'), { target: { value: 'male' } });
     fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
 
     await waitFor(() => expect(mutations(state)).toHaveLength(1));
-    const sent = mutations(state)[0];
-    expect(sent.path).toBe('/api/admin/divisions');
-    expect(sent.body).toMatchObject({ name: 'Seniori', minAge: 66, maxAge: 120, sexRule: 'male' });
-    expect((sent.body as { id: string }).id).toMatch(/^div-/);
-    expect(await screen.findByRole('heading', { name: 'Seniori' })).toBeInTheDocument();
+    expect(mutations(state)[0]).toMatchObject({ path: '/api/admin/divisions', body: { name: 'Seniori', minAge: 66, maxAge: 120, sexRule: 'male' } });
+    expect(await screen.findByRole('heading', { name: exactName('Seniori') })).toBeInTheDocument();
     expect(screen.getByText('Kategória bola vytvorená.')).toBeInTheDocument();
+    expect((screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Najnižší vek') as HTMLInputElement).value).toBe('0');
+    expect((screen.getByLabelText('Najvyšší vek') as HTMLInputElement).value).toBe('120');
+    expect((screen.getByLabelText('Pohlavie') as HTMLSelectElement).value).toBe('any');
   });
 
-  it('DIV-003 AC1: refuses a create with a reversed age range before any request is sent', async () => {
+  it('DIV-003 AC1: refuses a create with a reversed age range before any request, and marks the ages', async () => {
     const state = setup();
     fakeServer(state);
     renderScreen();
-    await screen.findByRole('heading', { name: 'Ženy' });
+    await screen.findByRole('heading', { name: exactName('Ženy') });
 
     fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'Chyba' } });
     fireEvent.change(screen.getByLabelText('Najnižší vek'), { target: { value: '40' } });
     fireEvent.change(screen.getByLabelText('Najvyšší vek'), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Najnižší vek nesmie byť vyšší ako najvyšší.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Najnižší vek nesmie byť vyšší ako najvyšší.');
+    expect(screen.getByLabelText('Najnižší vek')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Najnižší vek')).toHaveAttribute('aria-describedby', alert.id);
     expect(mutations(state)).toHaveLength(0);
   });
 
-  it('DIV-003 AC1: renames a division through the API and Escape cancels without a request', async () => {
+  it('DIV-003 AC1: refuses a name another division already has, ignoring case, before any request', async () => {
     const state = setup();
     fakeServer(state);
     renderScreen();
-    const zeny = await card('Ženy');
+    await screen.findByRole('heading', { name: exactName('Ženy') });
+
+    fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'DETI' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Zadaj jedinečný názov kategórie.');
+    expect(mutations(state)).toHaveLength(0);
+  });
+
+  it('DIV-003 AC1: renames through the API; a duplicate name is refused; Escape cancels and returns the focus to the opener', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
 
     fireEvent.click(within(zeny).getByRole('button', { name: 'Premenovať' }));
     const input = within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' });
     expect(input).toHaveFocus();
-    fireEvent.change(input, { target: { value: 'Ženy 18+' } });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(within(zeny).queryByRole('textbox')).toBeNull();
+    expect(within(zeny).getByRole('button', { name: 'Premenovať' })).toHaveFocus();
     expect(mutations(state)).toHaveLength(0);
 
     fireEvent.click(within(zeny).getByRole('button', { name: 'Premenovať' }));
+    fireEvent.change(within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' }), { target: { value: 'deti' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Uložiť' }));
+    expect(await within(zeny).findByRole('alert')).toHaveTextContent('Zadaj jedinečný názov kategórie.');
+    expect(mutations(state)).toHaveLength(0);
+
     fireEvent.change(within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' }), { target: { value: 'Ženy 18+' } });
     fireEvent.click(within(zeny).getByRole('button', { name: 'Uložiť' }));
     await waitFor(() => expect(mutations(state)).toHaveLength(1));
     expect(mutations(state)[0]).toMatchObject({ method: 'PATCH', path: '/api/admin/divisions/d-zeny', body: { name: 'Ženy 18+' } });
-    expect(await screen.findByRole('heading', { name: 'Ženy 18+' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: exactName('Ženy 18+') })).toBeInTheDocument();
   });
 
-  it('DIV-003 AC1: splits a division evenly, moving the second half of its players to the new division', async () => {
+  it('DIV-003 AC1: splits evenly: the second half by name moves, the age and sex rule are copied, and the focus returns to the split button', async () => {
     const state = setup();
     fakeServer(state);
     renderScreen();
-    const deti = await card('Deti');
+    const deti = await region('Deti');
 
     fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť' }));
+    expect(within(deti).getByText(/Druhá polovica hráčov podľa mena prejde do novej kategórie a stratí miesta v skupinách/)).toBeInTheDocument();
     fireEvent.change(within(deti).getByRole('textbox', { name: 'Názov novej kategórie' }), { target: { value: 'Deti 2' } });
     fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť rovnomerne' }));
 
     await waitFor(() => expect(mutations(state)).toHaveLength(1));
     const sent = mutations(state)[0];
     expect(sent.path).toBe('/api/admin/divisions/split');
-    const body = sent.body as { sourceDivisionId: string; newDivision: { name: string; minAge: number; maxAge: number; sexRule: string }; playerIds: string[] };
+    const body = sent.body as { sourceDivisionId: string; newDivision: { id: string; name: string; minAge: number; maxAge: number; sexRule: string }; playerIds: string[] };
     expect(body.sourceDivisionId).toBe('d-deti');
     expect(body.newDivision).toMatchObject({ name: 'Deti 2', minAge: 0, maxAge: 17, sexRule: 'any' });
-    // Deti has 3 members (the withdrawn player is left out): the second half is the last 1 or 2; here ceil(3/2)=2 stay, 1 moves.
-    expect(body.playerIds).toEqual(['00000000-0000-4000-8000-000000000004']);
-    expect(await screen.findByRole('heading', { name: 'Deti 2' })).toBeInTheDocument();
+    expect(body.playerIds).toEqual([pid(4)]);
+    expect(await screen.findByRole('heading', { name: exactName('Deti 2') })).toBeInTheDocument();
+    const detiAfter = await region('Deti');
+    await waitFor(() => expect(within(detiAfter).getByRole('button', { name: 'Rozdeliť' })).toHaveFocus());
   });
 
-  it('DIV-003 AC1: merges a division into the chosen target and removes the source', async () => {
+  it('DIV-003 AC1: a split name equal to an existing division is refused before any request', async () => {
     const state = setup();
     fakeServer(state);
     renderScreen();
-    const zeny = await card('Ženy');
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť' }));
+    fireEvent.change(within(deti).getByRole('textbox', { name: 'Názov novej kategórie' }), { target: { value: 'ženy' } });
+    fireEvent.click(within(deti).getByRole('button', { name: 'Rozdeliť rovnomerne' }));
+    expect(await within(deti).findByRole('alert')).toHaveTextContent('Zadaj jedinečný názov novej kategórie.');
+    expect(mutations(state)).toHaveLength(0);
+  });
+
+  it('DIV-003 AC1: a merge is confirmed in a second step that names the source, the target and the players; a double tap sends nothing', async () => {
+    const state = setup();
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
 
     fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
     fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
-    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    const submit = within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(mutations(state)).toHaveLength(0);
+    expect(zeny.textContent).toContain('Zlúčiť Ženy do Muži 18–35: presunie sa 2 hráči.');
 
+    // The confirm button is not armed yet: a quick second tap on it sends nothing.
+    const confirm = within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(mutations(state)).toHaveLength(0);
+
+    await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
     await waitFor(() => expect(mutations(state)).toHaveLength(1));
     expect(mutations(state)[0]).toMatchObject({ path: '/api/admin/divisions/merge', body: { sourceDivisionIds: ['d-zeny'], targetDivisionId: 'd-muzi' } });
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ženy' })).toBeNull());
-    expect(await screen.findByRole('status')).toHaveTextContent('Kategórie boli zlúčené.');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: exactName('Ženy') })).toBeNull());
+    expect(screen.getByText('Kategórie boli zlúčené.')).toBeInTheDocument();
+    // The source is gone, so the focus goes to the list.
+    await waitFor(() => expect(document.getElementById('divisions-list')).toHaveFocus());
   });
 
-  it('DIV-003 AC1: a division whose groups are locked shows the locked state and no change actions', async () => {
+  it('DIV-003 AC1: a merge invalidates the admin players queries as well as the divisions', async () => {
+    const state = setup();
+    fakeServer(state);
+    const client = renderScreen();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['admin', 'players'] }));
+  });
+
+  it('DIV-003 AC1: merge targets exclude a division with locked groups', async () => {
     const state = setup({
       divisions: [
         division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'group_stage' }),
@@ -242,31 +304,109 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     });
     fakeServer(state);
     renderScreen();
-    const zeny = await card('Ženy');
-
+    const zeny = await region('Ženy');
     expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.')).toBeInTheDocument();
-    expect(within(zeny).queryByRole('button', { name: 'Premenovať' })).toBeNull();
-    expect(within(zeny).queryByRole('button', { name: 'Rozdeliť' })).toBeNull();
-    expect(within(zeny).queryByRole('button', { name: 'Zlúčiť' })).toBeNull();
-    // The unlocked division still offers its actions, and merge targets exclude the locked one.
-    const deti = await card('Deti');
+    expect(within(zeny).queryByRole('button')).toBeNull();
+
+    const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť' }));
     const options = within(deti).getAllByRole('option').map((o) => o.textContent);
     expect(options).toEqual(['Zlúčiť do…', 'Muži 18–35']);
   });
 
-  it('DIV-003 AC1: a change the server refuses because the groups locked says so and reloads the list', async () => {
+  it('DIV-003 AC1: a started division says it has started, not that its groups are locked, and offers no change', async () => {
+    fakeServer(setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })] }));
+    renderScreen();
+    const zeny = await region('Ženy');
+    expect(within(zeny).getByText('Kategória už začala, úpravy nie sú možné.')).toBeInTheDocument();
+    expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
+    expect(within(zeny).queryByRole('button')).toBeNull();
+  });
+
+  it('DIV-003 AC1: a MATCH_LOCKED answer shows the locked text and reloads the list', async () => {
     const state = setup({ mutationStatus: 409, mutationCode: 'MATCH_LOCKED' });
     fakeServer(state);
     renderScreen();
-    const deti = await card('Deti');
-
+    const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Premenovať' }));
     fireEvent.change(within(deti).getByRole('textbox', { name: 'Nový názov kategórie Deti' }), { target: { value: 'Mladší' } });
     fireEvent.click(within(deti).getByRole('button', { name: 'Uložiť' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Skupiny sa medzitým zamkli. Zoznam sa obnovil.');
-    await waitFor(() => expect(state.calls.filter((c) => c.method === 'GET' && c.path === '/api/admin/divisions').length).toBeGreaterThan(1));
+    await waitFor(() => expect(listReads(state)).toBeGreaterThan(1));
+  });
+
+  it('DIV-003 AC1: a CONFLICT answer asks for another try and does not claim the groups are locked', async () => {
+    const state = setup({ mutationStatus: 409, mutationCode: 'CONFLICT' });
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Premenovať' }));
+    fireEvent.change(within(deti).getByRole('textbox', { name: 'Nový názov kategórie Deti' }), { target: { value: 'Mladší' } });
+    fireEvent.click(within(deti).getByRole('button', { name: 'Uložiť' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Akciu sa nepodarilo dokončiť. Skúste to znova.');
+    expect(screen.queryByText(/zamkli/)).toBeNull();
+  });
+
+  it('DIV-003 AC1: a 404 answer says the record is gone and reloads the list', async () => {
+    const state = setup({ mutationStatus: 404, mutationCode: 'NOT_FOUND' });
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Premenovať' }));
+    fireEvent.change(within(deti).getByRole('textbox', { name: 'Nový názov kategórie Deti' }), { target: { value: 'Mladší' } });
+    fireEvent.click(within(deti).getByRole('button', { name: 'Uložiť' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Požadovaný záznam sa nenašiel.');
+    await waitFor(() => expect(listReads(state)).toBeGreaterThan(1));
+  });
+
+  it('DIV-003 AC1: a lost answer on create is retried with the same division id, so no second division appears', async () => {
+    const state = setup({ dropNextPost: true });
+    fakeServer(state);
+    renderScreen();
+    await screen.findByRole('heading', { name: exactName('Ženy') });
+
+    fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'Seniori' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
+    expect(await screen.findByText('Nie je spojenie so serverom. Skúste to znova.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
+    expect(await screen.findByText('Kategória bola vytvorená.')).toBeInTheDocument();
+    const posts = mutations(state).filter((c) => c.path === '/api/admin/divisions');
+    expect(posts).toHaveLength(2);
+    expect((posts[0].body as { id: string }).id).toBe((posts[1].body as { id: string }).id);
+    expect(state.divisions.filter((d) => d.name === 'Seniori')).toHaveLength(1);
+  });
+
+  it('DIV-003 AC1: a changed name after a failed create gets a new division id', async () => {
+    const state = setup({ dropNextPost: true });
+    fakeServer(state);
+    renderScreen();
+    await screen.findByRole('heading', { name: exactName('Ženy') });
+    fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'Seniori' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
+    await screen.findByText('Nie je spojenie so serverom. Skúste to znova.');
+    fireEvent.change(screen.getByPlaceholderText('Vytvoriť vekovú kategóriu…'), { target: { value: 'Seniori 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vytvoriť kategóriu' }));
+    await screen.findByText('Kategória bola vytvorená.');
+    const posts = mutations(state).filter((c) => c.path === '/api/admin/divisions');
+    expect(posts).toHaveLength(2);
+    expect((posts[0].body as { id: string }).id).not.toBe((posts[1].body as { id: string }).id);
+  });
+
+  it('DIV-003 AC1: while the players load or fail, no count and no too-small warning is shown; the failure says so and can be retried', async () => {
+    const state = setup({ playersStatus: 500 });
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
+    expect(within(zeny).getByText('Počet hráčov nie je k dispozícii.')).toBeInTheDocument();
+    expect(within(zeny).queryByText('V kategórii je málo hráčov.')).toBeNull();
+    expect(screen.queryByText(/hráčov V/)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Hráčov sa nepodarilo načítať. Počty a upozornenia sa nezobrazia.');
+    expect(within(zeny).getByRole('button', { name: 'Zlúčiť' })).toBeDisabled();
+    state.playersStatus = undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
+    expect(await screen.findByText('6 hráčov V 3 kategórie')).toBeInTheDocument();
   });
 
   it('DIV-003 AC1: while the list loads it says so, and a failed load offers a retry', async () => {
@@ -274,11 +414,10 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fakeServer(state);
     renderScreen();
     expect(screen.getByRole('status')).toHaveTextContent('Načítavajú sa kategórie…');
-
     expect(await screen.findByText('Kategórie sa nepodarilo načítať')).toBeInTheDocument();
     state.listStatus = undefined;
     fireEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
-    expect(await screen.findByRole('heading', { name: 'Ženy' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: exactName('Ženy') })).toBeInTheDocument();
   });
 
   it('DIV-003 AC1: an empty tournament shows the empty state', async () => {

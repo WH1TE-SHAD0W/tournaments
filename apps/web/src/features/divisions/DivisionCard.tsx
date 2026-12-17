@@ -1,14 +1,21 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowDownUp, CircleAlert, Pencil, Shuffle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { isDivisionLocked, isTooSmall, type AdminDivision, type FormProblem } from './divisions-model';
+import { checkName, hasLockedGroups, isDivisionClosed, isTooSmall, type AdminDivision, type DivisionMembers, type FormProblem } from './divisions-model';
 
 export type ActionKind = 'rename' | 'split' | 'merge';
 
+/** Pause before the merge confirmation can be sent (see MergeForm). */
+const CONFIRM_ARM_MS = 600;
+
 interface CardProps {
   division: AdminDivision;
-  memberCount: number;
-  /** Other divisions whose groups are not locked: the only possible merge targets. */
+  /** Undefined while the players are loading or after they failed: no count and no warning is shown then. */
+  members?: DivisionMembers;
+  membersFailed: boolean;
+  /** Names of the other divisions: a rename or split may not repeat them (case is ignored). */
+  otherNames: string[];
+  /** Other divisions whose groups are not closed: the only possible merge targets. */
   targets: AdminDivision[];
   openKind: ActionKind | null;
   busy: boolean;
@@ -19,15 +26,20 @@ interface CardProps {
   onMerge: (targetId: string) => void;
 }
 
-/** One division on the list: its name, age rule, player count, the too-small warning and its actions (DIV-002 AC4, DIV-003 AC1). */
-export function DivisionCard({ division, memberCount, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge }: CardProps) {
+/**
+ * One division on the list: its name, age rule, active player count, the too-small warning and its actions
+ * (DIV-002 AC4, DIV-003 AC1). A division that has left `pool` shows its state and no actions.
+ */
+export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge }: CardProps) {
   const { t } = useTranslation('divisions');
-  const locked = isDivisionLocked(division);
-  const small = isTooSmall(memberCount);
+  // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
+  const closed = isDivisionClosed(division);
+  const shownKind = closed ? null : openKind;
+  const small = members !== undefined && isTooSmall(members.active) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
   const triggerId = (kind: ActionKind) => `division-${division.id}-${kind}`;
+  const membersKnown = members !== undefined;
 
-  // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   return (
     <section className={`admin-division-card ${small ? 'division-small' : ''}`} aria-label={division.name}>
       <div className="admin-division-card-main">
@@ -36,16 +48,22 @@ export function DivisionCard({ division, memberCount, targets, openKind, busy, o
         </span>
         <div className="admin-division-copy">
           <span className="admin-division-kind">{t('screen.card.kind')}</span>
-          {openKind === 'rename' ? (
-            <RenameForm key="rename" divisionId={division.id} initial={division.name} busy={busy} onSubmit={onRename} onClose={onClose} />
+          {shownKind === 'rename' ? (
+            <RenameForm divisionId={division.id} initial={division.name} taken={otherNames} busy={busy} onSubmit={onRename} onClose={onClose} />
           ) : (
             <h3>{division.name}</h3>
           )}
           <span className="admin-division-caption">{t('screen.ageSex', { min: division.minAge, max: division.maxAge, sex })}</span>
         </div>
         <div className="admin-division-player-count">
-          <strong>{memberCount}</strong>
-          <span>{t('screen.card.playerCount')}</span>
+          {members ? (
+            <>
+              <strong>{members.active}</strong>
+              <span>{t('screen.card.playerCount')}</span>
+            </>
+          ) : (
+            <span className="admin-division-count-note">{membersFailed ? t('screen.members.unavailable') : t('screen.members.loading')}</span>
+          )}
         </div>
       </div>
 
@@ -58,28 +76,28 @@ export function DivisionCard({ division, memberCount, targets, openKind, busy, o
         </div>
       )}
 
-      {locked ? (
+      {closed ? (
         <p className="admin-division-locked" role="note">
-          {t('screen.locked')}
+          {hasLockedGroups(division) ? t('screen.locked') : t('screen.started')}
         </p>
       ) : (
-        openKind !== 'rename' && (
+        shownKind !== 'rename' && (
           <div className="admin-division-actions">
-            {openKind === 'split' ? (
-              <SplitForm key="split" divisionId={division.id} memberCount={memberCount} sourceName={division.name} busy={busy} onSubmit={onSplit} onClose={onClose} />
-            ) : openKind === 'merge' ? (
-              <MergeForm key="merge" divisionId={division.id} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
+            {shownKind === 'split' ? (
+              <SplitForm divisionId={division.id} movableCount={members?.movable.length ?? 0} taken={[...otherNames, division.name]} busy={busy} onSubmit={onSplit} onClose={onClose} />
+            ) : shownKind === 'merge' && members ? (
+              <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
             ) : (
               <>
                 <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
                   <Pencil aria-hidden="true" />
                   {t('screen.actions.rename')}
                 </button>
-                <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('split', triggerId('split'))}>
+                <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
                   <ArrowDownUp aria-hidden="true" />
                   {t('screen.actions.split')}
                 </button>
-                <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('merge', triggerId('merge'))}>
+                <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('merge', triggerId('merge'))}>
                   <Shuffle aria-hidden="true" />
                   {t('screen.actions.merge')}
                 </button>
@@ -102,14 +120,16 @@ function escapeCloses(onClose: () => void) {
   };
 }
 
-function RenameForm({ divisionId, initial, busy, onSubmit, onClose }: { divisionId: string; initial: string; busy: boolean; onSubmit: (name: string) => void; onClose: () => void }) {
+function RenameForm({ divisionId, initial, taken, busy, onSubmit, onClose }: { divisionId: string; initial: string; taken: string[]; busy: boolean; onSubmit: (name: string) => void; onClose: () => void }) {
   const { t } = useTranslation('divisions');
   const [name, setName] = useState(initial);
   const [problem, setProblem] = useState<FormProblem | null>(null);
+  const errorId = `rename-${divisionId}-error`;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (name.trim() === '') return setProblem('nameRequired');
-    setProblem(null);
+    const found = checkName(name, taken, 'duplicateName');
+    setProblem(found);
+    if (found) return;
     onSubmit(name.trim());
   };
   return (
@@ -117,7 +137,14 @@ function RenameForm({ divisionId, initial, busy, onSubmit, onClose }: { division
       <label className="sr-only" htmlFor={`rename-${divisionId}`}>
         {t('screen.rename.label', { name: initial })}
       </label>
-      <input id={`rename-${divisionId}`} autoFocus value={name} onChange={(event) => setName(event.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={problem ? `rename-${divisionId}-error` : undefined} />
+      <input
+        id={`rename-${divisionId}`}
+        autoFocus
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? errorId : undefined}
+      />
       <button className="admin-small-primary" type="submit" disabled={busy}>
         {t('screen.rename.save')}
       </button>
@@ -125,7 +152,7 @@ function RenameForm({ divisionId, initial, busy, onSubmit, onClose }: { division
         <X aria-hidden="true" />
       </button>
       {problem && (
-        <p id={`rename-${divisionId}-error`} className="admin-field-error" role="alert">
+        <p id={errorId} className="admin-field-error" role="alert">
           {t(`screen.validation.${problem}`)}
         </p>
       )}
@@ -133,15 +160,17 @@ function RenameForm({ divisionId, initial, busy, onSubmit, onClose }: { division
   );
 }
 
-function SplitForm({ divisionId, memberCount, sourceName, busy, onSubmit, onClose }: { divisionId: string; memberCount: number; sourceName: string; busy: boolean; onSubmit: (name: string) => void; onClose: () => void }) {
+function SplitForm({ divisionId, movableCount, taken, busy, onSubmit, onClose }: { divisionId: string; movableCount: number; taken: string[]; busy: boolean; onSubmit: (name: string) => void; onClose: () => void }) {
   const { t } = useTranslation('divisions');
-  const [name, setName] = useState(`${sourceName} 2`);
+  const [name, setName] = useState('');
   const [problem, setProblem] = useState<FormProblem | null>(null);
-  const canSplit = memberCount >= 2;
+  const canSplit = movableCount >= 2;
+  const errorId = `split-${divisionId}-error`;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (name.trim() === '') return setProblem('nameRequired');
-    setProblem(null);
+    const found = checkName(name, taken, 'duplicateNewName');
+    setProblem(found);
+    if (found) return;
     onSubmit(name.trim());
   };
   const id = `split-${divisionId}`;
@@ -150,7 +179,7 @@ function SplitForm({ divisionId, memberCount, sourceName, busy, onSubmit, onClos
       <label className="sr-only" htmlFor={id}>
         {t('screen.split.label')}
       </label>
-      <input id={id} value={name} onChange={(event) => setName(event.target.value)} aria-invalid={problem ? true : undefined} autoFocus />
+      <input id={id} value={name} onChange={(event) => setName(event.target.value)} autoFocus aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined} />
       <button className="admin-small-primary" type="submit" disabled={busy || !canSplit}>
         {t('screen.split.submit')}
       </button>
@@ -159,7 +188,7 @@ function SplitForm({ divisionId, memberCount, sourceName, busy, onSubmit, onClos
       </button>
       <p className="admin-field-hint">{canSplit ? t('screen.split.hint') : t('screen.split.tooFew')}</p>
       {problem && (
-        <p className="admin-field-error" role="alert">
+        <p id={errorId} className="admin-field-error" role="alert">
           {t(`screen.validation.${problem}`)}
         </p>
       )}
@@ -167,16 +196,44 @@ function SplitForm({ divisionId, memberCount, sourceName, busy, onSubmit, onClos
   );
 }
 
-function MergeForm({ divisionId, targets, busy, onSubmit, onClose }: { divisionId: string; targets: AdminDivision[]; busy: boolean; onSubmit: (targetId: string) => void; onClose: () => void }) {
+/**
+ * Merging takes two steps: the choice of the target shows a confirmation that names the source, the target and the
+ * number of players, and only the confirmation sends the request. A second tap on the first step sends nothing.
+ */
+function MergeForm({
+  divisionId,
+  sourceName,
+  activeCount,
+  targets,
+  busy,
+  onSubmit,
+  onClose,
+}: {
+  divisionId: string;
+  sourceName: string;
+  activeCount: number;
+  targets: AdminDivision[];
+  busy: boolean;
+  onSubmit: (targetId: string) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation('divisions');
-  const [targetId, setTargetId] = useState(targets[0]?.id ?? '');
+  const [targetId, setTargetId] = useState('');
   const [problem, setProblem] = useState<FormProblem | 'targetRequired' | null>(null);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (targetId === '') return setProblem('targetRequired');
-    setProblem(null);
-    onSubmit(targetId);
-  };
+  const [confirming, setConfirming] = useState(false);
+  // The confirm button is armed only after a short pause, so a quick second tap on the first step cannot confirm the merge.
+  const [armed, setArmed] = useState(false);
+  const target = targets.find((item) => item.id === targetId);
+
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = setTimeout(() => setArmed(true), CONFIRM_ARM_MS);
+    return () => {
+      clearTimeout(timer);
+      setArmed(false);
+    };
+  }, [confirming]);
+
   if (targets.length === 0) {
     return (
       <form className="admin-action-inline" onKeyDown={escapeCloses(onClose)}>
@@ -187,16 +244,47 @@ function MergeForm({ divisionId, targets, busy, onSubmit, onClose }: { divisionI
       </form>
     );
   }
+
+  if (confirming && target) {
+    return (
+      <form key="confirm" className="admin-action-inline" onSubmit={(event) => event.preventDefault()} onKeyDown={escapeCloses(onClose)}>
+        <p className="admin-field-hint" role="status">
+          {t('screen.merge.confirm', { source: sourceName, target: target.name, players: t('screen.playersCount', { count: activeCount }) })}
+        </p>
+        <button className="admin-small-primary" type="button" disabled={busy || !armed} onClick={() => onSubmit(target.id)}>
+          {t('screen.merge.confirmSubmit')}
+        </button>
+        <button className="admin-text-button" type="button" onClick={() => setConfirming(false)}>
+          {t('screen.merge.cancel')}
+        </button>
+      </form>
+    );
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (targetId === '') return setProblem('targetRequired');
+    setProblem(null);
+    setConfirming(true);
+  };
+  const errorId = `merge-${divisionId}-error`;
   return (
-    <form className="admin-action-inline" onSubmit={submit} onKeyDown={escapeCloses(onClose)} noValidate>
+    <form key="pick" className="admin-action-inline" onSubmit={submit} onKeyDown={escapeCloses(onClose)} noValidate>
       <label className="sr-only" htmlFor={`merge-${divisionId}`}>
         {t('screen.merge.label')}
       </label>
-      <select id={`merge-${divisionId}`} value={targetId} onChange={(event) => setTargetId(event.target.value)} autoFocus>
+      <select
+        id={`merge-${divisionId}`}
+        value={targetId}
+        onChange={(event) => setTargetId(event.target.value)}
+        autoFocus
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? errorId : undefined}
+      >
         <option value="">{t('screen.merge.placeholder')}</option>
-        {targets.map((target) => (
-          <option key={target.id} value={target.id}>
-            {target.name}
+        {targets.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
           </option>
         ))}
       </select>
@@ -208,7 +296,7 @@ function MergeForm({ divisionId, targets, busy, onSubmit, onClose }: { divisionI
       </button>
       <p className="admin-field-hint">{t('screen.merge.hint')}</p>
       {problem && (
-        <p className="admin-field-error" role="alert">
+        <p id={errorId} className="admin-field-error" role="alert">
           {t(`screen.validation.${problem}`)}
         </p>
       )}
