@@ -361,17 +361,17 @@ const UNDO_MESSAGES: Record<UndoRefusalReason, string> = {
 };
 
 /**
- * The open set's stored order is trusted only when it is complete (one entry per point of the score, each player as
- * many as the score says) and, where the score forces the last point, it ends with that point. An order that does
- * not agree counts as missing (undo never trusts it).
+ * A stored order of the open set is trusted as far as it goes: it may be partial (points lost before it was kept),
+ * but neither player may have more entries than the score gives that player, and where the score forces the last
+ * point the last entry must be that point. Anything else is missing (undo never trusts it).
  */
 function storedOrderAgrees(state: MatchScoreState, history: readonly (1 | 2)[]): boolean {
   const a = state.player1CurrentPoints;
   const b = state.player2CurrentPoints;
   const ones = history.filter((x) => x === 1).length;
-  if (history.length !== a + b || ones !== a) return false;
+  if (ones > a || history.length - ones > b) return false;
   const forced = forcedScorer(state);
-  return forced === null || history.length === 0 || history[history.length - 1] === forced;
+  return forced === null || history[history.length - 1] === forced;
 }
 
 /**
@@ -402,6 +402,8 @@ function reopenLastSet(state: MatchScoreState, setIndex: number): MatchScoreStat
  *   when the set won the match: confirming it does not end the match (SCO-008 item 1).
  * - Otherwise the last point of the open set is removed (RUL-003 AC1), from the stored order when it agrees with the
  *   score, else from what the score forces; a refusal says whether there was nothing to undo or the order is unknown.
+ * - The server's shape of a won match (the deciding set already in `sets`, its score still on the table) is not this
+ *   case: the caller uses `tryReopenDecidingSet` for it, as `applyUndo` does.
  */
 export function tryUndo(state: MatchScoreState): UndoResult {
   const refuse = (reason: UndoRefusalReason): UndoResult => ({ ok: false, reason });
@@ -413,6 +415,8 @@ export function tryUndo(state: MatchScoreState): UndoResult {
   if (isMatchWon(state)) return refuse('match_won');
 
   // RUL-003 AC1 & RUL-002 AC4: Undo removes the last point of the current set.
+  // The stored order is used when it agrees with the score; otherwise (empty, or disagreeing) only the score can decide.
+  // `lastScorer` is never read: a state without an order is refused unless the score forces the scorer.
   const history = state.pointHistory ?? [];
   let scorer: 1 | 2 | null;
   let newHistory: (1 | 2)[];
@@ -420,8 +424,7 @@ export function tryUndo(state: MatchScoreState): UndoResult {
     scorer = history[history.length - 1];
     newHistory = history.slice(0, history.length - 1);
   } else {
-    // A stored order that disagrees is missing: the score decides, else the stored last scorer, else nothing.
-    scorer = forcedScorer(state) ?? state.lastScorer ?? null;
+    scorer = forcedScorer(state);
     newHistory = [];
   }
 

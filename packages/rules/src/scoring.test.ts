@@ -597,6 +597,11 @@ describe('Undo after the deciding set and guards (RUL-003 AC1 to AC3, SCO-008 it
     const next = undo(r.state);
     expect(next.sets).toHaveLength(2);
     expect([next.player1CurrentPoints, next.player2CurrentPoints]).toEqual([10, 5]);
+    // Six more undos take 11:5 to 5:5 (the order's A points), the seventh gives 5:4: the order came back, a forced score would not.
+    let cur = r.state;
+    for (let i = 0; i < 6; i++) cur = undo(cur);
+    expect([cur.player1CurrentPoints, cur.player2CurrentPoints]).toEqual([5, 5]);
+    expect([undo(cur).player1CurrentPoints, undo(cur).player2CurrentPoints]).toEqual([5, 4]);
   });
 
   it('RUL-003 AC3: tryReopenDecidingSet refuses as at_start when the match is not won, or the live score is not the last set', () => {
@@ -615,5 +620,25 @@ describe('Undo after the deciding set and guards (RUL-003 AC1 to AC3, SCO-008 it
     const forced = { ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 5, lastScorer: 2 as const };
     const r = tryUndo(forced);
     expect(r.ok && [r.state.player1CurrentPoints, r.state.player2CurrentPoints]).toEqual([10, 5]);
+  });
+});
+
+describe('Partial stored orders (RUL-003 AC1, AC3)', () => {
+  it('RUL-003 AC1: a partial order that agrees with the score is used: [2] at 10:6 (a mistaken tap) undoes to 10:5', () => {
+    const open = { ...createMatchScoreState(5, 1), player1CurrentPoints: 10, player2CurrentPoints: 6, pointHistory: [2 as const] };
+    const r = tryUndo(open);
+    expect(r.ok && [r.state.player1CurrentPoints, r.state.player2CurrentPoints, r.state.pointHistory]).toEqual([10, 5, []]);
+  });
+
+  it('RUL-003 AC3: a partial order that runs out is refused as order_unknown, never guessed', () => {
+    const open = { ...createMatchScoreState(5, 1), player1CurrentPoints: 3, player2CurrentPoints: 2, pointHistory: [1 as const] };
+    const once = tryUndo(open);
+    expect(once.ok && [once.state.player1CurrentPoints, once.state.player2CurrentPoints]).toEqual([2, 2]);
+    expect(tryUndo(once.ok ? once.state : open)).toEqual({ ok: false, reason: 'order_unknown' });
+  });
+
+  it('RUL-003 AC1: a stored order with more entries for a player than the score gives is missing; the score decides', () => {
+    const open = { ...createMatchScoreState(5, 1), player1CurrentPoints: 10, player2CurrentPoints: 5, pointHistory: [2 as const, 2 as const, 2 as const, 2 as const, 2 as const, 2 as const, 1 as const] };
+    expect(tryUndo(open)).toEqual({ ok: false, reason: 'order_unknown' });
   });
 });
