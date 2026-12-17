@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { refillTableQueues, lockTableQueues } from '../tables/service.js';
-import { resolveQueueDepth } from './validation.js';
+import { resolveQueueDepth, resolveContactFields } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -13,6 +13,12 @@ const scryptAsync = promisify(scrypt);
 
 export async function hashRegistrationKey(key: string): Promise<string> {
   return createHash('sha256').update(key).digest('hex');
+}
+
+/** Contact fields (phone, email) the admin enabled for the registration form (REG-002 AC1). */
+export async function getContactFields(db: Db): Promise<{ phone: boolean; email: boolean }> {
+  const tournament = await getOrCreateTournament(db);
+  return resolveContactFields(tournament.settings);
 }
 
 export async function verifyRegistrationKey(db: Db, rawKey?: string): Promise<{ open: boolean; valid: boolean }> {

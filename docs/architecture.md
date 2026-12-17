@@ -55,13 +55,13 @@ compose/                       staging and production Compose files, .env.exampl
 ```
 
 Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`, `playoffs`,
-`public`, `admin`, `privacy`. A module uses another only through that module's `service.ts`.
+`public`, `config` (the two public settings the web app needs at start), `admin`, `privacy`. A module uses another only through that module's `service.ts`.
 
 ## Who may call what
 
 | Caller | How it is checked | Routes |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /health` |
+| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
 | Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
