@@ -91,7 +91,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-006 The live control room
 - **Status:** accepted
-- **Delivered by:** item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the board (item 1) and the actions on it (item 3) wait for the control room screen
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the board screen (item 1) and the actions on it (item 3) wait for the control room screen
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live.

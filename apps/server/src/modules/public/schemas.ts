@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { publicTableSnapshotSchema } from '../live/service.js';
 
 /**
  * The single list of public response shapes (PLT-002 AC2, PRV-001 AC2). Every object is
@@ -138,3 +139,7 @@ export const publicPlayerPageSchema = z.strictObject({
 
 export type PublicPlayerPage = z.infer<typeof publicPlayerPageSchema>;
 export type PlayerMatch = z.infer<typeof playerMatchSchema>;
+
+/** `GET /api/public/tables` (DSH-002): every table in the shape of `GET /api/public/tables/:id`. */
+export const publicTablesSchema = z.strictObject({ tables: z.array(publicTableSnapshotSchema) });
+export type PublicTables = z.infer<typeof publicTablesSchema>;
