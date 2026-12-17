@@ -13,9 +13,10 @@ import { divisions } from '../../divisions/schema.js';
 import { createLogger } from '../../../lib/logger.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
-  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
+  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (limit set to 10 through REGISTRATION_RATE_LIMIT; the default is 600), responding with 429 and Retry-After header when exceeded', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
+    process.env.REGISTRATION_RATE_LIMIT = '10';
     try {
       if (connectionString) {
         process.env.DATABASE_URL = connectionString;
@@ -75,6 +76,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       expect(json429.code).toBe('RATE_LIMITED');
       expect(json429.retryAfter).toBeGreaterThan(0);
     } finally {
+      delete process.env.REGISTRATION_RATE_LIMIT;
       if (oldDbUrl === undefined) {
         delete process.env.DATABASE_URL;
       } else {

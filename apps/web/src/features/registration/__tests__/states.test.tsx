@@ -41,14 +41,19 @@ function fillRequired() {
 const submit = () => fireEvent.submit(document.querySelector('form')!);
 
 describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send states', () => {
+// Counts the widgets the form drew: the site key arrives from the server, then the widget.
+let widgetDrawn = 0;
+
   beforeEach(() => {
     localStorage.clear();
+    widgetDrawn = 0;
     vi.clearAllMocks();
     window.history.pushState({}, '', '/register?t=test-key-not-real');
     let issue: (token: string) => void = () => {};
     window.turnstile = {
       render: (_c, options) => {
         issue = options.callback;
+        widgetDrawn += 1;
         options.callback('test-turnstile-token');
         return 'widget-1';
       },
@@ -90,6 +95,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     stubGet(open);
     mockRegisterPost.mockRejectedValueOnce(new RpcError(403, 'REGISTRATION_CLOSED'));
     render(<PlayerRegistration />);
+    await waitFor(() => expect(widgetDrawn).toBeGreaterThan(0));
     fillRequired();
     submit();
     await screen.findByText('closedTitle');
@@ -101,6 +107,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     stubGet(open);
     mockRegisterPost.mockRejectedValueOnce(new RpcError(409, 'REGISTRATION_FULL'));
     render(<PlayerRegistration />);
+    await waitFor(() => expect(widgetDrawn).toBeGreaterThan(0));
     fillRequired();
     submit();
     await screen.findByText('fullTitle');
@@ -116,6 +123,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     stubGet(open);
     mockRegisterPost.mockRejectedValueOnce(new RpcError(409, 'REGISTRATION_FULL'));
     render(<PlayerRegistration />);
+    await waitFor(() => expect(widgetDrawn).toBeGreaterThan(0));
     fillRequired();
     submit();
     const heading = await screen.findByText('fullTitle');
@@ -136,6 +144,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     stubGet('offline');
     mockRegisterPost.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     render(<PlayerRegistration />);
+    await waitFor(() => expect(widgetDrawn).toBeGreaterThan(0));
     await waitFor(() => expect(mockRegisterGet).toHaveBeenCalled());
     expect(screen.queryByText('closedTitle')).toBeNull();
     fillRequired();
@@ -204,12 +213,14 @@ describe('REG-005 AC3: the confirmation page says which status the player has', 
   it('REG-005 AC3: the form hands the status the server gave to the confirmation page', async () => {
     stubGet(open);
     window.history.pushState({}, '', '/register?t=test-key-not-real');
-    window.turnstile = { render: (_c, o) => { o.callback('t'); return 'w'; }, reset: () => {} };
+    let drawn = 0;
+    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('t'); return 'w'; }, reset: () => {} };
     mockRegisterPost.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ personalToken: 'test-token-not-real', player: { status: 'waitlist' } }),
     });
     render(<PlayerRegistration />);
+    await waitFor(() => expect(drawn).toBeGreaterThan(0));
     fillRequired();
     submit();
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));

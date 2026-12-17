@@ -2,7 +2,8 @@ import * as Sentry from '@sentry/react';
 import { scrubBreadcrumb, scrubEvent } from './sentry-scrub';
 
 interface SentryEnv {
-  VITE_SENTRY_DSN?: string;
+  /** The browser's Sentry address, from `GET /api/config` (#699). */
+  dsn?: string | null;
   MODE?: string;
 }
 
@@ -21,16 +22,17 @@ function isHttpDsn(value: string): boolean {
 }
 
 /**
- * Start Sentry error reporting for the SPA (PLT-006 AC1). The DSN comes only from
- * `VITE_SENTRY_DSN`; with none (or an invalid one) Sentry stays completely off.
+ * Start Sentry error reporting for the SPA (PLT-006 AC1). The DSN comes from the server at
+ * run time (`GET /api/config`, #699), not from the build; with none (or an invalid one)
+ * Sentry stays completely off.
  * Default data collection, tracing and session replay are disabled; every event
  * passes the privacy filter in `sentry-scrub.ts` (PLT-006 AC2).
  */
 export function initSentry(
-  env: SentryEnv = (import.meta as unknown as { env?: SentryEnv }).env ?? {},
+  env: SentryEnv = {},
   options: InitOptions = {},
 ): boolean {
-  const dsn = env.VITE_SENTRY_DSN?.trim();
+  const dsn = env.dsn?.trim();
   if (!dsn || !isHttpDsn(dsn)) {
     return false;
   }
@@ -68,21 +70,73 @@ export function initSentry(
 }
 
 /**
+ * Errors that happen before the settings have arrived. Sentry needs its address, which comes
+ * from the server after the first picture is drawn; these few listeners keep the first errors
+ * so that they are reported once Sentry starts, or dropped when it stays off.
+ */
+const EARLY_LIMIT = 20;
+let earlyErrors: unknown[] = [];
+let stopEarlyListeners: (() => void) | null = null;
+
+function keepEarly(error: unknown): void {
+  if (earlyErrors.length < EARLY_LIMIT) {
+    earlyErrors.push(error);
+  }
+}
+
+export function startEarlyCapture(target: Window = window): void {
+  if (stopEarlyListeners) {
+    return;
+  }
+  const onError = (event: ErrorEvent) => keepEarly(event.error ?? event.message);
+  const onRejection = (event: PromiseRejectionEvent) => keepEarly(event.reason);
+  target.addEventListener('error', onError);
+  target.addEventListener('unhandledrejection', onRejection);
+  stopEarlyListeners = () => {
+    target.removeEventListener('error', onError);
+    target.removeEventListener('unhandledrejection', onRejection);
+    stopEarlyListeners = null;
+  };
+}
+
+/** Sentry is on: send what happened before (the scrub filter still applies to every event). */
+export function flushEarlyReports(): void {
+  stopEarlyListeners?.();
+  const pending = earlyErrors;
+  earlyErrors = [];
+  for (const error of pending) {
+    Sentry.captureException(error);
+  }
+}
+
+/** Sentry stays off: forget what was kept. */
+export function dropEarlyReports(): void {
+  stopEarlyListeners?.();
+  earlyErrors = [];
+}
+
+/**
  * Options for React 19 `createRoot`. Errors caught by an error boundary (including
  * TanStack Router's CatchBoundary, which swallows render and loader errors) only
  * reach `onCaughtError`, so it reports them once. Uncaught and recoverable errors
  * are left at React's default (`reportError`), which Sentry's global handler
  * already captures; wiring them too would report twice.
  */
-export function reactRootOptions(enabled: boolean): {
-  onCaughtError?: (error: unknown, info: { componentStack?: string }) => void;
+export function reactRootOptions(): {
+  onCaughtError: (error: unknown, info: { componentStack?: string }) => void;
 } {
-  if (!enabled) {
-    return {};
-  }
+  const report = Sentry.reactErrorHandler((error) => {
+    console.error(error);
+  });
   return {
-    onCaughtError: Sentry.reactErrorHandler((error) => {
-      console.error(error);
-    }),
+    // Sentry may start after the first picture: until it does, keep the error for later.
+    onCaughtError: (error, info) => {
+      if (Sentry.getClient()) {
+        report(error, info);
+      } else {
+        console.error(error);
+        keepEarly(error);
+      }
+    },
   };
 }

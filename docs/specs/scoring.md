@@ -11,7 +11,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-001 Referees sign in with the shared PIN
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708. Status stays `accepted` until the PIN screen is checked on a phone
 - **Acceptance:**
   1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
      PIN version.
@@ -20,7 +20,24 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. After 5 wrong attempts from a device within 10 minutes, that device is refused (`429`) until the
      10 minutes from the first wrong attempt have passed. Attempts are counted in Postgres.
   4. The PIN screen asks for nothing else: no name, no account.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5.
+  5. Default: a device is told apart by its signed device cookie and by the device id the phone sends
+     in the `X-Device-Id` header; a phone that has no cookie gets one at its first wrong answer, which
+     counts for it but does not skip the line below (only a correct PIN earns that). The PIN version is
+     part of what is counted, so a PIN change gives every device fresh tries. It also takes the proven
+     cookie from every phone, so change the PIN before play starts, not during it. The shared venue address is
+     never locked: after 100 tries in 10 minutes from one address, tries without a proven device cookie wait
+     in a line, one at a time per address, each held 1.5 to 2 seconds, with at most 2 PIN checks at once in
+     the server (a gate of their own, apart from the admin sign-in). A full line (20 waiting) or 10 seconds
+     of waiting gives `503 SERVER_BUSY` with `Retry-After`, never a lock. Ten referees signing in together
+     with the right PIN are not slowed, because 100 tries come first. A log line is written at the 101st and
+     the 1000th try. Honest numbers for a client that drops both identities (one address, about 0.73 tries a second:
+     100 free tries and about 340 queued per 10 minutes): finding a 4-digit PIN takes about 2 hours on average
+     (4 at most); a 6-digit PIN about 8 days (16 at most); an 8-digit PIN about 2 years (4 at most). With
+     100 addresses working together (about 18 tries a second, because the server-wide gate caps the queued
+     ones and only 100 per address and window are free): about 5 minutes, 8 hours and 5 weeks. A 4-digit PIN is therefore no protection against a determined guesser; use 6 to 8 random
+     digits (ADM-004 still allows 4 to 8).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
+  wrong PINs never lock the shared address, only a device; item 5 settled by default.
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted

@@ -32,7 +32,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
-- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches; tables, bracket, player by token and item 3 remain)
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches; tables, bracket and player by token remain); item 3 by #699 (`apps/server/src/modules/config`)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
@@ -56,7 +56,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-004 Rate limits
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 2 for registration: #707 (`REGISTRATION_RATE_LIMIT`, default 600); item 1 for the referee PIN: #708; item 3 (the Cloudflare rule) waits for the owner's setup (#94)
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
      (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new
@@ -69,6 +69,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   internet address, and about 200 people register in a short time, so the default registration limit
   goes from 10 to 600 per 10 minutes (room for three attempts each, since refused attempts count too).
   Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
+  A repeated request id is not counted once its first answer is stored: it is answered from that reply before the
+  limiter runs. A repeat sent while the first request is still running is counted.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted

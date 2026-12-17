@@ -6,6 +6,8 @@ import { loadEnv } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
+import { createLogger } from './lib/logger.js';
+import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
 import { listTableIds } from './modules/live/service.js';
 
@@ -18,6 +20,7 @@ try {
 }
 
 announceEmailStatus();
+announcePublicConfigProblems(createLogger());
 
 // One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
 const db = createDb(createPool(env.DATABASE_URL));

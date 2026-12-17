@@ -431,3 +431,32 @@ export async function clearRepliesMentioning(
   }
   return { cleared, unreadable };
 }
+
+/**
+ * Answers a repeated request id from its stored reply before any limiter runs, so a replay uses up
+ * nothing (PLT-004 AC1). A new id, or one still running (a claim), falls through and is counted.
+ * An id first used on another route gets 409 CONFLICT and no data.
+ */
+export function createReplayMiddleware(db: Db): MiddlewareHandler {
+  return async (c: Context, next) => {
+    const requestId = c.req.header('x-request-id') || c.req.query('requestId');
+    if (requestId && requestId.trim() !== '') {
+      // The same NUL refusal as the claim middleware: Postgres cannot store it in a text key.
+      if (requestId.includes('\u0000')) {
+        return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
+      }
+      const row = await readRow(db, requestId);
+      if (row && row.status !== PENDING_STATUS) {
+        const opened = await openStoredReply(db, row, routeKey(c.req.method, c.req.path));
+        if (opened.kind === 'reply') {
+          c.header('X-Idempotent-Replay', 'true');
+          return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
+        }
+        if (opened.kind === 'other-route') {
+          return errorResponse(c, 409, ERROR_CODES.CONFLICT);
+        }
+      }
+    }
+    await next();
+  };
+}

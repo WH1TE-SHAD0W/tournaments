@@ -181,8 +181,12 @@ describe('REG-007 AC2-3: saving an import', () => {
       expect(await db.select().from(players)).toHaveLength(2);
       expect((await db.select().from(auditEntries)).filter((e) => e.what === 'player.import')).toHaveLength(1);
       const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-import-same'));
-      expect(stored.responseBody).not.toMatch(/Peter|Eva|Mal|Kr/);
+      // Without decrypting: a base64url body cannot hold a space, a quote or a brace, so a plain-text
+      // reply (JSON, with the full names' diacritics and spaces) fails here every time. No chance involved.
       expect(stored.responseBody.startsWith(ENCRYPTED_PREFIX)).toBe(true);
+      expect(stored.responseBody.slice(ENCRYPTED_PREFIX.length)).toMatch(/^[A-Za-z0-9_-]+$/);
+      expect(stored.responseBody).not.toContain('Peter Malý');
+      expect(stored.responseBody).not.toContain('Eva Kráľová');
     } finally {
       await cleanup();
     }

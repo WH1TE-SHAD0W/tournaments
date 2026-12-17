@@ -13,6 +13,7 @@ import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
+import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
@@ -84,6 +85,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))
+    // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
+    .route('/config', createPublicConfigRoutes())
     // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
     .route('/public', createPublicRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));

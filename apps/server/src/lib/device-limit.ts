@@ -166,23 +166,29 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
 
   // The cookie is signed with a key derived from the secret, not with the secret itself.
   const cookieKey = createHmac('sha256', secret).update(`rally-device-cookie|${scope}`).digest();
-  const sign = (subjectHash: string, id: string) =>
-    createHmac('sha256', cookieKey).update(`${subjectHash}|${id}`).digest('base64url');
+  const sign = (subjectHash: string, id: string, proven: boolean) =>
+    createHmac('sha256', cookieKey).update(`${subjectHash}|${id}|${proven ? 'p' : 'u'}`).digest('base64url');
 
   const cookieName = (subjectHash: string) => `rally-dev-${scope}-${subjectHash.slice(0, 12)}`;
 
-  function readDeviceId(c: Context, subjectHash: string): string | undefined {
+  /**
+   * The cookie is `<id>.<p|u>.<signature>`. `p` (proven) is only set after a correct secret; `u` is given at a
+   * wrong answer (see `issueCookieOnFailure`) and counts the device but does not skip the queue, so that
+   * guessers cannot collect cookies that let them past it.
+   */
+  function readDevice(c: Context, subjectHash: string): { id: string; proven: boolean } | undefined {
     const raw = getCookie(c, cookieName(subjectHash));
     if (!raw) {
       return undefined;
     }
-    const [id, signature] = raw.split('.');
-    if (!id || !signature || !/^[0-9a-f]{32}$/.test(id)) {
+    const [id, flag, signature] = raw.split('.');
+    if (!id || !signature || (flag !== 'p' && flag !== 'u') || !/^[0-9a-f]{32}$/.test(id)) {
       return undefined;
     }
-    const expected = Buffer.from(sign(subjectHash, id));
+    const proven = flag === 'p';
+    const expected = Buffer.from(sign(subjectHash, id, proven));
     const given = Buffer.from(signature);
-    return given.length === expected.length && timingSafeEqual(given, expected) ? id : undefined;
+    return given.length === expected.length && timingSafeEqual(given, expected) ? { id, proven } : undefined;
   }
 
   function readHeaderId(c: Context): string | undefined {
@@ -190,11 +196,11 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
     return raw && raw.length <= 100 ? raw : undefined;
   }
 
-  function withCookie(response: Response, subjectHash: string, id: string): Response {
+  function withCookie(response: Response, subjectHash: string, id: string, proven: boolean): Response {
     const copy = new Response(response.body, response);
     copy.headers.append(
       'Set-Cookie',
-      serialize(cookieName(subjectHash), `${id}.${sign(subjectHash, id)}`, {
+      serialize(cookieName(subjectHash), `${id}.${proven ? 'p' : 'u'}.${sign(subjectHash, id, proven)}`, {
         path: '/',
         httpOnly: true,
         secure: true,
@@ -252,7 +258,8 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
         void purgeOldRateLimits(db).catch(() => undefined);
       }
       const subjectHash = sha256(subject);
-      const cookieId = readDeviceId(c, subjectHash);
+      const device = readDevice(c, subjectHash);
+      const cookieId = device?.id;
       const headerId = readHeaderId(c);
       const noop = () => undefined;
 
@@ -276,7 +283,9 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
       const addressKey = `addr:${scope}:${subjectHash}:${address}`;
       let addressOver = false;
       let release: () => void = noop;
-      const countAddress = deviceKeys.length === 0 || options.countAddressAlways === true;
+      // With an id the client chooses (the header), the address must be counted too, or a changing id would hide it.
+      const countAlways = options.countAddressAlways === true || deviceHeader !== undefined;
+      const countAddress = !device?.proven || countAlways;
       if (countAddress) {
         const result = await service.hit(db, addressKey, addressMax, windowMs);
         if (!result.allowed) {
@@ -284,7 +293,7 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
           if ([addressMax + 1, 100, 1000].includes(result.count)) {
             logger?.warn('Repeated wrong secrets from one address; answers are queued', { scope, count: result.count });
           }
-          if (!cookieId) {
+          if (!device?.proven) {
             const left = await enterQueue(address);
             if (!left) {
               return { busy: { retryAfterSeconds: Math.ceil(slowDownMs / 1000) + 1 }, release: noop, finish: async (response) => response };
@@ -300,16 +309,16 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
           release();
           if (response.status < 400) {
             const keys = [...deviceKeys];
-            if (!options.countAddressAlways) keys.push(addressKey);
+            if (!countAlways) keys.push(addressKey);
             await clear(keys);
-            return withCookie(response, subjectHash, cookieId ?? randomBytes(16).toString('hex'));
+            return withCookie(response, subjectHash, cookieId ?? randomBytes(16).toString('hex'), true);
           }
           // A wrong answer from a browser without the cookie: give it one and count this try for it,
           // unless the address is already over its limit (then nothing is stored per try).
           if (options.issueCookieOnFailure && !cookieId && !addressOver) {
             const id = randomBytes(16).toString('hex');
             await service.hit(db, `dev:${scope}:${subjectHash}:${id}`, max, windowMs);
-            return withCookie(response, subjectHash, id);
+            return withCookie(response, subjectHash, id, false);
           }
           return response;
         },
