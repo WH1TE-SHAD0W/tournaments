@@ -246,27 +246,9 @@ async function applyChange(
     record(row);
   }
 
-  // A source queue below its depth takes the next match; the moved match already has its table, so it
-  // is never dealt again, and nothing already queued is removed or reordered.
-  const refill = await refillTableQueues(tx, { tournamentId, actorWho, announce: false });
-  for (const a of refill.assigned) {
-    const [row] = await tx.select().from(matches).where(eq(matches.id, a.matchId)).limit(1);
-    record(row);
-  }
-
-  // The refill also called every table's new first match (a `match` event each). Show those matches in
-  // the answer too, also one that was called but not moved (its version rose).
-  for (const c of refill.called ?? []) {
-    const [row] = await tx.select().from(matches).where(eq(matches.id, c.matchId)).limit(1);
-    const known = written.find((x) => x.id === c.matchId);
-    if (known) Object.assign(known, { status: row.status, version: row.version });
-    else record(row);
-  }
-  // One sorted batch: every table the change or the refill touched gets exactly one event.
-  const affectedTableIds = [...new Set([...affected, ...refill.affectedTableIds])].sort();
-  await emitQueueChanged(tx, affectedTableIds);
-
-  // One audit entry per named match, so the log filter by match finds a swap from either side.
+  // One audit entry per named match, as the admin's own change was made (before the refill, which may
+  // swap or call further matches; those have their own entries), so the log filter by match finds a
+  // swap from either side.
   for (const n of named) {
     const m = byId.get(n.id) as Match;
     const w = written.find((x) => x.id === n.id) as QueueChangeResult['matches'][number];
@@ -284,7 +266,29 @@ async function applyChange(
     });
   }
 
-  return { changed: true, affectedTableIds, matches: written };
+  // A source queue below its depth takes the next match; the moved match already has its table, so it
+  // is never dealt again, and nothing already queued is removed or reordered. The matches the admin
+  // named are never used as the ready match of a swap, so the refill cannot undo the change.
+  const refill = await refillTableQueues(tx, { tournamentId, actorWho, announce: false, keepMatchIds: [...namedIds] });
+
+  // The answer shows every match the change, the deal, the swap and the calls wrote, as it is now.
+  const touched = new Set<string>(written.map((x) => x.id));
+  for (const a of refill.assigned) touched.add(a.matchId);
+  for (const sw of refill.swapped ?? []) { touched.add(sw.blockedMatchId); touched.add(sw.readyMatchId); }
+  for (const c of refill.called ?? []) touched.add(c.matchId);
+  const finalRows = await tx.select().from(matches).where(inArray(matches.id, [...touched]));
+  const finalById = new Map(finalRows.map((r) => [r.id, r]));
+  const order = [...touched];
+  const answer: QueueChangeResult['matches'] = order.flatMap((id) => {
+    const r = finalById.get(id);
+    return r ? [{ id: r.id, tableId: r.tableId, queuePosition: r.queuePosition, status: r.status, version: r.version }] : [];
+  });
+
+  // One sorted batch: every table the change, the deal or the swap touched gets exactly one `queue` event.
+  const affectedTableIds = [...new Set([...affected, ...refill.affectedTableIds])].sort();
+  await emitQueueChanged(tx, affectedTableIds);
+
+  return { changed: true, affectedTableIds, matches: answer };
 }
 
 export const queueChangeService = { changeQueue };
