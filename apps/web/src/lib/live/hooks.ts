@@ -15,10 +15,10 @@ import type { LiveTableEntry } from './protocol';
  * React side of the shared socket. A screen calls `useLiveTables(ids)` (the tables it shows) or
  * `useLiveAllTables(ids)` (TV, Groups, Playoffs: every table, given the list it knows) and reads the
  * data with ordinary queries under `liveKeys`. `useLiveTable(id)` does both for one table.
- * `useLiveConnection()` says whether the socket is open and since when; the polling while it is down is
- * #318 and the offline badge is #360, both built on that and on `useLiveTableStatus(id)` (is this
- * table's data current). The tab being hidden (#294) and the seen events and gaps (#295) are handled
- * inside the client.
+ * `useLiveConnection()` says whether the socket is open and since when, and `useLiveTableStatus(id)` says
+ * whether a table's data is current; the polling while the socket is down is #318 and the offline badge
+ * is #360, both built on these. The client already closes the socket for a hidden tab and checks the
+ * socket is alive (part of #294), and keeps the seen sequence numbers and reloads on gaps (part of #295).
  */
 
 let defaultClient: LiveClient | null = null;
@@ -96,7 +96,7 @@ export function useLiveTableStatus(tableId: string): LiveTableStatus {
   );
 }
 
-/** Connected or not, and since when; polling (#294) and the offline badge (#295) read this. */
+/** Connected or not, and since when; the polling (#318) and the offline badge (#360) read this. */
 export function useLiveConnection(): LiveConnectionState {
   const client = useLiveClient();
   return useSyncExternalStore(client.subscribeConnection, client.getConnection, client.getConnection);
