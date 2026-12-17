@@ -13,7 +13,13 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { initSentry, reactRootOptions } from './sentry';
+import {
+  dropEarlyReports,
+  flushEarlyReports,
+  initSentry,
+  reactRootOptions,
+  startEarlyCapture,
+} from './sentry';
 import { redactText, scrubBreadcrumb, scrubEvent, scrubUrl } from './sentry-scrub';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,22 +67,22 @@ afterEach(async () => {
 });
 
 function start(): void {
-  expect(initSentry({ VITE_SENTRY_DSN: TEST_DSN }, { transport })).toBe(true);
+  expect(initSentry({ dsn: TEST_DSN }, { transport })).toBe(true);
 }
 
 describe('PLT-006 AC1: SPA Sentry set-up (SPA half)', () => {
   it('PLT-006 AC1: without a DSN Sentry stays completely off', async () => {
     expect(initSentry({}, { transport })).toBe(false);
-    expect(initSentry({ VITE_SENTRY_DSN: '   ' }, { transport })).toBe(false);
-    expect(initSentry({ VITE_SENTRY_DSN: 'not a url' }, { transport })).toBe(false);
-    expect(initSentry({ VITE_SENTRY_DSN: 'http://testkey@ingest.example.test/1' }, { transport })).toBe(
+    expect(initSentry({ dsn: null }, { transport })).toBe(false); // the server said: not set up
+    expect(initSentry({ dsn: '   ' }, { transport })).toBe(false);
+    expect(initSentry({ dsn: 'not a url' }, { transport })).toBe(false);
+    expect(initSentry({ dsn: 'http://testkey@ingest.example.test/1' }, { transport })).toBe(
       false,
     );
     Sentry.captureException(new Error('x'));
     await Sentry.flush(500);
     expect(Sentry.getClient()).toBeUndefined();
     expect(bodies).toHaveLength(0);
-    expect(reactRootOptions(false)).toEqual({});
   });
 
   it('PLT-006 AC1: with a DSN the client has no default integrations, replay, tracing or session', () => {
@@ -260,7 +266,7 @@ describe('PLT-006 AC1: errors swallowed by the router error boundary are reporte
       history: createMemoryHistory({ initialEntries: ['/boom'] }),
     });
     const container = document.createElement('div');
-    const reactRoot = createRoot(container, reactRootOptions(true));
+    const reactRoot = createRoot(container, reactRootOptions());
     await act(async () => {
       reactRoot.render(createElement(RouterProvider, { router }));
     });
@@ -299,5 +305,34 @@ describe('PLT-006 AC1: errors swallowed by the router error boundary are reporte
     ]);
     const events = sentEvents().filter((e) => JSON.stringify(e).includes('loader-boom'));
     expect(events).toHaveLength(1);
+  });
+});
+
+describe('PLT-002 AC3, PLT-006 AC1: Sentry starts after the first picture (#699)', () => {
+  it('PLT-006 AC1: errors that happen before the settings arrive are sent once Sentry starts', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    startEarlyCapture();
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error('early-window-error') }));
+    reactRootOptions().onCaughtError(new Error('early-render-error'), {});
+    expect(Sentry.getClient()).toBeUndefined(); // nothing is sent yet
+    expect(initSentry({ dsn: TEST_DSN }, { transport })).toBe(true);
+    flushEarlyReports();
+    await Sentry.flush(2000);
+    const json = JSON.stringify(sentEvents());
+    expect(json).toContain('early-window-error');
+    expect(json).toContain('early-render-error');
+  });
+
+  it('PLT-006 AC1: with no address from the server nothing is sent and the kept errors are dropped', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    startEarlyCapture();
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error('dropped-error') }));
+    expect(initSentry({ dsn: null }, { transport })).toBe(false);
+    dropEarlyReports();
+    // a later start must not bring the dropped error back
+    expect(initSentry({ dsn: TEST_DSN }, { transport })).toBe(true);
+    flushEarlyReports();
+    await Sentry.flush(1000);
+    expect(JSON.stringify(sentEvents())).not.toContain('dropped-error');
   });
 });

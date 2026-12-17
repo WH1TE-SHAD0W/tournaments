@@ -25,6 +25,7 @@ let app: ReturnType<typeof CreateApp>;
 let players: typeof PlayersTable;
 let rtl: typeof import('@testing-library/react');
 let PlayerRegistration: typeof import('../PlayerRegistration').PlayerRegistration;
+let resetPublicConfig: () => void;
 let PERSONAL_LINK_STORAGE_KEY: string;
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as typeof import('@testing-library/react').screen;
@@ -39,6 +40,9 @@ const resetSpy = vi.fn();
 let oldDbUrl: string | undefined;
 let oldRateLimit: string | undefined;
 // Set by a test to make the next answer of the server get lost on its way back to the form.
+let configCalls = 0;
+let failConfig = 0; // the next N requests for the settings get no answer
+let sitekeysSeen: string[] = [];
 let dropNextAnswer = false;
 let droppedAnswerText = '';
 
@@ -113,12 +117,21 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     rtl = await import('@testing-library/react');
     rtl.configure({ asyncUtilTimeout: 15_000 }); // the first request to a cold server is slow
     ({ PlayerRegistration } = await import('../PlayerRegistration'));
+    ({ resetPublicConfig } = await import('@/lib/public-config'));
     ({ PERSONAL_LINK_STORAGE_KEY } = await import('@/lib/personal-link'));
 
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       // The page also asks the public tournament route (the real router, not a copy of it).
       if (url.startsWith('/api/public/tournament')) return app.request(url, init);
+      if (url.startsWith('/api/config')) {
+        configCalls += 1;
+        if (failConfig > 0) {
+          failConfig -= 1;
+          throw new TypeError('Failed to fetch');
+        }
+        return app.request(url, init);
+      }
       if (!url.startsWith('/api/register')) return new Response('{}', { status: 404 });
       const headers = new Headers(init?.headers);
       const id = headers.get('x-request-id');
@@ -148,6 +161,12 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     mockNavigate.mockClear();
     resetSpy.mockClear();
     localStorage.clear();
+    resetPublicConfig(); // the settings are loaded once per page; every test is a new page
+    vi.unstubAllEnvs();
+    delete process.env.TURNSTILE_SITE_KEY;
+    configCalls = 0;
+    failConfig = 0;
+    sitekeysSeen = [];
   });
 
   function setup(tokens: string[]) {
@@ -155,10 +174,57 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     installTurnstile();
     const realRender = window.turnstile!.render;
     window.turnstile!.render = (container, options) => {
+      sitekeysSeen.push(options.sitekey);
       issue = options.callback;
       return realRender(container, options);
     };
   }
+
+  it('PLT-002 AC3: the form takes its Turnstile site key from the real server, and the answer holds only the two settings', async () => {
+    process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-from-server';
+    const answer = await app.request('/api/config');
+    expect(answer.status).toBe(200);
+    expect(Object.keys((await answer.json()) as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-from-server']));
+    await fillAndSubmit('Eva Baláková', '30', 'Žena');
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+  }, 30_000);
+
+  it('PLT-002 AC3: a production build without a key never uses the test key; it says so and tries again on request', async () => {
+    vi.stubEnv('DEV', false);
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(screen.getByText('notSetUpText')).toBeTruthy());
+    expect(sitekeysSeen).toEqual([]);
+    expect((document.querySelector('.registration-submit') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.innerHTML).not.toContain('1x00000000000000000000AA');
+
+    process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-set-later';
+    // The page keeps the answer it got ("not set up") until the next try, which asks again.
+    fireEvent.click(screen.getByText('tryAgainBtn'));
+    await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-set-later']));
+    expect((document.querySelector('.registration-submit') as HTMLButtonElement).disabled).toBe(false);
+  }, 30_000);
+
+  it('PLT-002 AC3: when the request for the settings fails, the form says registration is not ready; then it works', async () => {
+    vi.stubEnv('DEV', false);
+    process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-after-retry';
+    failConfig = 1;
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(screen.getByText('notReadyText')).toBeTruthy());
+    expect(sitekeysSeen).toEqual([]);
+    expect((document.querySelector('.registration-submit') as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByText('tryAgainBtn'));
+    await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-after-retry']));
+    expect(configCalls).toBe(2);
+    await fillAndSubmit('Ján Novák', '41', 'Muž');
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+  }, 30_000);
 
   it('REG-002 AC4: registers one player through the form and stores the personal link', async () => {
     setup(['valid-token']);
