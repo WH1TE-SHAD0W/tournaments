@@ -111,6 +111,12 @@
       "text": "Máte neuložené zmeny. Naozaj chcete formulár zavrieť?",
       "confirm": "Zavrieť bez uloženia",
       "keep": "Pokračovať v úprave"
+    },
+    "conflict": {
+      "label": "Kontrola pred uložením",
+      "text": "Hráč už mohol byť uložený. Skontrolujte zoznam.",
+      "save": "Uložiť aj tak",
+      "back": "Späť do formulára"
     }
   },
   "notice": {

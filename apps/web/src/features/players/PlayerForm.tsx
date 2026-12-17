@@ -3,9 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
-import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { RpcError, isNoAnswer } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { createPlayer, playersListPrefix, updatePlayer, type AdminPlayer, type NewPlayerInput, type PlayerEditInput, type PlayerSex, type PlayerStatus } from './players-api';
+
+/** One save: an add or an edit, as the routes take it. */
+type Plan = { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; body: PlayerEditInput };
 
 export type PlayerFormMode = { kind: 'add' } | { kind: 'edit'; player: AdminPlayer };
 
@@ -79,6 +82,10 @@ export function PlayerForm({
   const nameInput = useRef<HTMLInputElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
+  /** The body of an add whose answer never came: a changed add asks first, since the player may already be saved. */
+  const unansweredAdd = useRef<NewPlayerInput | null>(null);
+  const [addConflict, setAddConflict] = useState<Plan | null>(null);
+  const conflictBack = useRef<HTMLButtonElement>(null);
   /** Fields of an edit whose answer never came: the next save sends them again, even if they are back to the start. */
   const triedFields = useRef<Set<FieldName>>(new Set());
 
@@ -94,13 +101,16 @@ export function PlayerForm({
   useEffect(() => {
     if (askDiscard) keepEditing.current?.focus();
   }, [askDiscard]);
+  useEffect(() => {
+    if (addConflict) conflictBack.current?.focus();
+  }, [addConflict]);
   // A field named by a refusal gets the focus, so the admin sees what to correct.
   useEffect(() => {
     if (focusField) document.getElementById(`player-form-${focusField.field}`)?.focus();
   }, [focusField]);
 
   const save = useMutation({
-    mutationFn: async (plan: { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; body: PlayerEditInput }): Promise<SaveResult> => {
+    mutationFn: async (plan: Plan): Promise<SaveResult> => {
       if (plan.kind === 'add') {
         const { player, isDuplicate } = await adminRequest(queryClient, () => createPlayer(plan.body));
         return { kind: 'added', isDuplicate, status: player.status };
@@ -109,16 +119,17 @@ export function PlayerForm({
       return { kind: 'edited' };
     },
     onSuccess: (result) => {
+      unansweredAdd.current = null;
       triedFields.current = new Set();
       onSaved(result);
     },
     onError: (error) => {
-      if (error instanceof RpcNetworkError) {
-        // No answer: the list may already show the save, so it is read again.
+      if (isNoAnswer(error)) {
+        // No answer: the list may already show the save, so it is read again. The tried fields stay for the retry.
         void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
       } else {
-        // The server answered, so the next save is a new request.
-        triedFields.current = new Set();
+        // The server answered and refused: no player was saved, so a changed add needs no question.
+        unansweredAdd.current = null;
       }
       setFormError(serverText(error));
     },
@@ -140,7 +151,7 @@ export function PlayerForm({
 
   /** Text for a refusal: the field's own text and focus when the server names the field, else the code's text. */
   function serverText(error: unknown): string {
-    if (error instanceof RpcNetworkError) return t('states.error.network');
+    if (isNoAnswer(error)) return t('states.error.network');
     if (error instanceof RpcError) {
       const field = error.field as FieldName | undefined;
       if (error.code === 'VALIDATION_ERROR' && field && field in fieldMessages) {
@@ -179,7 +190,7 @@ export function PlayerForm({
     return found;
   }
 
-  function buildPlan(): { kind: 'add'; body: NewPlayerInput } | { kind: 'edit'; id: string; body: PlayerEditInput } | null {
+  function buildPlan(): Plan | null {
     const phone = values.phone.trim() === '' ? null : values.phone.trim();
     const email = values.email.trim() === '' ? null : values.email.trim();
     if (mode.kind === 'add') {
@@ -227,8 +238,21 @@ export function PlayerForm({
       onClose();
       return;
     }
+    setAskDiscard(false);
+    // An add whose answer never came may already have saved this player: a changed add asks first.
+    if (plan.kind === 'add' && unansweredAdd.current !== null && JSON.stringify(unansweredAdd.current) !== JSON.stringify(plan.body)) {
+      setAddConflict(plan);
+      return;
+    }
+    send(plan);
+  }
+
+  function send(plan: Plan) {
+    setAddConflict(null);
     if (plan.kind === 'edit') {
       triedFields.current = new Set(Object.keys(plan.body) as FieldName[]);
+    } else {
+      unansweredAdd.current = plan.body;
     }
     inFlight.current = true;
     save.mutate(plan);
@@ -374,16 +398,28 @@ export function PlayerForm({
             {formError}
           </p>
         )}
+        {addConflict && (
+          <div className="admin-discard" role="group" aria-label={t('form.conflict.label')}>
+            <span role="alert">{t('form.conflict.text')}</span>
+            <button type="button" className="admin-secondary-button" ref={conflictBack} onClick={() => setAddConflict(null)}>
+              {t('form.conflict.back')}
+            </button>
+            <button type="button" className="admin-primary-button" onClick={() => send(addConflict)}>
+              {t('form.conflict.save')}
+            </button>
+          </div>
+        )}
         {askDiscard && (
           <div className="admin-discard" role="group" aria-label={t('form.discard.label')}>
             <span>{t('form.discard.text')}</span>
-            <button type="button" className="admin-secondary-button" onClick={onClose}>
+            <button type="button" className="admin-secondary-button" onClick={onClose} disabled={busy}>
               {t('form.discard.confirm')}
             </button>
             <button
               type="button"
               className="admin-primary-button"
               ref={keepEditing}
+              disabled={busy}
               onClick={() => {
                 setAskDiscard(false);
                 nameInput.current?.focus();
