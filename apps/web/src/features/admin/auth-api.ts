@@ -33,9 +33,9 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */
 const SESSION_TIMEOUT_MS = 4000;
+const SIGN_IN_TIMEOUT_MS = 15000;
 /** The guard waits longer: slow venue Wi-Fi must not look like a lost session. */
 const GUARD_TIMEOUT_MS = 10000;
-const SIGN_IN_TIMEOUT_MS = 15000;
 
 /**
  * fetch that gives up (throws) after `ms`. The timer also covers reading the body, so a server that sends headers
