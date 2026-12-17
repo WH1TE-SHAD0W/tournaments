@@ -18,11 +18,31 @@ name, type, nullability, index and stored enum value not written there is a gate
 | Entity.field | Values |
 |---|---|
 | Division.stage | `pool`, `started`, `group_stage`, `playoffs`, `completed` |
+| Division.bracket_mode | `byes` (default), `play_in` |
+| Division.tie_decider | `head_to_head` (default), `sets_diff`, `points_diff` |
+| Division.qualifiers_mode | `per_group` (default), `total` |
+| Match.stage | `group`, `playoff`, `decider` |
+| Match.next_match_slot, Match.loser_next_match_slot | `A`, `B` (nullable) |
+| Player.final_placing | 1 to 4 (nullable; check constraint) |
+| IssueFlag.kind | `injury`, `dispute`, `table_problem` |
 | Player.status | `active`, `withdrawn`, `waitlist`, `pending` |
 | Player.source | `qr`, `admin` |
 | Table.status | `free`, `in_play`, `out_of_service` |
 | Match.status | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` |
 | User.role | `admin` (Organiser later) |
+
+## Columns added for the playoffs (migration 0012, #186)
+- `divisions.qualifiers_mode` (text, `per_group` default; `qualifiers_count` holds the number for either mode).
+- `divisions.tie_draw` (jsonb, nullable): the draw's seed and the chosen player ids, ids only.
+- `divisions.bracket_mode` values replaced by `byes` / `play_in`; existing rows became `byes`.
+- `matches.next_match_slot`, `matches.loser_next_match_slot` (text `A`/`B`, nullable).
+- `players.final_placing` (integer, nullable, 1 to 4).
+
+## Issue flags (migration 0013, #184)
+`issue_flags`: `id` uuid, `kind`, `referee_name` text, `table_id` and `match_id` (nullable, set null on delete), `created_at`, `resolved_at` (nullable; null means open). No note column (SCO-010 item 3).
+
+## Nullable age and sex (migration 0014, #725)
+`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
 
 ## Tables as built
 None yet.

@@ -57,14 +57,20 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-005 Winners advance
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part (#422) and the confirm and reset steps wait for their issues
 - **Acceptance:**
   1. When a bracket match completes, its winner fills the linked slot of the next match; a match whose
      two players are known becomes `scheduled` and enters the dealing order.
   2. The semi-final losers fill the third-place match.
   3. A correction that changes a winner (SCO-012) shows the matches it affects before confirming, and
      resets those not yet started.
+     Default: later matches that have already started or finished are shown too. If the admin
+     confirms, they are played again: a finished match keeps its row, its stored sets are removed and
+     its status is set back (it is not cancelled). Only the admin can confirm when matches that
+     started or finished would be replayed; a referee's correction is refused then. If the admin
+     does not confirm, the correction is not made.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4, §7.
+  2026-12-17: Default on item 3: matches that have started or finished are shown too and replayed on confirm. (settled by default, 2026-12-17)
 
 ### BRK-006 Final placings
 - **Status:** accepted

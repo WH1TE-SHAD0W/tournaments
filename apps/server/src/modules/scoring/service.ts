@@ -113,7 +113,7 @@ export interface RefereeListMatch {
   id: string;
   version: number;
   status: 'scheduled' | 'called' | 'in_play';
-  stage: 'group' | 'playoff';
+  stage: 'group' | 'playoff' | 'decider';
   round: number;
   queuePosition: number | null;
   divisionName: string;

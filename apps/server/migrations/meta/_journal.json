@@ -85,6 +85,27 @@
       "when": 1797462042208,
       "tag": "0011_fair_mongu",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797468311168,
+      "tag": "0012_worthless_silver_sable",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797469159297,
+      "tag": "0013_secret_warlock",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797480372273,
+      "tag": "0014_ambitious_cobalt_man",
+      "breakpoints": true
     }
   ]
 }
