@@ -9,6 +9,7 @@ import {
 } from './personal-link';
 import { getDeviceId } from './device';
 
+
 const blocked = () => {
   // What a browser with site data blocked does: even reading `localStorage` throws.
   Object.defineProperty(globalThis, 'localStorage', {
@@ -79,5 +80,22 @@ describe('REG-003 AC1: the personal link survives a browser that cannot store da
     const first = getDeviceId();
     expect(first.length).toBeGreaterThan(0);
     expect(getDeviceId()).toBe(first);
+  });
+
+  it('SCO-001: a storage that refuses writes still gives one id for the page, and a stored id is kept over reloads', () => {
+    const refusing = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      },
+    };
+    vi.stubGlobal('localStorage', refusing);
+    const first = getDeviceId();
+    expect(getDeviceId()).toBe(first);
+    expect(first).not.toBe('fallback-uuid');
+
+    // Where storage works the id is the stored one on every call (the same phone after a reload).
+    vi.stubGlobal('localStorage', { getItem: () => 'stored-device-id-not-real', setItem: () => {} });
+    expect(getDeviceId()).toBe('stored-device-id-not-real');
   });
 });
