@@ -8,13 +8,13 @@ The card shows the stage with its current step marked, and one button for the ne
 - the groups are generated now, and players who already have a place keep it;
 - registration for this division closes; other divisions stay open;
 - the start time is recorded;
-- groups can still be changed (players moved, swapped or pinned) until the lock; name, age and sex can no longer be changed, and the division cannot be split or merged.
+- groups can still be changed (players moved, swapped or pinned) until the lock; name, age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
 
 **Zamknúť skupiny** (started to group stage, DIV-008):
-- the groups lock and can no longer be changed;
-- the round-robin matches of every group are created and placed in the table queues;
+- the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;
+- the round-robin matches of every group are created; the table queues take the first matches at once, the others follow as tables free up;
 - every active player must have a group first.
 
-If the groups are not yet drawn, a player has no group, the division is empty, another admin has already moved it, or the answer does not arrive, the screen says so and reloads the list. After a lost answer, the same move is sent again and the server does not apply it twice.
+A hand-placed player who does not fit the new group count refuses the start; adjust the places on the Skupiny screen first. If the groups are not yet drawn, a player has no group, the division is empty, another admin has already moved it, or the answer does not arrive, the screen says so and reloads the list. After a lost answer, the same move is sent again and the server does not apply it twice.
 
 The move to **Play-off** and to completed is not offered yet: the bracket comes first.
