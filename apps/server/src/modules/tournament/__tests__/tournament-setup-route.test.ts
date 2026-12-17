@@ -119,7 +119,7 @@ describe('ADM-002 AC1: a settings change keeps the nested values it does not nam
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }, matchFormats: { group: 5, playoffRounds: {} } } }, 'admin@example.test');
+      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }, matchFormats: { group: 5, playoffRounds: { semi: 5 } } } }, 'admin@example.test');
       await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 3 } } }, 'admin@example.test');
       await updateTournamentDetails(db, { settings: { matchFormats: { playoffRounds: { final: 7 } } } }, 'admin@example.test');
       const settings = JSON.parse((await getOrCreateTournament(db)).settings) as {
@@ -127,7 +127,8 @@ describe('ADM-002 AC1: a settings change keeps the nested values it does not nam
         matchFormats: { group: number; playoffRounds: Record<string, number> };
       };
       expect(settings.standingsPoints).toEqual({ winPoints: 3, playedLossPoints: 1, walkoverLossPoints: 0 });
-      expect(settings.matchFormats).toEqual({ group: 5, playoffRounds: { final: 7 } });
+      // The stored semi-final round is kept: the playoff rounds merge round by round.
+      expect(settings.matchFormats).toEqual({ group: 5, playoffRounds: { semi: 5, final: 7 } });
     } finally {
       await cleanup();
     }
