@@ -267,7 +267,7 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
       await tap(f, tapBody({ seq: 2, player: 'B' }));
       expect((await db.select().from(auditEntries)).length).toBe(before);
       expect(await db.select().from(games).where(eq(games.matchId, f.id))).toHaveLength(1);
-      expect((await live(f)).undoHistory).toEqual([1, 2]);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [1, 2], setPointHistory: [] });
     } finally {
       await cleanup();
     }

@@ -109,7 +109,7 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       expect(r.set.endedAt).toBe(gs[0].endedAt!.toISOString());
       expect(gs[1]).toMatchObject({ index: 2, pointsA: 0, pointsB: 0, endedAt: null });
       expect(gs[1].startedAt!.getTime()).toBeGreaterThanOrEqual(t0 - 1000);
-      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 19, undoHistory: [], timeoutEnd: null });
+      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 19, undoHistory: { pointHistory: [], setPointHistory: [[]] }, timeoutEnd: null });
       expect((await db.select().from(matches).where(eq(matches.id, f.id)))[0]).toMatchObject({ version: 2, status: 'in_play' });
     } finally {
       await cleanup();

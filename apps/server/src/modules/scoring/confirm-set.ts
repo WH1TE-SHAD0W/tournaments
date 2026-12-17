@@ -8,6 +8,7 @@ import { events, type DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout, loadLiveMatch } from './live-guard.js';
+import { setHistoryOf } from './undo-history.js';
 import { liveMatchStates } from './live-schema.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, updateMatchGuarded } from './match-version.js';
 import { games } from './schema.js';
@@ -69,6 +70,14 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
       const matchWon = isMatchWon(after);
+      // Keep the order of the points of every confirmed set, so undo can reopen a set exactly (RUL-003). The rules
+      // (#750) fill `setPointHistory` in `confirmSet`; with an older rules package we append it here. An unknown
+      // earlier set is an empty entry.
+      const fromRules = setHistoryOf(after);
+      const nextSetHistory =
+        fromRules.length === after.sets.length
+          ? fromRules
+          : [...Array.from({ length: before.sets.length }, (_, i) => setHistoryOf(before)[i] ?? []), before.pointHistory ? [...before.pointHistory] : []];
       const finished = before.player1CurrentPoints;
       const finishedB = before.player2CurrentPoints;
       const index = m.current_set;
@@ -97,13 +106,13 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
       if (matchWon) {
         await tx
           .update(liveMatchStates)
-          .set({ lastTapSeq: input.seq, updatedAt: now })
+          .set({ lastTapSeq: input.seq, undoHistory: { pointHistory: before.pointHistory ? [...before.pointHistory] : [], setPointHistory: setHistoryOf(before) }, updatedAt: now })
           .where(eq(liveMatchStates.matchId, matchId));
       } else {
         await tx.insert(games).values({ id: randomUUID(), matchId, index: index + 1, startedAt: now });
         await tx
           .update(liveMatchStates)
-          .set({ currentSet: index + 1, pointsA: 0, pointsB: 0, undoHistory: [], timeoutEnd: null, lastTapSeq: input.seq, updatedAt: now })
+          .set({ currentSet: index + 1, pointsA: 0, pointsB: 0, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, lastTapSeq: input.seq, updatedAt: now })
           .where(eq(liveMatchStates.matchId, matchId));
       }
 

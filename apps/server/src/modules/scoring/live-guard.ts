@@ -1,8 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { createMatchScoreState, type BestOf, type MatchScoreState } from '@tournaments/rules';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { MatchConflictError } from './match-version.js';
+import { games } from './schema.js';
+import { parseUndoHistory } from './undo-history.js';
 import { START_LOCK_TIMEOUT_MS } from './start-match.js';
 
 export interface LiveMatchRow {
@@ -16,10 +18,10 @@ export interface LiveMatchRow {
   points_a: number;
   points_b: number;
   first_server: 'A' | 'B';
-  timeout_end: Date | null;
+  /** A raw `tx.execute` returns timestamps as strings, not Date objects. */
+  timeout_end: string | null;
   last_tap_seq: number;
   undo_history: unknown;
-  done: { a: number; b: number }[];
 }
 
 export function isLockTimeout(err: unknown): boolean {
@@ -58,9 +60,7 @@ export async function loadLiveMatch(
   const read = await tx.execute(sql`
     select m.status, m.table_id, m.referee_name, m.lock_device_id, m.version, m.best_of,
            l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end,
-           l.last_tap_seq, l.undo_history,
-           coalesce((select json_agg(json_build_object('a', g.points_a, 'b', g.points_b) order by g.index)
-                     from games g where g.match_id = m.id and g.ended_at is not null), '[]'::json) as done
+           l.last_tap_seq, l.undo_history
     from matches m join live_match_states l on l.match_id = m.id
     where m.id = ${matchId} for update of m, l`);
   const m = read.rows[0] as unknown as LiveMatchRow | undefined;
@@ -76,15 +76,23 @@ export async function loadLiveMatch(
   if (m.best_of !== 3 && m.best_of !== 5 && m.best_of !== 7) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
   if (input.seq !== m.last_tap_seq + 1) throw new MatchConflictError(matchId, ERROR_CODES.CONFLICT);
 
-  const history = Array.isArray(m.undo_history) ? (m.undo_history as (1 | 2)[]) : [];
+  // The finished sets are read in a second statement, after the locks above are held, so they cannot be stale.
+  const done = await tx
+    .select({ a: games.pointsA, b: games.pointsB })
+    .from(games)
+    .where(and(eq(games.matchId, matchId), isNotNull(games.endedAt)))
+    .orderBy(asc(games.index));
+  const history = parseUndoHistory(m.undo_history);
   const base = createMatchScoreState(m.best_of as BestOf, m.first_server === 'A' ? 1 : 2);
   const before: MatchScoreState = {
     ...base,
-    sets: m.done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
+    sets: done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
     player1CurrentPoints: m.points_a,
     player2CurrentPoints: m.points_b,
     setIndex: m.current_set - 1,
-    pointHistory: history,
+    pointHistory: history.pointHistory,
+    // Optional in the rules state (#750); an older rules package simply ignores it.
+    ...({ setPointHistory: history.setPointHistory } as object),
   };
   return { m, before, tableId: m.table_id };
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   addPoint,
   currentServer,
+  confirmSet,
   isMatchWon,
   isSetFinished,
   type MatchScoreState,
@@ -14,6 +15,7 @@ import { deviceIdSchema } from './device-id.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
 import { MatchBusyError, MATCH_LOCK_TTL_MS } from './start-match.js';
 import { isLockTimeout, loadLiveMatch } from './live-guard.js';
+import { setHistoryOf } from './undo-history.js';
 
 /** Body of `POST /matches/:id/tap` (SCO-005, LIV-003 AC1). The request id travels in the `x-request-id` header. */
 export const tapBodySchema = z.object({
@@ -41,7 +43,7 @@ export interface TapResult {
 /**
  * Applies one tap (SCO-005 AC3, LIV-001, LIV-003 AC1 to AC4) in one transaction with its score event.
  *
- * Locks: only the match row (`FOR UPDATE`), never the tournament queue lock or a division lock, so ten
+ * Locks: the match row and its live row (`FOR UPDATE OF m, l`, see `loadLiveMatch`), never the tournament queue lock or a division lock, so ten
  * referees never wait for each other; the table's event sequence row is written last, by `emit`
  * (order everywhere: queue lock, match row, table row).
  *
@@ -74,7 +76,7 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         with l as (
           update live_match_states
              set points_a = ${after.player1CurrentPoints}, points_b = ${after.player2CurrentPoints},
-                 last_tap_seq = ${input.seq}, undo_history = ${JSON.stringify(after.pointHistory ?? [])}::jsonb,
+                 last_tap_seq = ${input.seq}, undo_history = ${JSON.stringify({ pointHistory: after.pointHistory ?? [], setPointHistory: setHistoryOf(before) })}::jsonb,
                  updated_at = ${now.toISOString()}::timestamptz
            where match_id = ${matchId})
         update matches set lock_expiry = ${new Date(now.getTime() + MATCH_LOCK_TTL_MS).toISOString()}::timestamptz
@@ -94,9 +96,12 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         points,
         server,
         setIndex: after.setIndex,
-        timeoutEndsAt: m.timeout_end ? m.timeout_end.toISOString() : null,
+        timeoutEndsAt: m.timeout_end ? new Date(m.timeout_end).toISOString() : null,
       });
 
+      // The set is finished: would confirming it win the match? The rules decide (confirmSet, isMatchWon).
+      const setFinished = isSetFinished(points[0], points[1]);
+      const matchWon = setFinished && isMatchWon(confirmSet(after));
       return {
         seq: input.seq,
         version: m.version,
@@ -104,8 +109,8 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         points,
         sets,
         server,
-        setFinished: isSetFinished(points[0], points[1]),
-        matchWon: isMatchWon(after) || false,
+        setFinished,
+        matchWon,
       };
     });
   } catch (err) {
