@@ -3,10 +3,11 @@
  * part, the server part is #422).
  *
  * The state is plain data, one `MatchRow` per bracket match with the columns the server stores
- * (`matches`: id, stage, round, player A and B, winner, next match and slot, loser's next match
- * and slot; #186). `advance` uses only those rows, never the qualifiers, so it works on what
- * is stored even after a later group correction would give other seeds. `rowsFromBracket` makes
- * the first set of rows from a bracket that `buildBracket` built.
+ * (`matches`: id, round, player A and B, winner, next match and slot, loser's next match and
+ * slot; #186). There is no stage: the final is found by its links (see `champion`). `advance`
+ * uses only those rows, never the qualifiers, so it works on what is stored even after a later
+ * group correction would give other seeds. `rowsFromBracket` makes the first set of rows from a
+ * bracket that `buildBracket` built.
  *
  * Pure: `advance` returns new rows and never changes its input. Nothing throws on data; a
  * refused call returns a typed reason. Links are looked up by match id, never by position.
@@ -24,7 +25,6 @@ import type { Bracket, SlotName } from './bracket.js';
 
 export interface MatchRow {
   readonly id: string;
-  readonly stage: 'play_in' | 'main' | 'third_place';
   readonly round: number;
   readonly playerA: string | null;
   readonly playerB: string | null;
@@ -49,7 +49,6 @@ export const matchStatus = (m: MatchRow): MatchStatus =>
 export function rowsFromBracket(bracket: Bracket): MatchRow[] {
   return bracket.matches.map((m) => ({
     id: m.key,
-    stage: m.stage,
     round: m.round,
     playerA: m.slotA.kind === 'seed' ? m.slotA.playerId : null,
     playerB: m.slotB.kind === 'seed' ? m.slotB.playerId : null,
@@ -66,9 +65,14 @@ export function readyMatches(rows: readonly MatchRow[]): string[] {
   return rows.filter((m) => matchStatus(m) === 'ready').map((m) => m.id);
 }
 
-/** Winner of the final (the main match that leads nowhere), once decided. */
+/**
+ * Winner of the final, once decided. The final is found by its links: it leads nowhere and no
+ * loser link points to it (the third-place match also leads nowhere, but the semi-finals send
+ * their losers to it).
+ */
 export function champion(rows: readonly MatchRow[]): string | null {
-  return rows.find((m) => m.stage === 'main' && m.nextMatchId === null)?.winnerId ?? null;
+  const loserTargets = new Set(rows.flatMap((m) => (m.loserNextMatchId === null ? [] : [m.loserNextMatchId])));
+  return rows.find((m) => m.nextMatchId === null && !loserTargets.has(m.id))?.winnerId ?? null;
 }
 
 export type AdvanceRefusal =
@@ -77,7 +81,9 @@ export type AdvanceRefusal =
   | 'winner_not_in_match'
   | 'already_decided'
   | 'slot_taken'
-  | 'missing_target';
+  | 'missing_target'
+  /** A link names a next match but no slot (or the reverse). */
+  | 'invalid_link';
 
 export interface Filled {
   readonly matchId: string;
@@ -117,6 +123,8 @@ export function advance(rows: readonly MatchRow[], matchId: string, winnerId: st
   if (winnerId !== match.playerA && winnerId !== match.playerB) return { ok: false, reason: 'winner_not_in_match' };
   if (match.winnerId !== null && match.winnerId !== winnerId) return { ok: false, reason: 'already_decided' };
   const loserId = winnerId === match.playerA ? match.playerB : match.playerA;
+  if ((match.nextMatchId === null) !== (match.nextSlot === null)) return { ok: false, reason: 'invalid_link' };
+  if ((match.loserNextMatchId === null) !== (match.loserNextSlot === null)) return { ok: false, reason: 'invalid_link' };
 
   const targets: { id: string; slot: SlotName; playerId: string; as: 'winner' | 'loser' }[] = [];
   if (match.nextMatchId !== null && match.nextSlot !== null) {
