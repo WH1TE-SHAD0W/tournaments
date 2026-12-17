@@ -47,9 +47,12 @@ export type LevelPlayers = readonly TiedPlayer[];
  * - `order_open`: the spots are decided, but at least one rank holds several level players, so their
  *   order (seeds, or who is left out first) is still open.
  * - `still_tied`: level players do not all fit in the remaining spots; `stillTied` names them.
+ * `still_tied` can hide more: `settled` or `eliminated` may still hold another rank of level players, so
+ * after `stillTied` is resolved the caller checks the sizes of the ranks again.
  * For a tie inside a group (`groupTieToOpenTie`) `eliminated` does not mean out of the group: only the
- * order counts. Write the order into the group's `ranking`, drop the tie from its `unresolvedTies` and
- * run `qualifiers` again.
+ * order counts. Write the order into the group's `ranking` and run `qualifiers` again. When the status is
+ * `settled` the tie is dropped from the group's `unresolvedTies`; otherwise the caller replaces it with
+ * the smaller ties that remain (the ranks with several players, and `stillTied`).
  */
 export type TieSettlement = SettledTie | OrderOpenTie | StillTiedResult;
 

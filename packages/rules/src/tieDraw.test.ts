@@ -48,6 +48,19 @@ describe('random draw (RUL-010 item 3)', () => {
     expect(okOf(drawTie({ players, spots: 9 }, 1)).settled).toHaveLength(5);
   });
 
+  it('RUL-010 AC3: a tie whose spots cover everyone is ordered by one recorded draw, without extra matches', () => {
+    // Everyone qualifies and only the order between players of different groups is open (the seeds).
+    const all: OpenTie = { players, spots: players.length };
+    const r = okOf(drawTie(all, 99));
+    expect(r.status).toBe('settled');
+    expect(r.eliminated).toEqual([]);
+    expect(r.settled.every((rank) => rank.length === 1)).toBe(true);
+    expect(r.draw).toEqual({ seed: 99, chosen: r.settled.flat().map((x) => x.playerId) });
+    expect(r.draw.chosen).toHaveLength(5);
+    // The same seed gives the same order, whatever order the players are passed in.
+    expect(okOf(drawTie({ players: [...players].reverse(), spots: players.length }, 99)).draw).toEqual(r.draw);
+  });
+
   it('RUL-010 AC3: refuses a seed that is not an integer and a spots count that is negative or fractional', () => {
     expect(drawTie({ players, spots: 1 }, 1.5)).toEqual({ ok: false, reason: 'invalid_seed' });
     expect(drawTie({ players, spots: -1 }, 1)).toEqual({ ok: false, reason: 'invalid_spots' });

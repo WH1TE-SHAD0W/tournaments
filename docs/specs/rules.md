@@ -168,6 +168,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
   2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
   2026-12-17: items 1 to 3 implemented via #374, #375 and #376; Default under items 2 and 3: the mini round-robin and the draw as described under item 4. (settled by default, 2026-12-17)
+  2026-12-17: Default: when everyone in a tie qualifies and only the seed order between players of different groups is open, the division's criterion is tried first, and what it leaves level is ordered by one random draw that is recorded; no extra matches. The admin's choice of decider stays for the last spot only. (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
