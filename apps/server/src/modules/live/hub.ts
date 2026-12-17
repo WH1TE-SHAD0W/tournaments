@@ -25,7 +25,8 @@ import type { LiveEvent } from './types.js';
  *   successful table read that started after the request (an answer, not a bad message: it does not count
  *   towards the 1008 close, only towards the message rate). While a read is throttled (at most one per
  *   `unknownRefreshMinMs`) or has failed, the answer is UNAVAILABLE (retry with backoff): the table may be new.
- *   Error frames name the `table` when the id was well formed. While the server has not yet connected to the
+ *   A subscribe's error frame names its `table` (the id was well formed). A malformed id is a bad message: it
+ *   gets INVALID_TABLE with no `table` field and counts towards the 1008 close. While the server has not yet connected to the
  *   database the subscribe waits; each socket has ONE deadline of `readyTimeoutMs` from its connect for all its
  *   waiting messages, after which, and at any time the LISTEN connection is down, a subscribe is answered with
  *   UNAVAILABLE. At most `maxPendingMessages` messages (subscribe and unsubscribe alike) may wait in one
