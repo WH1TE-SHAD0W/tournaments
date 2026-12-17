@@ -36,6 +36,14 @@
   "helpText": "Potrebuješ pomoc? Spýtaj sa pri registrácii.",
   "footerSeries": "RALLY. TURNAJOVÁ SÉRIA",
   "footerWish": "VEĽA ŠŤASTIA PRI STOLE.",
+  "optionalBadge": "NEPOVINNÉ",
+  "phoneLabel": "Telefón",
+  "phonePlaceholder": "+421 900 123 456",
+  "phoneHint": "Nepovinné, vidí ho iba administrátor",
+  "emailLabel": "E-mail",
+  "emailPlaceholder": "meno@email.sk",
+  "emailHint": "Nepovinné, vidí ho iba administrátor",
+  "contactPurpose": "Telefón a e-mail vidí iba administrátor turnaja, použije ich len na kontakt v súvislosti s turnajom a po skončení turnaja sa odstránia.",
   "errors": {
     "nameRequired": "Zadajte meno a priezvisko (1 až 80 znakov).",
     "ageRequired": "Zadajte vek od 4 do 100 rokov.",
@@ -53,6 +61,11 @@
     "turnstileFailed": "Overenie proti robotom zlyhalo. Skúste to znova.",
     "turnstileRequired": "Dokončite overenie Turnstile.",
     "registrationError": "Nastala chyba pri registrácii. Skúste to znova.",
-    "connectionError": "Chyba pripojenia. Skúste to znova."
+    "connectionError": "Chyba pripojenia. Skúste to znova.",
+    "phoneInvalid": "Zadajte telefón so 6 až 20 znakmi (číslice, medzery, +, - a zátvorky).",
+    "emailInvalid": "Zadajte platný e-mail (najviac 254 znakov).",
+    "invalidPhone": "Neplatný telefón.",
+    "invalidEmail": "Neplatný e-mail.",
+    "contactFieldOff": "Formulár sa zmenil. Skontrolujte údaje a skúste to znova."
   }
 }

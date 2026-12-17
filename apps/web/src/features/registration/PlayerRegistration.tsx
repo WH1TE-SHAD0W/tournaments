@@ -23,15 +23,37 @@ declare global {
   }
 }
 
+type ContactFields = { phone: boolean; email: boolean };
+const NO_CONTACT_FIELDS: ContactFields = { phone: false, email: false };
+// Same limits as the server (REG-002 AC1): phone 6 to 20 characters of digits, spaces, +, - and brackets; email up to 254.
+const PHONE_PATTERN = /^[0-9 +()-]{6,20}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// A field is shown only when the server says exactly `true`; anything else (an error, a reply without the key) is off.
+async function loadContactFields(registrationKey: string): Promise<ContactFields> {
+  if (!registrationKey) return NO_CONTACT_FIELDS;
+  try {
+    const res = await fetch(`/api/register?t=${encodeURIComponent(registrationKey)}`);
+    const data = (await res.json()) as { fields?: { phone?: unknown; email?: unknown } } | null;
+    return { phone: data?.fields?.phone === true, email: data?.fields?.email === true };
+  } catch (_err) {
+    return NO_CONTACT_FIELDS;
+  }
+}
+
 export function PlayerRegistration() {
   const navigate = useNavigate();
   const { t } = useTranslation("registration");
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  // REG-002 AC1: the admin decides which optional contact fields the form shows (all off until the server says so).
+  const [contactFields, setContactFields] = useState<ContactFields>(NO_CONTACT_FIELDS);
   const [parentConsent, setParentConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
@@ -56,6 +78,11 @@ export function PlayerRegistration() {
         }
       })
       .catch(() => {});
+
+    let cancelled = false;
+    void loadContactFields(new URLSearchParams(window.location.search).get("t") || "").then((fields) => {
+      if (!cancelled) setContactFields(fields);
+    });
 
     // Load Cloudflare Turnstile script dynamically
     const scriptId = "cloudflare-turnstile-script";
@@ -98,6 +125,9 @@ export function PlayerRegistration() {
         }
       }
     }
+    return () => {
+      cancelled = true;
+    };
   }, [siteKey, t]);
 
   const numericAge = age ? Number(age) : NaN;
@@ -116,6 +146,14 @@ export function PlayerRegistration() {
     }
     if (!sex) {
       nextErrors.sex = t("errors.sexRequired");
+    }
+    const cleanPhone = contactFields.phone ? phone.trim() : "";
+    const cleanEmail = contactFields.email ? email.trim() : "";
+    if (cleanPhone && !PHONE_PATTERN.test(cleanPhone)) {
+      nextErrors.phone = t("errors.phoneInvalid");
+    }
+    if (cleanEmail && (cleanEmail.length > 254 || !EMAIL_PATTERN.test(cleanEmail))) {
+      nextErrors.email = t("errors.emailInvalid");
     }
     if (isUnder16 && !parentConsent) {
       nextErrors.parentConsent = t("errors.parentConsentRequired");
@@ -151,6 +189,9 @@ export function PlayerRegistration() {
           name: cleanName,
           age: numericAge,
           sex: serverSex,
+          // Blank means absent; a field that is off is never sent. Held in memory only, never stored in the browser.
+          phone: cleanPhone || undefined,
+          email: cleanEmail || undefined,
           parentConsent: isUnder16 ? parentConsent : undefined,
           cfTurnstileToken: turnstileToken,
         },
@@ -200,6 +241,16 @@ export function PlayerRegistration() {
         if (err.field === "name") return { name: t("errors.invalidName") };
         if (err.field === "age") return { age: t("errors.invalidAge") };
         if (err.field === "sex") return { sex: t("errors.invalidSex") };
+        if (err.field === "phone" || err.field === "email") {
+          // The server names the field: show it next to the field. It also refuses a field the admin switched
+          // off meanwhile, so ask again which fields are on; a field that is gone cannot carry the message.
+          const named = err.field;
+          void loadContactFields(new URLSearchParams(window.location.search).get("t") || "").then((fields) => {
+            setContactFields(fields);
+            if (!fields[named]) setErrors((curr) => ({ ...curr, [named]: undefined, form: t("errors.contactFieldOff") }));
+          });
+          return named === "phone" ? { phone: t("errors.invalidPhone") } : { email: t("errors.invalidEmail") };
+        }
         if (err.field === "parentConsent") return { parentConsent: t("errors.parentConsentRequiredApi") };
         return { form: t("errors.registrationError") };
       default:
@@ -324,6 +375,56 @@ export function PlayerRegistration() {
               </div>
             </div>
 
+            {(contactFields.phone || contactFields.email) && (
+              <div className="registration-form-row grid grid-cols-1 md:grid-cols-2 gap-4">
+            {contactFields.phone && (
+              <div className="player-form-field flex flex-col gap-1.5">
+                <label htmlFor="player-phone" className="text-sm font-semibold flex justify-between">
+                  <span>{t("phoneLabel")}</span>
+                  <span className="text-xs text-muted-foreground uppercase">{t("optionalBadge")}</span>
+                </label>
+                <input
+                  id="player-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder={t("phonePlaceholder")}
+                  value={phone}
+                  onChange={(event) => { setPhone(event.target.value); setErrors((current) => ({ ...current, phone: undefined })) }}
+                  aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={errors.phone ? "player-phone-error" : "player-phone-hint"}
+                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
+              </div>
+            )}
+
+            {contactFields.email && (
+              <div className="player-form-field flex flex-col gap-1.5">
+                <label htmlFor="player-email" className="text-sm font-semibold flex justify-between">
+                  <span>{t("emailLabel")}</span>
+                  <span className="text-xs text-muted-foreground uppercase">{t("optionalBadge")}</span>
+                </label>
+                <input
+                  id="player-email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder={t("emailPlaceholder")}
+                  value={email}
+                  onChange={(event) => { setEmail(event.target.value); setErrors((current) => ({ ...current, email: undefined })) }}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "player-email-error" : "player-email-hint"}
+                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
+              </div>
+            )}
+              </div>
+            )}
+
             {isUnder16 && (
               <div className="player-form-field flex flex-col gap-1.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
                 <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
@@ -350,7 +451,7 @@ export function PlayerRegistration() {
           </form>
           <div className="registration-security-note flex items-center gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>{t("securityNote")}</span>
+            <span>{t("securityNote")}{(contactFields.phone || contactFields.email) && ` ${t("contactPurpose")}`}</span>
           </div>
           <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground mt-4 gap-2">
             <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
