@@ -247,7 +247,7 @@
       "newLabel": "NÁZOV NOVÉHO STOLA",
       "rename": "Premenovať",
       "remove": "Odstrániť",
-      "removeNamed": "Odstrániť stôl {{label}}",
+      "removeNamed": "Odstrániť stôl s názvom {{label}}",
       "add": "Pridať stôl",
       "status": {
         "in_play": "Hrá sa",
@@ -256,9 +256,9 @@
       "duplicate": "Iný stôl má rovnaký názov. Uložiť sa dá, ale stoly sa potom nedajú rozlíšiť.",
       "limitMax": "Podujatie má najviac {{max}} stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.",
       "limitMin": "Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.",
-      "added": "{{label}} je pridaný.",
-      "renamed": "Názov stola {{label}} je uložený.",
-      "removed": "{{label}} je odstránený.",
+      "added": "Pridaný stôl: {{label}}.",
+      "renamed": "Uložený názov: {{label}}.",
+      "removed": "Odstránený stôl: {{label}}.",
       "unchanged": "Nič sa nezmenilo. Názov je už uložený.",
       "validation": {
         "labelRequired": "Zadajte názov stola.",
@@ -268,15 +268,21 @@
         "noAnswer": "Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Stlačte tlačidlo znova; odošle sa rovnaká žiadosť a zmena sa nepoužije dvakrát.",
         "session": "Relácia skončila. Prihláste sa znova a zmenu skúste ešte raz.",
         "gone": "Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.",
-        "matchLocked": "Stôl má zápasy v rade alebo v hre, preto sa neodstránil. Presuňte ich na iný stôl alebo počkajte, kým sa zápas skončí, a skúste to znova.",
+        "matchLocked": "Stôl sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.",
         "limitMax": "Podujatie už má 10 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.",
-        "limitMin": "Podujatie musí mať aspoň 4 stoly, stôl sa neodstránil. Zoznam sa obnovil."
+        "limitMin": "Podujatie musí mať aspoň 4 stoly, stôl sa neodstránil. Zoznam sa obnovil.",
+        "rateLimited": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
+        "rateLimited_one": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundu.",
+        "rateLimited_few": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
+        "rateLimited_other": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
+        "conflict": "Zmenu sa nepodarilo uložiť, lebo medzitým prišla iná zmena. Zoznam sa obnovil; skontrolujte ho a skúste znova.",
+        "inProgress": "Táto zmena sa ešte spracúva. Počkajte chvíľu a stlačte tlačidlo znova; odošle sa rovnaká žiadosť."
       },
       "removeDialog": {
-        "title": "Odstrániť stôl {{label}}?",
+        "title": "Odstrániť stôl s názvom {{label}}?",
         "close": "Zavrieť",
-        "text": "Stôl {{label}} sa odstráni zo zoznamu podujatia.",
-        "matches": "Ak má na ňom zápasy v rade alebo v hre, stôl sa neodstráni a zoznam sa obnoví.",
+        "text": "Odstráni sa stôl s názvom {{label}} zo zoznamu podujatia.",
+        "matches": "Stôl, ktorý má zápasy v rade alebo v hre, sa neodstráni a zoznam sa obnoví.",
         "cancel": "Zrušiť",
         "confirm": "Odstrániť stôl",
         "removing": "Odstraňuje sa…"

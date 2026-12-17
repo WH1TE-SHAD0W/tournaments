@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { RpcError, isNoAnswer } from '@/lib/rpc';
+import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
@@ -21,17 +21,34 @@ import {
   type TableRow,
 } from './tables-model';
 
-type Operation = { kind: 'add'; label: string } | { kind: 'rename'; id: string; label: string } | { kind: 'remove'; id: string; label: string };
+type Operation =
+  | { kind: 'add'; label: string; requestId: string }
+  | { kind: 'rename'; id: string; label: string; requestId: string }
+  | { kind: 'remove'; id: string; label: string; requestId: string };
 type Notice = { tone: 'status' | 'error'; text: string } | null;
+/** A request whose answer is not known: its id is kept only for an untouched retry (same field, same text). */
+interface Pending {
+  id: string;
+  label: string;
+  requestId: string;
+}
+/** What a failed answer means: the text, whether the request id is kept for a retry, and whether the table is gone. */
+interface Failure {
+  text: string;
+  keepId: boolean;
+  gone: boolean;
+}
 
-/**
- * An answer that does not say whether the change was saved: no answer, a request with the same id still running, a
- * conflict of ids, or a gateway failure. The text then says the change may be saved.
- */
-function answerUnknown(error: unknown): boolean {
-  if (isNoAnswer(error)) return true;
-  if (!(error instanceof RpcError)) return false;
-  return error.code === 'REQUEST_IN_PROGRESS' || error.code === 'CONFLICT' || error.status >= 520;
+const withoutKey = <V,>(record: Record<string, V>, key: string): Record<string, V> => {
+  if (!(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
+};
+
+/** The list with one row replaced by its id, or the row added at the end when it is new (a replayed add is not a second table). */
+function upsert(list: TableRow[], row: TableRow): TableRow[] {
+  return list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [...list, row];
 }
 
 /**
@@ -39,13 +56,15 @@ function answerUnknown(error: unknown): boolean {
  * here each table has its own editable label, and the admin adds and removes them one by one.
  *
  * - From 0 to 3 tables the event is not ready, and the panel says how many are still missing; adding one at a time is
- *   always allowed below the maximum of 10. Removing is not allowed at 4 tables or fewer, and adding is not allowed at 10:
- *   the disabled buttons say why, in text.
+ *   allowed below the maximum of 10. Removing is not allowed at 4 tables or fewer. A disabled button always has its reason
+ *   as text.
+ * - The panel owns the request id of each operation. An untouched retry (same field, same text, after no answer, or a
+ *   request that is still running, or a gateway failure) sends the same id, so the server answers the stored result; an
+ *   edited field, a settled operation, a refusal, a conflict or a rate limit gets a new id.
  * - A rename is kept in the row as typed (drafts are keyed by table id): a background refetch, a refused save, or the add
- *   or removal of another table does not lose it. A lost answer is sent again with the same request (the client keeps the
- *   request id while the body is the same); a changed text is a new request.
+ *   or removal of another table does not lose it.
  * - A label that another table already has is warned about before saving; the server accepts it.
- * - Rows keep their order while someone is typing: they are sorted by the saved label only when nothing is being edited.
+ * - Rows keep their order while someone is typing; a draft counts only while its table is listed and its text differs.
  */
 export function TablesPanel() {
   const { t } = useTranslation('admin');
@@ -63,88 +82,139 @@ export function TablesPanel() {
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [rowError, setRowError] = useState<Record<string, string>>({});
+  const [renameKeys, setRenameKeys] = useState<Record<string, Pending>>({});
   const [addText, setAddText] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
+  const [addKey, setAddKey] = useState<Pending | null>(null);
   const [removing, setRemoving] = useState<TableRow | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [removeKey, setRemoveKey] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const addRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
 
-  // The order stays while anything is being typed or a removal is open: the rows keep the order they had when the edit
-  // began (a new table goes to its natural place at the end). Otherwise they are sorted by the saved label.
-  const editing = Object.keys(drafts).length > 0 || addText.trim() !== '' || removing !== null;
+  // A draft counts only while its table is still listed and its text differs from the saved label (a vanished table
+  // must not keep the order frozen).
+  const editing = rows.some((r) => drafts[r.id] !== undefined && drafts[r.id] !== r.label) || addText.trim() !== '' || removing !== null;
   const [frozen, setFrozen] = useState<string[] | null>(null);
   if (editing && frozen === null) setFrozen(sortTables(rows).map((r) => r.id));
   if (!editing && frozen !== null) setFrozen(null);
   const ordered = frozen !== null ? keepOrder(rows, frozen) : sortTables(rows);
 
+  const addEnabled = canAddTable(count) || addKey !== null;
+
+  function focusAfterRemove(rowId: string | null) {
+    setTimeout(() => {
+      const back = rowId ? document.getElementById(`tables-remove-${rowId}`) : null;
+      if (back instanceof HTMLButtonElement && !back.disabled) {
+        back.focus();
+      } else if (addRef.current && !addRef.current.disabled) {
+        addRef.current.focus();
+      } else {
+        panelRef.current?.focus();
+      }
+    });
+  }
+
+  /** What a failed answer means on this screen. The rate limit and the conflict are refusals, not "may have been saved". */
+  function failureOf(error: unknown, kind: Operation['kind']): Failure {
+    if (error instanceof RpcError && error.status === 429) {
+      return { text: t('setup.tables.refused.rateLimited', { count: Math.max(1, Math.ceil(error.retryAfter ?? 1)) }), keepId: false, gone: false };
+    }
+    if (error instanceof RpcError && error.code === 'CONFLICT') {
+      return { text: t('setup.tables.refused.conflict'), keepId: false, gone: false };
+    }
+    if (error instanceof RpcError && error.code === 'REQUEST_IN_PROGRESS') {
+      return { text: t('setup.tables.refused.inProgress'), keepId: true, gone: false };
+    }
+    if (isNoAnswer(error) || error instanceof RpcNetworkError || (error instanceof RpcError && error.status >= 520)) {
+      return { text: t('setup.tables.refused.noAnswer'), keepId: true, gone: false };
+    }
+    if (error instanceof RpcError) {
+      if (error.status === 401) return { text: t('setup.tables.refused.session'), keepId: false, gone: false };
+      if (error.code === 'NOT_FOUND') return { text: t('setup.tables.refused.gone'), keepId: false, gone: true };
+      if (error.code === 'MATCH_LOCKED') return { text: t('setup.tables.refused.matchLocked'), keepId: false, gone: false };
+      if (error.code === 'VALIDATION_ERROR' && error.field === 'tableCount') {
+        return { text: kind === 'add' ? t('setup.tables.refused.limitMax') : t('setup.tables.refused.limitMin'), keepId: false, gone: false };
+      }
+      if (error.code === 'VALIDATION_ERROR' && error.field === 'label') {
+        return { text: t('setup.tables.validation.labelRequired'), keepId: false, gone: false };
+      }
+      return { text: translateErrorCode(error.code), keepId: false, gone: false };
+    }
+    return { text: t('setup.error.network'), keepId: false, gone: false };
+  }
+
   const mutation = useMutation({
-    mutationFn: async (op: Operation) => {
-      if (op.kind === 'add') return createTable(op.label);
-      if (op.kind === 'rename') return renameTable(op.id, op.label);
-      await deleteTable(op.id);
-      return null;
-    },
+    mutationFn: (op: Operation) =>
+      adminRequest(queryClient, async () => {
+        if (op.kind === 'add') return createTable(op.label, op.requestId);
+        if (op.kind === 'rename') return renameTable(op.id, op.label, op.requestId);
+        await deleteTable(op.id, op.requestId);
+        return null;
+      }),
     onSuccess: (result, op) => {
       if (op.kind === 'add') {
+        setAddKey(null);
         setAddText('');
         setAddError(null);
         setNotice({ tone: 'status', text: t('setup.tables.added', { label: op.label }) });
-        if (result) queryClient.setQueryData<TableRow[]>(tablesKey, (list) => [...(list ?? []), result]);
+        if (result) queryClient.setQueryData<TableRow[]>(tablesKey, (list) => upsert(list ?? [], result));
       } else if (op.kind === 'rename') {
+        setRenameKeys((k) => withoutKey(k, op.id));
         setDrafts((d) => withoutKey(d, op.id));
         setRowError((e) => withoutKey(e, op.id));
         setNotice({ tone: 'status', text: t('setup.tables.renamed', { label: op.label }) });
         if (result) queryClient.setQueryData<TableRow[]>(tablesKey, (list) => (list ?? []).map((r) => (r.id === op.id ? result : r)));
       } else {
+        setRemoveKey(null);
         setDrafts((d) => withoutKey(d, op.id));
         setRemoving(null);
         setRemoveError(null);
         setNotice({ tone: 'status', text: t('setup.tables.removed', { label: op.label }) });
         queryClient.setQueryData<TableRow[]>(tablesKey, (list) => (list ?? []).filter((r) => r.id !== op.id));
+        focusAfterRemove(op.id);
       }
       void queryClient.invalidateQueries({ queryKey: tablesKey });
     },
     onError: (error, op) => {
       // The answer may have been lost after a save, or another admin may have changed the list: read it again.
       void queryClient.invalidateQueries({ queryKey: tablesKey });
-      const unknown = answerUnknown(error);
-      const code = error instanceof RpcError ? error.code : undefined;
-      const field = error instanceof RpcError ? error.field : undefined;
-      const status = error instanceof RpcError ? error.status : undefined;
-      let text: string;
-      if (unknown) text = t('setup.tables.refused.noAnswer');
-      else if (status === 401) text = t('setup.tables.refused.session');
-      else if (code === 'NOT_FOUND') text = t('setup.tables.refused.gone');
-      else if (code === 'MATCH_LOCKED') text = t('setup.tables.refused.matchLocked');
-      else if (code === 'VALIDATION_ERROR' && field === 'tableCount')
-        text = op.kind === 'add' ? t('setup.tables.refused.limitMax') : t('setup.tables.refused.limitMin');
-      else if (code === 'VALIDATION_ERROR' && field === 'label') text = t('setup.tables.validation.labelRequired');
-      else text = error instanceof RpcError && code ? translateErrorCode(code) : t('setup.error.network');
-
-      if (op.kind === 'rename') {
-        // A removed table's draft is no longer needed; any other rename keeps its text for the next try.
-        if (code === 'NOT_FOUND') setDrafts((d) => withoutKey(d, op.id));
-        setRowError((e) => ({ ...e, [op.id]: text }));
-        return;
-      }
+      const failure = failureOf(error, op.kind);
+      const kept: Pending = { id: op.kind === 'add' ? '' : op.id, label: op.label, requestId: op.requestId };
       if (op.kind === 'add') {
-        // The typed name stays in the field; the next try sends the same request if the answer was lost.
-        setAddError(text);
+        setAddKey(failure.keepId ? kept : null);
+        setAddError(failure.text);
         return;
       }
-      if (unknown || status === 401) {
-        // The dialog stays open: the same request sent again carries the same id, so the table goes once.
-        setRemoveError(text);
+      if (op.kind === 'rename') {
+        setRenameKeys((k) => (failure.keepId ? { ...k, [op.id]: kept } : withoutKey(k, op.id)));
+        if (failure.gone) {
+          // The row leaves the list on the refetch: the message goes to the screen, not to the row that is gone.
+          setDrafts((d) => withoutKey(d, op.id));
+          setRowError((e) => withoutKey(e, op.id));
+          setNotice({ tone: 'error', text: failure.text });
+        } else {
+          setRowError((e) => ({ ...e, [op.id]: failure.text }));
+        }
+        return;
+      }
+      setRemoveKey(failure.keepId ? kept : null);
+      if (failure.gone) setDrafts((d) => withoutKey(d, op.id));
+      if (failure.keepId) {
+        // No answer: the dialog stays open, so the same request (same id) can be sent again.
+        setRemoveError(failure.text);
         return;
       }
       setRemoving(null);
-      setNotice({ tone: 'error', text });
+      setRemoveError(null);
+      setNotice({ tone: 'error', text: failure.text });
+      focusAfterRemove(op.id);
     },
   });
   const busyNow = mutation.isPending;
@@ -152,6 +222,7 @@ export function TablesPanel() {
   function typedRename(row: TableRow, value: string) {
     setDrafts((d) => ({ ...d, [row.id]: value }));
     setRowError((e) => withoutKey(e, row.id));
+    setRenameKeys((k) => withoutKey(k, row.id));
   }
 
   function saveRename(event: FormEvent<HTMLFormElement>, row: TableRow) {
@@ -167,16 +238,20 @@ export function TablesPanel() {
     if (label === row.label) {
       setDrafts((d) => withoutKey(d, row.id));
       setRowError((e) => withoutKey(e, row.id));
+      setRenameKeys((k) => withoutKey(k, row.id));
       setNotice({ tone: 'status', text: t('setup.tables.unchanged') });
       return;
     }
     setNotice(null);
-    mutation.mutate({ kind: 'rename', id: row.id, label });
+    const kept = renameKeys[row.id];
+    const requestId = kept && kept.label === label ? kept.requestId : randomRequestId();
+    setRenameKeys((k) => ({ ...k, [row.id]: { id: row.id, label, requestId } }));
+    mutation.mutate({ kind: 'rename', id: row.id, label, requestId });
   }
 
   function addTable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busyNow || !canAddTable(count)) return;
+    if (busyNow || !addEnabled) return;
     const { label, problem } = checkLabel(addText);
     if (problem) {
       setAddError(t(`setup.tables.validation.${problem}`));
@@ -184,28 +259,29 @@ export function TablesPanel() {
       return;
     }
     setNotice(null);
-    mutation.mutate({ kind: 'add', label });
+    // An unanswered add keeps its id while the field is untouched; at 10 tables it is still sent, and the server replays it.
+    const requestId = addKey && addKey.label === label ? addKey.requestId : randomRequestId();
+    setAddKey({ id: '', label, requestId });
+    mutation.mutate({ kind: 'add', label, requestId });
   }
 
   function confirmRemove() {
     if (!removing || busyNow) return;
     setRemoveError(null);
-    mutation.mutate({ kind: 'remove', id: removing.id, label: removing.label });
+    const requestId = removeKey && removeKey.id === removing.id ? removeKey.requestId : randomRequestId();
+    setRemoveKey({ id: removing.id, label: removing.label, requestId });
+    mutation.mutate({ kind: 'remove', id: removing.id, label: removing.label, requestId });
   }
 
   function closeRemove() {
     const row = removing;
     setRemoving(null);
     setRemoveError(null);
-    // The focus goes back to the row's remove button, or to the add field when the row is gone.
-    requestAnimationFrame(() => {
-      const back = row ? document.getElementById(`tables-remove-${row.id}`) : null;
-      (back ?? addRef.current)?.focus();
-    });
+    setRemoveKey(null);
+    focusAfterRemove(row ? row.id : null);
   }
 
   const missing = missingTables(count);
-  const addAllowed = canAddTable(count);
   const removeAllowed = canRemoveTable(count);
   const addDuplicate = sameLabelElsewhere(rows, addText);
 
@@ -220,9 +296,9 @@ export function TablesPanel() {
   }
 
   return (
-    <section className="admin-panel admin-tables" aria-label={t('setup.tables.title')}>
+    <section ref={panelRef} tabIndex={-1} className="admin-panel admin-tables" aria-label={t('setup.tables.title')}>
       <PanelHeading eyebrow={t('setup.tables.eyebrow')} title={t('setup.tables.title')} />
-      {query.isError && rows.length === 0 ? (
+      {query.isError && query.data === undefined ? (
         <div className="admin-load-error">
           <EmptyState title={t('setup.tables.loadError.title')} detail={t('setup.tables.loadError.detail')} />
           <button className="admin-secondary-button" type="button" onClick={() => void query.refetch()}>
@@ -260,7 +336,7 @@ export function TablesPanel() {
                         id={`tables-label-${row.id}`}
                         name="label"
                         value={value}
-                        disabled={busyNow}
+                        readOnly={busyNow}
                         onChange={(event) => typedRename(row, event.target.value)}
                         aria-invalid={rowError[row.id] ? true : undefined}
                         aria-describedby={describedBy || undefined}
@@ -312,13 +388,19 @@ export function TablesPanel() {
                 id="tables-new-label"
                 name="newLabel"
                 value={addText}
-                disabled={busyNow || !addAllowed}
+                readOnly={busyNow}
+                disabled={!addEnabled}
                 onChange={(event) => {
                   setAddText(event.target.value);
                   setAddError(null);
+                  setAddKey(null);
                 }}
                 aria-invalid={addError ? true : undefined}
-                aria-describedby={[addError ? 'tables-add-error' : null, addDuplicate ? 'tables-add-dup' : null, !addAllowed ? 'tables-limit-max' : null].filter(Boolean).join(' ') || undefined}
+                aria-describedby={
+                  [addError ? 'tables-add-error' : null, addDuplicate ? 'tables-add-dup' : null, !addEnabled ? 'tables-limit-max' : null]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
               />
             </label>
             {addDuplicate && (
@@ -326,7 +408,7 @@ export function TablesPanel() {
                 {t('setup.tables.duplicate')}
               </p>
             )}
-            {!addAllowed && (
+            {!addEnabled && (
               <p id="tables-limit-max" className="admin-field-hint">
                 {t('setup.tables.limitMax', { max: MAX_TABLES })}
               </p>
@@ -336,28 +418,24 @@ export function TablesPanel() {
                 {addError}
               </p>
             )}
-            <button className="admin-primary-button" type="submit" disabled={busyNow || !addAllowed}>
+            <button className="admin-primary-button" type="submit" disabled={busyNow || !addEnabled}>
               <Plus aria-hidden="true" />
               {t('setup.tables.add')}
             </button>
           </form>
         </>
       )}
-      {removing && (
-        <TableRemoveDialog table={removing} busy={busyNow} failure={removeError} onCancel={closeRemove} onConfirm={confirmRemove} />
-      )}
+      {removing && <TableRemoveDialog table={removing} busy={busyNow} failure={removeError} onCancel={closeRemove} onConfirm={confirmRemove} />}
       {notice && (
-        <p ref={noticeRef} tabIndex={-1} className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'} role={notice.tone === 'status' ? 'status' : 'alert'}>
+        <p
+          ref={noticeRef}
+          tabIndex={-1}
+          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
+          role={notice.tone === 'status' ? 'status' : 'alert'}
+        >
           {notice.text}
         </p>
       )}
     </section>
   );
-}
-
-function withoutKey<V>(record: Record<string, V>, key: string): Record<string, V> {
-  if (!(key in record)) return record;
-  const next = { ...record };
-  delete next[key];
-  return next;
 }

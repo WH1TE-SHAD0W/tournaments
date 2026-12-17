@@ -15,5 +15,5 @@ label, such as `Stôl 1`, and the event needs 4 to 10 tables.
 - **Podujatie musí mať aspoň 4 stoly.** Removing is off at 4.
 - **Iný stôl má rovnaký názov.** Another table has the same label. The save still goes through; the labels then cannot tell the tables apart.
 - **Hrá sa** or **Mimo prevádzky** under a table: the table is in play or out of service. The panel does not change that.
-- **Stôl má zápasy v rade alebo v hre.** A table with a waiting or playing match is not removed. Move or finish those matches first.
+- **Stôl má zápasy v rade alebo v hre.** A table with a waiting or playing match cannot be removed while those matches wait or play; the screen has no way to move them yet.
 - **Odpoveď nedorazila.** The answer was lost, so the change may or may not be saved. Press the button again; the same request is sent and is applied once.

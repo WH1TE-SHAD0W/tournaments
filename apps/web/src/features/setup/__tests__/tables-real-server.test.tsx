@@ -135,7 +135,7 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     const input = await screen.findByLabelText('NÁZOV NOVÉHO STOLA');
     fireEvent.change(input, { target: { value: '  Stôl 5  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Stôl 5 je pridaný.')).toBeTruthy();
+    expect(await screen.findByText('Pridaný stôl: Stôl 5.')).toBeTruthy();
     expect(await labelsInDb()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4', 'Stôl 5']);
   });
 
@@ -160,7 +160,7 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     const input = (await screen.findByDisplayValue('Stôl 1')) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Hala A' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Premenovať' })[0]);
-    expect(await screen.findByText('Názov stola Hala A je uložený.')).toBeTruthy();
+    expect(await screen.findByText('Uložený názov: Hala A.')).toBeTruthy();
     const [row] = await database.db.select().from(tablesTable).where(eq(tablesTable.id, id));
     expect(row.label).toBe('Hala A');
   });
@@ -177,7 +177,7 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     expect(await labelsInDb()).toEqual(['Stôl 2', 'Stôl 3', 'Stôl 4']);
   });
 
-  it('TAB-001 AC1: removing a table that has a waiting match is refused by the server and the table stays', async () => {
+  it('TAB-001 AC1: removing a table with a waiting match is refused by the server and stays', async () => {
     for (let i = 1; i <= 4; i++) await addRow(`Stôl ${i}`);
     const busy = await addRow('Stôl 5');
     await database.db.insert(matchesRef).values({
@@ -193,21 +193,21 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
       status: 'scheduled',
     });
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl Stôl 5' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
     expect(
-      await screen.findByText('Stôl má zápasy v rade alebo v hre, preto sa neodstránil. Presuňte ich na iný stôl alebo počkajte, kým sa zápas skončí, a skúste to znova.'),
+      await screen.findByText('Stôl sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.'),
     ).toBeTruthy();
     expect(await labelsInDb()).toContain('Stôl 5');
   });
 
-  it('TAB-001 AC1: removing a table with nothing waiting deletes it, and the server refuses to go below 4', async () => {
+  it('TAB-001 AC1: removing a table with nothing waiting deletes it; at 4 tables the removal is off and the reason is shown', async () => {
     for (let i = 1; i <= 4; i++) await addRow(`Stôl ${i}`);
     await addRow('Stôl 5');
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl Stôl 5' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Stôl 5 je odstránený.')).toBeTruthy();
+    expect(await screen.findByText('Odstránený stôl: Stôl 5.')).toBeTruthy();
     expect(await labelsInDb()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4']);
     await waitFor(() => expect(screen.getByText('Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.')).toBeTruthy());
   });

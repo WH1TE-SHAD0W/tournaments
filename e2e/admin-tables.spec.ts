@@ -57,7 +57,7 @@ test('TAB-001 AC1: the admin sees how many tables are missing, adds one, and the
   await expect(page.getByText('Podujatie nie je pripravené. Chýba ešte 1 stôl.')).toBeVisible();
   await page.getByLabel('NÁZOV NOVÉHO STOLA').fill('Stôl 3');
   await page.getByRole('button', { name: 'Pridať stôl' }).click();
-  await expect(page.getByText('Stôl 3 je pridaný.')).toBeVisible();
+  await expect(page.getByText('Pridaný stôl: Stôl 3.')).toBeVisible();
   const inputs = page.getByLabel('NÁZOV STOLA');
   await expect(inputs).toHaveCount(4);
   await expect(inputs.nth(0)).toHaveValue('Stôl 1');
@@ -71,14 +71,14 @@ test('TAB-001 AC1: removing asks first and names the table; the confirmed remova
   const state = freshState(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4', 'Stôl 5']);
   await fakeAdmin(page, state);
   await page.goto('/admin/setup');
-  await page.getByRole('button', { name: 'Odstrániť stôl Stôl 5' }).click();
+  await page.getByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: 'Odstrániť stôl Stôl 5?' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Odstrániť stôl s názvom Stôl 5?' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Odstrániť stôl' }).click();
-  await expect(page.getByText('Stôl 5 je odstránený.')).toBeVisible();
+  await expect(page.getByText('Odstránený stôl: Stôl 5.')).toBeVisible();
   await expect(page.getByLabel('NÁZOV STOLA')).toHaveCount(4);
   await expect(page.getByText('Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Odstrániť stôl Stôl 4' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Odstrániť stôl s názvom Stôl 4' })).toBeDisabled();
 });
 
 test('TAB-001 AC1: at 10 tables adding is disabled and the reason is shown as text', async ({ page }) => {
