@@ -64,30 +64,63 @@ export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   groupCount: z.number().int().optional(),
 }).passthrough();
 
-export const updateTournamentSchema = z.object({
-  name: z.string().min(1).optional(),
-  date: z.string().min(1).optional(),
-  venue: z.string().min(1).optional(),
-  status: z.enum(['Draft', 'Running', 'Completed']).optional(),
-  settings: z.union([
-    z.string().refine((val) => {
-      try {
-        const parsed = JSON.parse(val);
-        tournamentSettingsSchema.parse(parsed);
-        return true;
-      } catch {
-        return false;
-      }
-    }, { message: 'Invalid settings JSON or standingsPoints/tiebreakOrder' }),
-    tournamentSettingsSchema.transform((val) => JSON.stringify(val)),
-  ]).optional(),
-  registrationKeyHash: z.string().optional(),
+/**
+ * A settings change: only the keys it names. Unlike a read of the whole settings, it fills in no defaults, so a
+ * change of one key can never put the default over another key that was set before (ADM-002 item 1).
+ */
+export const tournamentSettingsPatchSchema = z
+  .object({
+    ...registrationSettingsSchema.shape,
+    matchFormats: matchFormatsSchema.optional(),
+    standingsPoints: standingsPointsSchema.optional(),
+    tiebreakOrder: z.array(rankingCriterionEnum).optional(),
+    queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
+    targetGroupSize: z.number().int().min(2).optional(),
+    groupCount: z.number().int().optional(),
+  })
+  .passthrough();
+
+/** Settings as an object, or as JSON text of one; both end as the same object, merged into what is stored. */
+const settingsPatch = z.union([
+  tournamentSettingsPatchSchema,
+  z.string().transform((text, ctx) => {
+    try {
+      const parsed = tournamentSettingsPatchSchema.safeParse(JSON.parse(text));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // not JSON: refused below
+    }
+    ctx.addIssue({ code: 'custom', message: 'invalid settings' });
+    return z.NEVER;
+  }),
+]);
+
+/** A calendar date written as YYYY-MM-DD (the stored form). */
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const d = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  });
+
+export const MAX_NAME_LENGTH = 120;
+
+/**
+ * What an admin may send to PATCH. Strict: a key that is not listed is refused, so a client can never set a stored
+ * hash, a PIN version or the lifecycle status (that moves only through /start and /complete).
+ */
+export const updateTournamentSchema = z.strictObject({
+  name: z.string().trim().min(1).max(MAX_NAME_LENGTH).optional(),
+  date: isoDate.optional(),
+  venue: z.string().trim().min(1).max(MAX_NAME_LENGTH).optional(),
+  settings: settingsPatch.optional(),
   registrationAction: z.enum(['open', 'close'], {
     message: "registrationAction must be 'open' or 'close'",
   }).optional(),
   refereePin: z.string().regex(/^\d{4,8}$/, 'PIN must be 4 to 8 digits').optional(),
-  refereePinHash: z.string().optional(),
-  pinVersion: z.number().int().positive().optional(),
+  /** The `version` the admin's screen was showing; a different current version is refused with 409 STALE_VERSION. */
+  expectedVersion: z.string().min(1).max(64).optional(),
 });
 
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;

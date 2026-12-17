@@ -1,94 +1,87 @@
 import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
-import { getOrCreateTournament, updateTournamentDetails, startTournament, completeTournament } from './service.js';
+import {
+  getOrCreateTournament,
+  updateTournamentDetails,
+  startTournament,
+  completeTournament,
+  StaleTournamentError,
+  tournamentVersion,
+} from './service.js';
+import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { registerErrorHandlers } from '../../lib/errors.js';
+import { ERROR_CODES, registerErrorHandlers } from '../../lib/errors.js';
 
+/** The admin who made the request (the admin middleware puts the signed-in user on the context). */
+function actorOf(c: Context): string {
+  const user = c.get('user' as never) as { email?: string } | undefined;
+  return user?.email || 'admin@tournaments.sk';
+}
+
+/**
+ * What the admin screens read: details, settings, the registration window's state and the `version` to send back.
+ * Never a stored hash, a PIN, or the registration key.
+ */
+function view(row: typeof tournaments.$inferSelect) {
+  return {
+    name: row.name,
+    date: row.date,
+    venue: row.venue,
+    status: row.status,
+    settings: JSON.parse(row.settings) as Record<string, unknown>,
+    registrationOpen: row.registrationKeyHash !== null,
+    version: tournamentVersion(row),
+  };
+}
+
+/**
+ * Tournament router (ADM-002, ADM-004). It carries the admin check on EVERY route, reads included (the settings are
+ * not public: the public details are `/api/public/tournament`), and is mounted only under `/api/admin` (app.ts).
+ */
 export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
   const idempotency = createIdempotencyMiddleware(db);
-  const app = new Hono();
 
-  // Public get tournament details
-  app.get('/', async (c) => {
-    const tournament = await getOrCreateTournament(db);
-    return c.json({
-      name: tournament.name,
-      date: tournament.date,
-      venue: tournament.venue,
-      status: tournament.status,
-      settings: JSON.parse(tournament.settings),
-      registrationOpen: tournament.registrationKeyHash !== null,
+  const app = new Hono()
+    // Admin read of the details and settings
+    .get('/', adminAuthMiddleware, async (c) => {
+      return c.json(view(await getOrCreateTournament(db)));
+    })
+
+    // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)
+    .patch('/', adminAuthMiddleware, idempotency, validateRequest({ body: updateTournamentSchema }), async (c) => {
+      // The validated body, not the raw one: only the listed keys, settings as an object.
+      const input = updateTournamentSchema.parse(await c.req.json());
+      try {
+        const updated = await updateTournamentDetails(db, input, actorOf(c));
+        const body = view(updated);
+        // The key is shown once, to the admin who opened the window (REG-001); it is in no audit entry and not stored.
+        if (typeof updated.rawRegistrationKey === 'string' && updated.rawRegistrationKey) {
+          return c.json({ ...body, registrationKey: updated.rawRegistrationKey }, 200);
+        }
+        return c.json(body, 200);
+      } catch (error) {
+        if (error instanceof StaleTournamentError) {
+          // PLT-001 AC3: a stale version gets 409 with the current state, so the screen can show it.
+          return c.json({ code: ERROR_CODES.STALE_VERSION, current: view(error.current) }, 409);
+        }
+        throw error;
+      }
+    })
+
+    // Start tournament (Draft -> Running)
+    .post('/start', adminAuthMiddleware, idempotency, async (c) => {
+      const updated = await startTournament(db, actorOf(c));
+      return c.json({ ...view(updated), changes: updated.changes });
+    })
+
+    // Complete tournament (Running -> Completed)
+    .post('/complete', adminAuthMiddleware, idempotency, async (c) => {
+      const updated = await completeTournament(db, actorOf(c));
+      return c.json({ ...view(updated), changes: updated.changes });
     });
-  });
-
-  // Admin update tournament details (validated, idempotent, audited, admin auth)
-  app.patch(
-    '/',
-    adminAuthMiddleware,
-    idempotency,
-    validateRequest({ body: updateTournamentSchema }),
-    async (c) => {
-      const contentType = c.req.header('content-type') || '';
-      let input = {};
-      if (contentType.includes('application/json')) {
-        input = await c.req.json();
-      }
-      const updated = await updateTournamentDetails(db, input);
-      const responseBody: Record<string, unknown> = {
-        name: updated.name,
-        date: updated.date,
-        venue: updated.venue,
-        status: updated.status,
-        settings: JSON.parse(updated.settings),
-        registrationOpen: updated.registrationKeyHash !== null,
-      };
-      if ('rawRegistrationKey' in updated && typeof updated.rawRegistrationKey === 'string' && updated.rawRegistrationKey) {
-        responseBody.registrationKey = updated.rawRegistrationKey;
-      }
-      return c.json(responseBody);
-    }
-  );
-
-  // Start tournament (Draft -> Running)
-  app.post(
-    '/start',
-    adminAuthMiddleware,
-    idempotency,
-    async (c) => {
-      const updated = await startTournament(db);
-      return c.json({
-        name: updated.name,
-        date: updated.date,
-        venue: updated.venue,
-        status: updated.status,
-        settings: JSON.parse(updated.settings),
-        registrationOpen: updated.registrationKeyHash !== null,
-        changes: updated.changes,
-      });
-    }
-  );
-
-  // Complete tournament (Running -> Completed)
-  app.post(
-    '/complete',
-    adminAuthMiddleware,
-    idempotency,
-    async (c) => {
-      const updated = await completeTournament(db);
-      return c.json({
-        name: updated.name,
-        date: updated.date,
-        venue: updated.venue,
-        status: updated.status,
-        settings: JSON.parse(updated.settings),
-        registrationOpen: updated.registrationKeyHash !== null,
-        changes: updated.changes,
-      });
-    }
-  );
 
   registerErrorHandlers(app);
   return app;
