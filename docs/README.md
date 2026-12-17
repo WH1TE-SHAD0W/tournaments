@@ -10,7 +10,7 @@
 | [development.md](development.md) | Running, checking, environments, event-day operations, approvals. |
 | [workflow.md](workflow.md) | The owner's side of issue → branch → PR → merge. |
 | [guide/](guide/README.md) | How to use each module, written as features land. |
-| [../design/v0/](../design/v0/README.md) | The owner's v0 screen designs: the only source of frontend design (ADR 0012). |
+| [../design/v0/](../design/v0/README.md) | The owner's v0 screen designs: the source of the app's look (ADRs 0012, 0015). |
 | [01-rules.md](01-rules.md) | Background: rules and algorithms (match format, divisions, groups, Berger tables, standings, brackets, queues). |
 | [02-flows.md](02-flows.md) | Background: roles, screens and flows. |
 | [03-data-and-api.md](03-data-and-api.md) | Background: planned entities, actions, public reads, privacy, exports. |

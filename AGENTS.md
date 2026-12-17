@@ -21,8 +21,8 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
   - **Live:** tap updates `LiveMatchState` + same-tx `NOTIFY` on table channel w/ per-table seq (docs/04); finished sets/matches only (no point history); stateless server.
   - **Mutations:** zod-validated Hono RPC w/ request id (idempotency) & match version (optimistic lock); audit admin/takeover/undo/score changes.
 
-## Frontend (ADR 0012) & Working rules
-- **Port `design/v0/` (`design/v0/README.md`):** keep layout, Tailwind, colours, icons, copy; adapt Next.js → Vite/TanStack Router, mocks → RPC + TanStack Query, fake handlers → real calls. No v0 design → **design pending** (stop). Missing visual state/copy → reuse exact v0 match, else ask once. Spec beats prototype; list omitted unasked elements in PR.
+## Frontend (ADRs 0012, 0015) & Working rules
+- **Port `design/v0/` (`design/v0/README.md`):** keep layout, Tailwind, colours, icons, copy; adapt Next.js → Vite/TanStack Router, mocks → RPC + TanStack Query, fake handlers → real calls. No v0 design (screen, state, copy) → compose it from the prototype's existing parts, never ask or wait (ADR 0015). Spec beats prototype; list omitted unasked elements in PR.
 - **Working rules:** (1) UI text only in `apps/web/src/locales/sk/` (Slovak verbatim; translate English via `docs/05-slovak.md`); server returns error codes, never prose. (2) Public screens show full names; **sex admin-only; age never public**; public routes return public fields only. (3) Referees have no records (shared PIN); typed name saved on match only. (4) Hash personal tokens, reg key, PIN; `Referrer-Policy: no-referrer`; strip names/tokens from logs/errors. (5) CSS vars in `design/v0/` (`app/globals.css`); dark default + light toggle, orange accent; no WTT branding. (6) Sort via `Intl.Collator('sk')` & Postgres ICU; search ignores diacritics (`unaccent`). (7) Small commits, short branches, CI green.
 - **Out of scope (first event):** payments, native apps (PWA only; Capacitor later), doubles, rest time, cards/warnings, sound, multi-day leagues, cross-tournament rankings, Organiser role, admin diagnostics, seeds, language switch. Stripe sign-in is phase 7.
 
@@ -30,12 +30,12 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
 Never re-read `AGENTS.md`. Use `node factory/scripts/gather-ticket.mjs <N>` & line slices, not full specs.
 1. `context.md` (§3 dates, §8 undecided), `docs/README.md`, relevant ADRs in `docs/adr/`.
 2. Module spec (`docs/specs/`) for cited IDs (`RUL-004`), `docs/architecture.md`, `docs/01-rules.md`–`docs/05-slovak.md`.
-3. Screens: `design/v0/README.md` → `design/v0/` (ADR 0012). `context/brainstorm-log.md` only for *why*.
+3. Screens: `design/v0/README.md` → `design/v0/` (ADRs 0012, 0015). `context/brainstorm-log.md` only for *why*.
 
 ## 1. The owner decides; you implement
 - Owner sets defaults, vetoes by exception (2 weeks to 27 Dec freeze).
 - **Routine gaps (non-schema):** pick recommended option; record user-observable → `Default:` + `History` ("settled by default, <date>") via `spec-writer`, internal → PR **Decisions taken** under *Approach* (choice, rejected, why).
-- **Ask only when** (one batch/issue, numbered, ★ on routine): (1) behaviour not in spec; (2) contradicts spec/ADR/`context.md`/prior answer; (3) gated/irreversible (deploy, stack, staging/prod migration, Cloudflare, auth, new public route, deleting data); (4) exposes personal data/secrets; (5) unsettled DB schema (table, column, type, default, nullability, index, constraint, enum, migration); (6) missing v0 visual w/ no exact v0 match (never default visuals).
+- **Ask only when** (one batch/issue, numbered, ★ on routine): (1) behaviour not in spec; (2) contradicts spec/ADR/`context.md`/prior answer; (3) gated/irreversible (deploy, stack, staging/prod migration, Cloudflare, auth, new public route, deleting data); (4) exposes personal data/secrets; (5) unsettled DB schema (table, column, type, default, nullability, index, constraint, enum, migration). Missing visuals are never asked (ADR 0015).
 - **Never re-ask** answers in specs, issue comments, ADRs, or `context/brainstorm-log.md` (later wins). Never edit `context.md`, `context/`, or ADR decisions unless asked. Epics: `.agents/skills/feature-breakdown/SKILL.md`.
 
 ## 2. One issue → one branch → one PR → the owner merges

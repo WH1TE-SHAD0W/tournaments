@@ -9,8 +9,8 @@ paths:
 The interface is Slovak, phone-first, with a TV mode for a 1920×1080 projector. Colours come from
 the theme file (PLT-012).
 
-## The design comes from v0; you port it, you never design (ADR 0012)
-0. **Source.** Every screen is in `design/v0/`; read the screen map and the known differences in
+## The look comes from v0: port what it has, compose the rest from its parts (ADRs 0012, 0015)
+0. **Source.** The prototype is in `design/v0/`; read the screen map and the known differences in
    `design/v0/README.md` first. `design/` is read-only: never edit, add or delete anything there (hook-enforced for developer and tester).
 1. **Port faithfully.** Keep the structure, shadcn/ui components, Tailwind classes, spacing,
    colours, icons, order of elements and copy exactly as designed. Put the port in
@@ -22,18 +22,23 @@ the theme file (PLT-012).
    real mutations. Fonts and assets are self-hosted.
 3. **Don't invent, translate.** Every visible string, `aria-label`, placeholder and alt text becomes
    a key in `locales/sk/`. Slovak text from the design is kept verbatim. English or lorem-ipsum text
-   is translated into Slovak with the glossary in `docs/05-slovak.md`, keeping the meaning; never
-   write new copy. Mock values (names, scores) are data, not text: they come from the API.
-4. **Nothing the design lacks.** No new screen, section, component, state (loading, empty, error,
-   offline badge, confirmation dialog), animation or copy. If a pattern already in a v0 design fits
-   exactly, reuse it; otherwise stop and ask the owner (AGENTS.md §1 item 6), listing what is missing.
+   is translated into Slovak with the glossary in `docs/05-slovak.md`, keeping the meaning.
+   Only a composed piece (item 4) gets new copy: short, plain Slovak with the same glossary. Mock values (names, scores) are data, not text: they come from the API.
+4. **Compose what the design lacks (ADR 0015); don't ask and don't wait.** The spec says what the
+   screen or state does. Start from the closest prototype screen and build it from the prototype's
+   shells, panels, forms, tables, buttons, dialogs, badges, icons, spacing and theme variables. No new
+   colours, fonts, icon sets, animations or UI libraries, and nothing no requirement asks for. If the
+   prototype has no such part (bracket lines, a full-screen countdown), build the simplest form that
+   meets the requirement. List each composed piece and the prototype parts it uses under *Approach*
+   in the PR.
 5. **The spec is the source of truth, the prototype is the look.** If the design differs from a
    requirement (shows age or sex publicly, lacks a required field, uses `window.confirm`, names a
    thing differently), follow the spec and change only what the requirement forces; that is correct,
    not a deviation. Don't build prototype elements no requirement asks for. List both under
    *Approach* in the PR.
 6. **Responsive as designed.** Check the port at phone (390×844) and TV (1920×1080) size against the
-   design's screenshots or the v0 preview; differences are bugs in the port.
+   design's screenshots or the v0 preview; differences are bugs in the port. Check a composed screen at
+   the same sizes, next to the prototype screens it borrows from.
 
 ## Engineering rules
 

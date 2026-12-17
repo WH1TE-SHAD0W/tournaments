@@ -23,6 +23,9 @@ WORKDIR /app
 
 COPY --from=builder --chown=node:node /prod/server/package.json ./apps/server/package.json
 COPY --from=builder --chown=node:node /prod/server/node_modules ./apps/server/node_modules
+# pnpm deploy copies the rules package with its TypeScript entry point, which Node cannot load
+# from node_modules; overlay the compiled build (index.js and a manifest pointing at it).
+COPY --from=builder --chown=node:node /app/packages/rules/dist ./apps/server/node_modules/@tournaments/rules
 COPY --from=builder --chown=node:node /app/apps/server/dist ./apps/server/dist
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
 
