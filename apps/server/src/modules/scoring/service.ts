@@ -94,6 +94,7 @@ export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverB
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
 export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
+export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {
   MatchConflictError,
