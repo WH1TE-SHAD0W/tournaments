@@ -85,29 +85,31 @@ export function RefereeMatchList() {
    * Runs after the text is already on screen, so the referee never waits for the list to read the refusal.
    */
   const reconcile = async (target: RefereeMatch, targetTable: string | null, after: "stale" | "lost") => {
+    // The referee may have closed this sheet or opened another match meanwhile: only the sheet of `target` is touched.
+    const closeTarget = () => setSelectedMatch((open) => (open?.id === target.id ? null : open));
     await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
     const data = queryClient.getQueryData<RefereeMatches>(refereeMatchesKey);
     const fresh = findMatch(data, target.id);
     if (!fresh) {
-      setSelectedMatch(null);
+      closeTarget();
       setNotice(t("start.error_not_found"));
       return;
     }
     const kind = rowKind(fresh);
     if (kind === "own") return openMatch(target.id); // the start went through (lost answer) or this device holds it
     if (kind === "live" || kind === "expired") {
-      setSelectedMatch(null);
+      closeTarget();
       setNotice(t("start.error_already_live"));
       return;
     }
     if (after === "stale") {
       const changed = fresh.playerA.id !== target.playerA.id || fresh.playerB.id !== target.playerB.id || tableLabelOf(data, target.id) !== targetTable;
       if (changed) {
-        setSelectedMatch(null);
+        closeTarget();
         setNotice(t("start.error_changed"));
       } else {
         // Nothing the referee saw has changed: the sheet keeps the name and takes the new version.
-        setSelectedMatch(fresh);
+        setSelectedMatch((open) => (open?.id === target.id ? fresh : open));
       }
     }
   };
@@ -223,7 +225,7 @@ export function RefereeMatchList() {
       </section>
 
       {selectedMatch && (
-        <StartSheet match={selectedMatch} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
+        <StartSheet key={selectedMatch.id} match={selectedMatch} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
       )}
     </RefereeShell>
   );

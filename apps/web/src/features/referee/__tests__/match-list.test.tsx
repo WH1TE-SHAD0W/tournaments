@@ -281,6 +281,30 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('SCO-003 AC2: a late list after a stale version never reopens a closed sheet or replaces another match\'s sheet', async () => {
+    const other = match({ id: 'm2', playerA: { id: 'c', name: 'Peter Novák' }, playerB: { id: 'd', name: 'Lucia Szabová' } });
+    let answer: (value: unknown) => void = () => undefined;
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match({ version: 3 }), other])])));
+    mockGet.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    mockStart.mockRejectedValueOnce(new RpcError(409, 'STALE_VERSION'));
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    await screen.findByText('start.error_stale');
+    // The list is still on its way: the referee gives up on this match and opens another one.
+    fireEvent.click(screen.getByText('start.cancel'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openSheetFor('Peter Novák');
+    answer(reply(list([table('t1', '1', [match({ version: 4, round: 9 }), other])])));
+    await screen.findByText(/"round":9/);
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getAllByText('Peter Novák').length).toBeGreaterThan(0);
+    expect(sheet.queryByText('Jozef Horváth')).toBeNull();
+    expect(sheet.getByText('Lucia Szabová', { selector: 'button' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('SCO-003 AC2: after a stale version with nothing changed the sheet keeps the name and takes the new version', async () => {
     mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match({ version: 3 })])])));
     mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ version: 4 })])])));
