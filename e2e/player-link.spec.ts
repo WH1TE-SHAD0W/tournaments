@@ -16,7 +16,7 @@ test('REG-003 AC4: an unknown link shows the neutral "link not valid" page and r
 
   const heading = page.getByRole('heading', { name: 'Odkaz nie je platný' });
   await expect(heading).toBeVisible();
-  await expect(page.getByText('Tento osobný odkaz nie je platný. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste alebo sa spýtajte pri stole.')).toBeVisible();
+  await expect(page.getByText('Tento osobný odkaz nie je platný. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.')).toBeVisible();
   await expect(page.getByText(UNKNOWN)).toHaveCount(0);
   await expect(page.getByRole('link')).toHaveCount(0);
 });
