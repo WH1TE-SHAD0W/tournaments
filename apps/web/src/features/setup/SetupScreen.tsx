@@ -13,6 +13,7 @@ import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
 import { MatchFormatPanel } from './MatchFormatPanel';
 import { DivisionFormatPanel } from './DivisionFormatPanel';
 import { TablesPanel } from './TablesPanel';
+import { RegistrationPanel } from './RegistrationPanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -68,6 +69,8 @@ export function SetupScreen() {
   const [pinPending, setPinPending] = useState(false);
   // The match format forms (DIV-010) share the tournament version too: the details form waits for them as well.
   const [formatPending, setFormatPending] = useState(false);
+  // The registration window (REG-001) shares the tournament version as well.
+  const [registrationPending, setRegistrationPending] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
@@ -109,7 +112,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
-  const detailsBusy = saving || pinPending || formatPending;
+  const detailsBusy = saving || pinPending || formatPending || registrationPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -235,7 +238,7 @@ export function SetupScreen() {
       {form && record && (
         <RefereePinPanel
           record={record}
-          detailsBusy={saving || formatPending}
+          detailsBusy={saving || formatPending || registrationPending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
@@ -249,7 +252,7 @@ export function SetupScreen() {
       {form && record && (
         <MatchFormatPanel
           record={record}
-          busy={saving || pinPending}
+          busy={saving || pinPending || registrationPending}
           pending={formatPending}
           onPendingChange={setFormatPending}
           onSaved={(saved) => {
@@ -257,6 +260,17 @@ export function SetupScreen() {
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
           onNotice={setNotice}
+        />
+      )}
+      {form && record && (
+        <RegistrationPanel
+          record={record}
+          busy={saving || pinPending || formatPending}
+          onPendingChange={setRegistrationPending}
+          onSaved={(saved) => {
+            // The window moved the version: the details base moves to it only when the details are the same (as the PIN does).
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
         />
       )}
       {record && <DivisionFormatPanel settings={record.settings} onNotice={setNotice} />}

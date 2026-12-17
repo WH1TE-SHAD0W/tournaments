@@ -379,6 +379,50 @@
       "editorLabel": "Formát kategórie {{name}}",
       "notSavedRead": "Formát sa neuložil: kategórie sa nepodarilo načítať. Skúste to znova.",
       "changedByOther": "Formát medzitým zmenil iný správca: {{items}}. Vaša voľba zostala a nič sa neuložilo. Skontrolujte ju a uložte znova."
+    },
+    "registration": {
+      "eyebrow": "REGISTRÁCIA",
+      "title": "Registrácia hráčov",
+      "closedText": "Registrácia je zatvorená. Hráči cez QR kód nemôžu odoslať prihlášku, kým ju neotvoríte.",
+      "openButton": "Otvoriť registráciu",
+      "openText": "Registrácia je otvorená. Vytlačte QR kód alebo ho promítnite; hráči ho naskenujú a vyplnia prihlášku.",
+      "openNoKeyText": "Registrácia je otvorená, ale tento kód sa na tejto stránke nedá zobraziť znova. Vytlačený alebo promítnutý kód funguje ďalej. Nový kód vytvoríte tlačidlom nižšie; starý kód prestane fungovať okamžite.",
+      "addressLabel": "ADRESA REGISTRÁCIE",
+      "hedge": "Kód nemusí byť platný: ak iný správca medzitým vytvoril nový kód, tento kód už nefunguje. Ak si nie ste istí, vytvorte nový kód a vytlačte ho znova.",
+      "copy": "Kopírovať adresu",
+      "copied": "Adresa je skopírovaná.",
+      "copyFailed": "Adresu sa nepodarilo skopírovať. Označte ju a skopírujte ručne.",
+      "print": "Vytlačiť",
+      "sending": "Odosiela sa…",
+      "renewButton": "Vytvoriť nový kód",
+      "closeButton": "Zavrieť registráciu",
+      "qrLabel": "QR kód na registráciu. Adresa je napísaná pod ním.",
+      "instruction": "Naskenujte QR kód telefónom a vyplňte prihlášku.",
+      "large": {
+        "open": "Zobraziť na celú obrazovku",
+        "close": "Zavrieť zobrazenie"
+      },
+      "renewDialog": {
+        "title": "Vytvoriť nový kód?",
+        "text": "Starý kód prestane fungovať hneď. Vytlačený alebo promítnutý QR kód so starou adresou už nebude fungovať; vytlačte nový.",
+        "confirm": "Áno, vytvoriť nový kód"
+      },
+      "closeDialog": {
+        "title": "Zavrieť registráciu?",
+        "text": "Formulár hneď prestane prijímať prihlášky a kód prestane fungovať. Pri novom otvorení registrácie vznikne nový kód.",
+        "confirm": "Áno, zavrieť registráciu"
+      },
+      "dialog": {
+        "cancel": "Zrušiť",
+        "busy": "Ukladá sa…"
+      },
+      "openedDone": "Registrácia je otvorená. Vytlačte alebo promítnite QR kód.",
+      "renewedDone": "Nový kód je vytvorený. Starý kód prestal fungovať; vytlačte nový.",
+      "closedDone": "Registrácia je zatvorená. Kód prestal fungovať.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa zmena uložila. Stlačte tlačidlo znova: pošle sa tá istá žiadosť a uloží sa len raz.",
+      "stale": "Údaje medzitým zmenil iný správca. Nič sa neuložilo. Skontrolujte stav registrácie a skúste znova.",
+      "session": "Relácia skončila. Prihláste sa znova.",
+      "network": "Spojenie zlyhalo. Skúste to znova."
     }
   }
 }
