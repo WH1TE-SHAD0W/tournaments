@@ -72,9 +72,10 @@ function setup(tokens: string[]) {
   };
 }
 
+const TEST_SITE_KEY = '1x00000000000000000000AA';
 function renderForm(options: { production?: boolean } = {}) {
   // The build flag cannot be stubbed here, so a production build is chosen by the prop the form takes.
-  const view = render(<PlayerRegistration isDevelopment={!options.production} />);
+  const view = render(<PlayerRegistration testSiteKey={options.production ? null : TEST_SITE_KEY} />);
   // Capture the callback the form gave to the widget so that reset() can deliver a new token.
   const original = window.turnstile!.render;
   void original;

@@ -97,16 +97,16 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
   });
 
   it('REG-002 AC3: a production build never uses the Cloudflare test key', () => {
-    expect(turnstileKeyFor(READY_EMPTY as never, false)).toEqual({ status: 'not-set-up' });
-    expect(turnstileKeyFor({ status: 'unavailable' }, false)).toEqual({ status: 'unavailable' });
+    expect(turnstileKeyFor(READY_EMPTY as never, null)).toEqual({ status: 'not-set-up' });
+    expect(turnstileKeyFor({ status: 'unavailable' }, null)).toEqual({ status: 'unavailable' });
   });
 
   it('REG-002 AC3: development uses the test key when the server has none', () => {
-    expect(turnstileKeyFor(READY_EMPTY as never, true)).toEqual({
+    expect(turnstileKeyFor(READY_EMPTY as never, TURNSTILE_TEST_SITE_KEY)).toEqual({
       status: 'key',
       siteKey: TURNSTILE_TEST_SITE_KEY,
     });
-    expect(turnstileKeyFor({ status: 'unavailable' }, true)).toEqual({
+    expect(turnstileKeyFor({ status: 'unavailable' }, TURNSTILE_TEST_SITE_KEY)).toEqual({
       status: 'key',
       siteKey: TURNSTILE_TEST_SITE_KEY,
     });
@@ -117,8 +117,8 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
       status: 'ready',
       config: { turnstileSiteKey: 'made-up-site-key', sentryDsn: null },
     } as const;
-    expect(turnstileKeyFor(state, false)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
-    expect(turnstileKeyFor(state, true)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
+    expect(turnstileKeyFor(state, null)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
+    expect(turnstileKeyFor(state, TURNSTILE_TEST_SITE_KEY)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
   });
 
   it('PLT-006: the Sentry address is read only from a ready state', () => {

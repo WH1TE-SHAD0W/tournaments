@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverRegistrationStatus } from "@/lib/registration-handover";
-import { loadPublicConfig, reloadPublicConfig, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
+import { loadPublicConfig, reloadPublicConfig, TURNSTILE_TEST_SITE_KEY, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 
 declare global {
   interface Window {
@@ -50,7 +50,11 @@ async function loadFormState(registrationKey: string): Promise<FormState | null>
   }
 }
 
-export function PlayerRegistration({ isDevelopment = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true }: { isDevelopment?: boolean } = {}) {
+// `testSiteKey` defaults to Cloudflare's test key only in a development build (a build-time check, so a
+// production bundle has no test key). Tests pass `null` to see the production answers.
+export function PlayerRegistration({
+  testSiteKey = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true ? TURNSTILE_TEST_SITE_KEY : null,
+}: { testSiteKey?: string | null } = {}) {
   const navigate = useNavigate();
   const { t } = useTranslation("registration");
   const [name, setName] = useState("");
@@ -82,9 +86,9 @@ export function PlayerRegistration({ isDevelopment = (import.meta as unknown as 
     (again: boolean) => {
       setKeyState({ status: "loading" });
       const load = again ? reloadPublicConfig : loadPublicConfig;
-      void load().then((state) => setKeyState(turnstileKeyFor(state, isDevelopment)));
+      void load().then((state) => setKeyState(turnstileKeyFor(state, testSiteKey)));
     },
-    [isDevelopment],
+    [testSiteKey],
   );
   useEffect(() => {
     loadKey(false);

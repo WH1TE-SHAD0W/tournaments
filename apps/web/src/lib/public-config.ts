@@ -110,22 +110,19 @@ export function resetPublicConfig(): void {
 }
 
 /**
- * The key for the registration form. A production build never falls back to
- * Cloudflare's test key: with no key it says `not-set-up` and the form shows its
- * error state. In development the test key is used when none is set.
+ * The key for the registration form. `testKey` is Cloudflare's test key in a development build and
+ * `null` in a production build (the caller decides with `import.meta.env.DEV`, so the test key is not
+ * in the production bundle). Without a key from the server: a development build uses the test key,
+ * a production build says "not set up" (after a good answer) or "could not load" (no answer).
  */
-export function turnstileKeyFor(state: PublicConfigState, isDevelopment: boolean): TurnstileKey {
-  if (state.status === 'unavailable') {
-    return isDevelopment
-      ? { status: 'key', siteKey: TURNSTILE_TEST_SITE_KEY }
-      : { status: 'unavailable' };
-  }
-  if (state.config.turnstileSiteKey) {
+export function turnstileKeyFor(state: PublicConfigState, testKey: string | null): TurnstileKey {
+  if (state.status === 'ready' && state.config.turnstileSiteKey) {
     return { status: 'key', siteKey: state.config.turnstileSiteKey };
   }
-  return isDevelopment
-    ? { status: 'key', siteKey: TURNSTILE_TEST_SITE_KEY }
-    : { status: 'not-set-up' };
+  if (testKey) {
+    return { status: 'key', siteKey: testKey };
+  }
+  return state.status === 'unavailable' ? { status: 'unavailable' } : { status: 'not-set-up' };
 }
 
 /** The address Sentry reports to, or null (not set up, or not loaded). */
