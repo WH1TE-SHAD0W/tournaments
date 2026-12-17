@@ -150,8 +150,8 @@ describe('PLT-002 public tournament summary', () => {
 
   it('PLT-001 AC5: the typed RPC client infers the public tournament response type from the wrapper', () => {
     type Routes = ReturnType<typeof createPublicRoutes>;
-    const client = hc<Routes>('http://localhost');
-    type Ok = InferResponseType<typeof client.tournament.$get, 200>;
+    type Client = ReturnType<typeof hc<Routes>>;
+    type Ok = InferResponseType<Client['tournament']['$get'], 200>;
     expectTypeOf<Ok>().toEqualTypeOf<PublicTournament>();
     expectTypeOf<Ok>().not.toBeAny();
     expectTypeOf<Ok>().not.toEqualTypeOf<Record<string, never>>();
