@@ -16,4 +16,5 @@ Pages:
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
+- `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
 - `quick-start.md`: setting up a development machine.

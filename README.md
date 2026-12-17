@@ -46,8 +46,14 @@ full acceptance criteria.
 
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
 - **Partially delivered (other requirements are listed in their specs and await their entries here):**
-  - `REG-003` item 4: `/player` asks `GET /api/player?token=` and shows the neutral "link not valid" page for an unknown or deleted link. A stored link is forgotten only when the server answers 404 with the code NOT_FOUND for that very token; any other failure keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
+  - `REG-003` (items 1 to 4): the personal link opens `/player?token=`. A working link shows the player page (item 3, `apps/web/src/features/player/`); an unknown or deleted link shows the neutral "link not valid" page (item 4). A stored link is forgotten only when the server answers 404 with the code NOT_FOUND for that very token; any other failure keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
   - `REG-005` (items 1, 2, 3): The player cap and the waitlist, the approval mode with accept and refuse in the review of the waiting players on the admin players screen (`apps/server/src/modules/registration/service.ts` `acceptPlayer`, `apps/web/src/features/players/PendingReview.tsx`), and the status on the confirmation page. The admin raises the cap on its own screen, which awaits #245.
+
+#### Dashboard and player view ([`docs/specs/dashboard.md`](docs/specs/dashboard.md))
+- **Implemented:**
+  - `DSH-006` (items 1, 2): The player page from the personal link shows the name, the division, the place in the group with the table, the matches with their results from the player's side, the next match with its table, and the banner "TVÔJ ZÁPAS JE VYHLÁSENÝ" with the table and the opponent while the match is called (`apps/web/src/features/player/`; server: `apps/server/src/modules/public/player-page.ts`). The page asks again every 30 s, when the phone comes back to the front and after a reconnect; the banner is announced once. A live push of the call waits for a public list of table ids, which no route gives yet.
+- **Partially delivered:**
+  - `TAB-005` (item 2): the banner on the player page, see `DSH-006` above; item 1 on the dashboard and the TV card waits for its issues (`docs/specs/tables.md`).
 
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
 - **Implemented:**
