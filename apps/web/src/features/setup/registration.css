@@ -1,0 +1,50 @@
+/* The registration window panel (REG-001 item 1), scoped under the setup screen. Every control is at least 44 px high.
+   The look is the setup panels' (setup.css); the large view is the only white surface, for the projector. */
+.admin-setup .registration-state { display: flex; flex-direction: column; gap: 12px; }
+.admin-setup .registration-qr { align-self: flex-start; width: 220px; max-width: 100%; border-radius: 6px; overflow: hidden; }
+.admin-setup .registration-qr svg { display: block; width: 100%; height: auto; }
+.admin-setup .registration-address-label { margin: 0; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
+/* The address is plain text, so it can be selected by hand when copying fails. */
+.admin-setup .registration-address {
+  margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground);
+  background: var(--background); font: 500 14px 'Geist Mono', monospace; overflow-wrap: anywhere; user-select: all;
+}
+.admin-setup .registration-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-setup .registration-tools .admin-secondary-button { flex: 0 0 auto; }
+
+/* The large view: white, full screen, the code as large as the screen allows (390x844 and 1920x1080), never below 200 px. */
+.registration-large-backdrop { position: fixed; inset: 0; z-index: 50; background: #FFFFFF; color: #0B0B10; overflow: auto; }
+.registration-large {
+  position: relative; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2.5vh; padding: 4vh 4vw; text-align: center;
+}
+.registration-large:focus { outline: 2px solid #0B0B10; outline-offset: -6px; }
+.registration-large-close {
+  position: absolute; top: 12px; right: 12px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; border: 1px solid #0B0B10; border-radius: 4px; background: #FFFFFF; color: #0B0B10; cursor: pointer;
+}
+.registration-large-close svg { width: 20px; height: 20px; }
+.registration-large-name { margin: 0; font: 700 clamp(22px, 4vh, 48px) 'Geist', sans-serif; }
+.registration-large-qr { width: max(200px, min(86vw, 72vh)); max-width: 100%; }
+.registration-large-qr svg { display: block; width: 100%; height: auto; }
+.registration-large-instruction { margin: 0; font: 600 clamp(18px, 3vh, 34px) 'Geist', sans-serif; }
+.registration-large-address { margin: 0; font: 500 clamp(14px, 2.2vh, 26px) 'Geist Mono', monospace; overflow-wrap: anywhere; user-select: all; }
+
+/* The print sheet: rendered into a portal on the body and hidden on screen. When printing, the page's own content is hidden
+   with display none and only the sheet is shown, on one named A4 page. Both rules need the portal in the document, so printing
+   any other page of the app is unchanged. */
+.registration-print-portal { display: none; }
+@page registrationSheet { size: A4 portrait; margin: 15mm; }
+@media print {
+  body:has(> .registration-print-portal) > :not(.registration-print-portal) { display: none !important; }
+  body:has(> .registration-print-portal) > .registration-print-portal { display: block; }
+  .registration-print-sheet {
+    page: registrationSheet; display: flex; flex-direction: column; align-items: center; gap: 10mm; box-sizing: border-box;
+    width: 100%; max-height: 267mm; overflow: hidden; break-inside: avoid; background: #FFFFFF; color: #0B0B10; text-align: center;
+  }
+  .registration-print-sheet h2 { margin: 0; font: 700 26pt 'Geist', sans-serif; }
+  .registration-print-qr { width: 120mm; }
+  .registration-print-qr svg { display: block; width: 100%; height: auto; }
+  .registration-print-address { margin: 0; font: 500 13pt 'Geist Mono', monospace; overflow-wrap: anywhere; }
+  .registration-print-instruction { margin: 0; font: 600 16pt 'Geist', sans-serif; }
+}
