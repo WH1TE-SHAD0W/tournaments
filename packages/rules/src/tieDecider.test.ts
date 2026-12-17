@@ -136,9 +136,9 @@ describe('tie criterion (RUL-010 item 4)', () => {
     expect(settleBlocks([[a, b], [c]], { players: [a, b, c], spots: 2 }).status).toBe('order_open');
     expect(settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 3 }).status).toBe('order_open'); // level players, all in: their order is open
     expect(settleBlocks([[a, b], [c]], { players: [a, b, c], spots: 0 }).status).toBe('order_open'); // level players, all out
-    const open = settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 1 });
+    const open = settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 2 });
     expect(open.status).toBe('still_tied');
-    expect(open.status === 'still_tied' && open.stillTied.spots === 0).toBe(false);
+    expect(open.status === 'still_tied' && open.stillTied.spots).toBe(1);
   });
 
   it('RUL-010 AC4: settleBlocks never puts level players in an order, whatever the spots', () => {
