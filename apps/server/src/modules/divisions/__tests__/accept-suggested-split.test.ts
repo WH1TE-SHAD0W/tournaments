@@ -341,7 +341,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       expect(editedUnchanged.divisionManual).toBe(true);
 
       // An edit can no longer change the division (#753): returning to the pool through PATCH is refused,
-      // and there is no move endpoint for it yet, so the player stays where the move put him.
+      // and the spec asks for no way back to the pool, so the player stays where the move put him.
       const returnPoolRes = await app.request(`/api/admin/players/${pEditedViaPlayerApiId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-return-pool' },
