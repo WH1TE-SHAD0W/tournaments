@@ -90,12 +90,21 @@ export function createRegistrationRoutes(db: Db) {
       const playerId = c.req.param('id');
       try {
         const actorWho = actorOf(c);
-        const updated = await withdrawPlayer(db, playerId, actorWho);
-        if (!updated) {
+        const result = await withdrawPlayer(db, playerId, actorWho);
+        if (!result) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
-        return c.json({ player: updated });
-      } catch (_err) {
+        // DIV-009 AC2: the counts of what the withdrawal did to the player's matches (no names, no ids).
+        return c.json({
+          player: result.player,
+          walkovers: result.walkovers,
+          matchesInPlay: result.matchesInPlay,
+          matchesWithoutOpponent: result.matchesWithoutOpponent,
+        });
+      } catch (err) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })

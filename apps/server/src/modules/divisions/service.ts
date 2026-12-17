@@ -13,7 +13,8 @@ import { listDivisionGroupsWithMembers, type AdminGroupWithMembers } from './gro
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
-import { refillTableQueues } from '../tables/service.js';
+import { lockTableQueues, refillTableQueues } from '../tables/service.js';
+import type { DbTransaction } from '../../lib/events.js';
 import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
 
 export interface PlacedMembership {
@@ -1076,9 +1077,12 @@ export function createDivisionsService(): DivisionsService {
         if (!targetDiv) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'targetDivisionId');
         }
+        // The queue lock comes before the player rows (the one lock order, see withdrawPlayer in registration/service.ts):
+        // a move that relocates a player takes it later anyway, and a withdrawal holding it waits for the rows.
+        await lockTableQueues(tx as unknown as DbTransaction, targetDiv.tournamentId);
 
-        // 2. Fetch players
-        const playerRecords = await tx.select().from(players).where(inArray(players.id, pIds));
+        // 2. Fetch players, under lock (DIV-009: a withdrawal of the same player is ordered against this move)
+        const playerRecords = await tx.select().from(players).where(inArray(players.id, pIds)).orderBy(players.id).for('update');
         if (playerRecords.length !== pIds.length) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
@@ -1090,6 +1094,13 @@ export function createDivisionsService(): DivisionsService {
         const relocated = new Set<string>();
         for (const player of playerRecords) {
           if (await needsRelocation(tx, player.divisionId, input.targetDivisionId)) relocated.add(player.id);
+        }
+        // A withdrawn player is not moved (DIV-009 AC2): refused, nothing changes. A player in a locked division gets the
+        // relocation's own answer (400 playerId, as before); any other is refused as a state (409).
+        const withdrawn = playerRecords.filter((p) => p.status === 'withdrawn');
+        if (input.targetGroupId === undefined && withdrawn.length > 0) {
+          if (withdrawn.some((p) => relocated.has(p.id))) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'playerIds');
         }
         // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
         if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
