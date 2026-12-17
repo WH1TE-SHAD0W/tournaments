@@ -31,9 +31,12 @@ type SmtpEnv = Pick<ServerEnv, 'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_USER' | 'SMTP_P
 /**
  * Transport options for the configured SMTP server, or null when email is off
  * (host and port are both required). Port 465 starts encrypted, so it needs
- * `secure`; other ports upgrade with STARTTLS when the server offers it.
+ * `secure`. Every other port must upgrade with STARTTLS (`requireTLS`): without
+ * it Nodemailer falls back to plain text when the server offers no STARTTLS, and
+ * the password and the reset link would travel readable. Only tests may allow
+ * plain text, through `allowPlainText`; no setting does.
  */
-export function buildTransportOptions(env: SmtpEnv) {
+export function buildTransportOptions(env: SmtpEnv, options: { allowPlainText?: boolean } = {}) {
   if (!env.SMTP_HOST || !env.SMTP_PORT) {
     return null;
   }
@@ -41,46 +44,63 @@ export function buildTransportOptions(env: SmtpEnv) {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === 465,
+    requireTLS: env.SMTP_PORT !== 465 && !options.allowPlainText,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
-    auth:
-      env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   };
 }
 
 export interface MailServiceOptions {
   getEnv?: () => SmtpEnv;
   logger?: Logger;
+  /** Tests only: let a local fake server without STARTTLS receive mail. */
+  allowPlainText?: boolean;
 }
 
 /** Email sending that says the truth: no transport means a failure, never "sent". */
 export function createMailService(options: MailServiceOptions = {}) {
   const getEnv = options.getEnv ?? loadEnv;
   const logger = options.logger ?? createLogger();
+  const allowPlainText = options.allowPlainText ?? false;
   let transporter: Transporter | null = null;
   let announced = false;
 
   function isEnabled(): boolean {
-    return buildTransportOptions(getEnv()) !== null;
+    return buildTransportOptions(getEnv(), { allowPlainText }) !== null;
   }
 
-  /** Once per process: say whether email is on. Never prints a value. */
+  /**
+   * Once per process: say whether email is configured and warn, by name, about
+   * settings that do not fit together. Nothing has been tried against the SMTP
+   * server, so it never says email works. Never prints a value.
+   */
   function announceStatus(): void {
     if (announced) {
       return;
     }
     announced = true;
+    const env = getEnv();
     if (isEnabled()) {
-      logger.info('Email is on');
+      logger.info('Email is configured; the SMTP server has not been tried yet');
+      if (!env.SMTP_FROM) {
+        logger.warn(
+          'SMTP_FROM is not set; the sender address is a placeholder that mail servers refuse',
+        );
+      }
     } else {
       logger.warn('Email is off: SMTP_HOST and SMTP_PORT must both be set; no email will be sent');
+    }
+    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
+      const missing = env.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER';
+      logger.warn(`${missing} is not set while its pair is; no login will be sent`);
     }
   }
 
   async function sendEmail(message: EmailMessage): Promise<void> {
     const env = getEnv();
-    const transportOptions = buildTransportOptions(env);
+    const transportOptions = buildTransportOptions(env, { allowPlainText });
     if (!transportOptions) {
       // Never log the recipient, tokens or links (PRV-001, FAC-016).
       logger.error('Email not sent: email is off', { code: 'EMAIL_OFF' });
