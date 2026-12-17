@@ -1,4 +1,4 @@
-import { eq, or, inArray, sql } from 'drizzle-orm';
+import { and, eq, or, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
@@ -6,13 +6,23 @@ import { divisions, type Division } from './schema.js';
 import { auditService } from '../audit/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { getAdminPlayers, updatePlayersDivision } from '../registration/service.js';
-import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput } from './validation.js';
+import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
 import { refillTableQueues } from '../tables/service.js';
+
+export interface PlacedMembership {
+  id: string;
+  /** null when releasing a placement removed the place (before any draw). */
+  groupId: string | null;
+  playerId: string;
+  position: number;
+  pinned: boolean;
+  preAssigned: boolean;
+}
 
 export interface DivisionsService {
   listDivisions(db: Db, tournamentId?: string): Promise<Division[]>;
@@ -26,6 +36,7 @@ export interface DivisionsService {
     division: Division;
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
+    unevenWarning?: string;
     lockedSummary: { groupsLocked: boolean; registrationClosed: boolean; startTimeRecorded: boolean };
   }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
@@ -38,6 +49,7 @@ export interface DivisionsService {
   runDivisionDraw(db: Db, divisionId: string, input?: RunDrawInput, actorWho?: string): Promise<{
     groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
+    unevenWarning?: string;
   }>;
   movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number }>;
   swapPlayers(db: Db, input: SwapPlayersInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
@@ -46,6 +58,9 @@ export interface DivisionsService {
     groups: Array<{ id: string; name: string; locked: boolean }>;
     matchesCount: number;
   }>;
+  placePlayerInGroup(db: Db, divisionId: string, input: PlacePlayerInput, actorWho?: string): Promise<PlacedMembership>;
+  setPlayerPin(db: Db, divisionId: string, input: PinPlayerInput, actorWho?: string): Promise<PlacedMembership>;
+  setGroupPin(db: Db, divisionId: string, input: PinGroupInput, actorWho?: string): Promise<{ id: string; name: string; pinned: boolean }>;
   getDivisionSuggestion(db: Db, tournamentId?: string, options?: { includeAssigned?: boolean }): Promise<{
     assignments: Array<{ playerId: string; divisionId: string }>;
     counts: Array<{ divisionId: string; count: number }>;
@@ -78,12 +93,8 @@ async function computeDivisionSuggestion(
   const divisionRows = await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
   const divisionById = new Map(divisionRows.map((d) => [d.id, d]));
 
-  const existingGroupDivisions = await db
-    .selectDistinct({ divisionId: groups.divisionId })
-    .from(groups)
-    .innerJoin(divisions, eq(groups.divisionId, divisions.id))
-    .where(eq(divisions.tournamentId, tournamentId));
-  const divisionsWithGroups = new Set(existingGroupDivisions.map((g) => g.divisionId));
+  // Only a draw closes a division to the split; players placed on purpose do not (DIV-006).
+  const divisionsWithGroups = await drawnDivisionIds(db, divisionRows);
 
   const openDivisions = divisionRows.filter(
     (d) => d.stage === 'pool' && !divisionsWithGroups.has(d.id)
@@ -127,19 +138,88 @@ async function computeDivisionSuggestion(
 }
 
 /**
- * Generates or re-runs balanced groups and memberships for a division within an active transaction.
- * Respects pinned/pre-assigned memberships and rejects when any group is locked or the division has no active players.
+ * Advisory locks (transaction-scoped). LOCK ORDER, never reversed anywhere in the server:
+ *   1. division group locks `division-groups:<id>`, several at once in sorted id order;
+ *   2. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues, only after a division lock;
+ *      the tables and tournament services take that queue lock alone, never a division lock after it);
+ *   3. `players.duplicate-check` (registration) is taken alone and never together with the others;
+ *      withdrawing a player takes only the division lock of that player.
+ * Every function that changes a division's groups or memberships takes the division lock FIRST and
+ * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
+ */
+async function lockDivisions(tx: Db, divisionIds: ReadonlyArray<string | null | undefined>): Promise<void> {
+  const ids = [...new Set(divisionIds.filter((id): id is string => !!id))].sort();
+  for (const id of ids) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`division-groups:${id}`}))`);
+  }
+}
+
+async function lockDivisionGroups(tx: Db, divisionId: string): Promise<void> {
+  await lockDivisions(tx, [divisionId]);
+}
+
+/**
+ * A division is "drawn" (DIV-006) when its stage is past pool, OR any membership has
+ * preAssigned = false. That flag is the stored mark of a draw: only the draw (and the keep-and-fill
+ * of a start) inserts a membership with preAssigned = false, and only placing a player sets it to
+ * true. Pinning, unpinning a drawn player, swapping, moving, merging, splitting and accepting a split
+ * never change it, so a drawn player who is pinned later still counts as drawn, and players placed
+ * by hand alone never close the division to the suggested split. One helper for the suggestion,
+ * placing and unpinning.
+ */
+async function isDivisionDrawn(tx: Db, div: { id: string; stage: string }): Promise<boolean> {
+  if (div.stage !== 'pool') return true;
+  const [row] = await tx
+    .select({ id: groupMemberships.id })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(and(eq(groups.divisionId, div.id), eq(groupMemberships.preAssigned, false)))
+    .limit(1);
+  return !!row;
+}
+
+/** True when every active player of the division already has a place (a start may keep that layout). */
+async function everyoneHasPlace(tx: Db, divisionId: string): Promise<boolean> {
+  const active = await tx.select({ id: players.id }).from(players).where(and(eq(players.divisionId, divisionId), eq(players.status, 'active')));
+  if (active.length === 0) return false;
+  const rows = await tx
+    .select({ playerId: groupMemberships.playerId })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(eq(groups.divisionId, divisionId));
+  const placed = new Set(rows.map((r) => r.playerId));
+  return active.every((p) => placed.has(p.id));
+}
+
+async function drawnDivisionIds(tx: Db, divisionRows: ReadonlyArray<{ id: string; stage: string }>): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const d of divisionRows) if (await isDivisionDrawn(tx, d)) out.add(d.id);
+  return out;
+}
+
+type DrawMode = 'redraw' | 'keep-and-fill';
+
+/**
+ * Generates balanced groups and memberships for a division within an active transaction.
+ * - `redraw` (the admin's draw): everything that is not pre-assigned, pinned or in a pinned group is shuffled.
+ * - `keep-and-fill` (start, stage change): every existing place stays; only active players without a
+ *   place are drawn in, so a start never undoes the admin's draw, swaps or moves.
+ * A pinned group keeps its members and is filled to its normal size (RUL-006 AC3).
  */
 async function generateDivisionGroupsAndDraw(
   tx: Db,
   div: Division,
-  input: { seed?: number } = {}
+  input: { seed?: number } = {},
+  mode: DrawMode = 'redraw'
 ): Promise<{
   groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
   memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
   seed: number;
   playerCount: number;
+  unevenWarning?: string;
 }> {
+  const keepAll = mode === 'keep-and-fill';
+  await lockDivisionGroups(tx, div.id);
   const existingGroups = await tx.select().from(groups).where(eq(groups.divisionId, div.id));
   if (existingGroups.some((g) => g.locked)) {
     throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
@@ -153,16 +233,19 @@ async function generateDivisionGroupsAndDraw(
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
   }
 
-  const groupingSizes = rules.groupSizes(playerIds.length, {
-    targetSize: div.groupSize,
-    groupCount: div.groupCount ?? undefined,
-  });
+  // Keep-and-fill never changes the number of groups: zero base sizes let fitGroupSizes spread the
+  // unplaced players evenly over the existing groups, on top of the places that stay.
+  const groupingSizes: readonly number[] =
+    keepAll && existingGroups.length > 0
+      ? existingGroups.map(() => 0)
+      : rules.groupSizes(playerIds.length, { targetSize: div.groupSize, groupCount: div.groupCount ?? undefined });
 
   const existingMemberships = await tx
     .select({
       membershipId: groupMemberships.id,
       groupId: groupMemberships.groupId,
       playerId: groupMemberships.playerId,
+      position: groupMemberships.position,
       pinned: groupMemberships.pinned,
       preAssigned: groupMemberships.preAssigned,
     })
@@ -170,63 +253,65 @@ async function generateDivisionGroupsAndDraw(
     .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
     .where(eq(groups.divisionId, div.id));
 
-  const existingAssignments: Array<{ playerId: string; groupId: string; pinned?: boolean }> = existingMemberships.map((m) => ({
-    playerId: m.playerId,
-    groupId: m.groupId,
-    pinned: m.pinned || m.preAssigned,
-  }));
-
   const groupRecords: Array<{ id: string; name: string; pinned: boolean; locked: boolean }> = [];
   for (let i = 0; i < groupingSizes.length; i++) {
     const groupName = `Skupina ${String.fromCharCode(65 + i)}`;
     const existingGroup = existingGroups.find((g) => g.name === groupName || g.id === `group-${div.id}-${i + 1}`);
     if (existingGroup) {
-      groupRecords.push({
-        id: existingGroup.id,
-        name: existingGroup.name,
-        pinned: existingGroup.pinned,
-        locked: existingGroup.locked,
-      });
+      groupRecords.push({ id: existingGroup.id, name: existingGroup.name, pinned: existingGroup.pinned, locked: existingGroup.locked });
     } else {
       const newGroupId = randomUUID();
-      await tx.insert(groups).values({
-        id: newGroupId,
-        divisionId: div.id,
-        name: groupName,
-        pinned: false,
-        locked: false,
-      });
-      groupRecords.push({
-        id: newGroupId,
-        name: groupName,
-        pinned: false,
-        locked: false,
-      });
+      await tx.insert(groups).values({ id: newGroupId, divisionId: div.id, name: groupName, pinned: false, locked: false });
+      groupRecords.push({ id: newGroupId, name: groupName, pinned: false, locked: false });
     }
   }
 
   const seed = input.seed ?? Math.floor(Math.random() * 1000000);
   const rng = rules.createMulberry32(seed);
 
-  const mappedExistingAssignments = existingAssignments
-    .map((ea) => {
-      const gIndex = groupRecords.findIndex((g) => g.id === ea.groupId);
-      if (gIndex < 0) return null;
-      return {
-        playerId: ea.playerId,
-        groupId: `group-${gIndex + 1}`,
-        pinned: ea.pinned,
-      };
-    })
-    .filter((ea): ea is NonNullable<typeof ea> => ea !== null);
+  // Players that stay put: placed (pre-assigned), pinned, or members of a pinned group (DIV-006 AC2);
+  // in keep-and-fill mode every existing place stays.
+  const activeIds = new Set(playerIds);
+  const groupById = new Map(existingGroups.map((g) => [g.id, g]));
+  const flagsByPlayer = new Map<string, { pinned: boolean; preAssigned: boolean }>();
+  const fixedAssignments: Array<{ playerId: string; groupId: string; pinned: boolean }> = [];
+  const fixedCounts = groupRecords.map(() => 0);
+  const placedPlayers = new Set<string>();
+  const maxPosition = new Map<string, number>();
+  for (const m of existingMemberships) {
+    if (!activeIds.has(m.playerId)) continue; // withdrawn or moved players lose their place and pin
+    const gIndex = groupRecords.findIndex((g) => g.id === m.groupId);
+    const fixed = keepAll || m.pinned || m.preAssigned || (groupById.get(m.groupId)?.pinned ?? false);
+    if (gIndex < 0) {
+      // A group that the new group count would remove still holds players that must stay.
+      if (fixed) throw new AppError(409, ERROR_CODES.CONFLICT, 'groupId');
+      continue;
+    }
+    placedPlayers.add(m.playerId);
+    maxPosition.set(m.groupId, Math.max(maxPosition.get(m.groupId) ?? 0, m.position));
+    if (fixed) {
+      fixedCounts[gIndex] += 1;
+      flagsByPlayer.set(m.playerId, { pinned: m.pinned, preAssigned: m.preAssigned });
+      fixedAssignments.push({ playerId: m.playerId, groupId: `group-${gIndex + 1}`, pinned: true });
+    }
+  }
+  const drawSizes = rules.fitGroupSizes(groupingSizes, playerIds.length, fixedCounts);
+  if (!drawSizes) {
+    throw new AppError(409, ERROR_CODES.CONFLICT, 'groupId');
+  }
 
-  const drawResult = rules.drawGroups(playerIds, groupingSizes, rng, {
-    existingAssignments: mappedExistingAssignments,
+  const drawResult = rules.drawGroups(playerIds, drawSizes, rng, {
+    existingAssignments: fixedAssignments,
   });
 
-  // Clear existing memberships for all existing groups in this division
-  for (const eg of existingGroups) {
-    await tx.delete(groupMemberships).where(eq(groupMemberships.groupId, eg.id));
+  if (keepAll) {
+    // Only players that are no longer active in this division lose their place.
+    const staleIds = existingMemberships.filter((m) => !activeIds.has(m.playerId)).map((m) => m.membershipId);
+    if (staleIds.length > 0) await tx.delete(groupMemberships).where(inArray(groupMemberships.id, staleIds));
+  } else {
+    for (const eg of existingGroups) {
+      await tx.delete(groupMemberships).where(eq(groupMemberships.groupId, eg.id));
+    }
   }
   // Remove any obsolete unlocked groups if the group count decreased
   const keptGroupIds = new Set(groupRecords.map((g) => g.id));
@@ -236,57 +321,78 @@ async function generateDivisionGroupsAndDraw(
     }
   }
 
-  const membershipRecords: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }> = [];
-  const groupPositionCounters = new Map<string, number>();
-
+  const positionCounters = new Map<string, number>(keepAll ? maxPosition : []);
   for (const assign of drawResult) {
-    let targetGroupId = assign.groupId;
-    if (assign.groupId.startsWith('group-')) {
-      const idxMatch = assign.groupId.replace('group-', '');
-      const parsedIdx = parseInt(idxMatch, 10);
-      const idx = !isNaN(parsedIdx) ? parsedIdx - 1 : -1;
-      if (idx >= 0 && groupRecords[idx]) {
-        targetGroupId = groupRecords[idx].id;
-      } else {
-        const found = groupRecords.find((gr, gIdx) => `group-${gIdx + 1}` === assign.groupId || `group-${gIdx}` === assign.groupId || gr.id === assign.groupId);
-        if (found) targetGroupId = found.id;
-      }
-    } else {
-      const found = groupRecords.find((gr) => gr.id === assign.groupId || gr.name === assign.groupId);
-      if (found) targetGroupId = found.id;
-    }
-
-    const pos = (groupPositionCounters.get(targetGroupId) || 0) + 1;
-    groupPositionCounters.set(targetGroupId, pos);
-
-    const memId = randomUUID();
-    const isPinned = assign.pinned ?? false;
-
+    if (keepAll && placedPlayers.has(assign.playerId)) continue;
+    const gIdx = parseInt(assign.groupId.replace('group-', ''), 10) - 1;
+    const target = groupRecords[gIdx];
+    if (!target) throw new AppError(409, ERROR_CODES.CONFLICT, 'groupId');
+    const pos = (positionCounters.get(target.id) ?? 0) + 1;
+    positionCounters.set(target.id, pos);
+    const flags = flagsByPlayer.get(assign.playerId) ?? { pinned: false, preAssigned: false };
     await tx.insert(groupMemberships).values({
-      id: memId,
-      groupId: targetGroupId,
+      id: randomUUID(),
+      groupId: target.id,
       playerId: assign.playerId,
       position: pos,
-      pinned: isPinned,
-      preAssigned: isPinned,
-    });
-
-    membershipRecords.push({
-      id: memId,
-      groupId: targetGroupId,
-      playerId: assign.playerId,
-      position: pos,
-      pinned: isPinned,
-      preAssigned: isPinned,
+      pinned: flags.pinned,
+      preAssigned: flags.preAssigned,
     });
   }
+
+  const membershipRecords = await tx
+    .select({
+      id: groupMemberships.id,
+      groupId: groupMemberships.groupId,
+      playerId: groupMemberships.playerId,
+      position: groupMemberships.position,
+      pinned: groupMemberships.pinned,
+      preAssigned: groupMemberships.preAssigned,
+    })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(eq(groups.divisionId, div.id));
+
+  // RUL-005 AC2 / DIV-007 AC2: pins may force uneven or tiny groups; the draw still goes through with a warning code.
+  const sizes = groupRecords.map((g) => membershipRecords.filter((m) => m.groupId === g.id).length);
+  const unevenWarning =
+    sizes.length > 0 && (Math.max(...sizes) - Math.min(...sizes) > 1 || (playerIds.length >= 3 && Math.min(...sizes) < 3))
+      ? 'UNEVEN_GROUP_SIZES'
+      : undefined;
 
   return {
     groups: groupRecords,
     memberships: membershipRecords,
     seed,
     playerCount: playerIds.length,
+    unevenWarning,
   };
+}
+
+/** Loads a division for a group/pin change and refuses when its groups are locked (DIV-006 AC2). */
+async function loadDivisionForPins(tx: Db, divisionId: string): Promise<Division> {
+  await lockDivisionGroups(tx, divisionId);
+  const [div] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (!div) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const divGroups = await tx.select().from(groups).where(eq(groups.divisionId, divisionId));
+  if (div.stage === 'group_stage' || div.stage === 'playoffs' || div.stage === 'completed' || divGroups.some((g) => g.locked)) {
+    throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+  }
+  return div;
+}
+
+async function loadMembershipInDivision(tx: Db, divisionId: string, playerId: string) {
+  const [row] = await tx
+    .select({ membership: groupMemberships })
+    .from(groupMemberships)
+    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+    .where(and(eq(groups.divisionId, divisionId), eq(groupMemberships.playerId, playerId)))
+    .limit(1);
+  return row?.membership;
+}
+
+function toPlaced(m: typeof groupMemberships.$inferSelect): PlacedMembership {
+  return { id: m.id, groupId: m.groupId, playerId: m.playerId, position: m.position, pinned: m.pinned, preAssigned: m.preAssigned };
 }
 
 export function createDivisionsService(): DivisionsService {
@@ -322,7 +428,7 @@ export function createDivisionsService(): DivisionsService {
             groupSize: 4,
             groupCount: null,
             qualifiersCount: 2,
-            bracketMode: 'single_elimination' as const,
+            bracketMode: 'byes' as const,
             tieDecider: 'head_to_head' as const,
             bestOfOverrides: '{}',
             stage: 'pool' as const,
@@ -362,7 +468,7 @@ export function createDivisionsService(): DivisionsService {
           groupSize: input.groupSize ?? 4,
           groupCount: input.groupCount ?? null,
           qualifiersCount: input.qualifiersCount ?? 2,
-          bracketMode: input.bracketMode ?? 'single_elimination',
+          bracketMode: input.bracketMode ?? 'byes',
           tieDecider: input.tieDecider ?? 'head_to_head',
           bestOfOverrides: input.bestOfOverrides ?? '{}',
           stage: input.stage ?? 'pool',
@@ -430,6 +536,7 @@ export function createDivisionsService(): DivisionsService {
 
     async mergeDivisions(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisions(tx as unknown as Db, [input.targetDivisionId, ...input.sourceDivisionIds]);
         const uniqueSourceIds = Array.from(new Set(input.sourceDivisionIds));
         if (uniqueSourceIds.includes(input.targetDivisionId)) {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetDivisionId');
@@ -485,6 +592,7 @@ export function createDivisionsService(): DivisionsService {
 
     async splitDivision(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisions(tx as unknown as Db, [input.sourceDivisionId, input.newDivision.id]);
         const [sourceDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.sourceDivisionId)).limit(1);
         if (!sourceDivision) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -544,6 +652,7 @@ export function createDivisionsService(): DivisionsService {
     },
     async deleteDivision(db, id, actorWho = 'admin@tournaments.sk') {
       await db.transaction(async (tx) => {
+        await lockDivisionGroups(tx as unknown as Db, id);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -565,6 +674,14 @@ export function createDivisionsService(): DivisionsService {
     },
     async removePlayerFromUnlockedGroup(db, playerId) {
       return await db.transaction(async (tx) => {
+        const owning = await tx
+          .select({ divisionId: groups.divisionId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groupMemberships.playerId, playerId));
+        // A player without a place is locked by his own division too, so a draw running now cannot place him afterwards.
+        const [own] = await tx.select({ divisionId: players.divisionId }).from(players).where(eq(players.id, playerId)).limit(1);
+        await lockDivisions(tx as unknown as Db, [own?.divisionId, ...owning.map((r) => r.divisionId)]);
         // Find player's group membership and corresponding group and division
         const memberships = await tx
           .select({
@@ -585,8 +702,8 @@ export function createDivisionsService(): DivisionsService {
 
         const membership = memberships[0];
 
-        // Delete group membership row if division stage is pool and group is not locked
-        if (membership.divisionStage === 'pool' && !membership.groupLocked) {
+        // Delete group membership row while the groups are not locked (stage pool or started, DIV-009 AC1)
+        if ((membership.divisionStage === 'pool' || membership.divisionStage === 'started') && !membership.groupLocked) {
           await tx.delete(groupMemberships).where(eq(groupMemberships.id, membership.membershipId));
           return { unlocked: true };
         }
@@ -621,6 +738,8 @@ export function createDivisionsService(): DivisionsService {
 
       return await db.transaction(async (tx) => {
         const txDb = tx as unknown as Db;
+        const tournamentDivisions = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, tournamentId));
+        await lockDivisions(txDb, tournamentDivisions.map((d) => d.id));
         const {
           divisionById,
           openDivisionIds,
@@ -746,6 +865,7 @@ export function createDivisionsService(): DivisionsService {
 
     async updateDivisionStage(db, id, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisionGroups(tx as unknown as Db, id);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -764,17 +884,23 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'stage');
         }
 
+        // The groups lock only through the lock endpoint (DIV-008); group_stage and later need locked groups.
+        if (targetIndex >= validStages.indexOf('group_stage') && targetIndex > currentIndex) {
+          const stageGroups = await tx.select().from(groups).where(eq(groups.divisionId, id));
+          if (stageGroups.length === 0 || stageGroups.some((g) => !g.locked)) {
+            throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+          }
+        }
+
         const isStarting = current.stage === 'pool' && input.stage !== 'pool';
         const now = isStarting ? new Date() : current.startTime;
 
         if (isStarting) {
-          const existingGroups = await tx.select().from(groups).where(eq(groups.divisionId, id));
-          if (existingGroups.length === 0) {
-            const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' });
-            const divisionPlayers = playersList.filter((p) => p.divisionId === id);
-            if (divisionPlayers.length > 0) {
-              await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {});
-            }
+          const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' });
+          const divisionPlayers = playersList.filter((p) => p.divisionId === id);
+          if (divisionPlayers.length > 0) {
+            // Keep every existing place; only players without one are drawn in.
+            await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
           }
         }
 
@@ -812,6 +938,7 @@ export function createDivisionsService(): DivisionsService {
 
     async startDivision(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisionGroups(tx as unknown as Db, divisionId);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -821,7 +948,14 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 
-        const drawResult = await generateDivisionGroupsAndDraw(tx as unknown as Db, current, input);
+        // A drawn division keeps every group and place and only gets its unplaced players spread in;
+        // an undrawn one (only placed or pinned players) gets the normal draw, which keeps those.
+        const drawResult = await generateDivisionGroupsAndDraw(
+          tx as unknown as Db,
+          current,
+          input,
+          ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw'
+        );
 
         const startTime = current.startTime ?? new Date();
         await tx
@@ -846,6 +980,7 @@ export function createDivisionsService(): DivisionsService {
           division: afterState,
           groups: drawResult.groups,
           memberships: drawResult.memberships,
+          unevenWarning: drawResult.unevenWarning,
           lockedSummary: {
             groupsLocked: false,
             registrationClosed: true,
@@ -879,6 +1014,7 @@ export function createDivisionsService(): DivisionsService {
     },
     async runDivisionDraw(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisionGroups(tx as unknown as Db, divisionId);
         const [div] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (!div) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -901,6 +1037,7 @@ export function createDivisionsService(): DivisionsService {
         return {
           groups: drawResult.groups,
           memberships: drawResult.memberships,
+          unevenWarning: drawResult.unevenWarning,
         };
       });
     },
@@ -912,6 +1049,9 @@ export function createDivisionsService(): DivisionsService {
       }
 
       return await db.transaction(async (tx) => {
+        const involved = await tx.select({ divisionId: players.divisionId }).from(players).where(inArray(players.id, pIds));
+        await lockDivisions(tx as unknown as Db, [input.targetDivisionId, ...involved.map((r) => r.divisionId)]);
+
         // 1. Verify target division exists
         const [targetDiv] = await tx.select().from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
         if (!targetDiv) {
@@ -956,11 +1096,12 @@ export function createDivisionsService(): DivisionsService {
             );
           }
 
-          await tx.update(players).set({
+          const updatedRows = await tx.update(players).set({
             divisionId: input.targetDivisionId,
             divisionManual: true,
             updatedAt: new Date(),
-          }).where(eq(players.id, player.id));
+          }).where(eq(players.id, player.id)).returning({ id: players.id });
+          if (updatedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
 
         // 4. Audit log
@@ -980,6 +1121,12 @@ export function createDivisionsService(): DivisionsService {
 
     async swapPlayers(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        const owning = await tx
+          .select({ divisionId: groups.divisionId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(inArray(groupMemberships.playerId, [input.player1Id, input.player2Id]));
+        await lockDivisions(tx as unknown as Db, owning.map((r) => r.divisionId));
         // Find memberships for player1 and player2
         const [mem1] = await tx
           .select({
@@ -1013,13 +1160,18 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
         }
 
+        if (mem1.divisionId !== mem2.divisionId) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'player2Id');
+        }
+
         if (mem1.groupLocked || mem2.groupLocked) {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 
         // Swap their groupIds and positions
-        await tx.update(groupMemberships).set({ groupId: mem2.groupId, position: mem2.position }).where(eq(groupMemberships.id, mem1.id));
-        await tx.update(groupMemberships).set({ groupId: mem1.groupId, position: mem1.position }).where(eq(groupMemberships.id, mem2.id));
+        const swapped1 = await tx.update(groupMemberships).set({ groupId: mem2.groupId, position: mem2.position }).where(eq(groupMemberships.id, mem1.id)).returning({ id: groupMemberships.id });
+        const swapped2 = await tx.update(groupMemberships).set({ groupId: mem1.groupId, position: mem1.position }).where(eq(groupMemberships.id, mem2.id)).returning({ id: groupMemberships.id });
+        if (swapped1.length !== 1 || swapped2.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND);
 
         // DIV-007 AC4: Check for uneven group sizes and return warning code if any group size differs by > 1
         const divisionId = mem1.divisionId;
@@ -1054,6 +1206,13 @@ export function createDivisionsService(): DivisionsService {
 
     async movePlayer(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        const owning = await tx
+          .select({ divisionId: groups.divisionId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groupMemberships.playerId, input.playerId));
+        const [targetOwning] = await tx.select({ divisionId: groups.divisionId }).from(groups).where(eq(groups.id, input.targetGroupId)).limit(1);
+        await lockDivisions(tx as unknown as Db, [...owning.map((r) => r.divisionId), targetOwning?.divisionId]);
         const [mem] = await tx
           .select({
             id: groupMemberships.id,
@@ -1099,7 +1258,8 @@ export function createDivisionsService(): DivisionsService {
         const maxPos = targetMembers.reduce((m, t) => Math.max(m, t.position), 0);
         const newPosition = maxPos + 1;
 
-        await tx.update(groupMemberships).set({ groupId: input.targetGroupId, position: newPosition }).where(eq(groupMemberships.id, mem.id));
+        const movedRows = await tx.update(groupMemberships).set({ groupId: input.targetGroupId, position: newPosition }).where(eq(groupMemberships.id, mem.id)).returning({ id: groupMemberships.id });
+        if (movedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND);
 
         // Check uneven sizes
         const groupMembersList = await tx
@@ -1131,8 +1291,146 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
+    async placePlayerInGroup(db, divisionId, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        const div = await loadDivisionForPins(txDb, divisionId);
+
+        const [player] = await tx.select().from(players).where(eq(players.id, input.playerId)).limit(1);
+        if (!player) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
+        if (player.status !== 'active' || player.divisionId !== div.id) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
+        }
+
+        let divGroups = await tx.select().from(groups).where(eq(groups.divisionId, div.id));
+        let target: (typeof divGroups)[number] | undefined;
+        if (input.groupId !== undefined) {
+          target = divGroups.find((g) => g.id === input.groupId);
+          if (!target) {
+            const [other] = await tx.select().from(groups).where(eq(groups.id, input.groupId)).limit(1);
+            throw other
+              ? new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'groupId')
+              : new AppError(404, ERROR_CODES.NOT_FOUND, 'groupId');
+          }
+        } else {
+          // Before the first draw no groups exist: create the division's groups now, sized for the
+          // current active players, under the names the draw uses, so the draw reuses them.
+          // Until a draw has run, create every group the current player count needs that is still missing.
+          if (!(await isDivisionDrawn(txDb, div))) {
+            const activeCount = (await getAdminPlayers(txDb, { status: 'active' })).filter((p) => p.divisionId === div.id).length;
+            const sizes = rules.groupSizes(activeCount, { targetSize: div.groupSize, groupCount: div.groupCount ?? undefined });
+            for (let i = 0; i < sizes.length; i++) {
+              const name = `Skupina ${String.fromCharCode(65 + i)}`;
+              if (!divGroups.some((g) => g.name === name)) {
+                await tx.insert(groups).values({ id: randomUUID(), divisionId: div.id, name, pinned: false, locked: false });
+              }
+            }
+            divGroups = await tx.select().from(groups).where(eq(groups.divisionId, div.id));
+          }
+          const wanted = `Skupina ${String.fromCharCode(64 + (input.groupNumber ?? 0))}`;
+          target = divGroups.find((g) => g.name === wanted);
+          if (!target) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'groupNumber');
+        }
+
+        const existing = await loadMembershipInDivision(txDb, div.id, player.id);
+        let result: typeof groupMemberships.$inferSelect;
+        if (existing && existing.groupId === target.id) {
+          [result] = await tx.update(groupMemberships).set({ preAssigned: true, updatedAt: new Date() }).where(eq(groupMemberships.id, existing.id)).returning();
+        } else {
+          const targetMembers = await tx.select({ position: groupMemberships.position }).from(groupMemberships).where(eq(groupMemberships.groupId, target.id));
+          const position = targetMembers.reduce((m, t) => Math.max(m, t.position), 0) + 1;
+          if (existing) {
+            [result] = await tx.update(groupMemberships).set({ groupId: target.id, position, preAssigned: true, updatedAt: new Date() }).where(eq(groupMemberships.id, existing.id)).returning();
+          } else {
+            [result] = await tx.insert(groupMemberships).values({ id: randomUUID(), groupId: target.id, playerId: player.id, position, pinned: false, preAssigned: true }).returning();
+          }
+        }
+
+        await auditService.record(txDb, {
+          who: actorWho,
+          what: 'division.place_player',
+          // The audit redaction hides keys containing "pin", so the flags are recorded as fixed / placed.
+          before: { divisionId: div.id, groupId: existing?.groupId ?? null, fixed: existing?.pinned ?? false, placed: existing?.preAssigned ?? false },
+          after: { divisionId: div.id, groupId: target.id, fixed: result.pinned, placed: result.preAssigned },
+          playerId: player.id,
+        });
+        return toPlaced(result);
+      });
+    },
+
+    async setPlayerPin(db, divisionId, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        const div = await loadDivisionForPins(txDb, divisionId);
+
+        const [player] = await tx.select().from(players).where(eq(players.id, input.playerId)).limit(1);
+        if (!player) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
+        // Pinning needs an active player of this division; unpinning must always be possible.
+        if (input.pinned && (player.status !== 'active' || player.divisionId !== div.id)) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
+        }
+
+        const existing = await loadMembershipInDivision(txDb, div.id, player.id);
+        if (!existing) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
+
+        // Unpinning releases the player completely: a placed player is released too. Before any draw the
+        // membership exists only because of the placement, so releasing it removes it (the player is unplaced again).
+        let result: typeof groupMemberships.$inferSelect;
+        let removedPlace = false;
+        if (!input.pinned) {
+          if (!(await isDivisionDrawn(txDb, div))) {
+            const removed = await tx.delete(groupMemberships).where(eq(groupMemberships.id, existing.id)).returning();
+            if (removed.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
+            removedPlace = true;
+            result = { ...removed[0], pinned: false, preAssigned: false };
+          } else {
+            [result] = await tx.update(groupMemberships).set({ pinned: false, preAssigned: false, updatedAt: new Date() }).where(eq(groupMemberships.id, existing.id)).returning();
+          }
+        } else {
+          [result] = await tx.update(groupMemberships).set({ pinned: true, updatedAt: new Date() }).where(eq(groupMemberships.id, existing.id)).returning();
+        }
+        if (!result) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerId');
+
+        await auditService.record(txDb, {
+          who: actorWho,
+          what: input.pinned ? 'division.pin_player' : 'division.unpin_player',
+          before: { groupId: existing.groupId, fixed: existing.pinned, placed: existing.preAssigned },
+          after: { groupId: removedPlace ? null : result.groupId, fixed: result.pinned, placed: result.preAssigned },
+          playerId: player.id,
+        });
+        return { ...toPlaced(result), groupId: removedPlace ? null : result.groupId };
+      });
+    },
+
+    async setGroupPin(db, divisionId, input, actorWho = 'admin@tournaments.sk') {
+      return await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        const div = await loadDivisionForPins(txDb, divisionId);
+
+        const [grp] = await tx.select().from(groups).where(eq(groups.id, input.groupId)).limit(1);
+        if (!grp) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'groupId');
+        if (grp.divisionId !== div.id) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'groupId');
+
+        const members = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.groupId, grp.id));
+        if (input.pinned && members.length === 0) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'groupId');
+        }
+
+        const [result] = await tx.update(groups).set({ pinned: input.pinned, updatedAt: new Date() }).where(eq(groups.id, grp.id)).returning();
+
+        await auditService.record(txDb, {
+          who: actorWho,
+          what: input.pinned ? 'division.pin_group' : 'division.unpin_group',
+          before: { divisionId: div.id, groupId: grp.id, fixed: grp.pinned },
+          after: { divisionId: div.id, groupId: grp.id, fixed: result.pinned, memberCount: members.length },
+        });
+        return { id: result.id, name: result.name, pinned: result.pinned };
+      });
+    },
+
     async lockDivisionGroupsAndGenerateFixtures(db, divisionId, _input = {}, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
+        await lockDivisionGroups(tx as unknown as Db, divisionId);
         const [div] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (!div) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -1141,6 +1439,29 @@ export function createDivisionsService(): DivisionsService {
         const divisionGroups = await tx.select().from(groups).where(eq(groups.divisionId, divisionId));
         if (divisionGroups.length === 0) {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
+        }
+        // A second lock must not create the fixtures again.
+        if (divisionGroups.some((g) => g.locked) || div.stage === 'group_stage' || div.stage === 'playoffs' || div.stage === 'completed') {
+          throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        // Every active player of the division needs a place before the groups lock: groups that exist
+        // only because some players were placed must be completed by a draw or a start first.
+        const activeInDivision = (await getAdminPlayers(tx as unknown as Db, { status: 'active' })).filter((p) => p.divisionId === divisionId);
+        const placedRows = await tx
+          .select({ playerId: groupMemberships.playerId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groups.divisionId, divisionId));
+        const placedIds = new Set(placedRows.map((r) => r.playerId));
+        if (activeInDivision.some((p) => !placedIds.has(p.id))) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'playerId');
+        }
+        // Nobody may sit in a group who is no longer an active player of this division (withdrawn after
+        // the start, split off, moved): refuse instead of deleting rows silently.
+        const activeIdsHere = new Set(activeInDivision.map((p) => p.id));
+        if (placedRows.some((r) => !activeIdsHere.has(r.playerId))) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'playerId');
         }
 
         // Lock all groups in this division

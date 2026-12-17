@@ -112,14 +112,23 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** accepted
-- **Delivered by:** AC1 and the seed-order part of AC3 by #316 (`qualifiers`, `packages/rules/src/qualifiers.ts`); AC2 (#335) and the last-spot tie (#352) wait for their issues
+- **Delivered by:** AC1 and the seed-order part of AC3 by #316, AC2 by #335 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`); the last-spot tie is held back in `lastSpotTie` and waits for #352
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
      position are compared on win percentage, then set difference, then point difference, ignoring
      their results against the last-placed player of larger groups.
+     Default: for equal groups and a total that divides evenly, where this item sets no order, the same
+     comparison gives the seed order, because the bracket's seeds come only from the group results
+     (BRK-004); "larger" means larger among the groups that have a player at that position, and
+     their last-placed players are left out until the sizes match; a player with no counted match has
+     0%; a flagged walkover counts the sets needed and no points, and the unfinished set of a
+     retirement counts for the one who led. A tie that remains is reported; until it is settled, the
+     tied players' seeds are listed in group-id order and are provisional; for the last spot it is held
+     back for the criterion and the decider of RUL-010.
   3. The result names the qualifiers in seed order and any tie for the last spot (RUL-010).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+  2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
@@ -139,7 +148,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
-- **Delivered by:** AC1 and AC2 by #336, #355; AC3 by #354; AC5 by #356; the rest waits for its issues
+- **Delivered by:** AC1 and AC2 by #336, #355; AC3 by #354; AC4 by #378; AC5 by #356; AC6 waits for its issue
 - **Acceptance:**
   1. Single elimination with a third-place match between the semi-final losers.
   2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.
@@ -147,10 +156,18 @@ server is the authority; the phone uses the same functions for prompts and offli
      full power of two.
   4. For a given set of qualifiers, the function returns how many matches each player would play
      under each mode, so the admin can compare before confirming.
+     Default: the result gives each player a fewest and a most. Fewest is the matches played after
+     losing the first one: 1, or 2 when the first match is a semi-final and there is a third-place
+     match (4 or more qualifiers), because the loser then plays it. Most is the matches played by
+     winning up to the final; the final
+     counts and the third-place match never adds to it. With 10 qualifiers, seeds 1 to 6 play at
+     most 3 and seeds 7 to 10 at most 4. Both modes give the same numbers for every number of
+     qualifiers; they can differ in the bracket size and in who plays whom.
   5. Cross-group seeding keeps players from the same group apart in round 1 wherever that is possible.
   6. Worked examples are tests: 5 groups top 2 (10 qualifiers, bracket of 16); 3 groups top 2
      (6 qualifiers); 7 groups top 2 with a tie for the last spot.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
+  2026-12-17: Default on item 4: fewest and most matches per player; the third-place match counts only for the fewest. (settled by default, 2026-12-17)
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
 - **Status:** implemented

@@ -7,6 +7,7 @@ import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createAuth, type AuthSettings } from './modules/auth/auth.js';
@@ -63,6 +64,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const adminApi = new Hono()
     .use('*', adminMiddleware)
     .route('/players', createRegistrationRoutes(database))
+    // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
+    .route('/divisions', createDivisionsRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
