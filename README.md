@@ -52,6 +52,7 @@ full acceptance criteria.
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
+  - `LIV-007` (items 1, 2): Finishing a set or a match writes its rows, the audit entry and the queue move-up in one transaction with its events; a match is finished under the queue lock (`apps/server/src/modules/scoring/confirm-set.ts`, `finish-match.ts`).
   - `LIV-009` (items 1, 2): Two server instances deliver every event; a reconnecting screen loads the table's snapshot and continues from the next event (`apps/server/src/modules/live/`, `apps/web/src/lib/live/`).
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
@@ -62,6 +63,7 @@ full acceptance criteria.
   - `SCO-002`: The referee's list (`apps/web/src/features/referee/MatchList.tsx`, `list-model.ts`) is grouped by table, each table's next matches first, with the lock shown as own, other or expired and live through `lib/live` (`live-list.ts`); the server side is `listRefereeMatches` in `apps/server/src/modules/scoring/service.ts`.
   - `SCO-008` (items 1, 2, server part): undo takes back the last point, or reopens the last confirmed set (the deciding set too), with one audit entry per undo (`apps/server/src/modules/scoring/undo.ts`, `POST /api/referee/matches/:id/undo`); the referee's undo button awaits its web issue.
 - **Partially delivered (remaining items await their issues):**
+  - `SCO-007` (item 2, server part): `POST /api/referee/matches/:id/finish` finishes a match that its confirmed sets have won: the winner and status `completed`, the table freed and its queue moved up, the live row removed, one audit entry, and the match and standings events in one transaction (`apps/server/src/modules/scoring/finish-match.ts`); the popup and the return to the list await their web issue. Playoff progression is not part of it yet.
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368) is a placeholder.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
 
