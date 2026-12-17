@@ -72,6 +72,9 @@ function fakeServer(state: FakeState) {
       if (state.playersStatus) return reply(state.playersStatus, { code: 'INTERNAL_ERROR' });
       return reply(200, { players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) });
     }
+    // DIV-002: the split card reads the suggestion too; this fixture has no pool to suggest from (nothing to suggest).
+    if (method === 'GET' && url.pathname === '/api/admin/divisions/suggestion') return reply(200, { assignments: [], counts: [], unplaced: [], flagged: [] });
+
     if (method === 'POST' && url.pathname === '/api/admin/divisions' && state.dropNextPost) {
       state.dropNextPost = false;
       throw new TypeError('Failed to fetch');
