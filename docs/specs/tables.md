@@ -11,14 +11,18 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-001 The admin defines the tables
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 and item 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); items 1 and the screen wait for their issues
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
      service and back at any time.
   3. A table marked out of service gets no new matches; its queued matches are dealt to other tables
      and an event is sent on every affected channel.
+     Default: its waiting and called matches go back to the pool (a called match loses its call) and
+     are dealt again like any other match, so they wait in the pool while the other queues are full; a
+     match in play there stays and finishes. Playoff matches are dealt by the playoff issues.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 3 settled by default.
+  2026-12-17: Default: a table's waiting matches return to the pool and are dealt again; a match in play stays (settled by default, 2026-12-17).
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted

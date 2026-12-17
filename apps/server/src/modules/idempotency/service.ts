@@ -295,7 +295,12 @@ export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number }
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
     }
 
-    const route = routeKey(c.req.method, c.req.path);
+    const path = c.req.path;
+    if (requestId.includes('\u0000') || path.includes('\u0000')) {
+      return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
+    }
+
+    const route = routeKey(c.req.method, path);
 
     // Claim the request id with a placeholder row instead of holding a database connection or lock
     // while the request runs: the first request inserts it; a repeat that arrives meanwhile waits
