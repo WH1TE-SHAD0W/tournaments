@@ -1073,6 +1073,10 @@ export function createDivisionsService(): DivisionsService {
         for (const player of playerRecords) {
           if (await needsRelocation(tx, player.divisionId, input.targetDivisionId)) relocated.add(player.id);
         }
+        // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
+        if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+        }
         const relocation = await relocatePlayersAfterLock(
           tx,
           playerRecords
