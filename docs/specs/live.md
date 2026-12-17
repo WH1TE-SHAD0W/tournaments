@@ -35,7 +35,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-003 Taps are applied strictly in order, once
 - **Status:** accepted
-- **Delivered by:** items 1, 2 and 4 by #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); item 3 waits for the stored reply inside the transaction (#705)
+- **Delivered by:** items 1, 2 and 4 by #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); item 3 waits for the stored reply inside the transaction (#362)
 - **Acceptance:**
   1. Each tap carries the match id, a per-match sequence number and the device id.
   2. The server applies a tap only if its sequence number is the next one for that match; an
@@ -47,19 +47,19 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-004 Screens subscribe only to what they show
 - **Status:** accepted
-- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, subscriptions for the tables shown and for all tables, in `apps/web/src/lib/live`, with the hidden tab): #281, #294 and #296; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
-- **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 64 KiB unsent is cut off (browsers see close code 1006); a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back (or the first database connection came up while screens were waiting) every socket gets `{"type":"resync"}` and reloads its tables; the server listens permanently on the real tables only (list read at start, every 15 s and, at most every 2 s, when an unknown id is named), a screen gets `subscribed` only once that channel is active, and an unknown id gets `INVALID_TABLE`.
+- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, the tables on screen, all tables; `apps/web/src/lib/live`): #281 and #296; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
+- **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 64 KiB unsent is cut off (browsers see close code 1006); a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back (or the first database connection came up while screens were waiting) every socket gets `{"type":"resync"}` and reloads its tables; the server listens permanently on the real tables only (list read at start, every 15 s and, at most every 2 s, when an unknown id is named), a screen gets `subscribed` only once that channel is active, a well-formed id that is no table gets `INVALID_TABLE` only after a table read that started after the request succeeded; while such a read is throttled (at most one per 2 s) or failed the answer is `UNAVAILABLE` (retry with backoff); error frames name the `table` when the id was well formed; a socket may queue at most 60 messages (subscribe and unsubscribe alike) and more are refused with `RATE_LIMITED`; when a table is deleted its followers get `{"type":"unsubscribed","table":"<id>"}` and stop following it.
 - **Acceptance:**
   1. There is one channel per table.
   2. A phone subscribes only to the tables on its screen and disconnects when the browser tab is
      hidden; it resubscribes when the tab is visible again.
   3. TV mode and the Groups and Playoffs views subscribe to all tables, so a finished match refreshes
      standings and the bracket.
-- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`. 2026-12-17: Default settled by default (#255).
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 on the browser side (`apps/web/src/lib/live`: load after `subscribed`, seq kept per table, a gap or a resync reloads, a dead socket is found): #295 and #281; item 3 (the referee device) waits for its issue; the table snapshot route it reloads from is #209
+- **Delivered by:** waits for its issue
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
@@ -78,7 +78,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-007 Finishing a set or match persists it before the events go out
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #364 (`confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); item 2 waits for its issue
 - **Acceptance:**
   1. Finishing a set writes its Game row (points, started at, ended at) and an audit entry in one
      transaction with its events.

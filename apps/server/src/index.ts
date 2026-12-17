@@ -1,12 +1,13 @@
+import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
+import { createDb, createPool } from './lib/db.js';
 import { loadEnv } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
+import { seedAdmins } from './modules/auth/seed.js';
 import { createLiveListener } from './modules/live/listener.js';
 import { listTableIds } from './modules/live/service.js';
-import { createDb, createPool } from './lib/db.js';
-import type { Server } from 'node:http';
 
 let env;
 try {
@@ -18,7 +19,19 @@ try {
 
 announceEmailStatus();
 
-const app = createApp();
+// One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
+const db = createDb(createPool(env.DATABASE_URL));
+
+// Create the admin accounts from ADMIN_1_* / ADMIN_2_* that do not exist yet (ADM-001 AC3).
+// The messages name a variable, never a value.
+try {
+  await seedAdmins(db);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : 'Could not create the admin accounts');
+  process.exit(1);
+}
+
+const app = createApp({ db });
 
 /** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
@@ -29,11 +42,10 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 });
 
 /** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
-const liveDb = createDb(createPool(env.DATABASE_URL));
 const liveHub = createLiveHub({
   listener: liveListener,
   appOrigin: env.APP_ORIGIN,
-  tableIds: () => listTableIds(liveDb),
+  tableIds: () => listTableIds(db),
 });
 attachLiveHub(server as Server, liveHub);
 

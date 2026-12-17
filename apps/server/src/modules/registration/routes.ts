@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
+import { addPlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { mergePlayers, MergeRefusedError } from './merge.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
@@ -79,6 +80,25 @@ export function createRegistrationRoutes(db: Db) {
         }
         return c.json({ player: updated });
       } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
+    .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
+      try {
+        const body = (await c.req.json()) as { keepId: string; removeId: string };
+        const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk', {
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
+        return c.json(result);
+      } catch (err) {
+        if (err instanceof MergeRefusedError) {
+          return c.json({ code: err.code, reason: err.reason, matchIds: err.matchIds }, 409);
+        }
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
