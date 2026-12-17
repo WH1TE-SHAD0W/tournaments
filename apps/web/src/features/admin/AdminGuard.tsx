@@ -1,11 +1,10 @@
-import './sign-in.css';
-
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getSessionState, type SessionState } from './auth-api';
-import { safeAdminPath, SESSION_KEY } from './session';
+import { AuthShell } from './AuthShell';
+import { currentAdminPath, SESSION_KEY } from './session';
 
 /**
  * Wraps every /admin screen (ADM-001 item 2). Shows nothing of the console until a session is confirmed; sends a
@@ -26,6 +25,8 @@ export function AdminGuard({ children }: { children: ReactNode }) {
       return state;
     },
     retry: false,
+    // Without this the check would wait forever when the browser thinks it is offline.
+    networkMode: 'always',
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
@@ -41,8 +42,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (state !== 'signed-out') return;
-    // The address bar is the page asked for (the router's own href may carry more than path, search and hash).
-    const next = safeAdminPath(window.location.pathname + window.location.search + window.location.hash);
+    const next = currentAdminPath();
     void navigate({
       to: '/admin/sign-in',
       search: { next: next ?? undefined, ended: seenSignedIn.current ? true : undefined },
@@ -52,35 +52,33 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   if (state === 'signed-in') return <>{children}</>;
 
-  // A failed check while nothing is known yet: say so, with a way to try again.
-  if (query.isError && state === undefined) {
+  // A failed check while nothing is known yet: say so, with a way to try again. The card and the focused
+  // button stay while it retries (aria-disabled keeps the focus), so the 60 s recheck does not flicker.
+  if (query.errorUpdateCount > 0 && state === undefined) {
     return (
-      <main className="admin-signin">
-        <section className="admin-signin-layout">
-          <div className="admin-signin-card" role="alert">
-            <h2>{t('guard.unreachableTitle')}</h2>
-            <p className="admin-signin-lead">{t('guard.unreachableText')}</p>
-            <button
-              type="button"
-              className="admin-signin-submit"
-              disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              {query.isFetching ? t('guard.retrying') : t('guard.retry')}
-            </button>
-          </div>
-        </section>
-      </main>
+      <AuthShell kicker={t('guard.kicker')} title={t('guard.unreachableTitle')} subtitle={t('guard.unreachableText')}>
+        <div className="admin-signin-card" role="alert">
+          <p className="admin-signin-lead">{t('guard.unreachableHint')}</p>
+          <button
+            type="button"
+            className="admin-signin-submit"
+            aria-disabled={query.isFetching}
+            onClick={() => {
+              if (!query.isFetching) void query.refetch();
+            }}
+          >
+            {query.isFetching ? t('guard.retrying') : t('guard.retry')}
+          </button>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="admin-signin">
-      <section className="admin-signin-layout">
-        <div className="admin-signin-card" role="status">
-          <p className="admin-signin-lead">{t('guard.checking')}</p>
-        </div>
-      </section>
-    </main>
+    <AuthShell kicker={t('guard.kicker')} title={t('guard.checkingTitle')} subtitle={t('guard.checkingSubtitle')}>
+      <div className="admin-signin-card" role="status">
+        <p className="admin-signin-lead">{t('guard.checking')}</p>
+      </div>
+    </AuthShell>
   );
 }

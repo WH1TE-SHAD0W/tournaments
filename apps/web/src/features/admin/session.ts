@@ -9,7 +9,15 @@ export const SESSION_KEY = ['admin', 'session'] as const;
  * and the guard sends the visitor to sign-in and back (ADM-001 item 2).
  */
 export function reportUnauthorized(queryClient: QueryClient): void {
+  // Only while a guard is mounted (its query exists). A late 401 after the guard is gone must not leave a
+  // "signed out" entry that throws the admin out right after a correct sign-in.
+  if (!queryClient.getQueryCache().find({ queryKey: SESSION_KEY })) return;
   queryClient.setQueryData<SessionState>(SESSION_KEY, 'signed-out');
+}
+
+/** The page asked for, from the address bar (the one place that reads it). */
+export function currentAdminPath(): string | null {
+  return safeAdminPath(window.location.pathname + window.location.search + window.location.hash);
 }
 
 const AUTH_SCREENS = new Set(['/admin/sign-in', '/admin/forgot-password', '/admin/reset-password', '/admin/verify-email']);
@@ -30,6 +38,15 @@ export function safeAdminPath(value: unknown): string | null {
   if (url.origin !== 'http://app.invalid') return null;
   const path = url.pathname;
   if (path !== '/admin' && !path.startsWith('/admin/')) return null;
-  if (path.includes('//') || AUTH_SCREENS.has(path.replace(/\/$/, ''))) return null;
+  // Judge the decoded path too: %2e%2e, %2f and %5c must not hide a dot segment, a double slash or a sign-in screen.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+  const segments = decoded.split('/');
+  if ([...decoded].some((c) => c.charCodeAt(0) < 32) || decoded.includes('\\') || decoded.includes('//') || segments.includes('..') || segments.includes('.')) return null;
+  if (path.includes('//') || AUTH_SCREENS.has(decoded.replace(/\/$/, '').toLowerCase())) return null;
   return path + url.search + url.hash;
 }

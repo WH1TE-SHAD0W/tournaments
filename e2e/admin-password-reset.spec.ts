@@ -61,10 +61,14 @@ test('ADM-001 AC1: the token leaves the address and history, the new password is
   await expect(page).toHaveURL(/\/admin\/sign-in\?reset=true$/);
   await expect(page.getByRole('status')).toContainText('Heslo je zmenené');
   expect(body).toEqual({ newPassword: NEW_PASSWORD, token: TOKEN });
-  expect(await page.evaluate(() => history.length)).toBeGreaterThan(0);
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toContain(TOKEN);
   expect(stored).not.toContain(NEW_PASSWORD);
+  // Going back must not bring the token back: the entry was replaced by the bare path.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/reset-password$/);
+  await page.goBack();
+  expect(page.url()).not.toContain(TOKEN);
 });
 
 test('ADM-001 AC1: an expired link shows the bad-link state and the address is cleaned', async ({ page }) => {
@@ -123,11 +127,14 @@ test('ADM-001 AC1: an expired verification link asks for a new one; a good link 
   await page.getByLabel('E-MAIL').fill(EMAIL);
   await page.getByRole('button', { name: 'Poslať odkaz' }).click();
   await expect(page.getByRole('status')).toContainText('nový odkaz na overenie');
-  expect(body).toEqual({ email: EMAIL, callbackURL: '/admin/verify-email' });
+  expect(body).toEqual({ email: EMAIL, callbackURL: '/admin/verify-email?verified=true' });
 });
 
-test('ADM-001 AC1: the verification landing without an error says the email is verified', async ({ page }) => {
+test('ADM-001 AC1: the verification landing says verified only with our marker, and never without it', async ({ page }) => {
   await page.goto('/admin/verify-email');
+  await expect(page.getByRole('heading', { name: 'E-mail je overený' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Poslať odkaz' })).toBeVisible();
+  await page.goto('/admin/verify-email?verified=true');
   await expect(page.getByRole('heading', { name: 'E-mail je overený' })).toBeVisible();
   await page.getByRole('link', { name: /Prihlásiť sa/ }).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);

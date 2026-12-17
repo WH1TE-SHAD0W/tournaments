@@ -61,18 +61,6 @@ describe('ADM-001 AC1: password reset screens', () => {
     expect(JSON.parse(init!.body as string)).toEqual({ email: EMAIL, redirectTo: '/admin/reset-password' });
   });
 
-  it('ADM-001 AC1: a known and an unknown address give the same text', async () => {
-    const texts: string[] = [];
-    for (const status of [200, 200]) {
-      fakeFetch(() => reply(status, { status: true }));
-      const { unmount } = render(<ForgotPassword />);
-      await askFor(EMAIL);
-      texts.push((await screen.findByRole('status')).textContent ?? '');
-      unmount();
-    }
-    expect(new Set(texts).size).toBe(1);
-  });
-
   it('ADM-001 AC1: too many requests shows the waiting time; no connection has its own message', async () => {
     fakeFetch(() => reply(429, {}, { 'X-Retry-After': '45' }));
     render(<ForgotPassword />);
@@ -210,5 +198,35 @@ describe('ADM-001 AC1: password reset screens', () => {
     await askFor(EMAIL);
     expect(await screen.findByText('Odkaz sa nepodarilo odoslať. Skúste to neskôr.')).toHaveAttribute('role', 'alert');
     expect(screen.queryByText(/Ak e-mail patrí k účtu/)).toBeNull();
+  });
+
+  it('ADM-001 AC1: a server setting problem on the reset request is an error, not "wrong e-mail"', async () => {
+    for (const code of ['INVALID_ORIGIN', 'INVALID_REDIRECT_URL']) {
+      fakeFetch(() => reply(403, { code }));
+      const { unmount } = render(<ForgotPassword />);
+      await askFor(EMAIL);
+      expect(await screen.findByText('Odkaz sa nepodarilo odoslať. Skúste to neskôr.'), code).toBeInTheDocument();
+      unmount();
+    }
+    fakeFetch(() => reply(400, { code: 'INVALID_EMAIL' }));
+    render(<ForgotPassword />);
+    await askFor(EMAIL);
+    expect(await screen.findByText('Zadajte platný e-mail.')).toBeInTheDocument();
+  });
+
+  it('ADM-001 AC1: the sent card takes the focus when it replaces the form', async () => {
+    fakeFetch(() => reply(200, { status: true }));
+    render(<ForgotPassword />);
+    await askFor(EMAIL);
+    expect(await screen.findByRole('heading', { name: 'Skontrolujte e-mail' })).toHaveFocus();
+  });
+
+  it('ADM-001 AC1: after a lost connection on the reset the text says the password may already be changed', async () => {
+    fakeFetch(() => {
+      throw new TypeError('fetch failed');
+    });
+    render(<ResetPassword />);
+    await setPasswords(NEW_PASSWORD, NEW_PASSWORD);
+    expect(await screen.findByText(/Heslo sa mohlo už zmeniť: skúste sa prihlásiť/)).toBeInTheDocument();
   });
 });

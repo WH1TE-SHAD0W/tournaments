@@ -14,6 +14,8 @@ const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
  * or ?error=<CODE> (TOKEN_EXPIRED, INVALID_TOKEN, USER_NOT_FOUND) on failure (dist/api/routes/email-verification.mjs).
  */
 export const VERIFY_PAGE_PATH = '/admin/verify-email';
+/** Our own marker in the callback: only a link that ended here without an error is a verified email. */
+const VERIFY_CALLBACK = `${VERIFY_PAGE_PATH}?verified=true`;
 /** Where the emailed link lands; Better Auth appends ?token=... or ?error=INVALID_TOKEN. */
 export const RESET_PAGE_PATH = '/admin/reset-password';
 
@@ -27,14 +29,21 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */
 const SESSION_TIMEOUT_MS = 4000;
+/** The guard waits longer: slow venue Wi-Fi must not look like a lost session. */
+const GUARD_TIMEOUT_MS = 10000;
 const SIGN_IN_TIMEOUT_MS = 15000;
 
-/** fetch that gives up (throws) after `ms`, so a hang is handled like a lost connection. */
+/**
+ * fetch that gives up (throws) after `ms`. The timer also covers reading the body, so a server that sends headers
+ * and then stalls cannot hang the screen. The body is returned as a ready Response.
+ */
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const text = await res.text();
+    return new Response(text === '' ? null : text, { status: res.status, statusText: res.statusText, headers: res.headers });
   } finally {
     clearTimeout(timer);
   }
@@ -141,9 +150,27 @@ export async function signOut(): Promise<boolean> {
 export type RequestResetResult =
   | { kind: 'sent' }
   | { kind: 'invalid-email' }
+  | { kind: 'already-verified' }
+  | { kind: 'email-mismatch' }
   | { kind: 'rate-limited'; retryAfterSeconds: number | null }
   | { kind: 'server-error' }
   | { kind: 'network' };
+
+
+/**
+ * Maps a refused request-for-a-link by its code, not by the status class: INVALID_EMAIL (or a body that fails
+ * validation) is a wrong entry; EMAIL_ALREADY_VERIFIED and EMAIL_MISMATCH have their own text; anything else
+ * (403 INVALID_ORIGIN, INVALID_REDIRECT_URL, INVALID_CALLBACK_URL, an unknown code) is a server setting problem.
+ */
+async function classifyRefusedRequest(res: Response): Promise<RequestResetResult> {
+  if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
+  if (res.status >= 500) return { kind: 'server-error' };
+  const code = await readCode(res);
+  if (code === 'EMAIL_ALREADY_VERIFIED') return { kind: 'already-verified' };
+  if (code === 'EMAIL_MISMATCH') return { kind: 'email-mismatch' };
+  if (code === 'INVALID_EMAIL' || code === 'VALIDATION_ERROR') return { kind: 'invalid-email' };
+  return { kind: 'server-error' };
+}
 
 /**
  * Asks for a reset link. Better Auth answers 200 with the same body for a known and an unknown address
@@ -168,9 +195,7 @@ export async function requestPasswordReset(email: string): Promise<RequestResetR
     return { kind: 'network' };
   }
   if (res.ok) return { kind: 'sent' };
-  if (res.status >= 500) return { kind: 'server-error' };
-  if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
-  return { kind: 'invalid-email' };
+  return classifyRefusedRequest(res);
 }
 
 export type ResetResult =
@@ -234,7 +259,7 @@ export async function requestVerificationEmail(email: string): Promise<RequestVe
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify({ email, callbackURL: VERIFY_PAGE_PATH }),
+        body: JSON.stringify({ email, callbackURL: VERIFY_CALLBACK }),
       },
       SIGN_IN_TIMEOUT_MS,
     );
@@ -242,9 +267,7 @@ export async function requestVerificationEmail(email: string): Promise<RequestVe
     return { kind: 'network' };
   }
   if (res.ok) return { kind: 'sent' };
-  if (res.status >= 500) return { kind: 'server-error' };
-  if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
-  return { kind: 'invalid-email' };
+  return classifyRefusedRequest(res);
 }
 
 /** What the guard knows about the browser's session; `unreachable` is not the same as signed out. */
@@ -257,7 +280,7 @@ export type SessionState = 'signed-in' | 'signed-out' | 'unreachable';
 export async function getSessionState(): Promise<SessionState> {
   let res: Response;
   try {
-    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, GUARD_TIMEOUT_MS);
   } catch {
     return 'unreachable';
   }

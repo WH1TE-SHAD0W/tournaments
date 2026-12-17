@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, resetPassword } from './auth-api';
 import { AuthShell } from './AuthShell';
+import { focusHeading } from './focus';
 import { rateLimitText } from './rate-limit-text';
 
 /**
@@ -71,7 +72,8 @@ export function ResetPassword() {
       case 'rate-limited':
         return setError(rateLimitText(t, result.retryAfterSeconds));
       case 'network':
-        return setError(t('signIn.error.network'));
+        // The request may have reached the server before the connection failed.
+        return setError(t('reset.error.network'));
       default:
         return setError(t('reset.error.general'));
     }
@@ -81,7 +83,9 @@ export function ResetPassword() {
     <AuthShell kicker={t('reset.kicker')} title={t('reset.title')} subtitle={t('reset.subtitle')}>
       {linkBad ? (
         <div className="admin-signin-card">
-          <h2>{t('reset.badLinkTitle')}</h2>
+          <h2 tabIndex={-1} ref={focusHeading}>
+            {t('reset.badLinkTitle')}
+          </h2>
           <p className="admin-signin-lead" role="alert">
             {t('reset.badLinkText')}
           </p>
