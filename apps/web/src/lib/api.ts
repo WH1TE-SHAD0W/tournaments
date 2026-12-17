@@ -1,9 +1,8 @@
-import { hc } from 'hono/client';
-import type { AppType } from '@tournaments/server/rpc';
+import { createTypedApiClient } from './rpc';
 
-/** Create a typed Hono RPC client for the server API. */
+/** Create the typed RPC client for the server API (the one client of the web app, see `rpc.ts`). */
 export function createApiClient(baseUrl = '') {
-  return hc<AppType>(baseUrl);
+  return createTypedApiClient(baseUrl).client;
 }
 
 /** Default typed RPC client using same-origin `/api` routes. */
