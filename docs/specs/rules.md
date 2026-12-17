@@ -143,7 +143,8 @@ server is the authority; the phone uses the same functions for prompts and offli
      under each mode, so the admin can compare before confirming.
      Default: the result gives each player a fewest and a most. Fewest is the matches played after
      losing the first one: 1, or 2 when the first match is a semi-final and there is a third-place
-     match (4 or more qualifiers), because the loser then plays it. Most is the matches played by winning up to the final; the final
+     match (4 or more qualifiers), because the loser then plays it. Most is the matches played by
+     winning up to the final; the final
      counts and the third-place match never adds to it. With 10 qualifiers, seeds 1 to 6 play at
      most 3 and seeds 7 to 10 at most 4. Both modes give the same numbers for every number of
      qualifiers; they can differ in the bracket size and in who plays whom.
