@@ -1,0 +1,35 @@
+{
+  "exports": {
+    "matches": {
+      "filename": "zapasy.csv",
+      "headers": {
+        "division": "Kategória",
+        "stage": "Fáza",
+        "group": "Skupina",
+        "round": "Kolo",
+        "playerA": "Hráč A",
+        "playerB": "Hráč B",
+        "setsWonA": "Sety A",
+        "setsWonB": "Sety B",
+        "points": "Body v setoch",
+        "status": "Stav",
+        "winner": "Víťaz",
+        "table": "Stôl"
+      },
+      "stage": {
+        "group": "Skupina",
+        "playoff": "Play-off"
+      },
+      "status": {
+        "scheduled": "Naplánovaný",
+        "called": "Vyvolaný",
+        "in_play": "Prebieha",
+        "completed": "Odohraný",
+        "walkover": "Kontumácia",
+        "retired": "Vzdanie",
+        "cancelled": "Zrušený"
+      },
+      "setInProgress": "prebieha"
+    }
+  }
+}

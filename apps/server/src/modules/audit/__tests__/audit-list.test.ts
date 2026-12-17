@@ -31,8 +31,9 @@ describe('ADM-005 AC2: audit log list', () => {
       const app = createApp({ db });
       expect((await app.request('/api/admin/audit')).status).toBe(401);
       const cookie = await signIn(db, 'referee@example.test', 'referee');
+      expect(cookie).not.toBe('');
       const res = await app.request('/api/admin/audit', { headers: { Cookie: cookie } });
-      expect([401, 403]).toContain(res.status);
+      expect(res.status).toBe(401);
     } finally {
       await cleanup();
     }

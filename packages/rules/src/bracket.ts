@@ -1,10 +1,11 @@
 /**
- * Single-elimination bracket in byes mode (RUL-011 AC1 single elimination, AC2 byes).
+ * Single-elimination bracket with a third-place match (RUL-011 AC1), in byes mode (AC2) or
+ * play-in mode (AC3).
  *
- * Pure: no I/O, clock or randomness. The shape is meant to be extended by the play-in mode,
- * the third-place match, group-mate separation and match counts (later issues of RUL-011) and
- * mapped onto the `matches` table (round, next_match_id): every match has a stable key, a round,
- * two slot sources and the link to the next match.
+ * Pure: no I/O, clock or randomness. The shape is meant to be extended by group-mate separation
+ * and match counts (later issues of RUL-011) and mapped onto the `matches` table (round,
+ * next_match_id, loser_next_match_id): every match has a stable key, a round, two slot sources
+ * and the links to the next match for its winner and its loser.
  */
 
 import type { Qualifier } from './qualifiers.js';
@@ -12,7 +13,9 @@ import type { Qualifier } from './qualifiers.js';
 /** Where a slot of a bracket match gets its player from. */
 export type SlotSource =
   | { readonly kind: 'seed'; readonly seed: number; readonly playerId: string }
-  | { readonly kind: 'winner'; readonly matchKey: string };
+  | { readonly kind: 'winner'; readonly matchKey: string }
+  /** The loser of a semi-final; only the third-place match has these. */
+  | { readonly kind: 'loser'; readonly matchKey: string };
 
 /** How the bracket is made a power of two: top seeds get byes (default) or the lowest play in. */
 export type BracketMode = 'byes' | 'play_in';
@@ -20,11 +23,14 @@ export type BracketMode = 'byes' | 'play_in';
 export type SlotName = 'A' | 'B';
 
 export interface BracketMatch {
-  /** Stable key, `R<round>M<position>` (main bracket) or `P<position>` (play-in); unique. */
+  /** Stable key, `R<round>M<position>` (main bracket) or `P<position>` (play-in); `T1` for the
+   * third-place match; unique. */
   readonly key: string;
-  /** `play_in` is the preliminary round (play-in mode only); `main` is the bracket proper. */
-  readonly stage: 'play_in' | 'main';
-  /** Main bracket: 1 is its first round, the last round is the final. Play-in matches: 0. */
+  /** `play_in` is the preliminary round (play-in mode only); `main` is the bracket proper
+   * (the final is its last match); `third_place` is the match between the semi-final losers. */
+  readonly stage: 'play_in' | 'main' | 'third_place';
+  /** Main bracket: 1 is its first round, the last round is the final. Play-in matches: 0.
+   * The third-place match has the round of the final. */
   readonly round: number;
   /** 1-based position within the round, top of the draw first. */
   readonly position: number;
@@ -34,7 +40,14 @@ export interface BracketMatch {
   readonly nextMatchKey: string | null;
   /** Slot of the next match the winner takes; null for the final. */
   readonly nextSlot: SlotName | null;
+  /** Semi-finals only: key of the third-place match the loser goes to; otherwise null. */
+  readonly loserNextMatchKey: string | null;
+  /** Semi-finals only: slot of the third-place match the loser takes; otherwise null. */
+  readonly loserNextSlot: SlotName | null;
 }
+
+/** Key of the third-place match, present when the bracket has two real semi-finals (4+ qualifiers). */
+export const THIRD_PLACE_KEY = 'T1';
 
 export interface Bracket {
   readonly mode: BracketMode;
@@ -45,9 +58,13 @@ export interface Bracket {
   readonly size: number;
   /** Rounds of the main bracket (the play-in round is not counted). */
   readonly rounds: number;
-  /** Matches by stage (play-in first), round, then position. Matches that would only hold a bye are not listed. */
+  /**
+   * Matches in order: play-in (round 0), then main rounds 1..rounds, each by position; within the
+   * last round the third-place match comes immediately before the final, so the final is always
+   * the last match. Matches that would only hold a bye are not listed.
+   */
   readonly matches: readonly BracketMatch[];
-  /** Seeds that skip round 1 (they are the slot sources of round 2 matches), best first. */
+  /** Byes mode: seeds that skip round 1 (empty in play-in mode); they are the slot sources of round 2 matches), best first. */
   readonly byes: readonly number[];
 }
 
@@ -86,8 +103,10 @@ const playInKey = (position: number): string => `P${position}`;
 const keyOf = (round: number, position: number): string => `R${round}M${position}`;
 
 /**
- * Builds the bracket for seeded qualifiers (RUL-011 AC1, AC2): the bracket is the next power of
- * two and the top seeds get the byes. `qualifiers` need not be sorted; seeds must be 1..n.
+ * Builds the bracket for seeded qualifiers (RUL-011 AC1-AC3). Byes mode: the bracket is the next
+ * power of two and the top seeds get the byes. Play-in mode: the lowest qualifiers play a
+ * preliminary round into a main bracket of the largest power of two not above n. With two real
+ * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
  */
 export function buildBracket(
   qualifiers: readonly Pick<Qualifier, 'seed' | 'playerId'>[],
@@ -111,7 +130,8 @@ export function buildBracket(
 
   // Play-in: the lowest 2k seeds (k = n - size) pair best against worst, seed size-k+j against
   // seed n-j+1; the winner takes the main-bracket slot of the better seed.
-  const matches: BracketMatch[] = [];
+  type Draft = Omit<BracketMatch, 'loserNextMatchKey' | 'loserNextSlot'>;
+  const matches: Draft[] = [];
   const k = mode === 'play_in' ? n - size : 0;
   for (let j = 1; j <= k; j++) {
     const slotSeed = size - k + j;
@@ -173,5 +193,32 @@ export function buildBracket(
     }
     feeders = next;
   }
-  return { mode, size, rounds, matches, byes: byes.sort((x, y) => x - y) };
+
+  // Third-place match: only with two real semi-finals (main stage, both feeding the final).
+  const semis = rounds >= 2 ? matches.filter((m) => m.stage === 'main' && m.round === rounds - 1) : [];
+  const hasThird = semis.length === 2;
+  const withLinks: BracketMatch[] = matches.map((m) => {
+    const i = hasThird ? semis.indexOf(m) : -1;
+    return {
+      ...m,
+      loserNextMatchKey: i >= 0 ? THIRD_PLACE_KEY : null,
+      loserNextSlot: i >= 0 ? (i === 0 ? 'A' : 'B') : null,
+    };
+  });
+  if (hasThird) {
+    const third: BracketMatch = {
+      key: THIRD_PLACE_KEY,
+      stage: 'third_place',
+      round: rounds,
+      position: 2,
+      slotA: { kind: 'loser', matchKey: semis[0]!.key },
+      slotB: { kind: 'loser', matchKey: semis[1]!.key },
+      nextMatchKey: null,
+      nextSlot: null,
+      loserNextMatchKey: null,
+      loserNextSlot: null,
+    };
+    withLinks.splice(withLinks.length - 1, 0, third); // the final stays last
+  }
+  return { mode, size, rounds, matches: withLinks, byes: byes.sort((x, y) => x - y) };
 }
