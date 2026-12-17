@@ -56,6 +56,15 @@ export function tournamentVersion(row: typeof tournaments.$inferSelect): string 
   return createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 32);
 }
 
+/**
+ * ADM-004: whether a referee PIN has been set. Read from the shape of the stored hash (`salt:key`, as `verifyPin`
+ * reads it), so the screen learns yes or no and never the hash. The seeded placeholder has no such shape: no PIN yet.
+ */
+export function refereePinIsSet(row: Pick<typeof tournaments.$inferSelect, 'refereePinHash'>): boolean {
+  const [salt, key] = row.refereePinHash.split(':');
+  return Boolean(salt && key);
+}
+
 /** An update that carried an expected version which is no longer the current one. Carries the current row. */
 export class StaleTournamentError extends AppError {
   constructor(readonly current: typeof tournaments.$inferSelect) {

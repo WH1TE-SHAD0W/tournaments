@@ -8,6 +8,7 @@ import {
   completeTournament,
   StaleTournamentError,
   tournamentVersion,
+  refereePinIsSet,
 } from './service.js';
 import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
@@ -22,7 +23,7 @@ function actorOf(c: Context): string {
 }
 
 /**
- * What the admin screens read: details, settings, the registration window's state and the `version` to send back.
+ * What the admin screens read: details, settings, the registration window's state, whether a referee PIN is set, and the `version` to send back.
  * Never a stored hash, a PIN, or the registration key.
  */
 function view(row: typeof tournaments.$inferSelect) {
@@ -33,6 +34,8 @@ function view(row: typeof tournaments.$inferSelect) {
     status: row.status,
     settings: JSON.parse(row.settings) as Record<string, unknown>,
     registrationOpen: row.registrationKeyHash !== null,
+    /** ADM-004: yes or no only; the hash and the PIN version are never sent. */
+    refereePinSet: refereePinIsSet(row),
     version: tournamentVersion(row),
   };
 }

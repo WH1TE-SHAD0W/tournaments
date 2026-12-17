@@ -74,3 +74,28 @@ export function formatSlovakDate(isoDate: string): string {
     new Date(Date.UTC(year, month - 1, day)),
   );
 }
+
+/** ADM-004 item 1: the referee PIN is 4 to 8 digits (the server's `refereePin` rule). */
+export const PIN_MIN_DIGITS = 4;
+export const PIN_MAX_DIGITS = 8;
+/** The length the screen recommends when it makes a PIN for the admin. */
+export const PIN_GENERATED_DIGITS = 6;
+
+export type PinProblem = 'pinLength';
+
+/** What the PIN field keeps while typing: digits only, at most 8. Leading zeros stay (the PIN is text, not a number). */
+export function sanitizeRefereePin(typed: string): string {
+  return typed.replace(/\D/g, '').slice(0, PIN_MAX_DIGITS);
+}
+
+/** The first problem with a PIN to save; `null` when it is 4 to 8 digits. */
+export function checkRefereePin(pin: string): PinProblem | null {
+  return new RegExp(`^\\d{${PIN_MIN_DIGITS},${PIN_MAX_DIGITS}}$`).test(pin) ? null : 'pinLength';
+}
+
+/** A random PIN of PIN_GENERATED_DIGITS digits from the browser's random source (each digit from one 32-bit value). */
+export function generateRefereePin(): string {
+  const words = new Uint32Array(PIN_GENERATED_DIGITS);
+  globalThis.crypto.getRandomValues(words);
+  return Array.from(words, (word) => String(word % 10)).join('');
+}
