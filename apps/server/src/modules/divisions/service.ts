@@ -121,14 +121,20 @@ async function computeDivisionSuggestion(
     sex: d.sexRule as 'male' | 'female' | 'any',
   }));
 
-  const playerProfiles: PlayerProfile[] = eligiblePlayers.map((p) => ({
-    id: p.id,
-    name: p.name,
-    age: p.age,
-    sex: normalizeSexForRules(p.sex),
-  }));
+  // A player whose age or sex was removed after an event (PRV-003) is never placed by a guess: left out of
+  // the split and reported as unplaced.
+  const playerProfiles: PlayerProfile[] = [];
+  const withoutProfile: string[] = [];
+  for (const p of eligiblePlayers) {
+    if (p.age === null || p.sex === null) {
+      withoutProfile.push(p.id);
+    } else {
+      playerProfiles.push({ id: p.id, name: p.name, age: p.age, sex: normalizeSexForRules(p.sex) });
+    }
+  }
 
-  const result = rules.suggestSplit(playerProfiles, divisionRules);
+  const suggested = rules.suggestSplit(playerProfiles, divisionRules);
+  const result = { ...suggested, unplaced: [...suggested.unplaced, ...withoutProfile] };
 
   return {
     divisionById,
@@ -1072,6 +1078,10 @@ export function createDivisionsService(): DivisionsService {
         const relocated = new Set<string>();
         for (const player of playerRecords) {
           if (await needsRelocation(tx, player.divisionId, input.targetDivisionId)) relocated.add(player.id);
+        }
+        // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
+        if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
         }
         const relocation = await relocatePlayersAfterLock(
           tx,
