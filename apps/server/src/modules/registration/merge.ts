@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQLWrapper } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
@@ -7,6 +7,7 @@ import { auditEntries } from '../audit/schema.js';
 import { clearRepliesMentioning, createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { divisions } from '../divisions/schema.js';
+import { lockDivisions } from '../divisions/service.js';
 import { matches } from '../scoring/schema.js';
 import { nextMatchVersion } from '../scoring/service.js';
 import { lockTableQueues } from '../tables/service.js';
@@ -46,15 +47,8 @@ export interface MergePlayersResult {
 
 const TOURNAMENT_ID = 'current';
 const UNPLAYED = ['scheduled', 'called'];
-/** Marker that replaces the removed player's copies in audit entries (ids and counts only are kept). */
+/** Replaces the removed player's own copies (before/after of an entry about him). Ids and counts stay elsewhere. */
 const REMOVED_MARKER = '{"removedByMerge":true}';
-
-/** Same key as the divisions module's group lock (`lockDivisions` in divisions/service.ts). */
-async function lockDivisionIds(tx: DbTransaction, ids: readonly string[]): Promise<void> {
-  for (const id of ids) {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`division-groups:${id}`}))`);
-  }
-}
 
 /** The tournament's division ids, sorted. Structural only: no player, group or match is read this way. */
 async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
@@ -63,28 +57,19 @@ async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
 }
 
 /**
- * Recomputes REG-004's possible-duplicate flag of one record from the rows that are left (same name
- * ignoring case and diacritics, and same age; a record without an age cannot be flagged, #725).
- */
-async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
-  const [p] = await tx.select({ name: players.name, age: players.age, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
-  if (!p) return false;
-  const others = p.age === null ? [] : (await findPossibleDuplicates(tx, { name: p.name, age: p.age })).filter((x) => x !== id);
-  const flag = others.length > 0;
-  if (flag !== p.isDuplicate) await tx.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, id));
-  return flag;
-}
-
-/**
  * REG-004 AC2: merges a duplicate into the kept player. The kept record's own data wins (the admin
  * can fix it with the edit form afterwards); the removed player's group membership and matches move
  * to the kept player, then the removed record, and with it the removed personal link, is deleted.
+ * Only a possible duplicate (same name ignoring case and diacritics, same age) can be merged.
  *
  * LOCK ORDER (never reversed): 1. the registration lock; 2. the division locks of EVERY division of
- * the tournament (sorted, as acceptDivisionSplit does); 3. the table-queue lock; 4. the rows (both
- * players, then their matches ordered by id). Nothing about a player, group or match is read before
- * the locks. The division list is the only read before them: it is read again after the locks, and
- * the locks are taken again until that list does not change (a division created meanwhile is locked too).
+ * the tournament (sorted, via lockDivisions as every other caller does); 3. the table-queue lock;
+ * 4. the rows (both players, then their matches ordered by id). Nothing about a player, group or
+ * match is read before the locks. The division list is the only read before them: it is read again
+ * after the locks, and the locks are taken again until that list does not change (a division
+ * created meanwhile is locked too). A division created between the two reads that is locked in the
+ * second pass can, in a rare race with another writer, end in a deadlock (40P01): the transaction is
+ * rolled back and a retry works.
  *
  * Why every division and not only the two players' own: (a) two players in the pool have no
  * division lock at all, yet movePlayersDivision and acceptDivisionSplit update player rows in their
@@ -96,9 +81,10 @@ async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<b
  *
  * Nothing is guessed: it refuses (409, a reason code and the ids of the matches in the way) when
  * either player has a match in play or under a live referee lock, when both are in a group (before
- * the groups lock the duplicate can be withdrawn first, DIV-009), when either is in a locked group,
- * when the divisions differ, when either has a final placing, when the kept player is not active
- * (and the other has a place or matches), or when a moved match would give the kept player a match
+ * the groups lock the duplicate can be withdrawn first, DIV-009), when the removed player is in a
+ * locked group, when the removed player has a final placing, when the two are in different divisions
+ * and the removed one has a place or matches, when the kept player is not active while the removed
+ * one is active or has a place or matches, or when a moved match would give the kept player a match
  * against himself, against the same opponent twice, or two matches in one round.
  */
 export async function mergePlayers(
@@ -106,7 +92,7 @@ export async function mergePlayers(
   keepId: string,
   removeId: string,
   actorWho = 'admin@tournaments.sk',
-  options: { requestId?: string; confirmDifferent?: boolean; idempotency?: { service: IdempotencyService; route: string } } = {},
+  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
 ): Promise<MergePlayersResult> {
   if (keepId === removeId) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'removeId');
 
@@ -117,7 +103,7 @@ export async function mergePlayers(
       // Locks first: every division of the tournament, then the queue lock. See the LOCK ORDER note.
       let divisionIds = await tournamentDivisionIds(t);
       for (;;) {
-        await lockDivisionIds(t, divisionIds);
+        await lockDivisions(t as unknown as Db, divisionIds);
         const again = await tournamentDivisionIds(t);
         if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
         divisionIds = again;
@@ -131,12 +117,11 @@ export async function mergePlayers(
       if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
       if (!remove) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'removeId');
 
-      // REG-004 AC2: two records that are not a possible duplicate (same name, ignoring case and
-      // diacritics, and same age) are merged only when the admin says so; the deletion cannot be undone.
-      const confirmedDifferent = options.confirmDifferent === true;
+      // REG-004 AC2: only a possible duplicate (same name ignoring case and diacritics, and same age)
+      // is merged. Any other pair is refused: a typo is fixed with the edit form first.
       const isPossibleDuplicate =
         keep.age !== null && (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).includes(removeId);
-      if (!isPossibleDuplicate && !confirmedDifferent) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
+      if (!isPossibleDuplicate) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
 
       const involved = await t
         .select()
@@ -155,6 +140,7 @@ export async function mergePlayers(
       const involves = (m: (typeof involved)[number], id: string) => m.playerAId === id || m.playerBId === id;
       const keepMatches = involved.filter((m) => involves(m, keepId));
       const removeMatches = involved.filter((m) => involves(m, removeId));
+      const hasStake = !!removeMem || removeMatches.length > 0;
 
       // 1. Nobody in play, and no live referee lock (SCO-002).
       const now = Date.now();
@@ -169,19 +155,24 @@ export async function mergePlayers(
           involved.filter((m) => involves(m, keepId) && involves(m, removeId)).map((m) => m.id),
         );
       }
-      // 3. After the groups lock a group player can only be withdrawn (DIV-009), never merged.
-      if (memberships.some((m) => m.grp.locked)) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'GROUP_LOCKED');
+      // 3. A locked group keeps its membership (DIV-008): the removed player's place is not moved out of it.
+      //    The kept player's own locked group stays as it is.
+      if (removeMem?.grp.locked) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'GROUP_LOCKED');
 
-      // 4. Different divisions are never merged; a placing means the division is final (BRK-004).
-      if (keep.divisionId && remove.divisionId && keep.divisionId !== remove.divisionId) {
+      // 4. Different divisions are refused when the removed player brings a place or matches; a
+      //    final placing of the removed player means his division is final (BRK-004).
+      if (hasStake && keep.divisionId && remove.divisionId && keep.divisionId !== remove.divisionId) {
         throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'DIVISIONS_DIFFER', removeMatches.map((m) => m.id));
       }
-      if (keep.finalPlacing !== null || remove.finalPlacing !== null) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'FINAL_PLACING_SET');
+      if (remove.finalPlacing !== null) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'FINAL_PLACING_SET');
 
-      const hasStake = !!removeMem || removeMatches.length > 0;
-      if (hasStake && keep.status !== 'active') throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'KEPT_PLAYER_NOT_ACTIVE');
+      // 5. The kept player must stay in the event: never merge an active record into an inactive one,
+      //    nor move a place or matches onto one.
+      if (keep.status !== 'active' && (hasStake || remove.status === 'active')) {
+        throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'KEPT_PLAYER_NOT_ACTIVE');
+      }
 
-      // 5. A moved match must not give the kept player a match against himself, against the same
+      // 6. A moved match must not give the kept player a match against himself, against the same
       //    opponent twice, or two matches in one round of one stage.
       const conflicting = new Set<string>();
       const otherOf = (m: (typeof involved)[number], id: string) => (m.playerAId === id ? m.playerBId : m.playerAId);
@@ -202,12 +193,6 @@ export async function mergePlayers(
         }
       }
       if (conflicting.size > 0) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'MATCH_CONFLICT', [...conflicting]);
-
-      // The other records this one was a possible duplicate of: their flags are recomputed after the delete.
-      const pairIds =
-        remove.age === null
-          ? []
-          : (await findPossibleDuplicates(tx as unknown as Db, { name: remove.name, age: remove.age })).filter((id) => id !== removeId && id !== keepId);
 
       // ---- apply ----
       const when = new Date();
@@ -233,7 +218,7 @@ export async function mergePlayers(
           .where(eq(matches.id, m.id));
       }
 
-      // A division's tie draw holds player ids (divisions.tie_draw); the draw is dropped, not guessed again.
+      // A division's tie draw holds player ids (divisions.tie_draw); a draw that names him is dropped.
       await t
         .update(divisions)
         .set({ tieDraw: null })
@@ -242,23 +227,34 @@ export async function mergePlayers(
       // Deleting the record also removes its personal-link hash: that link stops working.
       await t.delete(players).where(eq(players.id, removeId));
 
+      // The kept record's flag is recomputed from the rows that are left. Another record the removed one
+      // matched has the same name and age as the kept one (the merge needs a possible duplicate), so it
+      // matches the kept one too and its flag does not change.
       const flag = await recomputeDuplicateFlag(tx as unknown as Db, keepId, when);
-      for (const id of pairIds) await recomputeDuplicateFlag(tx as unknown as Db, id, when);
 
-      // The removed record's personal data must not outlive it (PRV-004 is the full deletion, #372):
-      // audit entries about that player (or naming its id in their copies) keep who/what/when, lose
-      // their before/after copies, and the ones about it point at the kept player. Stored (encrypted)
-      // request replies that mention the removed id are opened and cleared by clearRepliesMentioning
-      // (the row stays, so the request id is not reused).
-      const pattern = `%${removeId}%`;
+      // Audit entries (PRV-004; full deletion is #372). An entry about the removed player keeps who/what/when
+      // and the player moves to the kept record, its before/after copies become the marker. Any other entry
+      // (a bulk move, a division split) keeps its content: the removed id is replaced by the kept id, and the
+      // removed player's name, if the entry holds it, is replaced by null. The name is only scrubbed when it
+      // differs from the kept name, since a shared name is the kept player's data too.
+      const idPattern = removeId;
+      const scrubName = keep.name !== remove.name;
+      const nameLit = JSON.stringify(remove.name);
+      const swapped = (col: SQLWrapper) => sql`replace(${col}::text, ${idPattern}, ${keepId})`;
+      const scrubbed = (col: SQLWrapper) => (scrubName ? sql`replace(${swapped(col)}, ${nameLit}, 'null')` : swapped(col));
+      const mentions = (col: SQLWrapper) =>
+        scrubName
+          ? sql`(strpos(${col}::text, ${idPattern}) > 0 or strpos(${col}::text, ${nameLit}) > 0)`
+          : sql`strpos(${col}::text, ${idPattern}) > 0`;
       await t
         .update(auditEntries)
         .set({
           playerId: sql`case when ${auditEntries.playerId} = ${removeId}::uuid then ${keepId}::uuid else ${auditEntries.playerId} end`,
-          before: sql`case when ${auditEntries.before} is null then null when ${auditEntries.playerId} = ${removeId}::uuid or ${auditEntries.before}::text like ${pattern} then ${REMOVED_MARKER}::jsonb else ${auditEntries.before} end`,
-          after: sql`case when ${auditEntries.after} is null then null when ${auditEntries.playerId} = ${removeId}::uuid or ${auditEntries.after}::text like ${pattern} then ${REMOVED_MARKER}::jsonb else ${auditEntries.after} end`,
+          before: sql`case when ${auditEntries.before} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${scrubbed(auditEntries.before)} as jsonb) end`,
+          after: sql`case when ${auditEntries.after} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${scrubbed(auditEntries.after)} as jsonb) end`,
         })
-        .where(or(eq(auditEntries.playerId, removeId), sql`${auditEntries.before}::text like ${pattern}`, sql`${auditEntries.after}::text like ${pattern}`));
+        .where(or(eq(auditEntries.playerId, removeId), mentions(auditEntries.before), mentions(auditEntries.after)));
+      // Stored (encrypted) request replies that mention the removed id are opened and cleared; the row stays.
       await clearRepliesMentioning(tx as unknown as Db, removeId);
 
       await auditService.record(tx as unknown as Db, {
@@ -272,7 +268,6 @@ export async function mergePlayers(
           movedMatchIds: removeMatches.map((m) => m.id).sort(),
           movedMembership: !!removeMem,
           isDuplicate: flag,
-          ...(confirmedDifferent && !isPossibleDuplicate ? { confirmedDifferent: true } : {}),
         },
       });
 
@@ -298,4 +293,17 @@ export async function mergePlayers(
     const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 200, body: await merge() }), tx as unknown as Db);
     return out.body as MergePlayersResult;
   });
+}
+
+/**
+ * Recomputes REG-004's possible-duplicate flag of one record from the rows that are left (same name
+ * ignoring case and diacritics, and same age; a record without an age cannot be flagged, #725).
+ */
+async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
+  const [p] = await tx.select({ name: players.name, age: players.age, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
+  if (!p) return false;
+  const others = p.age === null ? [] : (await findPossibleDuplicates(tx, { name: p.name, age: p.age })).filter((x) => x !== id);
+  const flag = others.length > 0;
+  if (flag !== p.isDuplicate) await tx.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, id));
+  return flag;
 }

@@ -12,12 +12,12 @@ import { divisionsService } from '../../divisions/service.js';
 import { matches } from '../../scoring/schema.js';
 import { startMatch, type StartMatchInput } from '../../scoring/service.js';
 import { tables } from '../../tables/schema.js';
+import { auditEntries } from '../../audit/schema.js';
 import { players } from '../schema.js';
 import { addPlayerByHand } from '../service.js';
 import { mergePlayers } from '../merge.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
-const ADMIN = 'admin@tournaments.sk';
 
 async function fixture(db: TestDb) {
   await getOrCreateTournament(db);
@@ -48,32 +48,49 @@ async function waitUntil(db: TestDb, sql: string) {
 
 /** pg_locks key of an advisory lock taken with hashtext('<name>'). */
 const advisoryKey = (name: string) => `(((classid::bigint << 32) | objid::bigint) = hashtext('${name}')::bigint)`;
-const NOT_GRANTED = `select pid from pg_locks where locktype = 'advisory' and not granted`;
+/** Waiting locks of THIS test database only: pg_locks is cluster-wide, so the session's database is joined. */
+const NOT_GRANTED = `select l.pid from pg_locks l join pg_stat_activity a on a.pid = l.pid where l.locktype = 'advisory' and not l.granted and a.datname = current_database()`;
+const WAITING_ROW = `select 1 from pg_locks l join pg_stat_activity a on a.pid = l.pid where l.locktype in ('transactionid','tuple') and not l.granted and a.datname = current_database()`;
+
+/** Ends the lock holders (a rollback first, so nothing stays locked) and lets every pending merge finish. */
+async function release(holders: pkg.Client[], pending: Promise<unknown>[]) {
+  for (const h of holders) {
+    await h.query('ROLLBACK').catch(() => undefined);
+    await h.end().catch(() => undefined);
+  }
+  await Promise.allSettled(pending);
+}
 
 describe('REG-004 AC2: a merge refused or ordered against other writers', () => {
   it('REG-004 AC2: a division written without any lock while the merge waits for the rows is read after the wait: the merge refuses DIVISIONS_DIFFER and changes nothing', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    const holders: pkg.Client[] = [];
+    const pending: Promise<unknown>[] = [];
     try {
       const { division, other, mk } = await fixture(db);
       const keep = await mk('Ján Novák');
       const dup = await mk('jan novak');
       await db.update(players).set({ divisionId: division.id }).where(eq(players.id, keep.player.id));
       const writer = await connect(connectionString);
+      holders.push(writer);
       await writer.query('BEGIN');
       await writer.query('UPDATE players SET division_id = $1 WHERE id = $2', [other.id, dup.player.id]);
       const outcome = mergePlayers(db, keep.player.id, dup.player.id).then(() => null, (e: unknown) => e);
-      await waitUntil(db, `select 1 from pg_locks where locktype in ('transactionid','tuple') and not granted`);
+      pending.push(outcome);
+      await waitUntil(db, WAITING_ROW);
       await writer.query('COMMIT');
-      await writer.end();
       expect(await outcome).toMatchObject({ code: 'CONFLICT', reason: 'DIVISIONS_DIFFER' });
       expect(await db.select().from(players)).toHaveLength(2);
     } finally {
+      await release(holders, pending);
       await cleanup();
     }
   });
 
   it('REG-004 AC2 & SCO-003: a start that wins the race makes the merge refuse; a start with the old version after a merge is refused', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    const holders: pkg.Client[] = [];
+    const pending: Promise<unknown>[] = [];
     try {
       const { division, mk } = await fixture(db);
       const race1 = randomUUID();
@@ -87,14 +104,15 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
 
       // The merge waits for the registration lock (held here); the start does not need it and goes first.
       const holder = await connect(connectionString);
+      holders.push(holder);
       await holder.query('BEGIN');
       await holder.query("select pg_advisory_xact_lock(hashtext('players.duplicate-check'))");
       const merging = mergePlayers(db, keep1.player.id, dup1.player.id).then(() => null, (e: unknown) => e);
+      pending.push(merging);
       await waitUntil(db, NOT_GRANTED);
       const started = await startMatch(db, race1, body(1), { lockTimeoutMs: 60_000 });
       expect(started.ok).toBe(true);
       await holder.query('COMMIT');
-      await holder.end();
       expect(await merging).toMatchObject({ code: 'MATCH_ALREADY_LIVE', reason: 'PLAYER_IN_PLAY', matchIds: [race1] });
       expect((await db.select().from(matches).where(eq(matches.id, race1)))[0]).toMatchObject({ playerBId: dup1.player.id });
       expect(await db.select().from(players).where(eq(players.id, dup1.player.id))).toHaveLength(1);
@@ -110,6 +128,7 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       expect(stale).toMatchObject({ ok: false, status: 409, body: { code: 'STALE_VERSION' } });
       expect((await db.select().from(matches).where(eq(matches.id, race2)))[0].status).toBe('called');
     } finally {
+      await release(holders, pending);
       await cleanup();
     }
   });
@@ -153,19 +172,17 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
     }
   });
 
-  it('REG-004 AC2: a pair that is not a possible duplicate is refused unless confirmDifferent is true, and the audit entry says so', async () => {
+  it('REG-004 AC2: a pair that is not a possible duplicate is always refused with NOT_A_DUPLICATE, and nothing is deleted', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { mk } = await fixture(db);
       const keep = await mk('Peter Malý', 31);
       const other = await mk('Eva Kráľová', 28);
+      const sameNameOtherAge = await mk('peter maly', 32);
       expect(await mergePlayers(db, keep.player.id, other.player.id).then(() => null, (e: unknown) => e)).toMatchObject({ code: 'CONFLICT', reason: 'NOT_A_DUPLICATE' });
-      expect(await db.select().from(players)).toHaveLength(2);
-      await mergePlayers(db, keep.player.id, other.player.id, ADMIN, { confirmDifferent: true });
-      expect(await db.select().from(players)).toHaveLength(1);
-      const audits = (await db.execute(`select after from audit_entries where what = 'player.merge'` as never)) as unknown as { rows: { after: Record<string, unknown> }[] };
-      expect(audits.rows).toHaveLength(1);
-      expect(audits.rows[0].after).toMatchObject({ confirmedDifferent: true });
+      expect(await mergePlayers(db, keep.player.id, sameNameOtherAge.player.id).then(() => null, (e: unknown) => e)).toMatchObject({ code: 'CONFLICT', reason: 'NOT_A_DUPLICATE' });
+      expect(await db.select().from(players)).toHaveLength(3);
+      expect((await db.select().from(auditEntries)).filter((x) => x.what === 'player.merge')).toHaveLength(0);
     } finally {
       await cleanup();
     }
@@ -211,6 +228,8 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
 
   it('REG-004 AC2: lock order: every division lock is held before the queue lock is asked for, and the queue lock comes after a held division lock', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    const holders: pkg.Client[] = [];
+    const pending: Promise<unknown>[] = [];
     try {
       const { all, mk } = await fixture(db);
       expect(all.length).toBeGreaterThanOrEqual(2);
@@ -223,28 +242,31 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
 
       // 1. The queue lock is busy: the merge waits for it with all division locks already held.
       const queueHolder = await connect(connectionString);
+      holders.push(queueHolder);
       await queueHolder.query('BEGIN');
       await queueHolder.query("select pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
       const first = mergePlayers(db, keep.player.id, dup.player.id);
+      pending.push(first);
       const [{ pid }] = (await waitUntil(db, NOT_GRANTED)) as { pid: number }[];
       for (const d of all) expect(((await db.execute(holdsDivisionLock(pid, d.id) as never)) as unknown as { rows: unknown[] }).rows).toHaveLength(1);
       await queueHolder.query('COMMIT');
-      await queueHolder.end();
       await first;
 
       // 2. One division lock is busy: the merge waits there and has not taken the queue lock.
       const keep2 = await mk('Lucia Szabová', 29);
       const dup2 = await mk('lucia szabova', 29);
       const divisionHolder = await connect(connectionString);
+      holders.push(divisionHolder);
       await divisionHolder.query('BEGIN');
       await divisionHolder.query('select pg_advisory_xact_lock(hashtext($1))', [`division-groups:${all[all.length - 1].id}`]);
       const second = mergePlayers(db, keep2.player.id, dup2.player.id);
+      pending.push(second);
       const [{ pid: pid2 }] = (await waitUntil(db, NOT_GRANTED)) as { pid: number }[];
       expect(((await db.execute(holdsQueueLock(pid2) as never)) as unknown as { rows: unknown[] }).rows).toHaveLength(0);
       await divisionHolder.query('COMMIT');
-      await divisionHolder.end();
       await second;
     } finally {
+      await release(holders, pending);
       await cleanup();
     }
   });

@@ -44,8 +44,6 @@ export const importPreviewSchema = z.object({
 export const mergePlayersSchema = z.object({
   keepId: z.string().uuid('Invalid player ID format'),
   removeId: z.string().uuid('Invalid player ID format'),
-  // Merges two records that are not a possible duplicate (REG-004 AC2); refused without it.
-  confirmDifferent: z.boolean().optional(),
 });
 
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;

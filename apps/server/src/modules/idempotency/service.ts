@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, not, like, notLike } from 'drizzle-orm';
+import { and, eq, gte, lt, not, like } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
@@ -374,19 +374,21 @@ async function runClaimed(
 }
 
 /**
+ * Routes whose SUCCESSFUL replies can never hold a player (a tap's 2xx reply is match state only),
+ * so `clearRepliesMentioning` does not open them: with a tournament of taps there are many. A 409 tap
+ * reply is {code, match} and carries playerAId, playerBId and winnerId, so it is still opened. Each
+ * entry is a route ending; add one only if its successful reply has no player id or name.
+ */
+export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap'] as const;
+
+/**
  * Clears every stored reply (at most REPLY_RETENTION_MS old, since older ones are pruned) that
  * mentions `playerId`: each reply is opened, and one that holds the id gets a body of
  * `{"cleared":true}`, sealed again. The row stays, so its request id still answers and is never
  * run twice. Needed because the stored replies are encrypted, so SQL cannot search them. Used by
- * the merge of two players (#348) and by "delete this player" (#292). Runs on `db`, which may be a
+ * the merge of two players (#348) and by "delete this player" (#372). Runs on `db`, which may be a
  * transaction. A row that cannot be opened is left alone and counted as `unreadable`.
  */
-/**
- * Routes whose replies can never hold a player (they carry match state only), so
- * `clearRepliesMentioning` does not open them: with a tournament of taps there are many. Each entry
- * is a route ending (`<METHOD> <path>`); add a route here only if its reply has no player id or name.
- */
-export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap'] as const;
 
 export async function clearRepliesMentioning(
   db: Db,
@@ -401,7 +403,8 @@ export async function clearRepliesMentioning(
       and(
         not(eq(idempotencyRequests.status, PENDING_STATUS)),
         gte(idempotencyRequests.createdAt, new Date(now.getTime() - REPLY_RETENTION_MS)),
-        ...ROUTE_ENDINGS_WITHOUT_PLAYERS.map((ending) => notLike(idempotencyRequests.route, `%${ending}`)),
+        // skip the successful replies of those routes only (a 4xx reply of a tap can hold a player id)
+        ...ROUTE_ENDINGS_WITHOUT_PLAYERS.map((ending) => sql`not (${idempotencyRequests.route} like ${`%${ending}`} and ${idempotencyRequests.status} < 400)`),
       ),
     );
   const key = replyKey(); // derived once for all rows

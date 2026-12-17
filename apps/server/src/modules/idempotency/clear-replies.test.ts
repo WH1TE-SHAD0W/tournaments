@@ -48,6 +48,28 @@ describe('PLT-001 AC2 & PRV-004 AC1: clearing stored replies that mention a play
     }
   });
 
+  it('PLT-001 AC2 & PRV-004 AC1: a 409 tap reply that names the player is cleared; a successful tap reply is skipped', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tapRoute = 'POST /api/referee/matches/00000000-0000-4000-8000-000000000002/tap';
+      // A 409 tap reply is {code, match}: its match carries playerAId, playerBId and winnerId.
+      const conflictBody = JSON.stringify({ code: 'CONFLICT', match: { id: 'm-not-real', playerAId: ID, playerBId: OTHER, winnerId: null } });
+      const tapConflict = encryptReply(replyAad('tap-409', tapRoute, 409), JSON.stringify({ body: conflictBody }));
+      await db.insert(idempotencyRequests).values({ requestId: 'tap-409', route: tapRoute, status: 409, responseBody: tapConflict });
+      // A successful tap reply holds match state only; it is not opened (skipped by design).
+      const tapOk = encryptReply(replyAad('tap-200', tapRoute, 200), JSON.stringify({ body: JSON.stringify({ match: { id: 'm-not-real', playerAId: ID } }) }));
+      await db.insert(idempotencyRequests).values({ requestId: 'tap-200', route: tapRoute, status: 200, responseBody: tapOk });
+
+      expect(await clearRepliesMentioning(db, ID)).toEqual({ cleared: 1, unreadable: 0 });
+      const [conflict] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'tap-409'));
+      expect(await openStoredReply(db, conflict, tapRoute)).toMatchObject({ kind: 'reply', status: 409, body: { cleared: true } });
+      const [ok] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'tap-200'));
+      expect(ok.responseBody).toBe(tapOk);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('PLT-001 AC2: 20,000 tap replies are skipped and 5,000 other encrypted replies are opened in a few seconds', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
