@@ -66,6 +66,15 @@ export function isNoAnswer(error: unknown): boolean {
   if (error instanceof RpcNetworkError) return true;
   return error instanceof RpcError && NO_ANSWER_STATUSES.has(error.status);
 }
+
+/**
+ * True when the attempt must keep its request id and be sent again with it: no answer arrived (`isNoAnswer`), or the answer is a
+ * gateway failure from 520 up, or says the same request is still in progress. The same rule `customFetch` uses to keep the id.
+ */
+export function isUnanswered(error: unknown): boolean {
+  if (isNoAnswer(error)) return true;
+  return error instanceof RpcError && (error.status >= 520 || error.code === 'REQUEST_IN_PROGRESS');
+}
 const MAX_PENDING = 20;
 
 /**

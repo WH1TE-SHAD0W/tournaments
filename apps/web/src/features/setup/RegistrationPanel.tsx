@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Maximize2, Printer, QrCode as QrIcon, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { RpcError, isNoAnswer, randomRequestId } from '@/lib/rpc';
+import { RpcError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
@@ -20,7 +20,8 @@ import {
   type RegistrationDropped,
 } from './registration-api';
 import { registrationAddress } from './registration-model';
-import { QrCode, RegistrationConfirmDialog, RegistrationLargeView } from './RegistrationDialogs';
+import { QrCode, RegistrationLargeView } from './RegistrationDialogs';
+import { SetupConfirmDialog } from './SetupConfirmDialog';
 
 type Kind = 'open' | 'renew' | 'close';
 type Notice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
@@ -144,7 +145,7 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
       const text = next.kind === 'close' ? t('setup.registration.closedDone') : next.kind === 'renew' ? t('setup.registration.renewedDone') : t('setup.registration.openedDone');
       setNotice({ tone: 'status', text });
     } catch (error) {
-      if (isNoAnswer(error)) {
+      if (isUnanswered(error)) {
         // The answer may be lost after the server acted: the attempt stays, and only its own retry is offered.
         setLost(next);
         setNotice({ tone: 'error', text: t('setup.registration.unknown') });
@@ -297,10 +298,13 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
       )}
 
       {confirming === 'renew' && (
-        <RegistrationConfirmDialog
+        <SetupConfirmDialog
+          idPrefix="registration-confirm"
           title={t('setup.registration.renewDialog.title')}
           text={t('setup.registration.renewDialog.text')}
           confirmLabel={t('setup.registration.renewDialog.confirm')}
+          busyLabel={t('setup.registration.dialog.busy')}
+          cancelLabel={t('setup.registration.dialog.cancel')}
           busy={sending !== null}
           onCancel={() => setConfirming(null)}
           onConfirm={() => send('renew')}
@@ -308,10 +312,13 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
         />
       )}
       {confirming === 'close' && (
-        <RegistrationConfirmDialog
+        <SetupConfirmDialog
+          idPrefix="registration-confirm"
           title={t('setup.registration.closeDialog.title')}
           text={t('setup.registration.closeDialog.text')}
           confirmLabel={t('setup.registration.closeDialog.confirm')}
+          busyLabel={t('setup.registration.dialog.busy')}
+          cancelLabel={t('setup.registration.dialog.cancel')}
           busy={sending !== null}
           onCancel={() => setConfirming(null)}
           onConfirm={() => send('close')}

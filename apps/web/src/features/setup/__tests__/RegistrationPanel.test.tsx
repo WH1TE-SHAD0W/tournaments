@@ -38,6 +38,7 @@ function fakeServer(state: FakeState, options: FakeOptions = {}) {
   const checks: string[] = [];
   const replies = new Map<string, Response>();
   let lose = false;
+  let refuse: { status: number; code: string } | null = null;
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
@@ -52,6 +53,12 @@ function fakeServer(state: FakeState, options: FakeOptions = {}) {
     const requestId = new Headers(init?.headers).get('X-Request-ID') ?? '';
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     patches.push({ requestId, body });
+    if (refuse) {
+      // The next request is answered without being applied: the same request is still in progress.
+      const answer = refuse;
+      refuse = null;
+      return json(answer.status, { code: answer.code });
+    }
     const first = replies.get(requestId);
     if (first) return first.clone();
     let reply: Response;
@@ -86,6 +93,9 @@ function fakeServer(state: FakeState, options: FakeOptions = {}) {
     checks,
     loseNextAnswer: () => {
       lose = true;
+    },
+    refuseNext: (status: number, code: string) => {
+      refuse = { status, code };
     },
   };
 }
@@ -151,6 +161,19 @@ describe('REG-001: the registration window panel', () => {
     expect(JSON.stringify(client.getQueryData(setupKey))).not.toContain('test-key-1');
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
     expect(window.location.href).not.toContain('test-key-1');
+  });
+
+  it('ADM-002 AC2: an open answered as still in progress keeps the attempt: the retry sends the same request id and then opens', async () => {
+    const state = closedState();
+    const { patches, refuseNext } = fakeServer(state);
+    renderPanel(state);
+    refuseNext(409, 'REQUEST_IN_PROGRESS');
+    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
+    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    expect(patches).toHaveLength(2);
+    expect(patches[1].requestId).toBe(patches[0].requestId);
+    expect(qrImage().length).toBeGreaterThan(0);
   });
 
   it("REG-001 AC1: the address is this site's origin with /register?t=<key>", async () => {

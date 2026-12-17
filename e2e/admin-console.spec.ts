@@ -27,6 +27,10 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
   // The details form (ADM-002 AC1) reads the tournament behind the session; synthetic values only.
+  // ADM-002 item 2: the start and complete answers. These specs never press them, so a refusal is the answer if they are asked.
+  await page.route('**/api/admin/tournament/*', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'INVALID_STATE', field: 'status' }) }),
+  );
   await page.route('**/api/admin/tournament', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) }));
   // The divisions screen (admin-divisions.spec.ts) reads these two; an empty tournament answers them.
   await page.route('**/api/admin/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
