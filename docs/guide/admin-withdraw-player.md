@@ -7,8 +7,11 @@ press **Odhlásiť hráča** in the player's row. Players cannot withdraw themse
 The dialog names the player and says what happens. It opens with the cursor on **Zrušiť**, so pressing
 Enter or Escape changes nothing.
 - **Before the groups are locked:** the player leaves the group and the division.
-- **After the groups are locked:** the player stays in the group and the division. Their remaining
-  matches are not changed, and no walkover is given yet.
+- **After the groups are locked:** the player stays in the group and the division. Their unplayed
+  matches become walkovers to the opponents (the opponent wins, no points). Played matches stand, and
+  the standings follow.
+- A match that is being played is left alone: the referee finishes it. A playoff match whose opponent is
+  not known yet is left alone too. The answer counts these matches.
 - The player stays in the list with the status **Odhlásený**.
 - A withdrawal cannot be undone on this screen.
 

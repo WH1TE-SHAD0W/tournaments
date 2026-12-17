@@ -108,13 +108,19 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from `docs/01-rules.md` and `docs/03-data-and-api.md`.
 
 ### DIV-009 Withdrawals before and after the lock
-- **Status:** accepted
-- **Delivered by:** item 1 (server #291, screen #290); item 2 waits for #292
+- **Status:** implemented
+- **Delivered by:** item 1 (server #291, screen #290); item 2 (server #292)
 - **Acceptance:**
   1. A player withdrawn before groups lock is taken out of their group and division.
   2. After groups lock, a withdrawn player's remaining matches become walkovers to the opponents
      (RUL-014), and their played matches stand.
+- **Default:** (item 2) The remaining matches are the scheduled and called matches of the player; the
+  opponent wins each as a flagged walkover (RUL-014 AC3). A match in play is left alone and counted, as is
+  a playoff match whose opponent is not known yet. After the lock the player keeps his division and group,
+  so the standings show his played matches.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5.
+  2026-12-17: item 2's defaults settled by default (#292): remaining matches walked over, matches in play
+  and playoff slots without an opponent left alone and counted, division and group kept after the lock.
 
 ### DIV-010 Match format per stage and round
 - **Status:** implemented
