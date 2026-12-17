@@ -13,6 +13,7 @@ import { divisions } from '../../divisions/schema.js';
 import { players } from '../../registration/schema.js';
 import { tables } from '../../tables/schema.js';
 import { tablesService } from '../../tables/service.js';
+import { groupMemberships, groups } from '../../divisions/group-schema.js';
 import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
 
@@ -61,6 +62,7 @@ async function newPlayer(db: TestDb): Promise<string> {
 interface MatchOpts {
   tableId?: string | null;
   stage?: 'group' | 'playoff';
+  groupId?: string | null;
   bestOf?: number;
   /** Finished and CONFIRMED sets (games with an end), in order. */
   confirmed?: [number, number][];
@@ -83,6 +85,7 @@ async function addMatch(w: World, o: MatchOpts): Promise<{ id: string; a: string
     divisionId: 'div-a',
     round: 1,
     stage: o.stage ?? 'group',
+    groupId: o.groupId ?? null,
     playerAId: a,
     playerBId: b,
     tableId: o.tableId === undefined ? 't1' : o.tableId,
@@ -114,6 +117,29 @@ async function addMatch(w: World, o: MatchOpts): Promise<{ id: string; a: string
   }
   return { id, a, b };
 }
+
+/** A group (locked, so the public standings show it) in the test division. */
+async function addGroup(w: World): Promise<string> {
+  const id = randomUUID();
+  await w.db.insert(groups).values({ id, divisionId: 'div-a', name: 'A', locked: true });
+  return id;
+}
+
+/** Puts players into a group, in the order given (their positions). */
+async function addMembers(w: World, groupId: string, playerIds: string[]): Promise<void> {
+  for (const [i, playerId] of playerIds.entries()) {
+    await w.db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId, position: i + 1 });
+  }
+}
+
+/** Scheduled group matches with no table: the queue refill deals them to a table. */
+async function addPool(w: World, groupId: string, count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    await addMatch(w, { tableId: null, groupId, status: 'scheduled', currentSet: 1, points: [0, 0] });
+  }
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 200));
 
 /** A best-of-3 match that the two confirmed sets have won for side A; the last set's points are on the live row. */
 const WON = { confirmed: [[11, 7], [11, 5]] as [number, number][], currentSet: 2, points: [11, 5] as [number, number], lastTapSeq: 30 };
@@ -194,13 +220,12 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       expect(await liveRows(db, m.id)).toHaveLength(0);
       expect(await gameRows(db, m.id)).toHaveLength(2);
       expect((await tableRow(db, 't1')).status).toBe('free');
-      await until(() => listener!.notes.some((n) => n.what === 'standings'));
-      expect(listener.notes).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ kind: 'refresh', what: 'match', table: 't1' }),
-          expect.objectContaining({ kind: 'refresh', what: 'standings', table: 't1' }),
-        ]),
-      );
+      await until(() => listener!.notes.length >= 3);
+      expect(listener.notes).toEqual([
+        { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
+        { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'standings', table: 't1', seq: 3 },
+      ]);
       const audits = await finishAudits(db, m.id);
       expect(audits).toHaveLength(1);
       expect(audits[0]).toMatchObject({ matchId: m.id, playerId: m.a, after: { winner: 'A', sets: [2, 0], status: 'completed' } });
@@ -226,6 +251,61 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       expect(b7.finish).toMatchObject({ winner: 'A', sets: [4, 1] });
       expect((await matchRow(db, five.id)).status).toBe('completed');
       expect((await matchRow(db, seven.id)).status).toBe('completed');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-007 AC2: a win by side B (7:11, 11:7, 9:11) is stored for player B with the sets 1:2', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { bestOf: 3, confirmed: [[7, 11], [11, 7], [9, 11]], currentSet: 3, points: [9, 11], lastTapSeq: 30 });
+      const res = await send(w, m.id, 'finish', finishBody());
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { finish: unknown };
+      expect(body.finish).toMatchObject({ winner: 'B', sets: [1, 2] });
+      expect(await matchRow(db, m.id)).toMatchObject({ status: 'completed', winnerId: m.b });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC1: an invalid body gets 400 VALIDATION_ERROR and nothing changes', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { ...WON });
+      const res = await send(w, m.id, 'finish', finishBody({ version: 'one' }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect((await matchRow(db, m.id)).status).toBe('in_play');
+      expect(await liveRows(db, m.id)).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-007 AC2 & DSH-004: a finished group match counts in the public standings, and its set score shows in the public matches', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const group = await addGroup(w);
+      const m = await addMatch(w, { ...WON, groupId: group });
+      await addMembers(w, group, [m.a, m.b]);
+      expect((await send(w, m.id, 'finish', finishBody())).status).toBe(200);
+
+      const standings = (await (await w.app.request('/api/public/standings')).json()) as {
+        divisions: { id: string; groups: { standings: { playerId: string; won: number; lost: number; played: number }[] }[] }[];
+      };
+      const rows = standings.divisions.find((d) => d.id === 'div-a')!.groups[0].standings;
+      expect(rows.find((r) => r.playerId === m.a)).toMatchObject({ won: 1, lost: 0, played: 1 });
+      expect(rows.find((r) => r.playerId === m.b)).toMatchObject({ won: 0, lost: 1, played: 1 });
+
+      const matchesRes = (await (await w.app.request('/api/public/matches?filter=finished')).json()) as {
+        matches: { id: string; setsWonA: number | null; setsWonB: number | null }[];
+      };
+      expect(matchesRes.matches.find((x) => x.id === m.id)).toMatchObject({ setsWonA: 2, setsWonB: 0 });
     } finally {
       await cleanup();
     }
@@ -389,6 +469,8 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       const w = await world(db);
       const m1 = await addMatch(w, { ...WON, tableId: 't1' });
       const m2 = await addMatch(w, { ...WON, tableId: 't2' });
+      const pool = await addGroup(w);
+      await addPool(w, pool, 4);
       const [r1, r2] = await Promise.all([
         send(w, m1.id, 'finish', finishBody()),
         send(w, m2.id, 'finish', finishBody()),
@@ -398,6 +480,9 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       expect(r2.status).toBe(200);
       expect((await tableRow(db, 't1')).status).toBe('free');
       expect((await tableRow(db, 't2')).status).toBe('free');
+      // The refill really wrote: pool matches were dealt to a table while the finishes ran.
+      const dealt = (await db.select().from(matches).where(eq(matches.groupId, pool))).filter((x) => x.tableId !== null);
+      expect(dealt.length).toBeGreaterThanOrEqual(1);
     } finally {
       await cleanup();
     }
@@ -440,12 +525,19 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
         if (entry.what === 'match.finish') throw new Error('test-audit-failure');
         return original(tx, entry);
       });
+      const seqBefore = (await tableRow(db, 't1')).eventSeq;
+      const listener = await listen(db, 't1');
       const res = await send(w, m.id, 'finish', finishBody());
       expect(res.status).toBe(500);
       expect(await matchRow(db, m.id)).toMatchObject({ status: 'in_play', version: 1, winnerId: null, lockDeviceId: 'device-1' });
       expect(await liveRows(db, m.id)).toHaveLength(1);
       expect(await gameRows(db, m.id)).toHaveLength(2);
       expect((await tableRow(db, 't1')).status).toBe('in_play');
+      // Nothing was sent and the table's event sequence did not move: the events were rolled back with the rest.
+      expect((await tableRow(db, 't1')).eventSeq).toBe(seqBefore);
+      await settle();
+      expect(listener.notes).toEqual([]);
+      listener.release();
     } finally {
       await cleanup();
     }
@@ -461,8 +553,14 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
         if (event.kind === 'refresh' && event.what === 'match') throw new Error('test-event-failure');
         return original(tx, table, event);
       });
+      const seqBefore = (await tableRow(db, 't1')).eventSeq;
+      const listener = await listen(db, 't1');
       const res = await send(w, m.id, 'finish', finishBody());
       expect(res.status).toBe(500);
+      expect((await tableRow(db, 't1')).eventSeq).toBe(seqBefore);
+      await settle();
+      expect(listener.notes).toEqual([]);
+      listener.release();
       expect((await matchRow(db, m.id)).status).toBe('in_play');
       expect(await liveRows(db, m.id)).toHaveLength(1);
       expect((await tableRow(db, 't1')).status).toBe('in_play');
@@ -493,9 +591,19 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       const w = await world(db);
       const m = await addMatch(w, { ...WON });
       const next = await addMatch(w, { tableId: 't1', status: 'scheduled', queuePosition: 0, currentSet: 1, points: [0, 0] });
+      const listener = await listen(db, 't1');
       const res = await send(w, m.id, 'finish', finishBody());
       expect(res.status).toBe(200);
       expect((await matchRow(db, next.id)).status).toBe('called');
+      await until(() => listener.notes.length >= 4);
+      // The table is freed, the next match is called (its match event comes from the refill), then the finish sends its match and standings.
+      expect(listener.notes).toEqual([
+        { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
+        { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'match', table: 't1', seq: 3 },
+        { kind: 'refresh', what: 'standings', table: 't1', seq: 4 },
+      ]);
+      listener.release();
     } finally {
       await cleanup();
     }
@@ -506,9 +614,21 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
     try {
       const w = await world(db);
       const m = await addMatch(w, { ...WON, stage: 'playoff' });
-      const res = await send(w, m.id, 'finish', finishBody());
-      expect(res.status).toBe(200);
-      expect(await matchRow(db, m.id)).toMatchObject({ status: 'completed', winnerId: m.a });
+      const listener = await listen(db, 't1');
+      try {
+        const res = await send(w, m.id, 'finish', finishBody());
+        expect(res.status).toBe(200);
+        expect(await matchRow(db, m.id)).toMatchObject({ status: 'completed', winnerId: m.a });
+        await until(() => listener.notes.length >= 3);
+        // A playoff match changes the bracket; the group standings are not sent for it.
+        expect(listener.notes).toEqual([
+          { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
+          { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
+          { kind: 'refresh', what: 'bracket', table: 't1', seq: 3 },
+        ]);
+      } finally {
+        listener.release();
+      }
     } finally {
       await cleanup();
     }

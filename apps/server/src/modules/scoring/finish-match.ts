@@ -5,7 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
-import { emitMatchFinished, emitStandingsChanged } from '../live/service.js';
+import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
 import { endMatchAtTable, lockTableQueues } from '../tables/service.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout, loadLiveMatch } from './live-guard.js';
@@ -75,7 +75,7 @@ export async function finishMatch(db: Db, matchId: string, input: FinishMatchInp
       if (!isMatchWon(before) || side === null) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
 
       const [players] = await tx
-        .select({ playerAId: matches.playerAId, playerBId: matches.playerBId })
+        .select({ playerAId: matches.playerAId, playerBId: matches.playerBId, stage: matches.stage })
         .from(matches)
         .where(eq(matches.id, matchId))
         .limit(1);
@@ -95,7 +95,9 @@ export async function finishMatch(db: Db, matchId: string, input: FinishMatchInp
       const end = await endMatchAtTable(tx, matchId, { actorWho: actor });
 
       await emitMatchFinished(tx, tableId);
-      await emitStandingsChanged(tx, tableId);
+      // A playoff match changes the bracket, not the group standings (screens reload each on its own refresh).
+      if (players?.stage === 'playoff') await emitBracketChanged(tx, tableId);
+      else await emitStandingsChanged(tx, tableId);
 
       const sets: [number, number] = [
         before.sets.filter((x) => x.player1Points > x.player2Points).length,

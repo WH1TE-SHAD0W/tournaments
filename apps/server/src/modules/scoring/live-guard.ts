@@ -27,7 +27,7 @@ export interface LiveMatchRow {
 /**
  * The new lock expiry, 2 minutes from now by the DATABASE's clock (SCO-004 AC1), so a referee phone or an app server
  * with a wrong clock cannot make a lock last too long or end too early. Every accepted live action (start, tap,
- * confirm set, takeover, and later undo and finish) stores it.
+ * confirm set, takeover, undo) stores it. A finish clears the lock (lockDeviceId and lockExpiry set to null) instead.
  */
 export function lockExpirySql() {
   return sql`clock_timestamp() + ${MATCH_LOCK_TTL_MS} * interval '1 millisecond'`;
@@ -50,8 +50,9 @@ export interface LiveGuardInput {
 /**
  * The shared start of every live mutation, inside the caller's transaction.
  *
- * Reads the match row and its live row in one statement, both locked (`FOR UPDATE OF m, l`: the only locks a live mutation
- * takes) (the finished sets are a second statement, read after the locks are held). The live row MUST be locked too: a joined row that is not locked is read from
+ * Reads the match row and its live row in one statement, both locked (`FOR UPDATE OF m, l`). A finish takes the
+ * tournament's queue lock BEFORE calling this (finish-match.ts; the order is in endMatchAtTable's doc comment); tap,
+ * confirm set and undo take no queue lock. The finished sets are a second statement, read after the locks are held. The live row MUST be locked too: a joined row that is not locked is read from
  * the statement's old snapshot, so a second writer that waited for the match row would still see the previous
  * `last_tap_seq` and apply the same change again.
  *

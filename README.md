@@ -52,7 +52,7 @@ full acceptance criteria.
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
-  - `LIV-007` (items 1, 2): Finishing a set or a match writes its rows, the audit entry and the queue move-up in one transaction with its events; a match is finished under the queue lock (`apps/server/src/modules/scoring/confirm-set.ts`, `finish-match.ts`).
+  - `LIV-007` (items 1, 2): Finishing a set writes its Game row and audit entry in one transaction with its events, and does not move the queue; finishing a match writes the winner and status, moves the queue up and removes the live row, in one transaction with its events. A match is finished under the tournament's queue lock (`apps/server/src/modules/scoring/confirm-set.ts`, `finish-match.ts`).
   - `LIV-009` (items 1, 2): Two server instances deliver every event; a reconnecting screen loads the table's snapshot and continues from the next event (`apps/server/src/modules/live/`, `apps/web/src/lib/live/`).
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
