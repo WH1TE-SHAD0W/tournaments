@@ -27,6 +27,7 @@ full acceptance criteria.
 
 #### Rules ([`docs/specs/rules.md`](docs/specs/rules.md))
 - **Partially delivered (other requirements are listed in their specs and await their entries here):**
+  - `RUL-009`: Qualifiers per group or as a division total, in seed order, with the cross-group comparison and the tie for the last spot named (`packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`).
   - `RUL-012`: Matches are dealt from the Berger order into per-table queues (`packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts`).
   - `RUL-013`: A blocked queue head is swapped for a ready match, or the queue is reported blocked (`packages/rules/src/blockedHead.ts`, `packages/rules/src/queueChange.ts`).
 

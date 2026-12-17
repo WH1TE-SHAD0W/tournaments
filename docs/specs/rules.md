@@ -111,19 +111,37 @@ server is the authority; the phone uses the same functions for prompts and offli
   mini-table rule). 2026-12-15: item 1 implemented via #224.
 
 ### RUL-009 Qualifiers and the cross-group ranking
-- **Status:** accepted
-- **Delivered by:** AC1 and the seed-order part of AC3 by #316 (`qualifiers`, `packages/rules/src/qualifiers.ts`); AC2 (#335) and the last-spot tie (#352) wait for their issues
+- **Status:** implemented
+- **Delivered by:** #316, #335, #352 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`)
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
      position are compared on win percentage, then set difference, then point difference, ignoring
      their results against the last-placed player of larger groups.
+     Default: for equal groups and a total that divides evenly, where this item sets no order, the same
+     comparison gives the seed order, because the bracket's seeds come only from the group results
+     (BRK-004); "larger" means larger among the groups that have a player at that position, and
+     their last-placed players are left out until the sizes match; a player with no counted match has
+     0%; a flagged walkover counts the sets needed and no points, and the unfinished set of a
+     retirement counts for the one who led. A tie that remains is reported; until it is settled, the
+     tied players' seeds are listed in group-id order and are provisional; for the last spot it is held
+     back for the criterion and the decider of RUL-010.
   3. The result names the qualifiers in seed order and any tie for the last spot (RUL-010).
+     Default: the tied players are named instead of one being chosen, with the number of open spots.
+     A tie inside one group that its own ranking could not break is passed in and reported when it
+     starts at or above the last position compared, or crosses the line below which a larger group's
+     players are left out; when some but not all of its players qualify it is held back like the
+     last-spot tie, and none of them is listed. The result says `settled` (qualifiers and seeds final),
+     `seed_ties` (qualifiers final, seeds between level players of different groups are not) or
+     `ties_to_settle` (not final: settle the group ties first, run the qualifiers again with the settled
+     ranking, then settle the last-spot tie). Seed numbers are final only when `settled`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+  2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
+  2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 4 and the play-in (item 1, item 2 for a play-in) by #374 (`applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`); the mini round-robin and the draw (#375, #376) wait for their issues
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -133,9 +151,17 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
      differences are counted as in RUL-009 item 2. Players it does not separate stay tied.
+     Default: head-to-head among three or more tied players uses the matches among them (matches won,
+     then set and point difference, as the mini-table of RUL-008 item 3); between players of different
+     groups it separates nothing, because they have not played each other; the set and point
+     differences leave out the last-placed players of larger groups as in RUL-009 item 2; a play-in
+     counts a walkover as a result and refuses any other number than two players; with one spot it
+     decides who takes it, with none or all it decides only their order. A walkover counts as played for
+     head-to-head. Players who are level are never listed in an order; they stay one rank, or tied.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
+  2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
