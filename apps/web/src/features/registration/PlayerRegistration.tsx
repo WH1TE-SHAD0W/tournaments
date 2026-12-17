@@ -514,7 +514,7 @@ export function PlayerRegistration({
               ) : (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
                   <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
-                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={retryKey}>{t("tryAgainBtn")}</button>
+                  <button type="button" className="registration-not-ready-retry min-h-11 px-4 text-sm underline" onClick={retryKey}>{t("tryAgainBtn")}</button>
                 </div>
               )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
