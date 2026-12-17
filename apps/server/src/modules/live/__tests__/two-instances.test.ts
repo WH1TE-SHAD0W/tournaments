@@ -206,19 +206,19 @@ describe('LIV-009 AC2: stopping one instance loses only its own connections', ()
 
     // reconnect to the other instance: subscribe first, then load the current state (LIV-005)
     const again = await Screen.connect(b, table);
+    await write(b, table); // 5, after subscribing and before loading: covered by the load, and also an event
     const loaded = await loadSeq(b, table);
-    // a write between subscribing and loading is covered by the load and may also arrive as an event
-    await write(b, table); // 5
-    await waitFor(() => again.seqs().length >= 1 && again.seqs().includes(5));
+    await write(b, table); // 6, after the load: must arrive as an event
+    await waitFor(() => again.seqs().includes(6));
 
-    expect(loaded).toBeGreaterThanOrEqual(4);
+    expect(loaded).toBeGreaterThanOrEqual(5);
     let state = loaded;
     for (const seq of again.seqs()) {
       if (seq <= state) continue; // already in the loaded state
       expect(seq).toBe(state + 1);
       state = seq;
     }
-    expect(state).toBe(5);
+    expect(state).toBe(6);
   });
 
   it('LIV-009 AC2: a restarted instance takes new sockets and the stopped one left nothing behind', async () => {
