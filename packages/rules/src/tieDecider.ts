@@ -7,6 +7,7 @@
 import type { FinishedMatch } from './groupTable.js';
 import { playerMatchResult } from './matchResult.js';
 import { crossGroupTally, type GroupTie, type RankedGroup, type TiedPlayer } from './qualifiers.js';
+import { byTiedPlayer, checkTie, refuse, settleBlocks } from './tieShared.js';
 
 /** The division's tie-break criterion (`tie_decider` of the division): head-to-head is the default. */
 export type TieCriterion = 'head_to_head' | 'sets_diff' | 'points_diff';
@@ -41,20 +42,44 @@ export type LevelPlayers = readonly TiedPlayer[];
 /**
  * What is settled and what is not; the common result of every decider. Players are grouped in ranks:
  * one rank holds players who are level, so a level pair is never listed as if one was above the other.
+ * `status` is the one signal to read first:
+ * - `settled`: every rank holds one player; the order and the spots are final.
+ * - `order_open`: the spots are decided, but at least one rank holds several level players, so their
+ *   order (seeds, or who is left out first) is still open.
+ * - `still_tied`: level players do not all fit in the remaining spots; `stillTied` names them.
+ * For a tie inside a group (`groupTieToOpenTie`) `eliminated` does not mean out of the group: only the
+ * order counts. Write the order into the group's `ranking`, drop the tie from its `unresolvedTies` and
+ * run `qualifiers` again.
  */
-export interface TieSettlement {
+export type TieSettlement = SettledTie | OrderOpenTie | StillTiedResult;
+
+interface TieSettlementBase {
   readonly ok: true;
   /** Ranks that fit in the spots, best first. A rank with several players is level: their order is open. */
   readonly settled: readonly LevelPlayers[];
+  /** Ranks that did not get a spot, best first (level players share a rank). */
+  readonly eliminated: readonly LevelPlayers[];
+}
+
+export interface SettledTie extends TieSettlementBase {
+  readonly status: 'settled';
+  readonly stillTied: null;
+}
+
+export interface OrderOpenTie extends TieSettlementBase {
+  readonly status: 'order_open';
+  readonly stillTied: null;
+}
+
+export interface StillTiedResult extends TieSettlementBase {
+  readonly status: 'still_tied';
   /** Level players who do not all fit in the remaining spots: they still compete for `spots`. */
   readonly stillTied: {
     readonly players: LevelPlayers;
     readonly spots: number;
     /** The tie's `position`, kept so that it can go to the next decider. */
     readonly position?: number;
-  } | null;
-  /** Ranks that did not get a spot, best first (level players share a rank). */
-  readonly eliminated: readonly LevelPlayers[];
+  };
 }
 
 export type TieRefusal = {
@@ -67,49 +92,8 @@ export type TieRefusal = {
     | 'invalid_spots'
     | 'play_in_needs_two_players'
     | 'result_has_no_winner'
-    | 'result_is_for_other_players'
-    | 'mini_round_robin_needs_three_players'
-    | 'results_missing'
-    | 'duplicate_result'
-    | 'invalid_seed';
+    | 'result_is_for_other_players';
 };
-
-export const refuse = (reason: TieRefusal['reason']): TieRefusal => ({ ok: false, reason });
-
-const byTiedPlayer = (a: TiedPlayer, b: TiedPlayer) =>
-  a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0;
-
-/** The checks every decider shares: a tie has players, each once, and a whole number of spots. */
-export function checkTie(tie: OpenTie): TieRefusal | null {
-  if (tie.players.length === 0) return refuse('empty_tie');
-  if (new Set(tie.players.map((p) => `${p.groupId}\u0000${p.playerId}`)).size !== tie.players.length) return refuse('duplicate_player');
-  if (!Number.isInteger(tie.spots) || tie.spots < 0 || tie.spots > tie.players.length) return refuse('invalid_spots');
-  return null;
-}
-
-/**
- * Fills the spots with ranked blocks of level players (best first). A block that fits is settled as one
- * rank; a block that does not fit stays tied; the rest are eliminated. Level players are never put in an
- * order.
- */
-export function settleBlocks(blocks: readonly LevelPlayers[], tie: OpenTie): TieSettlement {
-  const settled: LevelPlayers[] = [];
-  const eliminated: LevelPlayers[] = [];
-  let stillTied: TieSettlement['stillTied'] = null;
-  let open = tie.spots;
-  for (const raw of blocks) {
-    const block = [...raw].sort(byTiedPlayer); // stable output only; ranks nobody
-    if (stillTied !== null || open <= 0) {
-      eliminated.push(block);
-    } else if (block.length <= open) {
-      settled.push(block);
-      open -= block.length;
-    } else {
-      stillTied = tie.position === undefined ? { players: block, spots: open } : { players: block, spots: open, position: tie.position };
-    }
-  }
-  return { ok: true, settled, stillTied, eliminated };
-}
 
 /** Groups a best-first list into blocks of players equal under `cmp` (0 means equal). */
 function toBlocks<T extends { readonly player: TiedPlayer }>(sorted: readonly T[], cmp: (a: T, b: T) => number): TiedPlayer[][] {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyTieCriterion, groupTieToOpenTie, playInMatch, settleBlocks, settlePlayIn, type OpenTie } from './tieDecider';
+import { applyTieCriterion, groupTieToOpenTie, playInMatch, settlePlayIn, type OpenTie } from './tieDecider';
+import { settleBlocks } from './tieShared';
 import { qualifiers, type GroupTie, type RankedGroup } from './qualifiers';
 import type { FinishedMatch } from './groupTable';
 
@@ -45,7 +46,7 @@ describe('tie criterion (RUL-010 item 4)', () => {
   });
 
   it('RUL-010 AC4: points_diff separates what sets_diff left level: Peter is ahead of Martina', () => {
-    // Points: Jana 51-49 against Peter (+2) and 15-33 against Martina (-18) = -16; Peter -2 + 44-20 (+24) = +22; Martina +18 -24 = -6.
+    // Points: Jana 51-49 against Peter (+2) and 15-33 against Martina (-18) = -16; Peter -2 +12 (38-26 against Martina) = +10; Martina +18 -12 = +6.
     const r = okOf(applyTieCriterion({ ...tie, spots: 1 }, [g], 'points_diff'));
     expect(r.settled).toEqual([[p('peter', 'A')]]);
     expect(r.eliminated).toEqual([[p('martina', 'A')], [p('jana', 'A')]]);
@@ -125,6 +126,18 @@ describe('tie criterion (RUL-010 item 4)', () => {
     expect(applyTieCriterion({ players: [p('jana', 'A'), p('peter', 'B')], spots: 1 }, [g], 'sets_diff')).toEqual({ ok: false, reason: 'position_required' });
     expect(applyTieCriterion({ players: [p('zz', 'A'), p('jana', 'A')], spots: 1 }, [g], 'sets_diff')).toEqual({ ok: false, reason: 'unknown_player' });
     expect(applyTieCriterion({ ...tie, spots: 4 }, [g], 'sets_diff')).toEqual({ ok: false, reason: 'invalid_spots' });
+  });
+
+  it('RUL-010 AC4: the status says what is left: settled, order_open or still_tied', () => {
+    const a = p('jana', 'A');
+    const b = p('peter', 'A');
+    const c = p('martina', 'A');
+    expect(settleBlocks([[a], [b], [c]], { players: [a, b, c], spots: 2 }).status).toBe('settled');
+    expect(settleBlocks([[a, b], [c]], { players: [a, b, c], spots: 2 }).status).toBe('order_open');
+    expect(settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 2 }).status).toBe('order_open'); // level players left out: their order is open
+    const open = settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 1 });
+    expect(open.status).toBe('still_tied');
+    expect(open.status === 'still_tied' && open.stillTied.spots === 0).toBe(false);
   });
 
   it('RUL-010 AC4: settleBlocks never puts level players in an order, whatever the spots', () => {
