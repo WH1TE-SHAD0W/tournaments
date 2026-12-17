@@ -68,6 +68,7 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
     if (id === 'divisions') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie.')).toBeVisible();
     else if (id === 'groups') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id === 'setup') await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
+    else if (id === 'audit') await expect(page.getByRole('region', { name: 'Nedávna aktivita' })).toBeVisible();
     else if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
 });
