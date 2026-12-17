@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
@@ -9,13 +9,16 @@ import {
   getStoredPersonalToken,
   useStoredPersonalLink,
 } from '@/lib/personal-link';
+import { PlayerPage } from '@/features/player/PlayerPage';
+import type { PlayerPageData } from '@/features/player/player-model';
 
 /**
- * What the server said about one address token. `valid` is the placeholder for a working link (the player
- * view, DSH-006, is not built yet); `not-valid` is the neutral 404 (REG-003 item 4); `unavailable` is any other
- * failure, which never says the link is wrong.
+ * What the server said about one address token. `valid` opens the player page (DSH-006) with that answer;
+ * `not-valid` is the neutral 404 (REG-003 item 4); `unavailable` is any other failure, which never says the link
+ * is wrong.
  */
 type Answer = 'valid' | 'not-valid' | 'unavailable';
+type AnswerState = { token: string; attempt: number; result: Answer; page?: PlayerPageData; at?: number };
 
 /**
  * `/player`. The address token is asked of `GET /api/player` (only that request carries it). A stored link is
@@ -29,7 +32,12 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
   const navigate = useNavigate();
   const { token: storedToken } = useStoredPersonalLink();
   const [attempt, setAttempt] = useState(0);
-  const [answer, setAnswer] = useState<{ token: string; attempt: number; result: Answer } | null>(null);
+  const [answer, setAnswer] = useState<AnswerState | null>(null);
+  // The page found the link gone (a later refetch): the neutral page, and the stored link is forgotten.
+  const handleGone = useCallback(() => {
+    if (getStoredPersonalToken() === searchToken) clearStoredPersonalLink();
+    setAnswer({ token: searchToken ?? '', attempt, result: 'not-valid' });
+  }, [searchToken, attempt]);
 
   useEffect(() => {
     if (!searchToken && storedToken) {
@@ -48,8 +56,9 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
     const controller = new AbortController();
     api.api.player
       .$get({ query: { token } }, { init: { signal: controller.signal } })
-      .then(() => {
-        if (!controller.signal.aborted) setAnswer({ token, attempt: attemptNo, result: 'valid' });
+      .then(async (res) => {
+        const page = (await res.json()) as PlayerPageData;
+        if (!controller.signal.aborted) setAnswer({ token, attempt: attemptNo, result: 'valid', page, at: Date.now() });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -80,8 +89,22 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
     );
   }
 
-  const current = answer && answer.token === searchToken && answer.attempt === attempt ? answer.result : null;
-  if (current === null || current === 'valid') return loading;
+  const shown = answer && answer.token === searchToken && answer.attempt === attempt ? answer : null;
+  const current = shown?.result ?? null;
+  if (current === null) return loading;
+
+  if (current === 'valid' && shown?.page) {
+    return (
+      <PlayerPage
+        key="player-page"
+        token={searchToken}
+        initialData={shown.page}
+        initialUpdatedAt={shown.at ?? 0}
+        onGone={handleGone}
+      />
+    );
+  }
+  if (current === 'valid') return loading;
 
   if (current === 'not-valid') {
     return (

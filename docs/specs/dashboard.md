@@ -55,13 +55,15 @@ projector.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11 and `docs/02-flows.md`.
 
 ### DSH-006 Player view
-- **Status:** accepted
-- **Delivered by:** the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the player screen waits for its web issue
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
   2. When called (TAB-005), a banner shows the table and opponent.
+- **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+  2026-12-17: settled by default (#331): the defaults in the Default line above.
 
 ### DSH-007 TV mode
 - **Status:** accepted

@@ -41,7 +41,7 @@ export async function getPublicPlayerPage(db: Db, token: string): Promise<Public
       const ownRow = shownGroup?.standings.find((row) => row.playerId === player.id) ?? null;
 
       const fixtureRows = await getPlayerFixtures(scope, player.id);
-      const list = fixtureRows.map((r) => toPlayerMatch(r.fixture, player.id));
+      const list = fixtureRows.map((r) => toPlayerMatch(r.fixture, player.id, r.tableId));
       const tableIds = [...new Set(fixtureRows.map((r) => r.tableId).filter((t): t is string => t !== null))];
       const ranks = rankAtTables(await getOpenTableQueues(scope, tableIds));
       const nextMatch = pickNext(fixtureRows, list, ranks);
@@ -72,12 +72,12 @@ export async function getPublicPlayerPage(db: Db, token: string): Promise<Public
  * A fixture from the player's side. A cancelled match has no sets, result or winner; a walkover keeps the sets
  * `buildFixture` counts (RUL-014). A player missing from a slot (a bye, a playoff not yet known) has no opponent.
  */
-export function toPlayerMatch(f: PublicFixture, me: string): PlayerMatch {
+export function toPlayerMatch(f: PublicFixture, me: string, tableId: string | null): PlayerMatch {
   const iAmA = f.playerA?.id === me;
   const opponent = iAmA ? f.playerB : f.playerA;
   if (f.status === 'cancelled') {
     return {
-      id: f.id, stage: f.stage, round: f.round, status: f.status, called: false, opponent, tableLabel: f.tableLabel,
+      id: f.id, stage: f.stage, round: f.round, status: f.status, called: false, opponent, tableLabel: f.tableLabel, tableId,
       sets: [], setsWon: null, setsLost: null, winner: null,
     };
   }
@@ -89,6 +89,7 @@ export function toPlayerMatch(f: PublicFixture, me: string): PlayerMatch {
     called: f.called,
     opponent,
     tableLabel: f.tableLabel,
+    tableId,
     sets: f.sets.map((s) => (iAmA ? { mine: s.pointsA, theirs: s.pointsB } : { mine: s.pointsB, theirs: s.pointsA })),
     setsWon: iAmA ? f.setsWonA : f.setsWonB,
     setsLost: iAmA ? f.setsWonB : f.setsWonA,

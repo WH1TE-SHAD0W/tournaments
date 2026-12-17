@@ -1,9 +1,96 @@
 {
   "notValidTitle": "Odkaz nie je platný",
-  "notValidText": "Tento osobný odkaz nie je platný. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.",
-  "needLinkTitle": "Potrebujete osobný odkaz",
-  "needLinkText": "Stránka hráča sa otvára z osobného odkazu, ktorý dostanete pri registrácii. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.",
+  "notValidText": "Tento osobný odkaz nie je platný. Ak ešte nie si zaregistrovaný, naskenuj QR kód turnaja na mieste. Inak sa spýtaj organizátorov.",
+  "needLinkTitle": "Potrebuješ osobný odkaz",
+  "needLinkText": "Stránka hráča sa otvára z osobného odkazu, ktorý dostaneš pri registrácii. Ak ešte nie si zaregistrovaný, naskenuj QR kód turnaja na mieste. Inak sa spýtaj organizátorov.",
   "unavailableTitle": "Stránku sa nepodarilo načítať",
-  "unavailableText": "Skúste to znova o chvíľu. Ak to nepomôže, skontrolujte pripojenie.",
-  "retryBtn": "Skúsiť znova"
+  "unavailableText": "Skús to znova o chvíľu. Ak to nepomôže, skontroluj pripojenie.",
+  "retryBtn": "Skúsiť znova",
+  "page": {
+    "brandHome": "Domovská stránka turnaja Rally",
+    "brandName": "RALLY",
+    "brandPeriod": ".",
+    "back": "Živý turnaj",
+    "eyebrow": "KARTA HRÁČA",
+    "division": "Kategória: {{name}}",
+    "divisionNone": "Zatiaľ nemáš kategóriu.",
+    "divisionCompleted": "Kategória je dokončená.",
+    "withdrawn": "Registrácia na turnaj bola zrušená.",
+    "stale": "Údaje môžu byť zastarané. Skúsime ich obnoviť.",
+    "sr": {
+      "called": "Tvoj zápas je vyhlásený. {{table}}. {{opponent}}."
+    }
+  },
+  "called": {
+    "title": "TVOJ ZÁPAS JE VYHLÁSENÝ",
+    "table": "Stôl {{label}}",
+    "tableNone": "Stôl ešte nie je určený",
+    "hintTable": "Vyber sa k stolu.",
+    "hintNoTable": "Počkaj, kým sa stôl určí.",
+    "opponent": "Proti: {{name}}",
+    "opponentNone": "Súper ešte nie je známy",
+    "stale": "Údaje môžu byť zastarané. Výzva sa mohla zmeniť."
+  },
+  "group": {
+    "heading": "Poradie v skupine",
+    "position": "Tvoje poradie: {{position}}. miesto",
+    "tied": "Delíš sa o {{position}}. miesto",
+    "unknown": "Poradie zatiaľ nie je známe.",
+    "hidden": "Skupina ešte nie je zverejnená.",
+    "none": "Skupinu zatiaľ nemáš.",
+    "withdrawn": "Registrácia na turnaj bola zrušená.",
+    "table": "Tabuľka skupiny",
+    "player": "HRÁČ",
+    "record": "V–P",
+    "points": "BODY",
+    "recordLabel": "VÝHRY / PREHRY",
+    "rankLabel": "PORADIE",
+    "pointsLabel": "BODY",
+    "you": "TY",
+    "recordValue": "{{won}}–{{lost}}"
+  },
+  "next": {
+    "heading": "Ďalší zápas",
+    "none": "Ďalší zápas zatiaľ nie je určený.",
+    "noneFinal": "Žiadny ďalší zápas."
+  },
+  "matches": {
+    "heading": "Zápasy",
+    "eyebrow": "TVOJ ROZPIS",
+    "count": "{{number}} ZÁPASY",
+    "none": "Zatiaľ nemáš žiadne zápasy.",
+    "round": "{{round}}. KOLO",
+    "opponent": "proti {{name}}",
+    "opponentNone": "Súper ešte nie je známy",
+    "table": "Stôl {{label}}",
+    "tableNone": "Stôl ešte nie je určený",
+    "scores": "Sety {{scores}}",
+    "footer": "Po vyhlásení zápasu sa presuň k svojmu stolu."
+  },
+  "stage": {
+    "group": "SKUPINOVÁ FÁZA",
+    "playoff": "Play-off",
+    "decider": "Rozhodujúci zápas"
+  },
+  "status": {
+    "scheduled": "Naplánovaný",
+    "called": "Vyhlásený",
+    "in_play": "Prebieha",
+    "completed": "Odohraný",
+    "walkover": "Kontumácia",
+    "retired": "Vzdanie",
+    "cancelled": "Zrušený"
+  },
+  "result": {
+    "won": "Výhra {{setsWon}}:{{setsLost}}",
+    "lost": "Prehra {{setsWon}}:{{setsLost}}",
+    "walkoverFor": "Kontumácia v tvoj prospech",
+    "walkoverAgainst": "Kontumácia proti tebe",
+    "retiredFor": "Vzdanie súpera",
+    "retiredAgainst": "Vzdanie zápasu",
+    "noWinner": "Výsledok nie je zapísaný"
+  },
+  "footer": {
+    "series": "RALLY. TURNAJOVÁ SÉRIA"
+  }
 }
