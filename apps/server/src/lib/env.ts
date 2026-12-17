@@ -105,6 +105,8 @@ export const envSchema = z.object({
   SMTP_PASS: optionalSetting(z.string().trim().min(1)),
   SMTP_FROM: optionalSetting(z.string().trim().min(1)),
   SENTRY_DSN: optionalSetting(z.string().trim().min(1).refine(isSentryDsn)),
+  /** Registration attempts per address per 10 minutes (PLT-004 AC1). An empty value counts as absent. */
+  REGISTRATION_RATE_LIMIT: z.preprocess(emptyAsAbsent, z.coerce.number().int().min(1).default(600)),
   ADMIN_1_EMAIL: optionalSetting(z.string().trim().email()),
   ADMIN_1_PASSWORD: optionalSetting(z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH)),
   ADMIN_1_NAME: optionalSetting(z.string().trim()),
