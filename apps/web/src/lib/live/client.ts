@@ -31,8 +31,12 @@ import {
  * - The socket is closed while the tab is hidden and while nothing is watched.
  * - At most 32 tables and 50 messages per 10 s per socket (the server allows 60); a table the server
  *   refuses is not asked for again on that socket, except an unknown one (INVALID_TABLE: a new table
- *   needs up to 15 s to be known), which is asked for a few more times. UNAVAILABLE (no database yet)
- *   is treated like a failed connection.
+ *   needs up to 15 s to be known), which is asked for a few more times. UNAVAILABLE and RATE_LIMITED
+ *   retry that one table after a growing delay.
+ * - Shared keys (standings, bracket, table list) are invalidated once per burst: the invalidations of a
+ *   moment are merged and flushed after a random 0 to 500 ms. A fetch that runs without data when the
+ *   flush comes is cancelled first, so its result cannot hide the change.
+ * - A socket stuck in CONNECTING is failed after `connectDeadlineMs`.
  */
 
 export const LIVE_LIMITS = {
@@ -68,8 +72,8 @@ export const LIVE_LIMITS = {
   unknownTableRetries: 3,
   unknownTableRetryMinMs: 5_000,
   unknownTableRetrySpreadMs: 5_000,
-  /** In all, per socket (the server counts unknown ids as bad messages). */
-  unknownTableBudget: 10,
+  /** A socket still CONNECTING after this long is failed and retried. */
+  connectDeadlineMs: 15_000,
   /** Check that the socket is alive: about this often; an answer must come within `answerDeadlineMs`. */
   heartbeatMs: 30_000,
   /** The server may wait 10 s for its database before it answers `UNAVAILABLE`. */
@@ -170,8 +174,6 @@ export interface LiveClient {
   /** Whether a table's data is up to date; changes are announced through `subscribeTables`. */
   tableStatus(tableId: string): LiveTableStatus;
   subscribeTables(listener: () => void): () => void;
-  /** Reloads a followed table's state under the same sequence rules as an event would (for polling, #318). */
-  reloadTable(tableId: string): void;
   /** Tables the socket follows now (for tests and diagnostics). */
   followedTables(): string[];
   dispose(): void;
@@ -219,7 +221,10 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const refused = new Set<string>();
   const unknownRetries = new Map<string, number>();
   const unknownTimers = new Set<ReturnType<typeof setTimeout>>();
-  let unknownBudget: number = L.unknownTableBudget;
+  /** Shared keys waiting for their flush (see `invalidate`). */
+  const pendingShared = new Map<string, QueryKey>();
+  let sharedTimer: ReturnType<typeof setTimeout> | null = null;
+  let connectTimer: ReturnType<typeof setTimeout> | null = null;
   /** Tables the server answered UNAVAILABLE or RATE_LIMITED: not asked again before this time. */
   const retryAt = new Map<string, number>();
   const retryCount = new Map<string, number>();
@@ -264,8 +269,30 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   };
   const anyWatched = (): boolean => [...counters.values()].some((n) => n > 0);
 
+  /**
+   * Merges the keys of a moment and flushes them once after a random 0 to 500 ms: ten tables sending the
+   * same standings event are one fetch per key, not ten. The flush cancels a fetch that runs without data
+   * (it began before the event and could return the old state), then invalidates.
+   */
   function invalidate(keys: readonly QueryKey[]): void {
-    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
+    for (const k of keys) pendingShared.set(JSON.stringify(k), k);
+    if (sharedTimer === null && pendingShared.size > 0) {
+      sharedTimer = setTimeout(flushInvalidations, random() * L.reloadJitterMs);
+    }
+  }
+
+  function flushInvalidations(): void {
+    sharedTimer = null;
+    const keys = [...pendingShared.values()];
+    pendingShared.clear();
+    for (const queryKey of keys) {
+      for (const q of queryClient.getQueryCache().findAll({ queryKey })) {
+        if (q.state.fetchStatus === 'fetching' && q.state.data === undefined) {
+          void queryClient.cancelQueries({ queryKey: q.queryKey, exact: true }, { silent: true, revert: true });
+        }
+      }
+      void queryClient.invalidateQueries({ queryKey });
+    }
   }
 
   function scheduleReconcile(): void {
@@ -298,10 +325,14 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     retryAt.clear();
     retryCount.clear();
     unknownRetries.clear();
-    unknownBudget = L.unknownTableBudget;
     for (const t of unknownTimers) clearTimeout(t);
     unknownTimers.clear();
     sharedRefreshed = false;
+    if (sharedTimer) clearTimeout(sharedTimer);
+    sharedTimer = null;
+    pendingShared.clear();
+    if (connectTimer) clearTimeout(connectTimer);
+    connectTimer = null;
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = null;
     if (stableTimer) clearTimeout(stableTimer);
@@ -405,8 +436,14 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       return;
     }
     socket = ws;
+    connectTimer = setTimeout(() => {
+      connectTimer = null;
+      if (socket === ws && ws.readyState !== OPEN) failSocket();
+    }, L.connectDeadlineMs);
     ws.onopen = () => {
       if (socket !== ws) return;
+      if (connectTimer) clearTimeout(connectTimer);
+      connectTimer = null;
       setConnection({ connected: true });
       stableTimer = setTimeout(() => {
         attempt = 0;
@@ -508,6 +545,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         staleTries: 0,
       });
       enqueue('subscribe', id);
+      // a table added on this socket: what the screens fetched before its subscription is old again
+      sharedRefreshed = false;
     }
     notifyTables();
   }
@@ -643,15 +682,13 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
 
   /**
    * A table created a moment ago can be unknown to the server for up to 15 s: reload the list of tables
-   * and ask again a few times, a few seconds apart, then leave it until the next connection. The server
-   * counts every unknown id as a bad message, so a socket asks only so many times in all.
+   * and ask again a few times, a few seconds apart, then leave it until the next connection.
    */
   function retryUnknownTable(table: string): void {
     invalidate([liveKeys.tables()]);
     const n = (unknownRetries.get(table) ?? 0) + 1;
     unknownRetries.set(table, n);
-    if (n > L.unknownTableRetries || unknownBudget <= 0) return;
-    unknownBudget -= 1;
+    if (n > L.unknownTableRetries) return;
     const timer = setTimeout(() => {
       unknownTimers.delete(timer);
       refused.delete(table);
@@ -745,7 +782,18 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       invalidate(SHARED_KEYS);
       for (const [table, s] of states) {
         if (s.phase === 'subscribing') continue;
-        reload(table, s, false);
+        // A load in flight answers for itself (a reload is asked for after it). A table waiting after
+        // failed loads (phase still `loading`, a retry timer set) does not wait any longer.
+        if (s.phase === 'loading' && !s.reloadTimer) {
+          s.reloadAgain = true;
+          continue;
+        }
+        // every table loads at its own random moment within 0 to 500 ms
+        if (s.reloadTimer) clearTimeout(s.reloadTimer);
+        s.reloadTimer = setTimeout(() => {
+          s.reloadTimer = null;
+          if (states.get(table) === s) void load(table, s);
+        }, random() * L.reloadJitterMs);
       }
     }, random() * L.resyncSpreadMs);
   }
@@ -808,7 +856,11 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       );
       s.seq = loaded.seq;
     } else {
+      // no snapshot: the entry's old score is not current; the next event fills it, and the table is stale until then
       s.seq = null;
+      queryClient.setQueryData<LiveTableEntry>(liveKeys.table(table), (prev) =>
+        prev ? { ...prev, score: null } : undefined,
+      );
     }
     s.phase = 'live';
     drain(table, s);
@@ -888,16 +940,12 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     },
     tableStatus(tableId) {
       const s = states.get(tableId);
-      if (!connection.connected || !s || s.phase !== 'live') return 'stale';
-      return s.seq !== null && s.seen > s.seq ? 'stale' : 'current';
+      if (!connection.connected || !s || s.phase !== 'live' || s.seq === null) return 'stale';
+      return s.seen > s.seq ? 'stale' : 'current';
     },
     subscribeTables(listener) {
       tableListeners.add(listener);
       return () => tableListeners.delete(listener);
-    },
-    reloadTable(tableId) {
-      const s = states.get(tableId);
-      if (s && s.phase !== 'subscribing') reload(tableId, s);
     },
     followedTables: () => [...states.keys()],
     dispose() {

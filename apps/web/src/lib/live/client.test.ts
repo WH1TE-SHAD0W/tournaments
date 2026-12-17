@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { createLiveClient, LIVE_LIMITS, type LiveClient, type LiveClientOptions } from './client';
 import { liveKeys } from './keys';
-import type { LiveTableEntry } from './protocol';
+import type { LiveScore, LiveTableEntry } from './protocol';
 import { FakeSocket, fakeVisibility, refresh, score } from './test-support';
 
 let qc: QueryClient;
@@ -124,7 +124,7 @@ describe('LIV-004 AC2: a phone follows only the tables on its screen', () => {
     const { ws } = await connected(['t1']);
     ws.ack('t1');
     await tick();
-    for (const bad of ['not json', '{"type":"event"}', '{"type":"event","event":{"kind":"score","table":"t1","seq":"x"}}', '{"type":"boom"}', '[]', '{"type":"event","event":{"kind":"refresh","table":"t1","seq":1,"what":"nope"}}']) {
+    for (const bad of ['not json', '{"type":"event"}', '{"type":"event","event":{"kind":"score","table":"t1","seq":"x"}}', '{"type":"boom"}', '[]']) {
       ws.receive(bad);
     }
     ws.onmessage?.({ data: 42 });
@@ -152,17 +152,20 @@ describe('LIV-004 AC3: all tables', () => {
     make();
     const { ws } = await connected(['t1']);
     ws.ack('t1');
-    await tick();
+    await tick(LIVE_LIMITS.reloadJitterMs); // the connection's own shared invalidation is flushed first
     qc.setQueryData(liveKeys.standings('div-1'), { rows: [] });
     qc.setQueryData(liveKeys.bracket('div-1'), { rounds: [] });
     qc.setQueryData(liveKeys.tables(), []);
     ws.event(refresh('t1', 1, 'standings'));
+    await tick(LIVE_LIMITS.reloadJitterMs);
     expect(qc.getQueryState(liveKeys.standings('div-1'))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(liveKeys.bracket('div-1'))?.isInvalidated).toBe(false);
     ws.event(refresh('t1', 2, 'bracket'));
+    await tick(LIVE_LIMITS.reloadJitterMs);
     expect(qc.getQueryState(liveKeys.bracket('div-1'))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(liveKeys.tables())?.isInvalidated).toBe(false);
     ws.event(refresh('t1', 3, 'table'));
+    await tick(LIVE_LIMITS.reloadJitterMs);
     expect(qc.getQueryState(liveKeys.tables())?.isInvalidated).toBe(true);
   });
 
@@ -267,7 +270,8 @@ describe('LIV-005: loading, order and gaps', () => {
     ws.receive({ type: 'resync' });
     await tick(LIVE_LIMITS.resyncSpreadMs * 0.9 - 10);
     expect(loads).toEqual([]);
-    await tick(20);
+    // the resync's own spread, then each table at a random moment within 0 to 500 ms
+    await tick(20 + LIVE_LIMITS.reloadJitterMs * 0.9);
     expect(loads.sort()).toEqual(['t1', 't2']);
   });
 
@@ -296,6 +300,55 @@ describe('LIV-005: loading, order and gaps', () => {
 });
 
 describe('LIV-004: what the server refuses, and the limits', () => {
+  it('LIV-004 AC2: a table added to a socket that is already open gets the shared keys again once it is subscribed', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    qc.setQueryData(liveKeys.standings(), []);
+    client.watch(['t2']); // a screen opens another table on the same socket
+    await tick();
+    ws.ack('t2');
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    expect(qc.getQueryState(liveKeys.standings())?.isInvalidated).toBe(true);
+  });
+
+  it('LIV-004 AC2: an error with a code this client does not know refuses its table, the socket stays', async () => {
+    make();
+    const { ws } = await connected(['t1', 'bad']);
+    ws.ack('t1');
+    ws.receive({ type: 'error', code: 'SOMETHING_NEW', table: 'bad' });
+    await tick();
+    expect(client.followedTables()).toEqual(['t1']);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it('LIV-004 AC2: a loader that returns no snapshot leaves the entry without a score; the table is stale until an event fills it', async () => {
+    make({ loadTable: () => null });
+    const old: LiveScore = { match: 'm-old', sets: [1, 0], points: [4, 2], server: 'A', setIndex: 1, timeoutEndsAt: null };
+    qc.setQueryData<LiveTableEntry>(liveKeys.table('t1'), { seq: 5, score: old });
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    expect(entry('t1')?.score).toBeNull();
+    expect(client.tableStatus('t1')).toBe('stale');
+    ws.event(score('t1', 6));
+    await tick();
+    expect(entry('t1')?.score).not.toBeNull();
+    expect(client.tableStatus('t1')).toBe('current');
+  });
+
+  it('LIV-004 AC2: a socket still CONNECTING after 15 seconds is failed and a new one is opened after the delay', async () => {
+    make();
+    client.watch(['t1']);
+    await tick();
+    const ws = last();
+    await tick(LIVE_LIMITS.connectDeadlineMs);
+    expect(ws.closedByClient).toBe(1000);
+    await tick(LIVE_LIMITS.reconnectFirstWindowMs);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
   it('LIV-004 AC2: a table id the server refuses is not asked for again on that socket', async () => {
     make();
     const { ws } = await connected(['t1', 'bad']);

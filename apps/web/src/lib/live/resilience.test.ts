@@ -100,7 +100,7 @@ describe('LIV-005 AC1: what a refresh event names is invalidated even when the s
       ws.event(refresh('t1', 6, what));
       ws.event(refresh('t1', 7, 'queue'));
       resolve({ seq: 7, score: null });
-      await tick();
+      await tick(LIVE_LIMITS.reloadJitterMs); // the shared keys are flushed after a random 0 to 500 ms
       for (const key of keys) expect(count(K[key]), key).toBeGreaterThanOrEqual(1);
       expect(entry('t1')?.seq).toBe(7);
     });
@@ -114,7 +114,7 @@ describe('LIV-005 AC1: after a connection the shared data is invalidated once', 
     ws.ack('t1');
     expect(count(K.standings)).toBe(0); // t2 is not answered yet
     ws.ack('t2');
-    await tick();
+    await tick(LIVE_LIMITS.reloadJitterMs);
     for (const key of [K.standings, K.bracket, K.tables]) expect(count(key)).toBe(1);
     ws.event(score('t1', 1));
     await tick(40_000);
@@ -125,7 +125,7 @@ describe('LIV-005 AC1: after a connection the shared data is invalidated once', 
     ws2.open();
     ws2.ack('t1');
     ws2.ack('t2');
-    await tick();
+    await tick(LIVE_LIMITS.reloadJitterMs);
     for (const key of [K.standings, K.bracket, K.tables]) expect(count(key)).toBe(2);
   });
 });
@@ -213,6 +213,7 @@ describe('LIV-005: loads and buffers', () => {
     const { ws } = await connected(['t1']);
     invalidated.length = 0;
     for (let i = 1; i <= LIVE_LIMITS.maxBufferedEvents + 1; i++) ws.event(score('t1', i));
+    await tick(LIVE_LIMITS.reloadJitterMs);
     expect(count(K.standings)).toBeGreaterThanOrEqual(1);
     resolvers[0]!({ seq: 3, score: null });
     await tick(LIVE_LIMITS.minReloadGapMs + LIVE_LIMITS.reloadJitterMs);
@@ -366,19 +367,6 @@ describe('LIV-004 and LIV-005: small cases', () => {
     expect(ws.subscribes()).toEqual(['a'.repeat(57)]);
   });
 
-  it('LIV-004 AC2: an unknown table is asked for at most ten times in all on one socket', async () => {
-    make();
-    const ids = Array.from({ length: 5 }, (_, i) => `new${i}`);
-    const { ws } = await connected(ids, false);
-    for (let round = 0; round < 8; round++) {
-      const waiting = ws.sent.length;
-      for (let i = 0; i < ws.sent.length - waiting + 5; i++) ws.receive({ type: 'error', code: 'INVALID_TABLE' });
-      await tick(10_000);
-    }
-    // 5 first asks plus no more than ten asks again
-    expect(ws.subscribes().length).toBeLessThanOrEqual(5 + LIVE_LIMITS.unknownTableBudget);
-  });
-
   it('LIV-004 AC2: leaving a table and following it again quickly does not take the first answer for the second', async () => {
     make();
     const { ws, handle } = await connected(['t1'], false);
@@ -399,19 +387,67 @@ describe('LIV-004 and LIV-005: small cases', () => {
     expect(loads).toContain('t1');
   });
 
-  it('LIV-005 AC2: reloadTable asks for a followed table under the same rules, and ignores one that is not followed', async () => {
+});
+
+describe('LIV-005 AC1: a shared key that is fetched while an event arrives', () => {
+  it('LIV-005 AC1: a first fetch that runs without data when the change comes is cancelled, so its old result does not clear the change', async () => {
     make();
     const { ws } = await connected(['t1']);
-    await tick(LIVE_LIMITS.minReloadGapMs);
-    loads.length = 0;
-    loaded.t1 = { seq: 4, score: null };
-    client.reloadTable('t1');
-    client.reloadTable('t1');
-    client.reloadTable('nope');
-    await tick(LIVE_LIMITS.minReloadGapMs + LIVE_LIMITS.reloadJitterMs);
-    expect(loads).toEqual(['t1']);
-    expect(entry('t1')?.seq).toBe(4);
-    ws.event(score('t1', 4)); // not newer
-    expect(entry('t1')?.seq).toBe(4);
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    let resolveFetch!: (v: unknown) => void;
+    const first = qc
+      .fetchQuery({
+        queryKey: liveKeys.standings(),
+        queryFn: () => new Promise((r) => (resolveFetch = r)),
+      })
+      .catch(() => undefined); // cancelled by the flush: the rejection is expected
+    ws.event(refresh('t1', 1, 'standings'));
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    resolveFetch([]); // the old fetch answers late, with the state before the change
+    await first;
+    await tick();
+    expect(qc.getQueryState(liveKeys.standings())?.isInvalidated).toBe(true);
+  });
+});
+
+describe('LIV-005 AC1: shared keys are merged and flushed once', () => {
+  it('LIV-005 AC1: the same shared key from ten tables in one moment is invalidated once', async () => {
+    make();
+    const tables = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    const { ws } = await connected(tables);
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    invalidated.length = 0;
+    for (const t of tables) ws.event(refresh(t, 1, 'standings'));
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    expect(count(K.standings)).toBe(1);
+  });
+
+  it('LIV-005 AC1: invalidations waiting for their flush are dropped with the socket state; the next connection refreshes them', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    invalidated.length = 0;
+    ws.event(refresh('t1', 1, 'standings'));
+    ws.serverClose(1006);
+    await tick(LIVE_LIMITS.reloadJitterMs);
+    expect(count(K.standings)).toBe(0);
+  });
+});
+
+describe('LIV-005 AC1: a resync after failed loads', () => {
+  it('LIV-005 AC1: on resync a table that waits after failed loads loads at once, within the random 0 to 500 ms', async () => {
+    let fail = true;
+    make({
+      loadTable: (id) => {
+        loads.push(id);
+        return fail ? Promise.reject(new Error('down')) : Promise.resolve({ seq: 0, score: null });
+      },
+    });
+    const { ws } = await connected(['t1']);
+    expect(loads).toHaveLength(1); // the first load failed; the retry is due in 2 to 6 s
+    fail = false;
+    ws.receive({ type: 'resync' });
+    await tick(LIVE_LIMITS.resyncSpreadMs * 0.5 + LIVE_LIMITS.reloadJitterMs * 0.5 + 10);
+    expect(loads).toHaveLength(2);
   });
 });

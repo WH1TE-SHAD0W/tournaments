@@ -31,7 +31,7 @@ export type ServerMessage =
   | { type: 'unsubscribed'; table: string }
   | { type: 'event'; event: LiveEvent }
   | { type: 'resync' }
-  | { type: 'error'; code: HubErrorCode; table?: string };
+  | { type: 'error'; code: string; table?: string };
 
 /** The error codes of the hub (`HUB_ERROR_CODES` in `apps/server/src/modules/live/hub.ts`). */
 export type HubErrorCode =
@@ -42,16 +42,6 @@ export type HubErrorCode =
   | 'TOO_MANY_SUBSCRIPTIONS'
   | 'RATE_LIMITED'
   | 'UNAVAILABLE';
-
-const HUB_ERROR_CODE_LIST: readonly string[] = [
-  'BAD_MESSAGE',
-  'MESSAGE_TOO_LARGE',
-  'UNKNOWN_ACTION',
-  'INVALID_TABLE',
-  'TOO_MANY_SUBSCRIPTIONS',
-  'RATE_LIMITED',
-  'UNAVAILABLE',
-];
 
 const REFRESH_WHAT = ['match', 'queue', 'table', 'standings', 'bracket', 'stage'] as const;
 
@@ -65,8 +55,9 @@ const isPair = (v: unknown): v is [number, number] =>
 export function parseLiveEvent(raw: unknown): LiveEvent | null {
   if (!isRec(raw) || !isStr(raw.table) || !isInt(raw.seq)) return null;
   if (raw.kind === 'refresh') {
-    const what = REFRESH_WHAT.find((w) => w === raw.what);
-    return what ? { kind: 'refresh', table: raw.table, seq: raw.seq, what } : null;
+    // An unknown `what` (a newer server) is treated as `stage`: the widest reload, never a silent drop.
+    const what = REFRESH_WHAT.find((w) => w === raw.what) ?? 'stage';
+    return { kind: 'refresh', table: raw.table, seq: raw.seq, what };
   }
   if (
     raw.kind === 'score' &&
@@ -114,9 +105,11 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
       return { type: 'resync' };
     case 'error': {
       // the frame names its table only when the id was well formed (the hub's rule)
-      if (!isStr(json.code) || !HUB_ERROR_CODE_LIST.includes(json.code)) return null;
-      const code = json.code as HubErrorCode;
-      return isStr(json.table) ? { type: 'error', code, table: json.table } : { type: 'error', code };
+      if (!isStr(json.code)) return null;
+      // an unknown code is still an answer: the client treats it like a refusal of its table
+      return isStr(json.table)
+        ? { type: 'error', code: json.code, table: json.table }
+        : { type: 'error', code: json.code };
     }
     default:
       return null;
@@ -124,7 +117,7 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
 }
 
 /**
- * The server accepts these ids (hub `tableIdSchema`, up to 64); the channel is named `table_<id>` and a
+ * The server accepts these ids (hub `tableIdSchema`, 1 to 57 characters); the channel is named `table_<id>` and a
  * Postgres identifier holds 63 characters, so at most 57 are sent. Anything else is never sent.
  */
 export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,57}$/;
