@@ -6,7 +6,7 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
-import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
+import { emitBracketChanged, emitMatchFinished, emitQueueChanged, emitStandingsChanged } from '../live/service.js';
 import { endMatchAtTable, lockTableQueues } from '../tables/service.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout } from './live-guard.js';
@@ -70,6 +70,11 @@ export interface WalkoverCoreInput {
  * `standings` otherwise); with no table, the bracket or standings refresh goes to every table of the tournament (the
  * `{ tournamentId }` target), since there is no `match` event for a match on no table; one audit entry `match.walkover`
  * with the match id, the winner's player id, and before/after states (no names).
+ *
+ * Each call runs the queue refill (`endMatchAtTable`), which can call another match and raise its version, and it
+ * changes the queue of this match's table. A caller with several matches on one table must read each version just
+ * before its call, or (#292) end all of them first and refill once. The free-and-refill step is not split out here:
+ * `endMatchAtTable` does both in one function (tables/service.ts), so a split would change that module.
  */
 export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, input: WalkoverCoreInput): Promise<WalkoverResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
@@ -95,7 +100,8 @@ export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, inp
   const sets = walkoverResult(input.winner === 'A' ? 1 : 2, m.bestOf as 3 | 5 | 7);
   const credited: [number, number] = input.winner === 'A' ? [sets.length, 0] : [0, sets.length];
 
-  const setsBefore = await tx.select({ id: games.id }).from(games).where(eq(games.matchId, matchId));
+  const oldGames = await tx.select().from(games).where(eq(games.matchId, matchId));
+  const [oldLive] = await tx.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
   await tx.delete(games).where(eq(games.matchId, matchId));
   await tx.delete(liveMatchStates).where(eq(liveMatchStates.matchId, matchId));
 
@@ -111,6 +117,9 @@ export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, inp
   const end = await endMatchAtTable(tx, matchId, { actorWho: input.actor });
 
   if (m.tableId) await emitMatchFinished(tx, m.tableId);
+  // The table's queue changed (the walkover match left it). A refill that did not touch this table sends no queue
+  // event for it, so send one here (as start, relocate and merge do).
+  if (m.tableId && !end.affectedTableIds.includes(m.tableId)) await emitQueueChanged(tx, m.tableId);
   const target = m.tableId ? m.tableId : { tournamentId: div.tournamentId };
   // A playoff match changes the bracket, not the group standings (as finish).
   if (m.stage === 'playoff') await emitBracketChanged(tx, target);
@@ -121,7 +130,12 @@ export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, inp
     what: 'match.walkover',
     matchId,
     playerId: winnerId,
-    before: { version: m.version, status: m.status, setsConfirmed: setsBefore.length },
+    before: {
+      version: m.version,
+      status: m.status,
+      games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
+      live: oldLive ? { currentSet: oldLive.currentSet, pointsA: oldLive.pointsA, pointsB: oldLive.pointsB } : null,
+    },
     after: { version: updated.version, status: 'walkover', winner: input.winner, sets: credited, tableFreed: end.freed },
   });
 
@@ -133,7 +147,13 @@ export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, inp
  * FIRST, bounded by `START_LOCK_TIMEOUT_MS` (a busy queue answers 503 SERVER_BUSY and writes nothing), then runs the
  * core in one transaction. Lock order as finish and start: queue lock, then the match row.
  */
-export async function recordWalkover(db: Db, matchId: string, input: WalkoverBody): Promise<MatchMutationResult<WalkoverResult>> {
+export async function recordWalkover(
+  db: Db,
+  matchId: string,
+  input: WalkoverBody,
+  options: { lockTimeoutMs?: number } = {},
+): Promise<MatchMutationResult<WalkoverResult>> {
+  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? START_LOCK_TIMEOUT_MS));
   // Unlocked read, only to find the tournament whose queue lock comes first (match -> division -> tournament).
   const [scope] = await db
     .select({ tournamentId: divisions.tournamentId })
@@ -145,7 +165,7 @@ export async function recordWalkover(db: Db, matchId: string, input: WalkoverBod
 
   try {
     return await runMatchMutation<WalkoverResult>(db, async (tx) => {
-      await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
+      await tx.execute(sql`SELECT set_config('lock_timeout', ${`${timeoutMs}ms`}, true)`);
       await lockTableQueues(tx, scope.tournamentId);
       return recordWalkoverInTx(tx, matchId, {
         version: input.version,

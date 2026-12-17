@@ -14,6 +14,10 @@ import { groupMemberships, groups } from '../../divisions/group-schema.js';
 import { players } from '../../registration/schema.js';
 import { tables } from '../../tables/schema.js';
 import { games, matches } from '../schema.js';
+import { liveMatchStates } from '../live-schema.js';
+import { recordWalkoverInTx } from '../walkover.js';
+import { lockTableQueues } from '../../tables/service.js';
+import type { DbTransaction } from '../../../lib/events.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -62,7 +66,7 @@ async function newPlayer(db: TestDb): Promise<string> {
 }
 
 interface MatchOpts {
-  status?: 'scheduled' | 'called' | 'in_play' | 'completed';
+  status?: 'scheduled' | 'called' | 'in_play' | 'completed' | 'walkover' | 'retired' | 'cancelled';
   tableId?: string | null;
   queuePosition?: number | null;
   stage?: 'group' | 'playoff';
@@ -114,6 +118,7 @@ const walkoverBody = (over: Record<string, unknown> = {}) => ({ version: 1, refe
 
 const matchRow = async (db: TestDb, id: string) => (await db.select().from(matches).where(eq(matches.id, id)))[0];
 const gameRows = (db: TestDb, id: string) => db.select().from(games).where(eq(games.matchId, id));
+const liveRows = (db: TestDb, id: string) => db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, id));
 const tableRow = async (db: TestDb, id: string) => (await db.select().from(tables).where(eq(tables.id, id)))[0];
 const walkoverAudits = async (db: TestDb, id: string) =>
   (await db.select().from(auditEntries).where(eq(auditEntries.matchId, id))).filter((e) => e.what === 'match.walkover');
@@ -200,7 +205,7 @@ describe('SCO-010 item 1 / RUL-014 AC3: a walkover for either player', () => {
     }
   });
 
-  it('SCO-010 item 1 / TAB-003 AC2: another match in play at the table keeps the table in play; the queue closes the gap and nothing is called', async () => {
+  it('SCO-010 item 1 / TAB-003 AC2 / TAB-004 AC1: another match in play at the table keeps the table in play; gaps in the queue stay and nothing is called', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
@@ -288,7 +293,8 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
       await settle();
       expect(listener.notes).toEqual([
         { kind: 'refresh', what: 'match', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'standings', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'queue', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'standings', table: 't1', seq: 3 },
       ]);
     } finally {
       listener?.release();
@@ -307,7 +313,8 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
       await settle();
       expect(listener.notes).toEqual([
         { kind: 'refresh', what: 'match', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'bracket', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'queue', table: 't1', seq: 2 },
+        { kind: 'refresh', what: 'bracket', table: 't1', seq: 3 },
       ]);
     } finally {
       listener?.release();
@@ -347,7 +354,7 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
         who: `referee: ${REFEREE} (device-1)`,
         matchId: m.id,
         playerId: m.b,
-        before: { version: 1, status: 'called', setsConfirmed: 0 },
+        before: { version: 1, status: 'called', games: [], live: null },
         after: { version: 2, status: 'walkover', winner: 'B', sets: [0, 3] },
       });
       expect(JSON.stringify(audits[0].after)).not.toContain(NAMES[0]);
@@ -527,6 +534,193 @@ describe('PLT-001 AC2 / AC4: request ids, races and rollback', () => {
       expect(await walkoverAudits(db, head.id)).toHaveLength(0);
     } finally {
       listener?.release();
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-010 item 1 / PLT-001: the checks, the writes and the locks', () => {
+  it('SCO-010 item 1: set rows and the live row left on the match are removed, and the audit keeps their index and points', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { status: 'scheduled' });
+      await db.insert(games).values({ id: randomUUID(), matchId: m.id, index: 1, pointsA: 11, pointsB: 5, startedAt: new Date(), endedAt: new Date() });
+      await db.insert(liveMatchStates).values({ matchId: m.id, currentSet: 1, pointsA: 3, pointsB: 2, firstServer: 'A', lastTapSeq: 4 });
+      expect((await send(w, m.id, walkoverBody())).status).toBe(200);
+      expect(await gameRows(db, m.id)).toHaveLength(0);
+      expect(await liveRows(db, m.id)).toHaveLength(0);
+      const [audit] = await walkoverAudits(db, m.id);
+      expect(audit.before).toEqual({
+        version: 1,
+        status: 'scheduled',
+        games: [{ index: 1, pointsA: 11, pointsB: 5 }],
+        live: { currentSet: 1, pointsA: 3, pointsB: 2 },
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-010 item 1 / ADM-005: the referee name is written and the lock holder is cleared', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { status: 'called' });
+      await db.update(matches).set({ lockDeviceId: 'device-9', lockExpiry: new Date(Date.now() + 600_000) }).where(eq(matches.id, m.id));
+      expect((await send(w, m.id, walkoverBody())).status).toBe(200);
+      expect(await matchRow(db, m.id)).toMatchObject({ refereeName: REFEREE, lockDeviceId: null, lockExpiry: null });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-010 item 1 / SCO-003 AC1: a match in a division that is not started is refused with INVALID_STATE', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await db.insert(divisions).values({ id: 'div-pool', tournamentId: w.tournamentId, name: 'Pool', stage: 'pool' });
+      const m = await addMatch(w, { status: 'called', divisionId: 'div-pool', groupId: null });
+      const res = await send(w, m.id, walkoverBody());
+      expect(res.status).toBe(409);
+      expect((await json(res)).code).toBe(ERROR_CODES.INVALID_STATE);
+      expect(await matchRow(db, m.id)).toMatchObject({ status: 'called', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-010 item 1 / RUL-014: a match whose best-of is not 3, 5 or 7 is refused with INVALID_STATE', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { status: 'called', bestOf: 4 });
+      const res = await send(w, m.id, walkoverBody());
+      expect(res.status).toBe(409);
+      expect((await json(res)).code).toBe(ERROR_CODES.INVALID_STATE);
+      expect(await matchRow(db, m.id)).toMatchObject({ status: 'called', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it.each(['walkover', 'retired', 'cancelled', 'completed'] as const)(
+    'SCO-010 item 1 / RUL-014: a %s match is refused with INVALID_STATE and nothing changes',
+    async (status) => {
+      const { db, cleanup } = await createTestDatabase();
+      try {
+        const w = await world(db);
+        const m = await addMatch(w, { status });
+        const res = await send(w, m.id, walkoverBody({ winner: 'B' }));
+        expect(res.status).toBe(409);
+        expect((await json(res)).code).toBe(ERROR_CODES.INVALID_STATE);
+        expect(await matchRow(db, m.id)).toMatchObject({ status, version: 1, winnerId: null });
+        expect(await walkoverAudits(db, m.id)).toHaveLength(0);
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  it('SCO-010 item 4 / LIV-002 AC2: a playoff walkover with no table sends bracket, not standings, to every table', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    let l1: Listener | undefined;
+    let l2: Listener | undefined;
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { status: 'scheduled', tableId: null, stage: 'playoff', divisionId: 'div-p' });
+      l1 = await listen(db, 't1');
+      l2 = await listen(db, 't2');
+      expect((await send(w, m.id, walkoverBody())).status).toBe(200);
+      await settle();
+      expect(l1.notes).toEqual([{ kind: 'refresh', what: 'bracket', table: 't1', seq: 1 }]);
+      expect(l2.notes).toEqual([{ kind: 'refresh', what: 'bracket', table: 't2', seq: 1 }]);
+    } finally {
+      l1?.release();
+      l2?.release();
+      await cleanup();
+    }
+  });
+
+  it('TAB-003 AC2 / TAB-003 AC3: the next queued match is not called while its player is busy at another table', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 't2'));
+      const busy = await newPlayer(db);
+      await addMatch(w, { status: 'in_play', tableId: 't2', playerA: busy });
+      const head = await addMatch(w, { status: 'called', queuePosition: 1 });
+      const next = await addMatch(w, { status: 'scheduled', queuePosition: 2, playerA: busy });
+      expect((await send(w, head.id, walkoverBody())).status).toBe(200);
+      expect(await matchRow(db, next.id)).toMatchObject({ status: 'scheduled' });
+      expect((await tableRow(db, 't1')).status).toBe('free');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-003 AC2 / ADM-005: the next queued match is called once, with exactly one match.call audit entry', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const head = await addMatch(w, { status: 'called', queuePosition: 1 });
+      const next = await addMatch(w, { status: 'scheduled', queuePosition: 2 });
+      expect((await send(w, head.id, walkoverBody())).status).toBe(200);
+      expect(await matchRow(db, next.id)).toMatchObject({ status: 'called' });
+      const calls = (await db.select().from(auditEntries).where(eq(auditEntries.matchId, next.id))).filter((e) => e.what === 'match.call');
+      expect(calls).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC3 / TAB-003 AC1: a queue lock held by another transaction gives 503 SERVER_BUSY and nothing is written', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    let acquired: () => void = () => undefined;
+    const isAcquired = new Promise<void>((r) => (acquired = r));
+    let holder: Promise<void> | undefined;
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, { status: 'called' });
+      holder = db.transaction(async (tx: DbTransaction) => {
+        await lockTableQueues(tx, w.tournamentId);
+        acquired();
+        await gate;
+      });
+      await isAcquired;
+      const res = await send(w, m.id, walkoverBody());
+      expect(res.status).toBe(503);
+      expect((await json(res)).code).toBe(ERROR_CODES.SERVER_BUSY);
+      expect(res.headers.get('Retry-After')).toBe('1');
+      expect(await matchRow(db, m.id)).toMatchObject({ status: 'called', version: 1 });
+      expect(await walkoverAudits(db, m.id)).toHaveLength(0);
+    } finally {
+      release();
+      await holder?.catch(() => undefined);
+      await cleanup();
+    }
+  });
+
+  it('SCO-010 item 1 / TAB-003 AC2: two core calls in one transaction, for two matches on one table, both written and audited, the second version read inside the transaction', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const first = await addMatch(w, { status: 'called', queuePosition: 1 });
+      const second = await addMatch(w, { status: 'scheduled', queuePosition: 2 });
+      await db.transaction(async (tx: DbTransaction) => {
+        await lockTableQueues(tx, w.tournamentId);
+        await recordWalkoverInTx(tx, first.id, { version: 1, winner: 'A', actor: 'test-actor' });
+        // The refill of the first call may have called the second match (raising its version): read it just before.
+        const [row] = await tx.select().from(matches).where(eq(matches.id, second.id));
+        await recordWalkoverInTx(tx, second.id, { version: row.version, winner: 'B', actor: 'test-actor' });
+      });
+      expect(await matchRow(db, first.id)).toMatchObject({ status: 'walkover', winnerId: first.a });
+      expect(await matchRow(db, second.id)).toMatchObject({ status: 'walkover', winnerId: second.b });
+      expect(await walkoverAudits(db, first.id)).toHaveLength(1);
+      expect(await walkoverAudits(db, second.id)).toHaveLength(1);
+    } finally {
       await cleanup();
     }
   });
