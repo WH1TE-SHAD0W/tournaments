@@ -3,6 +3,8 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
+import { refillTableQueues, lockTableQueues } from '../tables/service.js';
+import { resolveQueueDepth } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -73,8 +75,14 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
 }
 
 export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk') {
+  // Hash the PIN before the transaction so the locks are held for less time.
+  const refereePinHash = input.refereePin !== undefined ? await hashPin(input.refereePin) : undefined;
   return await db.transaction(async (tx) => {
-    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
+    // two settings updates cannot overwrite each other.
+    await lockTableQueues(tx, 'current');
+    await getOrCreateTournament(tx as unknown as Db);
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
 
     const updateData: Record<string, unknown> = {};
     let rawRegistrationKey: string | undefined = undefined;
@@ -103,7 +111,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     if (input.refereePin !== undefined) {
-      updateData.refereePinHash = await hashPin(input.refereePin);
+      updateData.refereePinHash = refereePinHash;
       updateData.pinVersion = beforeState.pinVersion + 1;
     } else {
       if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;
@@ -127,6 +135,11 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       before: sanitizeAuditState(beforeState) as unknown as Record<string, unknown>,
       after: sanitizeAuditState(afterState) as unknown as Record<string, unknown>,
     });
+
+    // TAB-003 AC1: a changed queue depth refills in the same transaction; lowering never removes queued matches.
+    if (resolveQueueDepth(beforeState.settings) !== resolveQueueDepth(afterState.settings)) {
+      await refillTableQueues(tx, { tournamentId: afterState.id, actorWho });
+    }
 
     return {
       ...afterState,
