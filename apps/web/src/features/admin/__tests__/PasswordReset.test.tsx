@@ -8,8 +8,10 @@ import { ResetPassword } from '../ResetPassword';
 import { AdminSignIn } from '../AdminSignIn';
 
 const mockNavigate = vi.fn();
+const mockPush = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ history: { push: mockPush } }),
   Link: ({ children, to, className }: { children: React.ReactNode; to: string; className?: string }) => (
     <a href={to} className={className}>
       {children}

@@ -34,13 +34,20 @@ export const MAX_PASSWORD_LENGTH = 128;
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */
 const SESSION_TIMEOUT_MS = 4000;
 const SIGN_IN_TIMEOUT_MS = 15000;
+/** The guard waits longer: slow venue Wi-Fi must not look like a lost session. */
+const GUARD_TIMEOUT_MS = 10000;
 
-/** fetch that gives up (throws) after `ms`, so a hang is handled like a lost connection. */
+/**
+ * fetch that gives up (throws) after `ms`. The timer also covers reading the body, so a server that sends headers
+ * and then stalls cannot hang the screen. The body is returned as a ready Response.
+ */
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const text = await res.text();
+    return new Response(text === '' ? null : text, { status: res.status, statusText: res.statusText, headers: res.headers });
   } finally {
     clearTimeout(timer);
   }
@@ -268,4 +275,52 @@ export async function requestVerificationEmail(email: string): Promise<RequestVe
   }
   if (res.ok) return { kind: 'sent' };
   return classifyRefusedRequest(res);
+}
+
+/** What the guard knows about the browser's session; `unreachable` is not the same as signed out. */
+export type SessionState = 'signed-in' | 'signed-out' | 'unreachable';
+
+/**
+ * Asks get-session and tells "nobody is signed in" (200 null, or 401) from "cannot tell" (no answer, a timeout,
+ * a 5xx, a page that is not JSON). Only the first is allowed to send the visitor to sign-in.
+ */
+export async function getSessionState(): Promise<SessionState> {
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, GUARD_TIMEOUT_MS);
+  } catch {
+    return 'unreachable';
+  }
+  if (res.status === 401) return 'signed-out';
+  if (!res.ok) return 'unreachable';
+  try {
+    const body: unknown = await res.json();
+    if (body === null) return 'signed-out';
+    if (typeof body === 'object' && 'session' in body && body.session) return 'signed-in';
+    return 'signed-out';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+/**
+ * The signed-in admin's display name or email, only if get-session gives it (body {session, user:{name?, email?}}).
+ * Returns null otherwise; nothing is stored.
+ */
+export async function getSessionUser(): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!body || typeof body !== 'object' || !('user' in body)) return null;
+    const user = body.user;
+    if (!user || typeof user !== 'object') return null;
+    for (const key of ['name', 'email'] as const) {
+      const value = (user as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value.trim() !== '') return value.trim();
+    }
+  } catch {
+    // No name to show.
+  }
+  return null;
 }

@@ -32,6 +32,7 @@ const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.w
 const cleanup = () => rtl.cleanup();
 const render = (ui: React.ReactElement) => rtl.render(ui);
 let key = '';
+let patchTournament: (id: string, body: unknown) => Response | Promise<Response>;
 let tokensToIssue: string[] = [];
 const requestIds: string[] = [];
 const resetSpy = vi.fn();
@@ -90,11 +91,13 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     app = createApp({ db: database.db });
     const passThrough = async (_c: unknown, next: () => Promise<Response | void>) => next();
     const admin = new Hono().route('/api/tournament', createTournamentRoutes(database.db, passThrough));
-    const open = await admin.request('/api/tournament', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-form-test' },
-      body: JSON.stringify({ registrationAction: 'open' }),
-    });
+    patchTournament = (id, body) =>
+      admin.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': id },
+        body: JSON.stringify(body),
+      });
+    const open = await patchTournament('req-open-form-test', { registrationAction: 'open', name: 'Rally Košice', venue: 'Košice' });
     key = ((await open.json()) as { registrationKey: string }).registrationKey;
 
     const jsdomName: string = 'jsdom';
@@ -114,6 +117,8 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
 
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      // The page also asks the public tournament route (the real router, not a copy of it).
+      if (url.startsWith('/api/public/tournament')) return app.request(url, init);
       if (!url.startsWith('/api/register')) return new Response('{}', { status: 404 });
       const headers = new Headers(init?.headers);
       const id = headers.get('x-request-id');
@@ -198,6 +203,43 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(rows.map((r) => r.name).sort()).toEqual(['Jakub Kováč', 'Mária Horváthová', 'Peter Novák']);
   }, 30_000);
 
+  it('REG-002 AC2: the form shows the name and place the server gives on its public route', async () => {
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(screen.getAllByText(/Rally Košice/).length).toBeGreaterThan(0));
+    expect(screen.getByText('Košice')).toBeTruthy();
+  }, 30_000);
+
+  it('REG-002 AC1: with the contact fields off the form does not show them', async () => {
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(requestIds.length).toBeGreaterThan(0));
+    await fillAndSubmit('Ľubomír Sloboda', '29', 'Muž');
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    expect(screen.queryByLabelText(/phoneLabel/)).toBeNull();
+    expect(screen.queryByLabelText(/emailLabel/)).toBeNull();
+    const row = (await database.db.select().from(players)).find((r) => r.name === 'Ľubomír Sloboda');
+    expect(row?.phone ?? null).toBeNull();
+    expect(row?.email ?? null).toBeNull();
+  }, 30_000);
+
+  it('REG-002 AC1: with the contact fields on the form shows them, the server stores them, and the browser storage holds none of them', async () => {
+    const enabled = await patchTournament('req-contact-on', { settings: { phoneEnabled: true, emailEnabled: true } });
+    expect(enabled.status).toBe(200);
+    setup(['valid-token']);
+    renderForm();
+    await screen.findByLabelText(/phoneLabel/);
+    fireEvent.change(screen.getByLabelText(/phoneLabel/), { target: { value: '+421 900 123 456' } });
+    fireEvent.change(screen.getByLabelText(/emailLabel/), { target: { value: 'dana.kovacova@example.test' } });
+    await fillAndSubmit('Dana Kováčová', '33', 'Žena');
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    const row = (await database.db.select().from(players)).find((r) => r.name === 'Dana Kováčová');
+    expect(row?.phone).toBe('+421 900 123 456');
+    expect(row?.email).toBe('dana.kovacova@example.test');
+    expect(JSON.stringify(Object.entries(localStorage))).not.toContain('example.test');
+    expect(JSON.stringify(Object.entries(localStorage))).not.toContain('900 123');
+  }, 30_000);
+
   it('REG-002 AC4: a lost answer does not make one person two: the retry gives one row and the same link', async () => {
     setup(['valid-token']);
     renderForm();
@@ -255,6 +297,8 @@ describe('REG-002 AC4: lost connection', () => {
     let calls = 0;
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       if (!String(input).includes('/api/register')) return new Response('{}', { status: 404 });
+      // The form's question about the optional fields (a GET) is not an attempt to register.
+      if (init?.method !== 'POST') return new Response(JSON.stringify({ open: true, valid: true, fields: { phone: false, email: false } }), { status: 200 });
       calls += 1;
       seen.push(new Headers(init?.headers).get('x-request-id') ?? '');
       if (calls === 1) throw new TypeError('Failed to fetch');

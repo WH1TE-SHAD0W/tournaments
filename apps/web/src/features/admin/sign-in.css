@@ -42,3 +42,4 @@
 .admin-signin-link:hover { color: var(--foreground); }
 .admin-signin-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 a.admin-signin-secondary { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.admin-signin-notice-plain { border-color: var(--border); }
