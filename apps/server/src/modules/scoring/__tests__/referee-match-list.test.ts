@@ -151,7 +151,18 @@ describe('SCO-002: the referee match list', () => {
         status: 'in_play',
         refereeName: 'Dušan',
         lock: 'other',
-        score: { currentSet: 3, pointsA: 4, pointsB: 6, setsA: 1, setsB: 1 },
+        score: {
+          currentSet: 3,
+          pointsA: 4,
+          pointsB: 6,
+          setsA: 1,
+          setsB: 1,
+          // SCO-007 AC1: the finished sets with their points, in order; the running set 3 is not one of them.
+          games: [
+            { index: 1, pointsA: 11, pointsB: 5 },
+            { index: 2, pointsA: 8, pointsB: 11 },
+          ],
+        },
       });
       // No device id sent: still "other".
       const anon = (await (await get(app, cookie)).json()) as RefereeMatchList;
@@ -254,6 +265,42 @@ describe('SCO-002: the referee match list', () => {
       expect(deviceIdSchema.safeParse('device-1').success).toBe(true);
       expect(deviceIdSchema.safeParse('').success).toBe(false);
       expect(DEVICE_ID_HEADER).toBe('x-device-id');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-007 AC1: the list gives the finished sets of a live match in set order, the running set left out', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      // Stored out of order on purpose: the list still answers in set order.
+      await db.delete(games).where(eq(games.matchId, 'm-live'));
+      await db.insert(games).values([
+        { id: 'g-b', matchId: 'm-live', index: 2, pointsA: 8, pointsB: 11, endedAt: new Date() },
+        { id: 'g-a', matchId: 'm-live', index: 1, pointsA: 11, pointsB: 5, endedAt: new Date() },
+        { id: 'g-run', matchId: 'm-live', index: 3, pointsA: 4, pointsB: 6 },
+      ]);
+      const { app, cookie } = await setup(db);
+      const live = ((await (await get(app, cookie)).json()) as RefereeMatchList).tables[1].matches[0];
+      expect(live.score?.games).toEqual([
+        { index: 1, pointsA: 11, pointsB: 5 },
+        { index: 2, pointsA: 8, pointsB: 11 },
+      ]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-007 AC1: a live match with no finished set has an empty list of sets, and the score carries nothing else', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      await db.delete(games).where(eq(games.matchId, 'm-live'));
+      const { app, cookie } = await setup(db);
+      const live = ((await (await get(app, cookie)).json()) as RefereeMatchList).tables[1].matches[0];
+      expect(live.score?.games).toEqual([]);
+      expect(Object.keys(live.score ?? {}).sort()).toEqual(['currentSet', 'games', 'lastTapSeq', 'pointsA', 'pointsB', 'setsA', 'setsB']);
     } finally {
       await cleanup();
     }
