@@ -200,6 +200,15 @@ export function createDivisionsRoutes(db: Db) {
     }
   );
 
+  // Admin groups board read: each group with its members, by position (DIV-007)
+  app.get(
+    '/:id/groups',
+    async (c) => {
+      const id = c.req.param('id') || '';
+      return c.json(await service.listGroupsWithMembers(db, id));
+    }
+  );
+
   // Admin get division group sizes and small division options (DIV-005)
   app.get(
     '/:id/group-sizes',
