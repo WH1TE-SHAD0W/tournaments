@@ -48,6 +48,11 @@ export function roundShown(match: PlayerPageMatch): number | null {
   return match.stage === 'group' ? match.round : null;
 }
 
+/** Whether an open match of the player has no table yet: the page then asks more often (dealt and called at once). */
+export function awaitingTable(page: PlayerPageData): boolean {
+  return page.matches.some((m) => (m.status === 'scheduled' || m.status === 'called' || m.status === 'in_play') && m.tableId === null);
+}
+
 /** The rank of a match on the page: a match in play, then called, then scheduled, then played, then cancelled. */
 const ORDER_RANK: Record<PlayerPageMatch['status'], number> = {
   in_play: 0,

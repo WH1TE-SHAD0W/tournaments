@@ -11,6 +11,7 @@ import {
   calledKey,
   calledView,
   divisionCompleted,
+  awaitingTable,
   groupView,
   isStale,
   orderMatches,
@@ -28,6 +29,8 @@ import {
 
 /** The page asks again every 30 s (a match with no table yet is not on the live feed). */
 export const PLAYER_POLL_MS = 30_000;
+/** While an open match of the player has no table yet, the page asks every 10 s: it may be dealt and called at once. */
+export const PLAYER_UNPLACED_POLL_MS = 10_000;
 /** While the socket is down (and the page is watching tables) the page asks every 3 s (LIV rule 7). */
 export const PLAYER_DOWN_POLL_MS = 3_000;
 /** How often the page checks whether its data has grown old (the threshold is two minutes). */
@@ -57,7 +60,7 @@ function openTableIds(page: PlayerPageData): string[] {
  * The player's page (DSH-006, REG-003 item 3). The first answer comes from the placeholder, which already asked the
  * server for the token; `initialData` is that answer, so the page does not ask twice. The page follows the live feed
  * of its open matches' tables: a refresh event (a call, a start, a queue move) asks the page again, a score tap does
- * not. The timer asks every 30 s, or every 3 s while the socket is down. A failed refetch keeps what is shown and
+ * not. The timer asks every 30 s (10 s while a match has no table yet, 3 s while the socket is down). A failed refetch keeps what is shown and
  * says it may be old, and so does data older than two minutes; a NOT_FOUND hands over to the neutral page.
  */
 export function PlayerPage({
@@ -76,13 +79,17 @@ export function PlayerPage({
   const connection = useLiveConnection();
   // Per mount, never the token: the cache entry belongs to this page instance only. It sits under liveKeys.player().
   const instance = useId();
+  // The interval is read from the cache on each render: the render after an answer sees that answer, so a match that
+  // just got its table moves the page back to 30 s (a function given to useQuery is not asked again on its own).
+  const shownNow = queryClient.getQueryData<PlayerPageData>([...liveKeys.player(), instance]) ?? initialData;
+  const awaiting = awaitingTable(shownNow);
   const query = useQuery<PlayerPageData, unknown>({
     queryKey: [...liveKeys.player(), instance],
     queryFn: ({ signal }) => fetchPlayerPage(token, signal),
     initialData,
     initialDataUpdatedAt: initialUpdatedAt,
     // 3 s only while the socket is wanted (tables watched, tab visible) and down; otherwise the 30 s timer.
-    refetchInterval: connection.wanted && !connection.connected ? PLAYER_DOWN_POLL_MS : PLAYER_POLL_MS,
+    refetchInterval: connection.wanted && !connection.connected ? PLAYER_DOWN_POLL_MS : awaiting ? PLAYER_UNPLACED_POLL_MS : PLAYER_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
@@ -96,12 +103,22 @@ export function PlayerPage({
   const liveTableIds = useMemo(() => openTableIds(data), [data]);
   useLiveTables(liveTableIds);
 
+  // The clock is read on a timer, not during render: the staleness changes on its own after two minutes.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), STALE_CHECK_MS);
+    return () => clearInterval(id);
+  }, []);
+
   // Coming back to the front asks again, after a random moment; a join to a request already on its way, so a burst
   // of visibility changes makes one request (cancelRefetch false).
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onVisible = () => {
-      if (document.visibilityState !== 'visible' || timer !== null) return;
+      if (document.visibilityState !== 'visible') return;
+      // The staleness is read again at once: a phone that wakes after a long sleep says so without waiting for the tick.
+      setNow(Date.now());
+      if (timer !== null) return;
       timer = setTimeout(() => {
         timer = null;
         void queryClient.refetchQueries({ queryKey: [...liveKeys.player(), instance], exact: true }, { cancelRefetch: false });
@@ -120,12 +137,6 @@ export function PlayerPage({
   }, [gone, onGone]);
 
   const failed = query.isError && !gone;
-  // The clock is read on a timer, not during render: the staleness changes on its own after two minutes.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), STALE_CHECK_MS);
-    return () => clearInterval(id);
-  }, []);
   const stale = isStale(query.dataUpdatedAt, now, failed);
 
   const called = calledView(data);
@@ -163,31 +174,6 @@ export function PlayerPage({
         </a>
       </header>
 
-      {called && (
-        <section
-          aria-label={t('called.title')}
-          className="called-match-banner sticky top-0 z-20 shadow-md"
-        >
-          <div className="called-banner-icon" aria-hidden="true"><MapPin /></div>
-          <div className="called-banner-copy min-w-0">
-            <span>{t('called.title')}</span>
-            <strong className="break-words [overflow-wrap:anywhere]">{tableLine(called, t)}</strong>
-            <small className="break-words [overflow-wrap:anywhere]">
-              {called.tableLabel === null ? t('called.hintNoTable') : t('called.hintTable')}
-            </small>
-            <small className="break-words font-semibold [overflow-wrap:anywhere]">{opponentLine(called.opponent, t)}</small>
-            {stale && <small className="break-words [overflow-wrap:anywhere]">{t('called.stale')}</small>}
-          </div>
-          {calledMatch && (
-            <div className="called-banner-time">
-              {roundShown(calledMatch) !== null && <span>{t('matches.round', { round: calledMatch.round })}</span>}
-              <span>{t(STAGE_KEY[calledMatch.stage])}</span>
-            </div>
-          )}
-          <span className="called-banner-pulse" aria-hidden="true" />
-        </section>
-      )}
-
       <div className="player-profile-content">
         <section aria-labelledby="player-identity-name" className="player-identity-card">
           <div className="player-identity-main">
@@ -213,6 +199,30 @@ export function PlayerPage({
           </div>
         </section>
 
+        {called && (
+          <section
+            aria-label={t('called.title')}
+            className="called-match-banner sticky top-0 z-20"
+          >
+            <div className="called-banner-icon" aria-hidden="true"><MapPin /></div>
+            <div className="called-banner-copy min-w-0">
+              <span>{t('called.title')}</span>
+              <strong className="break-words [overflow-wrap:anywhere]">{tableLine(called, t)}</strong>
+              <small className="break-words [overflow-wrap:anywhere]">
+                {called.tableLabel === null ? t('called.hintNoTable') : t('called.hintTable')}
+              </small>
+              <small className="break-words font-semibold [overflow-wrap:anywhere]">{opponentLine(called.opponent, t)}</small>
+              {stale && <small className="break-words [overflow-wrap:anywhere]">{t('called.stale')}</small>}
+            </div>
+            {calledMatch && (
+              <div className="called-banner-time">
+                {roundShown(calledMatch) !== null && <span>{t('matches.round', { round: calledMatch.round })}</span>}
+                <span>{t(STAGE_KEY[calledMatch.stage])}</span>
+              </div>
+            )}
+            <span className="called-banner-pulse" aria-hidden="true" />
+          </section>
+        )}
         <Panel id="player-next" heading={t('next.heading')} className="mt-3.5">
           {data.nextMatch ? (
             <MatchCard match={data.nextMatch} />
@@ -232,7 +242,7 @@ export function PlayerPage({
             <GroupBody data={data} state={groupState} ownIndex={ownIndex} ownRow={ownRow} />
           </section>
 
-          <Panel id="player-matches" heading={t('matches.heading')} eyebrow={t('matches.eyebrow')} aside={t('matches.count', { count: matches.length })}>
+          <Panel id="player-matches" heading={t('matches.heading')} eyebrow={t('matches.eyebrow')} aside={t('matches.count', { number: String(matches.length).padStart(2, '0') })}>
             {matches.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('matches.none')}</p>
             ) : (
@@ -378,8 +388,8 @@ function MatchCard({ match }: { match: PlayerPageMatch }) {
     <article className={called ? 'fixture-item fixture-called' : 'fixture-item'}>
       <div className="fixture-details min-w-0">
         <span className="fixture-phase break-words">
+          {round !== null && `${t('matches.round', { round })} · `}
           {t(STAGE_KEY[match.stage])}
-          {round !== null && ` · ${t('matches.round', { round })}`}
         </span>
         <strong className="break-words [overflow-wrap:anywhere]">
           {match.opponent ? t('matches.opponent', { name: match.opponent.name }) : t('matches.opponentNone')}

@@ -130,21 +130,12 @@
   .player-identity-meta { font-size: 7px; }
   .player-next-step > div span { max-width: 150px; }
 }
-@media (max-width: 620px) {
-  .brand { font-size: 17px; }
-  .brand-mark { transform: scale(.88) skew(-16deg); }
-  .profile-button { width: 30px; height: 30px; }
-}
 
-/* The brand mark in the page header (the prototype's, same rules). */
-.brand { display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; color: var(--foreground); text-decoration: none; font-size: 19px; font-weight: 850; letter-spacing: -.06em; }
-.brand-period { color: var(--primary); }
-.brand-mark { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; gap: 2px; transform: skew(-16deg); }
-.brand-mark span { display: block; width: 5px; border-radius: 3px; background: var(--primary); }
-.brand-mark span:nth-child(1) { height: 12px; opacity: .65; }
-.brand-mark span:nth-child(2) { height: 20px; }
-.brand-mark span:nth-child(3) { height: 15px; opacity: .8; }
-.profile-button { width: 33px; height: 33px; border: 1px solid #ff6a1366; border-radius: 50%; color: var(--primary); background: #ff6a1314; font-size: 11px; font-weight: 750; }
-.brand { font-size: 17px; }
-.brand-mark { transform: scale(.88) skew(-16deg); }
-.profile-button { width: 30px; height: 30px; }
+/* The brand in the page header (the prototype's rules), scoped so the referee's own brand mark is not restyled. */
+.player-flow-header .brand { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; gap: 10px; color: var(--foreground); text-decoration: none; font-size: 19px; font-weight: 850; letter-spacing: -.06em; }
+.player-flow-header .brand-period { color: var(--primary); }
+.player-flow-header .brand-mark { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; gap: 2px; transform: skew(-16deg); }
+.player-flow-header .brand-mark span { display: block; width: 5px; border-radius: 3px; background: var(--primary); }
+.player-flow-header .brand-mark span:nth-child(1) { height: 12px; opacity: .65; }
+.player-flow-header .brand-mark span:nth-child(2) { height: 20px; }
+.player-flow-header .brand-mark span:nth-child(3) { height: 15px; opacity: .8; }

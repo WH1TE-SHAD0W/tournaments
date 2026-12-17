@@ -4,10 +4,18 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RpcError } from '@/lib/rpc';
 import { liveKeys } from '@/lib/live';
-import { PlayerPage, PLAYER_POLL_MS, PLAYER_VISIBLE_JITTER_MS } from '../PlayerPage';
+import { PlayerPage, PLAYER_DOWN_POLL_MS, PLAYER_POLL_MS, PLAYER_UNPLACED_POLL_MS, PLAYER_VISIBLE_JITTER_MS } from '../PlayerPage';
 import type { PlayerPageData, PlayerPageMatch } from '../player-model';
 
 const mockPlayerGet = vi.fn();
+
+// The socket never opens in jsdom: the connection is set by each test (connected unless a test says otherwise).
+let mockConnection = { connected: true, wanted: true, since: 0 };
+vi.mock('@/lib/live', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/live')>()),
+  useLiveTables: () => undefined,
+  useLiveConnection: () => mockConnection,
+}));
 
 vi.mock('@/lib/api', () => ({
   api: { api: { player: { $get: (...args: unknown[]) => mockPlayerGet(...args) } } },
@@ -46,7 +54,7 @@ function answer(over: Partial<PlayerPageData> = {}): PlayerPageData {
     },
     matches: [
       match({ id: 'm1', status: 'completed', winner: 'me', setsWon: 2, setsLost: 0, sets: [{ mine: 11, theirs: 5 }, { mine: 11, theirs: 7 }] }),
-      match({ id: 'm2', status: 'scheduled', opponent: { id: 'p-eva', name: 'Eva Hudáková' }, round: 2 }),
+      match({ id: 'm2', status: 'scheduled', opponent: { id: 'p-eva', name: 'Eva Hudáková' }, round: 2, tableId: 't2' }),
     ],
     nextMatch: null,
     called: null,
@@ -241,14 +249,16 @@ describe('DSH-006 AC2, TAB-005 AC2: the called banner', () => {
     vi.useRealTimers();
   });
 
-  it('TAB-005 AC2: while the match is called the banner shows the title, the table and the opponent, at the top of the page', () => {
+  it('TAB-005 AC2: while the match is called the banner shows the title, the table and the opponent, sticky, under the identity card', () => {
     renderPage(answer({ called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }));
     const banner = screen.getByRole('region', { name: 'called.title' });
     expect(banner.textContent).toContain('called.title');
     expect(banner.textContent).toContain('called.table|{"label":"4"}');
     expect(banner.textContent).toContain('called.opponent|{"name":"Eva Hudáková"}');
     expect(banner.className).toContain('sticky');
-    expect(banner.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(screen.getByRole('region', { name: 'next.heading' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('TAB-005 AC2: a call without a table or an opponent shows the true text, never an empty place', () => {
@@ -278,20 +288,23 @@ describe('DSH-006 AC2, TAB-005 AC2: the called banner', () => {
     mockPlayerGet.mockImplementation(() => reply(live));
     renderPage(answer());
     const region = document.querySelector<HTMLElement>('p.sr-only')!;
-    const changes: string[] = [];
-    const observer = new MutationObserver(() => changes.push(region.textContent ?? ''));
+    // every text the announcement region shows, in order (a repeat of the same text is not a new announcement)
+    const shown: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = region.textContent ?? '';
+      if (shown[shown.length - 1] !== text) shown.push(text);
+    });
     observer.observe(region, { childList: true, characterData: true, subtree: true });
 
     await advance(PLAYER_POLL_MS);
     await waitFor(() => expect(region.textContent).toContain('called.table'));
-    const afterCall = changes.length;
-    expect(afterCall).toBeGreaterThan(0);
-
     await advance(PLAYER_POLL_MS);
     await advance(PLAYER_POLL_MS);
     expect(mockPlayerGet).toHaveBeenCalledTimes(3);
-    expect(changes.length).toBe(afterCall);
     observer.disconnect();
+    // one announcement: the call's text, and nothing after it
+    expect(shown.filter((t) => t !== '')).toEqual([region.textContent]);
+    expect(region.textContent).toContain('called.table|');
   });
 });
 
@@ -349,6 +362,51 @@ describe('DSH-006 AC2, TAB-005 AC2: the banner is never shown as current when it
     mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm3', tableLabel: '5', opponent: { id: 'p-zuzana', name: 'Zuzana Balážová' } } })));
     await advance(PLAYER_POLL_MS);
     await waitFor(() => expect(region.textContent).toContain('Zuzana Balážová'));
+  });
+});
+
+describe('DSH-006 AC2: the page asks sooner while a match of the player has no table yet', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockConnection = { connected: true, wanted: true, since: 0 };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('DSH-006 AC2: while the socket is down the page asks every 3 s, and every 30 s when it is up again', async () => {
+    mockConnection = { connected: false, wanted: true, since: 0 };
+    mockPlayerGet.mockImplementation(() => reply(answer()));
+    renderPage(answer());
+    await advance(PLAYER_DOWN_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(1);
+    mockConnection = { connected: true, wanted: true, since: 0 };
+    await advance(PLAYER_DOWN_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(1);
+    await advance(PLAYER_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('DSH-006 AC2: a match with no table is asked every 10 s, and the page goes back to 30 s once every match has a table', async () => {
+    const unplaced = answer({ matches: [match({ id: 'm2', status: 'scheduled', tableId: null })] });
+    mockPlayerGet.mockImplementation(() => reply(unplaced));
+    renderPage(unplaced);
+
+    await advance(PLAYER_UNPLACED_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(1);
+
+    // dealt and called at once: the next answer has the table, so the page goes back to the 30 s timer
+    mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm2', tableLabel: '1', opponent: null }, matches: [match({ id: 'm2', status: 'called', called: true, tableId: 't1', tableLabel: '1' })] })));
+    await advance(PLAYER_UNPLACED_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('region', { name: 'called.title' })).toBeTruthy();
+
+    await advance(PLAYER_UNPLACED_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(2);
+    await advance(PLAYER_POLL_MS);
+    expect(mockPlayerGet).toHaveBeenCalledTimes(3);
   });
 });
 

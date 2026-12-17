@@ -92,10 +92,12 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
 
     await page.goto(`/player?token=${TOKEN}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Jakub Kováč' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Tvoje zápasy' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Tvoje zápasy' }).locator('article')).toHaveCount(10);
+    await expect(page.getByRole('region', { name: 'Zápasy' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zápasy' }).locator('article')).toHaveCount(10);
     await expect(page.getByText('Delíš sa o 2. miesto')).toHaveCount(0);
     await expect(page.getByText('Tvoje poradie: 2. miesto')).toBeVisible();
+    // the header's home link is a 44 px touch target
+    expect((await page.locator('.player-flow-header .brand').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

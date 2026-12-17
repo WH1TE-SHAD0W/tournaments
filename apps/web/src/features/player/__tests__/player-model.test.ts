@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  awaitingTable,
   calledKey,
   calledView,
   divisionCompleted,
@@ -56,6 +57,12 @@ function page(over: Partial<PlayerPageData> = {}): PlayerPageData {
 }
 
 describe('DSH-006 AC1: the player page model', () => {
+  it('DSH-006 AC2: an open match with no table is awaited; a finished match with no table is not', () => {
+    expect(awaitingTable(page({ matches: [match({ id: 'a', status: 'scheduled', tableId: null })] }))).toBe(true);
+    expect(awaitingTable(page({ matches: [match({ id: 'b', status: 'called', tableId: 't1' })] }))).toBe(false);
+    expect(awaitingTable(page({ matches: [match({ id: 'c', status: 'completed', tableId: null })] }))).toBe(false);
+  });
+
   it('DSH-006 AC1: no division gives no position and claims nothing about the place in a division', () => {
     expect(groupView(page({ division: null, group: null }))).toEqual({ kind: 'none' });
   });
