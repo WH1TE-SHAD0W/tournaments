@@ -36,7 +36,12 @@
       "rateLimitedMinutes_other": "Príliš veľa pokusov. Skúste to znova o {{count}} minút.",
       "rateLimitedMinutes": "Príliš veľa pokusov. Skúste to znova o {{count}} minút.",
       "signOut": "Odhlásenie sa nepodarilo. Skúste to znova.",
-      "general": "Prihlásenie sa nepodarilo. Skúste to znova."
+      "general": "Prihlásenie sa nepodarilo. Skúste to znova.",
+      "rateLimitedSeconds_one": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundu.",
+      "rateLimitedSeconds_few": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
+      "rateLimitedSeconds_many": "Príliš veľa pokusov. Skúste to znova o {{count}} sekundy.",
+      "rateLimitedSeconds_other": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd.",
+      "rateLimitedSeconds": "Príliš veľa pokusov. Skúste to znova o {{count}} sekúnd."
     },
     "forgot": "Zabudli ste heslo?",
     "passwordChanged": "Heslo je zmenené. Prihláste sa novým heslom."

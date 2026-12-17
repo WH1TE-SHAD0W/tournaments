@@ -20,6 +20,7 @@ export function AdminSignIn({ passwordChanged = false }: { passwordChanged?: boo
   const [pending, setPending] = useState(false);
   const [session, setSession] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
   const sending = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -49,7 +50,10 @@ export function AdminSignIn({ passwordChanged = false }: { passwordChanged?: boo
       void navigate({ to: '/admin' });
       return;
     }
-    if (result.kind === 'invalid') setPassword('');
+    if (result.kind === 'invalid') {
+      setPassword('');
+      passwordRef.current?.focus();
+    }
     setError(result);
   }
 
@@ -84,7 +88,8 @@ export function AdminSignIn({ passwordChanged = false }: { passwordChanged?: boo
     }
   }
 
-  const invalid = error !== null;
+  // Only an empty or a refused entry marks the fields; a lost connection or a rate limit is not their fault.
+  const invalid = error !== null && (error.kind === 'empty' || error.kind === 'invalid');
 
   return (
     <AuthShell
@@ -153,6 +158,7 @@ export function AdminSignIn({ passwordChanged = false }: { passwordChanged?: boo
             </label>
             <input
               id="admin-password"
+              ref={passwordRef}
               name="password"
               className="admin-signin-input"
               type="password"

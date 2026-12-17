@@ -75,7 +75,7 @@ describe('ADM-001 AC1: password reset screens', () => {
     fakeFetch(() => reply(429, {}, { 'X-Retry-After': '45' }));
     render(<ForgotPassword />);
     await askFor(EMAIL);
-    expect(await screen.findByText('Príliš veľa pokusov. Skúste to znova o 1 minútu.')).toBeInTheDocument();
+    expect(await screen.findByText('Príliš veľa pokusov. Skúste to znova o 45 sekúnd.')).toBeInTheDocument();
     cleanup();
     fakeFetch(() => {
       throw new TypeError('fetch failed');
@@ -160,5 +160,45 @@ describe('ADM-001 AC1: password reset screens', () => {
     render(<AdminSignIn passwordChanged />);
     expect(await screen.findByRole('link', { name: 'Zabudli ste heslo?' })).toHaveAttribute('href', '/admin/forgot-password');
     expect(screen.getByRole('status')).toHaveTextContent('Heslo je zmenené');
+  });
+
+  it('ADM-001 AC1: a 2xx without the library answer is not a success', async () => {
+    fakeFetch(() => new Response('<html>proxy</html>', { status: 200 }));
+    render(<ResetPassword />);
+    await setPasswords(NEW_PASSWORD, NEW_PASSWORD);
+    expect(await screen.findByText('Heslo sa nepodarilo nastaviť. Skúste to znova.')).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalledWith({ to: '/admin/sign-in', search: { reset: true } });
+  });
+
+  it('ADM-001 AC1: a lost connection does not mark the fields invalid, a mismatch does and focuses the first', async () => {
+    fakeFetch(() => {
+      throw new TypeError('fetch failed');
+    });
+    render(<ResetPassword />);
+    await setPasswords(NEW_PASSWORD, NEW_PASSWORD);
+    await screen.findByText(/Nie je spojenie so serverom/);
+    expect(screen.getByLabelText('NOVÉ HESLO')).toHaveAttribute('aria-invalid', 'false');
+    await setPasswords(NEW_PASSWORD, 'other-test-password-not-real');
+    await screen.findByText('Heslá sa nezhodujú.');
+    expect(screen.getByLabelText('NOVÉ HESLO')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('NOVÉ HESLO')).toHaveFocus();
+  });
+
+  it('ADM-001 AC1: a hanging request ends with the connection error and frees the button', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fakeFetch(
+        (_url, init) =>
+          new Promise<Response>((_r, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError')))),
+      );
+      render(<ResetPassword />);
+      await setPasswords(NEW_PASSWORD, NEW_PASSWORD);
+      expect(await screen.findByRole('button', { name: /Ukladá sa/ })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(15100);
+      expect(await screen.findByText(/Nie je spojenie so serverom/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nastaviť heslo/ })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

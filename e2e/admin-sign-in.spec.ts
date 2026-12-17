@@ -8,15 +8,18 @@ async function fakeAuth(
   page: Page,
   opts: { session?: boolean; signIn?: { status: number; body?: object; headers?: Record<string, string> } },
 ) {
+  // The session cookie exists only after a 2xx sign-in, as on the real server.
+  let signedIn = false;
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(opts.session ? { session: { id: 's' }, user: { id: 'u' } } : null),
+      body: JSON.stringify(opts.session || signedIn ? { session: { id: 's' }, user: { id: 'u' } } : null),
     }),
   );
   await page.route('**/api/auth/sign-in/email', (route) => {
     const r = opts.signIn ?? { status: 200, body: {} };
+    if (r.status < 300) signedIn = true;
     return route.fulfill({
       status: r.status,
       contentType: 'application/json',

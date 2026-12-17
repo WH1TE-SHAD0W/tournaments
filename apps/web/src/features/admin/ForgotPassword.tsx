@@ -11,6 +11,8 @@ export function ForgotPassword() {
   const { t } = useTranslation('admin');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  // Only an empty or refused entry marks the field; a lost connection or a rate limit is not its fault.
+  const [fieldError, setFieldError] = useState(false);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const sending = useRef(false);
@@ -20,11 +22,13 @@ export function ForgotPassword() {
     if (sending.current) return;
     if (email.trim() === '') {
       setError(t('forgot.error.empty'));
+      setFieldError(true);
       return;
     }
     sending.current = true;
     setPending(true);
     setError('');
+    setFieldError(false);
     const result = await requestPasswordReset(email.trim());
     sending.current = false;
     setPending(false);
@@ -34,6 +38,7 @@ export function ForgotPassword() {
         break;
       case 'invalid-email':
         setError(t('forgot.error.invalid'));
+        setFieldError(true);
         break;
       case 'rate-limited':
         setError(rateLimitText(t, result.retryAfterSeconds));
@@ -76,8 +81,9 @@ export function ForgotPassword() {
             onChange={(e) => {
               setEmail(e.target.value);
               setError('');
+              setFieldError(false);
             }}
-            aria-invalid={error !== ''}
+            aria-invalid={fieldError}
             aria-describedby="admin-forgot-error"
           />
           <p id="admin-forgot-error" className="admin-signin-error" role="alert">

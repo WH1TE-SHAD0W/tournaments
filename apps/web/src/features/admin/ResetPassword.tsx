@@ -26,6 +26,8 @@ export function ResetPassword() {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState(false);
+  const firstRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
 
@@ -38,12 +40,18 @@ export function ResetPassword() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current) return;
-    if (password.length < MIN_PASSWORD_LENGTH) return setError(t('reset.error.tooShort', { count: MIN_PASSWORD_LENGTH }));
-    if (password.length > MAX_PASSWORD_LENGTH) return setError(t('reset.error.tooLong', { count: MAX_PASSWORD_LENGTH }));
-    if (password !== repeat) return setError(t('reset.error.mismatch'));
+    const refuse = (message: string) => {
+      setError(message);
+      setFieldError(true);
+      firstRef.current?.focus();
+    };
+    if (password.length < MIN_PASSWORD_LENGTH) return refuse(t('reset.error.tooShort', { count: MIN_PASSWORD_LENGTH }));
+    if (password.length > MAX_PASSWORD_LENGTH) return refuse(t('reset.error.tooLong', { count: MAX_PASSWORD_LENGTH }));
+    if (password !== repeat) return refuse(t('reset.error.mismatch'));
     sending.current = true;
     setPending(true);
     setError('');
+    setFieldError(false);
     const result = await resetPassword(token, password);
     sending.current = false;
     setPending(false);
@@ -57,9 +65,9 @@ export function ResetPassword() {
         setLinkBad(true);
         return;
       case 'too-short':
-        return setError(t('reset.error.tooShort', { count: MIN_PASSWORD_LENGTH }));
+        return refuse(t('reset.error.tooShort', { count: MIN_PASSWORD_LENGTH }));
       case 'too-long':
-        return setError(t('reset.error.tooLong', { count: MAX_PASSWORD_LENGTH }));
+        return refuse(t('reset.error.tooLong', { count: MAX_PASSWORD_LENGTH }));
       case 'rate-limited':
         return setError(rateLimitText(t, result.retryAfterSeconds));
       case 'network':
@@ -93,6 +101,7 @@ export function ResetPassword() {
           </label>
           <input
             id="admin-new-password"
+            ref={firstRef}
             name="new-password"
             className="admin-signin-input"
             type="password"
@@ -101,8 +110,9 @@ export function ResetPassword() {
             onChange={(e) => {
               setPassword(e.target.value);
               setError('');
+              setFieldError(false);
             }}
-            aria-invalid={error !== ''}
+            aria-invalid={fieldError}
             aria-describedby="admin-reset-error"
           />
           <label className="admin-signin-label" htmlFor="admin-repeat-password">
@@ -118,8 +128,9 @@ export function ResetPassword() {
             onChange={(e) => {
               setRepeat(e.target.value);
               setError('');
+              setFieldError(false);
             }}
-            aria-invalid={error !== ''}
+            aria-invalid={fieldError}
             aria-describedby="admin-reset-error"
           />
           <p id="admin-reset-error" className="admin-signin-error" role="alert">
