@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMulberry32 } from './rng';
-import { drawGroups } from './draw';
+import { drawGroups, fitGroupSizes } from './draw';
 
 describe('Group draw (RUL-006 AC1, AC3, AC4)', () => {
   it('RUL-006 AC1: a random draw places every unpinned player; with the same random seed it gives the same result', () => {
@@ -43,5 +43,25 @@ describe('Group draw (RUL-006 AC1, AC3, AC4)', () => {
       expect(resultN.find(a => a.playerId === 'p6')).toEqual({ playerId: 'p6', groupId: 'group-2', pinned: true });
       expect(resultN.find(a => a.playerId === 'p2')).toEqual({ playerId: 'p2', groupId: 'group-1' });
     }
+  });
+});
+
+describe('Group capacities with pins (RUL-006 AC3)', () => {
+  it('RUL-006 AC3: an overfull group gets more places and the others shrink evenly', () => {
+    expect(fitGroupSizes([4, 3, 3], 10, [6, 0, 0])).toEqual([6, 2, 2]);
+  });
+
+  it('RUL-006 AC3: a pinned group is filled to its normal size like any other', () => {
+    expect(fitGroupSizes([4, 4, 3], 11, [2, 0, 0])).toEqual([4, 4, 3]);
+    expect(fitGroupSizes([4, 4, 3], 11, [4, 0, 0])).toEqual([4, 4, 3]);
+  });
+
+  it('RUL-006 AC3: with every group fully fixed the sizes are the fixed counts', () => {
+    expect(fitGroupSizes([4, 3, 3], 10, [3, 4, 3])).toEqual([3, 4, 3]);
+  });
+
+  it('RUL-006 AC3: pins that cannot fit return null', () => {
+    expect(fitGroupSizes([4, 3], 7, [5, 4])).toBeNull();
+    expect(fitGroupSizes([3, 3], 7, [0, 0])).toEqual([4, 3]);
   });
 });

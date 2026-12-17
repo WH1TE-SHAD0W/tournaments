@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, jsonb } from 'drizzle-orm/pg-core';
 import { tournaments } from '../tournament/schema.js';
 
 /**
@@ -16,8 +16,10 @@ export const divisions = pgTable('divisions', {
   groupSize: integer('group_size').notNull().default(4),
   groupCount: integer('group_count'),
   qualifiersCount: integer('qualifiers_count').notNull().default(2),
-  bracketMode: text('bracket_mode', { enum: ['single_elimination', 'double_elimination'] }).notNull().default('single_elimination'),
+  qualifiersMode: text('qualifiers_mode', { enum: ['per_group', 'total'] }).notNull().default('per_group'),
+  bracketMode: text('bracket_mode', { enum: ['byes', 'play_in'] }).notNull().default('byes'),
   tieDecider: text('tie_decider', { enum: ['head_to_head', 'sets_diff', 'points_diff'] }).notNull().default('head_to_head'),
+  tieDraw: jsonb('tie_draw'), // nullable: the tie draw's seed and the chosen player ids (ids only, no names); shape validated where it is read
   bestOfOverrides: text('best_of_overrides').notNull().default('{}'), // Stored JSON configuration for stage/round best-of overrides
   stage: text('stage', { enum: ['pool', 'started', 'group_stage', 'playoffs', 'completed'] }).notNull().default('pool'),
   startTime: timestamp('start_time', { withTimezone: true }),
