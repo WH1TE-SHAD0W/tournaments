@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,7 +64,7 @@ describe('PLT-005 AC1: GET /health', () => {
         const { createHealthRoutes } = await import('../routes.js');
         const route = createHealthRoutes(ctx.db, listener, {
           timeoutMs: 100,
-          probe: (db) => db.execute(sql`SELECT pg_sleep(2)`),
+          probe: (client) => client.query('SELECT pg_sleep(2)'),
         });
         const started = Date.now();
         const res = await route.request('/');
@@ -97,13 +98,131 @@ describe('PLT-005 AC1: GET /health', () => {
     }
   });
 
+  it('PLT-005 AC1: a database with more migrations than the image lists stays healthy (rollback to an older image)', async () => {
+    const ctx = await createTestDatabase();
+    const folder = mkdtempSync(join(tmpdir(), 'health-migrations-'));
+    try {
+      mkdirSync(join(folder, 'meta'));
+      const applied = (await ctx.db.execute(sql`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`)).rows[0].n as number;
+      expect(applied).toBeGreaterThan(1);
+      const entries = Array.from({ length: applied - 1 }, (_, i) => ({ idx: i, tag: `000${i}_x`, when: i }));
+      writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify({ entries }));
+      await withListener(ctx, async (listener) => {
+        const { createHealthRoutes } = await import('../routes.js');
+        const res = await createHealthRoutes(ctx.db, listener, { migrationsFolder: folder }).request('/');
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ status: 'ok', checks: { database: 'ok', migrations: 'ok', live: 'ok' } });
+      });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+      await ctx.cleanup();
+    }
+  });
+
+  it('PLT-005 AC1: a hanging database over many probes never uses up the pool and never runs two checks at once', async () => {
+    const ctx = await createTestDatabase();
+    try {
+      await withListener(ctx, async (listener) => {
+        const { createHealthRoutes } = await import('../routes.js');
+        const poolBefore = ctx.pool.totalCount;
+        let active = 0;
+        let maxActive = 0;
+        let started = 0;
+        const route = createHealthRoutes(ctx.db, listener, {
+          timeoutMs: 100,
+          cacheMs: 0,
+          probe: async (client) => {
+            started += 1;
+            active += 1;
+            maxActive = Math.max(maxActive, active);
+            try {
+              await client.query('SELECT pg_sleep(30)');
+            } finally {
+              active -= 1;
+            }
+          },
+        });
+        // 15 waves of 5 probes arriving together, each wave after the previous one ended: far more than the pool's 10 connections.
+        for (let wave = 0; wave < 15; wave += 1) {
+          const results = await Promise.all(Array.from({ length: 5 }, () => route.request('/')));
+          expect(results.every((r) => r.status === 503)).toBe(true);
+        }
+        expect(started).toBeGreaterThanOrEqual(15);
+        expect(maxActive).toBe(1);
+        // The pool was never touched by the checks, and the server's own queries still work.
+        expect(ctx.pool.totalCount).toBe(poolBefore);
+        expect(ctx.pool.waitingCount).toBe(0);
+        // Postgres also stops the sleeping queries itself (statement_timeout), a moment after the socket is gone.
+        await vi.waitFor(
+          async () => {
+            const rows = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%pg_sleep(30)%' AND pid <> pg_backend_pid()`);
+            expect(rows.rows[0].n).toBe(0);
+          },
+          { timeout: 3000, interval: 100 },
+        );
+      });
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it('PLT-005 AC1: a full pool does not make the server look dead', async () => {
+    const ctx = await createTestDatabase();
+    const held: pg.PoolClient[] = [];
+    try {
+      for (let i = 0; i < 10; i += 1) held.push(await ctx.pool.connect());
+      await withListener(ctx, async (listener) => {
+        const { createHealthRoutes } = await import('../routes.js');
+        const res = await createHealthRoutes(ctx.db, listener).request('/');
+        expect(res.status).toBe(200);
+      });
+    } finally {
+      for (const c of held) c.release();
+      await ctx.cleanup();
+    }
+  });
+
+  it('PLT-005 AC1: the journal is read once, when the checker is made', async () => {
+    const ctx = await createTestDatabase();
+    const folder = mkdtempSync(join(tmpdir(), 'health-migrations-'));
+    try {
+      mkdirSync(join(folder, 'meta'));
+      const journal = join(folder, 'meta', '_journal.json');
+      writeFileSync(journal, JSON.stringify({ entries: [] }));
+      await withListener(ctx, async (listener) => {
+        const { createHealthChecker } = await import('../service.js');
+        const check = createHealthChecker(ctx.db, listener, { migrationsFolder: folder, cacheMs: 0 });
+        expect((await check()).ok).toBe(true);
+        rmSync(journal);
+        expect((await check()).ok).toBe(true);
+      });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+      await ctx.cleanup();
+    }
+  });
+
   it('PLT-005 AC1: no rate limit, a flood of probes costs at most two database queries per interval, and the answer holds no host, version or data', async () => {
     const ctx = await createTestDatabase();
     try {
       await withListener(ctx, async (listener) => {
         const app = createApp({ db: ctx.db, listener, logger: createLogger(() => undefined) });
-        const results = await Promise.all(Array.from({ length: 200 }, () => app.request('/health')));
+        const seen: string[] = [];
+        const original = pg.Client.prototype.query;
+        const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+          const first = args[0];
+          seen.push(typeof first === 'string' ? first : ((first as { text?: string })?.text ?? ''));
+          return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as typeof original);
+        let results: Response[];
+        try {
+          results = await Promise.all(Array.from({ length: 200 }, () => app.request('/health')));
+        } finally {
+          spy.mockRestore();
+        }
         expect(results.every((r) => r.status === 200)).toBe(true);
+        // 200 probes at once: exactly two queries reached Postgres (the answer check and the migration count).
+        expect(seen.filter((q) => /SELECT 1|__drizzle_migrations/.test(q))).toHaveLength(2);
         const text = await results[0].text();
         expect(text).not.toMatch(/postgres|localhost|version|\d+\.\d+\.\d+|test_/i);
         expect(text).not.toContain(new URL(ctx.connectionString).hostname + ':');

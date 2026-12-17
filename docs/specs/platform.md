@@ -69,7 +69,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
   2. An external monitor outside DkIT checks the public address and `/health` and alerts a phone.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+- **Default:** "The `/health` migration check passes when the database has applied at least as many
+  migrations as the running image lists, so a rollback to an older image on a newer database stays
+  healthy; fewer applied than listed is `503`. The database check uses its own connection with one
+  2-second limit, so a hanging database cannot use up the app's connections."
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
+  database limit settled by default.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
