@@ -22,8 +22,8 @@ async function setup(db: Db, tableCount = 4) {
   };
   const deny = async (c: { json: (b: unknown, s: number) => Response }) => c.json({ code: 'UNAUTHORIZED' }, 401);
   return {
-    app: registerErrorHandlers(new Hono().route('/api/tables', createTablesRoutes(db, admin as never))),
-    denied: registerErrorHandlers(new Hono().route('/api/tables', createTablesRoutes(db, deny as never))),
+    app: registerErrorHandlers(new Hono().use('*', admin as never).route('/api/tables', createTablesRoutes(db))),
+    denied: registerErrorHandlers(new Hono().use('*', deny as never).route('/api/tables', createTablesRoutes(db))),
   };
 }
 

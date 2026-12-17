@@ -35,7 +35,7 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
       }
 
       const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/tables', createTablesRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().use('*', mockAdminAuth).route('/api/tables', createTablesRoutes(db)));
 
       // GET list tables
       const getRes = await app.request('/api/tables');

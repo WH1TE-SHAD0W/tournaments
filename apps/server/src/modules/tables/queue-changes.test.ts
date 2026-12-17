@@ -45,7 +45,7 @@ function appFor(db: Db) {
     c.set('user', { email: 'admin1@example.test' });
     await next();
   };
-  return registerErrorHandlers(new Hono().route('/api/tables', createTablesRoutes(db, mw as never)));
+  return registerErrorHandlers(new Hono().use('*', mw as never).route('/api/tables', createTablesRoutes(db)));
 }
 
 type ResponseBody = { code?: string; field?: string; reason?: { code?: string }; match?: { id: string; version: number } };
@@ -261,7 +261,7 @@ describe('TAB-004: the admin rearranges queues', () => {
     try {
       const w = await world(db);
       const app = appFor(db);
-      const nul = await post(app, { kind: 'move', matchId: 'a b', version: 1, toTableId: 't1', toIndex: 0 });
+      const nul = await post(app, { kind: 'move', matchId: 'a\u0000b', version: 1, toTableId: 't1', toIndex: 0 });
       expect(nul.status).toBe(400);
       expect(nul.body).toEqual({ code: 'VALIDATION_ERROR', field: 'matchId' });
       const id = randomUUID();

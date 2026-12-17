@@ -1,4 +1,4 @@
-import type { Context, Next } from 'hono';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
@@ -22,12 +22,16 @@ async function readJson(c: Context): Promise<unknown> {
   }
 }
 
-export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
+/**
+ * Tables router. It is mounted only under `/api/admin` (app.ts), whose admin middleware guards every
+ * route here, including the list; the router has no auth layer of its own (auth runs once).
+ */
+export function createTablesRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
   const app = new Hono();
 
   // Admin list of tables
-  app.get('/', adminAuthMiddleware, async (c) => {
+  app.get('/', async (c) => {
     const tournamentId = c.req.query('tournamentId') || 'current';
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
@@ -36,7 +40,6 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
   // Admin create table (the server makes the id)
   app.post(
     '/',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: createTableSchema }),
     async (c) => {
@@ -49,7 +52,6 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
   // Admin moves, reorders or swaps queued matches (TAB-004 AC1 to AC3)
   app.post(
     '/queue-changes',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: queueChangeSchema }),
     async (c) => {
@@ -71,7 +73,6 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
   // Admin update (relabel / status) table
   app.patch(
     '/:id',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: updateTableSchema }),
     async (c) => {
@@ -85,7 +86,6 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
   // Admin delete table
   app.delete(
     '/:id',
-    adminAuthMiddleware,
     idempotency,
     async (c) => {
       const id = c.req.param('id');
