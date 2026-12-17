@@ -160,7 +160,7 @@ async function sendAccountEmail(message: EmailMessage): Promise<boolean> {
  * Send Slovak email verification message (ADM-001 AC1).
  */
 export async function sendVerificationEmailSlovak(to: string, url: string): Promise<boolean> {
-  const subject = 'Overenie emailovej adresy — Turnaje';
+  const subject = 'Overenie emailovej adresa — Turnaje';
   const text = `Dobrý deň,\n\nProsím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):\n\n${url}\n\nS pozdravom,\nTím turnaja`;
   const html = `<p>Dobrý deň,</p><p>Prosím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>S pozdravom,<br>Tím turnaja</p>`;
 
