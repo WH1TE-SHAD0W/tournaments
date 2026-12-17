@@ -31,10 +31,9 @@ async function world(db: Db, stage: 'pool' | 'group_stage' = 'pool', tableCount 
     pids.push(id);
     await db.insert(players).values({ id, name: `${NAMES[i % NAMES.length]} ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
-  let n = 0;
   /** Inserts a match between two player indexes; table null = not queued. */
   const mk = async (a: number, b: number, tableId: string | null, pos: number | null, status: Status = 'scheduled') => {
-    const id = randomUUID(); n++;
+    const id = randomUUID();
     await db.insert(matches).values({ id, divisionId: divId, groupId, stage: 'group', round: 1, playerAId: pids[a], playerBId: pids[b], tableId, queuePosition: pos, status, bestOf: 3 });
     return id;
   };
@@ -49,6 +48,8 @@ function appFor(db: Db) {
   return registerErrorHandlers(new Hono().route('/api/tables', createTablesRoutes(db, mw as never)));
 }
 
+type ResponseBody = { code?: string; field?: string; reason?: { code?: string }; match?: { id: string; version: number } };
+
 let rid = 0;
 async function post(app: ReturnType<typeof appFor>, body: unknown, requestId = `req-${++rid}-${randomUUID()}`) {
   const res = await app.request('/api/tables/queue-changes', {
@@ -56,7 +57,7 @@ async function post(app: ReturnType<typeof appFor>, body: unknown, requestId = `
     headers: { 'content-type': 'application/json', 'x-request-id': requestId },
     body: JSON.stringify(body),
   });
-  return { status: res.status, body: (await res.json()) as Record<string, any> };
+  return { status: res.status, body: (await res.json()) as ResponseBody };
 }
 
 const queueOf = async (db: Db, t: string) =>
@@ -149,7 +150,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(mv.body.reason).toEqual({ code: 'table_out_of_service', tableId: 't2' });
       const sw = await post(app, { kind: 'swap', matchId: a1, version: 1, otherMatchId: b1, otherVersion: 1 });
       expect(sw.status).toBe(409);
-      expect(sw.body.reason.code).toBe('table_out_of_service');
+      expect(sw.body.reason?.code).toBe('table_out_of_service');
     } finally { await cleanup(); }
   }, 60000);
 
@@ -190,8 +191,8 @@ describe('TAB-004: the admin rearranges queues', () => {
       const stale = await post(app, { kind: 'move', matchId: a1, version: 7, toTableId: 't2', toIndex: 0 });
       expect(stale.status).toBe(409);
       expect(stale.body.code).toBe('STALE_VERSION');
-      expect(stale.body.match.id).toBe(a1);
-      expect(stale.body.match.version).toBe(1);
+      expect(stale.body.match?.id).toBe(a1);
+      expect(stale.body.match?.version).toBe(1);
       expect(await queueOf(db, 't1')).toEqual([[a1, 1]]);
       // A stale version on the second named match of a swap also refuses the whole change.
       const swapStale = await post(app, { kind: 'swap', matchId: a1, version: 1, otherMatchId: b1, otherVersion: 9 });
@@ -270,7 +271,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       // Swapping a2 (slot 15 on t1) with b1 (slot 0 on t2) is fine; swapping b2 into slot 0 against a1 is not.
       const sw = await post(app, { kind: 'swap', matchId: b2, version: 1, otherMatchId: b1, otherVersion: 1 });
       expect(sw.status).toBe(409);
-      expect(sw.body.reason.code).toBe('player_clash');
+      expect(sw.body.reason?.code).toBe('player_clash');
       expect(await queueOf(db, 't2')).toEqual([[b1, 1], [b2, 2]]);
       expect(await queueOf(db, 't1')).toEqual([[a1, 1], [a2, 2]]);
       expect((await db.select().from(matches).where(eq(matches.id, free)))[0].tableId).toBeNull();
