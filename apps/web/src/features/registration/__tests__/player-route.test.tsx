@@ -8,6 +8,7 @@ const mockNavigate = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 
 const stableT = (key: string) => key;
@@ -15,6 +16,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: stableT,
   }),
+}));
+
+// The placeholder asks the server for the token; these tests only look at the redirect, so the answer never comes.
+vi.mock('@/lib/api', () => ({
+  api: { api: { player: { $get: () => new Promise(() => {}) } } },
 }));
 
 describe('REG-003 AC1: /player route reads stored personal link', () => {
