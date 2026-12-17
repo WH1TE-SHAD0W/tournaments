@@ -6,6 +6,7 @@ import type { LiveEvent } from './types.js';
 
 // ADR 0011: other modules reach the live module through this file.
 export { getTableSnapshot } from './snapshot.js';
+export { readTablesSnapshot as getTablesSnapshot } from './tables-snapshot.js';
 export { publicTableSnapshotSchema, tableIdParamSchema, type PublicTableSnapshot } from './snapshot-schema.js';
 
 export type RefreshEventWhat = Extract<LiveEvent, { kind: 'refresh' }>['what'];

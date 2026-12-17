@@ -7,6 +7,7 @@ import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { getTablesSnapshot } from '../live/service.js';
 
 /** The signed-in admin, set by the admin middleware; the audit actor (ADM-005). */
 function actorOf(c: Context): string | undefined {
@@ -36,6 +37,10 @@ export function createTablesRoutes(db: Db) {
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });
+
+  // Control room board (TAB-006 AC1): every table with status, live match, queue and its sequence number.
+  // Admin only (the admin middleware guards this router). Public names only; no referee, lock or contact data.
+  app.get('/board', async (c) => c.json(await getTablesSnapshot(db)));
 
   // Admin create table (the server makes the id)
   app.post(

@@ -654,7 +654,20 @@ export function createDivisionsService(): DivisionsService {
         await tx.insert(divisions).values(newDivisionData);
         const [createdNew] = await tx.select().from(divisions).where(eq(divisions.id, newDivId)).limit(1);
 
+        // DIV-003 AC1: the moved players leave the groups of the source division in the same transaction, pinned and
+        // pre-assigned places too (the new division has no groups yet). Same rule as the pre-lock move in movePlayersDivision.
+        let removedMemberships = 0;
         if (input.playerIds.length > 0) {
+          const removed = await tx
+            .delete(groupMemberships)
+            .where(
+              and(
+                inArray(groupMemberships.playerId, input.playerIds),
+                sql`${groupMemberships.groupId} IN (SELECT id FROM groups WHERE division_id = ${input.sourceDivisionId})`
+              )
+            )
+            .returning({ id: groupMemberships.id });
+          removedMemberships = removed.length;
           await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId, { manual: true });
         }
 
@@ -662,7 +675,11 @@ export function createDivisionsService(): DivisionsService {
           who: actorWho,
           what: 'division.split',
           before: sourceDivision as unknown as Record<string, unknown>,
-          after: createdNew as unknown as Record<string, unknown>,
+          after: {
+            ...(createdNew as unknown as Record<string, unknown>),
+            movedPlayerIds: input.playerIds,
+            removedGroupMemberships: removedMemberships,
+          },
         });
 
         return createdNew;

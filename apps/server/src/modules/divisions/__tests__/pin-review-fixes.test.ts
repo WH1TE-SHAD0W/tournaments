@@ -194,8 +194,12 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
         newDivision: { id: 'div-n', tournamentId: 'current', name: 'div-n', minAge: 0, maxAge: 120, sexRule: 'any', groupSize: 4, qualifiersCount: 2, bracketMode: 'byes', tieDecider: 'head_to_head', bestOfOverrides: '{}' },
         playerIds: [second.ids[0]],
       });
-      expect(await failure(second.service.lockDivisionGroupsAndGenerateFixtures(second.db, 'div-a'))).toMatchObject({ status: 409, code: 'INVALID_STATE' });
-      expect((await second.db.select().from(matches)).length).toBe(0);
+      // DIV-003 AC1: the split takes the moved player out of div-a's group in the same transaction, so no member of
+      // div-a is left who belongs to another division and the lock goes through.
+      expect((await layout(second.db, 'div-a')).byPlayer.has(second.ids[0])).toBe(false);
+      expect((await layout(second.db, 'div-a')).ms).toHaveLength(9);
+      await second.service.lockDivisionGroupsAndGenerateFixtures(second.db, 'div-a');
+      expect((await second.db.select().from(matches)).length).toBeGreaterThan(0);
     } finally {
       await second.cleanup();
     }

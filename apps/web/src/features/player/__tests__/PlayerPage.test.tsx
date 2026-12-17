@@ -10,12 +10,32 @@ import type { PlayerPageData, PlayerPageMatch } from '../player-model';
 const mockPlayerGet = vi.fn();
 
 // The socket never opens in jsdom: the connection is set by each test (connected unless a test says otherwise).
-let mockConnection = { connected: true, wanted: true, since: 0 };
-vi.mock('@/lib/live', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/live')>()),
-  useLiveTables: () => undefined,
-  useLiveConnection: () => mockConnection,
-}));
+// A store read with useSyncExternalStore, like the real hook: a change re-renders the page, so the page's interval
+// follows it at once and never waits for a render that some other timer may or may not bring.
+const mockConnection = vi.hoisted(() => {
+  type Connection = { connected: boolean; wanted: boolean; since: number };
+  let value: Connection = { connected: true, wanted: true, since: 0 };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(next: Connection) {
+      value = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+vi.mock('@/lib/live', async (importOriginal) => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    ...(await importOriginal<typeof import('@/lib/live')>()),
+    useLiveTables: () => undefined,
+    useLiveConnection: () => useSyncExternalStore(mockConnection.subscribe, mockConnection.get),
+  };
+});
 
 vi.mock('@/lib/api', () => ({
   api: { api: { player: { $get: (...args: unknown[]) => mockPlayerGet(...args) } } },
@@ -368,7 +388,7 @@ describe('DSH-006 AC2, TAB-005 AC2: the banner is never shown as current when it
 describe('DSH-006 AC2: the page asks sooner while a match of the player has no table yet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockConnection = { connected: true, wanted: true, since: 0 };
+    mockConnection.set({ connected: true, wanted: true, since: 0 });
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
   afterEach(() => {
@@ -377,12 +397,12 @@ describe('DSH-006 AC2: the page asks sooner while a match of the player has no t
   });
 
   it('DSH-006 AC2: while the socket is down the page asks every 3 s, and every 30 s when it is up again', async () => {
-    mockConnection = { connected: false, wanted: true, since: 0 };
+    mockConnection.set({ connected: false, wanted: true, since: 0 });
     mockPlayerGet.mockImplementation(() => reply(answer()));
     renderPage(answer());
     await advance(PLAYER_DOWN_POLL_MS);
     expect(mockPlayerGet).toHaveBeenCalledTimes(1);
-    mockConnection = { connected: true, wanted: true, since: 0 };
+    act(() => mockConnection.set({ connected: true, wanted: true, since: 0 }));
     await advance(PLAYER_DOWN_POLL_MS);
     expect(mockPlayerGet).toHaveBeenCalledTimes(1);
     await advance(PLAYER_POLL_MS);

@@ -20,7 +20,7 @@ projector.
 
 ### DSH-002 Tables tab
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #304 (`GET /api/public/tables`); the web tab remains
 - **Acceptance:**
   1. One card per table with its status (free, in play, out of service), the current match with live
      sets and points, and the next match in that table's own queue.

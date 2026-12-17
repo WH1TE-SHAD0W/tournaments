@@ -121,7 +121,7 @@ Lifted: "never merge", for PRs that this run opened and that pass the gate, and 
 
 **Merge steps (Coordinator only, one PR at a time).** `main` has no branch protection, so GitHub will not stop a wrong merge; these steps are the only gate:
 1. `gh pr view <num> --json headRefOid,isDraft,mergeable,state`: `OPEN`, not a draft, `MERGEABLE`, and `headRefOid` is the approved commit. On `UNKNOWN`, ask again. On `CONFLICTING`, the builder merges `origin/main` into the branch, and the PR goes back through review and the CI loop.
-2. `gh pr checks <num>` exits 0, with `ci`, `playwright-webkit`, `factory` and `pr-body` all passed. Pending, missing, cancelled or skipped is not green for those four.
+2. `gh pr checks <num>` exits 0, with `ci`, all three `playwright-webkit (N/3)` shards, `factory` and `pr-body` passed. Pending, missing, cancelled or skipped is not green for any of them.
 3. Comment on the PR: the commit, the checks and the reviewer's verdict that the merge relies on, so the owner can find and revert it.
 4. `gh pr merge <num> --squash --match-head-commit <headRefOid>`. Never use `--admin` or `--auto`.
 5. Confirm the state is `MERGED`, then pull `main`.

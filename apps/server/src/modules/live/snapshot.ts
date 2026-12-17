@@ -72,56 +72,92 @@ export async function readTableSnapshot(
         finished = sets.map((g) => ({ player1Points: g.a, player2Points: g.b }));
       }
 
-      let current: PublicTableSnapshot['current'] = null;
-      if (playing) {
-        const pointsA = playing.pointsA ?? 0;
-        const pointsB = playing.pointsB ?? 0;
-        const setIndex = Math.max(0, (playing.currentSet ?? 1) - 1);
-        const bestOf = playing.bestOf as 3 | 5 | 7;
-        const server = currentServer({
-          bestOf,
-          sets: finished,
-          player1CurrentPoints: pointsA,
-          player2CurrentPoints: pointsB,
-          firstServer: playing.firstServer === 'B' ? 2 : 1,
-          setIndex,
-        });
-        current = {
-          matchId: playing.id,
-          status: 'in_play',
-          playerA: playing.nameA,
-          playerB: playing.nameB,
-          bestOf: playing.bestOf,
-          sets: [
-            finished.filter((s) => s.player1Points > s.player2Points).length,
-            finished.filter((s) => s.player2Points > s.player1Points).length,
-          ],
-          points: [pointsA, pointsB],
-          setIndex,
-          server: server === 1 ? 'A' : 'B',
-          timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
-        };
-      }
-
-      return {
-        id: table.id,
-        label: table.label,
-        status: table.status,
-        seq: table.seq,
-        current,
-        queue: rows
-          .filter((r) => r.status !== 'in_play')
-          .map((r, i) => ({
-            matchId: r.id,
-            position: r.position ?? i + 1,
-            called: r.status === 'called',
-            playerA: r.nameA,
-            playerB: r.nameB,
-          })),
-      };
+      return buildTableSnapshot(table, rows, finished);
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
+}
+
+/** One table's row as the snapshot reads it. */
+export interface TableRow {
+  id: string;
+  label: string;
+  status: PublicTableSnapshot['status'];
+  seq: number;
+}
+
+/** One open match of a table with its names and live state (null when no live state exists yet). */
+export interface TableMatchRow {
+  id: string;
+  status: string;
+  position: number | null;
+  bestOf: number;
+  nameA: string | null;
+  nameB: string | null;
+  pointsA: number | null;
+  pointsB: number | null;
+  currentSet: number | null;
+  firstServer: string | null;
+  timeoutEnd: Date | null;
+}
+
+/**
+ * One table's public shape from its already read rows (shared by the single-table and the all-tables read,
+ * so both answer the same shape). `finished` are the finished sets of the match in play, if there is one.
+ */
+export function buildTableSnapshot(
+  table: TableRow,
+  rows: readonly TableMatchRow[],
+  finished: readonly FinishedSet[],
+): PublicTableSnapshot {
+  const playing = rows.find((r) => r.status === 'in_play') ?? null;
+  let current: PublicTableSnapshot['current'] = null;
+  if (playing) {
+    const pointsA = playing.pointsA ?? 0;
+    const pointsB = playing.pointsB ?? 0;
+    const setIndex = Math.max(0, (playing.currentSet ?? 1) - 1);
+    const bestOf = playing.bestOf as 3 | 5 | 7;
+    const server = currentServer({
+      bestOf,
+      sets: [...finished],
+      player1CurrentPoints: pointsA,
+      player2CurrentPoints: pointsB,
+      firstServer: playing.firstServer === 'B' ? 2 : 1,
+      setIndex,
+    });
+    current = {
+      matchId: playing.id,
+      status: 'in_play',
+      playerA: playing.nameA,
+      playerB: playing.nameB,
+      bestOf: playing.bestOf,
+      sets: [
+        finished.filter((s) => s.player1Points > s.player2Points).length,
+        finished.filter((s) => s.player2Points > s.player1Points).length,
+      ],
+      points: [pointsA, pointsB],
+      setIndex,
+      server: server === 1 ? 'A' : 'B',
+      timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
+    };
+  }
+
+  return {
+    id: table.id,
+    label: table.label,
+    status: table.status,
+    seq: table.seq,
+    current,
+    queue: rows
+      .filter((r) => r.status !== 'in_play')
+      .map((r, i) => ({
+        matchId: r.id,
+        position: r.position ?? i + 1,
+        called: r.status === 'called',
+        playerA: r.nameA,
+        playerB: r.nameB,
+      })),
+  };
 }
 
 /** How long a table's answer is reused (LIV-005 Default): never older than this when it is handed out. */
