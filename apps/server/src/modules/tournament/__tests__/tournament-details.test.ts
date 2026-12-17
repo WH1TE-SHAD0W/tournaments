@@ -40,8 +40,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Invalid PIN (too short)
       const resInvalidShort = await app.request('/api/tournament', {
@@ -96,8 +95,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Open registration window -> generates new random key, returns raw key once, sets registrationOpen = true
       const resOpen1 = await app.request('/api/tournament', {
@@ -185,9 +183,7 @@ describe('ADM-002: Tournament details read and update', () => {
     try {
       const tournament = await getOrCreateTournament(db);
       expect(tournament.status).toBe('Draft');
-
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Forward-only rejection: Try completing while in Draft (skipping Running) -> 400
       const resSkipComplete = await app.request('/api/tournament/complete', {
@@ -261,8 +257,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Invalid settings input (e.g. negative player cap) -> 400 VALIDATION_ERROR
       const resInvalid = await app.request('/api/tournament', {

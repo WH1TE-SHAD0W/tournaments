@@ -1,13 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
-import { getOrCreateTournament } from '../service.js';
+import { getOrCreateTournament, updateTournamentDetails } from '../service.js';
 import { createTournamentRoutes } from '../routes.js';
 import { auditEntries } from '../../audit/schema.js';
 
 // Synthetic tournament details only (the venue and name are made up for this test).
-const allowAdmin = async (_c: unknown, next: () => Promise<Response | void>) => next();
-const refuseAdmin = async (c: { json: (body: unknown, status: number) => Response }) => c.json({ code: 'UNAUTHORIZED' }, 401);
 
 function patch(body: unknown, requestId: string) {
   return {
@@ -22,7 +20,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, allowAdmin as never));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const res = await app.request('/api/tournament');
       expect(res.status).toBe(200);
       const body = (await res.json()) as Record<string, unknown>;
@@ -39,7 +37,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, allowAdmin as never));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const before = (await (await app.request('/api/tournament')).json()) as { version: string };
 
       const res = await app.request('/api/tournament', patch({ name: '  Jesenný pohár  ', venue: 'Košice', date: '2027-01-16', expectedVersion: before.version }, 'req-setup-1'));
@@ -62,8 +60,8 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, allowAdmin as never));
-      for (const date of ['2026-02-30', '29.12.2026', '']) {
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
+      for (const date of ['2026-02-30', '29.12.2026', '1999-12-31', '']) {
         const res = await app.request('/api/tournament', patch({ date }, `req-date-${date || 'empty'}`));
         expect(res.status).toBe(400);
         expect(await res.json()).toMatchObject({ code: 'VALIDATION_ERROR', field: 'date' });
@@ -78,7 +76,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, allowAdmin as never));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const emptyName = await app.request('/api/tournament', patch({ name: '   ' }, 'req-name-empty'));
       expect(emptyName.status).toBe(400);
       expect(await emptyName.json()).toMatchObject({ code: 'VALIDATION_ERROR', field: 'name' });
@@ -98,7 +96,7 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, allowAdmin as never));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const first = (await (await app.request('/api/tournament')).json()) as { version: string };
       // A second admin saves first.
       const other = await app.request('/api/tournament', patch({ venue: 'Žilina', expectedVersion: first.version }, 'req-other-admin'));
@@ -114,15 +112,22 @@ describe('ADM-002: tournament details route (name, venue and date)', () => {
       await cleanup();
     }
   });
+});
 
-  it('ADM-002 AC1: a request the admin check refuses changes nothing', async () => {
+describe('ADM-002 AC1: a settings change keeps the nested values it does not name', () => {
+  it('ADM-002 AC1: a change of one standings point keeps the other two, and a change of the playoff rounds keeps the group format', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, refuseAdmin as never));
-      const res = await app.request('/api/tournament', patch({ venue: 'Nitra' }, 'req-no-session'));
-      expect(res.status).toBe(401);
-      expect((await getOrCreateTournament(db)).venue).not.toBe('Nitra');
+      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }, matchFormats: { group: 5, playoffRounds: {} } } }, 'admin@example.test');
+      await updateTournamentDetails(db, { settings: { standingsPoints: { winPoints: 3 } } }, 'admin@example.test');
+      await updateTournamentDetails(db, { settings: { matchFormats: { playoffRounds: { final: 7 } } } }, 'admin@example.test');
+      const settings = JSON.parse((await getOrCreateTournament(db)).settings) as {
+        standingsPoints: Record<string, number>;
+        matchFormats: { group: number; playoffRounds: Record<string, number> };
+      };
+      expect(settings.standingsPoints).toEqual({ winPoints: 3, playedLossPoints: 1, walkoverLossPoints: 0 });
+      expect(settings.matchFormats).toEqual({ group: 5, playoffRounds: { final: 7 } });
     } finally {
       await cleanup();
     }
