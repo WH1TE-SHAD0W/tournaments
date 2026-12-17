@@ -10,7 +10,7 @@ import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
-import { createAuth, type AuthSettings } from './modules/auth/auth.js';
+import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
@@ -58,7 +58,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
   // One Better Auth on the app's own database instance (no second pool).
-  const authInstance = createAuth(database, options.authSettings);
+  const authSettings = options.authSettings ?? readAuthSettings();
+  const authInstance = createAuth(database, authSettings);
   const adminMiddleware = createAdminAuthMiddleware(authInstance);
 
   const adminApi = new Hono()
@@ -71,7 +72,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
-    .route('/auth', createAuthRoutes(authInstance, database))
+    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))

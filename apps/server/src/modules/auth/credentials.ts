@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/env.js';
+import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/env.js';
 
 /** Better Auth stores `salt:key` as lowercase hex (16-byte salt, 64-byte key). */
 export const HASHED_PASSWORD_SQL_PATTERN = '^[0-9a-f]{32}:[0-9a-f]{128}$';
@@ -13,6 +13,9 @@ export function normalizeEmail(email: string): string {
 export function assertPasswordLength(password: string, label: string): void {
   if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
     throw new Error(`${label} must be at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`);
+  }
+  if (password.length > ADMIN_PASSWORD_MAX_LENGTH) {
+    throw new Error(`${label} must be at most ${ADMIN_PASSWORD_MAX_LENGTH} characters`);
   }
 }
 

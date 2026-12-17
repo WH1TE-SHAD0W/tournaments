@@ -3,7 +3,8 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import type { Db } from '../../lib/db.js';
 import * as schema from '../../db/schema.js';
-import { ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/env.js';
+import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/env.js';
+import { safeDbErrorCode } from './credentials.js';
 import { createLogger } from '../../lib/logger.js';
 import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from '../../lib/mailer.js';
 
@@ -80,6 +81,7 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
     emailAndPassword: {
       enabled: true,
       minPasswordLength: ADMIN_PASSWORD_MIN_LENGTH,
+      maxPasswordLength: ADMIN_PASSWORD_MAX_LENGTH,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword({ user, url }) {
@@ -105,7 +107,18 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
       },
     },
     rateLimit: { enabled: false },
+    // Reset tokens are stored hashed, so a copy of the table cannot be used to reset a password.
+    verification: { storeIdentifier: 'hashed' },
+    // Drizzle's error text holds the query's values (an address, a hash): log a fixed message and a code only.
+    logger: {
+      level: 'error',
+      log(level, _message, ...args) {
+        const code = args.map(safeDbErrorCode).find((c) => c !== 'UNKNOWN') ?? 'UNKNOWN';
+        logger.error('Better Auth reported an error', { level, code });
+      },
+    },
     advanced: {
+      disableOriginCheck: false,
       useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure },
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for'] },

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { createLogger } from '../../lib/logger.js';
-import { account, user } from './schema.js';
+import { account, session, user } from './schema.js';
 import { assertPasswordLength, hashAdminPassword, normalizeEmail, safeDbErrorCode } from './credentials.js';
 
 const logger = createLogger();
@@ -55,6 +55,8 @@ async function createInTransaction(db: Db, normalizedEmail: string, passwordHash
     const [credential] = await tx.select({ id: account.id }).from(account).where(eq(account.userId, existing.id)).limit(1);
     if (credential) {
       await tx.update(account).set({ password: passwordHash, updatedAt: now }).where(eq(account.id, credential.id));
+      // A reset by the operator ends every session of that user, in the same transaction.
+      await tx.delete(session).where(eq(session.userId, existing.id));
     } else {
       await tx.insert(account).values({
         id: `acc-${globalThis.crypto.randomUUID()}`,
