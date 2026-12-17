@@ -63,7 +63,7 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
     expect(bracket.byes).toEqual([1, 2, 3, 4, 5, 6]);
     expect(pairs(bracket, 'main', 1)).toEqual([[8, 9], [7, 10]]);
     expect(bracket.matches.filter((m) => m.round === 1)).toHaveLength(2);
-    // seeds 3 to 6 wait in round 2 for those winners; the third-place match is between the semi-final losers
+    // round 2: seeds 1 and 2 meet the two winners, 3 v 6 and 4 v 5 (all byes); the third-place match is between the semi-final losers
     const third = bracket.matches.find((m) => m.stage === 'third_place')!;
     expect([third.slotA, third.slotB]).toEqual([
       { kind: 'loser', matchKey: 'R3M1' },
@@ -126,16 +126,22 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
     expect(build(r, 'play_in').clashes).toBe(0);
   });
 
-  describe('7 groups, top 2, with a tie for the last spot', () => {
-    // Seven finished groups of four. The winners of all groups and the runners-up of five groups
+  describe('7 groups, a total of 13 qualifiers, with a tie for the last spot', () => {
+    // Seven finished groups of four, 13 qualifiers in total (not the top 2 of each group). The winners of all groups and the runners-up of five groups
     // are in; the runners-up of groups F and G are level on win percentage, set difference and
     // point difference (same loser points in both groups), and one place is left, so the tie for
     // the last spot (13th place) is settled by the play-in match (RUL-010). A tie between a
     // pair in one finished group cannot exist here: they played each other, so head-to-head
     // separates them. A tie between players of different groups has no such match.
+    // F1 and G1 are level too (same loser points), so seeds 6 and 7 are provisional; the
+    // brackets below do not depend on which of them is which.
     const sevenGroups = (): RankedGroup[] =>
       Array.from({ length: 7 }, (_, g) => group(String.fromCharCode(65 + g), 4, Math.min(g, 5) + 1));
     const rule = { total: 13 } as const;
+    // 13 qualifiers: seed 13 is the play-in winner. Byes: 16 slots, seeds 1 to 3 have byes.
+    const PAIRS_BYES = [[8, 9], [4, 13], [5, 11], [7, 10], [6, 12]];
+    // Play-in: five play-ins for a bracket of 8 (the 13th seed plays seed 4).
+    const PAIRS_PLAY_IN = [[4, 13], [5, 11], [6, 12], [7, 10], [8, 9]];
 
     it('RUL-011 AC6: before the decider there are 12 qualifiers and the tie names F2 and G2 for the last place', () => {
       const r = qualifiers(sevenGroups(), rule);
@@ -184,6 +190,7 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
           expect(bracket.groupClashes).toBe(0);
           expect(firstMatchClashes(bracket, groupOf)).toBe(0);
           if (mode === 'byes') {
+            expect(pairs(bracket, 'main', 1)).toEqual(PAIRS_BYES);
             expect(bracket.size).toBe(16);
             expect(bracket.byes).toEqual([1, 2, 3]);
             const third = bracket.matches.find((m) => m.stage === 'third_place')!;
@@ -194,6 +201,7 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
           } else {
             expect(bracket.size).toBe(8);
             expect(bracket.matches.filter((m) => m.stage === 'play_in')).toHaveLength(5);
+            expect(pairs(bracket, 'play_in', 0)).toEqual(PAIRS_PLAY_IN);
           }
         }
         const c = compareModes(qualifiersIn);
