@@ -16,10 +16,10 @@ export interface RankedGroup {
   readonly matches: readonly FinishedMatch[];
   /**
    * Ties inside the group that the ranking criteria could not break and nobody has settled yet: the
-   * `tiedGroups` of `rankGroup`. Each is a list of players who stand next to each other in `ranking`
-   * (in an arbitrary order). They are reported in `groupTies` when they touch the qualifiers.
+   * `tiedGroups` of `rankGroup` (pass `[]` when there are none). Each is a list of players who stand next
+   * to each other in `ranking` (in an arbitrary order). Required, so that a tie cannot be forgotten.
    */
-  readonly unresolvedTies?: readonly (readonly string[])[];
+  readonly unresolvedTies: readonly (readonly string[])[];
 }
 
 /**
@@ -67,30 +67,51 @@ export interface LastSpotTie {
 }
 
 /**
- * A tie inside one group that is not settled and reaches the qualifiers. The tied players stand in
- * positions `positionFrom` to `positionTo` of the group; `qualified` of them are among `qualifiers`, listed
- * in the group's ranking order, which is provisional. When `qualified` is less than the number of
- * players, the tie decides who qualifies (RUL-010); otherwise it decides only their seeds.
+ * A tie inside one group that is not settled and matters for the result: it starts at or above the last
+ * position compared, or it crosses the line below which the players of a larger group are left out of
+ * the comparison (RUL-009 item 2). The tied players stand in positions `positionFrom` to `positionTo`
+ * of the group, in an arbitrary order that is provisional. `spots` of those positions were compared
+ * (are at or above the last position compared). When `spots` is less than the number of players the tie
+ * decides who qualifies: `heldBack` is true and none of its players is in `qualifiers`.
  */
 export interface GroupTie {
   readonly groupId: string;
   readonly players: readonly string[];
   readonly positionFrom: number;
   readonly positionTo: number;
-  readonly qualified: number;
+  readonly spots: number;
+  readonly heldBack: boolean;
 }
 
-export interface QualifiersResult {
+interface QualifiersBase {
   readonly ok: true;
-  /** Qualifiers in seed order; fewer than asked for when a tie straddles the last spot. */
+  /** Qualifiers in seed order. */
   readonly qualifiers: readonly Qualifier[];
-  /** Ties that remain among the qualifiers, in seed order (not broken by group or id). */
+  /** Ties that remain among the qualifiers' seeds, in seed order (not broken by group or id). */
   readonly ties: readonly SamePositionTie[];
-  /** The tie for the last spot, or null. */
+}
+
+/** Nothing is left to settle: `qualifiers` is final (apart from the seed `ties`). */
+export interface SettledQualifiers extends QualifiersBase {
+  readonly status: 'settled';
+  readonly lastSpotTie: null;
+  readonly groupTies: readonly [];
+}
+
+/**
+ * Ties are left to settle, so `qualifiers` is NOT final. Settle `groupTies` first (put the settled
+ * order into the group's `ranking` and drop the tie from its `unresolvedTies`), run `qualifiers`
+ * again, then settle `lastSpotTie` (RUL-010).
+ */
+export interface UnsettledQualifiers extends QualifiersBase {
+  readonly status: 'ties_to_settle';
+  /** The tie for the last spot, or null. None of its players is in `qualifiers`. */
   readonly lastSpotTie: LastSpotTie | null;
-  /** Unsettled ties inside a group that touch the qualifiers, in group id order. */
+  /** Unsettled ties inside a group that matter, in group id order. */
   readonly groupTies: readonly GroupTie[];
 }
+
+export type QualifiersResult = SettledQualifiers | UnsettledQualifiers;
 
 export type QualifiersError = {
   readonly ok: false;
@@ -161,8 +182,9 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  *   (capped at the number of players).
  *
  * A tie inside a group that its own ranking could not break comes in as `unresolvedTies` and is reported
- * in `groupTies` when it touches the qualifiers, also when it lies above the last spot, where it decides
- * seeds. A tie that is not consecutive in the ranking, or names a player outside the group, is
+ * in `groupTies` when it starts at or above the last position compared (above the last spot it decides
+ * seeds) or crosses the line below which a larger group's players are left out. When `status` is
+ * `ties_to_settle` the qualifiers are not final: settle `groupTies` first, run again, then settle `lastSpotTie`. A tie that is not consecutive in the ranking, or names a player outside the group, is
  * `invalid_group`. A match with a player outside the group's ranking is `invalid_group`. The result does not depend on the order
  * of `groups` or of their matches.
  */
@@ -177,8 +199,9 @@ export function qualifiers(
   const ids = new Set(groups.map((g) => g.groupId));
   const players = groups.flatMap((g) => g.ranking);
   const badTie = groups.some((g) =>
-    (g.unresolvedTies ?? []).some((tie) => {
-      const at = tie.map((id) => g.ranking.indexOf(id)).sort((a, b) => a - b);
+    (g.unresolvedTies as readonly unknown[] | undefined) === undefined ||
+    g.unresolvedTies.some((tie) => {
+      const at = tie.map((id) => g.ranking.indexOf(id)).sort((x, y) => x - y);
       return tie.length < 2 || at[0] < 0 || at.some((v, i) => i > 0 && v !== at[i - 1] + 1);
     }),
   );
@@ -227,24 +250,51 @@ export function qualifiers(
     }
   }
 
-  const qualified = new Set(out.map((q) => q.playerId));
+  // Group ties that matter. The last position compared is where the fill stopped.
+  const lastCompared = Math.max(0, ...out.map((q) => q.position), lastSpotTie?.position ?? 0, rule.perGroup === undefined ? 0 : lastPosition);
+  const leftOutFrom = (position: number) =>
+    ordered.filter((g) => g.ranking.length >= position).reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
   const groupTies: GroupTie[] = [];
   for (const g of ordered) {
-    for (const tie of g.unresolvedTies ?? []) {
-      const inside = tie.filter((id) => qualified.has(id)).length;
-      if (inside === 0) continue;
-      const at = tie.map((id) => g.ranking.indexOf(id) + 1).sort((a, b) => a - b);
+    for (const tie of g.unresolvedTies) {
+      const at = tie.map((id) => g.ranking.indexOf(id) + 1).sort((x, y) => x - y);
+      const from = at[0];
+      const to = at[at.length - 1];
+      let crossesLine = false;
+      for (let p = 1; p <= lastCompared; p++) {
+        const smallest = leftOutFrom(p);
+        if (g.ranking.length > smallest && from <= smallest && smallest < to) crossesLine = true;
+      }
+      if (from > lastCompared && !crossesLine) continue;
+      const spots = Math.max(0, Math.min(to, lastCompared) - from + 1);
       groupTies.push({
         groupId: g.groupId,
-        players: [...tie].sort((a, b) => g.ranking.indexOf(a) - g.ranking.indexOf(b)),
-        positionFrom: at[0],
-        positionTo: at[at.length - 1],
-        qualified: inside,
+        players: [...tie].sort((x, y) => g.ranking.indexOf(x) - g.ranking.indexOf(y)),
+        positionFrom: from,
+        positionTo: to,
+        spots,
+        heldBack: spots > 0 && spots < tie.length,
       });
     }
   }
-  groupTies.sort((a, b) => byText(a.groupId, b.groupId) || a.positionFrom - b.positionFrom);
-  return { ok: true, qualifiers: out, ties, lastSpotTie, groupTies };
+  groupTies.sort((x, y) => byText(x.groupId, y.groupId) || x.positionFrom - y.positionFrom);
+
+  // Players of a tie that decides who qualifies are held back, like the last-spot tie.
+  const held = new Set(groupTies.filter((t) => t.heldBack).flatMap((t) => t.players));
+  const kept = out.filter((q) => !held.has(q.playerId)).map((q, i) => ({ ...q, seed: i + 1 }));
+  const seedOf = new Map(kept.map((q) => [q.playerId, q.seed]));
+  const keptTies = ties
+    .map((t) => ({ ...t, players: t.players.filter((p) => seedOf.has(p.playerId)) }))
+    .filter((t) => t.players.length > 1)
+    .map((t) => {
+      const seeds = t.players.map((p) => seedOf.get(p.playerId) as number);
+      return { ...t, seedFrom: Math.min(...seeds), seedTo: Math.max(...seeds) };
+    });
+
+  if (groupTies.length === 0 && lastSpotTie === null) {
+    return { ok: true, status: 'settled', qualifiers: kept, ties: keptTies, lastSpotTie: null, groupTies: [] };
+  }
+  return { ok: true, status: 'ties_to_settle', qualifiers: kept, ties: keptTies, lastSpotTie, groupTies };
 }
 
 export { tally as crossGroupTally, compareTallies as compareCrossGroupTallies };
