@@ -470,7 +470,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
 
   it('ADM-001 AC1: the sign-in screen contract: exact status and code for a wrong password, an unknown address and an unverified account', async () => {
     const now = new Date();
-    await db.insert(user).values({ id: 'u-unverified', name: 'Neoverený', email: 'unverified@example.test', emailVerified: false, role: 'admin', createdAt: now, updatedAt: now });
+    await db.insert(user).values({ id: 'u-unverified', name: 'Unverified Admin', email: 'unverified@example.test', emailVerified: false, role: 'admin', createdAt: now, updatedAt: now });
     await seedAdmins(db, {});
     await createAdminAccount('verified.tmp@example.test', 'test-password-tmp-12', 'Tmp', db);
     const [tmp] = await db.select().from(user).where(eq(user.email, 'verified.tmp@example.test'));
