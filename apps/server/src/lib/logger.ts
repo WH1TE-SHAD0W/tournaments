@@ -71,6 +71,8 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
       const level: LogLevel = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
       const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
       const path = redact(pathWithoutQuery);
+      // Monitors probe /health often: a successful probe is not worth a log line (failures are).
+      if (path === '/health' && status < 400) return;
 
       logger.log(level, {
         method: c.req.method,

@@ -16,6 +16,8 @@ import { createAuth } from './modules/auth/auth.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createPool, createDb, type Db } from './lib/db.js';
+import { createHealthRoutes } from './modules/health/routes.js';
+import type { HealthListener } from './modules/health/service.js';
 
 export {
   ERROR_CODES,
@@ -31,6 +33,8 @@ export interface CreateAppOptions {
   logger?: Logger;
   /** Database instance override (for tests/DI). */
   db?: Db;
+  /** The LISTEN connection whose state `/health` reports (PLT-005); without one `/health` answers 503. */
+  listener?: HealthListener;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -81,7 +85,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .use('*', requestLogger(options.logger))
     .use('*', securityHeaders())
     .all('/api', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
-    .route('/api', api);
+    .route('/api', api)
+    .route('/health', createHealthRoutes(database, options.listener));
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });
