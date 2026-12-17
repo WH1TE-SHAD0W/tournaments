@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyUndo, confirmSetBodySchema, confirmSetForMatch, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
@@ -121,7 +122,10 @@ export function createRefereeMatchRoutes(db: Db) {
           throw err;
         }
       },
-    );
+    )
+    // SCO-010: a referee flags an issue on a match (`POST /:id/flag`). The outer router (createRefereeAuthRoutes) checks the
+    // referee session for this path; the flag router itself does not check it.
+    .route('/', createRefereeFlagRoutes(db));
 }
 
 /**

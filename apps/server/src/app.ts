@@ -12,6 +12,7 @@ import { createTournamentRoutes } from './modules/tournament/routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
+import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
@@ -79,6 +80,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))
     .route('/tables', createTablesRoutes(database))
+    .route('/flags', createIssueFlagAdminRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .route('/matches', createAdminMatchRoutes(database))
