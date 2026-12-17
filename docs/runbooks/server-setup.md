@@ -494,7 +494,7 @@ For production, write `production` for `staging` and `<production-host>` for `<s
 ### 8.1 Deploy
 
 The command, the expected output and the failure table are in
-[deploy-and-rollback.md, section 1](deploy-and-rollback.md#1-first-deploy-to-staging-227), after the
+[deploy-and-rollback.md, section 2](deploy-and-rollback.md#2-deploy-the-first-one-goes-to-staging-227), after the
 checkout in [section 2.1](deploy-and-rollback.md#21-check-out-the-sha). Do not run `git pull` on the
 clone: after a detached checkout it fails.
 
@@ -584,7 +584,7 @@ You should see `Email is configured; the SMTP server has not been tried yet` (SM
 ### 8.11 Deploy a newer tag, or go back
 
 Newer: check out the new SHA and deploy it, as in
-[deploy-and-rollback.md, section 1](deploy-and-rollback.md#1-first-deploy-to-staging-227). Back: use
+[deploy-and-rollback.md, section 2](deploy-and-rollback.md#2-deploy-the-first-one-goes-to-staging-227). Back: use
 [section 5](deploy-and-rollback.md#5-roll-back). Do not use `previous`.
 
 `/health` (#256) is not in use. Do not use that path for a check.

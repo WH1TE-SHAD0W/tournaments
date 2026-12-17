@@ -21,7 +21,7 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
 
 ---
 
-## Checklist
+## 1. Checklist
 
 **Before**
 - [ ] server-setup steps 1 to 7 are done for this stack, including the `.env`.
@@ -39,7 +39,7 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
 
 ---
 
-## 1. First deploy to staging (#227)
+## 2. Deploy (the first one goes to staging, #227)
 
 Needs server-setup steps 1 to 7. `dc` is the helper from [server-setup 8.2](server-setup.md#82-helper-for-the-checks).
 
@@ -79,13 +79,11 @@ On a later good deploy, line 3 is `Backing up the database to ...`, and two more
 |---|---|
 | `DEPLOY FAILED: the migrations failed. The app was not started.` | Read the `Migration failed: ...` line in the output above. `dc logs migrate` shows nothing useful: `dc run --rm` removes the container. Fix the cause, deploy again. |
 | `DEPLOY FAILED: the stack did not start (cloudflared waits for a healthy app)` **or** `DEPLOY FAILED: the app is not healthy` | Run `dc logs --tail 50 app` first. A crashing app stops the tunnel from starting. Usual causes: a half-filled admin pair, or a wrong `.env` value (2.4, server-setup step 7). Fix it, deploy again. |
-| `the backup failed` or `the backup cannot be read back` | `Nothing was changed.` Do not roll back. Run `dc ps -a` and tell the owner. |
+| `the backup failed` or `the backup cannot be read back` | `Nothing was changed.` The running version is the same as before. Run `dc ps -a`: is `postgres` healthy, and is the disk full (`df -h`)? Fix that, deploy again. |
 | `pull failed. Nothing was changed.` | The tag does not exist, or the VM cannot pull it ([server-setup 2.2](server-setup.md#22-the-image-in-ghcr)). |
 | `This was the first deploy: there is no healthy tag to go back to.` | Normal after a first deploy. Fix the cause, deploy the same SHA again. |
 | `another deploy of <stack> is running (process N)` | Wait. A lock left by a dead process is removed by the next run. |
 | `.env must have mode 600`, `this .env was made for the stack ...`, `placeholder values` | server-setup step 7. |
-
-*Not tried yet.*
 
 ### 2.3 Check the state
 
@@ -94,7 +92,7 @@ dc ps -a
 ```
 
 `postgres` and `app` are `healthy`, `cloudflared-1` and `cloudflared-2` are `running`, `migrate` is
-`exited (0)`. *Not tried yet.*
+`exited (0)`.
 
 ### 2.4 The two admin accounts (#251, ADM-001 item 3)
 
@@ -108,13 +106,12 @@ dc logs app | grep "Admin accounts checked"
 ```
 
 You should see `Admin accounts checked at start` with `created` and `rehashed` counts. That line also proves
-the app reached the database at start. *Not tried yet.*
+the app reached the database at start.
 
 A half-filled pair or a password under 12 characters stops the app at start; the log names the variable,
 never its value (`apps/server/src/index.ts:30-35`). Fix the `.env` line, deploy the same SHA again.
 
 Sign in at `https://<staging-host>/admin/sign-in` with `ADMIN_1_EMAIL`, then check `ADMIN_2_*` the same way.
-*Not tried yet.*
 
 **What changing the admin lines later does NOT do**
 
@@ -128,7 +125,7 @@ Sign in at `https://<staging-host>/admin/sign-in` with `ADMIN_1_EMAIL`, then che
 To change a password on purpose: `dc exec app node apps/server/dist/modules/auth/cli-create-admin.js`. It asks
 for the email, the password (not shown while typed) and the name. An existing email gets the new password, its
 sessions are signed out, and it is made admin again (`apps/server/src/modules/auth/create-admin.ts:51-61`).
-It prints `Admin account created successfully.` even then. *Not tried yet.*
+It prints `Admin account created successfully.` even then.
 
 ---
 
@@ -147,7 +144,7 @@ makes it answer from Postgres and the LISTEN connection. Do not use `/health` as
 
 ## 4. Promote the same SHA to production (#250)
 
-*Not tried yet.* Only after staging passed section 3 with the same SHA.
+Only after staging passed section 3 with the same SHA.
 
 1. Check out the SHA on the production VM (2.1 with `<stack>` = `production`).
 2. Run `sh /srv/tournaments/repo/compose/deploy.sh production <full-commit-sha>`.
@@ -164,8 +161,6 @@ If the script says `this .env was made for the stack 'staging'`, you are on the 
 
 ## 5. Roll back
 
-*Not tried yet.*
-
 ### 5.1 The way back
 
 1. Check out the SHA of the last good deploy (2.1 with `<last-good-sha>`).
@@ -175,8 +170,9 @@ The script takes a new backup first (`compose/deploy.sh:264-278`). Each dump in 
 personal data. The state file `/srv/tournaments/.deploy-<stack>.tags` lists `healthy`, `previous_healthy` and
 `started`. Read it if you want, never edit it.
 
-If the backup fails (`Nothing was changed.`), the rollback did not start: do not roll back, tell the owner. Only
-when the backup itself fails and the owner agrees, use the full command with `--skip-backup`:
+If the backup fails (`Nothing was changed.`), the rollback did not start and the bad version still runs. Look at
+`dc ps -a` and `df -h` first. If play is waiting and the backup still fails, go back without one; everything that
+happened since the newest dump is then not backed up:
 
 ```
 sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha> --skip-backup
@@ -194,7 +190,7 @@ git -C /srv/tournaments/repo diff <last-good-sha> <new-sha> -- 'apps/server/migr
 
 - **Empty:** no migration. Roll back as in 5.1.
 - **Only additions** (a new table, or a new nullable column or one with a default): the old code usually runs.
-  Roll back as in 5.1, then check section 3. *Not tried yet.*
+  Roll back as in 5.1, then check section 3.
 - **`DROP`, `RENAME` or a new `NOT NULL`:** the old code may fail. Do this:
   - **28 December (rehearsal):** do not restore. Roll back only if the migration is additions-only. Otherwise
     leave the new version running, open a GitHub issue with the SHA and the error line (no player data), and
@@ -218,7 +214,7 @@ and tested, do not restore a dump yourself.
   ```
 
   It must print nothing. If it prints anything, stop and open an issue (no player data). The script only reminds you
-  (`compose/deploy.sh:307`); this command is the real guard. *Not tried yet.*
+  (`compose/deploy.sh:307`); this command is the real guard.
 
 ---
 
