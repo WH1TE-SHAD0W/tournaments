@@ -10,6 +10,7 @@ import { tournaments } from '../tournament/schema.js';
 import { resolveQueueDepth } from '../tournament/validation.js';
 import { emitQueueChanged, emitRefresh, emitTableStatusChanged } from '../live/service.js';
 import type { DbTransaction } from '../../lib/events.js';
+import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { bergerRounds, masterMatchOrder, allocateMatchesToTables } from '@tournaments/rules';
@@ -63,14 +64,10 @@ export async function refillTableQueues(
   options: DealTableQueuesOptions = {},
 ): Promise<DealTableQueuesResult> {
   const dealt = await dealIntoQueues(tx, options);
-  // A match that just entered an empty queue becomes its table's current match: call it. Scoped to the
-  // tables dealt into, which get their `queue` event anyway, so the call adds no event of its own.
-  const { called } = await callCurrentMatches(tx, {
-    tournamentId: options.tournamentId,
-    tableIds: dealt.affectedTableIds,
-    actorWho: options.actorWho,
-    announce: false,
-  });
+  // Whatever the deal did, a table may now have a first match that nobody has called: a queue just got
+  // its first match, a player became free for another table's first match. Look at every table; each
+  // table where a call is made gets a `match` event (a dealt table also got its `queue` event).
+  const { called } = await callCurrentMatches(tx, { tournamentId: options.tournamentId, actorWho: options.actorWho });
   return { ...dealt, called };
 }
 
@@ -83,9 +80,10 @@ export async function refillTableQueues(
  *
  * - A head that is already called is left alone, so its timer is not restarted; a table with a match in
  *   play is not called again; out-of-service tables call nobody.
- * - A head whose player is in play at another table, or is in a head that is already called on another
- *   table, is not called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Tables are
- *   handled in id order, so of two heads that share a player the called one wins, else the lower id.
+ * - A head whose player is in play at another table, or in any match that is already called, is not
+ *   called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Two new heads that share
+ *   a player: the one at the table that comes first in the label order is called (numbers sort as
+ *   numbers); tables with equal labels are a tie, and neither head is called.
  * - A call that changes nothing writes nothing. Each call is audited with the match id.
  * - `tableIds` limits the call to those tables. Unless `announce` is false, one `match` refresh event
  *   goes to each table where a call was made.
@@ -106,30 +104,39 @@ export async function callCurrentMatches(
     .from(matches)
     .where(and(inArray(matches.tableId, tableRows.map((t) => t.id)), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
 
+  // Busy: the players of every match in play and of every match already called, anywhere.
   const busy = new Set<string>();
   const playing = new Set<string>();
   for (const m of active) {
-    if (m.status !== 'in_play') continue;
-    playing.add(m.tableId as string);
-    for (const p of [m.playerAId, m.playerBId]) if (p) busy.add(p);
+    if (m.status === 'in_play') playing.add(m.tableId as string);
+    if (m.status === 'in_play' || m.status === 'called') for (const p of [m.playerAId, m.playerBId]) if (p) busy.add(p);
   }
   const headOf = (tableId: string) =>
     active
       .filter((m) => m.tableId === tableId && m.status !== 'in_play')
       .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))[0];
-  const inService = tableRows.filter((t) => t.status !== 'out_of_service' && !playing.has(t.id));
-  for (const t of inService) {
-    const head = headOf(t.id);
-    if (head?.status === 'called') for (const p of [head.playerAId, head.playerBId]) if (p) busy.add(p);
-  }
 
+  // New heads to call: scheduled, both players known, none busy, at an in-service table with nothing in play.
+  const collator = new Intl.Collator('sk', { numeric: true });
   const scope = options.tableIds ? new Set(options.tableIds) : null;
+  const candidates = tableRows
+    .filter((t) => t.status !== 'out_of_service' && !playing.has(t.id) && (!scope || scope.has(t.id)))
+    .map((t) => ({ table: t, head: headOf(t.id) }))
+    .filter((c): c is { table: (typeof tableRows)[number]; head: Match } => !!c.head && c.head.status === 'scheduled' && !!c.head.playerAId && !!c.head.playerBId)
+    .filter((c) => !busy.has(c.head.playerAId as string) && !busy.has(c.head.playerBId as string))
+    .sort((a, b) => collator.compare(a.table.label, b.table.label));
+
   const called: CalledMatch[] = [];
-  for (const t of inService) {
-    if (scope && !scope.has(t.id)) continue;
-    const head = headOf(t.id);
-    if (!head || head.status !== 'scheduled' || !head.playerAId || !head.playerBId) continue;
-    if (busy.has(head.playerAId) || busy.has(head.playerBId)) continue;
+  const claimed = new Set<string>();
+  for (let i = 0; i < candidates.length; i++) {
+    const { table: t, head } = candidates[i];
+    const players = [head.playerAId as string, head.playerBId as string];
+    if (players.some((p) => claimed.has(p))) continue; // an earlier table in the label order has this player
+    // Equal labels are a tie: when a head with an equal label shares a player, neither is called.
+    const tied = candidates.some(
+      (o, j) => j !== i && collator.compare(o.table.label, t.label) === 0 && [o.head.playerAId, o.head.playerBId].some((p) => p && players.includes(p)),
+    );
+    if (tied) continue;
     // Guarded by version and status: a match that changed under us (started, scored) is skipped.
     const [row] = await tx
       .update(matches)
@@ -137,8 +144,7 @@ export async function callCurrentMatches(
       .where(and(eq(matches.id, head.id), eq(matches.version, head.version), eq(matches.status, 'scheduled')))
       .returning({ id: matches.id });
     if (!row) continue;
-    busy.add(head.playerAId);
-    busy.add(head.playerBId);
+    for (const p of players) claimed.add(p);
     called.push({ matchId: head.id, tableId: t.id });
     await auditService.record(tx as unknown as Db, {
       who: options.actorWho ?? 'system',

@@ -13,6 +13,7 @@ import { matches } from '../scoring/schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { tables } from './schema.js';
 import { tablesService } from './service.js';
+import { changeQueue } from './queue-service.js';
 
 type Status = 'scheduled' | 'called' | 'in_play';
 
@@ -62,7 +63,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1: locking a division calls the head of every table it dealt into, with one queue event per table', async () => {
+  it('TAB-005 AC1: locking a division calls the head of every table it dealt into, with a queue event and a match event per table', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await db.insert(tournaments).values({ id: 'current', name: 'Slovak Open 2026', date: '2026-12-29', venue: 'Bratislava', status: 'Running', refereePinHash: 'dummyhash' });
@@ -82,7 +83,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
         const q = queued.filter((m) => m.tableId === t).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
         expect(q.map((m) => m.status)).toEqual(['called', 'scheduled', 'scheduled']);
       }
-      expect([...(await seqOf(db)).values()]).toEqual([1, 1]);
+      expect([...(await seqOf(db)).values()]).toEqual([2, 2]);
     } finally { await cleanup(); }
   }, 60000);
 
@@ -158,7 +159,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1: a refill that deals into an empty queue calls its first match, and a change of depth does not touch called heads', async () => {
+  it('TAB-005 AC1: a refill that adds a match behind an already called head leaves that head untouched', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 1);
@@ -170,6 +171,90 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       const after = await row(db, a1);
       expect([after.status, after.version, after.updatedAt.getTime()]).toEqual(['called', calledBefore.version, calledBefore.updatedAt.getTime()]);
       expect((await row(db, waiting)).status).toBe('scheduled');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: when a called head is moved behind another match, another table\'s first match that was blocked by its player is called', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 4);
+      const x = await w.mk(0, 1, 't1', 1); await w.mk(8, 9, 't1', 2);
+      const z = await w.mk(2, 3, 't2', 1);
+      const blocked = await w.mk(1, 7, 't4', 1); // player 1 is in x
+      await tablesService.callCurrent(db);
+      expect((await row(db, x)).status).toBe('called');
+      expect((await row(db, blocked)).status).toBe('scheduled');
+
+      const res = await changeQueue(db, { kind: 'move', matchId: x, version: (await row(db, x)).version, toTableId: 't2', toIndex: 1 });
+      expect(res.ok).toBe(true);
+      expect((await row(db, x)).status).toBe('scheduled');
+      expect((await row(db, z)).status).toBe('called');
+      expect((await row(db, blocked)).status).toBe('called');
+      // The answer shows the new head that was called but not moved, with its raised version.
+      if (res.ok) {
+        const shown = res.value.matches.find((m) => m.id === blocked);
+        expect(shown).toMatchObject({ status: 'called', version: (await row(db, blocked)).version });
+      }
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: when a queue loses its first match without a new deal, its next match is called', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 2);
+      const first = await w.mk(0, 1, 't1', 1, 'called'); const next = await w.mk(2, 3, 't1', 2);
+      await db.delete(matches).where(eq(matches.id, first));
+      const result = await tablesService.dealQueues(db);
+      expect(result.assigned).toEqual([]);
+      expect((await row(db, next)).status).toBe('called');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: a called match moved to the front of a table with a match in play becomes scheduled', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await w.mk(0, 1, 't1', 1, 'in_play'); await w.mk(2, 3, 't1', 2);
+      const called = await w.mk(4, 5, 't2', 1, 'called');
+      const res = await changeQueue(db, { kind: 'move', matchId: called, version: 1, toTableId: 't1', toIndex: 0 });
+      expect(res.ok).toBe(true);
+      const m = await row(db, called);
+      expect([m.tableId, m.status]).toEqual(['t1', 'scheduled']);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: of two new first matches that share a player the table first in label order is called, not the one with the lower id; equal labels call neither', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 0);
+      await db.insert(tables).values([
+        { id: 'aa-first-by-id', tournamentId: 'current', label: 'Stôl 10' },
+        { id: 'zz-last-by-id', tournamentId: 'current', label: 'Stôl 2' },
+      ]);
+      const ten = await w.mk(0, 1, 'aa-first-by-id', 1); // shares player 1 with the match at table 2
+      const two = await w.mk(1, 2, 'zz-last-by-id', 1);
+      await tablesService.callCurrent(db);
+      expect((await row(db, two)).status).toBe('called');
+      expect((await row(db, ten)).status).toBe('scheduled');
+
+      // Equal labels are a tie: neither head is called.
+      await db.update(matches).set({ status: 'scheduled' }).where(eq(matches.id, two));
+      await db.update(tables).set({ label: 'Stôl 2' }).where(eq(tables.id, 'aa-first-by-id'));
+      await tablesService.callCurrent(db);
+      expect((await row(db, two)).status).toBe('scheduled');
+      expect((await row(db, ten)).status).toBe('scheduled');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: a head is blocked by a player of any called match, also one that is not a head', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 3);
+      await w.mk(0, 1, 't1', 1, 'in_play');
+      await w.mk(2, 3, 't1', 2, 'called'); // called, but behind a match in play
+      const head = await w.mk(3, 4, 't2', 1); // player 3 is in that called match
+      await tablesService.callCurrent(db);
+      expect((await row(db, head)).status).toBe('scheduled');
     } finally { await cleanup(); }
   }, 60000);
 });

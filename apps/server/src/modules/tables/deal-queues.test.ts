@@ -108,7 +108,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
 
       const after = await db.select().from(tables);
       for (const t of after) {
-        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + (t.id === 'tbl-2' ? 1 : 0));
+        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + (t.id === 'tbl-2' ? 2 : 0)); // `queue` and `match` (a new head was called)
       }
 
       // A deal with no room left changes nothing and emits nothing.
@@ -225,7 +225,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
       all = await db.select().from(matches);
       expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null)).toHaveLength(6);
       for (const t of await db.select().from(tables)) {
-        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + 1);
+        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + 2); // `queue` and `match` on each table
       }
     } finally {
       await cleanup();
