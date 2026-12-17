@@ -179,6 +179,25 @@ export function startIdempotencyPruning(
   };
 }
 
+/**
+ * HOW A ROUTE STORES ITS REPLY INSIDE ITS OWN TRANSACTION (behind `createIdempotencyMiddleware`):
+ *
+ *   const service = c.get('idempotencyService');            // bound to this request's claim
+ *   const result = await db.transaction(async (tx) =>
+ *     service.checkAndStore(requestId, route, async () => {
+ *       ... do the writes with `tx` ...
+ *       return { status: 201, body };                       // what a repeat will get
+ *     }, tx));                                              // pass the transaction as `txDb`
+ *   return c.json(result.body, result.status);
+ *
+ * The middleware has already claimed the request id (a placeholder row, status 0). Because the
+ * service knows that claim is the caller's own, it runs the mutation and updates the placeholder
+ * through `tx`: the writes and the stored reply commit, or roll back, together. After a rollback
+ * the placeholder is still pending, and the middleware releases it when the handler answers 5xx, so
+ * a retry runs again. If the route does not use this path, the middleware stores the HTTP reply
+ * after the handler returns; a crash between the commit and that store can run the mutation again
+ * once the claim is pruned (10 minutes), which is why routes that write should use this path.
+ */
 export interface IdempotencyService {
   checkAndStore(
     requestId: string,
