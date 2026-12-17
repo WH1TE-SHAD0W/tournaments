@@ -276,3 +276,49 @@ describe('live listener', () => {
     await l.stop();
   });
 });
+
+describe('live listener: one refused LISTEN', () => {
+  it('LIV-009 AC2: a LISTEN the server refuses does not block the next ones: they are still issued and deliver', async () => {
+    const l = make();
+    const got: LiveEvent[] = [];
+    let reconnects = 0;
+    l.onReconnect(() => {
+      reconnects += 1;
+    });
+    await l.start();
+    // the NUL byte makes the server read the LISTEN up to it and refuse it (a syntax error); the connection is cut
+    // by the listener, which reconnects and issues the good LISTEN again (the chain is not stopped by the refusal)
+    l.subscribe('bad\u0000id', () => undefined);
+    l.subscribe('stôl-5', (e) => got.push(e));
+    await waitFor(() => reconnects === 1);
+    await waitFor(() => l.getState().status === 'connected');
+    await notify('stôl-5', 1);
+    await waitFor(() => got.length === 1);
+    expect(got[0]).toEqual(event('stôl-5', 1));
+    await l.stop();
+  });
+
+  it('LIV-009 AC2: on a reconnect the refused channel is skipped and the good one is listened on again', async () => {
+    const l = make();
+    const got: LiveEvent[] = [];
+    let reconnects = 0;
+    l.onReconnect(() => {
+      reconnects += 1;
+    });
+    l.subscribe('bad\u0000id', () => undefined);
+    l.subscribe('stôl-6', (e) => got.push(e));
+    await l.start();
+    await waitFor(() => l.getState().status === 'connected');
+    // the connection is cut: the listener reconnects and must not stop at the refused channel
+    await ctx.pool.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+       WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'LISTEN "table_%'`,
+    );
+    await waitFor(() => reconnects === 1);
+    await waitFor(() => l.getState().status === 'connected');
+    await notify('stôl-6', 2);
+    await waitFor(() => got.length === 1);
+    expect(got[0]).toEqual(event('stôl-6', 2));
+    await l.stop();
+  });
+});

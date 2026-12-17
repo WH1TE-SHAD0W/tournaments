@@ -77,6 +77,11 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     return typeof code === 'string' ? code : 'unknown';
   }
 
+  /** An error the server sent (it has a severity, as node-postgres' DatabaseError does), not a dead connection. */
+  function isServerError(err: unknown): boolean {
+    return typeof err === 'object' && err !== null && 'severity' in err;
+  }
+
   const handlers = new Map<string, Set<LiveEventHandler>>(); // channel -> handlers
   let client: pg.Client | null = null;
   let status = 'idle' as ListenerStatus;
@@ -173,7 +178,14 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     try {
       await next.connect();
       for (const channel of handlers.keys()) {
-        await next.query(`LISTEN ${quoteIdentifier(channel)}`);
+        try {
+          await next.query(`LISTEN ${quoteIdentifier(channel)}`);
+        } catch (err) {
+          // the server refused this one LISTEN: the others must still be issued, or one bad channel would
+          // stop every reconnect. A connection error still fails the attempt.
+          if (!isServerError(err)) throw err;
+          logger.warn('live listener LISTEN failed', { code: errorCode(err), channel });
+        }
       }
     } catch (err) {
       logger.warn('live listener connect failed', { code: errorCode(err), attempt: attempts });
