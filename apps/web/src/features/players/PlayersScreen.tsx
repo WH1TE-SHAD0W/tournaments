@@ -16,6 +16,8 @@ import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
+import { SharedNames } from './SharedNames';
+import { ImportDialog } from './ImportDialog';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
@@ -51,6 +53,9 @@ export function PlayersScreen() {
   const [divisionId, setDivisionId] = useState('');
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
+  /** The import dialog and the button that opened it (REG-007 AC2, #373); the focus goes back to that button. */
+  const [importing, setImporting] = useState<{ opener: HTMLElement | null } | null>(null);
+  const importOpener = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [moving, setMoving] = useState(false);
@@ -169,6 +174,14 @@ export function PlayersScreen() {
     : divisions.isError
       ? { state: 'failed' }
       : { state: 'loading' };
+
+  // The import dialog's opener gets the focus back once the dialog has closed and its button is enabled again.
+  useEffect(() => {
+    if (importing === null && importOpener.current) {
+      importOpener.current.focus();
+      importOpener.current = null;
+    }
+  }, [importing]);
 
   // Focus goes back to the opener once the form has closed (REG-007 AC1, keyboard users).
   useEffect(() => {
@@ -325,6 +338,9 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
+          <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || withdrawing !== null}>
+            {t('import.open')}
+          </button>
           <button type="button" className="admin-primary-button" onClick={(event) => openAdd(event.currentTarget)} disabled={form !== null}>
             <Plus aria-hidden="true" />
             {t('form.openAdd')}
@@ -357,6 +373,12 @@ export function PlayersScreen() {
             });
           }}
         />
+        <SharedNames
+          players={everyone.data ?? []}
+          divisionNames={new Map(divisionOptions.map((division) => [division.id, division.name]))}
+          editDisabled={form !== null || withdrawing !== null}
+          onEdit={(player, opener) => openEdit(player, opener)}
+        />
         {notice && (
           <p
             className="admin-players-notice"
@@ -387,6 +409,16 @@ export function PlayersScreen() {
           />
         )}
         {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawingNow ?? withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
+        {importing && (
+          <ImportDialog
+            players={everyone.data ?? []}
+            onClose={() => {
+              importOpener.current = importing.opener;
+              setImporting(null);
+            }}
+            onSaved={refreshAfterChange}
+          />
+        )}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
           <div className="admin-players-error" role="alert">

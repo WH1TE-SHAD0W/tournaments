@@ -16,6 +16,7 @@ Pages:
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
 - `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007), locking the groups and reading the schedule (DIV-008 AC1).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
+- `admin-import.md`: importing players from a pasted list or a CSV or text file: the preview of every row, the parent confirmation and the confirmed save (REG-007 AC2).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).

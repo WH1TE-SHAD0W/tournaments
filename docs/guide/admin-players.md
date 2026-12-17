@@ -1,7 +1,7 @@
 # Admin: the players list
 
 For finding, adding and editing players (ADM-003 AC1 and AC2, REG-007 AC1). Open it from the console section
-**Hráči**. Withdrawing is on [its own page](admin-withdraw-player.md); merging, importing, exporting and deleting come later.
+**Hráči**. Withdrawing is on [its own page](admin-withdraw-player.md); [importing a list](admin-import.md) is on its own page; merging, exporting and deleting come later.
 
 ## Find a player
 - **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**.
@@ -14,6 +14,9 @@ For finding, adding and editing players (ADM-003 AC1 and AC2, REG-007 AC1). Open
 3. Under 16, tick **Mám súhlas zákonného zástupcu**; the form does not save without it.
 4. Press **Pridať hráča**. The player joins the pool without a division. If the tournament is full and the waitlist is on, the player goes to the waitlist instead, and the notice says so.
 5. A same name, age and sex as someone listed is marked as a possible duplicate; the player is saved either way. Two different people can share all three; such a pair can be left alone.
+
+## Players who share a name
+A closed line, **Hráči s rovnakým menom**, counts the players who share a name, ignoring case, accents and extra spaces, whatever their age and sex. Open it to see them with age, sex, division and registration time. Press **Upraviť** and change the name, for example to `Martin Tóth ml.`; the line goes away once the names differ. Nothing is changed or blocked by itself. Withdrawn players do not count.
 
 ## Edit a player
 Press **Upraviť** in the row, change what you need and press **Uložiť zmeny**. Only changed fields are saved.
