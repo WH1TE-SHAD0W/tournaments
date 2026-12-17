@@ -52,7 +52,7 @@ Step 0  Decide and collect            (before anything)
 Step 1  DNS to Cloudflare             #54    first; mail must keep working
 Step 2  Prepare the two VMs           #71    can run at the same time as step 1
 Step 3  Tunnels and DNS records       #82    needs step 1; gives the tunnel token
-Step 4  SMTP mailbox                  #83    needs step 1
+Step 4  SMTP mailbox                  #83    needs steps 1 and 2
 Step 5  Turnstile keys                #84    needs step 1
 Step 6  Sentry projects               #72    needs step 1
 Step 7  Create the .env on each VM    #204   needs steps 2 to 6
@@ -96,7 +96,7 @@ Goal: Cloudflare answers DNS for `<domain>`; mail keeps working throughout. Mail
 dig +short DS <domain>
 ```
 
-   You should see no output. If a DS line shows, do not go on to 1.4.
+   You should see no output. If a DS line shows, do not go on to 1.5.
 
 5. Save what the world sees now. Sorted, so that the same answer gives the same file:
 
@@ -110,7 +110,7 @@ dig +short TXT _dmarc.<domain> | sort > before-dmarc.txt
 
    You should see MX lines with a priority, a TXT line starting `"v=spf1`, a DKIM value and a TXT
    line starting `"v=DMARC1`. An empty file means that record does not exist today.
-   If it fails: `dig` is missing. On Windows use `nslookup -type=MX <domain>`.
+   If it fails: `dig` is missing. Run all of step 1 in one Linux shell that has `dig` (WSL or a VM), not in PowerShell.
 
 6. Send a test mail from outside to each mailbox on `<domain>`, and from each mailbox outside. In
    "show original" write down `spf=pass` and `dkim=pass`.
@@ -148,7 +148,7 @@ diff before-dmarc.txt cf-dmarc.txt
 ```
 
 You should see no output from the four `diff` lines. If the Cloudflare name server answers nothing, the
-zone is not ready: do not switch, and tell us. If a diff shows, fix the record in Cloudflare first.
+zone is not ready: do not switch, and tell us. If a diff shows, fix the record in Cloudflare first. If DKIM is a CNAME, `before-dkim.txt` also holds the key text. Then only the CNAME target line must match.
 
 ### 1.5 Switch the name servers
 
@@ -292,7 +292,7 @@ token. Exactly two connectors per tunnel.
 6. Repeat for production with its own tunnel, its own token and `<production-host>`.
 
 **Check the name before you copy a token.** The token of the staging tunnel goes to the staging VM
-only. A swapped token shows up at step 8.6 as four connectors.
+only. Check it at step 8.6 after the staging deploy, before production is deployed.
 
 What you should see: the tunnel **Inactive** until the stack runs. After step 8: **Healthy**, two
 connectors.
@@ -304,7 +304,7 @@ If it fails: a token copied with a character missing, or outbound port 7844 bloc
 
 ## Step 4. The SMTP mailbox for admin emails (#83)
 
-Goal: a mailbox on `<domain>` that sends the admin verification and reset emails. Needs step 1.
+Goal: a mailbox on `<domain>` that sends the admin verification and reset emails. Needs steps 1 and 2.
 
 *All of step 4 is not tried yet.*
 
@@ -464,6 +464,7 @@ Postgres reads its password only when the data volume is first created. Changing
 the app. Do this outside event hours. The database restarts.
 
 1. Make a new value: `openssl rand -hex 24`. Hex has no characters that break `.env` or `DATABASE_URL`.
+   It shows on the screen: do this alone. Save the new and the old value in your password manager, then run `clear`.
 2. Inside the database (define the `dc` helper of step 8.2 first): `dc exec postgres psql -U tournaments -d tournaments`, then `\password tournaments`,
    and type the new value. Leave with `\q`.
 3. Edit `/srv/tournaments/.env`: `POSTGRES_PASSWORD` and `DATABASE_URL` (same new value).
@@ -494,6 +495,8 @@ Manual generation, only if the script cannot run: `openssl rand -hex 32` for the
 Needs step 7. The deploy script checks the `.env` and the Compose file, takes a backup, runs the
 migration, starts the stack and waits for the health check.
 
+For production, write `production` for `staging` and `<production-host>` for `<staging-host>` in every command.
+
 *All of step 8 is not tried yet.*
 
 ### 8.1 Deploy
@@ -516,11 +519,13 @@ private. The script keeps the 10 newest per stack.
 If it fails, the script prints `DEPLOY FAILED: <reason>`, the status, the last log lines, and the exact
 command to go back. On a first deploy there is no tag to go back to.
 
+For the dc commands below, define the helper of step 8.2 first.
+
 | You see | What to do |
 |---|---|
 | `Docker does not answer` | Check the Docker service and the `docker` group (step 2.1). |
 | `.env must have mode 600` | Run the `chmod` command the message shows. |
-| `.env must belong to the user who runs this script` | Run as `<deploy-user>`, or fix the owner of the `.env` (the message names the command). |
+| `.env must belong to the user who runs this script` | Run as `<deploy-user>`, or run `sudo chown <deploy-user>: /srv/tournaments/.env`. |
 | `this .env was made for the stack ...` | You are using the file of the other VM. |
 | `the .env still holds placeholder values in: ...` | Fill in the names the message lists (step 7). |
 | `the backup failed` or `the backup cannot be read back` | Nothing changed. Check `dc ps -a`. Only when going back to a tag that already ran: add `--skip-backup`. |
@@ -568,6 +573,7 @@ You should see a number below 500, for example `200`.
 ### 8.6 The tunnel
 
 Cloudflare: **Networking**, **Tunnels**. The tunnel shows **Healthy** with **exactly two** connectors.
+After the staging deploy, `tournaments-staging` must have two connectors and `tournaments-production` must be **Inactive**. If it is the other way round, the staging VM has the production token: correct `CLOUDFLARE_TUNNEL_TOKEN` in `.env` and deploy the same tag. After the production deploy, each tunnel has two.
 Four connectors mean the token of the other tunnel is on this VM: stop this stack
 (`dc stop`), check step 3, and tell us. If it shows no connector, read
 `dc logs --tail 50 cloudflared-1`.
@@ -673,17 +679,22 @@ The edge rule is a flood guard only. The server limits are in the known problems
 
 ## Step 10. Final checks
 
-Tick for each stack. Everything is **not tried yet**.
+Everything is **not tried yet**.
 
-- [ ] Mail: test mails to each mailbox on `<domain>`, `spf=pass`, `dkim=pass`.
-- [ ] `dig +short NS <domain>` shows the Cloudflare name servers.
+Tick for each stack:
+
 - [ ] `stat -c '%a %U' /srv/tournaments/.env` shows `600 <deploy-user>`.
 - [ ] `grep -n "ports:" /srv/tournaments/repo/compose/<stack>.yml` shows nothing; `sudo ss -tlnp` shows no published port.
 - [ ] The tunnel is **Healthy** with exactly two connectors.
-- [ ] `curl -sI https://<staging-host>/` answers `200` with `referrer-policy: no-referrer`.
+- [ ] `curl -sI https://<host of this stack>/` answers `200` with `referrer-policy: no-referrer`.
 - [ ] `dc ps -a`: `migrate` exited `0`; `app` and `postgres` healthy.
 - [ ] The sign-up check of 8.8 answers `404`.
+
+Tick once:
+
+- [ ] Mail: test mails to each mailbox on `<domain>`, `spf=pass`, `dkim=pass`.
+- [ ] `dig +short NS <domain>` shows the Cloudflare name servers.
 - [ ] No secret, host name or token is in the repository, an issue or a chat.
 - [ ] The staging and production `.env` share no secret.
-- [ ] Before the event: #699, #707 and #708 are merged (their rows are removed), or you accept their effect in writing.
-- [ ] Before the event: LIV-010 load test run on staging, once the script exists.
+- [ ] Before the event: #699, #707 and #708 are all closed, and the deployed tag contains them. Without #699 real registrations are refused. No stack uses Cloudflare's test Turnstile secret.
+- [ ] Staging only, never production: LIV-010 load test run, once the script exists.
