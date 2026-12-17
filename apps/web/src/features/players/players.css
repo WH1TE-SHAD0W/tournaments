@@ -94,3 +94,15 @@
   .admin-form-actions { flex-direction: column-reverse; }
   .admin-form-actions button { width: 100%; }
 }
+
+/* The review of pending and waitlisted players (REG-005 AC2): a list of cards, one per player, with 44 px buttons. */
+.admin-review { margin-bottom: 11px; }
+.admin-review-heading { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--foreground); }
+.admin-review-quiet { margin: 0 0 11px; color: var(--muted-foreground); font-size: 12px; }
+.admin-review-list { list-style: none; margin: 0 0 11px; padding: 0; display: grid; gap: 8px; }
+.admin-review-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--surface-2); }
+.admin-review-person { display: grid; gap: 4px; min-width: 0; }
+.admin-review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; color: var(--muted-foreground); font-size: 12px; }
+.admin-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-review-actions button { min-height: 44px; }
+.admin-review-message { width: 100%; margin: 0; }
