@@ -240,6 +240,30 @@
       "venueTooLong": "Miesto konania môže mať najviac 120 znakov.",
       "dateRequired": "Zadajte dátum začiatku.",
       "dateInvalid": "Dátum nie je platný. Vyberte ho z kalendára."
+    },
+    "pin": {
+      "eyebrow": "PRÍSTUP ROZHODCOV",
+      "title": "Spoločný PIN rozhodcov",
+      "field": "SPOLOČNÝ PIN ROZHODCOV",
+      "isSet": "PIN je nastavený. Z bezpečnostných dôvodov sa nedá zobraziť; nový PIN ho nahradí.",
+      "notSet": "PIN zatiaľ nie je nastavený. Rozhodcovia sa bez neho nemôžu prihlásiť.",
+      "warning": "Zmena PIN-u odhlási všetkých rozhodcov naraz. Ich telefóny potom začnú prihlásenie bez rýchleho postupu, preto PIN zmeňte, kým hra ešte nezačala.",
+      "hint": "Zadajte 4 až 8 číslic; začiatočné nuly sa zachovajú. Odporúčame 6 až 8 náhodných číslic. Kratší PIN je povolený, ale ľahšie sa uhádne.",
+      "show": "Zobraziť PIN",
+      "hide": "Skryť PIN",
+      "generate": "Vygenerovať PIN",
+      "confirmText": "Naozaj zmeniť PIN? Všetci rozhodcovia sa odhlásia a prihlásia sa novým PIN-om.",
+      "confirmChange": "Áno, zmeniť PIN",
+      "cancel": "Zrušiť",
+      "save": "Uložiť PIN",
+      "saving": "Ukladá sa…",
+      "savedFirst": "PIN je uložený. Rozhodcovia sa ním môžu prihlásiť.",
+      "savedChanged": "PIN je zmenený. Všetci rozhodcovia boli odhlásení a prihlásia sa novým PIN-om.",
+      "stale": "Údaje medzitým zmenil iný správca. PIN sa neuložil. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa PIN uložil. Skontrolujte stav a uložte ho znova, ak treba.",
+      "validation": {
+        "pinLength": "PIN musí mať 4 až 8 číslic."
+      }
     }
   }
 }
