@@ -60,16 +60,23 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
-- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 and its screen by #371 (delete waits for #372)
+- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 and its screen by #371 (delete waits for #372); AC3 (the shared-name warning) by #837
 - **Acceptance:**
   1. A registration with the same name (compared ignoring case and diacritics), the same age and the same sex as an existing
      player of the tournament is accepted but flagged as a possible duplicate. A record without an age or a sex is never a possible duplicate.
   2. The admin sees flagged pairs and can merge them (keeping one record, with the other's matches,
      if any) or delete one (PRV-004).
+  3. The admin is warned about players who share a name (compared ignoring case, diacritics and extra
+     spaces), whatever their age and sex. Each listed player shows age, sex, division and registration
+     time and has a button that opens the edit form, so the admin can change a name (for example
+     "Martin Čulák ml."). The warning goes away by itself once the names differ; it never blocks anything
+     and changes no name by itself. Withdrawn players do not count. It stays separate from the possible
+     duplicates of item 1.
 - **Default:** (item 2, merging, #348; the one-button screen and the rule of item 1, 2026-12-17) Two different people can share a name, an age and a sex, so a pair is never merged by itself: the admin presses one merge button per pair. The confirmation shows both records; the earlier registration is preset to stay and the admin can swap them there. Nothing is deleted before the confirmation. The kept record's own data wins (name, age, sex, contact, personal link). The other record is deleted, and with it its personal link. Its group place and matches move to the kept player; a moved match gets a new version but keeps its `updatedAt`, so a called match's no-show timer (SCO-011) does not restart. Only a possible duplicate (item 1: same name ignoring case and diacritics, same age, same sex) can be merged; any other pair is refused with `NOT_A_DUPLICATE`, and a typo is fixed with the edit form first. Refused with `409` and a reason (plus the ids of the matches in the way): `PLAYER_IN_PLAY` (a match in play or under a live referee lock, `MATCH_ALREADY_LIVE`); `BOTH_IN_GROUPS`; `GROUP_LOCKED` (the removed player is in a locked group; the kept player's own locked group is left alone); `DIVISIONS_DIFFER` (only when the removed player has a place or matches); `FINAL_PLACING_SET` (the removed player has a final placing); `KEPT_PLAYER_NOT_ACTIVE` (the kept player is not active while the removed one is active or has a place or matches); `MATCH_CONFLICT` (a moved match would give the kept player a match against himself, against the same opponent twice, or two matches in one round). Audit entries about the removed player lose their copies of his data; other audit entries that name his id keep their content with that id replaced by the kept id; a tie draw that names him is dropped; stored request replies that mention him are cleared; one audit entry with ids and counts only is written. Tables that show a moved match, their queues, the standings and the bracket are refreshed with live events.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1. Comparison rule in item 1 settled by default.
   2026-12-17: merging settled by default (#348).
   2026-12-17: owner: a possible duplicate needs the same name, age and sex, since same names are common; never merged automatically; one button to merge.
+  2026-12-17: owner: the admin is warned about players who share a name (#837).
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented

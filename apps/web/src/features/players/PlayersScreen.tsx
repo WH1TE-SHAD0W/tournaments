@@ -16,6 +16,7 @@ import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
+import { SharedNames } from './SharedNames';
 import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
@@ -352,6 +353,12 @@ export function PlayersScreen() {
               return next;
             });
           }}
+        />
+        <SharedNames
+          players={everyone.data ?? []}
+          divisionNames={new Map(divisionOptions.map((division) => [division.id, division.name]))}
+          editDisabled={form !== null || withdrawing !== null}
+          onEdit={(player, opener) => openEdit(player, opener)}
         />
         {notice && (
           <p

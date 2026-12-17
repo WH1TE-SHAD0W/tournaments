@@ -309,5 +309,111 @@
       "failed": "Zlúčenie sa nepodarilo."
     },
     "merging": "Zlučuje sa…"
+  },
+  "shared": {
+    "summary_one": "Hráči s rovnakým menom: {{count}} skupina",
+    "summary_few": "Hráči s rovnakým menom: {{count}} skupiny",
+    "summary_many": "Hráči s rovnakým menom: {{count}} skupín",
+    "summary_other": "Hráči s rovnakým menom: {{count}} skupín",
+    "region": "Hráči s rovnakým menom",
+    "groupLabel": "Rovnaké meno: {{name}}",
+    "warning": "Rovnaké meno, rozlíšte ich, napríklad „ml.“",
+    "division": "Kategória: {{name}}",
+    "noDivision": "Bez kategórie",
+    "divisionUnknown": "Neznáma kategória",
+    "noTime": "Čas prihlásenia nie je známy",
+    "edit": "Upraviť",
+    "editLabel": "Upraviť hráča {{name}}"
+  },
+  "import": {
+    "open": "Importovať hráčov",
+    "title": "Importovať hráčov",
+    "intro": "Vložte zoznam alebo vyberte súbor CSV alebo TXT: jeden hráč na riadok, v poradí meno, vek, pohlavie. Prvý riadok môže byť hlavička. Pred uložením uvidíte každý riadok.",
+    "text": {
+      "label": "Zoznam hráčov",
+      "placeholder": "Mária Kováčová, 34, F"
+    },
+    "file": {
+      "choose": "Vybrať súbor",
+      "chosen": "Vybraný súbor: {{name}}",
+      "empty": "Zoznam je prázdny. Vložte hráčov alebo vyberte iný súbor.",
+      "tooLarge": "Zoznam má viac ako 100 000 znakov. Rozdeľte ho na dva importy.",
+      "binary": "Súbor nie je textový. Vyberte súbor CSV alebo TXT.",
+      "rows": "Zoznam má viac ako {{max}} riadkov. Rozdeľte ho na dva importy."
+    },
+    "consent": {
+      "label": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov.",
+      "withCount_one": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadok).",
+      "withCount_few": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadky).",
+      "withCount_many": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
+      "withCount_other": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
+      "hint": "Bez tohto súhlasu sa hráči mladší ako 16 rokov neimportujú. Zaškrtnutie platí pre celý import."
+    },
+    "preview": {
+      "button": "Zobraziť náhľad",
+      "loading": "Náhľad sa načítava…",
+      "region": "Náhľad importu",
+      "table": "Náhľad riadkov"
+    },
+    "counts": "Riadkov: {{total}}. V poriadku: {{valid}}. Možné duplicity: {{duplicate}}. Neplatné: {{invalid}}. Pridá sa: {{importable}}.",
+    "columns": {
+      "row": "Riadok",
+      "name": "Meno",
+      "age": "Vek",
+      "sex": "Pohlavie",
+      "status": "Stav"
+    },
+    "empty": "—",
+    "status": {
+      "valid": "V poriadku"
+    },
+    "reason": {
+      "MISSING_FIELDS": "Chýba meno, vek alebo pohlavie.",
+      "NAME_INVALID": "Meno je neplatné (1 až 80 znakov).",
+      "AGE_INVALID": "Vek musí byť číslo od 4 do 100.",
+      "SEX_INVALID": "Pohlavie musí byť M, F alebo iné (muž, žena, iné).",
+      "PARENT_CONFIRMATION_REQUIRED": "Hráč má menej ako 16 rokov. Najprv potvrďte súhlas rodiča alebo zákonného zástupcu.",
+      "REGISTRATION_FULL": "Kapacita turnaja je naplnená a čakacia listina je vypnutá.",
+      "INVALID_ROW": "Riadok sa nedá importovať.",
+      "duplicateOfPlayer": "Možná duplicita, pridá sa: rovnaký ako hráč {{name}}.",
+      "duplicateOfUnknownPlayer": "Možná duplicita, pridá sa: rovnaký ako hráč, ktorý je už v turnaji.",
+      "duplicateOfRow": "Možná duplicita, pridá sa: rovnaký ako riadok {{row}}."
+    },
+    "confirm": {
+      "open": "Pokračovať",
+      "title": "Potvrdenie importu",
+      "adds_one": "Pridá sa {{count}} hráč.",
+      "adds_few": "Pridajú sa {{count}} hráči.",
+      "adds_many": "Pridá sa {{count}} hráčov.",
+      "adds_other": "Pridá sa {{count}} hráčov.",
+      "duplicates_one": "Z toho {{count}} možná duplicita sa pridá a označí.",
+      "duplicates_few": "Z toho {{count}} možné duplicity sa pridajú a označia.",
+      "duplicates_many": "Z toho {{count}} možných duplicít sa pridajú a označia.",
+      "duplicates_other": "Z toho {{count}} možných duplicít sa pridajú a označia.",
+      "skips_one": "Vynechá sa {{count}} neplatný riadok.",
+      "skips_few": "Vynechajú sa {{count}} neplatné riadky.",
+      "skips_many": "Vynechá sa {{count}} neplatných riadkov.",
+      "skips_other": "Vynechá sa {{count}} neplatných riadkov.",
+      "skipsNone": "Nič sa nevynechá.",
+      "full": "Ak je limit hráčov naplnený, ďalší hráči sa pridajú na čakaciu listinu, ak je zapnutá. Ak nie je, nepridajú sa.",
+      "back": "Späť",
+      "save_one": "Importovať {{count}} hráča",
+      "save_other": "Importovať {{count}} hráčov",
+      "saving": "Import sa ukladá…",
+      "retry": "Odoslať znova"
+    },
+    "result": {
+      "region": "Výsledok importu",
+      "summary": "Importovaných hráčov: {{imported}}. Z toho možné duplicity: {{duplicate}}. Na čakacej listine: {{waitlisted}}. Nepridaných riadkov: {{skipped}}.",
+      "skippedRow": "Riadok {{row}} sa nepridal: {{reason}}",
+      "unknown": "Odpoveď servera nedorazila, takže nie je isté, či sa import uložil. Odošlite ho znova; server ho uloží iba raz.",
+      "close": "Zavrieť"
+    },
+    "askClose": {
+      "title": "Zatvoriť bez importu?",
+      "text": "Zoznam a náhľad sa zahodia a nič sa neimportuje.",
+      "stay": "Zostať",
+      "leave": "Zatvoriť bez importu"
+    }
   }
 }
