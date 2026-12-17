@@ -9,7 +9,7 @@ import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createRefereeMatchRoutes } from './routes.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
-import { createDeviceLimiter, type DeviceLimiterOptions } from '../../lib/device-limit.js';
+import { createDeviceLimiter } from '../../lib/device-limit.js';
 import { createLogger } from '../../lib/logger.js';
 import { getClientIp } from '../rate-limit/service.js';
 import { DEVICE_ID_HEADER } from './device-id.js';
@@ -128,10 +128,11 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
  * Wrong PINs are counted per device, never per address (SCO-001 AC3, PLT-004; owner's decision on #708).
  * A phone is told apart by its signed device cookie and by the id header it sends (the cookie is given at
  * its first wrong answer). 5 wrong tries in 10 minutes refuse that phone (429) until 10 minutes after its
- * first. The shared venue address is never locked: after 100 tries in 10 minutes its answers are slower
- * and one log line is written.
+ * first. The shared venue address is never locked: after 100 tries in 10 minutes, tries without the device
+ * cookie wait in a queue (one at a time per address, 1.5 to 2 s each; 503 SERVER_BUSY when it is full) and a
+ * log line is written. The PIN version is part of the counted subject.
  */
-export function createRefereeAuthRoutes(db: Db, limits: Partial<DeviceLimiterOptions> = {}) {
+export function createRefereeAuthRoutes(db: Db) {
   const limiter = createDeviceLimiter({
     db,
     scope: 'referee',
@@ -144,7 +145,6 @@ export function createRefereeAuthRoutes(db: Db, limits: Partial<DeviceLimiterOpt
     addressMax: 100,
     countAddressAlways: true,
     issueCookieOnFailure: true,
-    ...limits,
   });
 
   // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
@@ -160,7 +160,14 @@ export function createRefereeAuthRoutes(db: Db, limits: Partial<DeviceLimiterOpt
   const router = new Hono()
   .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
     // Count first, then check the PIN (SCO-001 AC3, PLT-004). The PIN has no account: one constant subject.
-    const attempt = await limiter.begin(c, 'pin');
+    // The PIN version is part of the subject, so a device's old counter does not carry over after a PIN change.
+    const tournament = await getOrCreateTournament(db);
+    const attempt = await limiter.begin(c, `pin:v${tournament.pinVersion}`);
+    if (attempt.busy) {
+      // Not a lock: the queue for an address that guesses is full or slow, and the next try may work.
+      c.header('Retry-After', String(attempt.busy.retryAfterSeconds));
+      return c.json({ code: ERROR_CODES.SERVER_BUSY }, 503);
+    }
     if (attempt.refused) {
       const seconds = String(attempt.refused.retryAfterSeconds);
       c.header('Retry-After', seconds);
@@ -168,9 +175,14 @@ export function createRefereeAuthRoutes(db: Db, limits: Partial<DeviceLimiterOpt
       return c.json({ code: ERROR_CODES.RATE_LIMITED, retryAfter: attempt.refused.retryAfterSeconds }, 429);
     }
 
-    const body = await c.req.json();
-    const tournament = await getOrCreateTournament(db);
-    const isValid = await verifyPin(tournament.refereePinHash, body.pin);
+    let isValid: boolean;
+    try {
+      const body = await c.req.json();
+      isValid = await verifyPin(tournament.refereePinHash, body.pin);
+    } catch (err) {
+      attempt.release();
+      throw err;
+    }
 
     if (!isValid) {
       return attempt.finish(errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED));

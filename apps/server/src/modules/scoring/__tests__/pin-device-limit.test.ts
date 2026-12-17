@@ -13,24 +13,20 @@ describe('Referee PIN limit per device, not per address (SCO-001 AC3, PLT-004 AC
   let db: Db;
   let cleanup: () => Promise<void>;
   let app: Hono;
-  let smallAddressApp: Hono;
 
   beforeAll(async () => {
     ({ db, cleanup } = await createTestDatabase());
     await updateTournamentDetails(db, { refereePinHash: await hashPin(PIN), pinVersion: 1 }, 'admin@tournaments.sk');
     app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
     registerErrorHandlers(app);
-    // The same routes with the address threshold at 3 and a short slow-down, to see the slow answers quickly.
-    smallAddressApp = new Hono().route('/api/referee', createRefereeAuthRoutes(db, { addressMax: 3, slowDownMs: 400 }));
-    registerErrorHandlers(smallAddressApp);
   });
 
   afterAll(async () => {
     await cleanup();
   });
 
-  const signIn = (pin: string, headers: Record<string, string> = {}, target: Hono = app) =>
-    target.request('/api/referee/signin', {
+  const signIn = (pin: string, headers: Record<string, string> = {}) =>
+    app.request('/api/referee/signin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ADDRESS, ...headers },
       body: JSON.stringify({ pin }),
@@ -82,22 +78,48 @@ describe('Referee PIN limit per device, not per address (SCO-001 AC3, PLT-004 AC
     expect(results.map((r) => r.status)).toEqual(Array(10).fill(200));
   });
 
-  it('PLT-004 AC1: whoever drops both the cookie and the id is never refused, only slowed, and the right PIN still works', async () => {
+  it('PLT-004 AC1: ten referees without any device cookie sign in at the same moment with the right PIN: all succeed, none waits', async () => {
     const started = Date.now();
-    const answers: number[] = [];
-    for (let i = 0; i < 6; i += 1) {
-      answers.push((await signIn('000000', { 'X-Forwarded-For': '10.99.0.1' }, smallAddressApp)).status);
-    }
-    expect(answers).toEqual([401, 401, 401, 401, 401, 401]);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(1000); // the 4th to 6th answers waited 0.4 to 0.9 s each
-    const correct = await signIn(PIN, { 'X-Forwarded-For': '10.99.0.1' }, smallAddressApp);
-    expect(correct.status).toBe(200);
+    const results = await Promise.all(Array.from({ length: 10 }, () => signIn(PIN)));
+    expect(results.map((r) => r.status)).toEqual(Array(10).fill(200));
+    expect(Date.now() - started).toBeLessThan(3000);
   });
 
-  it('PLT-004 AC1: guesses from the shared address do not stop a phone that is not locked from signing in, also at the same time', async () => {
-    const guesses = Array.from({ length: 6 }, () => signIn('000000', { 'X-Forwarded-For': '10.99.0.2' }, smallAddressApp));
-    const real = signIn(PIN, { 'X-Forwarded-For': '10.99.0.2', 'X-Device-Id': 'honest-phone' }, smallAddressApp);
-    expect((await real).status).toBe(200);
-    expect((await Promise.all(guesses)).every((r) => r.status === 401 || r.status === 429)).toBe(true);
+  it('PLT-004 AC1: ten referees who each mistype once and then enter the right PIN are all let in, quickly', async () => {
+    const started = Date.now();
+    const outcomes = await Promise.all(
+      Array.from({ length: 10 }, async () => {
+        const wrong = await signIn('000000');
+        const cookie = deviceCookie(wrong);
+        const right = await signIn(PIN, { cookie: cookie ?? '' });
+        return [wrong.status, right.status];
+      }),
+    );
+    expect(outcomes).toEqual(Array(10).fill([401, 200]));
+    expect(Date.now() - started).toBeLessThan(5000);
   });
+
+  it('SCO-001 AC3: after the PIN is changed, a locked device gets fresh tries for the new PIN version', async () => {
+    const headers = { 'X-Device-Id': 'phone-version' };
+    for (let i = 0; i < 5; i += 1) {
+      await signIn('000000', headers);
+    }
+    expect((await signIn(PIN, headers)).status).toBe(429);
+    await updateTournamentDetails(db, { refereePinHash: await hashPin(PIN), pinVersion: 2 }, 'admin@tournaments.sk');
+    expect((await signIn(PIN, headers)).status).toBe(200);
+  });
+
+  it('PLT-004 AC1: guesses beyond 100 from one address without a cookie are queued, never refused, and the right PIN from a phone with the cookie still gets in at once', async () => {
+    const address = { 'X-Forwarded-For': '10.99.0.1' };
+    for (let i = 0; i < 100; i += 1) {
+      expect((await signIn('000000', address)).status).toBe(401);
+    }
+    const started = Date.now();
+    const queued = signIn('000000', address);
+    const honest = await signIn(PIN, { ...address, 'X-Device-Id': 'honest-phone', cookie: deviceCookie(await signIn(PIN, { 'X-Forwarded-For': '10.99.0.9' })) ?? '' });
+    expect(honest.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect((await queued).status).toBe(401);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1400); // the 101st try was held 1.5 to 2 s
+  }, 120_000);
 });
