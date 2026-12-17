@@ -3,6 +3,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, tapBodySchema } from './service.js';
 
 /**
@@ -11,6 +12,8 @@ import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, listRefereeMatches, MatchBu
  */
 export function createRefereeMatchRoutes(db: Db) {
   return new Hono()
+    // SCO-010: flag an issue (`POST /:id/flag`).
+    .route('/', createRefereeFlagRoutes(db))
     // Live data about who holds which lock must never come from a browser or proxy cache.
     .use('*', async (c, next) => {
       await next();

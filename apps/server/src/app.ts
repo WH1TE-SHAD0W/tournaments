@@ -11,6 +11,7 @@ import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
+import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
 import { createAuth } from './modules/auth/auth.js';
@@ -66,6 +67,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))
     .route('/tables', createTablesRoutes(database))
+    .route('/flags', createIssueFlagAdminRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
