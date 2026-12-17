@@ -117,6 +117,8 @@ export interface RefereeListMatch {
   version: number;
   status: 'scheduled' | 'called' | 'in_play';
   stage: 'group' | 'playoff' | 'decider';
+  /** Sets to win the match is best of 3, 5 or 7 (the rules decide the sets needed, SCO-007). */
+  bestOf: number;
   round: number;
   queuePosition: number | null;
   divisionName: string;
@@ -177,6 +179,7 @@ export async function listRefereeMatches(
       version: matches.version,
       status: matches.status,
       stage: matches.stage,
+      bestOf: matches.bestOf,
       round: matches.round,
       queuePosition: matches.queuePosition,
       refereeName: matches.refereeName,
@@ -233,6 +236,7 @@ export async function listRefereeMatches(
       version: r.version,
       status: r.status as RefereeListMatch['status'],
       stage: r.stage,
+      bestOf: r.bestOf,
       round: r.round,
       queuePosition: r.queuePosition,
       divisionName: r.divisionName,

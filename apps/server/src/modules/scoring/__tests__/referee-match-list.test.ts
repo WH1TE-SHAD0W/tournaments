@@ -175,6 +175,8 @@ describe('SCO-002: the referee match list', () => {
       expect(seqOwn.tables[1].matches[0].score).toMatchObject({ lastTapSeq: 7 });
       const seqOther = (await (await get(app, cookie, { 'x-device-id': 'device-secret-B' })).json()) as RefereeMatchList;
       expect(seqOther.tables[1].matches[0].score).toMatchObject({ lastTapSeq: null });
+      // The list says the match format, so the phone can tell a won match and draw the set chips (SCO-007).
+      expect(seqOwn.tables[1].matches[0]).toMatchObject({ bestOf: 3 });
       await db.update(matches).set({ lockExpiry: new Date(Date.now() - 1000) }).where(eq(matches.id, 'm-live'));
       const expired = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
       expect(expired.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'own', refereeName: 'Dušan' });
@@ -196,7 +198,7 @@ describe('SCO-002: the referee match list', () => {
       expect(text).not.toMatch(/"(age|sex|phone|email|personalTokenHash|isDuplicate|lockDeviceId|lockExpiry|undoHistory)"|example\.test|\+421|device-secret/);
       const first = (JSON.parse(text) as RefereeMatchList).tables[1].matches[0];
       expect(Object.keys(first).sort()).toEqual([
-        'calledAt', 'divisionName', 'groupName', 'id', 'lock', 'noShowAt', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
+        'bestOf', 'calledAt', 'divisionName', 'groupName', 'id', 'lock', 'noShowAt', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
       ]);
       expect(Object.keys(first.playerA).sort()).toEqual(['id', 'name']);
       const bad = await get(app, cookie, { 'x-device-id': 'x'.repeat(101) });
