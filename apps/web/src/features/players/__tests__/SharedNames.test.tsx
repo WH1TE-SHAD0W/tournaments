@@ -26,7 +26,7 @@ afterEach(() => cleanup());
 
 describe('REG-004 AC3: the admin sees players who share a name', () => {
   it('REG-004 AC3: a closed summary with the count, and the groups inside it', () => {
-    render(<SharedNames players={[player('a', 'Martin Čulák'), player('b', 'martin culak', { age: 41, sex: 'F' })]} divisionNames={DIVISIONS} editDisabled={false} onEdit={() => undefined} />);
+    render(<SharedNames players={[player('a', 'Martin Tóth'), player('b', 'martin toth', { age: 41, sex: 'F' })]} divisionNames={DIVISIONS} editDisabled={false} onEdit={() => undefined} />);
     const summary = screen.getByText('Hráči s rovnakým menom: 1 skupina');
     expect(summary.closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText('Rovnaké meno, rozlíšte ich, napríklad „ml.“')).toBeInTheDocument();
@@ -34,23 +34,23 @@ describe('REG-004 AC3: the admin sees players who share a name', () => {
 
   it('REG-004 AC3: each player shows age, sex, division and registration time, and a button opens the edit form', () => {
     const onEdit = vi.fn();
-    render(<SharedNames players={[player('a', 'Martin Čulák'), player('b', 'Martin Čulák', { age: 41, sex: 'F', status: 'waitlist' })]} divisionNames={DIVISIONS} editDisabled={false} onEdit={onEdit} />);
+    render(<SharedNames players={[player('a', 'Martin Tóth'), player('b', 'Martin Tóth', { age: 41, sex: 'F', status: 'waitlist' })]} divisionNames={DIVISIONS} editDisabled={false} onEdit={onEdit} />);
     const group = screen.getByRole('region', { name: 'Hráči s rovnakým menom' });
     expect(within(group).getByText('Vek: 41')).toBeInTheDocument();
     expect(within(group).getByText('Pohlavie: Žena')).toBeInTheDocument();
     expect(within(group).getAllByText('Kategória: Deti do 18')).toHaveLength(2);
     expect(within(group).getByText('Na čakacej listine')).toBeInTheDocument();
-    fireEvent.click(within(group).getAllByRole('button', { name: 'Upraviť hráča Martin Čulák' })[1]);
+    fireEvent.click(within(group).getAllByRole('button', { name: 'Upraviť hráča Martin Tóth' })[1]);
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), expect.any(HTMLElement));
   });
 
   it('REG-004 AC3: no warning when the names differ or a withdrawn player is the only match', () => {
-    const { container } = render(<SharedNames players={[player('a', 'Martin Čulák'), player('b', 'Martin Čulák ml.'), player('c', 'Peter Novák', { status: 'withdrawn' }), player('d', 'Peter Novák')]} divisionNames={DIVISIONS} editDisabled={false} onEdit={() => undefined} />);
+    const { container } = render(<SharedNames players={[player('a', 'Martin Tóth'), player('b', 'Martin Tóth ml.'), player('c', 'Peter Novák', { status: 'withdrawn' }), player('d', 'Peter Novák')]} divisionNames={DIVISIONS} editDisabled={false} onEdit={() => undefined} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it('REG-004 AC3: the edit buttons are off while another dialog is open', () => {
-    render(<SharedNames players={[player('a', 'Martin Čulák'), player('b', 'Martin Čulák')]} divisionNames={DIVISIONS} editDisabled onEdit={() => undefined} />);
+    render(<SharedNames players={[player('a', 'Martin Tóth'), player('b', 'Martin Tóth')]} divisionNames={DIVISIONS} editDisabled onEdit={() => undefined} />);
     for (const button of screen.getAllByRole('button', { name: /Upraviť hráča/ })) expect(button).toBeDisabled();
   });
 });

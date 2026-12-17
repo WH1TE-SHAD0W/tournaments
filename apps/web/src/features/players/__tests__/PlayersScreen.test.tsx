@@ -234,13 +234,13 @@ describe('ADM-003 AC1: the admin players list', () => {
     expect(names).toEqual(['Mária Kováčová', 'Peter Novák', 'Ján Varga']);
   });
 
-  it('ADM-003 AC1: edit and withdraw are the row actions (REG-007 AC1, #290); merge, move, import, export and delete are not built here', async () => {
+  it('ADM-003 AC1: edit and withdraw are the row actions (REG-007 AC1, #290); merge, move, export and delete are not built here (the import button is REG-007 AC2, #373)', async () => {
     fakeServer();
     renderScreen();
     const row = await rowOf('Mária Kováčová');
     const buttons = within(row).getAllByRole('button');
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Upraviť hráča Mária Kováčová', 'Odhlásiť hráča Mária Kováčová']);
-    expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|vymazať|importovať|exportovať/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /zlúčiť|presunúť|vymazať|exportovať/i })).toBeNull();
   });
 
   it('ADM-003 AC1: a list with no players says so', async () => {

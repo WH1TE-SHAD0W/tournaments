@@ -323,7 +323,8 @@
     "divisionUnknown": "Neznáma kategória",
     "noTime": "Čas prihlásenia nie je známy",
     "edit": "Upraviť",
-    "editLabel": "Upraviť hráča {{name}}"
+    "editLabel": "Upraviť hráča {{name}}",
+    "summary": "Hráči s rovnakým menom: {{count}}"
   },
   "import": {
     "open": "Importovať hráčov",
@@ -347,7 +348,8 @@
       "withCount_few": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadky).",
       "withCount_many": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
       "withCount_other": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
-      "hint": "Bez tohto súhlasu sa hráči mladší ako 16 rokov neimportujú. Zaškrtnutie platí pre celý import."
+      "hint": "Bez tohto súhlasu sa hráči mladší ako 16 rokov neimportujú. Zaškrtnutie platí pre celý import.",
+      "withCount": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}})."
     },
     "preview": {
       "button": "Zobraziť náhľad",
@@ -400,7 +402,13 @@
       "save_one": "Importovať {{count}} hráča",
       "save_other": "Importovať {{count}} hráčov",
       "saving": "Import sa ukladá…",
-      "retry": "Odoslať znova"
+      "retry": "Odoslať znova",
+      "save_few": "Importovať {{count}} hráčov",
+      "save_many": "Importovať {{count}} hráčov",
+      "adds": "Pridá sa {{count}} hráčov.",
+      "duplicates": "Z toho {{count}} možných duplicít sa pridajú a označia.",
+      "skips": "Vynechá sa {{count}} neplatných riadkov.",
+      "save": "Importovať {{count}} hráčov"
     },
     "result": {
       "region": "Výsledok importu",

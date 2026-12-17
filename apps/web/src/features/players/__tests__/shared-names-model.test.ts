@@ -22,15 +22,15 @@ describe('REG-004 AC3: the name comparison matches the server', () => {
   it('REG-004 AC3: ignores case, diacritics and extra spaces, as normalizedNameSql does', () => {
     expect(normalizedName('Mária  Kováčová')).toBe('maria kovacova');
     expect(normalizedName('  maria kovacova ')).toBe('maria kovacova');
-    expect(normalizedName('ĽUBOMÍR   ČIERNY')).toBe('lubomir cierny');
-    expect(normalizedName('Ľubomír\u00a0Čierny')).toBe('lubomir cierny');
+    expect(normalizedName('JOZEF   HORVÁTH')).toBe('jozef horvath');
+    expect(normalizedName('Jozef\u00a0Horváth')).toBe('jozef horvath');
     expect(normalizedName('Ďurica Šťastná')).toBe('durica stastna');
     expect(normalizedName('Ján Ďurčo ml.')).toBe('jan durco ml.');
-    expect(normalizedName('Anna\n\nBôrik')).toBe('anna borik');
+    expect(normalizedName('Lucia\n\nSzabová')).toBe('lucia szabova');
   });
 
   it('REG-004 AC3: removes only spaces at the ends, like Postgres trim (a tab stays a space inside)', () => {
-    expect(normalizedName('\tAnna')).toBe(' anna');
+    expect(normalizedName('\tLucia')).toBe(' lucia');
   });
 
   it('REG-004 AC3: a different letter stays different (Mária is not Maria Kovacova)', () => {
@@ -42,8 +42,8 @@ describe('REG-004 AC3: the name comparison matches the server', () => {
 describe('REG-004 AC3: the shared-name groups', () => {
   it('REG-004 AC3: groups players who share a name whatever their age and sex', () => {
     const groups = sharedNameGroups([
-      player('a', 'Martin Čulák', { age: 9, sex: 'M' }),
-      player('b', 'martin  culak', { age: 41, sex: 'F' }),
+      player('a', 'Martin Tóth', { age: 9, sex: 'M' }),
+      player('b', 'martin  toth', { age: 41, sex: 'F' }),
       player('c', 'Peter Novák', { age: 30 }),
     ]);
     expect(groups).toHaveLength(1);
@@ -51,19 +51,19 @@ describe('REG-004 AC3: the shared-name groups', () => {
   });
 
   it('REG-004 AC3: a withdrawn player does not count', () => {
-    const groups = sharedNameGroups([player('a', 'Martin Čulák'), player('b', 'Martin Čulák', { status: 'withdrawn' })]);
+    const groups = sharedNameGroups([player('a', 'Martin Tóth'), player('b', 'Martin Tóth', { status: 'withdrawn' })]);
     expect(groups).toHaveLength(0);
   });
 
   it('REG-004 AC3: pending and waitlisted players count', () => {
-    const groups = sharedNameGroups([player('a', 'Martin Čulák'), player('b', 'Martin Čulák', { status: 'waitlist' }), player('c', 'Martin Čulák', { status: 'pending' })]);
+    const groups = sharedNameGroups([player('a', 'Martin Tóth'), player('b', 'Martin Tóth', { status: 'waitlist' }), player('c', 'Martin Tóth', { status: 'pending' })]);
     expect(groups[0].players).toHaveLength(3);
   });
 
   it('REG-004 AC3: the warning goes away once the names differ', () => {
-    const before = sharedNameGroups([player('a', 'Martin Čulák'), player('b', 'Martin Čulák')]);
+    const before = sharedNameGroups([player('a', 'Martin Tóth'), player('b', 'Martin Tóth')]);
     expect(before).toHaveLength(1);
-    const after = sharedNameGroups([player('a', 'Martin Čulák ml.'), player('b', 'Martin Čulák')]);
+    const after = sharedNameGroups([player('a', 'Martin Tóth ml.'), player('b', 'Martin Tóth')]);
     expect(after).toHaveLength(0);
   });
 });
