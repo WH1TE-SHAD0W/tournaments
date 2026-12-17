@@ -36,5 +36,6 @@
   "stale": "Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.",
   "lockedMeanwhile": "Skupina bola medzitým zamknutá. Zmena sa neuložila.",
   "retryLater": "Požiadavka sa ešte spracúva. Skontrolujte stav a skúste to znova.",
-  "noAnswer": "Od servera neprišla odpoveď, takže nevieme, či sa zmena uložila. Skontrolujte nástenku skupín; obnovili sme ju."
+  "resultUnknown": "Výsledok zmeny nie je známy. Skontrolujte skupiny a v prípade potreby ich obnovte.",
+  "noAnswer": "Od servera neprišla odpoveď, takže nevieme, či sa zmena uložila. Skontrolujte skupiny a v prípade potreby ich obnovte."
 }

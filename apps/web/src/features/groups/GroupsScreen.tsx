@@ -41,6 +41,8 @@ export function GroupsScreen() {
   const firstPlayerRef = useRef<HTMLSelectElement>(null);
   // One request at a time: a second tap while a change is being saved sends nothing.
   const inFlight = useRef(false);
+  // Set when a save has settled; the focus moves once the controls are enabled again (see the effect below).
+  const focusAfterSave = useRef(false);
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
   const divisions = divisionsQuery.data ?? [];
@@ -68,7 +70,7 @@ export function GroupsScreen() {
     if (error instanceof RpcNetworkError) return { tone: 'error', text: t('noAnswer') };
     const code = error instanceof RpcError ? error.code : 'INTERNAL_ERROR';
     if (code === 'MATCH_LOCKED') return { tone: 'error', text: t('lockedMeanwhile'), detail: t('stale') };
-    if (code === 'CONFLICT') return { tone: 'error', text: t('stale') };
+    if (code === 'CONFLICT') return { tone: 'error', text: t('resultUnknown') };
     if (code === 'REQUEST_IN_PROGRESS') return { tone: 'error', text: t('retryLater') };
     return { tone: 'error', text: translateErrorCode(code) };
   };
@@ -92,11 +94,18 @@ export function GroupsScreen() {
     },
     onSettled: () => {
       inFlight.current = false;
-      firstPlayerRef.current?.focus();
+      focusAfterSave.current = true;
     },
   });
 
   const busy = mutation.isPending;
+  // The select is disabled while the save is pending, so the focus can only move after busy is false again.
+  useEffect(() => {
+    if (!busy && focusAfterSave.current) {
+      focusAfterSave.current = false;
+      firstPlayerRef.current?.focus();
+    }
+  }, [busy]);
   const run = (action: Action) => {
     if (inFlight.current) return;
     inFlight.current = true;

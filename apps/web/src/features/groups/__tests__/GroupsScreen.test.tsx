@@ -198,6 +198,45 @@ describe('DIV-007 AC1: the admin groups board', () => {
     expect(swapRequests(fake)).toHaveLength(0);
   });
 
+  it('DIV-007 AC1: a drag shows a card highlight only for a move, a row highlight only for a swap, and nothing after it ends', async () => {
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    const peter = within(card('Skupina 1')).getAllByTestId('group-member')[0];
+    const maria = within(card('Skupina 2')).getByTestId('group-member');
+    const dt = dataTransfer();
+    fireEvent.dragStart(peter, { dataTransfer: dt });
+
+    // Card only: over the header of another group.
+    fireEvent.dragOver(within(card('Skupina 2')).getByRole('heading', { name: 'Skupina 2' }), { dataTransfer: dt });
+    expect(card('Skupina 2')).toHaveClass('admin-drop-ready');
+    expect(maria).not.toHaveClass('groups-swap-target');
+
+    // Row only: the pointer moves onto a player row; the card highlight must go with it.
+    fireEvent.dragOver(maria, { dataTransfer: dt });
+    expect(maria).toHaveClass('groups-swap-target');
+    expect(card('Skupina 2')).not.toHaveClass('admin-drop-ready');
+
+    // Nothing after the drag ends.
+    fireEvent.dragEnd(peter, { dataTransfer: dt });
+    expect(maria).not.toHaveClass('groups-swap-target');
+    expect(card('Skupina 2')).not.toHaveClass('admin-drop-ready');
+    expect(document.querySelectorAll('.admin-drop-ready, .groups-swap-target')).toHaveLength(0);
+  });
+
+  it('DIV-007 AC1: after a save the focus returns to the first move select', async () => {
+    fakeServer(fake);
+    fake.mutate = (method, url) => (method === 'POST' && url === '/api/admin/divisions/move' ? reply(200, { success: true }) : null);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    const first = screen.getByLabelText('Hráč na presun');
+    fireEvent.change(first, { target: { value: 'p-peter' } });
+    fireEvent.change(screen.getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Presunúť' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Zmena je uložená.'));
+    await waitFor(() => expect(screen.getByLabelText('Hráč na presun')).toHaveFocus());
+  });
+
   it('DIV-007 AC1: a double tap on the save button sends one request', async () => {
     fakeServer(fake);
     fake.mutate = (method, url) => (method === 'POST' && url === '/api/admin/divisions/move' ? reply(200, { success: true }) : null);
@@ -271,7 +310,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
       fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
     };
     pick();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Výsledok zmeny nie je známy. Skontrolujte skupiny a v prípade potreby ich obnovte.');
     answer = 409;
     code = 'REQUEST_IN_PROGRESS';
     pick();

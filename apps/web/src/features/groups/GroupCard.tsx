@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Lock } from 'lucide-react';
+import { GripVertical, Lock } from 'lucide-react';
 import { readDraggedPlayerId, type BoardGroup } from './groups-model';
 
 /** The player id carried by a drag: read from the drag data, null when missing or empty. */
@@ -47,6 +47,15 @@ export function GroupCard({
   const [swapOver, setSwapOver] = useState<string | null>(null);
   const canDrag = !group.locked && !disabled;
   const moveHere = draggingPlayerId !== null && canMovePlayerTo(draggingPlayerId, group.id);
+
+  // No highlight survives a change of drag (in particular the end of one), whichever element the pointer was over.
+  // Adjusting the state while rendering, as React recommends for a prop change, avoids a stale highlight.
+  const [seenDragging, setSeenDragging] = useState(draggingPlayerId);
+  if (seenDragging !== draggingPlayerId) {
+    setSeenDragging(draggingPlayerId);
+    setCardOver(false);
+    setSwapOver(null);
+  }
 
   return (
     <section
@@ -111,8 +120,10 @@ export function GroupCard({
                   onDragEndPlayer();
                 }}
                 onDragOver={(event) => {
-                  // A row is never a move target for its card: stop here so the card does not highlight.
+                  // A row is never a move target for its card: stop here so the card does not highlight,
+                  // and drop any card highlight left from the card the pointer came from.
                   event.stopPropagation();
+                  setCardOver(false);
                   if (!swapHere) return;
                   event.preventDefault();
                   setSwapOver(member.playerId);
@@ -122,12 +133,14 @@ export function GroupCard({
                   // The row handles the drop; the card must not also move the player.
                   event.stopPropagation();
                   setSwapOver(null);
+                  setCardOver(false);
                   const playerId = readDraggedPlayer(event);
                   if (!playerId || !canSwapPlayers(playerId, member.playerId)) return;
                   event.preventDefault();
                   onSwapDrop(playerId, member.playerId);
                 }}
               >
+                {canDrag && <GripVertical aria-hidden="true" />}
                 <span className="admin-seed-pill" aria-hidden="true">
                   {String(member.position).padStart(2, '0')}
                 </span>

@@ -21,6 +21,6 @@ have the board open, the board shows that the change was not saved and reads the
 ## Messages
 - **Zmena je uložená.** The change is saved and the board shows the new groups.
 - **Skupiny majú rozdielny počet hráčov. Zmena je uložená.** The change is saved. Uneven group sizes are allowed,
-  but check the groups before the draw.
+  but check the groups before you lock the groups.
 - **Od servera neprišla odpoveď.** The answer did not arrive, so the change may or may not be saved. Check the
   board: it is read again when this message shows.
