@@ -12,6 +12,7 @@ import { EmptyState } from '../admin/shared';
 import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
+import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
@@ -48,6 +49,8 @@ export function PlayersScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [moving, setMoving] = useState(false);
+  /** The withdraw confirmation and the row button that opened it (REG-007 AC1). */
+  const [withdrawing, setWithdrawing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
   /** Set by a successful move: the notice takes the focus when it is shown (DIV-003 AC2, keyboard and screen reader). */
   const focusNoticeNext = useRef(false);
@@ -84,7 +87,11 @@ export function PlayersScreen() {
   // A selected player stays while the unfiltered list or the rows on screen still have him. A player who registered
   // after the list was read is found by a search, so the rows count as known too (DIV-003 AC1).
   const knownIds = everyone.data ? new Set([...everyone.data.map((player) => player.id), ...rowIds]) : null;
-  const selection: ReadonlySet<string> = knownIds ? new Set([...selected].filter((id) => knownIds.has(id))) : selected;
+  // A withdrawn player leaves the selection (the server refuses his move, DIV-003), whether this screen withdrew him or another admin did.
+  const withdrawnIds = new Set([...(everyone.data ?? []), ...rows].filter((player) => player.status === 'withdrawn').map((player) => player.id));
+  const selection: ReadonlySet<string> = knownIds
+    ? new Set([...selected].filter((id) => knownIds.has(id) && !withdrawnIds.has(id)))
+    : new Set([...selected].filter((id) => !withdrawnIds.has(id)));
   // Selected players the current filter hides: they are still counted (DIV-003 AC1).
   const hiddenCount = isFiltered && players.data ? [...selection].filter((id) => !rowIds.has(id)).length : 0;
 
@@ -119,7 +126,7 @@ export function PlayersScreen() {
   }
 
   /** After a move, or a lost answer, everything that shows players or groups is read again: the server's data. */
-  function refreshAfterMove() {
+  function refreshAfterChange() {
     void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
     void queryClient.invalidateQueries({ queryKey: divisionsKey });
     void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
@@ -127,7 +134,7 @@ export function PlayersScreen() {
   }
 
   function moved(outcome: MoveOutcome) {
-    refreshAfterMove();
+    refreshAfterChange();
     setSelected(new Set());
     const parts = [t('bulk.moved', { count: outcome.count, division: outcome.divisionName })];
     if (outcome.noGroupYet) parts.push(t('bulk.noGroupYet'));
@@ -149,6 +156,43 @@ export function PlayersScreen() {
       restoreFocusTo.current = null;
     }
   }, [form]);
+
+  // A cancelled withdraw gives the focus back to its row button when that still exists, else to the search box.
+  useEffect(() => {
+    if (withdrawing !== null || restoreFocusTo.current === null) return;
+    const target = restoreFocusTo.current;
+    restoreFocusTo.current = null;
+    (target.isConnected ? target : document.getElementById('players-search'))?.focus();
+  }, [withdrawing]);
+
+  function openWithdraw(player: AdminPlayer, opener: HTMLElement) {
+    setNotice(null);
+    setWithdrawing({ player, opener });
+  }
+
+  function cancelWithdraw() {
+    restoreFocusTo.current = withdrawing?.opener ?? null;
+    setWithdrawing(null);
+  }
+
+  /** The server answered the withdrawal (or said he was already withdrawn): the lists are read again, the tick goes. */
+  function withdrawDone(outcome: WithdrawOutcome) {
+    refreshAfterChange();
+    setWithdrawing(null);
+    restoreFocusTo.current = null;
+    if (outcome.kind === 'withdrawn') {
+      setSelected((current) => {
+        const next = new Set(current);
+        next.delete(outcome.player.id);
+        return next;
+      });
+      setNotice(t('withdraw.done', { name: outcome.player.name }));
+    } else {
+      setNotice(t('withdraw.gone'));
+    }
+    // The notice takes the focus: the row the withdrawal came from may be gone now.
+    focusNoticeNext.current = true;
+  }
 
   function openAdd(opener: HTMLElement) {
     setNotice(null);
@@ -214,6 +258,7 @@ export function PlayersScreen() {
         divisions={lookup}
         editDisabled={form !== null}
         onEdit={(player, opener) => openEdit(player, opener)}
+        onWithdraw={openWithdraw}
         selectedIds={selection}
         onToggle={toggleOne}
         onToggleAll={toggleShown}
@@ -285,9 +330,10 @@ export function PlayersScreen() {
             }}
             onEnd={() => setMoving(false)}
             onMoved={moved}
-            onRefreshList={refreshAfterMove}
+            onRefreshList={refreshAfterChange}
           />
         )}
+        {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
           <div className="admin-players-error" role="alert">

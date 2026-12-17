@@ -83,3 +83,56 @@ describe('DIV-010 AC3: Stamping match best-of upon creation and immutability on 
     }
   });
 });
+
+// DIV-010 items 1 and 2 for playoff matches: the round number picks the value (0 = preliminary round, 1 = first round of
+// the bracket), a division's own round value wins, and a stage-wide `playoff` value covers the rounds not set.
+// The same cases are checked on the client (features/setup/__tests__/match-formats-model.test.ts).
+const PLAYOFF_CASES: Array<{ name: string; settings: Record<string, unknown>; overrides: Record<string, unknown>; round: number; expected: number }> = [
+  { name: 'preliminary round 0 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 0, expected: 5 },
+  { name: 'first round 1 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 1, expected: 5 },
+  { name: 'a later round 3 takes its tournament value', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 3, expected: 7 },
+  { name: 'a round not set falls back to the default 3', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5, '3': 7 } } }, overrides: {}, round: 2, expected: 3 },
+  { name: 'a stage-wide tournament playoff value covers the round not set', settings: { matchFormats: { group: 3, playoff: 5, playoffRounds: { '3': 7 } } }, overrides: {}, round: 2, expected: 5 },
+  { name: 'a division round value wins over the tournament round', settings: { matchFormats: { group: 3, playoffRounds: { '1': 5 } } }, overrides: { playoffRounds: { '1': 3 } }, round: 1, expected: 3 },
+  { name: 'a division round value does not change the preliminary round', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5 } } }, overrides: { playoffRounds: { '1': 3 } }, round: 0, expected: 5 },
+  { name: 'a legacy division playoff value beats the tournament round it does not name', settings: { matchFormats: { group: 3, playoffRounds: { '0': 5, '1': 5 } } }, overrides: { playoff: 7, playoffRounds: { '1': 3 } }, round: 0, expected: 7 },
+  { name: 'a legacy division playoff value does not beat the division round value', settings: { matchFormats: { group: 3 } }, overrides: { playoff: 7, playoffRounds: { '1': 3 } }, round: 1, expected: 3 },
+];
+
+describe('DIV-010 AC1/AC2: best-of of playoff matches by round, with division overrides', () => {
+  it('DIV-010 AC1 AC2: each playoff round case resolves and stamps the expected best-of', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({
+        id: 'current',
+        name: 'Slovak Open 2026',
+        date: '2026-12-29',
+        venue: 'Bratislava',
+        status: 'Draft',
+        settings: '{}',
+        refereePinHash: 'dummyhash',
+      });
+      for (const [index, probe] of PLAYOFF_CASES.entries()) {
+        await db.update(tournaments).set({ settings: JSON.stringify(probe.settings) }).where(eq(tournaments.id, 'current'));
+        const divisionId = `div-playoff-${index}`;
+        await db.insert(divisions).values({
+          id: divisionId,
+          tournamentId: 'current',
+          name: `Kategória ${index}`,
+          bestOfOverrides: JSON.stringify(probe.overrides),
+        });
+        expect(await resolveMatchBestOf(db, divisionId, 'playoff', probe.round), probe.name).toBe(probe.expected);
+        const created = await createMatch(db, {
+          id: `match-playoff-${index}`,
+          divisionId,
+          stage: 'playoff',
+          round: probe.round,
+          status: 'scheduled',
+        });
+        expect(created.bestOf, probe.name).toBe(probe.expected);
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+});

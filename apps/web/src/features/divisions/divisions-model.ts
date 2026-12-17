@@ -116,3 +116,46 @@ function toAge(text: string): number | null {
   const value = Number(text.trim());
   return value >= 0 && value <= 120 ? value : null;
 }
+
+/**
+ * The stored upper age of a division with no upper limit ("65+"). The server allows 0 to 120 and stores this value
+ * for an open end, so a division at 120 is shown as open, never as a range that ends at 120.
+ */
+export const OPEN_END_AGE = 120;
+
+export function isOpenEnd(division: Pick<AdminDivision, 'maxAge'>): boolean {
+  return division.maxAge >= OPEN_END_AGE;
+}
+
+/** The age and sex values a rule edit works on (the server's `updateDivisionSchema`, without the name). */
+export interface RuleValues {
+  minAge: number;
+  maxAge: number;
+  sexRule: AdminDivision['sexRule'];
+}
+
+/** The fields a rule edit sends: only the ones the admin changed from the values they were looking at. */
+export type RuleChange = Partial<RuleValues>;
+
+export type RuleProblem = 'ageInvalid' | 'ageRange';
+
+/**
+ * Checks a rule edit the way the server does (updateDivisionSchema, updateDivision): both ages whole numbers from 0 to
+ * 120 and the lowest not above the highest. An open end counts as 120.
+ */
+export function checkRule(input: { minAge: string; maxAge: string; openEnd: boolean }): RuleProblem | null {
+  const min = toAge(input.minAge);
+  const max = input.openEnd ? OPEN_END_AGE : toAge(input.maxAge);
+  if (min === null || max === null) return 'ageInvalid';
+  if (min > max) return 'ageRange';
+  return null;
+}
+
+/** The fields that differ from the values the admin saw when the edit opened. Nothing else is sent. */
+export function ruleChange(typed: RuleValues, seen: RuleValues): RuleChange {
+  const change: RuleChange = {};
+  if (typed.minAge !== seen.minAge) change.minAge = typed.minAge;
+  if (typed.maxAge !== seen.maxAge) change.maxAge = typed.maxAge;
+  if (typed.sexRule !== seen.sexRule) change.sexRule = typed.sexRule;
+  return change;
+}

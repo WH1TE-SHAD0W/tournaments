@@ -1,7 +1,7 @@
 # Admin: the players list
 
 For finding, adding and editing players (ADM-003 AC1 and AC2, REG-007 AC1). Open it from the console section
-**Hráči**. Withdrawing, merging, importing, exporting and deleting come later.
+**Hráči**. Withdrawing is on [its own page](admin-withdraw-player.md); merging, importing, exporting and deleting come later.
 
 ## Find a player
 - **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**.

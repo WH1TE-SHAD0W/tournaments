@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`)
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -19,6 +19,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   3. Age is taken as typed; there is no cut-off date and no birth date.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
+  2026-12-17: men 65+ starts at 66 (settled by default, #272), so that 65 belongs only to men 36–65 and the two do not overlap.
+  2026-12-17: the default divisions are named in Slovak (#272).
+- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the two must not overlap (settled by default, 2026-12-17, #272).
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** implemented
@@ -106,7 +109,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-009 Withdrawals before and after the lock
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 (server #291, screen #290); item 2 waits for #292
 - **Acceptance:**
   1. A player withdrawn before groups lock is taken out of their group and division.
   2. After groups lock, a withdrawn player's remaining matches become walkovers to the opponents
@@ -114,8 +117,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5.
 
 ### DIV-010 Match format per stage and round
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`)
 - **Acceptance:**
   1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
      round; the default is best of 3.

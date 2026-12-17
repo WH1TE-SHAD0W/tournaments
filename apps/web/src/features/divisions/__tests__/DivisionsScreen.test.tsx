@@ -366,7 +366,7 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fakeServer(state);
     renderScreen();
     const zeny = await region('Ženy');
-    expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.')).toBeInTheDocument();
+    expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeInTheDocument();
     expect(within(zeny).queryByRole('button')).toBeNull();
 
     const deti = await region('Deti');
@@ -393,7 +393,7 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fireEvent.change(within(deti).getByRole('textbox', { name: 'Nový názov kategórie Deti' }), { target: { value: 'Mladší' } });
     fireEvent.click(within(deti).getByRole('button', { name: 'Uložiť' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Skupiny sa medzitým zamkli. Zoznam sa obnovil.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kategória sa medzitým uzavrela: skupiny sú zamknuté alebo kategória už začala. Zoznam sa obnovil.');
     await waitFor(() => expect(listReads(state)).toBeGreaterThan(1));
   });
 

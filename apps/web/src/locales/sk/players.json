@@ -167,6 +167,24 @@
     "hidden_other": "{{count}} hráčov je skrytých filtrom",
     "noGroupYet": "Hráči v tejto kategórii zatiaľ nemajú skupinu, skupiny ešte nie sú zamknuté."
   },
+  "withdraw": {
+    "row": "Odhlásiť",
+    "rowLabel": "Odhlásiť hráča {{name}}",
+    "dialog": {
+      "title": "Odhlásiť hráča {{name}}?",
+      "unlocked": "Ak skupiny kategórie ešte nie sú zamknuté, hráč sa odstráni zo skupiny aj z kategórie.",
+      "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zostávajúce zápasy sa týmto krokom nemenia a kontumácia sa zatiaľ neudeľuje.",
+      "stays": "Hráč zostane v zozname so stavom Odhlásený.",
+      "irreversible": "Späť sa to na tejto obrazovke vrátiť nedá.",
+      "cancel": "Zrušiť",
+      "confirm": "Odhlásiť hráča",
+      "submitting": "Odhlasuje sa…"
+    },
+    "done": "Hráč {{name}} je odhlásený.",
+    "noAnswer": "Nie je isté, či sa hráč odhlásil: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
+    "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.",
+    "refused": "Hráč nebol odhlásený. Nič sa nezmenilo."
+  },
   "states": {
     "loading": "Načítavajú sa hráči…",
     "empty": {

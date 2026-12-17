@@ -15,31 +15,31 @@ describe('Division Table & Rules (DIV-001, DIV-004)', () => {
       const divs = await db.select().from(divisions).where(eq(divisions.tournamentId, tourn.id));
       expect(divs).toHaveLength(5);
 
-      const kids = divs.find((d) => d.name === 'kids');
+      const kids = divs.find((d) => d.name === 'Deti');
       expect(kids).toBeDefined();
       expect(kids?.minAge).toBe(0);
       expect(kids?.maxAge).toBe(17);
       expect(kids?.sexRule).toBe('any');
 
-      const men1 = divs.find((d) => d.name === 'men 18–35');
+      const men1 = divs.find((d) => d.name === 'Muži 18–35');
       expect(men1).toBeDefined();
       expect(men1?.minAge).toBe(18);
       expect(men1?.maxAge).toBe(35);
       expect(men1?.sexRule).toBe('male');
 
-      const men2 = divs.find((d) => d.name === 'men 36–65');
+      const men2 = divs.find((d) => d.name === 'Muži 36–65');
       expect(men2).toBeDefined();
       expect(men2?.minAge).toBe(36);
       expect(men2?.maxAge).toBe(65);
       expect(men2?.sexRule).toBe('male');
 
-      const men3 = divs.find((d) => d.name === 'men 65+');
+      const men3 = divs.find((d) => d.name === 'Muži 65+');
       expect(men3).toBeDefined();
       expect(men3?.minAge).toBe(66);
       expect(men3?.maxAge).toBe(120);
       expect(men3?.sexRule).toBe('male');
 
-      const women = divs.find((d) => d.name === 'women');
+      const women = divs.find((d) => d.name === 'Ženy');
       expect(women).toBeDefined();
       expect(women?.minAge).toBe(18);
       expect(women?.maxAge).toBe(120);

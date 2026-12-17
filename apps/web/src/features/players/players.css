@@ -84,7 +84,22 @@
 .admin-discard { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; background: var(--background); color: var(--foreground); font-size: 13px; }
 .admin-form-actions { display: flex; justify-content: flex-end; gap: 9px; }
 
+/* The withdraw confirmation (REG-007 AC1): a dialog over the list; the safe default (Cancel) comes first. */
+.admin-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--background), transparent 15%); }
+.admin-dialog { width: min(480px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 7px; padding: 16px; background: var(--surface); color: var(--foreground); }
+.admin-dialog-heading { display: flex; align-items: center; gap: 9px; }
+.admin-dialog-heading svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--danger); }
+.admin-dialog-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.admin-dialog-text { display: flex; flex-direction: column; gap: 8px; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; }
+.admin-dialog-text p { margin: 0; }
+.admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
+.admin-danger-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--danger); border-radius: 4px; padding: 0 11px; color: var(--danger); background: var(--background); font-size: 13px; font-weight: 700; }
+.admin-danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--danger), transparent 90%); }
+.admin-danger-button:disabled { cursor: not-allowed; opacity: .5; }
+
 @media (max-width: 760px) {
+  .admin-dialog-actions { flex-direction: column-reverse; }
+  .admin-dialog-actions button { width: 100%; }
   .admin-player-toolbar { flex-direction: column; align-items: stretch; }
   .admin-search, .admin-select-wrap, .admin-select-wrap select, .admin-primary-button { width: 100%; }
   .admin-form-fields { grid-template-columns: minmax(0, 1fr); }
