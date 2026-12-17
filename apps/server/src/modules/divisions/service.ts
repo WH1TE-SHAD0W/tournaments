@@ -149,7 +149,8 @@ async function computeDivisionSuggestion(
  *   1. `players.duplicate-check` (registration), only when the function also needs a division lock
  *      (merging two players); everything else takes it alone, and no function takes it after a
  *      division or queue lock;
- *   2. division group locks `division-groups:<id>`, several at once in sorted id order;
+ *   2. division group locks `division-groups:<id>`, several at once in sorted id order (the merge of
+ *      two players takes every division of the tournament, like acceptDivisionSplit);
  *   3. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues and the merge, only after
  *      a division lock; the tables and tournament services take that queue lock alone, never a
  *      division lock after it);
