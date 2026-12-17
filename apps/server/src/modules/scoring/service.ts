@@ -92,6 +92,7 @@ export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT
 export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type ConfirmSetResult } from './confirm-set.js';
 export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverBodySchema, type TakeoverInput, type AdminTakeoverInput, type TakeoverResult } from './takeover.js';
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
+export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {
   MatchConflictError,

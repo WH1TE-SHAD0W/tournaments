@@ -31,7 +31,7 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   await page.route('**/api/admin/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 }
 
-const ADMIN_TOURNAMENT = { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', version: 'v1' };
+const ADMIN_TOURNAMENT = { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: false, version: 'v1' };
 
 const SECTIONS = [
   ['setup', 'Nastavenie turnaja'],
@@ -139,4 +139,57 @@ test('ADM-002 AC1: the details form loads, saves name, venue and date with the v
   await page.getByRole('button', { name: 'Uložiť nastavenie' }).click();
   await expect(page.getByText('Nastavenie turnaja je uložené.')).toBeVisible();
   expect(sent).toEqual({ name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16', expectedVersion: 'v1' });
+});
+
+test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and the typed PIN is cleared after a save (phone and TV)', async ({ page }, testInfo) => {
+  await fakeServer(page);
+  // The tournament answer changes with the PIN: a set PIN is only a flag, as on the server (the hash is never sent).
+  const stored: Record<string, unknown> = { ...ADMIN_TOURNAMENT };
+  const sent: Array<Record<string, unknown>> = [];
+  await page.route('**/api/admin/tournament', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      sent.push(body);
+      if (typeof body.refereePin === 'string') Object.assign(stored, { refereePinSet: true });
+      Object.assign(stored, { version: `v${sent.length + 1}` });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) });
+  });
+  const phone = testInfo.project.name === 'phone-webkit';
+  await page.goto('/admin/setup');
+  await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
+  await expect(page.getByText('PIN zatiaľ nie je nastavený.')).toBeVisible();
+  await expect(page.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeVisible();
+
+  const pin = page.getByLabel('SPOLOČNÝ PIN ROZHODCOV');
+  await expect(pin).toHaveAttribute('inputmode', 'numeric');
+  await expect(pin).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Zobraziť PIN' }).click();
+  await expect(pin).toHaveAttribute('type', 'text');
+  await pin.fill('0472');
+  await expect(pin).toHaveValue('0472');
+  await page.getByRole('button', { name: /^Uložiť PIN$/ }).click();
+  await expect(page.getByText('PIN je uložený. Rozhodcovia sa ním môžu prihlásiť.')).toBeVisible();
+  await expect(pin).toHaveValue('');
+  expect(sent).toEqual([{ refereePin: '0472', expectedVersion: 'v1' }]);
+  expect(page.url()).not.toContain('0472');
+
+  // A PIN is set now: a change asks for a confirmation first and sends nothing until it is confirmed.
+  await expect(page.getByText('PIN je nastavený.', { exact: false })).toBeVisible();
+  await pin.fill('51830276');
+  await page.getByRole('button', { name: /^Uložiť PIN$/ }).click();
+  await expect(page.getByText('Naozaj zmeniť PIN?')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await page.getByRole('button', { name: 'Áno, zmeniť PIN' }).click();
+  await expect(page.getByText(/PIN je zmenený\. Všetci rozhodcovia boli odhlásení/)).toBeVisible();
+  expect(sent[1]).toEqual({ refereePin: '51830276', expectedVersion: 'v2' });
+
+  if (phone) {
+    const boxes = await Promise.all([
+      page.getByRole('button', { name: 'Skryť PIN' }).boundingBox(),
+      page.getByRole('button', { name: 'Vygenerovať PIN' }).boundingBox(),
+    ]);
+    for (const box of boxes) expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });

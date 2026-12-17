@@ -426,11 +426,19 @@ describe('LIV-005 AC1: shared keys are merged and flushed once', () => {
     make();
     const { ws } = await connected(['t1']);
     await tick(LIVE_LIMITS.reloadJitterMs);
+    qc.setQueryData(liveKeys.standings(), []);
     invalidated.length = 0;
     ws.event(refresh('t1', 1, 'standings'));
     ws.serverClose(1006);
+    // the pending flush does not run, but the standings are marked stale now, so their next fetch runs
+    expect(qc.getQueryState(liveKeys.standings())?.isInvalidated).toBe(true);
+    expect(count(K.standings)).toBe(1);
+    await tick(6_000);
+    const ws2 = last();
+    ws2.open();
+    ws2.ack('t1');
     await tick(LIVE_LIMITS.reloadJitterMs);
-    expect(count(K.standings)).toBe(0);
+    expect(count(K.standings)).toBe(2);
   });
 });
 
@@ -449,5 +457,24 @@ describe('LIV-005 AC1: a resync after failed loads', () => {
     ws.receive({ type: 'resync' });
     await tick(LIVE_LIMITS.resyncSpreadMs * 0.5 + LIVE_LIMITS.reloadJitterMs * 0.5 + 10);
     expect(loads).toHaveLength(2);
+  });
+});
+
+describe('LIV-005 AC1: what a load keeps', () => {
+  it('LIV-005 AC1: events that came while a failed load waited are applied by the next load, not lost', async () => {
+    let fail = true;
+    make({
+      loadTable: (id) => {
+        loads.push(id);
+        return fail ? Promise.reject(new Error('down')) : Promise.resolve({ seq: 0, score: null });
+      },
+    });
+    const { ws } = await connected(['t1']);
+    expect(loads).toHaveLength(1); // the first load failed; the retry is due in 2 to 6 s
+    ws.event(score('t1', 1, { match: 'match-1', points: [7, 3] }));
+    fail = false;
+    await tick(LIVE_LIMITS.loadRetryMaxMs);
+    expect(loads.length).toBeGreaterThanOrEqual(2);
+    expect(entry('t1')?.score).toMatchObject({ match: 'match-1', points: [7, 3] });
   });
 });

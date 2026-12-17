@@ -330,6 +330,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     sharedRefreshed = false;
     if (sharedTimer) clearTimeout(sharedTimer);
     sharedTimer = null;
+    // The flush that would have refetched them is gone: each key is marked stale (no fetch now), so its next fetch runs.
+    for (const queryKey of pendingShared.values()) void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
     pendingShared.clear();
     if (connectTimer) clearTimeout(connectTimer);
     connectTimer = null;
@@ -806,7 +808,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   async function load(table: string, s: TableState): Promise<void> {
     s.phase = 'loading';
     s.reloadAgain = false;
-    s.buffer = [];
+    // The buffer is kept: events that came while an earlier load failed wait here for this one (drain drops what it covers).
     const generation = ++s.generation;
     s.lastLoadAt = now();
     s.abort?.abort();

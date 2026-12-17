@@ -9,6 +9,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
+import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -19,7 +20,7 @@ import {
   type SetupProblem,
 } from './setup-model';
 
-type Notice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
+type Notice = PinNotice;
 type Field = keyof SetupDetails;
 
 const FIELD_ID: Record<Field, string> = { name: 'setup-name', venue: 'setup-venue', date: 'setup-date' };
@@ -60,6 +61,8 @@ export function SetupScreen() {
   const [base, setBase] = useState<SetupRecord | null>(null);
   const [problem, setProblem] = useState<SetupProblem | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  // The PIN form saves on its own; while it does, the details form waits (one tournament version, two forms).
+  const [pinPending, setPinPending] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
@@ -101,6 +104,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
+  const detailsBusy = saving || pinPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -111,7 +115,7 @@ export function SetupScreen() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form === null || baseRecord === null || saving) return;
+    if (form === null || baseRecord === null || detailsBusy) return;
     setNotice(null);
     const found = checkSetupForm(form);
     setProblem(found);
@@ -175,7 +179,7 @@ export function SetupScreen() {
                   id={FIELD_ID.name}
                   name="name"
                   value={form.name}
-                  disabled={saving}
+                  disabled={detailsBusy}
                   onChange={(event) => change('name', event.target.value)}
                   aria-invalid={problemField === 'name' ? true : undefined}
                   aria-describedby={describe('name')}
@@ -187,7 +191,7 @@ export function SetupScreen() {
                   id={FIELD_ID.venue}
                   name="venue"
                   value={form.venue}
-                  disabled={saving}
+                  disabled={detailsBusy}
                   onChange={(event) => change('venue', event.target.value)}
                   aria-invalid={problemField === 'venue' ? true : undefined}
                   aria-describedby={describe('venue')}
@@ -200,7 +204,7 @@ export function SetupScreen() {
                   name="date"
                   type="date"
                   value={form.date}
-                  disabled={saving}
+                  disabled={detailsBusy}
                   onChange={(event) => change('date', event.target.value)}
                   aria-invalid={problemField === 'date' ? true : undefined}
                   aria-describedby={describe('date', 'setup-date-hint')}
@@ -215,12 +219,26 @@ export function SetupScreen() {
                 {t(`setup.validation.${problem}`)}
               </p>
             )}
-            <button className="admin-primary-button" type="submit" disabled={saving}>
+            <button className="admin-primary-button" type="submit" disabled={detailsBusy}>
               {saving ? t('setup.saving') : t('setup.save')}
               <Check aria-hidden="true" />
             </button>
           </form>
         </section>
+      )}
+      {form && record && (
+        <RefereePinPanel
+          record={record}
+          detailsBusy={saving}
+          pending={pinPending}
+          onPendingChange={setPinPending}
+          onSaved={(saved) => {
+            // The PIN moved the version. The details base moves to it only when the details are the same: otherwise the
+            // next details save keeps the old version, is refused, and never overwrites a change the admin has not seen.
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+          onNotice={setNotice}
+        />
       )}
       {notice && (
         <p

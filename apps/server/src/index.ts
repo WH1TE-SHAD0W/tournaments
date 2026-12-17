@@ -34,11 +34,11 @@ try {
   process.exit(1);
 }
 
-const app = createApp({ db });
-
-/** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
+/** One dedicated LISTEN connection per instance (LIV-009 AC2); /health reports its state (PLT-005). */
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
+
+const app = createApp({ db, listener: liveListener });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
