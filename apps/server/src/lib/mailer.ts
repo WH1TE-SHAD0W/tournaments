@@ -17,10 +17,13 @@ export function getMailer() {
     transporterInstance = nodemailer.createTransport({
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
-      auth: env.SMTP_USER && env.SMTP_PASS ? {
-        user: env.SMTP_USER,
-        pass: env.SMTP_PASS,
-      } : undefined,
+      auth:
+        env.SMTP_USER && env.SMTP_PASS
+          ? {
+              user: env.SMTP_USER,
+              pass: env.SMTP_PASS,
+            }
+          : undefined,
     });
   } else {
     // Fallback test/dummy transporter if SMTP not fully configured
@@ -67,7 +70,7 @@ export async function sendEmail({
  * Send Slovak email verification message (ADM-001 AC1).
  */
 export async function sendVerificationEmailSlovak(to: string, url: string): Promise<void> {
-  const subject = 'Overenie emailovej adresa — Turnaje';
+  const subject = 'Overenie emailovej adresy — Turnaje';
   const text = `Dobrý deň,\n\nProsím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):\n\n${url}\n\nS pozdravom,\nTím turnaja`;
   const html = `<p>Dobrý deň,</p><p>Prosím overte svoju emailovú adresu kliknutím na nasledujúci odkaz (platnosť odkazu je obmedzená):</p><p><a href="${url}">${url}</a></p><p>S pozdravom,<br>Tím turnaja</p>`;
 
