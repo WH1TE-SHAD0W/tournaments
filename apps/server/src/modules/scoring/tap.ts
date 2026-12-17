@@ -2,19 +2,18 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   addPoint,
-  createMatchScoreState,
   currentServer,
   isMatchWon,
   isSetFinished,
-  type BestOf,
   type MatchScoreState,
 } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
-import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { deviceIdSchema } from './device-id.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
-import { MatchBusyError, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './start-match.js';
+import { MatchBusyError, MATCH_LOCK_TTL_MS } from './start-match.js';
+import { isLockTimeout, loadLiveMatch } from './live-guard.js';
 
 /** Body of `POST /matches/:id/tap` (SCO-005, LIV-003 AC1). The request id travels in the `x-request-id` header. */
 export const tapBodySchema = z.object({
@@ -39,29 +38,6 @@ export interface TapResult {
   matchWon: boolean;
 }
 
-interface TapRow {
-  status: string;
-  table_id: string | null;
-  lock_device_id: string | null;
-  version: number;
-  best_of: number;
-  current_set: number;
-  points_a: number;
-  points_b: number;
-  first_server: 'A' | 'B';
-  timeout_end: Date | null;
-  last_tap_seq: number;
-  undo_history: unknown;
-  done: { a: number; b: number }[];
-}
-
-function isTimeout(err: unknown): boolean {
-  for (let e = err as { code?: string; cause?: unknown } | undefined, i = 0; e && i < 4; e = e.cause as typeof e, i++) {
-    if (e.code === '55P03') return true;
-  }
-  return false;
-}
-
 /**
  * Applies one tap (SCO-005 AC3, LIV-001, LIV-003 AC1 to AC4) in one transaction with its score event.
  *
@@ -82,44 +58,8 @@ function isTimeout(err: unknown): boolean {
 export async function applyTap(db: Db, matchId: string, input: TapInput, options: { now?: Date } = {}) {
   try {
     return await runMatchMutation<TapResult>(db, async (tx) => {
-      await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
-      // One round trip reads everything: the match row and its live row, both locked (`FOR UPDATE OF m, l`:
-      // the only locks a tap takes) and the finished sets. The live row MUST be locked too: a joined row
-      // that is not locked is read from the statement's old snapshot, so a second writer that waited for
-      // the match row would still see the previous `last_tap_seq` and apply the same tap again.
-      const read = await tx.execute(sql`
-        select m.status, m.table_id, m.lock_device_id, m.version, m.best_of,
-               l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end,
-               l.last_tap_seq, l.undo_history,
-               coalesce((select json_agg(json_build_object('a', g.points_a, 'b', g.points_b) order by g.index)
-                         from games g where g.match_id = m.id and g.ended_at is not null), '[]'::json) as done
-        from matches m join live_match_states l on l.match_id = m.id
-        where m.id = ${matchId} for update of m, l`);
-      const m = read.rows[0] as unknown as TapRow | undefined;
-      if (!m) {
-        // No row: unknown match (404) or a match without a live row, i.e. not started (409).
-        const known = await tx.execute(sql`select 1 from matches where id = ${matchId}`);
-        if (known.rows.length === 0) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-        throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      }
+      const { m, before, tableId } = await loadLiveMatch(tx, matchId, input);
       const now = options.now ?? new Date();
-
-      if (m.status !== 'in_play' || !m.table_id) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (m.lock_device_id !== input.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
-      if (m.version !== input.version) throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
-      if (m.best_of !== 3 && m.best_of !== 5 && m.best_of !== 7) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (input.seq !== m.last_tap_seq + 1) throw new MatchConflictError(matchId, ERROR_CODES.CONFLICT);
-
-      const history = Array.isArray(m.undo_history) ? (m.undo_history as (1 | 2)[]) : [];
-      const base = createMatchScoreState(m.best_of as BestOf, m.first_server === 'A' ? 1 : 2);
-      const before: MatchScoreState = {
-        ...base,
-        sets: m.done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
-        player1CurrentPoints: m.points_a,
-        player2CurrentPoints: m.points_b,
-        setIndex: m.current_set - 1,
-        pointHistory: history,
-      };
 
       let after: MatchScoreState;
       try {
@@ -147,7 +87,7 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
       const server = currentServer(after) === 1 ? 'A' : 'B';
       const sets = wins(after);
       const points: [number, number] = [after.player1CurrentPoints, after.player2CurrentPoints];
-      await events.emit(tx as DbTransaction, m.table_id, {
+      await events.emit(tx as DbTransaction, tableId, {
         kind: 'score',
         match: matchId,
         sets,
@@ -169,7 +109,7 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
       };
     });
   } catch (err) {
-    if (isTimeout(err)) throw new MatchBusyError();
+    if (isLockTimeout(err)) throw new MatchBusyError();
     throw err;
   }
 }
