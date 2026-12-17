@@ -74,8 +74,8 @@ test('REG-005 AC2: the review lists the waiting players, oldest first, with the 
 test('REG-005 AC2: accepting a waiting player moves him to the table as active and names him in the notice', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/admin/players');
-  await expectWait(reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' })).toBeVisible();
-  await reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' }).click();
+  await expectWait(reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ })).toBeVisible();
+  await reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ }).click();
   await expect(page.getByText('Hráč bol prijatý do turnaja: Ján Varga.')).toBeFocused();
   await expect(reviewItems(page)).toHaveCount(1);
   await expect(page.getByRole('row', { name: /Ján Varga/ })).toContainText('Aktívny');
@@ -84,17 +84,17 @@ test('REG-005 AC2: accepting a waiting player moves him to the table as active a
 test('REG-005 AC2: a full cap is said in the row, and the button stays for a later try', async ({ page }) => {
   await fakeServer(page, { full: true });
   await page.goto('/admin/players');
-  await expectWait(reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' })).toBeVisible();
-  await reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' }).click();
+  await expectWait(reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ })).toBeVisible();
+  await reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ }).click();
   await expect(reviewItems(page).first().getByRole('alert')).toContainText('Turnaj je plný');
-  await expect(reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' })).toBeEnabled();
+  await expect(reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ })).toBeEnabled();
 });
 
 test('REG-005 AC2: the review buttons are 44 px high and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
   await page.goto('/admin/players');
   await expectWait(reviewItems(page).first()).toBeVisible();
-  const button = reviewItems(page).first().getByRole('button', { name: 'Prijať hráča' });
+  const button = reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ });
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   if (testInfo.project.name === 'phone-webkit') {
     expect((await reviewItems(page).first().getByRole('button', { name: 'Neprijať' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
