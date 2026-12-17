@@ -83,8 +83,6 @@ export function createRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
-    // middleware would persist the response (names and ages) in idempotency_requests.
     // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
     .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
       try {
@@ -116,6 +114,8 @@ export function createRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
+    // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
+    // middleware would persist the response (names and ages) in idempotency_requests.
     .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();

@@ -87,7 +87,7 @@ export class MatchConflictError extends AppError {
 }
 
 /** Read the referee-safe current state of a match, or `null` when it does not exist. */
-async function readRefereeMatchStateIn(db: Db, matchId: string): Promise<RefereeMatchState | null> {
+export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: string): Promise<RefereeMatchState | null> {
   const [m] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!m) return null;
   const [live] = await db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);

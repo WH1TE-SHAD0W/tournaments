@@ -68,7 +68,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
-- **Delivered by:** #144
+- **Delivered by:** #144, #327
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.
