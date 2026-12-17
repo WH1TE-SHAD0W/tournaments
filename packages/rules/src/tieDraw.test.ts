@@ -41,11 +41,11 @@ describe('random draw (RUL-010 item 3)', () => {
     expect([...r.settled, ...r.eliminated].flat().map((x) => x.playerId).sort()).toEqual(['jana', 'juraj', 'lucia', 'martina', 'peter']);
   });
 
-  it('RUL-010 AC3: any number of players and spots works: none, one, all, more spots than players', () => {
+  it('RUL-010 AC3: works for none, one or all spots; more spots than players is refused', () => {
     expect(okOf(drawTie({ players, spots: 0 }, 1)).settled).toEqual([]);
     expect(okOf(drawTie({ players: [p('jana', 'A')], spots: 1 }, 1)).settled).toEqual([[p('jana', 'A')]]);
     expect(okOf(drawTie({ players, spots: 5 }, 1)).eliminated).toEqual([]);
-    expect(okOf(drawTie({ players, spots: 9 }, 1)).settled).toHaveLength(5);
+    expect(drawTie({ players, spots: 9 }, 1)).toEqual({ ok: false, reason: 'invalid_spots' });
   });
 
   it('RUL-010 AC3: a tie whose spots cover everyone is ordered by one recorded draw, without extra matches', () => {
@@ -67,6 +67,14 @@ describe('random draw (RUL-010 item 3)', () => {
     expect(drawTie({ players, spots: 1.5 }, 1)).toEqual({ ok: false, reason: 'invalid_spots' });
     expect(drawTie({ players: [], spots: 1 }, 1)).toEqual({ ok: false, reason: 'empty_tie' });
     expect(drawTie({ players: [p('jana', 'A'), p('jana', 'A')], spots: 1 }, 1)).toEqual({ ok: false, reason: 'duplicate_player' });
+  });
+
+  it('RUL-010 AC3: the seed is a whole number from 0 to 2^32 - 1; anything else is refused', () => {
+    expect(okOf(drawTie({ players, spots: 1 }, 0)).draw.seed).toBe(0);
+    expect(okOf(drawTie({ players, spots: 1 }, 2 ** 32 - 1)).draw.seed).toBe(2 ** 32 - 1);
+    expect(drawTie({ players, spots: 1 }, 2 ** 32)).toEqual({ ok: false, reason: 'invalid_seed' });
+    expect(drawTie({ players, spots: 1 }, -1)).toEqual({ ok: false, reason: 'invalid_seed' });
+    expect(drawTie({ players, spots: 1 }, Number.NaN)).toEqual({ ok: false, reason: 'invalid_seed' });
   });
 
   it('RUL-010 AC3: over many seeds each of the players is chosen sometimes (the draw is not fixed by order)', () => {
