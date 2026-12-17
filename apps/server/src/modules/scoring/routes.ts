@@ -14,9 +14,9 @@ import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, ap
  * `createRefereeAuthRoutes`. The list is a read and needs no request id; every POST (start, tap, confirm set) carries one.
  */
 export function createRefereeMatchRoutes(db: Db) {
-  // One place for the request-id middleware on every POST. Storing the reply inside the mutation's transaction
-  // (`checkAndStore`, #362) is not a one-line switch: each route would pass its own transaction to it, so the
-  // handlers change as well. Until then the middleware stores the reply after the response.
+  // One place for the request-id middleware on every POST. The routes that change a match (tap, timeout) store their
+  // reply inside the mutation's own transaction through `storedReplyScope` (#362). The other POSTs still rely on the
+  // middleware storing the reply after the response, until their handlers pass a scope the same way.
   const idempotent = createIdempotencyMiddleware(db);
   return new Hono()
     // Live data about who holds which lock must never come from a browser or proxy cache.
