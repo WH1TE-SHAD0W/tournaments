@@ -63,12 +63,13 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
   if (settings.production && !settings.appOrigin) {
     throw new Error('APP_ORIGIN must be set in production (the base address of the sign-in links)');
   }
-  const secure = settings.appOrigin?.startsWith('https://') ?? false;
+  const origin = settings.appOrigin ? new URL(settings.appOrigin).origin : undefined;
+  const secure = origin?.startsWith('https://') ?? false;
   return betterAuth({
     appName: 'Rally',
-    baseURL: settings.appOrigin,
+    baseURL: origin,
     secret: settings.secret,
-    trustedOrigins: settings.appOrigin ? [settings.appOrigin] : [],
+    trustedOrigins: origin ? [origin] : [],
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema: {

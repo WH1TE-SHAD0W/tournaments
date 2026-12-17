@@ -45,7 +45,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen waits for #341
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.
@@ -54,6 +54,14 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. The match becomes `in_play`, the referee name is saved on the match only and shown wherever the
      match appears, including TV mode, and the server stamps the first set's start.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9 and `docs/04-live-system.md`.
+  2026-12-17: Default: a `called` match, or a queued one on a table in service, can be started; a match with no table or
+  without both players, on an out-of-service table, in a division that is not started, finished, or whose table or
+  player is already in play, is refused with `409` `INVALID_STATE` and the current state; an already live match gets `409`
+  `MATCH_ALREADY_LIVE`. The lock lasts 2 minutes. The typed name is saved on the match and in the audit entry (ADM-005 item 1),
+  never in the reply. If the started match is not the table's `called` head, the head goes back to `scheduled` (its table is
+  busy, so its no-show timer must not run); a call of either player at another table is taken back the same way (the player is busy now); the started match leaves
+  its queue place and the queues refill at once.
+  (settled by default, 2026-12-17)
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted

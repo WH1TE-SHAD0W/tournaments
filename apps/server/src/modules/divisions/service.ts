@@ -1,4 +1,4 @@
-import { and, eq, or, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { groups, groupMemberships } from './group-schema.js';
 import type { Db } from '../../lib/db.js';
@@ -13,6 +13,7 @@ import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
 import { refillTableQueues } from '../tables/service.js';
+import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
 
 export interface PlacedMembership {
   id: string;
@@ -51,7 +52,7 @@ export interface DivisionsService {
     memberships: Array<{ id: string; groupId: string; playerId: string; position: number; pinned: boolean; preAssigned: boolean }>;
     unevenWarning?: string;
   }>;
-  movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number }>;
+  movePlayersDivision(db: Db, input: MovePlayersInput, actorWho?: string): Promise<{ movedCount: number; unevenWarning?: string }>;
   swapPlayers(db: Db, input: SwapPlayersInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   movePlayer(db: Db, input: MovePlayerInput, actorWho?: string): Promise<{ success: true; unevenWarning?: string }>;
   lockDivisionGroupsAndGenerateFixtures(db: Db, divisionId: string, input?: LockGroupsInput, actorWho?: string): Promise<{
@@ -120,14 +121,20 @@ async function computeDivisionSuggestion(
     sex: d.sexRule as 'male' | 'female' | 'any',
   }));
 
-  const playerProfiles: PlayerProfile[] = eligiblePlayers.map((p) => ({
-    id: p.id,
-    name: p.name,
-    age: p.age,
-    sex: normalizeSexForRules(p.sex),
-  }));
+  // A player whose age or sex was removed after an event (PRV-003) is never placed by a guess: left out of
+  // the split and reported as unplaced.
+  const playerProfiles: PlayerProfile[] = [];
+  const withoutProfile: string[] = [];
+  for (const p of eligiblePlayers) {
+    if (p.age === null || p.sex === null) {
+      withoutProfile.push(p.id);
+    } else {
+      playerProfiles.push({ id: p.id, name: p.name, age: p.age, sex: normalizeSexForRules(p.sex) });
+    }
+  }
 
-  const result = rules.suggestSplit(playerProfiles, divisionRules);
+  const suggested = rules.suggestSplit(playerProfiles, divisionRules);
+  const result = { ...suggested, unplaced: [...suggested.unplaced, ...withoutProfile] };
 
   return {
     divisionById,
@@ -1064,31 +1071,29 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
 
+        // A player who has not played can still move when the source or the target division is locked
+        // (DIV-003 AC2): into a locked division a target group is required. Everybody is moved first;
+        // then the queues are closed up, refilled and announced once (DIV-008 AC3). Each player gets his
+        // own audit entry.
+        const relocated = new Set<string>();
         for (const player of playerRecords) {
-          if (!player.divisionId) continue;
-
-          // Check if source division's group stage is locked (or if any group in source division is locked)
-          const divisionGroups = await tx.select().from(groups).where(eq(groups.divisionId, player.divisionId));
-          const isLocked = divisionGroups.some((g) => g.locked);
-
-          if (isLocked) {
-            // After groups lock, check if the player has played any match
-            const playerMatches = await tx.select().from(matches).where(
-              or(
-                eq(matches.playerAId, player.id),
-                eq(matches.playerBId, player.id)
-              )
-            );
-
-            const hasPlayed = playerMatches.some((m) => m.status === 'completed' || m.status === 'in_play' || m.status === 'walkover' || m.status === 'retired');
-            if (hasPlayed) {
-              throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'playerIds');
-            }
-          }
+          if (await needsRelocation(tx, player.divisionId, input.targetDivisionId)) relocated.add(player.id);
         }
+        // Neither division is locked for these players, so a target group has no meaning: refuse instead of ignoring it.
+        if (input.targetGroupId !== undefined && playerRecords.some((p) => !relocated.has(p.id))) {
+          throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetGroupId');
+        }
+        const relocation = await relocatePlayersAfterLock(
+          tx,
+          playerRecords
+            .filter((p) => relocated.has(p.id))
+            .map((p) => ({ playerId: p.id, targetDivisionId: input.targetDivisionId, targetGroupId: input.targetGroupId })),
+          actorWho
+        );
 
-        // 3. Update players division and remove from previous group memberships if unlocked or needed
-        for (const player of playerRecords) {
+        // Before the lock: update players division and remove them from the previous division's groups.
+        const plain = playerRecords.filter((p) => !relocated.has(p.id));
+        for (const player of plain) {
           const oldDivisionId = player.divisionId;
           if (oldDivisionId && oldDivisionId !== input.targetDivisionId) {
             await tx.delete(groupMemberships).where(
@@ -1104,18 +1109,20 @@ export function createDivisionsService(): DivisionsService {
           if (updatedRows.length !== 1) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'playerIds');
         }
 
-        // 4. Audit log
-        await auditService.record(tx as unknown as Db, {
-          who: actorWho,
-          what: pIds.length > 1 ? 'division.bulk_move_players' : 'division.move_player',
-          after: {
-            playerIds: pIds,
-            targetDivisionId: input.targetDivisionId,
-            movedCount: pIds.length,
-          },
-        });
+        if (plain.length > 0) {
+          await auditService.record(tx as unknown as Db, {
+            who: actorWho,
+            what: plain.length > 1 ? 'division.bulk_move_players' : 'division.move_player',
+            playerId: plain.length === 1 ? plain[0].id : undefined,
+            after: {
+              playerIds: plain.map((p) => p.id),
+              targetDivisionId: input.targetDivisionId,
+              movedCount: plain.length,
+            },
+          });
+        }
 
-        return { movedCount: pIds.length };
+        return { movedCount: pIds.length, unevenWarning: relocation.unevenWarning };
       });
     },
 
@@ -1242,6 +1249,16 @@ export function createDivisionsService(): DivisionsService {
         }
 
         if (mem.groupLocked || targetGroup.locked) {
+          // After the lock a player who has not played can still move to another group of the same
+          // division (DIV-003 AC2); the unplayed fixtures of both groups are regenerated (DIV-008 AC3).
+          if (mem.groupLocked && targetGroup.locked && targetGroup.divisionId === mem.divisionId) {
+            const moved = await relocatePlayerAfterLock(
+              tx,
+              { playerId: input.playerId, targetDivisionId: mem.divisionId, targetGroupId: input.targetGroupId },
+              actorWho
+            );
+            return { success: true as const, unevenWarning: moved.unevenWarning };
+          }
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 

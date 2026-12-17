@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { createDeviceLimiter } from '../../lib/device-limit.js';
+import { createDeviceLimiter, type DeviceLimiterOptions } from '../../lib/device-limit.js';
 import type { Db } from '../../lib/db.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
@@ -32,6 +32,7 @@ export const LOGIN_FAILURES_WINDOW_MS = 5 * 60 * 1000;
 export const MAIL_PER_ACCOUNT_MAX = 3;
 export const MAIL_PER_ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
 
+const VERIFICATION_ANSWER = { status: true };
 const RESET_ANSWER = { status: true, message: 'If this email exists in our system, check your email for the reset link' };
 
 export interface AuthRoutesOptions {
@@ -40,6 +41,8 @@ export interface AuthRoutesOptions {
   /** The app's public origin; a request from another Origin is refused. */
   appOrigin?: string;
   logger?: Logger;
+  /** Overrides for the sign-in limiter; for tests of the queue. */
+  limits?: Partial<DeviceLimiterOptions>;
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | undefined> {
@@ -91,9 +94,12 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
     logger,
     max: LOGIN_FAILURES_MAX,
     windowMs: LOGIN_FAILURES_WINDOW_MS,
+    ...options.limits,
   });
 
-  const json = (c: Context, status: 400 | 403 | 415 | 429, body: Record<string, unknown>) => c.json(body, status);
+  // An APP_ORIGIN with a trailing slash must still match the browser's Origin, which never has one.
+  const allowedOrigin = options.appOrigin ? new URL(options.appOrigin).origin : undefined;
+  const json = (c: Context, status: 400 | 403 | 415 | 429 | 503, body: Record<string, unknown>) => c.json(body, status);
 
   return new Hono()
     .use('*', async (c, next) => {
@@ -108,7 +114,7 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
 
       if (c.req.method === 'POST') {
         const origin = c.req.header('origin');
-        if (options.appOrigin && origin && origin !== options.appOrigin) {
+        if (allowedOrigin && origin && origin !== allowedOrigin) {
           return errorResponse(c, 403, ERROR_CODES.FORBIDDEN);
         }
         if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) {
@@ -127,7 +133,8 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
         const key = `auth-mail:${createHash('sha256').update(email).digest('hex')}`;
         const state = await limits.hit(db, key, MAIL_PER_ACCOUNT_MAX, MAIL_PER_ACCOUNT_WINDOW_MS);
         if (!state.allowed) {
-          return c.json(RESET_ANSWER, 200);
+          // Over the cap: the same normal answer as an accepted request, and no mail.
+          return c.json(path === '/request-password-reset' ? RESET_ANSWER : VERIFICATION_ANSWER, 200);
         }
       }
 
@@ -137,6 +144,11 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
           return json(c, 400, { code: ERROR_CODES.VALIDATION_ERROR });
         }
         attempt = await deviceLimiter.begin(c, email);
+        if (attempt.busy) {
+          // Not a lock: the queue for an address that guesses is full or slow, and the next try may work.
+          c.header('Retry-After', String(attempt.busy.retryAfterSeconds));
+          return json(c, 503, { code: 'SERVER_BUSY' });
+        }
         if (attempt.refused) {
           const seconds = String(attempt.refused.retryAfterSeconds);
           c.header('Retry-After', seconds);
@@ -145,9 +157,14 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
         }
       }
 
-      let response = await auth.handler(c.req.raw);
-      if (attempt) {
-        response = await attempt.finish(response);
+      let response: Response;
+      try {
+        response = await auth.handler(c.req.raw);
+        if (attempt) {
+          response = await attempt.finish(response);
+        }
+      } finally {
+        attempt?.release();
       }
       if (response.status < 400) {
         return path === '/sign-in/email' || path === '/get-session' ? withoutToken(response) : response;

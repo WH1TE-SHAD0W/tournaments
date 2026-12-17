@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { createDb, createPool } from './lib/db.js';
 import { loadEnv } from './lib/env.js';
+import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { createLiveListener } from './modules/live/listener.js';
 
@@ -12,6 +13,8 @@ try {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);
 }
+
+announceEmailStatus();
 
 // One pool for the app, Better Auth and the admin seed.
 const db = createDb(createPool(env.DATABASE_URL));
