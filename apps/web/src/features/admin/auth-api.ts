@@ -272,3 +272,25 @@ export async function getSessionState(): Promise<SessionState> {
     return 'unreachable';
   }
 }
+
+/**
+ * The signed-in admin's display name or email, only if get-session gives it (body {session, user:{name?, email?}}).
+ * Returns null otherwise; nothing is stored.
+ */
+export async function getSessionUser(): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!body || typeof body !== 'object' || !('user' in body)) return null;
+    const user = body.user;
+    if (!user || typeof user !== 'object') return null;
+    for (const key of ['name', 'email'] as const) {
+      const value = (user as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value.trim() !== '') return value.trim();
+    }
+  } catch {
+    // No name to show.
+  }
+  return null;
+}
