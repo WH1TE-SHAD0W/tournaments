@@ -156,12 +156,20 @@ export interface RefereeListMatch {
      * above is counted from, so a phone can take both from one list. Empty when no set is finished yet.
      */
     games: { index: number; pointsA: number; pointsB: number }[];
+    /** The first server of the match (RUL-002 AC1); the phone computes who serves now from it, the set and the score. */
+    firstServer: 'A' | 'B';
+    /** When the current set started (its game row's stamp, SCO-014); null when the row has no stamp. */
+    setStartedAt: string | null;
+    /** When the match started: the first set's stamp (SCO-014); null when no stamp exists. */
+    matchStartedAt: string | null;
   } | null;
 }
 
 export interface RefereeMatchList {
   tables: { id: string; label: string; status: 'free' | 'in_play' | 'out_of_service'; matches: RefereeListMatch[] }[];
   rest: RefereeListMatch[];
+  /** The server's clock when the list was read (ISO); the phone derives its clock offset from it (SCO-014 AC2). */
+  serverTime: string;
 }
 
 const collatorSk = new Intl.Collator('sk', { numeric: true });
@@ -228,6 +236,7 @@ async function listRefereeMatchesIn(
       playerBId: pb.id,
       playerBName: pb.name,
       currentSet: liveMatchStates.currentSet,
+      firstServer: liveMatchStates.firstServer,
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
       lastTapSeq: liveMatchStates.lastTapSeq,
@@ -255,18 +264,33 @@ async function listRefereeMatchesIn(
 
   // The finished sets of the live matches listed, in one query for all of them (never one per match), in set order.
   const liveIds = rows.filter((r) => r.status === 'in_play' && r.currentSet !== null).map((r) => r.id);
-  const finishedSets = liveIds.length === 0
+  // The set rows (finished and the open one) with their start stamps (SCO-014): one read for all of them.
+  const setRows = liveIds.length === 0
     ? []
     : await db
-        .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+        .select({
+          matchId: games.matchId,
+          index: games.index,
+          pointsA: games.pointsA,
+          pointsB: games.pointsB,
+          startedAt: games.startedAt,
+          endedAt: games.endedAt,
+        })
         .from(games)
-        .where(and(inArray(games.matchId, liveIds), isNotNull(games.endedAt)))
+        .where(inArray(games.matchId, liveIds))
         .orderBy(asc(games.matchId), asc(games.index));
   const gamesByMatch = new Map<string, { index: number; pointsA: number; pointsB: number }[]>();
-  for (const g of finishedSets) {
-    const list = gamesByMatch.get(g.matchId) ?? [];
-    list.push({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB });
-    gamesByMatch.set(g.matchId, list);
+  const startByMatch = new Map<string, { first: Date | null; current: Date | null }>();
+  for (const g of setRows) {
+    if (g.endedAt !== null) {
+      const list = gamesByMatch.get(g.matchId) ?? [];
+      list.push({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB });
+      gamesByMatch.set(g.matchId, list);
+    }
+    const start = startByMatch.get(g.matchId) ?? { first: null, current: null };
+    if (g.index === 1) start.first = g.startedAt;
+    if (g.endedAt === null) start.current = g.startedAt;
+    startByMatch.set(g.matchId, start);
   }
 
   const shaped = rows.map((r) => {
@@ -303,6 +327,9 @@ async function listRefereeMatchesIn(
               setsB: r.setsB,
               lastTapSeq: lock === 'own' ? r.lastTapSeq : null,
               games: gamesByMatch.get(r.id) ?? [],
+              firstServer: r.firstServer === 'B' ? 'B' : 'A',
+              setStartedAt: startByMatch.get(r.id)?.current?.toISOString() ?? null,
+              matchStartedAt: startByMatch.get(r.id)?.first?.toISOString() ?? null,
             }
           : null,
     };
@@ -333,5 +360,5 @@ async function listRefereeMatchesIn(
     );
   }
   rest.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
-  return { tables: tableList, rest };
+  return { tables: tableList, rest, serverTime: new Date().toISOString() };
 }
