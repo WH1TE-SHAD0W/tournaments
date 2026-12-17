@@ -5,5 +5,82 @@
   "needLinkText": "Stránka hráča sa otvára z osobného odkazu, ktorý dostanete pri registrácii. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.",
   "unavailableTitle": "Stránku sa nepodarilo načítať",
   "unavailableText": "Skúste to znova o chvíľu. Ak to nepomôže, skontrolujte pripojenie.",
-  "retryBtn": "Skúsiť znova"
+  "retryBtn": "Skúsiť znova",
+  "page": {
+    "eyebrow": "Karta hráča",
+    "division": "Kategória: {{name}}",
+    "divisionNone": "Zatiaľ nemáte kategóriu.",
+    "divisionCompleted": "Kategória je dokončená.",
+    "withdrawn": "Z turnaja ste odstúpili.",
+    "stale": "Údaje môžu byť zastarané. Skúsime ich obnoviť.",
+    "sr": {
+      "called": "Tvoj zápas je vyhlásený. {{table}}. {{opponent}}."
+    }
+  },
+  "called": {
+    "title": "TVÔJ ZÁPAS JE VYHLÁSENÝ",
+    "table": "Stôl {{label}}",
+    "tableNone": "Stôl ešte nie je určený",
+    "hintTable": "Vyber sa k stolu.",
+    "hintNoTable": "Počkaj, kým sa stôl určí.",
+    "opponent": "Proti: {{name}}",
+    "opponentNone": "Súper ešte nie je známy"
+  },
+  "group": {
+    "heading": "Poradie v skupine",
+    "name": "Skupina {{name}}",
+    "position": "Vaše poradie: {{position}}. miesto",
+    "tied": "Zdieľate {{position}}. miesto",
+    "unknown": "Poradie zatiaľ nie je známe.",
+    "hidden": "Skupina ešte nie je zverejnená.",
+    "none": "Skupinu zatiaľ nemáte.",
+    "table": "Tabuľka skupiny",
+    "player": "Hráč",
+    "record": "V–P",
+    "points": "Body",
+    "you": "TY",
+    "rank": "Por.",
+    "recordValue": "{{won}}–{{lost}}"
+  },
+  "next": {
+    "heading": "Ďalší zápas",
+    "none": "Žiadny ďalší zápas."
+  },
+  "matches": {
+    "count": "{{count}} zápasov",
+    "heading": "Vaše zápasy",
+    "count_one": "{{count}} zápas",
+    "count_few": "{{count}} zápasy",
+    "count_other": "{{count}} zápasov",
+    "none": "Zatiaľ nemáte žiadne zápasy.",
+    "round": "{{round}}. kolo",
+    "opponent": "proti {{name}}",
+    "opponentNone": "Súper ešte nie je známy",
+    "table": "Stôl {{label}}",
+    "tableNone": "Stôl ešte nie je určený",
+    "scores": "Sety {{scores}}"
+  },
+  "stage": {
+    "group": "Skupinová fáza",
+    "playoff": "Play-off",
+    "decider": "Rozhodujúci zápas"
+  },
+  "status": {
+    "scheduled": "Naplánovaný",
+    "called": "Vyvolaný",
+    "in_play": "Prebieha",
+    "completed": "Odohraný",
+    "walkover": "Kontumácia",
+    "retired": "Vzdanie",
+    "cancelled": "Zrušený"
+  },
+  "result": {
+    "won": "Výhra {{setsWon}}:{{setsLost}}",
+    "lost": "Prehra {{setsWon}}:{{setsLost}}",
+    "walkoverFor": "Kontumácia v váš prospech",
+    "walkoverAgainst": "Kontumácia proti vám",
+    "retiredFor": "Súper sa vzdal",
+    "retiredAgainst": "Vzdali ste sa",
+    "noWinner": "Výsledok nie je zapísaný"
+  }
 }
