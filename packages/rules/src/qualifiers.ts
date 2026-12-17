@@ -3,6 +3,7 @@
  */
 
 import type { FinishedMatch } from './groupTable.js';
+import { playerMatchResult } from './matchResult.js';
 
 /**
  * A group after its matches: the final order and the finished matches.
@@ -82,13 +83,9 @@ interface Tally {
 }
 
 /**
- * What one player's results count for in the cross-group comparison (RUL-009 AC2).
- * - Matches against a player in `excluded` (the last-placed players of a larger group) are left out.
- * - A match counts only when it has a winner. A walkover or retirement win is a win, a loss a loss.
- * - Set difference: sets by points (the higher score wins the set). A walkover credits the winner
- *   with the sets needed (`sets.length`, as `walkoverResult` records it: 2-0, 3-0, 4-0) and nobody
- *   with more. A retirement keeps the sets played.
- * - Point difference: points as recorded. A flagged walkover records none; the 11-0 mode records 11 per set.
+ * What one player's results count for in the cross-group comparison (RUL-009 AC2): the matches of
+ * `playerMatchResult` (which says how walkovers, retirements and unfinished matches count), except those
+ * against a player in `excluded` (the last-placed players of a larger group).
  */
 function tally(playerId: string, matches: readonly FinishedMatch[], excluded: ReadonlySet<string>): Tally {
   let won = 0;
@@ -96,32 +93,12 @@ function tally(playerId: string, matches: readonly FinishedMatch[], excluded: Re
   let setDiff = 0;
   let pointDiff = 0;
   for (const m of matches) {
-    const first = m.player1Id === playerId;
-    if (!first && m.player2Id !== playerId) continue;
-    const opponent = first ? m.player2Id : m.player1Id;
-    if (excluded.has(opponent) || !m.winnerId) continue;
+    const r = playerMatchResult(m, playerId);
+    if (!r || excluded.has(m.player1Id === playerId ? m.player2Id : m.player1Id)) continue;
     played++;
-    if (m.winnerId === playerId) won++;
-    let mine = 0;
-    let theirs = 0;
-    let pointsMine = 0;
-    let pointsTheirs = 0;
-    for (const s of m.sets) {
-      const a = first ? s.player1Points : s.player2Points;
-      const b = first ? s.player2Points : s.player1Points;
-      pointsMine += a;
-      pointsTheirs += b;
-      if (!m.isWalkover) {
-        if (a > b) mine++;
-        else if (b > a) theirs++;
-      }
-    }
-    if (m.isWalkover) {
-      if (m.winnerId === playerId) mine = m.sets.length;
-      else theirs = m.sets.length;
-    }
-    setDiff += mine - theirs;
-    pointDiff += pointsMine - pointsTheirs;
+    if (r.won) won++;
+    setDiff += r.setsFor - r.setsAgainst;
+    pointDiff += r.pointsFor - r.pointsAgainst;
   }
   return { won, played, setDiff, pointDiff };
 }
@@ -145,15 +122,12 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  *
  * Seeding goes by finishing position: every group winner, then every runner-up, and so on.
  *
- * Within one position (AC2), when the groups differ in size or a total does not divide evenly between
- * the groups, the players are compared on win percentage, then set difference, then point difference,
- * ignoring results against the last-placed players of the larger groups. Default: of the groups that
- * have a player at that position, the largest ones lose their last-placed players until each is as big
- * as the smallest of them. A player at that position is never one of those, so every compared
- * player counts all results against the others that stay (and when the groups compared are equal in size
- * nothing is left out).
- * When groups are equal in size and the total divides evenly, there is nothing to compare and the order
- * within a position is by `groupId`.
+ * Within one position (AC2) the players are always compared, on win percentage, then set difference,
+ * then point difference, ignoring results against the last-placed players of the larger groups: of the
+ * groups that have a player at that position, the larger ones lose their last-placed players until each
+ * is as big as the smallest of them. With equal groups nothing is left out, and the comparison still
+ * decides the seeds (BRK-004: seeds come only from the group results). A player at that position is never
+ * one of the left-out players, so every compared player counts all results against the others that stay.
  *
  * A tie that remains is never broken by array order or id: it is reported in `ties`, and a tie that
  * straddles the last spot is held back in `lastSpotTie` for the decider (RUL-010, #352). The order of
@@ -163,7 +137,8 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * - `{ total: n }`: positions are filled in order until n qualifiers are chosen
  *   (capped at the number of players).
  *
- * The result does not depend on the order of `groups`, of their players or of their matches.
+ * A match with a player outside the group's ranking is `invalid_group`. The result does not depend on the order
+ * of `groups` or of their matches.
  */
 export function qualifiers(
   groups: readonly RankedGroup[],
@@ -175,18 +150,15 @@ export function qualifiers(
   }
   const ids = new Set(groups.map((g) => g.groupId));
   const players = groups.flatMap((g) => g.ranking);
-  if (ids.size !== groups.length || new Set(players).size !== players.length) {
+  const outside = groups.some((g) => g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
+  if (ids.size !== groups.length || new Set(players).size !== players.length || outside) {
     return { ok: false, error: 'invalid_group' };
   }
 
   const ordered = [...groups].sort((a, b) => byText(a.groupId, b.groupId));
   const maxSize = ordered.reduce((m, g) => Math.max(m, g.ranking.length), 0);
-  const minSize = ordered.reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
   const total = rule.perGroup === undefined ? count : Infinity;
   const lastPosition = rule.perGroup === undefined ? maxSize : Math.min(count, maxSize);
-  const compare =
-    ordered.length > 0 &&
-    (minSize !== maxSize || (rule.perGroup === undefined && count % ordered.length !== 0));
 
   const out: Qualifier[] = [];
   const ties: SamePositionTie[] = [];
@@ -194,24 +166,18 @@ export function qualifiers(
 
   for (let position = 1; position <= lastPosition && lastSpotTie === null && out.length < total; position++) {
     const here = ordered.filter((g) => g.ranking.length >= position);
-    let blocks: { readonly group: RankedGroup; readonly playerId: string }[][];
-    if (compare) {
-      const smallest = here.reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
-      const scored = here.map((group) => ({
-        group,
-        playerId: group.ranking[position - 1],
-        tally: tally(group.ranking[position - 1], group.matches, new Set(group.ranking.slice(smallest))),
-      }));
-      scored.sort((a, b) => compareTallies(a.tally, b.tally) || byText(a.group.groupId, b.group.groupId));
-      const grouped: (typeof scored)[] = [];
-      for (const s of scored) {
-        const block = grouped[grouped.length - 1];
-        if (block && compareTallies(block[0].tally, s.tally) === 0) block.push(s);
-        else grouped.push([s]);
-      }
-      blocks = grouped;
-    } else {
-      blocks = here.map((group) => [{ group, playerId: group.ranking[position - 1] }]);
+    const smallest = here.reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
+    const scored = here.map((group) => ({
+      group,
+      playerId: group.ranking[position - 1],
+      tally: tally(group.ranking[position - 1], group.matches, new Set(group.ranking.slice(smallest))),
+    }));
+    scored.sort((a, b) => compareTallies(a.tally, b.tally) || byText(a.group.groupId, b.group.groupId));
+    const blocks: (typeof scored)[] = [];
+    for (const s of scored) {
+      const block = blocks[blocks.length - 1];
+      if (block && compareTallies(block[0].tally, s.tally) === 0) block.push(s);
+      else blocks.push([s]);
     }
 
     for (const block of blocks) {

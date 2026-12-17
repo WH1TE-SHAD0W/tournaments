@@ -80,27 +80,67 @@ describe('qualifiers (RUL-009)', () => {
     expect(r.qualifiers[0]).toEqual({ seed: 1, playerId: 'A1', groupId: 'A', position: 1 });
   });
 
-  it('RUL-009 AC2: equal groups and an even total are not compared: same position is ordered by group id and no tie is reported', () => {
-    // B's winner is clearly stronger on points, but there is nothing to compare.
-    const r = ok(qualifiers([group('B', 4, 'round-robin', 0), group('A', 4, 'round-robin', 10)], { perGroup: 2 }));
-    expect(ids(r)).toEqual(['A1', 'B1', 'A2', 'B2']);
+  it('RUL-009 AC2: equal groups are compared too: the stronger winner is seed 1 whatever the group ids', () => {
+    // B's winner wins every match by a wider margin than A's; the group ids do not decide.
+    const r = ok(qualifiers([group('A', 4, 'round-robin', 10), group('B', 4, 'round-robin', 0)], { perGroup: 2 }));
+    expect(ids(r)).toEqual(['B1', 'A1', 'B2', 'A2']);
     expect(r.ties).toEqual([]);
   });
 
+  it('RUL-009 AC2: 3 equal groups, top 2: the best two winners are seeds 1 and 2 whatever their group ids', () => {
+    // Winners' point margins: C1 best, A1 second, B1 third (the loser scores 0, 4 and 8 points per set).
+    const r = ok(qualifiers([group('A', 4, 'round-robin', 4), group('B', 4, 'round-robin', 8), group('C', 4, 'round-robin', 0)], { perGroup: 2 }));
+    expect(r.qualifiers.slice(0, 3).map((q) => q.playerId)).toEqual(['C1', 'A1', 'B1']);
+    expect(r.qualifiers.slice(0, 2).map((q) => q.seed)).toEqual([1, 2]);
+    expect(r.ties).toEqual([]);
+  });
+
+  it('RUL-009 AC2: equal groups with equal results report a tie instead of ordering by group id', () => {
+    const r = ok(qualifiers(['A', 'B'].map((g) => group(g, 3)), { perGroup: 1 }));
+    expect(r.ties).toEqual([
+      { position: 1, players: [{ playerId: 'A1', groupId: 'A' }, { playerId: 'B1', groupId: 'B' }], seedFrom: 1, seedTo: 2 },
+    ]);
+  });
+
+  it('RUL-009 AC2: the reviewer example: groups of 5, 5 and 3, total 10: X4 qualifies and Y4 does not', () => {
+    // A set list where the winner takes 3 sets and the loser `loserSets`.
+    const long = (winner: string, loser: string, loserSets: number): FinishedMatch => ({
+      player1Id: winner,
+      player2Id: loser,
+      winnerId: winner,
+      sets: [
+        ...Array.from({ length: 3 }, () => ({ player1Points: 11, player2Points: 5 })),
+        ...Array.from({ length: loserSets }, () => ({ player1Points: 5, player2Points: 11 })),
+      ],
+    });
+    const x = [long('X4', 'X5', 0), long('X1', 'X4', 2), long('X2', 'X4', 2), long('X3', 'X4', 2)];
+    const y = [long('Y4', 'Y1', 2), long('Y2', 'Y4', 0), long('Y3', 'Y4', 0), long('Y5', 'Y4', 2)];
+    const r = ok(qualifiers([group('X', 5, x), group('Y', 5, y), group('Z', 3)], { total: 10 }));
+    // Positions 1 to 3 take 9 places; for the 10th, X4 (1 of 4, set difference 0) is ahead of Y4 (1 of 4, set difference -6).
+    expect(r.qualifiers).toHaveLength(10);
+    expect(r.qualifiers[9]).toMatchObject({ playerId: 'X4', position: 4 });
+    expect(ids(r)).not.toContain('Y4');
+    expect(r.lastSpotTie).toBeNull();
+  });
+
+  it('RUL-009 AC3: a match with a player outside the group is invalid_group', () => {
+    const stray: RankedGroup = { groupId: 'A', ranking: ['a1', 'a2'], matches: [win('a1', 'zz')] };
+    expect(qualifiers([stray], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
+  });
+
   it('RUL-009 AC2: uneven groups: results against the last-placed player of the larger group are ignored', () => {
-    // A has 4 players, B has 3. A2 beat A3 and A4 and lost to A1; B2 beat B3 and lost to B1.
-    // With A4 left out A2 is 1 won of 2, exactly like B2, so set difference decides: A2 won 3-0 and lost 3-0 ... see points.
+    // A has 4 players, B has 3. A2 beat A3 and A4 and lost to A1; B2 beat B3 (11-0 in every set) and lost to B1.
     const a: FinishedMatch[] = [win('A1', 'A2'), win('A1', 'A3'), win('A1', 'A4'), win('A2', 'A3'), win('A2', 'A4'), win('A3', 'A4')];
     const b: FinishedMatch[] = [win('B1', 'B2'), win('B1', 'B3'), win('B2', 'B3', 0)];
     const r = ok(qualifiers([group('A', 4, a), group('B', 3, b)], { perGroup: 2 }));
-    // Without the exclusion A2 (2 of 3) would lead B2 (1 of 2); with it both are 1 of 2 and B2's 11-0 win gives B2 the better point difference.
+    // Without the exclusion A2 (2 of 3) would lead B2 (1 of 2). With A4 left out both are 1 of 2 with equal sets,
+    // and B2's 11-0 win gives B2 the better point difference. A1 and B1 are equal and reported as a tie.
     expect(ids(r)).toEqual(['A1', 'B1', 'B2', 'A2']);
     expect(r.ties.map((t) => t.position)).toEqual([1]); // A1 and B1 are equal, and reported as such
   });
 
   it('RUL-009 AC2: win percentage is compared first, as an exact fraction', () => {
-    // 6 players per group, 3 does not divide... total 3 over 2 groups does not divide evenly, so position 1 is compared.
-    // A1 won 2 of 3 played, B1 won 3 of 5 played: 2/3 is above 3/5 (0.667 against 0.6).
+    // Two groups of 6. A1 won 2 of 3 played, B1 won 3 of 5 played: 2/3 is above 3/5.
     const a = [win('A1', 'A2'), win('A1', 'A3'), win('A4', 'A1')];
     const b = [win('B1', 'B2'), win('B1', 'B3'), win('B1', 'B4'), win('B5', 'B1'), win('B6', 'B1')];
     const r = ok(qualifiers([group('A', 6, a), group('B', 6, b)], { total: 3 }));
@@ -113,7 +153,7 @@ describe('qualifiers (RUL-009)', () => {
   });
 
   it('RUL-009 AC2: then set difference, then point difference', () => {
-    // Same record (one win, one loss against the others that stay), different sets: B2 lost a set in its win.
+    // Same record (one win in two against the players that stay); B2 lost a set in its win, A2 did not.
     const a = [win('A1', 'A2'), win('A2', 'A3'), win('A1', 'A3'), win('A1', 'A4'), win('A2', 'A4'), win('A3', 'A4')];
     const twoOne: FinishedMatch = { player1Id: 'B2', player2Id: 'B3', winnerId: 'B2', sets: [{ player1Points: 11, player2Points: 5 }, { player1Points: 5, player2Points: 11 }, { player1Points: 11, player2Points: 5 }] };
     const b = [win('B1', 'B2'), win('B1', 'B3'), twoOne];
@@ -127,14 +167,14 @@ describe('qualifiers (RUL-009)', () => {
   });
 
   it('RUL-009 AC2: a flagged walkover win counts the sets needed and no points; a retirement keeps the sets and points played', () => {
-    // Both seconds are 1 won of 2 against the players that stay. A2's win is a flagged walkover (2-0 in sets, no points),
-    // B2's win is a normal 3-0 ... both bests of 5: walkover sets are 3.
+    // Both seconds are 1 won of 2 against the players that stay. A2's win is a flagged walkover (best of 5: 3-0 in sets,
+    // no points); B2's win is a normal 3-0 with 11-0 in every set.
     const walkover: FinishedMatch = { player1Id: 'A2', player2Id: 'A3', winnerId: 'A2', isWalkover: true, sets: [{ player1Points: 0, player2Points: 0 }, { player1Points: 0, player2Points: 0 }, { player1Points: 0, player2Points: 0 }] };
     const a = [win('A1', 'A2'), win('A1', 'A3'), win('A1', 'A4'), walkover, win('A2', 'A4'), win('A3', 'A4')];
-    const normal = win('B2', 'B3', 0); // 3-0 in sets and +33 points
+    const normal = win('B2', 'B3', 0);
     const b = [win('B1', 'B2'), win('B1', 'B3'), normal];
     const w = ok(qualifiers([group('A', 4, a), group('B', 3, b)], { perGroup: 2 }));
-    // Equal sets (3-0 win, 0-3 loss on both sides); no points on the walkover, +33 on the normal win: B2 ahead.
+    // Equal sets (a 3-0 win and a 0-3 loss on both sides); no points on the walkover, +33 on the normal win: B2 ahead.
     expect(ids(w).slice(2)).toEqual(['B2', 'A2']);
     // A retirement keeps the sets and points played: the retiring A3 led 6-4 in the second set.
     const retirement: FinishedMatch = { player1Id: 'A2', player2Id: 'A3', winnerId: 'A2', isRetirement: true, retiredPlayerId: 'A3', sets: [{ player1Points: 11, player2Points: 9 }, { player1Points: 4, player2Points: 6 }] };
@@ -166,7 +206,7 @@ describe('qualifiers (RUL-009)', () => {
 
   it('RUL-009 AC3: a tie that remains is reported with the seeds it covers and not broken by group id', () => {
     const r = ok(qualifiers([group('A', 4), group('B', 3)], { perGroup: 2 }));
-    // Identical records in both groups for position 2 (1 won of 2 once A4 is left out; same sets and points).
+    // Both positions are equal on all three criteria (A4 is left out), so both are ties.
     expect(r.ties).toEqual([
       { position: 1, players: [{ playerId: 'A1', groupId: 'A' }, { playerId: 'B1', groupId: 'B' }], seedFrom: 1, seedTo: 2 },
       { position: 2, players: [{ playerId: 'A2', groupId: 'A' }, { playerId: 'B2', groupId: 'B' }], seedFrom: 3, seedTo: 4 },
@@ -216,6 +256,7 @@ describe('qualifiers (RUL-009)', () => {
 
   it('RUL-009 AC2: property: the order within a position equals an independent calculation from the requirement (seeded)', () => {
     const rng = createSeededRng(335);
+    let lastSpotCases = 0;
     const pick = (k: number) => Math.floor(rng.next() * k);
     for (let iter = 0; iter < 300; iter++) {
       const groups: RankedGroup[] = [];
@@ -239,11 +280,12 @@ describe('qualifiers (RUL-009)', () => {
         groups.push({ groupId: `G${g}`, ranking, matches });
       }
       const maxSize = Math.max(...groups.map((g) => g.ranking.length));
-      const r = ok(qualifiers(groups, { perGroup: maxSize }));
+      const useTotal = pick(2) === 0;
+      const totalPlayers = groups.reduce((n, g) => n + g.ranking.length, 0);
+      const total = pick(totalPlayers + 2);
+      const r = ok(qualifiers(groups, useTotal ? { total } : { perGroup: maxSize }));
 
       // Reference, from the words of RUL-009 item 2.
-      const sizes = groups.map((g) => g.ranking.length);
-      const uneven = Math.min(...sizes) !== Math.max(...sizes);
       const expected: string[][] = [];
       for (let pos = 1; pos <= maxSize; pos++) {
         const inTier = groups.filter((g) => g.ranking.length >= pos);
@@ -267,10 +309,6 @@ describe('qualifiers (RUL-009)', () => {
           }
           return { id: me, group: g.groupId, wins, played, sets, points };
         });
-        if (!uneven) {
-          expected.push(rows.sort((x, y) => (x.group < y.group ? -1 : 1)).map((x) => x.id));
-          continue;
-        }
         const better = (x: (typeof rows)[number], y: (typeof rows)[number]) => {
           const fx = x.wins * (y.played || 1), fy = y.wins * (x.played || 1);
           if (fx !== fy) return fx > fy ? -1 : 1;
@@ -288,6 +326,22 @@ describe('qualifiers (RUL-009)', () => {
         }
         expected.push(...blocks.map((b) => b.sort()));
       }
+      // Fill the places block by block; a block that does not fit is the tie for the last spot.
+      const limit = useTotal ? total : Infinity;
+      const wantBlocks: string[][] = [];
+      let wantLast: string[] | null = null;
+      let wantSpots = 0;
+      let used = 0;
+      for (const block of expected) {
+        if (used >= limit) break;
+        if (block.length > limit - used) {
+          wantLast = block;
+          wantSpots = limit - used;
+          break;
+        }
+        wantBlocks.push(block);
+        used += block.length;
+      }
       const actual: string[][] = [];
       let seed = 1;
       while (seed <= r.qualifiers.length) {
@@ -296,8 +350,13 @@ describe('qualifiers (RUL-009)', () => {
         actual.push(r.qualifiers.slice(seed - 1, seed - 1 + take).map((q) => q.playerId).sort());
         seed += take;
       }
-      if (uneven) expect(actual).toEqual(expected);
-      else expect(r.qualifiers.map((q) => q.playerId)).toEqual(expected.flat());
+      expect(actual).toEqual(wantBlocks);
+      expect(r.lastSpotTie?.players.map((p) => p.playerId).sort() ?? null).toEqual(wantLast);
+      if (wantLast) {
+        expect(r.lastSpotTie?.spots).toBe(wantSpots);
+        lastSpotCases++;
+      }
     }
+    expect(lastSpotCases).toBeGreaterThan(10);
   });
 });

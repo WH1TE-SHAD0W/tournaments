@@ -18,3 +18,4 @@ export * from './qualifiers.js';
 export * from './bracket.js';
 export * from './queueChange.js';
 export * from './blockedHead.js';
+export * from './matchResult.js';
