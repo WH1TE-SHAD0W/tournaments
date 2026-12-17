@@ -15,35 +15,24 @@ describe('Division Table & Rules (DIV-001, DIV-004)', () => {
       const divs = await db.select().from(divisions).where(eq(divisions.tournamentId, tourn.id));
       expect(divs).toHaveLength(5);
 
-      const kids = divs.find((d) => d.name === 'Deti');
-      expect(kids).toBeDefined();
-      expect(kids?.minAge).toBe(0);
-      expect(kids?.maxAge).toBe(17);
-      expect(kids?.sexRule).toBe('any');
-
-      const men1 = divs.find((d) => d.name === 'Muži 18–35');
-      expect(men1).toBeDefined();
-      expect(men1?.minAge).toBe(18);
-      expect(men1?.maxAge).toBe(35);
-      expect(men1?.sexRule).toBe('male');
-
-      const men2 = divs.find((d) => d.name === 'Muži 36–65');
-      expect(men2).toBeDefined();
-      expect(men2?.minAge).toBe(36);
-      expect(men2?.maxAge).toBe(65);
-      expect(men2?.sexRule).toBe('male');
-
-      const men3 = divs.find((d) => d.name === 'Muži 65+');
-      expect(men3).toBeDefined();
-      expect(men3?.minAge).toBe(66);
-      expect(men3?.maxAge).toBe(120);
-      expect(men3?.sexRule).toBe('male');
-
-      const women = divs.find((d) => d.name === 'Ženy');
-      expect(women).toBeDefined();
-      expect(women?.minAge).toBe(18);
-      expect(women?.maxAge).toBe(120);
-      expect(women?.sexRule).toBe('female');
+      // The five default divisions, Slovak names (I18N-001) with the ids, age ranges and sex rules of DIV-001.
+      const expected = [
+        { id: `${tourn.id}-kids`, name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any' },
+        { id: `${tourn.id}-men-18-35`, name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male' },
+        { id: `${tourn.id}-men-36-65`, name: 'Muži 36–65', minAge: 36, maxAge: 65, sexRule: 'male' },
+        { id: `${tourn.id}-men-65plus`, name: 'Muži 65+', minAge: 66, maxAge: 120, sexRule: 'male' },
+        { id: `${tourn.id}-women`, name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female' },
+      ];
+      const byId = new Map(divs.map((d) => [d.id, d]));
+      for (const want of expected) {
+        expect(byId.get(want.id), `division ${want.id}`).toMatchObject({
+          name: want.name,
+          minAge: want.minAge,
+          maxAge: want.maxAge,
+          sexRule: want.sexRule,
+        });
+      }
+      expect(divs.map((d) => d.name).sort()).toEqual(expected.map((e) => e.name).sort());
     } finally {
       await cleanup();
     }
