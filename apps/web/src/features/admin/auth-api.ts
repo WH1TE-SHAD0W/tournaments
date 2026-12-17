@@ -12,11 +12,11 @@ const RESET_PATH = '/api/auth/reset-password';
 export const RESET_PAGE_PATH = '/admin/reset-password';
 
 /**
- * Password length limits. Read from better-auth 1.7.30, dist/context/create-context.mjs
- * (minPasswordLength || 8, maxPasswordLength || 128) and dist/utils/password.mjs (compares string length).
+ * Password length limits. Better Auth 1.7.30 (dist/context/create-context.mjs) defaults to 8 and 128 and compares
+ * string length (dist/utils/password.mjs); the server of #697 sets the minimum to 12 (PASSWORD_TOO_SHORT under 12).
  * If the server config changes them, change them here too.
  */
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
 
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */

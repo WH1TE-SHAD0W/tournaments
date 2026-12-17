@@ -120,7 +120,7 @@ describe('ADM-001 AC1: password reset screens', () => {
     await setPasswords(NEW_PASSWORD, 'something-else-not-real');
     expect(await screen.findByText('Heslá sa nezhodujú.')).toHaveAttribute('role', 'alert');
     await setPasswords('short', 'short');
-    expect(await screen.findByText('Heslo musí mať aspoň 8 znakov.')).toBeInTheDocument();
+    expect(await screen.findByText('Heslo musí mať aspoň 12 znakov.')).toBeInTheDocument();
     expect(m).not.toHaveBeenCalled();
   });
 
