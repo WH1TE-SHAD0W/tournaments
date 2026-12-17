@@ -36,8 +36,9 @@ const player = (id: string, name: string, createdAt: string): FakePlayer => ({
 });
 
 /**
- * The fake server: the duplicates route answers the pairs of the shared copy (same rule as the server, names without case
- * and diacritics), and the merge route removes the other record, or answers a refusal when `refuse` is set.
+ * The fake server: the duplicates route answers the pairs of the shared copy (same rule as the server: the name without case
+ * and diacritics, the same age and the same sex), and the merge route removes the other record, or answers a refusal when
+ * `refuse` is set.
  */
 async function fakeServer(page: Page, opts: { refuse?: boolean } = {}) {
   let db: FakePlayer[] = [player(K, 'Mária Kováčová', '2026-12-01T08:00:00.000Z'), player(R, 'Maria Kovacova', '2026-12-05T08:00:00.000Z')];
@@ -50,9 +51,9 @@ async function fakeServer(page: Page, opts: { refuse?: boolean } = {}) {
   // Registered first, so the more specific routes below take their requests.
   await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: db }) }));
   await page.route('**/api/admin/players/duplicates', (route) => {
-    const key = (p: FakePlayer) => `${p.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}|${p.age}`;
+    const key = (p: FakePlayer) => `${p.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}|${p.age}|${p.sex}`;
     const pairs = [];
-    for (const a of db) for (const b of db) if (key(a) === key(b) && a.createdAt < b.createdAt) pairs.push({ reason: 'same_name_and_age', a, b });
+    for (const a of db) for (const b of db) if (key(a) === key(b) && a.createdAt < b.createdAt) pairs.push({ reason: 'same_name_age_and_sex', a, b });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pairs }) });
   });
   await page.route('**/api/admin/players/merge', (route) => {
@@ -66,6 +67,7 @@ async function fakeServer(page: Page, opts: { refuse?: boolean } = {}) {
 }
 
 const pairItems = (page: Page) => page.locator('li.admin-duplicate-pair');
+const mergeButton = (page: Page) => pairItems(page).first().getByRole('button', { name: /^Zlúčiť záznamy:/ });
 
 test('REG-004 AC2: the pairs of possible duplicates are shown with their records and no contact details', async ({ page }) => {
   await fakeServer(page);
@@ -73,52 +75,52 @@ test('REG-004 AC2: the pairs of possible duplicates are shown with their records
   await expectWait(page.getByRole('heading', { name: 'Možná duplicita: 1 dvojica' })).toBeVisible();
   await expect(pairItems(page)).toHaveCount(1);
   await expect(pairItems(page).first()).toContainText('Maria Kovacova');
+  await expect(page.getByText('Dvaja rôzni ľudia môžu mať rovnaké meno, vek aj pohlavie.')).toBeVisible();
   const body = await page.locator('body').innerText();
   expect(body).not.toContain('+421');
   expect(body).not.toContain('duplicates@example.test');
 });
 
-test('REG-004 AC2: the merge stays off until a record is picked, then the dialog says what happens and the merge is reported', async ({ page }) => {
+test('REG-004 AC2: one merge button per pair; the confirmation keeps the earlier registration, and the merge is reported with both records', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/admin/players');
   await expectWait(pairItems(page).first()).toBeVisible();
-  const merge = pairItems(page).first().getByRole('button', { name: /Zlúčiť záznamy hráča/ });
-  await expect(merge).toBeDisabled();
-  await expect(pairItems(page).first()).toContainText('Najprv vyberte, ktorý záznam zostane.');
-  await pairItems(page).first().getByRole('radio').first().check();
-  await expect(merge).toBeEnabled();
-  await merge.click();
+  await expect(pairItems(page).first().getByRole('radio')).toHaveCount(0);
+  await mergeButton(page).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Záznam hráča Maria Kovacova sa zmaže a nedá sa obnoviť.');
+  await expect(dialog.locator('[data-record="kept"]')).toContainText('Mária Kováčová');
+  await expect(dialog.locator('[data-record="removed"]')).toContainText('Zmaže sa natrvalo');
+  await expect(dialog.locator('[data-record="removed"]')).toContainText('Maria Kovacova');
   await expect(dialog.getByRole('button', { name: 'Zrušiť' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Zlúčiť záznamy' }).click();
-  await expect(page.getByText('Hráč Maria Kovacova bol zlúčený do hráča Mária Kováčová.')).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'bol zlúčený do záznamu Mária Kováčová' })).toBeFocused();
   await expect(pairItems(page)).toHaveCount(0);
 });
 
-test('REG-004 AC2: a refused merge shows its own text in the pair, and the choice is kept', async ({ page }) => {
+test('REG-004 AC2: the admin swaps the record that stays in the dialog; a refused merge shows its own text in the pair, and the swap is kept', async ({ page }) => {
   await fakeServer(page, { refuse: true });
   await page.goto('/admin/players');
   await expectWait(pairItems(page).first()).toBeVisible();
-  await pairItems(page).first().getByRole('radio').first().check();
-  await pairItems(page).first().getByRole('button', { name: /Zlúčiť záznamy hráča/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Zlúčiť záznamy' }).click();
+  await mergeButton(page).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Vymeniť, ktorý záznam zostane' }).click();
+  await expect(dialog.locator('[data-record="kept"]')).toContainText('Maria Kovacova');
+  await dialog.getByRole('button', { name: 'Zlúčiť záznamy' }).click();
   await expect(pairItems(page).first().getByRole('alert')).toContainText('rôznych kategóriách');
-  await expect(pairItems(page).first().getByRole('radio').first()).toBeChecked();
+  await mergeButton(page).click();
+  await expect(page.getByRole('dialog').locator('[data-record="kept"]')).toContainText('Maria Kovacova');
 });
 
 test('REG-004 AC2: the controls are 44 px high and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
   await page.goto('/admin/players');
   await expectWait(pairItems(page).first()).toBeVisible();
-  const radio = pairItems(page).first().locator('label.admin-duplicate-record').first();
-  expect((await radio.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const merge = pairItems(page).first().getByRole('button', { name: /Zlúčiť záznamy hráča/ });
+  const merge = mergeButton(page);
   expect((await merge.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   if (testInfo.project.name === 'phone-webkit') {
-    // Phone: the two records stack, so the pair is taller than wide.
-    const first = await pairItems(page).first().locator('label.admin-duplicate-record').nth(0).boundingBox();
-    const second = await pairItems(page).first().locator('label.admin-duplicate-record').nth(1).boundingBox();
+    // Phone: the two records stack, so the second record sits below the first.
+    const first = await pairItems(page).first().locator('.admin-duplicate-record').nth(0).boundingBox();
+    const second = await pairItems(page).first().locator('.admin-duplicate-record').nth(1).boundingBox();
     expect(second!.y).toBeGreaterThan(first!.y);
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

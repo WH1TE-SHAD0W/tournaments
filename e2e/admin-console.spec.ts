@@ -22,6 +22,7 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   await page.route('**/api/admin/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   // The players list answers with no players, so its screen shows its empty state.
   await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
+  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
