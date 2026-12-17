@@ -58,6 +58,8 @@ function fakeServer(opts: ServerOptions = {}) {
     const headers = new Headers(init?.headers);
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     if (url.pathname === '/api/public/tournament') return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
+    // REG-004 AC2: the possible-duplicates section reads its own route; these tests have no pair to show.
+    if (url.pathname === '/api/admin/players/duplicates' && method === 'GET') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       const q = url.searchParams.get('q');
       const divisionId = url.searchParams.get('divisionId');

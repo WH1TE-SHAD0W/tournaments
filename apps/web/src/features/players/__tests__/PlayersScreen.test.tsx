@@ -77,6 +77,8 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
       if (opts.divisionsFailAfterFirst && divisionCalls > 1) return reply(500, { code: 'INTERNAL_ERROR' });
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
+    // REG-004 AC2: the possible-duplicates section reads its own route; these tests have no pair to show.
+    if (url.pathname === '/api/admin/players/duplicates' && method === 'GET') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       if (opts.playersHandler) return opts.playersHandler(url);
       const q = url.searchParams.get('q');
