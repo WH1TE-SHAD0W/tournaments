@@ -10,7 +10,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-001 Every mutation is a validated, idempotent, audited endpoint
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC3 shared mechanism: #185; endpoints wait for their issues
 - **Acceptance:**
   1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
      with an error code and the failing field, never the input echoed back.
@@ -29,7 +29,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
   2. They return public fields only (PRV-001) and need no login.
-- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+  3. `GET /api/config` gives the web app its public settings at start, so one image serves staging
+     and production: the Turnstile site key and the address (DSN) the browser reports errors to,
+     each a text or `null`. It returns nothing else (no secret, player or tournament data), reads a
+     fixed list of two settings rather than the whole environment, and may be cached for a short time.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
+  the browser learns its public settings from the server at run time instead of at build time.
 
 ### PLT-003 Security headers
 - **Status:** accepted
@@ -46,11 +51,16 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Delivered by:** waits for its issue
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
-     (default 10 per 10 minutes) and the referee PIN per device (SCO-001).
+     (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new
+     image; refused attempts count as well) and the referee PIN per device (SCO-001).
   2. Over a limit the server answers `429` with the seconds to wait.
   3. Cloudflare rate limiting at the edge is configured in front of `/register` and `/api`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. The registration limit settled by
   default.
+  2026-12-17: owner's decision: players register over the venue's Wi-Fi, where everybody shares one
+  internet address, and about 200 people register in a short time, so the default registration limit
+  goes from 10 to 600 per 10 minutes (room for three attempts each, since refused attempts count too).
+  Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
@@ -109,7 +119,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-010 Works on ordinary phones as a PWA
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** manifest and icons by #174; the service worker for the shell waits for #196
 - **Acceptance:**
   1. Every screen works on current iOS Safari and Android Chrome with no install.
   2. The app is installable to the home screen (web manifest, icons, service worker for the shell).
