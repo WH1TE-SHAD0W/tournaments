@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
 
 const EMAIL = 'sprava@example.test';
 const PASSWORD = 'test-password-not-real';

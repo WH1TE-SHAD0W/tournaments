@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
 
 /*
  * Fakes use the shapes read from better-auth 1.7.30 (apps/server/node_modules/better-auth/dist):
@@ -66,22 +69,28 @@ test('ADM-001 AC1: the token leaves the address and history, the new password is
   expect(stored).not.toContain(NEW_PASSWORD);
 });
 
-test('ADM-001 AC1: an expired link, an used token and a missing token show the bad-link state', async ({ page }) => {
-  await page.route('**/api/auth/reset-password', (route) =>
-    route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"INVALID_TOKEN","message":"Invalid token"}' }),
-  );
+test('ADM-001 AC1: an expired link shows the bad-link state and the address is cleaned', async ({ page }) => {
   await page.goto('/admin/reset-password?error=INVALID_TOKEN');
   await expect(page.getByRole('heading', { name: 'Odkaz nie je platný' })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/reset-password$/);
+  await page.getByRole('link', { name: 'Poslať nový odkaz' }).click();
+  await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+});
+
+test('ADM-001 AC1: a missing token shows the bad-link state', async ({ page }) => {
   await page.goto('/admin/reset-password');
   await expect(page.getByRole('heading', { name: 'Odkaz nie je platný' })).toBeVisible();
+});
+
+test('ADM-001 AC1: a used token refused by the server shows the bad-link state', async ({ page }) => {
+  await page.route('**/api/auth/reset-password', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"INVALID_TOKEN","message":"Invalid token"}' }),
+  );
   await page.goto(`/admin/reset-password?token=${TOKEN}`);
   await page.getByLabel('NOVÉ HESLO', { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel('NOVÉ HESLO ZNOVA').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Nastaviť heslo' }).click();
   await expect(page.getByRole('heading', { name: 'Odkaz nie je platný' })).toBeVisible();
-  await page.getByRole('link', { name: 'Poslať nový odkaz' }).click();
-  await expect(page).toHaveURL(/\/admin\/forgot-password$/);
 });
 
 test('ADM-001 AC1: mismatching passwords are announced in text; targets are 44 px', async ({ page }) => {
@@ -97,6 +106,9 @@ test('ADM-001 AC1: mismatching passwords are announced in text; targets are 44 p
   ])) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('ADM-001 AC1: the back link is 44 px', async ({ page }) => {
   await page.goto('/admin/forgot-password');
   const back = await page.getByRole('link', { name: 'Späť na prihlásenie' }).boundingBox();
   expect(back!.height).toBeGreaterThanOrEqual(44);
