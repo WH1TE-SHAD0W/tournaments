@@ -42,6 +42,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/lib/api', () => ({
   api: {
     api: {
+      public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } },
       register: {
         $post: (...args: unknown[]) => mockRegisterPost(...args),
       },

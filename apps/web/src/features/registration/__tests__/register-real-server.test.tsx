@@ -97,7 +97,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
         headers: { 'Content-Type': 'application/json', 'x-request-id': id },
         body: JSON.stringify(body),
       });
-    const open = await patchTournament('req-open-form-test', { registrationAction: 'open' });
+    const open = await patchTournament('req-open-form-test', { registrationAction: 'open', name: 'Rally Košice', venue: 'Košice' });
     key = ((await open.json()) as { registrationKey: string }).registrationKey;
 
     const jsdomName: string = 'jsdom';
@@ -117,6 +117,8 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
 
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      // The page also asks the public tournament route (the real router, not a copy of it).
+      if (url.startsWith('/api/public/tournament')) return app.request(url, init);
       if (!url.startsWith('/api/register')) return new Response('{}', { status: 404 });
       const headers = new Headers(init?.headers);
       const id = headers.get('x-request-id');
@@ -199,6 +201,13 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
     const rows = await database.db.select().from(players);
     expect(rows.map((r) => r.name).sort()).toEqual(['Jakub Kováč', 'Mária Horváthová', 'Peter Novák']);
+  }, 30_000);
+
+  it('REG-002 AC2: the form shows the name and place the server gives on its public route', async () => {
+    setup(['valid-token']);
+    renderForm();
+    await waitFor(() => expect(screen.getAllByText(/Rally Košice/).length).toBeGreaterThan(0));
+    expect(screen.getByText('Košice')).toBeTruthy();
   }, 30_000);
 
   it('REG-002 AC1: with the contact fields off the form does not show them', async () => {

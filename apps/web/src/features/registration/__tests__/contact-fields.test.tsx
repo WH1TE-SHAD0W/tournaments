@@ -16,7 +16,7 @@ const stableT = (key: string) => key;
 const translation = { t: stableT };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
+  api: { api: { public: { tournament: { $get: async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }) } }, register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
 }));
 
 // Synthetic contact details only (docs/05-slovak.md names, example.test addresses).

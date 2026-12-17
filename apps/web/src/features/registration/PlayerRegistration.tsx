@@ -68,29 +68,26 @@ export function PlayerRegistration() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
-  const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string }>({
-    name: "Rally Open",
-    venue: "Slovensko",
-    date: "2026-12-29",
-  });
+  // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
+  // nothing is shown in their place (no invented values).
+  const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
 
   const siteKey = (import.meta as unknown as { env: Record<string, string> }).env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
 
   useEffect(() => {
-    fetch('/api/tournament')
-      .then(res => res.json())
-      .then(data => {
-        if (data && typeof data === 'object' && 'name' in data) {
-          setTournamentInfo({
-            name: (data as { name: string }).name,
-            venue: (data as { venue: string }).venue || "Slovensko",
-            date: (data as { date: string }).date || "2026-12-29",
-          });
+    let cancelled = false;
+    void api.api.public.tournament
+      .$get()
+      .then(async (res) => (await res.json()) as unknown)
+      .then((data) => {
+        if (cancelled) return;
+        const { name, venue, date } = (data ?? {}) as { name?: unknown; venue?: unknown; date?: unknown };
+        if (typeof name === "string") {
+          setTournamentInfo({ name, venue: typeof venue === "string" ? venue : "", date: typeof date === "string" ? date : "" });
         }
       })
       .catch(() => {});
 
-    let cancelled = false;
     void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
       if (cancelled) return;
       setContactFields(state.fields);
@@ -293,9 +290,9 @@ export function PlayerRegistration() {
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">
           <div className="registration-edition flex items-center gap-3 text-sm font-semibold tracking-wider text-muted-foreground">
-            <span>{tournamentInfo.name}</span>
+            <span>{tournamentInfo?.name}</span>
             <span className="registration-edition-rule h-px w-12 bg-border" />
-            <span>{tournamentInfo.date.slice(0, 4)}</span>
+            <span>{tournamentInfo?.date.slice(0, 4)}</span>
           </div>
           <p className="player-eyebrow text-xs font-bold tracking-widest text-primary uppercase">{t("editionSubtitle")}</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-none">{t("headlineFirst")}<br /><span className="text-primary">{t("headlineSecond")}</span></h1>
@@ -315,7 +312,7 @@ export function PlayerRegistration() {
             <span className="absolute inset-y-0 left-1/2 border-r border-muted-foreground/30" />
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary/60 shadow-lg" />
           </div>
-          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo.venue}</span>
+          <span className="registration-vertical-label text-xs tracking-widest text-muted-foreground uppercase">{tournamentInfo?.venue}</span>
         </section>
 
         {(closed || full) && (
@@ -491,7 +488,7 @@ export function PlayerRegistration() {
           </div>
           <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground mt-4 gap-2">
             <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
-            <span>{tournamentInfo.name} {t("bulletSeparator")} {tournamentInfo.date.slice(0, 4)}</span>
+            <span>{tournamentInfo ? `${tournamentInfo.name} ${t("bulletSeparator")} ${tournamentInfo.date.slice(0, 4)}` : ""}</span>
           </div>
         </section>
         )}

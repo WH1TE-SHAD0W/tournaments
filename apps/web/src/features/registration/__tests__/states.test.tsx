@@ -9,6 +9,7 @@ import { handOverRegistrationStatus, getHandedOverRegistrationStatus } from '@/l
 const mockNavigate = vi.fn();
 const mockRegisterPost = vi.fn();
 const mockRegisterGet = vi.fn();
+const mockTournamentGet = vi.fn(async () => ({ json: async () => ({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }));
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -17,7 +18,7 @@ vi.mock('@tanstack/react-router', () => ({
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
+  api: { api: { public: { tournament: { $get: (...args: unknown[]) => mockTournamentGet(...(args as [])) } }, register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
 }));
 
 function stubGet(reply: unknown | 'offline') {
@@ -122,6 +123,28 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     await screen.findByText('errors.connectionError');
     expect((screen.getByLabelText(/nameLabel/) as HTMLInputElement).value).toBe('Jakub Kováč');
     expect((screen.getByLabelText(/ageLabel/) as HTMLInputElement).value).toBe('24');
+  });
+});
+
+describe('REG-002 AC2: the form shows only what the server says about the tournament', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('REG-002 AC2: when the public tournament answer is missing the form shows no invented name, place or year', async () => {
+    stubGet(open);
+    mockTournamentGet.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<PlayerRegistration />);
+    await waitFor(() => expect(mockTournamentGet).toHaveBeenCalled());
+    expect(document.body.textContent).not.toMatch(/Rally Open|Slovensko|2026/);
+  });
+
+  it('REG-002 AC2: when the answer arrives its name, place and year are shown', async () => {
+    stubGet(open);
+    render(<PlayerRegistration />);
+    await waitFor(() => expect(screen.getAllByText('Rally Open').length).toBeGreaterThan(0));
+    expect(screen.getByText('Bratislava')).toBeTruthy();
   });
 });
 
