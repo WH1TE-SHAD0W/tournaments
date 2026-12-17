@@ -1,4 +1,4 @@
-import { confirmedFromMatch, type Confirmed, type ConfirmReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
+import { confirmedFromMatch, type Confirmed, type ConfirmReply, type FinishReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
 
 /**
  * Sends one tap to `POST /api/referee/matches/:id/tap` (SCO-005, LIV-003). It uses `fetch` and not the typed RPC
@@ -14,15 +14,17 @@ import { confirmedFromMatch, type Confirmed, type ConfirmReply, type PendingTap,
 /** What one request to the match came to: applied (the reply), refused (a readable answer), or no answer. */
 export type ActionOutcome<T> =
   | { kind: 'applied'; reply: T }
-  | { kind: 'refused'; code: Refusal; server: Confirmed | null }
+  /** `status` is the match's status in the refusal's state; it is sent only when the refusal carries a match. */
+  | { kind: 'refused'; code: Refusal; server: Confirmed | null; status?: string }
   | { kind: 'no-answer'; retryAfterMs: number | null };
 export type TapOutcome = ActionOutcome<TapReply>;
 export type UndoOutcome = ActionOutcome<UndoReply>;
 export type ConfirmOutcome = ActionOutcome<ConfirmReply>;
+export type FinishOutcome = ActionOutcome<FinishReply>;
 
 interface RefusedBody {
   code?: unknown;
-  match?: Parameters<typeof confirmedFromMatch>[0];
+  match?: Parameters<typeof confirmedFromMatch>[0] & { status?: unknown };
 }
 
 const SERVER_REFUSALS = new Set<Refusal>([
@@ -71,11 +73,23 @@ export async function sendConfirm(
   return sendAction<ConfirmReply>(matchId, 'confirm-set', 'confirm', confirm.requestId, { version: confirm.version, seq: confirm.seq, deviceId: input.deviceId }, input.signal);
 }
 
+/**
+ * Finish of the match (SCO-007 AC2): `POST /matches/:id/finish`, the reply under `finish`. The same request id and seq
+ * on a repeat; a refusal's state shows whether the match is completed (`status`), which is the only proof of a stored result.
+ */
+export async function sendFinish(
+  matchId: string,
+  finish: { requestId: string; seq: number; version: number },
+  input: { deviceId: string; signal: AbortSignal },
+): Promise<FinishOutcome> {
+  return sendAction<FinishReply>(matchId, 'finish', 'finish', finish.requestId, { version: finish.version, seq: finish.seq, deviceId: input.deviceId }, input.signal);
+}
+
 /** One request to `POST /api/referee/matches/:id/<path>`; the reply is read from the body's key `replyKey`. */
 async function sendAction<T extends { seq: number }>(
   matchId: string,
-  path: 'tap' | 'undo' | 'confirm-set',
-  replyKey: 'tap' | 'undo' | 'confirm',
+  path: 'tap' | 'undo' | 'confirm-set' | 'finish',
+  replyKey: 'tap' | 'undo' | 'confirm' | 'finish',
   requestId: string,
   payload: Record<string, unknown>,
   signal: AbortSignal,
@@ -115,7 +129,8 @@ async function sendAction<T extends { seq: number }>(
     if (refused.code === 'REQUEST_IN_PROGRESS') return { kind: 'no-answer', retryAfterMs };
     const code: Refusal = SERVER_REFUSALS.has(refused.code as Refusal) ? (refused.code as Refusal) : 'OTHER';
     const server = refused.match ? confirmedFromMatch(refused.match) : null;
-    return { kind: 'refused', code, server };
+    const status = typeof refused.match?.status === 'string' ? refused.match.status : undefined;
+    return { kind: 'refused', code, server, ...(status !== undefined ? { status } : {}) };
   }
   if (response.status === 401) return { kind: 'refused', code: 'SESSION', server: null };
   if (response.status === 404) return { kind: 'refused', code: 'NOT_FOUND', server: null };

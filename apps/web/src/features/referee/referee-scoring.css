@@ -356,3 +356,8 @@
 
 /* The finish-set question: the score is the large figure of the dialog, the names keep the prototype's small type. */
 .ref-finish-score .ref-finish-score-points { color: var(--foreground); font-size: 26px; font-weight: 750; letter-spacing: .04em; }
+/* SCO-007 item 1: long names wrap inside the finish question on a 390 px phone; the last set line takes its own row. */
+.ref-finish-match-score > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ref-finish-match-score .ref-finish-last-set { width: 100%; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+/* The finish buttons are 44 px tall on every screen size (SCO-007 item 1, the 44 px rule); the fractional layout of a TV box is 43.99 px. */
+.ref-finish-match-action { min-height: 44px; }
