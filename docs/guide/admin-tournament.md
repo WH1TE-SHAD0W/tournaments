@@ -11,7 +11,7 @@ one tournament: the name, the venue and the date.
 ## What the screen tells you
 - **Nič sa nezmenilo.** The form has the saved values, so nothing is sent.
 - **Údaje medzitým zmenil iný správca.** Another admin saved first. Your typed values stay in the form;
-  check them, then press **Uložiť nastavenie** again to save them over the other change.
+  check them, then press **Uložiť nastavenie** again: only the fields you changed are saved.
 - **Spojenie zlyhalo.** The answer did not arrive. Your values stay in the form; press the button again.
 
 ## Limits

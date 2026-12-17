@@ -111,6 +111,22 @@ describe('ADM-002 AC1: tournament details screen', () => {
     expect(screen.getByLabelText(/MIESTO KONANIA/)).toHaveValue('Žilina');
   });
 
+  it('ADM-002 AC1: typed back to the saved values, the form shows the newest details and sends nothing', async () => {
+    const stored = fresh();
+    const { calls } = fakeServer(stored);
+    const client = renderScreen();
+    const name = await screen.findByLabelText(/NÁZOV TURNAJA/);
+    fireEvent.change(name, { target: { value: 'Jesenný pohár' } });
+    Object.assign(stored, { venue: 'Žilina', version: 'v9' });
+    await client.refetchQueries({ queryKey: ['admin', 'setup'] });
+    fireEvent.change(name, { target: { value: 'Rally — Slovenský pohár' } });
+    fireEvent.click(screen.getByRole('button', { name: /Uložiť nastavenie/ }));
+    expect(await screen.findByText('Nič sa nezmenilo. Údaje sú už uložené.')).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    expect(screen.getByLabelText(/MIESTO KONANIA/)).toHaveValue('Žilina');
+    expect(name).toHaveValue('Rally — Slovenský pohár');
+  });
+
   it('ADM-002 AC1: a lost answer shows the network text and keeps the typed values', async () => {
     fakeServer(fresh(), { networkFail: true });
     renderScreen();

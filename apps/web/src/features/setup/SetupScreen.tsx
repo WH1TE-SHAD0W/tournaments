@@ -121,6 +121,9 @@ export function SetupScreen() {
     }
     const changes = changedDetails(baseRecord, form, Object.keys(typed) as Field[]);
     if (Object.keys(changes).length === 0) {
+      // Typed back to the saved values: the form drops its edits and shows the newest record.
+      setTyped({});
+      setBase(null);
       setNotice({ tone: 'status', text: t('setup.unchanged') });
       return;
     }
