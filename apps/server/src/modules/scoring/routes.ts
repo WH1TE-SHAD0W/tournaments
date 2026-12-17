@@ -60,10 +60,7 @@ export function createRefereeMatchRoutes(db: Db) {
           if (!result.ok) return c.json(result.body, result.status);
           return c.json({ tap: result.value }, 200);
         } catch (err) {
-          if (err instanceof MatchBusyError) {
-            c.header('Retry-After', '1');
-            return c.json({ code: 'INTERNAL_ERROR' as const }, 503);
-          }
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
           throw err;
         }
       },

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   addPoint,
@@ -13,9 +13,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { deviceIdSchema } from './device-id.js';
-import { liveMatchStates } from './live-schema.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
-import { games, matches } from './schema.js';
 import { MatchBusyError, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './start-match.js';
 
 /** Body of `POST /matches/:id/tap` (SCO-005, LIV-003 AC1). The request id travels in the `x-request-id` header. */
@@ -39,6 +37,22 @@ export interface TapResult {
   setFinished: boolean;
   /** A player has the sets needed: the phone asks to finish the match (SCO-007). */
   matchWon: boolean;
+}
+
+interface TapRow {
+  status: string;
+  table_id: string | null;
+  lock_device_id: string | null;
+  version: number;
+  best_of: number;
+  current_set: number;
+  points_a: number;
+  points_b: number;
+  first_server: 'A' | 'B';
+  timeout_end: Date | null;
+  last_tap_seq: number;
+  undo_history: unknown;
+  done: { a: number; b: number }[];
 }
 
 function isTimeout(err: unknown): boolean {
@@ -69,32 +83,41 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
   try {
     return await runMatchMutation<TapResult>(db, async (tx) => {
       await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
-      const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
-      if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      // One round trip reads everything: the match row and its live row, both locked (`FOR UPDATE OF m, l`:
+      // the only locks a tap takes) and the finished sets. The live row MUST be locked too: a joined row
+      // that is not locked is read from the statement's old snapshot, so a second writer that waited for
+      // the match row would still see the previous `last_tap_seq` and apply the same tap again.
+      const read = await tx.execute(sql`
+        select m.status, m.table_id, m.lock_device_id, m.version, m.best_of,
+               l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end,
+               l.last_tap_seq, l.undo_history,
+               coalesce((select json_agg(json_build_object('a', g.points_a, 'b', g.points_b) order by g.index)
+                         from games g where g.match_id = m.id and g.ended_at is not null), '[]'::json) as done
+        from matches m join live_match_states l on l.match_id = m.id
+        where m.id = ${matchId} for update of m, l`);
+      const m = read.rows[0] as unknown as TapRow | undefined;
+      if (!m) {
+        // No row: unknown match (404) or a match without a live row, i.e. not started (409).
+        const known = await tx.execute(sql`select 1 from matches where id = ${matchId}`);
+        if (known.rows.length === 0) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+        throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      }
       const now = options.now ?? new Date();
 
-      if (m.status !== 'in_play' || !m.tableId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (m.lockDeviceId !== input.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
+      if (m.status !== 'in_play' || !m.table_id) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      if (m.lock_device_id !== input.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
       if (m.version !== input.version) throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
-      if (m.bestOf !== 3 && m.bestOf !== 5 && m.bestOf !== 7) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      if (m.best_of !== 3 && m.best_of !== 5 && m.best_of !== 7) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      if (input.seq !== m.last_tap_seq + 1) throw new MatchConflictError(matchId, ERROR_CODES.CONFLICT);
 
-      const [live] = await tx.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
-      if (!live) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (input.seq !== live.lastTapSeq + 1) throw new MatchConflictError(matchId, ERROR_CODES.CONFLICT);
-
-      const done = await tx
-        .select({ pointsA: games.pointsA, pointsB: games.pointsB })
-        .from(games)
-        .where(and(eq(games.matchId, matchId), isNotNull(games.endedAt)))
-        .orderBy(asc(games.index));
-      const history = Array.isArray(live.undoHistory) ? (live.undoHistory as (1 | 2)[]) : [];
-      const base = createMatchScoreState(m.bestOf as BestOf, live.firstServer === 'A' ? 1 : 2);
+      const history = Array.isArray(m.undo_history) ? (m.undo_history as (1 | 2)[]) : [];
+      const base = createMatchScoreState(m.best_of as BestOf, m.first_server === 'A' ? 1 : 2);
       const before: MatchScoreState = {
         ...base,
-        sets: done.map((g) => ({ player1Points: g.pointsA, player2Points: g.pointsB })),
-        player1CurrentPoints: live.pointsA,
-        player2CurrentPoints: live.pointsB,
-        setIndex: live.currentSet - 1,
+        sets: m.done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
+        player1CurrentPoints: m.points_a,
+        player2CurrentPoints: m.points_b,
+        setIndex: m.current_set - 1,
         pointHistory: history,
       };
 
@@ -105,18 +128,17 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
 
-      await tx
-        .update(liveMatchStates)
-        .set({
-          pointsA: after.player1CurrentPoints,
-          pointsB: after.player2CurrentPoints,
-          lastTapSeq: input.seq,
-          undoHistory: after.pointHistory ?? [],
-          updatedAt: now,
-        })
-        .where(eq(liveMatchStates.matchId, matchId));
-      // A tap keeps the lock alive (SCO-004 AC1); the version is not raised.
-      await tx.update(matches).set({ lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS) }).where(eq(matches.id, matchId));
+      // One statement: the live row and the lock expiry (a tap keeps the lock alive, SCO-004 AC1). The version
+      // is not raised.
+      await tx.execute(sql`
+        with l as (
+          update live_match_states
+             set points_a = ${after.player1CurrentPoints}, points_b = ${after.player2CurrentPoints},
+                 last_tap_seq = ${input.seq}, undo_history = ${JSON.stringify(after.pointHistory ?? [])}::jsonb,
+                 updated_at = ${now.toISOString()}::timestamptz
+           where match_id = ${matchId})
+        update matches set lock_expiry = ${new Date(now.getTime() + MATCH_LOCK_TTL_MS).toISOString()}::timestamptz
+         where id = ${matchId}`);
 
       const wins = (s: MatchScoreState): [number, number] => [
         s.sets.filter((x) => x.player1Points > x.player2Points).length,
@@ -125,14 +147,14 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
       const server = currentServer(after) === 1 ? 'A' : 'B';
       const sets = wins(after);
       const points: [number, number] = [after.player1CurrentPoints, after.player2CurrentPoints];
-      await events.emit(tx as DbTransaction, m.tableId, {
+      await events.emit(tx as DbTransaction, m.table_id, {
         kind: 'score',
         match: matchId,
         sets,
         points,
         server,
         setIndex: after.setIndex,
-        timeoutEndsAt: live.timeoutEnd ? live.timeoutEnd.toISOString() : null,
+        timeoutEndsAt: m.timeout_end ? m.timeout_end.toISOString() : null,
       });
 
       return {
