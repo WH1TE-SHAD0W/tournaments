@@ -6,7 +6,7 @@
 //   opencode     the generated OpenCode permission rules for the agent
 // All must give the expected answer. Run: node factory/guards/selftest.mjs
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,6 +129,18 @@ const CASES = [
   ["developer", "shell", "gh pr create --title x", D],
   ["developer", "shell", "gh api repos/o/r/issues/1", A],
   ["developer", "shell", "gh api -X POST repos/o/r/issues", D],
+  // developer: a gh write hidden in a loop, if, brackets, $(...), backticks, after an assignment or
+  // after `command`. OpenCode's rules see only the whole line, so these are guard-only (#734).
+  ["developer", "shell", "for i in 1 2; do gh pr create --title x; done", D, "guard-only"],
+  ["developer", "shell", "if true; then gh issue comment 12 --body hi; fi", D, "guard-only"],
+  ["developer", "shell", "(gh issue comment 12 --body hi)", D, "guard-only"],
+  ["developer", "shell", "echo $(gh issue close 12)", D, "guard-only"],
+  ["developer", "shell", "echo `gh issue close 12`", D, "guard-only"],
+  ["developer", "shell", "X=1 gh issue comment 12 --body hi", D, "guard-only"],
+  ["developer", "shell", "command gh pr create --title x", D, "guard-only"],
+  // OpenCode's rule `* gh *` matches any " gh " in the line, so it cannot allow these (guard-only).
+  ["developer", "shell", "for i in 1 2; do gh issue view $i; done", A, "guard-only"],
+  ["developer", "shell", 'git commit -m "docs: explain gh pr create"', A, "guard-only"],
   ["developer", "edit", { path: "design/v0/app/page.tsx" }, D],
   ["developer", "edit", { path: "apps/web/src/features/x/page.tsx" }, A],
   ["developer", "edit", { path: "apps/server/src/x.ts", content: `const g = '${TOKEN}'` }, D, "guard-only"],
@@ -168,5 +180,72 @@ for (const [agent, kind, value, want, only] of CASES) {
   }
 }
 const checks = CASES.reduce((n, c) => n + (c[4] === "guard-only" ? 2 : 3), 0);
-console.log(`${CASES.length} cases, ${checks} checks, ${failed} failed`);
+
+// verify-on-stop (factory/guards/verify-on-stop.mjs, #732): a stop runs the checks only when the
+// checked state changed. A fake pnpm records each run, so the test sees whether the real hook ran
+// the typecheck and tests, and it fails or passes them on request.
+const FAKE_PNPM = `
+import { appendFileSync } from "node:fs";
+const name = process.argv.includes("typecheck") ? "typecheck" : "tests";
+appendFileSync(process.env.FAKE_LOG, name + "\\n");
+const mode = process.env.FAKE_MODE || "";
+if (mode === name + "-fail") { console.log("type error in a.ts"); process.exit(1); }
+if (mode === "tests-db" && name === "tests") { console.log("connect ECONNREFUSED 127.0.0.1:5432"); process.exit(1); }
+process.exit(0);
+`;
+const work = mkdtempSync(join(tmpdir(), "verify-on-stop-"));
+const repo = join(work, "repo");
+const fakePnpm = join(work, "fake-pnpm.mjs");
+const runLog = join(work, "runs.log");
+let stopChecks = 0;
+try {
+  mkdirSync(join(repo, "apps"), { recursive: true });
+  writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { typecheck: "tsc", test: "vitest" } }));
+  writeFileSync(join(repo, "apps", "a.ts"), "export const a = 1;\n");
+  writeFileSync(fakePnpm, FAKE_PNPM);
+  if (spawnSync("git", ["init", "-q", repo]).status !== 0) throw new Error("git init failed");
+  const runs = () => (existsSync(runLog) ? readFileSync(runLog, "utf8").split("\n").filter(Boolean).length : 0);
+  const stop = ({ db = true, mode = "" } = {}) => {
+    const env = { ...process.env, VERIFY_ON_STOP_PNPM: `"${process.execPath}" "${fakePnpm}"`, FAKE_LOG: runLog, FAKE_MODE: mode };
+    delete env.DATABASE_URL;
+    if (db) env.DATABASE_URL = "postgres://selftest.invalid/none";
+    const before = runs();
+    const r = spawnSync(process.execPath, [join(HERE, "verify-on-stop.mjs")], {
+      input: JSON.stringify({ cwd: repo }),
+      encoding: "utf8",
+      env,
+      timeout: 120_000,
+    });
+    return { status: r.status, stderr: r.stderr ?? "", ran: runs() - before };
+  };
+  const want = (label, got, status, ran) => {
+    stopChecks++;
+    if (got.status !== status || got.ran !== ran) {
+      failed++;
+      console.error(`FAIL stop: ${label} -> exit ${got.status}, ran ${got.ran}; want exit ${status}, ran ${ran}`);
+    }
+  };
+  const edit = (text) => writeFileSync(join(repo, "apps", "a.ts"), text);
+
+  edit("export const a = 2;\n");
+  want("a failing typecheck is reported and the agent is sent back", stop({ mode: "typecheck-fail" }), 2, 1);
+  want("the same failing state is not checked again", stop({ mode: "typecheck-fail" }), 0, 0);
+  edit("export const a = 3;\n");
+  want("a changed file is checked again", stop({ mode: "typecheck-fail" }), 2, 1);
+  edit("export const a = 4;\n");
+  want("a passing state runs both checks once", stop(), 0, 2);
+  want("a passing state is not checked again", stop(), 0, 0);
+  edit("export const a = 5;\n");
+  const db = stop({ db: false, mode: "tests-db" });
+  want("a missing DATABASE_URL is not verified and does not send the agent back", db, 0, 2);
+  if (!db.stderr.includes("Not verified")) {
+    failed++;
+    console.error("FAIL stop: the missing database is not named as not verified");
+  }
+  want("the missing database is not retried for the same state", stop({ db: false, mode: "tests-db" }), 0, 0);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+
+console.log(`${CASES.length} cases, ${checks} checks, ${stopChecks} stop checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);
