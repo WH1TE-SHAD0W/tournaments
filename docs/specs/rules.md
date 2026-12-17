@@ -163,14 +163,16 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`. 2026-12-15: item 1 implemented via #160.
 
 ### RUL-013 A blocked queue head is swapped for a ready match
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #225 (`swapBlockedHeads`, `packages/rules/src/blockedHead.ts`)
 - **Acceptance:**
   1. When the first match in a table's queue has a player who is busy, a ready match (both players
      free) from another table's queue takes its place, and the blocked match moves to that queue's
      position.
   2. When no ready match exists, the queue is left as it is and reported as blocked.
+  3. Default: a player is busy while in a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id), and the other is swapped or reported blocked; a ready match is taken from another in-service table's queue, never another table's head that starts now; blocked tables are handled in table id order; the earliest slot wins (then table id, then position).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+  2026-12-17: Default: busy means a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id); another table's head that starts now is never taken; tables are handled in id order; the earliest slot wins. (settled by default, 2026-12-17)
 
 ### RUL-014 Walkovers and retirements produce a result
 - **Status:** implemented
