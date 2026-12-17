@@ -177,7 +177,8 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
     const { db, cleanup, ids, service } = await setup(10);
     try {
       await service.startDivision(db, 'div-a', { seed: 1 });
-      await withdrawPlayer(db, ids[0]); // withdrawn after the start keeps the membership
+      // A player who is inactive but still sits in a group (set directly: the withdrawal flow would take the place out).
+      await db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, ids[0]));
       expect(await failure(service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a'))).toMatchObject({ status: 409, code: 'INVALID_STATE' });
       expect((await db.select().from(matches)).length).toBe(0);
       expect((await layout(db, 'div-a')).ms).toHaveLength(10);
@@ -242,6 +243,63 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
       expect((await send('POST', '', 'v-10', '{')).status).toBe(400);
     } finally {
       await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: players placed by hand alone keep the division open, and unpinning one removes the place', async () => {
+    const { db, cleanup, ids, service } = await setup(2);
+    try {
+      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[0], groupNumber: 1 });
+      await service.placePlayerInGroup(db, 'div-a', { playerId: ids[1], groupNumber: 1 });
+      const open = async () => (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts.find((c) => c.divisionId === 'div-a')?.count ?? 0;
+      expect(await open()).toBe(2);
+      const res = await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false });
+      expect(res.groupId).toBeNull();
+      expect((await layout(db, 'div-a')).ms).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-006 AC2: a drawn division with everyone pinned plus one late player stays closed, and unpinning keeps the place', async () => {
+    const { db, cleanup, ids, service } = await setup(10);
+    try {
+      await service.runDivisionDraw(db, 'div-a', { seed: 1 });
+      for (const id of ids) await service.setPlayerPin(db, 'div-a', { playerId: id, pinned: true });
+      await addPlayer(db, 10, 'div-a');
+      const counts = (await service.getDivisionSuggestion(db, 'current', { includeAssigned: true })).counts;
+      expect(counts.find((c) => c.divisionId === 'div-a')?.count ?? 0).toBe(0);
+      expect((await service.setPlayerPin(db, 'div-a', { playerId: ids[0], pinned: false })).groupId).not.toBeNull();
+      expect((await layout(db, 'div-a')).ms).toHaveLength(10);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-009 AC1: a withdrawal after the start but before the lock takes the place out, so the lock goes through', async () => {
+    const { db, cleanup, ids, service } = await setup(10);
+    try {
+      await service.startDivision(db, 'div-a', { seed: 1 });
+      await withdrawPlayer(db, ids[0]);
+      expect((await layout(db, 'div-a')).byPlayer.has(ids[0])).toBe(false);
+      const res = await service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a');
+      expect(res.matchesCount).toBeGreaterThan(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-009 AC1: a withdrawal of a player without a place and a first draw at the same time never leave him placed', async () => {
+    for (let round = 0; round < 6; round++) {
+      const { db, cleanup, ids, service } = await setup(10);
+      try {
+        await Promise.all([service.runDivisionDraw(db, 'div-a', { seed: round }), withdrawPlayer(db, ids[9])]);
+        const cur = await layout(db, 'div-a');
+        expect(cur.byPlayer.has(ids[9])).toBe(false);
+        expect(cur.ms).toHaveLength(9);
+      } finally {
+        await cleanup();
+      }
     }
   });
 });
