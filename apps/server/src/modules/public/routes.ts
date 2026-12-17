@@ -3,9 +3,9 @@ import { getPublicStandings } from './standings.js';
 import { getPublicMatches } from './matches.js';
 import { createPublicRouter, publicRoute } from './respond.js';
 import { matchesQuerySchema, standingsQuerySchema } from './queries.js';
-import { publicMatchesSchema, publicStandingsSchema, publicTournamentSchema } from './schemas.js';
+import { publicMatchesSchema, publicStandingsSchema, publicTablesSchema, publicTournamentSchema } from './schemas.js';
 import { validateRequest } from '../../lib/validator.js';
-import { getTableSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
+import { getTableSnapshot, getTablesSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
 import type { Db } from '../../lib/db.js';
 import type { Logger } from '../../lib/logger.js';
 
@@ -26,5 +26,6 @@ export function createPublicRoutes(db: Db, logger?: Logger) {
       validateRequest({ query: matchesQuerySchema }),
       publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, matchesQuerySchema.parse(c.req.query())), logger),
     )
+    .get('/tables', publicRoute(publicTablesSchema, () => getTablesSnapshot(db), logger))
     .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger));
 }
