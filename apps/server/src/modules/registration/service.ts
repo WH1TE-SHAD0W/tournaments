@@ -307,6 +307,10 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (email !== undefined && email !== null && email !== existing.email && !emailValueSchema.safeParse(email).success) {
       throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'email');
     }
+    // DIV-003 AC2: an edit cannot move a player; moving has its own endpoints with all the checks.
+    if (input.divisionId !== undefined && input.divisionId !== existing.divisionId) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
+    }
     // REG-005 AC2: a pending or waitlisted player becomes active only through accept (lock, cap, audit).
     if (input.status === 'active' && (existing.status === 'pending' || existing.status === 'waitlist')) {
       throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
@@ -319,10 +323,6 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     if (phone !== undefined) updateData.phone = phone;
     if (email !== undefined) updateData.email = email;
     if (input.status !== undefined) updateData.status = input.status;
-    if (input.divisionId !== undefined) {
-      updateData.divisionId = input.divisionId;
-      updateData.divisionManual = input.divisionId !== null;
-    }
     updateData.updatedAt = new Date();
 
     await tx.update(players).set(updateData).where(eq(players.id, playerId));
