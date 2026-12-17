@@ -3,6 +3,8 @@ import type { Db } from '../../lib/db.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
+import { auditEntries } from '../audit/schema.js';
+import { idempotencyRequests } from '../idempotency/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { matches } from '../scoring/schema.js';
 import { nextMatchVersion } from '../scoring/service.js';
@@ -198,11 +200,32 @@ export async function mergePlayers(
     await t.delete(players).where(eq(players.id, removeId));
 
     // The possible-duplicate flag of the kept record is recomputed from the data that is left.
-    const stillMatching = (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).filter((id) => id !== keepId);
+    // REG-004 compares name and age: a record without an age (#725) cannot be flagged.
+    const stillMatching =
+      keep.age === null
+        ? []
+        : (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).filter((id) => id !== keepId);
     const flag = stillMatching.length > 0;
     if (flag !== keep.isDuplicate) {
       await t.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, keepId));
     }
+
+    // The removed record's personal data must not outlive it (PRV-004 is the full deletion, #372):
+    // audit entries about that player keep who/what/when but lose their before/after copies and
+    // now point at the kept player; stored request replies that mention the removed id lose their
+    // body (the row stays, so the request id cannot be used again).
+    await t
+      .update(auditEntries)
+      .set({
+        playerId: keepId,
+        before: sql`case when ${auditEntries.before} is null then null else '{"removedByMerge":true}'::jsonb end`,
+        after: sql`case when ${auditEntries.after} is null then null else '{"removedByMerge":true}'::jsonb end`,
+      })
+      .where(eq(auditEntries.playerId, removeId));
+    await t
+      .update(idempotencyRequests)
+      .set({ responseBody: '{"removedByMerge":true}' })
+      .where(sql`position(${removeId} in ${idempotencyRequests.responseBody}) > 0`);
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
