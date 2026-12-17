@@ -125,7 +125,9 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       const notes: Record<string, unknown>[] = [];
       listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
       const res = await confirm(f, body({ seq: 19 }));
-      expect(await res.text()).not.toContain('Dušan');
+      const text = await res.text();
+      expect(text).not.toContain('Dušan');
+      expect(text).not.toContain('device-1');
       await new Promise((r) => setTimeout(r, 150));
       expect(notes).toEqual([{ kind: 'score', table: 't1', seq: 1, match: f.id, sets: [1, 0], points: [0, 0], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
       const entries = await db.select().from(auditEntries).where(eq(auditEntries.matchId, f.id));
@@ -141,7 +143,8 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db, {}, finishedSet);
-      await db.execute(`ALTER TABLE games ADD CONSTRAINT one_game_only CHECK (index < 2)` as never);
+      // The LAST write of the confirm is the audit entry: make it fail, so every earlier write must roll back.
+      await db.execute(`ALTER TABLE audit_entries ADD CONSTRAINT no_set_finish CHECK (what <> 'set.finish')` as never);
       const listener = await db.$client.connect();
       await listener.query('LISTEN table_t1');
       const notes: string[] = [];
@@ -154,6 +157,7 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       const gs = await db.select().from(games).where(eq(games.matchId, f.id));
       expect(gs).toHaveLength(1);
       expect(gs[0].endedAt).toBeNull();
+      expect(await live(f)).toMatchObject({ currentSet: 1, pointsA: 11, pointsB: 7, lastTapSeq: 18 });
       expect((await db.select().from(matches).where(eq(matches.id, f.id)))[0].version).toBe(1);
       expect(await db.select().from(auditEntries).where(eq(auditEntries.what, 'set.finish'))).toHaveLength(0);
       listener.release();
@@ -165,7 +169,11 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
   it('SCO-006 AC2: a set that wins the match is stored but no next set opens; the reply says matchWon and a further tap is refused', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const f = await setup(db, {}, { currentSet: 2, pointsA: 11, pointsB: 9, lastTapSeq: 30 });
+      const f = await setup(db, {}, { currentSet: 2, pointsA: 11, pointsB: 9, lastTapSeq: 30, timeoutEnd: new Date(Date.now() + 30_000) });
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t1');
+      const notes: Record<string, unknown>[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
       await db.update(games).set({ pointsA: 11, pointsB: 4, endedAt: new Date() }).where(eq(games.matchId, f.id));
       await db.insert(games).values({ id: randomUUID(), matchId: f.id, index: 2, startedAt: new Date() });
       const res = await confirm(f, body({ seq: 31 }));
@@ -174,7 +182,11 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       const gs = await db.select().from(games).where(eq(games.matchId, f.id));
       expect(gs).toHaveLength(2);
       expect(gs.every((g) => g.endedAt !== null)).toBe(true);
-      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 11, pointsB: 9, lastTapSeq: 31 });
+      expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 11, pointsB: 9, lastTapSeq: 31, timeoutEnd: null });
+      await new Promise((r) => setTimeout(r, 150));
+      // Set 2 was served first by B (the first server alternates); the match-winning event keeps that set's server.
+      expect(notes).toEqual([{ kind: 'score', table: 't1', seq: 1, match: f.id, sets: [2, 0], points: [11, 9], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
+      listener.release();
       expect((await db.select().from(matches).where(eq(matches.id, f.id)))[0].status).toBe('in_play');
       const tapAfter = await tap(f, tapBody({ version: 2, seq: 32 }));
       expect(tapAfter.status).toBe(409);

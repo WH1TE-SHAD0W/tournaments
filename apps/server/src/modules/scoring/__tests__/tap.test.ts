@@ -202,7 +202,7 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
     }
   });
 
-  it('SCO-001 AC2 & LIV-003 AC4: a tap with the cookie of an old PIN version is 401 and changes nothing', async () => {
+  it('SCO-001 AC2: a tap with the cookie of an old PIN version is 401 and changes nothing', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
@@ -320,6 +320,43 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
       const g = await setup2(db);
       const fin = await tap(g, tapBody({ seq: 1 }));
       expect(await fin.json()).toMatchObject({ tap: { setFinished: true, matchWon: false } });
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-005 AC3: the stored undo history', () => {
+  it('SCO-005 AC3: a stored list [1, 2] grows with the next tap, in the object form', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { pointsA: 1, pointsB: 1, lastTapSeq: 2, undoHistory: [1, 2] });
+      expect((await tap(f, tapBody({ seq: 3, player: 'B' }))).status).toBe(200);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [1, 2, 2], setPointHistory: [] });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-005 AC3: a damaged stored value counts as no history, and the tap still works', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { undoHistory: { pointHistory: 'broken', setPointHistory: 7 } as unknown as object });
+      expect((await tap(f, tapBody())).status).toBe(200);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [1], setPointHistory: [] });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-005 AC3: a tap in the second set keeps the stored order of the first set', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 19, undoHistory: { pointHistory: [], setPointHistory: [[1, 2, 1]] } });
+      await db.update(games).set({ pointsA: 11, pointsB: 7, endedAt: new Date() }).where(eq(games.matchId, f.id));
+      await db.insert(games).values({ id: randomUUID(), matchId: f.id, index: 2, startedAt: new Date() });
+      expect((await tap(f, tapBody({ seq: 20, player: 'B' }))).status).toBe(200);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [2], setPointHistory: [[1, 2, 1]] });
     } finally {
       await cleanup();
     }
