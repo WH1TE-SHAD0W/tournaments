@@ -308,7 +308,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
     }
   });
 
-  it('REG-004 AC2 & ADM-005: an audit entry about others (a split) keeps its content: his id becomes the kept id and his name is removed; only the entries about him are marked', async () => {
+  it('REG-004 AC2 & ADM-005: an audit entry about others (a split) keeps its content: his id becomes the kept id; only the entries about him are marked', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { division, mk } = await fixture(db);
@@ -324,8 +324,8 @@ describe('REG-004 AC2: merging two duplicate players', () => {
           manualCount: 0,
           skippedManualCount: 0,
           assignments: [
-            { playerId: removed.player.id, name: 'jan novak', divisionId: division.id, manual: false },
-            { playerId: other.player.id, name: 'Peter Malý', divisionId: division.id, manual: false },
+            { playerId: removed.player.id, divisionId: division.id, manual: false },
+            { playerId: other.player.id, divisionId: division.id, manual: false },
           ],
         },
       });
@@ -339,8 +339,8 @@ describe('REG-004 AC2: merging two duplicate players', () => {
         manualCount: 0,
         skippedManualCount: 0,
         assignments: [
-          { playerId: keep.player.id, name: null, divisionId: division.id, manual: false },
-          { playerId: other.player.id, name: 'Peter Malý', divisionId: division.id, manual: false },
+          { playerId: keep.player.id, divisionId: division.id, manual: false },
+          { playerId: other.player.id, divisionId: division.id, manual: false },
         ],
       });
       expect(split.before).toBeNull();
@@ -428,6 +428,42 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       const [kept] = await db.select().from(players).where(eq(players.id, j1.player.id));
       expect(kept.divisionId).toBe(division.id);
       expect(await db.select().from(players).where(eq(players.id, j2.player.id))).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-004 AC2 & ADM-005: entries that do not hold the removed id are unchanged, whatever their names, values, keys or quotes; the merge succeeds', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { mk } = await fixture(db);
+      const keep = await mk('Ján Novák', 30);
+      const removed = await mk('jan novak', 30);
+      const third = await mk('jan novak', 45); // the same name, another person
+      const quoted = await mk('Mária "Kováčová"', 50);
+      const who = 'admin@tournaments.sk';
+      await db.insert(auditEntries).values([
+        { who, what: 'player.add_admin', playerId: third.player.id, after: { name: 'jan novak', age: 45, sex: 'M' } },
+        { who, what: 'division.create', after: { id: 'M', name: 'jan novak', sexRule: 'male' } },
+        { who, what: 'division.create', after: { name: 'M', sex: 'M' } },
+        { who, what: 'settings.change', after: { name: 'name', value: 'name' } },
+        { who, what: 'player.add_admin', playerId: quoted.player.id, after: { name: 'Mária "Kováčová"', note: 'say "hi"' } },
+      ]);
+      const removedId = removed.player.id;
+      const snapshot = await db.select({ id: auditEntries.id, playerId: auditEntries.playerId, before: auditEntries.before, after: auditEntries.after }).from(auditEntries);
+
+      expect(await mergePlayers(db, keep.player.id, removedId)).toEqual({ keptId: keep.player.id, movedMatches: 0, movedMembership: false });
+
+      const now = new Map((await db.select().from(auditEntries)).map((r) => [r.id, r]));
+      let checked = 0;
+      for (const s of snapshot) {
+        if (JSON.stringify([s.before, s.after]).includes(removedId) || s.playerId === removedId) continue;
+        const r = now.get(s.id);
+        expect(r).toMatchObject({ playerId: s.playerId, before: s.before, after: s.after });
+        checked += 1;
+      }
+      expect(checked).toBeGreaterThanOrEqual(5);
+      expect(JSON.stringify(await db.select().from(auditEntries))).not.toContain(removedId);
     } finally {
       await cleanup();
     }

@@ -71,6 +71,9 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       const keep = await mk('Ján Novák');
       const dup = await mk('jan novak');
       await db.update(players).set({ divisionId: division.id }).where(eq(players.id, keep.player.id));
+      // the duplicate brings a match, so the different-division refusal applies once his division is written
+      const partner = await mk('Peter Malý', 31);
+      await addMatch(db, { id: 'dup-m', divisionId: division.id, playerAId: partner.player.id, playerBId: dup.player.id });
       const writer = await connect(connectionString);
       holders.push(writer);
       await writer.query('BEGIN');
@@ -80,7 +83,7 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       await waitUntil(db, WAITING_ROW);
       await writer.query('COMMIT');
       expect(await outcome).toMatchObject({ code: 'CONFLICT', reason: 'DIVISIONS_DIFFER' });
-      expect(await db.select().from(players)).toHaveLength(2);
+      expect(await db.select().from(players)).toHaveLength(3);
     } finally {
       await release(holders, pending);
       await cleanup();

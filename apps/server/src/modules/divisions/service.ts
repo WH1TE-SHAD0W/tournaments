@@ -158,7 +158,6 @@ async function computeDivisionSuggestion(
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */
-/** Takes the division group locks (`division-groups:<id>`), sorted; the one lock key every caller shares. */
 export async function lockDivisions(tx: Db, divisionIds: ReadonlyArray<string | null | undefined>): Promise<void> {
   const ids = [...new Set(divisionIds.filter((id): id is string => !!id))].sort();
   for (const id of ids) {

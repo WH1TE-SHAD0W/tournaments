@@ -233,25 +233,17 @@ export async function mergePlayers(
       const flag = await recomputeDuplicateFlag(tx as unknown as Db, keepId, when);
 
       // Audit entries (PRV-004; full deletion is #372). An entry about the removed player keeps who/what/when
-      // and the player moves to the kept record, its before/after copies become the marker. Any other entry
-      // (a bulk move, a division split) keeps its content: the removed id is replaced by the kept id, and the
-      // removed player's name, if the entry holds it, is replaced by null. The name is only scrubbed when it
-      // differs from the kept name, since a shared name is the kept player's data too.
-      const idPattern = removeId;
-      const scrubName = keep.name !== remove.name;
-      const nameLit = JSON.stringify(remove.name);
-      const swapped = (col: SQLWrapper) => sql`replace(${col}::text, ${idPattern}, ${keepId})`;
-      const scrubbed = (col: SQLWrapper) => (scrubName ? sql`replace(${swapped(col)}, ${nameLit}, 'null')` : swapped(col));
-      const mentions = (col: SQLWrapper) =>
-        scrubName
-          ? sql`(strpos(${col}::text, ${idPattern}) > 0 or strpos(${col}::text, ${nameLit}) > 0)`
-          : sql`strpos(${col}::text, ${idPattern}) > 0`;
+      // and the player moves to the kept record; its before/after copies become the marker. Any other entry
+      // that holds the removed id (a bulk move, a division split) keeps its content, with that id replaced by
+      // the kept id. Entries are selected by the id only, never by a name.
+      const swapped = (col: SQLWrapper) => sql`replace(${col}::text, ${removeId}, ${keepId})`;
+      const mentions = (col: SQLWrapper) => sql`strpos(${col}::text, ${removeId}) > 0`;
       await t
         .update(auditEntries)
         .set({
           playerId: sql`case when ${auditEntries.playerId} = ${removeId}::uuid then ${keepId}::uuid else ${auditEntries.playerId} end`,
-          before: sql`case when ${auditEntries.before} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${scrubbed(auditEntries.before)} as jsonb) end`,
-          after: sql`case when ${auditEntries.after} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${scrubbed(auditEntries.after)} as jsonb) end`,
+          before: sql`case when ${auditEntries.before} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${swapped(auditEntries.before)} as jsonb) end`,
+          after: sql`case when ${auditEntries.after} is null then null when ${auditEntries.playerId} = ${removeId}::uuid then ${REMOVED_MARKER}::jsonb else cast(${swapped(auditEntries.after)} as jsonb) end`,
         })
         .where(or(eq(auditEntries.playerId, removeId), mentions(auditEntries.before), mentions(auditEntries.after)));
       // Stored (encrypted) request replies that mention the removed id are opened and cleared; the row stays.
