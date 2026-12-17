@@ -1,5 +1,25 @@
 import { z } from 'zod';
 
+/** Table queue depth (TAB-002 AC1, TAB-003 AC1): matches each table's queue holds; default 3. */
+export const DEFAULT_QUEUE_DEPTH = 3;
+export const MIN_QUEUE_DEPTH = 1;
+export const MAX_QUEUE_DEPTH = 10;
+const queueDepthSchema = z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH);
+
+/** Reads the queue depth from the stored settings JSON; a missing, broken or out-of-range value gives the default. */
+export function resolveQueueDepth(settingsJson: string | null | undefined): number {
+  try {
+    const parsed: unknown = JSON.parse(settingsJson ?? '{}');
+    if (parsed && typeof parsed === 'object') {
+      const result = queueDepthSchema.safeParse((parsed as Record<string, unknown>).queueDepth);
+      if (result.success) return result.data;
+    }
+  } catch {
+    // fall through to the default
+  }
+  return DEFAULT_QUEUE_DEPTH;
+}
+
 export const registrationSettingsSchema = z.object({
   playerCap: z.number().int().positive().optional().nullable(),
   waitlistEnabled: z.boolean().optional(),
@@ -25,6 +45,7 @@ export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   matchFormats: matchFormatsSchema.optional(),
   standingsPoints: standingsPointsSchema.optional().default({ winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }),
   tiebreakOrder: z.array(rankingCriterionEnum).optional().default(['matches_won', 'set_diff', 'point_diff', 'head_to_head']),
+  queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
   targetGroupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().optional(),
 }).passthrough();
