@@ -3,8 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const repoRoot = resolve(__dirname, '..');
 const baseURL = process.env.BASE_URL ?? 'http://127.0.0.1:4173';
-const databaseURL =
-  process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5432/tournaments_test';
+import { requireDatabaseUrl } from '../apps/server/src/lib/database-url';
 
 export default defineConfig({
   testDir: '.',
@@ -45,7 +44,8 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         env: {
-          DATABASE_URL: databaseURL,
+          // Only the server this config starts needs a database; a BASE_URL run does not.
+          DATABASE_URL: requireDatabaseUrl(),
         },
       },
 });
