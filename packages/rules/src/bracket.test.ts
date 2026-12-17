@@ -107,6 +107,8 @@ describe('buildBracket byes mode (RUL-011)', () => {
   it('RUL-011 AC1: rejects seeds that are not 1..n', () => {
     expect(() => buildBracket([{ seed: 1, playerId: 'a', groupId: null }, { seed: 3, playerId: 'b', groupId: null }])).toThrow(RangeError);
     expect(() => buildBracket([{ seed: 1, playerId: 'a', groupId: null }, { seed: 1, playerId: 'b', groupId: null }])).toThrow(RangeError);
+    // the same player twice is refused too
+    expect(() => buildBracket([{ seed: 1, playerId: 'a', groupId: null }, { seed: 2, playerId: 'a', groupId: null }])).toThrow(RangeError);
   });
 
   describe('RUL-011 AC1/AC2 properties for 2..40 qualifiers', () => {

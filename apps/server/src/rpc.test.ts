@@ -35,15 +35,33 @@ describe('RPC AppType export (PLT-001)', () => {
     // AppType is imported type-only, in the file that uses it.
     expect(rpcSource).toMatch(/import\s+type\s+\{\s*AppType\s*\}\s+from\s+['"]@tournaments\/server\/rpc['"]/);
 
+    // Every module specifier a source loads or re-exports: `import x from`, `import 'x'`, `import('x')`,
+    // `export ... from 'x'`. Type-only imports and exports are left out, they are erased at build time.
+    const runtimeSpecifiers = (source: string) => {
+      const found: string[] = [];
+      const patterns = [
+        /\bimport\s+(?!type\b)[^;'"()]*?from\s*['"]([^'"]+)['"]/g,
+        /\bimport\s*['"]([^'"]+)['"]/g,
+        /\bimport\s*\(\s*['"]([^'"]+)['"]/g,
+        /\bexport\s+(?!type\b)[^;'"]*?from\s*['"]([^'"]+)['"]/g,
+      ];
+      for (const pattern of patterns) for (const m of source.matchAll(pattern)) found.push(m[1]);
+      return found;
+    };
+
+    // The matcher itself sees every form (a matcher that misses one would pass anything).
+    expect(
+      runtimeSpecifiers(`import a from 'x1';\nimport 'x2';\nconst m = await import('x3');\nexport { b } from 'x4';\nexport * from 'x5';\nimport type { T } from 'y1';\nexport type { U } from 'y2';`),
+    ).toEqual(['x1', 'x2', 'x3', 'x4', 'x5']);
+
     // Neither file has a runtime import from the server, except the named pure module.
     for (const source of [rpcSource, apiSource]) {
-      const runtimeServerImports = [...source.matchAll(/import\s+(?!type\b)[^;]*?from\s+['"](@tournaments\/server[^'"]*)['"]/g)].map((m) => m[1]);
-      expect(runtimeServerImports.filter((from) => from !== allowedRuntime)).toEqual([]);
+      const fromServer = runtimeSpecifiers(source).filter((from) => from.startsWith('@tournaments/server'));
+      expect(fromServer.filter((from) => from !== allowedRuntime)).toEqual([]);
     }
 
-    // That module itself imports nothing from node or the server.
+    // That module may load only zod at runtime (hono appears as types only): an allow-list.
     const errorsSource = read('./lib/errors.ts');
-    const errorsImports = [...errorsSource.matchAll(/(?:import|export)[^;]*?from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
-    expect(errorsImports.filter((from) => from.startsWith('node:') || from.startsWith('.') || from.startsWith('@tournaments/server'))).toEqual([]);
+    expect(runtimeSpecifiers(errorsSource).filter((from) => from !== 'zod')).toEqual([]);
   });
 });

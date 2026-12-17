@@ -35,14 +35,15 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #283 (items 1 and 3 not claimed here)
 - **Acceptance:**
   1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
      while that division's groups are not locked.
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735).
+- **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of.
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
@@ -94,7 +95,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-008 Locking the groups generates the fixtures
 - **Status:** accepted
-- **Delivered by:** item 2 by #285 (items 1 and 3 not claimed here)
+- **Delivered by:** items 2 by #285 and 3 by #283 (item 1 not claimed here)
 - **Acceptance:**
   1. Locking a division's groups numbers each group's players by draw or seed position and creates
      its matches in Berger order (RUL-004), status `scheduled`, stage `group`, with the round.
