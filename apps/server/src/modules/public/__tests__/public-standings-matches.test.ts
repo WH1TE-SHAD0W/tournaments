@@ -202,6 +202,21 @@ describe('DSH-003 / I18N-006 / PLT-002: public matches list', () => {
     }
   });
 
+  it('DSH-003: a control character (NUL) in q or divisionId is a 400, not a 500', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedMatches(db);
+      for (const path of ['/api/public/matches?q=a%00b', '/api/public/matches?divisionId=d%00m', '/api/public/matches?q=%01', '/api/public/standings?divisionId=d%00m']) {
+        const r = await get(db, path);
+        expect(r.res.status, path).toBe(400);
+        expect(r.res.headers.get('cache-control')).toBe('no-store');
+        expect(r.body.code).toBe('VALIDATION_ERROR');
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('DSH-003: unknown filter values and oversize input are 400; the page is limited, stable and in Slovak order', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
