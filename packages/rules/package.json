@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json && node scripts/write-manifest.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

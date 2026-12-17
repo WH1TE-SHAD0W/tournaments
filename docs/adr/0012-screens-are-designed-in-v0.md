@@ -1,6 +1,6 @@
 # 0012. Screens are designed in v0 by the owner; agents port the designs and never create them
 
-- **Status:** Accepted
+- **Status:** Accepted; the ban on agents building what the design lacks is superseded by 0015
 - **Date:** 2026-12-14
 - **Source:** owner's instruction, 2026-12-14 ("use only the frontend design provided from v0; agents
   won't create the design, only implement it into the project")

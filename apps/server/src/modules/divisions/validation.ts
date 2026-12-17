@@ -26,12 +26,11 @@ export const createDivisionSchema = z.object({
   maxAge: z.number().int().max(120).optional().default(120),
   sexRule: z.enum(['any', 'male', 'female']).optional().default('any'),
   groupSize: z.number().int().min(2).optional().default(4),
-  groupCount: z.number().int().optional(),
+  groupCount: z.number().int().min(1).optional(),
   qualifiersCount: z.number().int().min(1).optional().default(2),
   bracketMode: z.enum(['single_elimination', 'double_elimination']).optional().default('single_elimination'),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional().default('head_to_head'),
   bestOfOverrides: bestOfOverridesField.optional().default('{}'),
-  stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional().default('pool'),
 }).refine((data) => data.minAge <= data.maxAge, {
   message: 'minAge must be less than or equal to maxAge',
   path: ['minAge'],
@@ -43,12 +42,11 @@ export const updateDivisionSchema = z.object({
   maxAge: z.number().int().max(120).optional(),
   sexRule: z.enum(['any', 'male', 'female']).optional(),
   groupSize: z.number().int().min(2).optional(),
-  groupCount: z.number().int().optional(),
+  groupCount: z.number().int().min(1).optional(),
   qualifiersCount: z.number().int().min(1).optional(),
   bracketMode: z.enum(['single_elimination', 'double_elimination']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
   bestOfOverrides: bestOfOverridesField.optional(),
-  stage: z.enum(['pool', 'started', 'group_stage', 'playoffs', 'completed']).optional(),
 });
 
 export const updateDivisionStageSchema = z.object({
@@ -89,14 +87,36 @@ export const movePlayersSchema = z.object({
 });
 
 export const swapPlayersSchema = z.object({
-  player1Id: z.string().min(1),
-  player2Id: z.string().min(1),
+  player1Id: z.string().uuid(),
+  player2Id: z.string().uuid(),
 });
 
 export const movePlayerSchema = z.object({
-  playerId: z.string().min(1),
+  playerId: z.string().uuid(),
   targetGroupId: z.string().min(1),
 });
+
+export const placePlayerSchema = z
+  .object({
+    playerId: z.string().uuid(),
+    groupId: z.string().min(1).optional(),
+    groupNumber: z.number().int().min(1).max(26).optional(),
+  })
+  .refine((d) => (d.groupId === undefined) !== (d.groupNumber === undefined), { path: ['groupId'] });
+
+export const pinPlayerSchema = z.object({
+  playerId: z.string().uuid(),
+  pinned: z.boolean(),
+});
+
+export const pinGroupSchema = z.object({
+  groupId: z.string().min(1),
+  pinned: z.boolean(),
+});
+
+export type PlacePlayerInput = z.infer<typeof placePlayerSchema>;
+export type PinPlayerInput = z.infer<typeof pinPlayerSchema>;
+export type PinGroupInput = z.infer<typeof pinGroupSchema>;
 
 export const lockGroupsSchema = z.object({});
 
@@ -112,8 +132,11 @@ export const acceptSplitSchema = z.object({
   includeAssigned: z.boolean().optional().default(false),
 });
 
-export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
-export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
+type DivisionStageValue = 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
+// The stage is not part of the HTTP schemas (it moves only through the stage and lock endpoints);
+// the service still accepts it for internal callers and tests.
+export type CreateDivisionInput = z.infer<typeof createDivisionSchema> & { stage?: DivisionStageValue };
+export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema> & { stage?: DivisionStageValue };
 export type MergeDivisionsInput = z.infer<typeof mergeDivisionsSchema>;
 export type SplitDivisionInput = z.infer<typeof splitDivisionSchema>;
 export type MovePlayersInput = z.infer<typeof movePlayersSchema>;

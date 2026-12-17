@@ -28,7 +28,7 @@ describe('DIV-008 & PLT-001: Lock division groups and generate Berger fixtures',
 
       const service = createDivisionsService();
       const app = new Hono();
-      app.route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next()));
+      app.route('/api/divisions', createDivisionsRoutes(db));
       registerErrorHandlers(app);
 
       const divId = randomUUID();
