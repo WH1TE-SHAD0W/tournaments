@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { qualifiers, type QualifiersResult, type RankedGroup } from './qualifiers';
 import type { FinishedMatch } from './groupTable';
 import { createSeededRng } from './rng';
+import { rankGroup, type GroupPlayerStats } from './standings';
 
 /** A finished best-of-5 match won 3-0; `loserPoints` per set. */
 function win(winner: string, loser: string, loserPoints = 5): FinishedMatch {
@@ -251,6 +252,48 @@ describe('qualifiers (RUL-009)', () => {
       const base = qualifiers(groups, { total: 6 });
       const shuffled = shuffle(groups).map((g) => ({ ...g, matches: shuffle(g.matches).map((m) => (rng.next() < 0.5 ? flip(m) : m)) }));
       expect(qualifiers(shuffled, { total: 6 })).toEqual(base);
+    }
+  });
+
+  it('RUL-009 AC3: a tie for the last spot across groups names the tied players and the open spots instead of choosing', () => {
+    const r = ok(qualifiers(['A', 'B', 'C', 'D'].map((g) => group(g, 4)), { total: 6 }));
+    expect(ids(r)).toEqual(['A1', 'B1', 'C1', 'D1']);
+    expect(r.lastSpotTie).toEqual({
+      position: 2,
+      spots: 2,
+      players: ['A', 'B', 'C', 'D'].map((g) => ({ playerId: `${g}2`, groupId: g })),
+    });
+  });
+
+  it('RUL-009 AC3: a tie inside one group that its own ranking could not settle is visible when it straddles the cut', () => {
+    // Two players with identical records: rankGroup cannot separate them and returns them as a tie.
+    const stat = (playerId: string, won: number): GroupPlayerStats => ({ playerId, matchesWon: won, matchesPlayed: 3, setsWon: won * 3, setsLost: 3 - won, pointsWon: 10 * won, pointsLost: 5 });
+    const ranked = rankGroup([stat('A1', 3), stat('A2', 1), stat('A3', 1), stat('A4', 0)]);
+    expect(ranked.tiedGroups).toHaveLength(1);
+    const a: RankedGroup = { groupId: 'A', ranking: ranked.ranking, matches: [], unresolvedTies: ranked.tiedGroups };
+    const r = ok(qualifiers([a], { perGroup: 2 }));
+    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A2', 'A3'], positionFrom: 2, positionTo: 3, qualified: 1 }]);
+  });
+
+  it('RUL-009 AC3: a tie inside one group above the last spot is visible too, because it decides seeds', () => {
+    const a: RankedGroup = { ...group('A', 4), unresolvedTies: [['A1', 'A2']] };
+    const r = ok(qualifiers([a, group('B', 4)], { perGroup: 3 }));
+    expect(r.groupTies).toEqual([{ groupId: 'A', players: ['A1', 'A2'], positionFrom: 1, positionTo: 2, qualified: 2 }]);
+  });
+
+  it('RUL-009 AC3: a tie inside one group that lies wholly below the last spot is not reported', () => {
+    const a: RankedGroup = { ...group('A', 4), unresolvedTies: [['A3', 'A4']] };
+    expect(ok(qualifiers([a], { perGroup: 2 })).groupTies).toEqual([]);
+  });
+
+  it('RUL-009 AC3: with no unresolved ties there are no group ties', () => {
+    expect(ok(qualifiers([group('A', 4)], { perGroup: 2 })).groupTies).toEqual([]);
+  });
+
+  it('input check: a group tie with a player outside the group, one player, or non-consecutive positions is invalid_group', () => {
+    for (const tie of [['A1', 'zz'], ['A1'], ['A1', 'A3']]) {
+      const a: RankedGroup = { ...group('A', 4), unresolvedTies: [tie] };
+      expect(qualifiers([a], { perGroup: 2 })).toEqual({ ok: false, error: 'invalid_group' });
     }
   });
 

@@ -14,6 +14,12 @@ export interface RankedGroup {
   readonly groupId: string;
   readonly ranking: readonly string[];
   readonly matches: readonly FinishedMatch[];
+  /**
+   * Ties inside the group that the ranking criteria could not break and nobody has settled yet: the
+   * `tiedGroups` of `rankGroup`. Each is a list of players who stand next to each other in `ranking`
+   * (in an arbitrary order). They are reported in `groupTies` when they touch the qualifiers.
+   */
+  readonly unresolvedTies?: readonly (readonly string[])[];
 }
 
 /**
@@ -60,6 +66,20 @@ export interface LastSpotTie {
   readonly players: readonly TiedPlayer[];
 }
 
+/**
+ * A tie inside one group that is not settled and reaches the qualifiers. The tied players stand in
+ * positions `positionFrom` to `positionTo` of the group; `qualified` of them are among `qualifiers`, listed
+ * in the group's ranking order, which is provisional. When `qualified` is less than the number of
+ * players, the tie decides who qualifies (RUL-010); otherwise it decides only their seeds.
+ */
+export interface GroupTie {
+  readonly groupId: string;
+  readonly players: readonly string[];
+  readonly positionFrom: number;
+  readonly positionTo: number;
+  readonly qualified: number;
+}
+
 export interface QualifiersResult {
   readonly ok: true;
   /** Qualifiers in seed order; fewer than asked for when a tie straddles the last spot. */
@@ -68,6 +88,8 @@ export interface QualifiersResult {
   readonly ties: readonly SamePositionTie[];
   /** The tie for the last spot, or null. */
   readonly lastSpotTie: LastSpotTie | null;
+  /** Unsettled ties inside a group that touch the qualifiers, in group id order. */
+  readonly groupTies: readonly GroupTie[];
 }
 
 export type QualifiersError = {
@@ -138,7 +160,10 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * - `{ total: n }`: positions are filled in order until n qualifiers are chosen
  *   (capped at the number of players).
  *
- * A match with a player outside the group's ranking is `invalid_group`. The result does not depend on the order
+ * A tie inside a group that its own ranking could not break comes in as `unresolvedTies` and is reported
+ * in `groupTies` when it touches the qualifiers, also when it lies above the last spot, where it decides
+ * seeds. A tie that is not consecutive in the ranking, or names a player outside the group, is
+ * `invalid_group`. A match with a player outside the group's ranking is `invalid_group`. The result does not depend on the order
  * of `groups` or of their matches.
  */
 export function qualifiers(
@@ -151,7 +176,13 @@ export function qualifiers(
   }
   const ids = new Set(groups.map((g) => g.groupId));
   const players = groups.flatMap((g) => g.ranking);
-  const outside = groups.some((g) => g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
+  const badTie = groups.some((g) =>
+    (g.unresolvedTies ?? []).some((tie) => {
+      const at = tie.map((id) => g.ranking.indexOf(id)).sort((a, b) => a - b);
+      return tie.length < 2 || at[0] < 0 || at.some((v, i) => i > 0 && v !== at[i - 1] + 1);
+    }),
+  );
+  const outside = badTie || groups.some((g) => g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
   if (ids.size !== groups.length || new Set(players).size !== players.length || outside) {
     return { ok: false, error: 'invalid_group' };
   }
@@ -195,5 +226,23 @@ export function qualifiers(
       }
     }
   }
-  return { ok: true, qualifiers: out, ties, lastSpotTie };
+
+  const qualified = new Set(out.map((q) => q.playerId));
+  const groupTies: GroupTie[] = [];
+  for (const g of ordered) {
+    for (const tie of g.unresolvedTies ?? []) {
+      const inside = tie.filter((id) => qualified.has(id)).length;
+      if (inside === 0) continue;
+      const at = tie.map((id) => g.ranking.indexOf(id) + 1).sort((a, b) => a - b);
+      groupTies.push({
+        groupId: g.groupId,
+        players: [...tie].sort((a, b) => g.ranking.indexOf(a) - g.ranking.indexOf(b)),
+        positionFrom: at[0],
+        positionTo: at[at.length - 1],
+        qualified: inside,
+      });
+    }
+  }
+  groupTies.sort((a, b) => byText(a.groupId, b.groupId) || a.positionFrom - b.positionFrom);
+  return { ok: true, qualifiers: out, ties, lastSpotTie, groupTies };
 }
