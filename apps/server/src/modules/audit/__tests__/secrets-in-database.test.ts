@@ -101,8 +101,7 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
     const { db, cleanup } = await createTestDatabase();
     try {
       const app = createApp({ db });
-      const noAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const tournamentApp = new Hono().route('/api/tournament', createTournamentRoutes(db, noAuth));
+      const tournamentApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const patch = async (id: string, body: unknown) => {
         const res = await tournamentApp.request('/api/tournament', {
           method: 'PATCH',

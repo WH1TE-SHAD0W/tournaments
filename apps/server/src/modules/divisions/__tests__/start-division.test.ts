@@ -144,10 +144,9 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
       });
 
       const publicApp = createApp({ db });
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const adminApp = registerErrorHandlers(
         new Hono()
-          .route('/api/tournament', createTournamentRoutes(db, mockAdminAuth))
+          .route('/api/tournament', createTournamentRoutes(db))
           .route('/api/divisions', createDivisionsRoutes(db)),
       );
 

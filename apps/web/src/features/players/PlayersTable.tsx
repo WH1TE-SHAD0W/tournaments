@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminPlayer } from './players-api';
 
@@ -40,10 +41,20 @@ function DivisionCell({ divisionId, lookup }: { divisionId: string | null; looku
 }
 
 /**
- * One row of the admin players list. Row actions of later issues (#270, #271, #290, #347, #371, #373) go in
- * a new cell at the end of this row and their column in `PlayersTable`; nothing is built for them here.
+ * One row of the admin players list. The row's action cell is where the later row actions (ADM-003 AC3: withdraw,
+ * merge, move, import, export, delete; #271, #290, #347, #371, #373) go; only edit is built here.
  */
-function PlayerRow({ player, lookup }: { player: AdminPlayer; lookup: DivisionLookup }) {
+function PlayerRow({
+  player,
+  lookup,
+  onEdit,
+  editDisabled,
+}: {
+  player: AdminPlayer;
+  lookup: DivisionLookup;
+  onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
+  editDisabled: boolean;
+}) {
   const { t } = useTranslation('players');
   return (
     <tr>
@@ -64,11 +75,28 @@ function PlayerRow({ player, lookup }: { player: AdminPlayer; lookup: DivisionLo
       <td>
         <DivisionCell divisionId={player.divisionId} lookup={lookup} />
       </td>
+      <td className="admin-row-actions">
+        <button type="button" className="admin-secondary-button" aria-label={t('row.editLabel', { name: player.name })} disabled={editDisabled} onClick={(event) => onEdit(player, event.currentTarget)}>
+          <Pencil aria-hidden="true" />
+          {t('row.edit')}
+        </button>
+      </td>
     </tr>
   );
 }
 
-export function PlayersTable({ players, divisions }: { players: readonly AdminPlayer[]; divisions: DivisionLookup }) {
+export function PlayersTable({
+  players,
+  divisions,
+  onEdit,
+  editDisabled,
+}: {
+  players: readonly AdminPlayer[];
+  divisions: DivisionLookup;
+  onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
+  /** While a form is open the row buttons are off, so typed data cannot be lost by opening another player. */
+  editDisabled: boolean;
+}) {
   const { t } = useTranslation('players');
   return (
     <div className="admin-table-scroll">
@@ -82,11 +110,14 @@ export function PlayersTable({ players, divisions }: { players: readonly AdminPl
             <th scope="col">{t('columns.status')}</th>
             <th scope="col">{t('columns.source')}</th>
             <th scope="col">{t('columns.division')}</th>
+            <th scope="col">
+              <span className="sr-only">{t('columns.actions')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {players.map((player) => (
-            <PlayerRow key={player.id} player={player} lookup={divisions} />
+            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} editDisabled={editDisabled} />
           ))}
         </tbody>
       </table>

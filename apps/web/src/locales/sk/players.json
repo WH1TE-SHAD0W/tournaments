@@ -1,11 +1,4 @@
 {
-  "footer": {
-    "shown_one": "Zobrazený {{count}} hráč",
-    "shown_few": "Zobrazení {{count}} hráči",
-    "shown_many": "Zobrazených {{count}} hráčov",
-    "shown_other": "Zobrazených {{count}} hráčov",
-    "shown": "Zobrazených {{count}} hráčov"
-  },
   "search": {
     "label": "Hľadať hráča podľa mena",
     "placeholder": "Hľadať meno hráča…"
@@ -23,12 +16,12 @@
     "sex": "POHLAVIE",
     "status": "STAV",
     "source": "ZDROJ",
-    "division": "KATEGÓRIA"
+    "division": "KATEGÓRIA",
+    "actions": "Akcie"
   },
-  "division": {
-    "loading": "Načítava sa…",
-    "failed": "Nepodarilo sa načítať",
-    "unknown": "Neznáma kategória"
+  "row": {
+    "edit": "Upraviť",
+    "editLabel": "Upraviť hráča {{name}}"
   },
   "sex": {
     "M": "Muž",
@@ -45,8 +38,93 @@
     "qr": "QR kód",
     "admin": "Pridal admin"
   },
+  "division": {
+    "loading": "Načítava sa…",
+    "failed": "Nepodarilo sa načítať",
+    "unknown": "Neznáma kategória"
+  },
   "empty": "nie je uvedené",
   "emptyMark": "—",
+  "footer": {
+    "shown_one": "Zobrazený {{count}} hráč",
+    "shown_few": "Zobrazení {{count}} hráči",
+    "shown_many": "Zobrazených {{count}} hráčov",
+    "shown_other": "Zobrazených {{count}} hráčov",
+    "shown": "Zobrazených {{count}} hráčov"
+  },
+  "form": {
+    "openAdd": "Pridať hráča",
+    "add": {
+      "eyebrow": "NOVÝ HRÁČ",
+      "title": "Pridať hráča",
+      "submit": "Pridať hráča",
+      "note": "Nový hráč sa pridá do spoločného žrebu bez kategórie. Ak je turnaj plný a čakacia listina je zapnutá, hráč ide na čakaciu listinu."
+    },
+    "edit": {
+      "eyebrow": "ÚPRAVA HRÁČA",
+      "title": "Upraviť hráča",
+      "submit": "Uložiť zmeny",
+      "note": "Úprava nemení kategóriu hráča."
+    },
+    "close": "Zavrieť formulár",
+    "cancel": "Zrušiť",
+    "saving": "Ukladá sa…",
+    "required": "POVINNÉ",
+    "optional": "NEPOVINNÉ",
+    "checkFields": "Skontrolujte označené polia.",
+    "name": {
+      "label": "Meno a priezvisko",
+      "placeholder": "napr. Martin Tóth"
+    },
+    "age": {
+      "label": "Vek",
+      "placeholder": "18"
+    },
+    "sex": {
+      "label": "Pohlavie",
+      "choose": "Vyberte"
+    },
+    "phone": {
+      "label": "Telefón",
+      "placeholder": "+421 900 000 000"
+    },
+    "email": {
+      "label": "E-mail",
+      "placeholder": "meno@example.test"
+    },
+    "parentConsent": {
+      "label": "Mám súhlas zákonného zástupcu (hráč pod 16 rokov)"
+    },
+    "errors": {
+      "name": "Zadajte meno a priezvisko (1 až 80 znakov).",
+      "age": "Zadajte vek od 4 do 100 rokov.",
+      "sex": "Vyberte možnosť.",
+      "phone": "Zadajte telefón so 6 až 20 znakmi (číslice, medzery, +, - a zátvorky).",
+      "email": "Zadajte platný e-mail (najviac 254 znakov).",
+      "parentConsent": "Pre hráčov do 16 rokov je potrebný súhlas zákonného zástupcu.",
+      "cannotClearAge": "Vek sa nedá vymazať. Zadajte vek od 4 do 100 rokov.",
+      "cannotClearSex": "Pohlavie sa nedá vymazať. Vyberte možnosť.",
+      "general": "Hráča sa nepodarilo uložiť. Skúste to znova."
+    },
+    "discard": {
+      "label": "Neuložené zmeny",
+      "text": "Máte neuložené zmeny. Naozaj chcete formulár zavrieť?",
+      "confirm": "Zavrieť bez uloženia",
+      "keep": "Pokračovať v úprave"
+    },
+    "conflict": {
+      "label": "Kontrola pred uložením",
+      "text": "Hráč už mohol byť uložený. Skontrolujte zoznam.",
+      "save": "Uložiť aj tak",
+      "back": "Späť do formulára"
+    }
+  },
+  "notice": {
+    "added": "Hráč bol pridaný.",
+    "edited": "Zmeny boli uložené.",
+    "waitlist": "Hráč bol pridaný na čakaciu listinu, lebo turnaj je plný.",
+    "duplicate": "Pozor: hráč s rovnakým menom a vekom už v zozname je. Hráč je uložený a označený ako možný duplikát."
+  },
   "states": {
     "loading": "Načítavajú sa hráči…",
     "empty": {
