@@ -2,13 +2,14 @@
  * The knock-on effect of changing the winner of a decided bracket match (BRK-005 item 3,
  * SCO-012 item 3): which later matches change, so the admin sees them before confirming.
  *
- * Pure and read-only: it does not apply the change. It follows the links to the end. A later
+ * Pure and read-only: it does not apply the change. It works on the same stored match rows as
+ * `advance` (`MatchRow`), never on the qualifiers, and finds links by match id, not by position. It follows the links to the end. A later
  * match whose players change had its recorded result played against other players, so that
  * result is no longer valid and what it fed on (its winner and loser) is unknown too; those
  * slots are reported with `after: null` until the matches are played again. A later match whose
  * two players stay the same keeps its result and feeds the same players on.
  *
- * Whether a match has started (a referee is scoring it) is not in `BracketState`, so the caller
+ * Whether a match has started (a referee is scoring it) is not in the rows, so the caller
  * passes it in as a set of match keys. A set of keys keeps the function independent of how the
  * server stores live status, and a decided match counts as started without being listed. The
  * specs say matches not yet started are reset (BRK-005 item 3) and say nothing about those that
@@ -16,18 +17,18 @@
  */
 
 import type { SlotName } from './bracket.js';
-import type { BracketState, KnownPlayer } from './bracketAdvance.js';
+import type { MatchRow } from './bracketAdvance.js';
 
 export interface SlotChange {
   readonly slot: SlotName;
-  /** Who stands in the slot now; null when the slot is still empty. */
-  readonly before: KnownPlayer | null;
-  /** Who would stand there after the change; null until the feeding match is played again. */
-  readonly after: KnownPlayer | null;
+  /** Player id standing in the slot now; null when the slot is still empty. */
+  readonly before: string | null;
+  /** Player id who would stand there after the change; null until the feeding match is played again. */
+  readonly after: string | null;
 }
 
 export interface AffectedMatch {
-  readonly matchKey: string;
+  readonly matchId: string;
   readonly changes: readonly SlotChange[];
   /** True when the match has a result or is in the started set. */
   readonly started: boolean;
@@ -42,70 +43,93 @@ export type KnockOnResult =
       readonly ok: true;
       /** False when the winner stays the same: nothing is affected. */
       readonly changed: boolean;
-      /** Affected matches that have not started: their slots are reset. Bracket order. */
+      /** Affected matches that have not started: their slots are reset. In row order. */
       readonly notStarted: readonly AffectedMatch[];
-      /** Affected matches that have started or are completed. Bracket order. */
+      /** Affected matches that have started or are completed. In row order. */
       readonly started: readonly AffectedMatch[];
     }
   | { readonly ok: false; readonly reason: KnockOnRefusal };
 
-const same = (a: KnownPlayer | null, b: KnownPlayer | null): boolean =>
-  (a === null && b === null) || (a !== null && b !== null && a.playerId === b.playerId);
+interface Outcome {
+  readonly winner: string | null;
+  readonly loser: string | null;
+}
 
 /**
- * What changes if match `matchKey`, already decided, had been won by `newWinnerId` instead.
- * `startedKeys`: matches that have started but are not decided yet.
+ * What changes if match `matchId`, already decided, had been won by `newWinnerId` instead.
+ * `startedIds`: matches that have started but are not decided yet.
  */
 export function knockOn(
-  state: BracketState,
-  matchKey: string,
+  rows: readonly MatchRow[],
+  matchId: string,
   newWinnerId: string,
-  startedKeys: ReadonlySet<string> = new Set(),
+  startedIds: ReadonlySet<string> = new Set(),
 ): KnockOnResult {
-  const root = state.matches.find((m) => m.key === matchKey);
+  const byId = new Map(rows.map((m) => [m.id, m]));
+  const root = byId.get(matchId);
   if (!root) return { ok: false, reason: 'unknown_match' };
-  if (root.winnerId === null || !root.slotA.player || !root.slotB.player) return { ok: false, reason: 'not_decided' };
-  const [a, b] = [root.slotA.player, root.slotB.player];
-  if (newWinnerId !== a.playerId && newWinnerId !== b.playerId) return { ok: false, reason: 'winner_not_in_match' };
+  if (root.winnerId === null || root.playerA === null || root.playerB === null) return { ok: false, reason: 'not_decided' };
+  if (newWinnerId !== root.playerA && newWinnerId !== root.playerB) return { ok: false, reason: 'winner_not_in_match' };
   if (newWinnerId === root.winnerId) return { ok: true, changed: false, notStarted: [], started: [] };
 
-  // Winner and loser of each match in the changed world; undefined means "not known yet".
-  const outcome = new Map<string, { winner: KnownPlayer | null; loser: KnownPlayer | null }>();
-  outcome.set(root.key, newWinnerId === a.playerId ? { winner: a, loser: b } : { winner: b, loser: a });
+  // Which match feeds each slot, and as winner or loser, from the links.
+  const feeder = new Map<string, { from: string; as: 'winner' | 'loser' }>();
+  for (const m of rows) {
+    if (m.nextMatchId !== null && m.nextSlot !== null) feeder.set(`${m.nextMatchId}/${m.nextSlot}`, { from: m.id, as: 'winner' });
+    if (m.loserNextMatchId !== null && m.loserNextSlot !== null) {
+      feeder.set(`${m.loserNextMatchId}/${m.loserNextSlot}`, { from: m.id, as: 'loser' });
+    }
+  }
+
+  const outcomes = new Map<string, Outcome>();
+  const nowIn = new Map<string, readonly [string | null, string | null]>();
+  const unknown: Outcome = { winner: null, loser: null };
+
+  const outcomeOf = (id: string): Outcome => {
+    const known = outcomes.get(id);
+    if (known) return known;
+    const m = byId.get(id)!;
+    let result: Outcome;
+    if (id === root.id) {
+      result = newWinnerId === root.playerA ? { winner: root.playerA, loser: root.playerB } : { winner: root.playerB, loser: root.playerA };
+    } else {
+      const [a, b] = playersNow(id);
+      const unchanged = a === m.playerA && b === m.playerB;
+      if (!unchanged) result = unknown; // a changed match has no valid result
+      else if (m.winnerId === null) result = unknown;
+      else result = { winner: m.winnerId, loser: m.winnerId === a ? b : a };
+    }
+    outcomes.set(id, result);
+    return result;
+  };
+
+  const playersNow = (id: string): readonly [string | null, string | null] => {
+    const cached = nowIn.get(id);
+    if (cached) return cached;
+    const m = byId.get(id)!;
+    const slot = (name: SlotName, old: string | null): string | null => {
+      const f = feeder.get(`${id}/${name}`);
+      if (!f) return old; // a seed straight from the draw
+      const o = outcomeOf(f.from);
+      return f.as === 'winner' ? o.winner : o.loser;
+    };
+    const result = [slot('A', m.playerA), slot('B', m.playerB)] as const;
+    nowIn.set(id, result);
+    return result;
+  };
+
   const notStarted: AffectedMatch[] = [];
   const started: AffectedMatch[] = [];
-
-  state.matches.forEach((m, i) => {
-    if (m.key === root.key) return;
-    const def = state.bracket.matches[i]!;
-    const resolve = (source: typeof def.slotA, old: KnownPlayer | null): KnownPlayer | null => {
-      if (source.kind === 'seed') return old;
-      const o = outcome.get(source.matchKey);
-      if (o) return source.kind === 'winner' ? o.winner : o.loser;
-      // the feeding match is outside the effect: it keeps its old result
-      const feeder = state.matches.find((x) => x.key === source.matchKey)!;
-      const id = source.kind === 'winner' ? feeder.winnerId : feeder.loserId;
-      return old !== null && id === old.playerId ? old : null;
-    };
-    const nowA = resolve(def.slotA, m.slotA.player);
-    const nowB = resolve(def.slotB, m.slotB.player);
+  for (const m of rows) {
+    if (m.id === root.id) continue;
+    const [a, b] = playersNow(m.id);
     const changes: SlotChange[] = [];
-    if (!same(m.slotA.player, nowA)) changes.push({ slot: 'A', before: m.slotA.player, after: nowA });
-    if (!same(m.slotB.player, nowB)) changes.push({ slot: 'B', before: m.slotB.player, after: nowB });
-    if (changes.length === 0) {
-      // unchanged players: the old result, if any, stands and feeds on unchanged
-      if (m.winnerId !== null) {
-        outcome.set(m.key, {
-          winner: m.slotA.player!.playerId === m.winnerId ? m.slotA.player : m.slotB.player,
-          loser: m.slotA.player!.playerId === m.winnerId ? m.slotB.player : m.slotA.player,
-        });
-      }
-      return;
-    }
-    outcome.set(m.key, { winner: null, loser: null }); // a changed match has no valid result
+    if (a !== m.playerA) changes.push({ slot: 'A', before: m.playerA, after: a });
+    if (b !== m.playerB) changes.push({ slot: 'B', before: m.playerB, after: b });
+    if (changes.length === 0) continue;
     const completed = m.winnerId !== null;
-    const hasStarted = completed || startedKeys.has(m.key);
-    (hasStarted ? started : notStarted).push({ matchKey: m.key, changes, started: hasStarted, completed });
-  });
+    const hasStarted = completed || startedIds.has(m.id);
+    (hasStarted ? started : notStarted).push({ matchId: m.id, changes, started: hasStarted, completed });
+  }
   return { ok: true, changed: true, notStarted, started };
 }
