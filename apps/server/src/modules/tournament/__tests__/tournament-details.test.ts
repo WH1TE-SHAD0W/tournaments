@@ -283,8 +283,8 @@ describe('ADM-002: Tournament details read and update', () => {
             playerCap: 64,
             waitlistEnabled: true,
             approvalMode: false,
-            phoneRequired: true,
-            emailRequired: false,
+            phoneEnabled: true,
+            emailEnabled: false,
           },
         }),
       });
@@ -294,13 +294,13 @@ describe('ADM-002: Tournament details read and update', () => {
           playerCap: number;
           waitlistEnabled: boolean;
           approvalMode: boolean;
-          phoneRequired: boolean;
-          emailRequired: boolean;
+          phoneEnabled: boolean;
+          emailEnabled: boolean;
         };
       };
       expect(jsonValid.settings.playerCap).toBe(64);
       expect(jsonValid.settings.waitlistEnabled).toBe(true);
-      expect(jsonValid.settings.phoneRequired).toBe(true);
+      expect(jsonValid.settings.phoneEnabled).toBe(true);
 
       // Verify stored in DB and audited (PLT-001 AC4)
       const [stored] = await db.select().from(tournaments);
