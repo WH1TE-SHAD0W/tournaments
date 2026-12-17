@@ -111,6 +111,17 @@ describe('buildBracket keeps group-mates apart (RUL-011 AC5)', () => {
     expect(pairsOf(b, 'play_in', 0)).toEqual([[3, 5], [4, 6]]);
   });
 
+  it('RUL-011 AC5: 14 qualifiers where only seeds 5 and 12 clash: seeds 11 and 12 swap, nobody else moves', () => {
+    const groups = Array.from({ length: 14 }, (_, i) => `U${i + 1}`);
+    groups[4] = 'X';
+    groups[11] = 'X';
+    expect(pairsOf(plainOf(14, 'byes'), 'main', 1)).toEqual([[8, 9], [4, 13], [5, 12], [7, 10], [3, 14], [6, 11]]);
+    const b = buildBracket(withGroups(groups));
+    expect(b.groupClashes).toBe(0);
+    expect(pairsOf(b, 'main', 1)).toEqual([[8, 9], [4, 13], [5, 11], [7, 10], [3, 14], [6, 12]]);
+    expectLegal(b, 14, 'byes');
+  });
+
   it('RUL-011 AC5: n=5 play-in, groups A B B A B: seed 3 moves so that nobody meets a group-mate', () => {
     const groups = ['A', 'B', 'B', 'A', 'B'];
     const b = buildBracket(withGroups(groups), 'play_in');
@@ -267,6 +278,50 @@ describe('RUL-011 AC5: the placement is optimal (brute force over every legal pl
       expectLegal(b, groups.length, mode);
       expect(b.groupClashes).toBe(fewestClashes(groups, mode));
       expect(firstMatchClashes(b, groups)).toBe(b.groupClashes);
+    });
+  }
+});
+
+describe('RUL-011 AC5: among the placements with the fewest clashes, the fewest players move (byes mode)', () => {
+  function* permutations<T>(items: readonly T[]): Generator<T[]> {
+    if (items.length <= 1) {
+      yield [...items];
+      return;
+    }
+    for (let i = 0; i < items.length; i++) {
+      for (const tail of permutations([...items.slice(0, i), ...items.slice(i + 1)])) yield [items[i]!, ...tail];
+    }
+  }
+
+  for (let n = 3; n <= 14; n++) {
+    it(`RUL-011 AC5: n = ${n}: no clash-free (or fewest-clash) placement moves fewer players`, () => {
+      const size = nextPowerOfTwo(n);
+      const half = size / 2;
+      const slots = Array.from({ length: n - half }, (_, i) => half + 1 + i);
+      for (let trial = 0; trial < 10; trial++) {
+        const groups = randomGroups(n, trial + 100);
+        const same = (a: number, b: number) => groups[a - 1] === groups[b - 1];
+        let fewest = Infinity;
+        let fewestMoved = Infinity;
+        for (const perm of permutations(slots)) {
+          const clashes = perm.filter((seed, i) => same(seed, size + 1 - slots[i]!)).length;
+          const moved = perm.filter((seed, i) => seed !== slots[i]).length;
+          if (clashes < fewest || (clashes === fewest && moved < fewestMoved)) {
+            fewest = clashes;
+            fewestMoved = moved;
+          }
+        }
+        const b = buildBracket(withGroups(groups));
+        const actual = new Map<number, number>();
+        for (const m of b.matches.filter((x) => x.stage === 'main' && x.round === 1)) {
+          // the weaker side of a pair is slotB; its plain seed is the slot
+          const a = seedOf(m, 'slotA')!;
+          actual.set(size + 1 - a, seedOf(m, 'slotB')!);
+        }
+        const moved = slots.filter((slot) => actual.get(slot) !== undefined && actual.get(slot) !== slot).length;
+        expect(b.groupClashes).toBe(fewest);
+        expect(moved).toBe(fewestMoved);
+      }
     });
   }
 });
