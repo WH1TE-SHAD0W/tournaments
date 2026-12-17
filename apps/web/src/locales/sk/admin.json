@@ -352,6 +352,36 @@
         "capInvalid": "Limit musí byť kladné celé číslo, alebo nechajte pole prázdne."
       }
     },
+    "standings": {
+      "eyebrow": "BODY A PORADIE V SKUPINE",
+      "title": "Body a poradie v skupine",
+      "effectNote": "Zmena prepočíta tabuľky všetkých skupín.",
+      "win": "Výhra",
+      "playedLoss": "Prehra v zápase",
+      "walkoverLoss": "Prehra kontumáciou",
+      "orderLegend": "Poradie kritérií pri rovnosti bodov",
+      "criteria": {
+        "matches_won": "Počet výhier",
+        "set_diff": "Rozdiel setov",
+        "point_diff": "Rozdiel bodov",
+        "head_to_head": "Vzájomný zápas"
+      },
+      "lastDecision": "Rozhodnutie správcu alebo žreb",
+      "orderHint": "Kritériá sa berú zhora nadol. Rozhodnutie správcu alebo žreb je vždy posledné.",
+      "moveUp": "Posunúť {{name}} vyššie",
+      "moveDown": "Posunúť {{name}} nižšie",
+      "save": "Uložiť body a poradie",
+      "saving": "Ukladá sa…",
+      "retry": "Skúsiť znova",
+      "saved": "Body a poradie sú uložené.",
+      "unchanged": "Body a poradie sa nezmenili.",
+      "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Skontrolujte ho a uložte znova.",
+      "validation": {
+        "pointsInvalid": "Body musia byť celé čísla 0 alebo viac.",
+        "orderInvalid": "Každé kritérium poradia musí byť zaradené práve raz."
+      }
+    },
     "format": {
       "eyebrow": "FORMÁT ZÁPASU · POČET SETOV",
       "title": "Počet setov v zápasoch",
