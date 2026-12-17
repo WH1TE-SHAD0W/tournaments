@@ -82,9 +82,10 @@ export interface Bracket {
   readonly byes: readonly number[];
   /**
    * Number of first matches (a play-in, or a main round 1 match without a play-in winner) between
-   * two players of the same group. 0 whenever separation was possible. Two undecided winners
-   * from one group, or a bye seed and a winner from its group, can still meet later and are
-   * not counted.
+   * two players of the same group. 0 whenever separation was possible. Not counted, although
+   * the players can meet in their first match or later: a seed against a play-in winner from its
+   * group, two play-in winners from one group, a bye seed against a round 1 winner from its
+   * group, and two bye seeds from one group meeting in round 2.
    */
   readonly groupClashes: number;
 }
@@ -130,8 +131,9 @@ const keyOf = (round: number, position: number): string => `R${round}M${position
  * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
  *
  * Group-mates are kept apart in a player's first match wherever possible (AC5): seeds stay as
- * given and only the weaker side of each first-match pair is rearranged, as little as possible
- * and deterministically; see `bracketPlacement.ts` for the allowed moves and the tie rule.
+ * given and only the weaker side of each first-match pair is rearranged. The number of group-mate first matches is the fewest there can be; the number
+ * of players who move is not (see the tie rule in `bracketPlacement.ts`), but the result is
+ * deterministic and does not depend on the input order.
  */
 export function buildBracket(
   qualifiers: readonly BracketQualifier[],
@@ -153,7 +155,8 @@ export function buildBracket(
     size,
     groupOf: (seed) => bySeed[seed - 1]!.groupId,
   });
-  // Source for the player standing in the slot of `slotSeed` (the same seed unless moved).
+  // Source for the real player placed in the draw slot named `slotSeed` (the seed that stands
+  // there in the plain seeding); only valid for slots that do not hold a play-in winner.
   const seedSourceOf = (seed: number): SlotSource => ({
     kind: 'seed',
     seed,

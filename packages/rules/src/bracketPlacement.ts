@@ -20,9 +20,13 @@
  *
  * Tie rule (written down so the result is fixed): candidates are taken in order of the seed
  * they start from, and each tries the slots nearest to its own first (smaller slot on equal
- * distance); a candidate only leaves its own slot when staying would put it against a
- * group-mate, and displaces an earlier one only when that one can move to a free-of-clash slot.
- * With no group-mate pair nobody moves. The input order never matters (callers sort by seed).
+ * distance), taking the first slot that is free of a group-mate or that its holder can give up
+ * by moving on in the same way. With no group-mate pair nobody moves. The number of players who
+ * move is NOT the fewest possible: a player pushed out of a slot moves to the next slot that
+ * works, which can displace others (n = 8 with groups D C A B A A E F: seed 6 needs a new slot,
+ * and seeds 5, 7 and 8 shift too although one swap would do). Only the number of group-mate
+ * first matches is guaranteed to be the fewest. The input order never matters (callers sort by
+ * seed).
  *
  * Cost: one augmenting search per candidate, O(m * m^2) steps for m candidates, m <= n / 2
  * (at most about 32 * 32 * 32 for 64 qualifiers).
@@ -39,7 +43,10 @@ export interface PlacementInput {
 }
 
 export interface Placement {
-  /** Slot seed -> seed of the player standing there, for every slot that holds a player. */
+  /**
+   * Slot seed -> seed of the real player in that slot. Slots that hold a play-in winner (those in
+   * `unitAt`) still have an entry, which is meaningless: read `unitAt` first.
+   */
   readonly occupant: ReadonlyMap<number, number>;
   /**
    * Play-in mode: main round 1 slot seed -> number j (1..k) of the play-in whose winner stands

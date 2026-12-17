@@ -256,7 +256,8 @@ describe('RUL-011 AC5: the placement is optimal (brute force over every legal pl
       for (let trial = 1; trial <= 8; trial++) cases.push([`n = ${n}, random uneven groups ${trial}`, randomGroups(n, trial), mode]);
     }
     cases.push(['2 groups, total 5', groupsOf(2, 3, 5), mode]);
-    cases.push(['4 groups, total 11', groupsOf(4, 3, 11), mode]);
+    // seeds 4 and 5 are group-mates and meet in plain play-in and byes draws
+    cases.push(['4 groups, total 11', ['G1', 'G2', 'G3', 'G4', 'G4', 'G1', 'G2', 'G3', 'G1', 'G2', 'G3'], mode]);
     cases.push(['n = 5, A B B A B', ['A', 'B', 'B', 'A', 'B'], mode]);
   }
 
