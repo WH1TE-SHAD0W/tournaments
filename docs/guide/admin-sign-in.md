@@ -13,7 +13,7 @@ starts.
 4. If you are already signed in, the screen offers to continue to the console or to sign out.
 
 **Sign out** with the button at the top of the console. If your session ends while a page is open (for
-example after a restart of the server), you are sent to the sign-in screen with a message and brought back to
+example because it expired, or because the password was reset elsewhere), you are sent to the sign-in screen with a message and brought back to
 the same page after signing in.
 
 ## Forgotten password

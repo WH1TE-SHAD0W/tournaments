@@ -125,8 +125,7 @@
       "alreadyVerified": "E-mail je už overený. Môžete sa prihlásiť.",
       "mismatch": "Tento e-mail nepatrí k prihlásenému účtu."
     },
-    "neededText": "Pošleme vám nový odkaz na overenie.",
-    "description": "Zadajte e-mail správcu."
+    "neededText": "Pošleme vám nový odkaz na overenie."
   },
   "guard": {
     "checking": "Overuje sa prihlásenie...",
