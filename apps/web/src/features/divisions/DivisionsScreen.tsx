@@ -1,4 +1,5 @@
 import './divisions.css';
+import '../admin/admin-dialog.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -93,6 +94,10 @@ interface StageDialogState {
   divisionId: string;
   move: SentMove;
   seenStage: Stage;
+  /** Set once the move was sent: a lost answer may still have applied it. */
+  sent: boolean;
+  /** The text of a lost answer, shown in the dialog; the same move is sent again from it. */
+  failure: string | null;
 }
 
 
@@ -128,7 +133,8 @@ export function DivisionsScreen() {
   // The stage confirmation, and the text of a lost answer shown in it. The stage move keeps its own busy state per card:
   // one division moving never blocks the others (DIV-004 AC4), so it is not part of `busy` below.
   const [stageDialog, setStageDialog] = useState<StageDialogState | null>(null);
-  const [stageFailure, setStageFailure] = useState<string | null>(null);
+  /** Closes the stage dialog only when it is for this division: a late answer must not close another division's dialog. */
+  const closeStageDialogFor = (divisionId: string) => setStageDialog((current) => (current?.divisionId === divisionId ? null : current));
   const stageReturnTo = useRef<string | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -209,14 +215,13 @@ export function DivisionsScreen() {
   // One mutation for both moves (DIV-004 AC1-2). A success reloads the list, the groups and the players, since a start
   // places players and a lock creates matches. A refused or lost move is reported in the page or in the dialog.
   const stageMutation = useMutation({
-    mutationFn: (input: { divisionId: string; move: SentMove }) =>
+    mutationFn: (input: { divisionId: string; move: SentMove; name: string }) =>
       adminRequest<StartReply | LockReply>(queryClient, () => (input.move === 'start' ? startDivisionStage(input.divisionId) : lockDivisionStage(input.divisionId))),
     onSuccess: async (reply, input) => {
-      setStageDialog(null);
-      setStageFailure(null);
+      closeStageDialogFor(input.divisionId);
       const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
       const matches: number = 'matchesCount' in reply ? reply.matchesCount : 0;
-      const done = input.move === 'start' ? t('screen.stage.started') : t('screen.stage.locked', { count: matches });
+      const done = input.move === 'start' ? t('screen.stage.started', { name: input.name }) : t('screen.stage.locked', { count: matches, name: input.name });
       setNotice({ tone: 'status', text: uneven ? `${done} ${t('screen.stage.unevenWarning')}` : done });
       await invalidateDivisions();
       void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
@@ -226,10 +231,9 @@ export function DivisionsScreen() {
       const info = moveFailureOf(input.move, error);
       if (info.keepDialog) {
         // No answer: the dialog stays with the same move, which is sent again with the same request id (rpc.ts).
-        setStageFailure(t('screen.stage.error.noAnswer'));
+        setStageDialog((current) => (current?.divisionId === input.divisionId ? { ...current, failure: t('screen.stage.error.noAnswer') } : current));
       } else {
-        setStageDialog(null);
-        setStageFailure(null);
+        closeStageDialogFor(input.divisionId);
         setNotice({ tone: 'error', text: stageFailureText(info) });
       }
       if (info.refresh) await invalidateDivisions();
@@ -279,28 +283,34 @@ export function DivisionsScreen() {
     const move = division ? nextStageMove(division.stage) : null;
     if (!division || !move || move.kind === 'bracket') return;
     setNotice(null);
-    setStageFailure(null);
     stageReturnTo.current = triggerId;
-    setStageDialog({ divisionId, move: move.kind, seenStage: division.stage });
+    setStageDialog({ divisionId, move: move.kind, seenStage: division.stage, sent: false, failure: null });
   }
 
   function confirmStage() {
     if (!stageDialog) return;
     const current = divisions.find((division) => division.id === stageDialog.divisionId);
-    // The effect above closes the dialog for a changed stage; this check keeps the old move from being sent in the meantime.
+    // The stage the admin saw must still be the stage: the check below closes the dialog for a changed stage; this one
+    // keeps the old move from being sent in the meantime.
     if (!current || current.stage !== stageDialog.seenStage) return;
     setNotice(null);
-    setStageFailure(null);
-    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move });
+    setStageDialog({ ...stageDialog, sent: true, failure: null });
+    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move, name: current.name });
   }
 
   const stageDivision = stageDialog ? divisions.find((division) => division.id === stageDialog.divisionId) : undefined;
-  // DIV-004: the stage the admin saw is the one the move is sent for. A division that moved (or is gone) while the dialog
-  // was open closes it with a text, and the old move is never sent. Adjusted during render, not in an effect (as MergeForm).
+  // DIV-004: a division that changed while the dialog was open closes it, and the old move is not sent again. A move that
+  // was already sent (a lost answer may have applied it) says only where the division is now, so the admin does not
+  // go back to the irreversible step. Adjusted during render, not in an effect (as MergeForm).
   if (stageDialog && (stageDivision === undefined || stageDivision.stage !== stageDialog.seenStage)) {
     setStageDialog(null);
-    setStageFailure(null);
-    setNotice({ tone: 'error', text: stageDivision ? t('screen.stage.changedWhileOpen', { stage: t(`screen.stage.names.${stageDivision.stage}`) }) : t('screen.stage.error.gone') });
+    if (!stageDivision) {
+      setNotice({ tone: 'error', text: t('screen.stage.error.gone') });
+    } else if (stageDialog.sent) {
+      setNotice({ tone: 'status', text: t('screen.stage.alreadyMoved', { name: stageDivision.name, stage: t(`screen.stage.names.${stageDivision.stage}`) }) });
+    } else {
+      setNotice({ tone: 'error', text: t('screen.stage.changedWhileOpen', { name: stageDivision.name, stage: t(`screen.stage.names.${stageDivision.stage}`) }) });
+    }
   }
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
@@ -503,12 +513,10 @@ export function DivisionsScreen() {
         <StageDialog
           name={stageDivision.name}
           move={stageDialog.move}
-          failure={stageFailure}
+          failure={stageDialog.failure}
           busy={stageMutation.isPending}
           onCancel={() => {
-            if (stageMutation.isPending) return;
-            setStageDialog(null);
-            setStageFailure(null);
+            if (!stageMutation.isPending) setStageDialog(null);
           }}
           onConfirm={confirmStage}
         />

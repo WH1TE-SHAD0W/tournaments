@@ -38,6 +38,7 @@ export function StageDialog({
     'start.time': t('screen.stage.dialog.start.time'),
     'start.stillEditable': t('screen.stage.dialog.start.stillEditable'),
     'start.noRename': t('screen.stage.dialog.start.noRename'),
+    'start.format': t('screen.stage.dialog.start.format'),
     'lock.locks': t('screen.stage.dialog.lock.locks'),
     'lock.matches': t('screen.stage.dialog.lock.matches'),
     'lock.queues': t('screen.stage.dialog.lock.queues'),
@@ -50,10 +51,17 @@ export function StageDialog({
     cancel.current?.focus();
   }, []);
 
-  // While the move is on its way every button is off, so the focus stays on the dialog itself; after a lost answer the
-  // focus goes back onto a dialog button, where a retry is one key away.
+  // While the move is on its way every button is off, so the focus stays on the dialog itself. When it ends with a failure
+  // (a lost answer keeps the dialog open), the focus goes to Cancel, from where Tab reaches the retry.
+  const wasBusy = useRef(false);
   useEffect(() => {
-    if (busy) dialog.current?.focus();
+    if (busy) {
+      wasBusy.current = true;
+      dialog.current?.focus();
+    } else if (wasBusy.current) {
+      wasBusy.current = false;
+      cancel.current?.focus();
+    }
   }, [busy]);
 
   // Escape and Tab are read at the document: the focus can be on the body while the move runs, and Tab must stay inside.
@@ -77,7 +85,8 @@ export function StageDialog({
       const last = items[items.length - 1];
       const active = document.activeElement;
       const outside = !(active instanceof Node) || !sheet.contains(active);
-      if (event.shiftKey && (active === first || outside)) {
+      // The section itself is an edge too: Shift+Tab from it must not leave the dialog (as WithdrawDialog does).
+      if (event.shiftKey && (active === first || active === sheet || outside)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (active === last || outside)) {

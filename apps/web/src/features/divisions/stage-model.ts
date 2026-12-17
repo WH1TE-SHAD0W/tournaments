@@ -37,8 +37,9 @@ export type SentMove = 'start' | 'lock';
  *   open), the start time is
  *   recorded (lockedSummary), groups stay editable until the lock (`loadDivisionForPins` refuses only group_stage and
  *   later), and rename, split, merge and rule edits refuse any stage but pool.
- * - lock (`lockDivisionGroupsAndGenerateFixtures`): the groups lock, the Berger matches of every group are created and
- *   enter the table queues in the same transaction, every active player needs a place first, and the stage moves on.
+ * - lock (`lockDivisionGroupsAndGenerateFixtures`): the groups lock, the Berger matches of every group are created in
+ *   the same transaction, and the first of them enter the table queues (`refillTableQueues` fills the queues to a limited
+ *   depth; the rest follow as tables free up). Every active player needs a place first, and the stage moves on.
  * The stage itself never goes back (`updateDivisionStage` refuses a backward move; the moves here only go forward).
  */
 export type ConfirmLine =
@@ -47,6 +48,7 @@ export type ConfirmLine =
   | 'start.time'
   | 'start.stillEditable'
   | 'start.noRename'
+  | 'start.format'
   | 'lock.locks'
   | 'lock.matches'
   | 'lock.queues'
@@ -55,16 +57,11 @@ export type ConfirmLine =
 
 export function confirmLines(move: SentMove): ConfirmLine[] {
   return move === 'start'
-    ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'noBack']
+    ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
     : ['lock.locks', 'lock.matches', 'lock.queues', 'lock.everyPlayer', 'noBack'];
 }
 
-/** The stage a sent move moves from and to. */
-export function movesFrom(move: SentMove): Stage {
-  return move === 'start' ? 'pool' : 'started';
-}
-
-/** The stage the division is in when the admin opened the dialog and the stage it moves to. */
+/** The stage a sent move moves the division to. */
 export function movesTo(move: SentMove): Stage {
   return move === 'start' ? 'started' : 'group_stage';
 }
@@ -74,6 +71,7 @@ export type MoveFailure =
   | 'gone' // 404: the division no longer exists
   | 'notDrawn' // lock: the groups do not exist yet (400, no field)
   | 'empty' // start: the division has no players (400, field divisionId)
+  | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
   | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
   | 'session' // 401: the admin session ended
   | 'noAnswer' // no answer: the move may or may not have happened
@@ -103,6 +101,9 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
     if (move === 'start' && error.field === 'divisionId') return { failure: 'empty', refresh: true, keepDialog: false };
     if (move === 'lock') return { failure: 'notDrawn', refresh: true, keepDialog: false };
+  }
+  if (move === 'start' && error.status === 409 && error.code === 'CONFLICT' && error.field === 'groupId') {
+    return { failure: 'placedNoRoom', refresh: true, keepDialog: false };
   }
   if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { failure: 'retry', refresh: true, keepDialog: false };
   return { failure: 'other', code: error.code, refresh: true, keepDialog: false };
