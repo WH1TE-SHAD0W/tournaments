@@ -28,7 +28,7 @@ describe('DIV-008 & PLT-001: Lock division groups and generate Berger fixtures',
 
       const service = createDivisionsService();
       const app = new Hono();
-      app.route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next()));
+      app.route('/api/divisions', createDivisionsRoutes(db));
       registerErrorHandlers(app);
 
       const divId = randomUUID();
@@ -41,7 +41,7 @@ describe('DIV-008 & PLT-001: Lock division groups and generate Berger fixtures',
         sexRule: 'any',
         groupSize: 3,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',

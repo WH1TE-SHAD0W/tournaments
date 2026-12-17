@@ -164,7 +164,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).length).toBe(3);
       const row = (await db.select().from(tables).where(eq(tables.id, 'tbl-2')))[0];
       expect(updated.eventSeq).toBe(row.eventSeq);
-      expect(row.eventSeq).toBe(1);
+      expect(row.eventSeq).toBe(2); // the status event and the queue event
 
       // A label-only change does not deal anything.
       await tablesService.updateTable(db, 'tbl-1', { label: 'Hlavný stôl' });
@@ -181,9 +181,9 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       await tablesService.dealQueues(db);
       expect(await queuedCount(db)).toBe(3);
 
-      const created = await tablesService.createTable(db, { id: 'tbl-9', tournamentId: 'current', label: 'Stôl 9' });
+      const created = await tablesService.createTable(db, { tournamentId: 'current', label: 'Stôl 9', status: 'free' });
       expect(await queuedCount(db)).toBe(6);
-      const row = (await db.select().from(tables).where(eq(tables.id, 'tbl-9')))[0];
+      const row = (await db.select().from(tables).where(eq(tables.id, created.id)))[0];
       expect(row.eventSeq).toBe(1);
       expect(created.eventSeq).toBe(1);
     } finally {
@@ -222,7 +222,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       const pending = start();
       // Wait until the update is really blocked on the advisory lock (fixed order, not timing).
       for (let i = 0; i < 200; i++) {
-        const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted");
+        const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");
         if (rows.length > 0) break;
         await new Promise((r) => setTimeout(r, 25));
       }

@@ -110,10 +110,9 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
         new Hono()
-          .route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+          .route('/api/divisions', createDivisionsRoutes(db))
       );
 
       // Create division with bestOfOverrides (DIV-010 AC2)
@@ -131,7 +130,7 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
           sexRule: 'any',
           groupSize: 4,
           qualifiersCount: 2,
-          bracketMode: 'single_elimination',
+          bracketMode: 'byes',
           tieDecider: 'head_to_head',
           bestOfOverrides: {
             group: 7,

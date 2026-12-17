@@ -6,7 +6,7 @@ import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware, createReplayMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
-import { verifyRegistrationKey } from '../tournament/service.js';
+import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
 import { verifyTurnstileToken, type TurnstileResult } from './turnstile.js';
 import { createRateLimitMiddleware, getClientIp } from '../rate-limit/service.js';
 import { loadEnv } from '../../lib/env.js';
@@ -164,7 +164,9 @@ export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrati
       const t = c.req.query('t');
       try {
         const { open, valid } = await verifyRegistrationKey(db, t);
-        return c.json({ open, valid });
+        // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
+        const fields = valid ? await getContactFields(db) : { phone: false, email: false };
+        return c.json({ open, valid, fields });
       } catch (_err) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
@@ -187,6 +189,14 @@ export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrati
         const { open, valid } = await verifyRegistrationKey(db, registrationKey);
         if (!open || !valid) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
+        }
+        // REG-002 AC1: a contact field the admin has not enabled is refused with its name.
+        const enabled = await getContactFields(db);
+        if (playerData.phone != null && !enabled.phone) {
+          return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, 'phone');
+        }
+        if (playerData.email != null && !enabled.email) {
+          return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, 'email');
         }
         const result = await registerPlayer(db, playerData);
         // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.

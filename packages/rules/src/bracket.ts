@@ -82,9 +82,10 @@ export interface Bracket {
   readonly byes: readonly number[];
   /**
    * Number of first matches (a play-in, or a main round 1 match without a play-in winner) between
-   * two players of the same group. 0 whenever separation was possible. Two undecided winners
-   * from one group, or a bye seed and a winner from its group, can still meet later and are
-   * not counted.
+   * two players of the same group. 0 whenever separation was possible. Not counted, although
+   * the players can meet in their first match or later: a seed against a play-in winner from its
+   * group, two play-in winners from one group, a bye seed against a round 1 winner from its
+   * group, and two bye seeds from one group meeting in round 2.
    */
   readonly groupClashes: number;
 }
@@ -127,11 +128,14 @@ const keyOf = (round: number, position: number): string => `R${round}M${position
  * Builds the bracket for seeded qualifiers (RUL-011 AC1-AC3). Byes mode: the bracket is the next
  * power of two and the top seeds get the byes. Play-in mode: the lowest qualifiers play a
  * preliminary round into a main bracket of the largest power of two not above n. With two real
- * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
+ * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted;
+ * seeds must be 1..n and player ids unique (a `RangeError` otherwise).
  *
  * Group-mates are kept apart in a player's first match wherever possible (AC5): seeds stay as
- * given and only the weaker side of each first-match pair is rearranged, as little as possible
- * and deterministically; see `bracketPlacement.ts` for the allowed moves and the tie rule.
+ * given and only the weaker side of each first-match pair is rearranged. The number of
+ * group-mate first matches is the fewest there can be; the number of players who move is not
+ * (see the tie rule in `bracketPlacement.ts`), but the result is deterministic and does not
+ * depend on the input order.
  */
 export function buildBracket(
   qualifiers: readonly BracketQualifier[],
@@ -142,6 +146,9 @@ export function buildBracket(
   bySeed.forEach((q, i) => {
     if (q.seed !== i + 1) throw new RangeError('seeds must be 1..n, each once');
   });
+  if (new Set(bySeed.map((q) => q.playerId)).size !== n) {
+    throw new RangeError('player ids must be unique');
+  }
   if (n < 2) return { mode, size: n, rounds: 0, matches: [], byes: [], groupClashes: 0 };
 
   const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
@@ -153,12 +160,13 @@ export function buildBracket(
     size,
     groupOf: (seed) => bySeed[seed - 1]!.groupId,
   });
-  // Source for the player standing in the slot of `slotSeed` (the same seed unless moved).
   const seedSourceOf = (seed: number): SlotSource => ({
     kind: 'seed',
     seed,
     playerId: bySeed[seed - 1]!.playerId,
   });
+  // Source for the real player placed in the draw slot named `slotSeed` (the seed that stands
+  // there in the plain seeding); only valid for slots that do not hold a play-in winner.
   const playerAt = (slotSeed: number): SlotSource => seedSourceOf(occupant.get(slotSeed)!);
 
   // Play-in: the lowest 2k seeds (k = n - size) pair best against worst, seed size-k+j against
