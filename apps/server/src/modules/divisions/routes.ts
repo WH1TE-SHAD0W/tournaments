@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -203,6 +203,7 @@ export function createDivisionsRoutes(db: Db) {
   // Admin groups board read: each group with its members, by position (DIV-007)
     .get(
     '/:id/groups',
+    validateRequest({ param: divisionIdParamSchema }),
     async (c) => {
       const id = c.req.param('id') || '';
       return c.json(await service.listGroupsWithMembers(db, id));
