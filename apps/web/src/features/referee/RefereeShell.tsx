@@ -1,0 +1,29 @@
+import "./referee.css";
+import "./referee-list.css";
+import "./referee-polish.css";
+
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { WifiOff } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+/** The referee pages' frame: the header of the prototype (brand, event, offline badge, public link). */
+export function RefereeShell({ offline = false, children }: { offline?: boolean; children: ReactNode }) {
+  const { t } = useTranslation("referee");
+  const commonT = useTranslation("common");
+  return (
+    <main className="referee-app">
+      <header className="ref-header">
+        <Link className="brand" to="/" aria-label={commonT.t("app.title")}>
+          <span className="brand-mark"><span /><span /><span /></span>
+          <span>{t("pin.brand_name")}<span className="brand-period">{t("pin.period")}</span></span>
+        </Link>
+        <div className="ref-header-actions">
+          {offline && <span className="ref-offline-badge" role="status"><WifiOff />{t("list.offline")}</span>}
+          <Link className="ref-public-link" to="/">{t("list.link_public")}</Link>
+        </div>
+      </header>
+      {children}
+    </main>
+  );
+}

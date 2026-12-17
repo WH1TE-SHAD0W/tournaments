@@ -30,7 +30,10 @@ import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
 import { Route as AdminVerifyEmailRouteImport } from './routes/admin_.verify-email'
+import { Route as RefereeIndexRouteImport } from './routes/referee.index'
+import { Route as RefereePinRouteImport } from './routes/referee.pin'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
+import { Route as RefereeMatchIdRouteImport } from './routes/referee.match.$id'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
 import { Route as RegisterConfirmationSplatRouteImport } from './routes/register.confirmation.$'
 
@@ -139,10 +142,25 @@ const AdminVerifyEmailRoute = AdminVerifyEmailRouteImport.update({
   path: '/admin/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefereeIndexRoute = RefereeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RefereeRoute,
+} as any)
+const RefereePinRoute = RefereePinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => RefereeRoute,
+} as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => RegisterRoute,
+} as any)
+const RefereeMatchIdRoute = RefereeMatchIdRouteImport.update({
+  id: '/match/$id',
+  path: '/match/$id',
+  getParentRoute: () => RefereeRoute,
 } as any)
 const RegisterConfirmationIndexRoute =
   RegisterConfirmationIndexRouteImport.update({
@@ -162,7 +180,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
+  '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
   '/admin/audit': typeof AdminAuditRoute
@@ -178,8 +196,11 @@ export interface FileRoutesByFullPath {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
+  '/referee/pin': typeof RefereePinRoute
   '/admin/': typeof AdminIndexRoute
+  '/referee/': typeof RefereeIndexRoute
   '/register/': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
@@ -187,7 +208,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
   '/tv': typeof TvRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
@@ -202,8 +222,11 @@ export interface FileRoutesByTo {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
+  '/referee/pin': typeof RefereePinRoute
   '/admin': typeof AdminIndexRoute
+  '/referee': typeof RefereeIndexRoute
   '/register': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
 }
@@ -213,7 +236,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
+  '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
   '/admin/audit': typeof AdminAuditRoute
@@ -229,8 +252,11 @@ export interface FileRoutesById {
   '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/admin_/sign-in': typeof AdminSignInRoute
   '/admin_/verify-email': typeof AdminVerifyEmailRoute
+  '/referee/pin': typeof RefereePinRoute
   '/admin/': typeof AdminIndexRoute
+  '/referee/': typeof RefereeIndexRoute
   '/register/': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
@@ -257,8 +283,11 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/sign-in'
     | '/admin/verify-email'
+    | '/referee/pin'
     | '/admin/'
+    | '/referee/'
     | '/register/'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
@@ -266,7 +295,6 @@ export interface FileRouteTypes {
     | '/'
     | '/fonts-test'
     | '/player'
-    | '/referee'
     | '/tv'
     | '/admin/audit'
     | '/admin/bracket'
@@ -281,8 +309,11 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/sign-in'
     | '/admin/verify-email'
+    | '/referee/pin'
     | '/admin'
+    | '/referee'
     | '/register'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation'
   id:
@@ -307,8 +338,11 @@ export interface FileRouteTypes {
     | '/admin_/reset-password'
     | '/admin_/sign-in'
     | '/admin_/verify-email'
+    | '/referee/pin'
     | '/admin/'
+    | '/referee/'
     | '/register/'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesById: FileRoutesById
@@ -318,7 +352,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
-  RefereeRoute: typeof RefereeRoute
+  RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
@@ -476,12 +510,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/referee/': {
+      id: '/referee/'
+      path: '/'
+      fullPath: '/referee/'
+      preLoaderRoute: typeof RefereeIndexRouteImport
+      parentRoute: typeof RefereeRoute
+    }
+    '/referee/pin': {
+      id: '/referee/pin'
+      path: '/pin'
+      fullPath: '/referee/pin'
+      preLoaderRoute: typeof RefereePinRouteImport
+      parentRoute: typeof RefereeRoute
+    }
     '/register/': {
       id: '/register/'
       path: '/'
       fullPath: '/register/'
       preLoaderRoute: typeof RegisterIndexRouteImport
       parentRoute: typeof RegisterRoute
+    }
+    '/referee/match/$id': {
+      id: '/referee/match/$id'
+      path: '/match/$id'
+      fullPath: '/referee/match/$id'
+      preLoaderRoute: typeof RefereeMatchIdRouteImport
+      parentRoute: typeof RefereeRoute
     }
     '/register/confirmation/': {
       id: '/register/confirmation/'
@@ -528,6 +583,21 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface RefereeRouteChildren {
+  RefereePinRoute: typeof RefereePinRoute
+  RefereeIndexRoute: typeof RefereeIndexRoute
+  RefereeMatchIdRoute: typeof RefereeMatchIdRoute
+}
+
+const RefereeRouteChildren: RefereeRouteChildren = {
+  RefereePinRoute: RefereePinRoute,
+  RefereeIndexRoute: RefereeIndexRoute,
+  RefereeMatchIdRoute: RefereeMatchIdRoute,
+}
+
+const RefereeRouteWithChildren =
+  RefereeRoute._addFileChildren(RefereeRouteChildren)
+
 interface RegisterRouteChildren {
   RegisterIndexRoute: typeof RegisterIndexRoute
   RegisterConfirmationSplatRoute: typeof RegisterConfirmationSplatRoute
@@ -549,7 +619,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,
-  RefereeRoute: RefereeRoute,
+  RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,

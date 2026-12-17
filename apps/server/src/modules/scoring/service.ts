@@ -219,8 +219,9 @@ export async function listRefereeMatches(
     const live = r.status === 'in_play';
     let lock: RefereeLockState = 'none';
     if (live && r.lockDeviceId) {
-      if (!r.lockedNow) lock = 'expired';
-      else lock = options.deviceId !== undefined && r.lockDeviceId === options.deviceId ? 'own' : 'other';
+      // The holder's own device is `own` even after the lock ran out: its next tap renews the lock (SCO-005), so its match stays on top.
+      if (options.deviceId !== undefined && r.lockDeviceId === options.deviceId) lock = 'own';
+      else lock = r.lockedNow ? 'other' : 'expired';
     }
     const match: RefereeListMatch = {
       id: r.id,
