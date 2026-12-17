@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
@@ -88,8 +88,14 @@ export class MatchConflictError extends AppError {
 
 /** Read the referee-safe current state of a match, or `null` when it does not exist. */
 export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: string): Promise<RefereeMatchState | null> {
-  const [m] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
-  if (!m) return null;
+  // The lock state is decided by the database's clock, the same one the takeover and the lock expiry use (SCO-004 AC1).
+  const [row] = await db
+    .select({ m: matches, lockedNow: sql<boolean>`${matches.lockExpiry} > clock_timestamp()` })
+    .from(matches)
+    .where(eq(matches.id, matchId))
+    .limit(1);
+  if (!row) return null;
+  const m = row.m;
   const [live] = await db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
   const finished = await db
     .select()
@@ -108,7 +114,7 @@ export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: s
     playerAId: m.playerAId,
     playerBId: m.playerBId,
     winnerId: m.winnerId,
-    locked: m.lockExpiry !== null && m.lockExpiry.getTime() > Date.now(),
+    locked: row.lockedNow === true,
     live: live
       ? {
           currentSet: live.currentSet,
@@ -131,9 +137,10 @@ export async function readRefereeMatchState(db: Db, matchId: string): Promise<Re
   });
 }
 
-type MatchChanges = Partial<
-  Omit<Match, 'id' | 'version' | 'createdAt' | 'updatedAt'>
->;
+type MatchChanges = Partial<Omit<Match, 'id' | 'version' | 'createdAt' | 'updatedAt' | 'lockExpiry'>> & {
+  /** A date, or an SQL expression such as `lockExpirySql()` (the database's clock). */
+  lockExpiry?: Date | SQL | null;
+};
 
 /**
  * The guarded UPDATE. Run it inside the caller's transaction (`DbTransaction`; a bare `db` does not

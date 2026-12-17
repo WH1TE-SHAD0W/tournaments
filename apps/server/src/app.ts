@@ -17,6 +17,7 @@ import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/
 import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
+import { createAdminMatchRoutes } from './modules/scoring/routes.js';
 import { createPool, createDb, type Db } from './lib/db.js';
 
 export {
@@ -73,6 +74,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/tables', createTablesRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
+    .route('/matches', createAdminMatchRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
