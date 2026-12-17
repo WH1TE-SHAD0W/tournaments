@@ -26,8 +26,9 @@ known yet, the page says that. The banner is read out once per call and table, s
 table is read out again. It goes away by itself when the match starts.
 
 **How fresh it is.** The page follows the live feed of your tables: a call, a start or a queue move updates
-it at once. A match with no table yet is not on that feed, so the page also asks every 30 seconds (every 3
-seconds while the connection is down). If a refresh fails, or the last answer is more than two minutes old,
+it at once. The page also asks on a timer: every 30 seconds; every 10 seconds while one of your open matches
+has no table yet (it may be dealt and called at once); every 3 seconds while the live connection is down and
+the page is following a table. If a refresh fails, or the last answer is more than two minutes old,
 the page and the banner say the information may be old. The page keeps the last answer on screen.
 
 **If the link is no longer valid** (for example your registration was removed), the page says the link is not

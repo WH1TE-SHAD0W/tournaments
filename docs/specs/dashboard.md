@@ -61,8 +61,9 @@ projector.
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
   2. When called (TAB-005), a banner shows the table and opponent.
+- **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
-  2026-12-17: settled by default (review of #331): a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id (not in the answer, and sharing the personal link would share the token); the group table marks the own row, never a namesake who is an opponent.
+  2026-12-17: settled by default (#331): the defaults in the Default line above.
 
 ### DSH-007 TV mode
 - **Status:** accepted
