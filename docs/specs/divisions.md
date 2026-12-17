@@ -68,7 +68,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #230 (item 1 not claimed here; item 3 retired)
 - **Acceptance:**
   1. The admin runs a random draw (RUL-006) and can re-run it as often as needed before the groups
      lock.

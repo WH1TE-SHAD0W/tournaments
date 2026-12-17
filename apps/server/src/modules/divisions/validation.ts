@@ -98,6 +98,28 @@ export const movePlayerSchema = z.object({
   targetGroupId: z.string().min(1),
 });
 
+export const placePlayerSchema = z
+  .object({
+    playerId: z.string().uuid(),
+    groupId: z.string().min(1).optional(),
+    groupNumber: z.number().int().min(1).max(26).optional(),
+  })
+  .refine((d) => (d.groupId === undefined) !== (d.groupNumber === undefined), { path: ['groupId'] });
+
+export const pinPlayerSchema = z.object({
+  playerId: z.string().uuid(),
+  pinned: z.boolean(),
+});
+
+export const pinGroupSchema = z.object({
+  groupId: z.string().min(1),
+  pinned: z.boolean(),
+});
+
+export type PlacePlayerInput = z.infer<typeof placePlayerSchema>;
+export type PinPlayerInput = z.infer<typeof pinPlayerSchema>;
+export type PinGroupInput = z.infer<typeof pinGroupSchema>;
+
 export const lockGroupsSchema = z.object({});
 
 export const acceptSplitAssignmentSchema = z.object({

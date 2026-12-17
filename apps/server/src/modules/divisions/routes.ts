@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
-import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema } from './validation.js';
+import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 
@@ -220,6 +220,42 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
       const input = await c.req.json();
       const result = await service.runDivisionDraw(db, id, input);
       return c.json(result);
+    }
+  );
+
+  // Admin place a player in a group on purpose (DIV-006 AC2)
+  app.post(
+    '/:id/place-player',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: placePlayerSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input));
+    }
+  );
+
+  // Admin pin or unpin a player (DIV-006 AC2)
+  app.post(
+    '/:id/pin-player',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: pinPlayerSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input));
+    }
+  );
+
+  // Admin pin or unpin a whole group (DIV-006 AC2)
+  app.post(
+    '/:id/pin-group',
+    adminAuthMiddleware,
+    idempotency,
+    validateRequest({ body: pinGroupSchema }),
+    async (c) => {
+      const input = await c.req.json();
+      return c.json(await service.setGroupPin(db, c.req.param('id') || '', input));
     }
   );
 
