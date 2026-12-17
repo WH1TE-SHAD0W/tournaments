@@ -52,6 +52,7 @@ full acceptance criteria.
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
+  - `LIV-007` (items 1, 2): Finishing a set writes its Game row and audit entry in one transaction with its events, and does not move the queue; finishing a match writes the winner and status, moves the queue up and removes the live row, in one transaction with its events. A match is finished under the tournament's queue lock (`apps/server/src/modules/scoring/confirm-set.ts`, `finish-match.ts`).
   - `LIV-009` (items 1, 2): Two server instances deliver every event; a reconnecting screen loads the table's snapshot and continues from the next event (`apps/server/src/modules/live/`, `apps/web/src/lib/live/`).
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
@@ -64,6 +65,7 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368, with Undo from #387) is built; confirming sets and matches and who serves are not on it yet.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
+  - `SCO-007` (item 2, server part): `POST /api/referee/matches/:id/finish` finishes a match that its confirmed sets have won: the winner and status `completed`, the table freed and its queue moved up, the live row removed, one audit entry, and the match and standings events in one transaction (`apps/server/src/modules/scoring/finish-match.ts`); the popup and the return to the list await their web issue. Playoff progression is not part of it yet.
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**

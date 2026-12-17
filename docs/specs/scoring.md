@@ -121,7 +121,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-007 The app asks to finish the match
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #383 (`POST /api/referee/matches/:id/finish`, `apps/server/src/modules/scoring/finish-match.ts`); the popup (item 1) and the return to the list (item 3) wait for their screen issue
 - **Acceptance:**
   1. When a player has won the sets needed (2 of 3, 3 of 5, 4 of 7), a popup summarises the result in
      sets and points.
