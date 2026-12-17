@@ -157,7 +157,8 @@ async function computeDivisionSuggestion(
  *   3. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues and the merge, only after
  *      a division lock; the tables and tournament services take that queue lock alone, never a
  *      division lock after it);
- *   withdrawing a player takes only the division lock of that player.
+ *   withdrawing a player (withdrawPlayer, registration/service.ts) takes the registration lock, then every division
+ *   lock, then the queue lock, then the player row and his matches: the same order as the merge.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */

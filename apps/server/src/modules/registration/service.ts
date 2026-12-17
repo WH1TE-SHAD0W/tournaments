@@ -37,7 +37,7 @@ export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
 
 /** The answer of a withdrawal: the player (no secrets) and what happened to his unplayed matches (DIV-009 AC2). */
 export interface WithdrawPlayerResult extends WithdrawalWalkoverCounts {
-  player: ReturnType<typeof sanitizePlayerRecord>;
+  player: NonNullable<ReturnType<typeof sanitizePlayerRecord>>;
 }
 
 const TOURNAMENT_ID = 'current';
@@ -95,7 +95,7 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string): Promise
   const [existing] = await db.select().from(players).where(eq(players.id, playerId)).for('update').limit(1);
   if (!existing) return null;
   if (existing.status === 'withdrawn') {
-    return { player: sanitizePlayerRecord(existing), walkovers: 0, matchesInPlay: 0, matchesWithoutOpponent: 0 };
+    return { player: sanitizePlayerRecord(existing)!, walkovers: 0, matchesInPlay: 0, matchesWithoutOpponent: 0, matchesInClosedDivision: 0 };
   }
 
   // Locked (DIV-009 AC2): the division is past the draw, or his group is locked. Then he keeps both.
@@ -133,7 +133,7 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string): Promise
     playerId: updated.id,
   });
 
-  return { player: sanitizePlayerRecord(updated), ...counts };
+  return { player: sanitizePlayerRecord(updated)!, ...counts };
 }
 
 export function hashPersonalToken(token: string): string {
@@ -386,6 +386,15 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
     // REG-005 AC2: a pending or waitlisted player becomes active only through accept (lock, cap, audit).
     if (input.status === 'active' && (existing.status === 'pending' || existing.status === 'waitlist')) {
       throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    // DIV-009 (#292): a withdrawal goes through the withdraw route only: it walks over the unplayed matches and writes
+    // its audit. A withdrawn player returns to active only without a group place, since his matches are given away.
+    if (input.status === 'withdrawn' && existing.status !== 'withdrawn') {
+      throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+    }
+    if (input.status === 'active' && existing.status === 'withdrawn') {
+      const [place] = await tx.select({ id: groupMemberships.id }).from(groupMemberships).where(eq(groupMemberships.playerId, playerId)).limit(1);
+      if (place) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
 
     const updateData: Record<string, unknown> = {};
@@ -756,7 +765,9 @@ export async function executeBulkImport(
  * (divisionId stays null until a division is assigned). Lock first, then read the player and the
  * active count. Returns null when the player does not exist; an already active player is returned
  * unchanged (nothing audited); a withdrawn player is refused (`INVALID_STATE`); a full cap is
- * refused (`REGISTRATION_FULL`). The audit entry carries statuses only.
+ * refused (`REGISTRATION_FULL`). The audit entry carries statuses only. The registration lock is taken first, as the
+ * withdrawal and the merge take it (the one lock order), then the player row FOR UPDATE; a withdrawal that waits for the
+ * same lock finds the row it was waiting for.
  */
 export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {

@@ -7,6 +7,7 @@ import { addPlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSch
 import { mergePlayers, MergeRefusedError } from './merge.js';
 import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
+import { MatchBusyError } from '../scoring/service.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
@@ -100,8 +101,11 @@ export function createRegistrationRoutes(db: Db) {
           walkovers: result.walkovers,
           matchesInPlay: result.matchesInPlay,
           matchesWithoutOpponent: result.matchesWithoutOpponent,
+          matchesInClosedDivision: result.matchesInClosedDivision,
         });
       } catch (err) {
+        // Locks not free in time: nothing changed; the phone or the admin may retry with the same request id.
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }

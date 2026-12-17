@@ -163,6 +163,28 @@ export interface WithdrawalWalkoverCounts {
   matchesInPlay: number;
   /** Unplayed matches whose opponent is not known yet (a playoff slot): left alone. */
   matchesWithoutOpponent: number;
+  /** Unplayed matches of a division that is no longer in its group or playoff stage (e.g. `completed`): left alone. */
+  matchesInClosedDivision: number;
+}
+
+/**
+ * DIV-009 AC2 / DIV-003 (#292): a match created by a move into a locked group, against a member who is already withdrawn.
+ * It is written at once as the flagged walkover to the moved player (`winner`), with no queue and no table: the
+ * relocation calls it before the refill, so the match never reaches a queue. One audit entry `match.walkover`, no names.
+ * The caller emits the standings refresh once for the relocation.
+ */
+export async function recordWalkoverOnNewMatchInTx(tx: DbTransaction, matchId: string, winner: 'A' | 'B', actor: string): Promise<void> {
+  const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
+  if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const row = await applyWalkoverRow(tx, m, { version: m.version, winner });
+  await auditService.record(tx as unknown as Db, {
+    who: actor,
+    what: 'match.walkover',
+    matchId,
+    playerId: row.winnerId,
+    before: { version: m.version, status: m.status, games: [], live: null },
+    after: { version: row.updated.version, status: 'walkover', winner, sets: row.credited, tableFreed: false },
+  });
 }
 
 /**
@@ -171,7 +193,9 @@ export interface WithdrawalWalkoverCounts {
  * lock) and has read the player FOR UPDATE.
  *
  * Remaining = `scheduled` or `called` matches of the player (any stage). A remaining match with no opponent is left
- * alone and counted. A match in play is left alone and counted. Every other remaining match is written as the
+ * alone and counted. A match in play is left alone and counted. A remaining match of a division past its group or
+ * playoff stage is left alone and counted (`matchesInClosedDivision`); the withdrawal still succeeds. Every other remaining
+ * match is written as the
  * flagged walkover of `recordWalkoverInTx` (the opponent wins, the sets needed, no points; no referee name is set).
  *
  * All matches are written first; then their tables are freed and the queues refilled ONCE (`endMatchesAtTables`), so
@@ -193,7 +217,7 @@ export async function recordWithdrawalWalkovers(tx: DbTransaction, playerId: str
     .orderBy(matches.id)
     .for('update');
 
-  const counts: WithdrawalWalkoverCounts = { walkovers: 0, matchesInPlay: inPlay.length, matchesWithoutOpponent: 0 };
+  const counts: WithdrawalWalkoverCounts = { walkovers: 0, matchesInPlay: inPlay.length, matchesWithoutOpponent: 0, matchesInClosedDivision: 0 };
   const done: Array<{
     m: typeof matches.$inferSelect;
     winner: 'A' | 'B';
@@ -207,6 +231,11 @@ export async function recordWithdrawalWalkovers(tx: DbTransaction, playerId: str
   for (const m of remaining) {
     if (!m.playerAId || !m.playerBId) {
       counts.matchesWithoutOpponent += 1;
+      continue;
+    }
+    const [div] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, m.divisionId)).limit(1);
+    if (!div || !['group_stage', 'playoffs'].includes(div.stage)) {
+      counts.matchesInClosedDivision += 1;
       continue;
     }
     const winner: 'A' | 'B' = m.playerAId === playerId ? 'B' : 'A';
