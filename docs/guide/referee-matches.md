@@ -55,6 +55,10 @@ Leaving the screen with points or an undo still waiting asks first: "Odísť z o
 points do not count; "Zostať" keeps you on the screen. Reloading or closing the page asks the browser's own
 question. After a reload, the score is the server's: check it before you carry on.
 
+**Who serves.** The panel of the player who serves shows the PODÁVA mark. It changes every 2 points, and from 10:10 on after every point; the other player serves first in the next set. The mark follows your taps and Undo.
+
+**Times.** Under the panels, ČAS AKTUÁLNEHO SETU is the time since the current set started, and ČAS ZÁPASU the time since the first set started. Both count from the server's times, not from this phone's clock, so a wrong phone clock does not change them. They show a dash until the server has the start.
+
 **Finishing a set.** When a set is finished, the question "Potvrdiť ukončenie setu" opens by itself, once the
 server has the last point. It shows the set number, both names and the points. The question never opens
 for a point that is still waiting.

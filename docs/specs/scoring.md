@@ -91,7 +91,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-17: the defaults above settled by default (2026-12-17).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to

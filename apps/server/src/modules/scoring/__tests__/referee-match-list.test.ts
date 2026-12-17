@@ -306,6 +306,34 @@ describe('SCO-002: the referee match list', () => {
     }
   });
 
+  it('SCO-014 AC2: a live match in set 2 gives the open set\'s start, the match start from set 1, only the finished set in games, the first server and the server time', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const t0 = new Date('2026-12-29T09:00:00.000Z');
+      const t1 = new Date('2026-12-29T09:12:00.000Z');
+      const t2 = new Date('2026-12-29T09:14:00.000Z');
+      await db.delete(games).where(eq(games.matchId, 'm-live'));
+      await db.insert(games).values([
+        { id: 'g-set1', matchId: 'm-live', index: 1, pointsA: 11, pointsB: 5, startedAt: t0, endedAt: t1 },
+        { id: 'g-set2', matchId: 'm-live', index: 2, pointsA: 3, pointsB: 1, startedAt: t2 },
+      ]);
+      await db.update(liveMatchStates).set({ currentSet: 2, pointsA: 3, pointsB: 1, firstServer: 'B' }).where(eq(liveMatchStates.matchId, 'm-live'));
+      const { app, cookie } = await setup(db);
+      const body = (await (await get(app, cookie)).json()) as RefereeMatchList;
+      const live = body.tables[1].matches[0];
+      expect(live.id).toBe('m-live');
+      expect(live.score?.setStartedAt).toBe(t2.toISOString());
+      expect(live.score?.matchStartedAt).toBe(t0.toISOString());
+      expect(live.score?.games).toEqual([{ index: 1, pointsA: 11, pointsB: 5 }]);
+      expect(live.score?.firstServer).toBe('B');
+      expect(Number.isNaN(Date.parse(body.serverTime))).toBe(false);
+      expect(body.serverTime).toBe(new Date(body.serverTime).toISOString());
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('SCO-002 AC1: the match list route type reaches the RPC client', () => {
     type Client = ReturnType<typeof hc<ReturnType<typeof AuthRoutesFactory>>>;
     type Res = Awaited<ReturnType<Client['matches']['$get']>>;

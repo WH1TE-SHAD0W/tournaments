@@ -130,7 +130,7 @@ describe('SCO-006 AC1: the dialog is a real dialog: the safe start, a grace for 
   it('SCO-006 AC1: focus starts on "Pokračovať v hre" (cancel), so a fast tapping finger does not confirm by accident', async () => {
     fetchMock.mockResolvedValueOnce(finishingTap());
     await finishTheSet();
-    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    // The dialog keeps focus in its own cycle: wait for the focus to land before checking it (SCO-006 AC1).
     await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
   });
 
@@ -150,7 +150,7 @@ describe('SCO-006 AC1: the dialog is a real dialog: the safe start, a grace for 
     fireEvent.keyDown(document, { key: 'Tab' });
     expect(document.activeElement).toBe(confirmButton());
     fireEvent.keyDown(document, { key: 'Tab' });
-    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    // Tab wraps focus back to Cancel inside the dialog; the focus lands after the key event, so wait for it (SCO-006 AC1).
     await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(confirmButton());
@@ -382,7 +382,7 @@ describe('SCO-005 AC4, SCO-006 AC1: the finish question and the leave question a
   it('SCO-006 AC1, SCO-005 AC4: the referee presses back while the finish question is open: the leave question replaces it, focus stays in it, Escape answers only it', async () => {
     fetchMock.mockResolvedValueOnce(finishingTap());
     await finishTheSet();
-    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    // The dialog keeps focus in its own cycle: wait for the focus to land before checking it (SCO-006 AC1).
     await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
     mockBlocker.status = 'blocked';
     rerenderScreen();

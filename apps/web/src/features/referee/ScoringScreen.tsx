@@ -84,7 +84,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const wonStored = confirmed !== null && isStoredWon(confirmed);
   // Who serves now (SCO-005 AC2, RUL-002): the list's first server, the set index and the shown score, through packages/rules.
   const firstServer = match?.score?.firstServer ?? null;
-  const serving = firstServer !== null && confirmed !== null
+  // A won match shows no serve: no point is played on (SCO-005 AC2).
+  const serving = firstServer !== null && confirmed !== null && !wonStored && !shown.matchWon
     ? servingIndex({ firstServer, setIndex: confirmed.currentSet - 1, points: shown.points, bestOf: toBestOf(match?.bestOf ?? 0) ?? 3 })
     : null;
 

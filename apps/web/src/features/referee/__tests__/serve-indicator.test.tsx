@@ -98,6 +98,12 @@ describe('SCO-005 AC2: the serve is shown on the panel of the player who serves'
     expect(await servingSide()).toBe('A');
   });
 
+  it('SCO-005 AC2: a won match shows no serve marker (the score is decided)', async () => {
+    renderScreen(match({ firstServer: 'A', bestOf: 3, currentSet: 3, games: [{ index: 1, pointsA: 11, pointsB: 9 }, { index: 2, pointsA: 11, pointsB: 9 }] }));
+    await screen.findByRole('button', { name: /Jozef Horváth/ });
+    expect(screen.queryByTestId('serving')).toBeNull();
+  });
+
   it('RUL-002 AC2: from 10-10 the serve changes every point', async () => {
     renderScreen(match({ firstServer: 'A', points: [10, 10] }));
     expect(await servingSide()).toBe('A');
