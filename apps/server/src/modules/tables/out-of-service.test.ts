@@ -94,8 +94,9 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
       expect((await row(db, full[0])).status).toBe('called');
       // Back in service: the table takes them again.
       await tablesService.updateTable(db, 't1', { status: 'free' });
-      expect((await row(db, a)).tableId).toBe('t1');
-      expect((await row(db, a)).status).toBe('called');
+      const back = [await row(db, a), await row(db, b)].sort((x, y) => (x.queuePosition ?? 0) - (y.queuePosition ?? 0));
+      expect(back.map((m) => m.tableId)).toEqual(['t1', 't1']);
+      expect(back.map((m) => m.status)).toEqual(['called', 'scheduled']);
     } finally { await cleanup(); }
   }, 60000);
 
