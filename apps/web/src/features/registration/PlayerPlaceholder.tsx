@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -20,7 +20,8 @@ type Answer = 'valid' | 'not-valid' | 'unavailable';
 /**
  * `/player`. The address token is asked of `GET /api/player` (only that request carries it). A stored link is
  * opened by the address (the redirect below), so a stored link and an address link go through one path. A stored
- * link is forgotten only when the server answered 404 for that very token; any other failure keeps it.
+ * link is forgotten only when the server answered 404 with the code NOT_FOUND for that very token; a proxy's 404
+ * (an HTML page, no code) and any other failure keep it.
  */
 export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
   const { t } = useTranslation('player');
@@ -52,7 +53,7 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof RpcError && error.status === 404) {
+        if (error instanceof RpcError && error.status === 404 && error.code === 'NOT_FOUND') {
           // Only this very token is forgotten: a stored link the server no longer knows must not loop back.
           if (getStoredPersonalToken() === token) clearStoredPersonalLink();
           setAnswer({ token, attempt: attemptNo, result: 'not-valid' });
@@ -72,10 +73,11 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
 
   if (!searchToken) {
     // A stored link is about to be opened by the redirect above; with none stored, say that a link is needed.
-    return storedToken ? loading : <Notice heading={t('needLinkTitle')}>
-      <p className="text-sm text-muted-foreground">{t('needLinkText')}</p>
-      <RegisterHint />
-    </Notice>;
+    return storedToken ? loading : (
+      <Notice key="need-link" heading={t('needLinkTitle')}>
+        <p className="text-sm text-muted-foreground">{t('needLinkText')}</p>
+      </Notice>
+    );
   }
 
   const current = answer && answer.token === searchToken && answer.attempt === attempt ? answer.result : null;
@@ -83,15 +85,14 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
 
   if (current === 'not-valid') {
     return (
-      <Notice heading={t('notValidTitle')}>
+      <Notice key="not-valid" heading={t('notValidTitle')}>
         <p className="text-sm text-muted-foreground">{t('notValidText')}</p>
-        <RegisterHint />
       </Notice>
     );
   }
 
   return (
-    <Notice heading={t('unavailableTitle')}>
+    <Notice key="unavailable" heading={t('unavailableTitle')}>
       <p className="text-sm text-muted-foreground">{t('unavailableText')}</p>
       <button
         type="button"
@@ -104,23 +105,10 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
   );
 }
 
-/** The registration pointer: the page never claims registration is open; the registration page itself says so. */
-function RegisterHint() {
-  const { t } = useTranslation('player');
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">{t('registerText')}</p>
-      <Link
-        className="min-h-11 py-3 px-4 rounded-lg border font-semibold flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors text-sm"
-        to="/register"
-      >
-        {t('registerLink')}
-      </Link>
-    </>
-  );
-}
-
-/** A neutral card in the style of the registration pages' closed panel; its heading takes focus when shown. */
+/**
+ * A neutral card in the style of the registration pages' closed panel. Its heading takes focus when it is shown;
+ * each kind of notice has its own key, so a change of text moves the focus to the new heading again.
+ */
 function Notice({ heading, children }: { heading: string; children: ReactNode }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -128,7 +116,7 @@ function Notice({ heading, children }: { heading: string; children: ReactNode })
   }, []);
   return (
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex items-center justify-center p-4 md:p-8">
-      <section role="status" className="registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4 w-full max-w-md">
+      <section className="registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4 w-full max-w-md">
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold focus:outline-none">{heading}</h1>
         {children}
       </section>

@@ -44,14 +44,37 @@ describe('REG-003 AC4: /player shows the neutral "link not valid" page and only 
     render(<PlayerPlaceholder searchToken={TOKEN} />);
 
     const heading = await screen.findByRole('heading', { name: 'notValidTitle' });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByText('notValidText')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'registerLink' }).getAttribute('href')).toBe('/register');
+    expect(screen.queryByRole('link')).toBeNull();
     expect(document.body.textContent).not.toContain(TOKEN);
     expect(document.body.textContent).not.toMatch(/zmazan|neexist|patr/i);
   });
 
-  it('REG-003 AC4: the token is sent to /api/player only, as the query and nothing else', async () => {
+  it('REG-003 AC4: a 404 with another code (a proxy page, no NOT_FOUND) shows the retry page and keeps the stored link', async () => {
+    storePersonalLink(TOKEN);
+    mockPlayerGet.mockImplementation(() => Promise.reject(new RpcError(404, 'INTERNAL_ERROR')));
+    render(<PlayerPlaceholder searchToken={TOKEN} />);
+
+    expect(await screen.findByRole('heading', { name: 'unavailableTitle' })).toBeTruthy();
+    expect(screen.queryByText('notValidTitle')).toBeNull();
+    expect(screen.getByRole('button', { name: 'retryBtn' })).toBeTruthy();
+    expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toBe(`/player?token=${TOKEN}`);
+  });
+
+  it('REG-003 AC4: the heading takes focus again when the notice changes from "not valid" to "link needed"', async () => {
+    mockPlayerGet.mockImplementation(notFound);
+    const { rerender } = render(<PlayerPlaceholder searchToken={TOKEN} />);
+    const notValid = await screen.findByRole('heading', { name: 'notValidTitle' });
+    await waitFor(() => expect(document.activeElement).toBe(notValid));
+
+    notValid.blur();
+    rerender(<PlayerPlaceholder />);
+    const needLink = await screen.findByRole('heading', { name: 'needLinkTitle' });
+    await waitFor(() => expect(document.activeElement).toBe(needLink));
+  });
+
+  it('REG-003 AC4: the page asks /api/player once, with the token as its only query value, and never puts it in the title', async () => {
     mockPlayerGet.mockImplementation(notFound);
     render(<PlayerPlaceholder searchToken={TOKEN} />);
     await screen.findByRole('heading', { name: 'notValidTitle' });
