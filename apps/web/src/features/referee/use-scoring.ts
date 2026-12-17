@@ -7,6 +7,7 @@ import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./mat
 import { rememberStoredResult } from "./finish-notice";
 import { useRefereeMatches } from "./use-referee-matches";
 import {
+  setsOf,
   canConfirm,
   canFinish,
   canTap,
@@ -51,11 +52,15 @@ export function stopOf(match: RefereeMatch): Stop | null {
  */
 export function seedOf(match: RefereeMatch): ListSeed | null {
   if (!match.score) return null;
+  // The sets are counted from the finished sets the same list carries (SCO-007 AC1), so the count and the points agree;
+  // an older reply has no finished sets, and then the count it gives is shown.
+  const games = match.score.games ?? null;
   return {
     version: match.version,
     lastTapSeq: match.lock === "own" ? match.score.lastTapSeq : null,
     points: [match.score.pointsA, match.score.pointsB],
-    sets: [match.score.setsA, match.score.setsB],
+    sets: setsOf(games, [match.score.setsA, match.score.setsB]),
+    games,
     currentSet: match.score.currentSet,
     bestOf: toBestOf(match.bestOf),
   };

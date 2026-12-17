@@ -33,7 +33,19 @@ const match = (over: Record<string, unknown> = {}) => ({
   id: 'm1', version: 4, status: 'in_play', stage: 'group', round: 1, queuePosition: 0, divisionName: 'Muži 18-35', groupName: 'Skupina A',
   playerA: { id: 'a', name: 'Jozef Horváth' }, playerB: { id: 'b', name: 'Mária Kováčová' }, refereeName: 'Dušan Hudák', lock: 'own',
   calledAt: null, noShowAt: null, bestOf: 3,
-  score: { currentSet: 2, pointsA: 11, pointsB: 9, setsA: 2, setsB: 0, lastTapSeq: 22 }, ...over,
+  // SCO-007 AC1: the finished sets of the list, the deciding one included (the sets count is counted from them).
+  score: {
+    currentSet: 2,
+    pointsA: 11,
+    pointsB: 9,
+    setsA: 2,
+    setsB: 0,
+    lastTapSeq: 22,
+    games: [
+      { index: 1, pointsA: 11, pointsB: 5 },
+      { index: 2, pointsA: 11, pointsB: 9 },
+    ],
+  }, ...over,
 });
 
 let rerenderScreen: () => void = () => undefined;
@@ -87,7 +99,8 @@ describe('SCO-007 AC1: the question asks the result of a stored won match', () =
     const dialog = await screen.findByRole('dialog', { name: 'score.finish_title' });
     expect(dialog.getAttribute('aria-describedby')).toContain('ref-finish-match-score');
     expect(screen.getByText('score.finish_sets{"a":2,"b":0}')).toBeTruthy();
-    expect(screen.getByText('score.finish_last_set{"a":11,"b":9}')).toBeTruthy();
+    expect(screen.getByText('score.finish_set_points{"set":1,"a":11,"b":5}')).toBeTruthy();
+    expect(screen.getByText('score.finish_set_points{"set":2,"a":11,"b":9}')).toBeTruthy();
     // The names are in the dialog's score block (the panels of the screen show them too, so the dialog is searched).
     expect(within(dialog).getByText('Jozef Horváth')).toBeTruthy();
     expect(within(dialog).getByText('Mária Kováčová')).toBeTruthy();

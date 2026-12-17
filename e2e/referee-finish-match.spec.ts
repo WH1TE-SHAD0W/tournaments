@@ -2,18 +2,27 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 // SCO-007 items 1 and 3 at phone and TV size (the projects phone-webkit and tv-webkit). The server is a fake at the real
 // paths (GET /api/referee/matches, POST /api/referee/matches/:id/tap, /undo, /confirm-set, /finish). It keeps real state:
-// points, sets, the last tap sequence, the version, the answer of every request id, and whether the match is completed
-// (a completed match is off the list, as on the real server). The real server is covered by Vitest
+// points, sets, the finished sets with their points, the last tap sequence, the version, the answer of every request id,
+// and whether the match is completed (a completed match is off the list, as on the real server). A list without the
+// finished sets (an older server) is a switch of the fake. The real server is covered by Vitest
 // (finish-match-real-server.test.tsx).
 
 const NAME_A = 'Jozef Horváth';
 const NAME_B = 'Mária Kováčová';
+
+interface FinishedSet {
+  index: number;
+  pointsA: number;
+  pointsB: number;
+}
 
 interface FakeServer {
   bestOf: 3 | 5 | 7;
   points: [number, number];
   sets: [number, number];
   currentSet: number;
+  /** The finished sets with their points, in order (the list's `games`). */
+  games: FinishedSet[];
   lastSeq: number;
   version: number;
   /** Who scored each point, in order: what an undo takes back. */
@@ -27,6 +36,8 @@ interface FakeServer {
   loseFinishes: number;
   /** When set, every finish is refused with this code and nothing is stored. */
   refuseFinish: string | null;
+  /** False: the list is an older reply without the finished sets (`games` missing). */
+  withGames: boolean;
   names: [string, string];
 }
 
@@ -58,6 +69,8 @@ function matchOf(server: FakeServer) {
       setsA: server.sets[0],
       setsB: server.sets[1],
       lastTapSeq: server.lastSeq,
+      // SCO-007 AC1: the finished sets, the same source as the sets count of the list.
+      ...(server.withGames ? { games: server.games.map((g) => ({ ...g })) } : {}),
     },
   };
 }
@@ -86,6 +99,7 @@ function applyConfirm(server: FakeServer, seq: number) {
   server.sets[winner] += 1;
   server.version += 1;
   server.lastSeq = seq;
+  server.games.push({ index, pointsA: server.points[0], pointsB: server.points[1] });
   const stored = { index, pointsA: server.points[0], pointsB: server.points[1], startedAt: null, endedAt: '2026-12-29T10:00:00.000Z' };
   if (wonMatch(server)) {
     // The final score stays on the live row; no set opens.
@@ -121,13 +135,23 @@ function applyUndo(server: FakeServer, seq: number) {
 
 async function stubScoring(
   page: Page,
-  start: { points: [number, number]; sets?: [number, number]; currentSet?: number; lastSeq: number; bestOf?: 3 | 5 | 7; names?: [string, string] },
+  start: {
+    points: [number, number];
+    sets?: [number, number];
+    currentSet?: number;
+    games?: FinishedSet[];
+    lastSeq: number;
+    bestOf?: 3 | 5 | 7;
+    names?: [string, string];
+    withGames?: boolean;
+  },
 ): Promise<FakeServer> {
   const server: FakeServer = {
     bestOf: start.bestOf ?? 3,
     points: [...start.points],
     sets: [...(start.sets ?? [0, 0])],
     currentSet: start.currentSet ?? 1,
+    games: (start.games ?? []).map((g) => ({ ...g })),
     lastSeq: start.lastSeq,
     version: 3,
     history: [],
@@ -136,6 +160,7 @@ async function stubScoring(
     completed: false,
     loseFinishes: 0,
     refuseFinish: null,
+    withGames: start.withGames ?? true,
     names: start.names ?? [NAME_A, NAME_B],
   };
   await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
@@ -183,20 +208,29 @@ const finishCancel = (page: Page) => page.getByRole('button', { name: 'Pokračov
 const finishOpen = (page: Page) => page.getByRole('button', { name: 'Potvrdiť výsledok zápasu', exact: true });
 const setConfirm = (page: Page) => page.getByRole('button', { name: 'Potvrdiť ukončenie setu', exact: true });
 const undoButton = (page: Page) => page.getByRole('button', { name: 'Späť', exact: true });
+const setList = (page: Page) => finishDialog(page).locator('.ref-finish-match-sets li');
 
-test('SCO-007 AC1, AC3: the finishing set asks the set; the confirmed set asks the result; the result is stored, the referee goes back to the list with the notice once, and the match is gone from the list', async ({ page }) => {
-  // One set won by A already (2 sets needed in a best of 3): the first set is 1:0, the second is finished by the taps.
-  const server = await stubScoring(page, { points: [10, 9], sets: [1, 0], currentSet: 2, lastSeq: 20 });
+// Two sets won by A, the deciding one (11:9) included: the list carries both, the sets count is counted from them.
+const TWO_SETS: FinishedSet[] = [
+  { index: 1, pointsA: 11, pointsB: 5 },
+  { index: 2, pointsA: 11, pointsB: 9 },
+];
+
+test('SCO-007 AC1, AC3: the finishing set asks the set; the confirmed set asks the result with every set; the result is stored, the referee goes back to the list with the notice once, and the match is gone from the list', async ({ page }) => {
+  // One set won by A already (2 sets needed in a best of 3): the first set is 11:5, the second is finished by the taps.
+  const server = await stubScoring(page, { points: [10, 9], sets: [1, 0], currentSet: 2, games: [{ index: 1, pointsA: 11, pointsB: 5 }], lastSeq: 20 });
   await page.goto('/referee/match/m1');
   await panelA(page).click();
   // SCO-006: the set question first; it is not the result question.
   await expect(setConfirm(page)).toBeVisible();
   await expect(setConfirm(page)).toBeEnabled();
   await setConfirm(page).click();
-  // SCO-007 AC1: the won match asks the result, with the names, the sets and the deciding set's points.
+  // SCO-007 AC1: the won match asks the result, with the names, the sets and the points of every set.
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 2 — 0');
-  await expect(finishDialog(page)).toContainText('Posledný set 11 — 9');
+  await expect(setList(page)).toHaveCount(2);
+  await expect(setList(page).nth(0)).toHaveText('Set 1: 11 — 5');
+  await expect(setList(page).nth(1)).toHaveText('Set 2: 11 — 9');
   await expect(finishDialog(page).getByText(NAME_A, { exact: true })).toBeVisible();
   await expect(finishDialog(page).getByText(NAME_B, { exact: true })).toBeVisible();
   // The safe button starts, the buttons are 44 px, and the sheet is described by its result.
@@ -222,7 +256,7 @@ test('SCO-007 AC1, AC3: the finishing set asks the set; the confirmed set asks t
 });
 
 test('SCO-007 AC3: a match stored as completed does not ask the result again on a reload; the screen says the match is not found', async ({ page }) => {
-  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, lastSeq: 30 });
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.completed = true;
   await page.goto('/referee/match/m1');
   await expect(page.getByText('Zápas sa nenašiel.', { exact: false })).toBeVisible();
@@ -230,11 +264,12 @@ test('SCO-007 AC3: a match stored as completed does not ask the result again on 
   expect(server.finishIds).toHaveLength(0);
 });
 
-test('SCO-007 AC1: a reload with a won but unfinished match asks the result by itself; Cancel keeps it open and the visible button brings the question back', async ({ page }) => {
-  await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, lastSeq: 30 });
+test('SCO-007 AC1: a reload with a won but unfinished match asks the result by itself with every set; Cancel keeps it open and the visible button brings the question back', async ({ page }) => {
+  await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   await page.goto('/referee/match/m1');
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 2 — 0');
+  await expect(setList(page)).toHaveText(['Set 1: 11 — 5', 'Set 2: 11 — 9']);
   await finishCancel(page).click();
   await expect(finishDialog(page)).toHaveCount(0);
   await expect(undoButton(page)).toBeEnabled();
@@ -243,8 +278,20 @@ test('SCO-007 AC1: a reload with a won but unfinished match asks the result by i
   await expect(finishDialog(page)).toBeVisible();
 });
 
+test('SCO-007 AC1: an older reply without the finished sets shows the sets only, and the question still works', async ({ page }) => {
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30, withGames: false });
+  await page.goto('/referee/match/m1');
+  await expect(finishDialog(page)).toBeVisible();
+  await expect(finishDialog(page)).toContainText('Sety 2 — 0');
+  await expect(setList(page)).toHaveCount(0);
+  await expect(finishConfirm(page)).toBeEnabled();
+  await finishConfirm(page).click();
+  await expect(page).toHaveURL(/\/referee\/?$/);
+  expect(server.completed).toBe(true);
+});
+
 test('SCO-007 AC3: a lost answer for the result is sent again with the same request id, and the match is stored', async ({ page }) => {
-  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, lastSeq: 30 });
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.loseFinishes = 1;
   await page.goto('/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
@@ -257,7 +304,7 @@ test('SCO-007 AC3: a lost answer for the result is sent again with the same requ
 });
 
 test('SCO-007 AC3: a refused result says it is not stored; the question closes and does not come back by itself', async ({ page }) => {
-  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, lastSeq: 30 });
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.refuseFinish = 'STALE_VERSION';
   await page.goto('/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
@@ -269,17 +316,33 @@ test('SCO-007 AC3: a refused result says it is not stored; the question closes a
   await expect(finishOpen(page)).toBeVisible();
 });
 
-test('SCO-007 AC1: a best of 7 with long names and 4:3 in sets reads on a phone: names wrap, the sets and the last set are shown, and nothing overflows', async ({ page }) => {
+test('SCO-007 AC1: a best of 7 with long names and 4:3 in sets reads on a phone: every set is listed, names wrap, and the buttons stay in view', async ({ page }) => {
   const longA = 'Alexandra Kováčová-Hudáková z Horného konca';
   const longB = 'Bartolomej Šimkovič-Trnavský';
-  await stubScoring(page, { points: [11, 4], sets: [4, 3], currentSet: 8, lastSeq: 60, bestOf: 7, names: [longA, longB] });
+  // Seven sets: A won 1, 3, 5 and 7 (4 sets), B won 2, 4 and 6 (3 sets). The deciding seventh set is 11:4.
+  const games: FinishedSet[] = [
+    { index: 1, pointsA: 11, pointsB: 5 },
+    { index: 2, pointsA: 5, pointsB: 11 },
+    { index: 3, pointsA: 11, pointsB: 9 },
+    { index: 4, pointsA: 9, pointsB: 11 },
+    { index: 5, pointsA: 11, pointsB: 7 },
+    { index: 6, pointsA: 7, pointsB: 11 },
+    { index: 7, pointsA: 11, pointsB: 4 },
+  ];
+  await stubScoring(page, { points: [11, 4], sets: [4, 3], currentSet: 7, games, lastSeq: 60, bestOf: 7, names: [longA, longB] });
   await page.goto('/referee/match/m1');
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 4 — 3');
-  await expect(finishDialog(page)).toContainText('Posledný set 11 — 4');
+  await expect(setList(page)).toHaveCount(7);
+  await expect(setList(page).nth(6)).toHaveText('Set 7: 11 — 4');
   await expect(finishDialog(page).getByText(longA, { exact: true })).toBeVisible();
   await expect(finishDialog(page).getByText(longB, { exact: true })).toBeVisible();
   await noOverflow(page);
-  const box = await finishDialog(page).boundingBox();
-  expect(box?.width ?? 0).toBeLessThanOrEqual(1920);
+  // The buttons are on the screen, not under its bottom edge.
+  const viewport = page.viewportSize();
+  for (const button of [finishConfirm(page), finishCancel(page)]) {
+    const box = await button.boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
+    await expect(button).toBeVisible();
+  }
 });

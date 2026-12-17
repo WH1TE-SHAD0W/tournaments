@@ -361,3 +361,6 @@
 .ref-finish-match-score .ref-finish-last-set { width: 100%; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
 /* The finish buttons are 44 px tall on every screen size (SCO-007 item 1, the 44 px rule); the fractional layout of a TV box is 43.99 px. */
 .ref-finish-match-action { min-height: 44px; }
+/* SCO-007 AC1: every finished set's points, one chip per set, wrapping on a 390 px phone (best of 7 fits, the buttons stay in view). */
+.ref-finish-match-sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.ref-finish-match-sets li { padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; }

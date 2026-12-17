@@ -3,10 +3,11 @@ import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CONFIRM_GRACE_MS } from "./FinishSetDialog";
 import { useDialogFocus } from "./use-dialog-focus";
+import type { FinishedSet } from "./tap-queue";
 
 /**
  * The question that finishes the match (SCO-007 AC1, AC2, AC3): "Potvrdiť výsledok zápasu" with the result in sets (both
- * names and the sets won) and the points of the deciding set. The safe start is "Pokračovať v zápase" (cancel); the
+ * names and the sets won) and the points of every finished set. The safe start is "Pokračovať v zápase" (cancel); the
  * confirm is off for the first moment after the question opens. While the finish is out the dialog says it waits and
  * both buttons are off. Port of the prototype's `sheet === "finish"` in `referee-console.tsx`; the winner picker of the
  * prototype is not here, because the server takes the winner from the confirmed sets (SCO-007 AC2).
@@ -14,7 +15,7 @@ import { useDialogFocus } from "./use-dialog-focus";
 export function FinishMatchDialog({
   names,
   sets,
-  lastSet,
+  games,
   waiting,
   deskHint,
   onConfirm,
@@ -24,8 +25,8 @@ export function FinishMatchDialog({
   names: [string, string];
   /** Sets won by each side, the confirmed ones (the result in sets). */
   sets: [number, number];
-  /** Points of the deciding set (the confirmed score the server keeps for a won match). */
-  lastSet: [number, number];
+  /** Every finished set with its points, in order, the deciding one included; null when the list did not carry them. */
+  games: FinishedSet[] | null;
   waiting: boolean;
   /** No answer for 30 s while the finish waits: the dialog says to call the desk, inside the dialog so it is seen. */
   deskHint: boolean;
@@ -64,8 +65,14 @@ export function FinishMatchDialog({
             <span>{names[0]}</span>
             <strong className="ref-finish-score-points">{t("score.finish_sets", { a: sets[0], b: sets[1] })}</strong>
             <span>{names[1]}</span>
-            <span className="ref-finish-last-set">{t("score.finish_last_set", { a: lastSet[0], b: lastSet[1] })}</span>
           </div>
+          {games !== null && games.length > 0 && (
+            <ol className="ref-finish-match-sets">
+              {games.map((g) => (
+                <li key={g.index}>{t("score.finish_set_points", { set: g.index, a: g.pointsA, b: g.pointsB })}</li>
+              ))}
+            </ol>
+          )}
           {waiting && <p className="ref-score-pending" role="status">{t("score.finish_waiting")}</p>}
           {waiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.finish_call_desk")}</p>}
           <button type="button" className="ref-primary-button ref-finish-match-action" disabled={waiting || !armed} onClick={onConfirm}>

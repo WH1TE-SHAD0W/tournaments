@@ -165,7 +165,7 @@
     "finish_title": "Potvrdiť výsledok zápasu",
     "finish_text": "Zápas je rozhodnutý. Skontroluj výsledok a potvrď ho, alebo pokračuj v zápase.",
     "finish_sets": "Sety {{a}} — {{b}}",
-    "finish_last_set": "Posledný set {{a}} — {{b}}",
+    "finish_set_points": "Set {{set}}: {{a}} — {{b}}",
     "finish_confirm": "Potvrdiť výsledok",
     "finish_cancel": "Pokračovať v zápase",
     "finish_waiting": "Čaká sa na odpoveď servera na uloženie výsledku. Panely a Späť sú dočasne vypnuté.",

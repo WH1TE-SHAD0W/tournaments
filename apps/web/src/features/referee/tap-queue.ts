@@ -39,6 +39,30 @@ export type Stop =
   | 'not-found' // not in the list (finished or unknown) or 404
   | 'invalid'; // INVALID_STATE: the match or set cannot take points now
 
+/** One finished set of a match: its number and its points (the server's `games`, SCO-007 AC1). */
+export interface FinishedSet {
+  index: number;
+  pointsA: number;
+  pointsB: number;
+}
+
+/** The sets won by each side, counted from the finished sets when they are known; otherwise the fallback (the count the reply gave). */
+export function setsOf(games: FinishedSet[] | null | undefined, fallback: [number, number]): [number, number] {
+  if (games == null) return fallback;
+  return [games.filter((g) => g.pointsA > g.pointsB).length, games.filter((g) => g.pointsB > g.pointsA).length];
+}
+
+/** The finished sets with one set stored: the same number is replaced, the list stays in set order. Null stays null. */
+export function withSet(games: FinishedSet[] | null | undefined, set: FinishedSet): FinishedSet[] | null {
+  if (games == null) return null;
+  return [...games.filter((g) => g.index !== set.index), { index: set.index, pointsA: set.pointsA, pointsB: set.pointsB }].sort((a, b) => a.index - b.index);
+}
+
+/** The finished sets without the sets from `index` on: an undo that reopens a set takes its points back. Null stays null. */
+export function withoutSetsFrom(games: FinishedSet[] | null | undefined, index: number): FinishedSet[] | null {
+  return games == null ? null : games.filter((g) => g.index < index);
+}
+
 /** What the server last confirmed. Never includes waiting taps. */
 export interface Confirmed {
   version: number;
@@ -47,6 +71,11 @@ export interface Confirmed {
   sets: [number, number];
   currentSet: number;
   bestOf: BestOf | null;
+  /**
+   * The finished sets with their points, in order (SCO-007 AC1), or null when the list that gave the score did not carry
+   * them (an older server). The sets count is counted from these when they are known: one source for both.
+   */
+  games?: FinishedSet[] | null;
   /** True only when the server stored a won set (a confirm reply that says `matchWon`, or a refusal's state). */
   matchWon: boolean;
 }
@@ -212,6 +241,8 @@ export interface ConfirmReply {
 
 /** What the list says about the match (only what this screen needs). `lastTapSeq` is null unless this phone holds it. */
 export interface ListSeed {
+  /** The finished sets with their points, or null when the list did not carry them. */
+  games?: FinishedSet[] | null;
   version: number;
   lastTapSeq: number | null;
   points: [number, number];
@@ -397,14 +428,15 @@ export function confirmedFromMatch(match: {
   version: number;
   bestOf: number;
   live: { currentSet: number; pointsA: number; pointsB: number; lastTapSeq: number } | null;
-  games: { pointsA: number; pointsB: number }[];
+  games: { index: number; pointsA: number; pointsB: number }[];
 }): Confirmed | null {
   if (!match.live) return null;
   return {
     version: match.version,
     lastTapSeq: match.live.lastTapSeq,
     points: [match.live.pointsA, match.live.pointsB],
-    sets: [match.games.filter((g) => g.pointsA > g.pointsB).length, match.games.filter((g) => g.pointsB > g.pointsA).length],
+    sets: setsOf(match.games, [0, 0]),
+    games: match.games.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
     currentSet: match.live.currentSet,
     bestOf: toBestOf(match.bestOf),
     matchWon: false,
@@ -466,7 +498,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
           version: seed.version,
           lastTapSeq: seed.lastTapSeq ?? state.confirmed?.lastTapSeq ?? 0,
           points: seed.points,
-          sets: seed.sets,
+          sets: setsOf(seed.games, seed.sets),
+          games: seed.games,
           currentSet: seed.currentSet,
           bestOf: seed.bestOf,
           matchWon: false,
@@ -504,7 +537,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
             version: reply.version,
             lastTapSeq: reply.seq,
             points: reply.points,
-            sets: reply.sets,
+            sets: setsOf(state.confirmed?.games ?? null, reply.sets),
+            games: state.confirmed?.games ?? null,
             currentSet: reply.currentSet,
             bestOf: state.confirmed?.bestOf ?? null,
             matchWon: false,
@@ -613,7 +647,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
           version: reply.version,
           lastTapSeq: reply.seq,
           points: reply.points,
-          sets: reply.sets,
+          sets: setsOf(withoutSetsFrom(state.confirmed?.games ?? null, reply.currentSet), reply.sets),
+          games: withoutSetsFrom(state.confirmed?.games ?? null, reply.currentSet),
           currentSet: reply.currentSet,
           bestOf: state.confirmed?.bestOf ?? null,
           matchWon: false,
@@ -701,7 +736,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
             version: reply.version,
             lastTapSeq: reply.seq,
             points: reply.matchWon ? [reply.set.pointsA, reply.set.pointsB] : [0, 0],
-            sets: reply.sets,
+            sets: setsOf(withSet(before?.games ?? null, reply.set), reply.sets),
+            games: withSet(before?.games ?? null, reply.set),
             currentSet: reply.next ? reply.next.currentSet : reply.set.index,
             bestOf: before?.bestOf ?? null,
             matchWon: reply.matchWon,

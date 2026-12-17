@@ -160,7 +160,7 @@ describe('SCO-006 AC2: the reply replaces the confirmed state: sets, points at 0
   it('SCO-006 AC2: a confirmed set opens the next set at 0:0 with the raised version, and says the set is stored', () => {
     const s = reduceTap(confirmStart(base()), { type: 'set-confirmed', requestId: 'confirm-1', reply: confirmReply() });
     expect(s.confirm).toBeNull();
-    expect(s.confirmed).toEqual({ version: 5, lastTapSeq: 21, points: [0, 0], sets: [1, 0], currentSet: 2, bestOf: 3, matchWon: false });
+    expect(s.confirmed).toEqual({ version: 5, lastTapSeq: 21, points: [0, 0], sets: [1, 0], games: null, currentSet: 2, bestOf: 3, matchWon: false });
     expect(s.notice).toEqual({ kind: 'set-confirmed', dropped: 0, confirm: true });
     expect(finishPromptOpen(s)).toBe(false);
     expect(canTap(s)).toBe(true);
@@ -285,7 +285,7 @@ describe('SCO-008 AC1 with SCO-006: an undo of a confirmed set reopens it, and t
   it('SCO-008 AC1: undo after a confirmed set gives the finished score again: the question opens and the set number and the sets are the reopened ones', () => {
     const confirmed = reduceTap(confirmStart(base()), { type: 'set-confirmed', requestId: 'confirm-1', reply: confirmReply() });
     const reopened = undoOf(confirmed, {});
-    expect(reopened.confirmed).toEqual({ version: 6, lastTapSeq: 22, points: [11, 9], sets: [0, 0], currentSet: 1, bestOf: 3, matchWon: false });
+    expect(reopened.confirmed).toEqual({ version: 6, lastTapSeq: 22, points: [11, 9], sets: [0, 0], games: null, currentSet: 1, bestOf: 3, matchWon: false });
     expect(finishPromptOpen(reopened)).toBe(true);
     expect(canTap(reopened)).toBe(false);
   });

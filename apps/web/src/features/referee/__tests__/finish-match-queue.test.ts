@@ -44,7 +44,7 @@ const finishReply = (over: Partial<FinishReply> = {}): FinishReply => ({
 });
 
 /** A list that shows the same match with the same score (a refetch), as the phone that holds it. */
-const listSeed = (over: Partial<{ version: number; lastTapSeq: number | null; sets: [number, number]; points: [number, number]; bestOf: 3 | 5 | 7 | null; currentSet: number }> = {}) => ({
+const listSeed = (over: Partial<{ version: number; lastTapSeq: number | null; sets: [number, number]; points: [number, number]; bestOf: 3 | 5 | 7 | null; currentSet: number; games: { index: number; pointsA: number; pointsB: number }[] | null }> = {}) => ({
   version: 4,
   lastTapSeq: 22 as number | null,
   points: [11, 9] as [number, number],
@@ -221,5 +221,54 @@ describe('SCO-007 AC3: the result is stored, or the screen says what is true', (
     expect(stopped.finish).toBeNull();
     expect(stopped.stored).toBe(false);
     expect(stopped.notice).toMatchObject({ kind: 'stopped', finish: true });
+  });
+});
+
+describe('SCO-007 AC1: every finished set and its points, from one source', () => {
+  it('SCO-007 AC1: a confirmed set adds its points to the finished sets, and the sets count is counted from them', () => {
+    const before = stateOf(won({ sets: [1, 0], matchWon: false, currentSet: 2, points: [11, 9], games: [{ index: 1, pointsA: 11, pointsB: 5 }] }));
+    const confirming = reduceTap(reduceTap(before, { type: 'confirm-start', requestId: 'cf-1' }), { type: 'confirm-sent' });
+    const stored = reduceTap(confirming, {
+      type: 'set-confirmed',
+      requestId: 'cf-1',
+      reply: {
+        seq: 23,
+        version: 5,
+        set: { index: 2, pointsA: 11, pointsB: 9, startedAt: null, endedAt: '2026-12-29T10:00:00.000Z' },
+        sets: [2, 0],
+        matchWon: true,
+        next: null,
+      },
+    });
+    expect(stored.confirmed?.games).toEqual([
+      { index: 1, pointsA: 11, pointsB: 5 },
+      { index: 2, pointsA: 11, pointsB: 9 },
+    ]);
+    expect(stored.confirmed?.sets).toEqual([2, 0]);
+  });
+
+  it('SCO-007 AC1: an undo that reopens the deciding set takes its points back, and the sets count follows them', () => {
+    const won2 = stateOf(won({ games: [{ index: 1, pointsA: 11, pointsB: 5 }, { index: 2, pointsA: 11, pointsB: 9 }] }));
+    const undoing = reduceTap(reduceTap(won2, { type: 'undo-start', requestId: 'un-1' }), { type: 'undo-sent' });
+    const reopened = reduceTap(undoing, {
+      type: 'undone',
+      requestId: 'un-1',
+      reply: { seq: 23, version: 5, currentSet: 2, points: [10, 9], sets: [1, 0], server: 'A', setFinished: false, matchWon: false, reopened: true },
+    });
+    expect(reopened.confirmed?.games).toEqual([{ index: 1, pointsA: 11, pointsB: 5 }]);
+    expect(reopened.confirmed?.sets).toEqual([1, 0]);
+  });
+
+  it('SCO-007 AC1: the sets count of a list is counted from its finished sets, so the count and the points cannot disagree', () => {
+    const seed = listSeed({ sets: [9, 9], games: [{ index: 1, pointsA: 11, pointsB: 5 }, { index: 2, pointsA: 11, pointsB: 9 }] });
+    const state = reduceTap(initialTapState, { type: 'list', stop: null, seed, fetchedAt: 1 });
+    expect(state.confirmed?.sets).toEqual([2, 0]);
+    expect(state.confirmed?.games).toEqual(seed.games);
+  });
+
+  it('SCO-007 AC1: a list without the finished sets (an older reply) gives the count it has and no points', () => {
+    const state = reduceTap(initialTapState, { type: 'list', stop: null, seed: listSeed(), fetchedAt: 1 });
+    expect(state.confirmed?.sets).toEqual([2, 0]);
+    expect(state.confirmed?.games ?? null).toBeNull();
   });
 });

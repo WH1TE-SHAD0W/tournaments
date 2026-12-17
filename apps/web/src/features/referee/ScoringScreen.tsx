@@ -218,7 +218,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
           <FinishMatchDialog
             names={[match.playerA.name, match.playerB.name]}
             sets={[confirmed.sets[0], confirmed.sets[1]]}
-            lastSet={[confirmed.points[0], confirmed.points[1]]}
+            games={confirmed.games ?? null}
             waiting={s.finishWaiting}
             deskHint={s.deskHint}
             onConfirm={s.confirmFinish}
