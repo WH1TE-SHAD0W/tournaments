@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import * as schema from '../db/schema.js';
 import type { Db } from './db.js';
+import { requireDatabaseUrl } from './database-url.js';
 
 
 /** Upper bound for waiting until the pool's connections have really closed. */
@@ -36,7 +37,7 @@ export async function createTestDatabase(
 ): Promise<
   TestDatabase & { connectionString: string }
 > {
-  const rootUrl = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
+  const rootUrl = requireDatabaseUrl();
   
   const url = new URL(rootUrl);
   const dbName = `test_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
