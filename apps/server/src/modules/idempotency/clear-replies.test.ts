@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { idempotencyRequests } from './schema.js';
-import { clearRepliesMentioning, createIdempotencyService, openStoredReply, REPLY_RETENTION_MS } from './service.js';
-import { ENCRYPTED_PREFIX } from './crypto.js';
+import { clearRepliesMentioning, createIdempotencyService, openStoredReply, REPLY_RETENTION_MS, ROUTE_ENDINGS_WITHOUT_PLAYERS } from './service.js';
+import { ENCRYPTED_PREFIX, encryptReply, replyAad } from './crypto.js';
 
 const ID = '11111111-2222-4333-8444-555555555555';
 const OTHER = '99999999-2222-4333-8444-555555555555';
@@ -43,6 +43,35 @@ describe('PLT-001 AC2 & PRV-004 AC1: clearing stored replies that mention a play
       expect((await open('req-old')).opened).toMatchObject({ body: { player: { id: ID } } });
       const [claim] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-claim'));
       expect(claim.status).toBe(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: 20,000 tap replies are skipped and 5,000 other encrypted replies are opened in a few seconds', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      expect(ROUTE_ENDINGS_WITHOUT_PLAYERS).toContain('/tap');
+      const tapRoute = 'POST /api/referee/matches/00000000-0000-4000-8000-000000000001/tap';
+      // Tap rows hold unreadable text on purpose: if they were opened they would be counted as unreadable.
+      await db.execute(`insert into idempotency_requests (request_id, route, status, response_body)
+        select 'tap-' || g, '${tapRoute}', 200, 'enc1.not-a-real-ciphertext' from generate_series(1, 20000) g` as never);
+      const rows = Array.from({ length: 5000 }, (_, i) => {
+        const requestId = `other-${i}`;
+        const body = JSON.stringify({ player: { id: i === 4321 ? ID : `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` } });
+        const responseBody = encryptReply(replyAad(requestId, ROUTE, 201), JSON.stringify({ body }));
+        return { requestId, route: ROUTE, status: 201, responseBody };
+      });
+      for (let i = 0; i < rows.length; i += 1000) await db.insert(idempotencyRequests).values(rows.slice(i, i + 1000));
+
+      const started = performance.now();
+      const result = await clearRepliesMentioning(db, ID);
+      const ms = Math.round(performance.now() - started);
+      console.log(`clearRepliesMentioning over 25,000 rows (20,000 tap, 5,000 other): ${ms} ms`);
+      expect(result).toEqual({ cleared: 1, unreadable: 0 });
+      expect(ms).toBeLessThan(10_000);
+      const [row] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'other-4321'));
+      expect(await openStoredReply(db, row, ROUTE)).toMatchObject({ body: { cleared: true } });
     } finally {
       await cleanup();
     }

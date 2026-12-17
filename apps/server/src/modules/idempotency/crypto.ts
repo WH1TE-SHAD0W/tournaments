@@ -37,12 +37,17 @@ export function encryptReply(aad: string, plaintext: string): string {
   return ENCRYPTED_PREFIX + Buffer.concat([nonce, body, cipher.getAuthTag()]).toString('base64url');
 }
 
+/** The key of stored replies, derived once; pass it to `decryptReply` when opening many rows. */
+export function replyKey(): Buffer {
+  return derive(KEY_LABEL);
+}
+
 /** Returns the plaintext, or null when the value cannot be read (changed secret, other id, route or status, damaged). */
-export function decryptReply(aad: string, stored: string): string | null {
+export function decryptReply(aad: string, stored: string, key: Buffer = derive(KEY_LABEL)): string | null {
   try {
     const raw = Buffer.from(stored.slice(ENCRYPTED_PREFIX.length), 'base64url');
     if (raw.length < 12 + 16) return null;
-    const decipher = createDecipheriv('aes-256-gcm', derive(KEY_LABEL), raw.subarray(0, 12));
+    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
     decipher.setAAD(Buffer.from(aad, 'utf8'));
     decipher.setAuthTag(raw.subarray(raw.length - 16));
     return Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString('utf8');

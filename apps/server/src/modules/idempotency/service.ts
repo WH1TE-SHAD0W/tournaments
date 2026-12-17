@@ -1,11 +1,11 @@
-import { and, eq, gte, lt, not, like } from 'drizzle-orm';
+import { and, eq, gte, lt, not, like, notLike } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { idempotencyRequests } from './schema.js';
-import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad } from './crypto.js';
+import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad, replyKey } from './crypto.js';
 
 /** Stored replies are removed after this long (Default on PLT-001 item 2). */
 export const REPLY_RETENTION_MS = 48 * 60 * 60 * 1000;
@@ -376,6 +376,13 @@ async function runClaimed(
  * the merge of two players (#348) and by "delete this player" (#292). Runs on `db`, which may be a
  * transaction. A row that cannot be opened is left alone and counted as `unreadable`.
  */
+/**
+ * Routes whose replies can never hold a player (they carry match state only), so
+ * `clearRepliesMentioning` does not open them: with a tournament of taps there are many. Each entry
+ * is a route ending (`<METHOD> <path>`); add a route here only if its reply has no player id or name.
+ */
+export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap'] as const;
+
 export async function clearRepliesMentioning(
   db: Db,
   playerId: string,
@@ -389,14 +396,16 @@ export async function clearRepliesMentioning(
       and(
         not(eq(idempotencyRequests.status, PENDING_STATUS)),
         gte(idempotencyRequests.createdAt, new Date(now.getTime() - REPLY_RETENTION_MS)),
+        ...ROUTE_ENDINGS_WITHOUT_PLAYERS.map((ending) => notLike(idempotencyRequests.route, `%${ending}`)),
       ),
     );
+  const key = replyKey(); // derived once for all rows
   let cleared = 0;
   let unreadable = 0;
   for (const row of rows) {
     let text: string | null;
     if (row.responseBody.startsWith(ENCRYPTED_PREFIX)) {
-      const plain = decryptReply(replyAad(row.requestId, row.route, row.status), row.responseBody);
+      const plain = decryptReply(replyAad(row.requestId, row.route, row.status), row.responseBody, key);
       text = plain === null ? null : (JSON.parse(plain) as Envelope).body;
     } else {
       text = row.responseBody;
