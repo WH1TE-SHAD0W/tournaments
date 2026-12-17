@@ -25,9 +25,13 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
+  // The details form (ADM-002 AC1) reads the tournament behind the session; synthetic values only.
+  await page.route('**/api/admin/tournament', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) }));
   // The divisions screen (admin-divisions.spec.ts) reads these two; an empty tournament answers them.
   await page.route('**/api/admin/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 }
+
+const ADMIN_TOURNAMENT = { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', version: 'v1' };
 
 const SECTIONS = [
   ['setup', 'Nastavenie turnaja'],
@@ -58,6 +62,7 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
     // The players, divisions and groups have their own screens; the other sections still show the placeholder.
     if (id === 'divisions') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie.')).toBeVisible();
     else if (id === 'groups') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
+    else if (id === 'setup') await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
     else if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
 });
@@ -103,4 +108,35 @@ test('ADM-001 AC2: a failed sign-out stays in the console and says so', async ({
   await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
   await expect(page.getByRole('alert')).toContainText('Odhlásenie sa nepodarilo');
   await expect(page).toHaveURL(/\/admin\/players$/);
+});
+
+test('ADM-002 AC1: the details form loads, saves name, venue and date with the version it showed, and keeps 44 px targets', async ({ page }) => {
+  await fakeServer(page);
+  let sent: unknown = null;
+  await page.route('**/api/admin/tournament', (route) => {
+    if (route.request().method() !== 'PATCH') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) });
+    }
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16', status: 'Draft', version: 'v2' }),
+    });
+  });
+  await page.goto('/admin/setup');
+  const name = page.getByLabel('NÁZOV TURNAJA');
+  const venue = page.getByLabel('MIESTO KONANIA');
+  const date = page.getByLabel('DÁTUM ZAČIATKU');
+  await expect(name).toHaveValue('Rally Open');
+  await expect(page.getByText('Zobrazí sa ako 29. decembra 2026')).toBeVisible();
+  for (const field of [name, venue, date, page.getByRole('button', { name: 'Uložiť nastavenie' })]) {
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await name.fill('Jesenný pohár');
+  await venue.fill('Košice');
+  await date.fill('2027-01-16');
+  await page.getByRole('button', { name: 'Uložiť nastavenie' }).click();
+  await expect(page.getByText('Nastavenie turnaja je uložené.')).toBeVisible();
+  expect(sent).toEqual({ name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16', expectedVersion: 'v1' });
 });
