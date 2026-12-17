@@ -16,5 +16,6 @@ Every runbook follows the same rules:
 | Runbook | Use it when | Owner issues it serves |
 |---|---|---|
 | [server-setup.md](server-setup.md) | You set up the DNS, the two VMs, the Cloudflare Tunnels, the mailbox, Turnstile, Sentry, the edge rate limits and the `.env` files, in this order. | #54, #71, #82, #83, #84, #72, #94, #204 |
+| [deploy-and-rollback.md](deploy-and-rollback.md) | You deploy a tag to staging, create the two admin accounts, check that a deploy is healthy, promote the same tag to production, roll back, or prepare for the 27 December freeze. | #227, #250, #251, #679 |
 
 More runbooks are added here as they are written.

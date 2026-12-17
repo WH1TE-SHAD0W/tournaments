@@ -1,0 +1,233 @@
+# Runbook: deploy, check, promote and roll back
+
+For the owner. Serves #227 (first deploy to staging), #251 (admin accounts), #250 (promote to production)
+and #679. Requirements: ADM-001 item 3 (`docs/specs/admin.md`), PLT-008 item 3 (`docs/specs/platform.md`).
+Nothing is marked delivered by this page. Read [server-setup.md](server-setup.md) first: VMs, tunnels,
+mail, Turnstile, Sentry and `.env` are there, and this page links to them.
+
+**Every step on this page is not tried yet.** Written from `main` on 17 December 2026.
+
+---
+
+## ROLLBACK (read this first)
+
+1. **Do not use `previous`.** Use the full SHA you wrote down for the last good deploy, or the SHA printed
+   after `Way back to the last healthy tag` in a failure output.
+2. If the script says `Nothing was changed`, **do not roll back.** The running version is unchanged.
+3. **Check out that SHA first** (section 2.1 with `<last-good-sha>`). Clone and tag must match.
+4. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
+5. If the newer version ran a migration, read section 5.2 before anything else.
+6. A first production deploy has no earlier tag: **no way back** from it (section 4).
+
+---
+
+## 1. Checklist
+
+**Before**
+- [ ] server-setup steps 1 to 7 are done for this stack, including the `.env`.
+- [ ] The SHA is merged on `main` and its CI is green. The image is built on every push to `main` even
+      when CI is red (`.github/workflows/image.yml:5`), so check CI yourself.
+- [ ] You wrote down the full 40-character SHA. It is before 27 December, or the commit has no migration (section 6).
+
+**During**
+- [ ] Check out the SHA (2.1), run `deploy.sh` (2.2). The last line is `Deployed <stack> with tag <sha>. The app is healthy.`
+- [ ] `dc ps -a` shows `postgres` and `app` healthy (2.3). The admin signs in at `/admin/sign-in` (2.4).
+
+**After**
+- [ ] The tunnel shows two connectors ([server-setup 8.6](server-setup.md#86-the-tunnel)).
+- [ ] You noted the stack, SHA, time and result, outside the repository. `/srv/tournaments/backups/` is private.
+
+---
+
+## 2. Deploy (the first one goes to staging, #227)
+
+Needs server-setup steps 1 to 7. `dc` is the helper from [server-setup 8.2](server-setup.md#82-helper-for-the-checks).
+
+### 2.1 Check out the SHA
+
+```
+git -C /srv/tournaments/repo fetch origin
+git -C /srv/tournaments/repo checkout --detach <full-commit-sha>
+git -C /srv/tournaments/repo rev-parse HEAD
+```
+
+You should see the same 40 characters. If `checkout` refuses because of local changes, stop and do not
+edit files on the VM. After a detached checkout, `git pull` fails with `You are not currently on a branch`:
+use this step instead. Ignore the `update the clone (git pull)` line the script prints.
+
+### 2.2 Deploy
+
+```
+sh /srv/tournaments/repo/compose/deploy.sh <stack> <full-commit-sha>
+```
+
+On a first deploy you should see, in this order:
+
+1. `Compose files must match this tag: update the clone (git pull) before you deploy.`
+2. `Image that will run (tag <sha>):` and the image name.
+3. `No data volume and no earlier deploy: this is the first deploy, so there is nothing to back up.`
+4. `Pulling the images...`, then `Starting the database and running the migrations...`
+5. The migrate container's output, ending with `Migrations applied`. It is printed even when no migration was new.
+6. `Starting the stack...`, then `Waiting for the app health check (up to 120 seconds)...`
+7. `Deployed <stack> with tag <sha>. The app is healthy.`
+
+On a later good deploy, line 3 is `Backing up the database to ...`, and two more lines follow line 7:
+`Go back to the previous healthy tag with: sh ... previous ...` (ignore it: use section 5) and
+`Old code must cope with the new database schema: ...`. A retry after a failed first deploy takes a backup.
+
+| You see | What to do |
+|---|---|
+| `DEPLOY FAILED: the migrations failed. The app was not started.` | Read the `Migration failed: ...` line in the output above. `dc logs migrate` shows nothing useful: `dc run --rm` removes the container. Fix the cause, deploy again. |
+| `DEPLOY FAILED: the stack did not start (cloudflared waits for a healthy app)` **or** `DEPLOY FAILED: the app is not healthy` | Run `dc logs --tail 50 app` first. A crashing app stops the tunnel from starting. Usual causes: a half-filled admin pair, or a wrong `.env` value (2.4, server-setup step 7). Fix it, deploy again. |
+| `the backup failed` or `the backup cannot be read back` | `Nothing was changed.` The running version is the same as before. Run `dc ps -a`: is `postgres` healthy, and is the disk full (`df -h`)? Fix that, deploy again. |
+| `pull failed. Nothing was changed.` | The tag does not exist, or the VM cannot pull it ([server-setup 2.2](server-setup.md#22-the-image-in-ghcr)). |
+| `This was the first deploy: there is no healthy tag to go back to.` | Normal after a first deploy. Fix the cause, deploy the same SHA again. |
+| `another deploy of <stack> is running (process N)` | Wait. A lock left by a dead process is removed by the next run. |
+| `.env must have mode 600`, `this .env was made for the stack ...`, `placeholder values` | server-setup step 7. |
+
+### 2.3 Check the state
+
+```
+dc ps -a
+```
+
+`postgres` and `app` are `healthy`, `cloudflared-1` and `cloudflared-2` are `running`, `migrate` is
+`exited (0)`.
+
+### 2.4 The two admin accounts (#251, ADM-001 item 3)
+
+The six `.env` lines are `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME` and the same with `ADMIN_2_`.
+`init-env.sh` asks for them (`compose/init-env.sh:215-220`). Each pair is optional.
+
+**They are created by the app, not by `deploy.sh`,** at each start (`apps/server/src/index.ts:31`). Check:
+
+```
+dc logs app | grep "Admin accounts checked"
+```
+
+You should see `Admin accounts checked at start` with `created` and `rehashed` counts. That line also proves
+the app reached the database at start.
+
+A half-filled pair or a password under 12 characters stops the app at start; the log names the variable,
+never its value (`apps/server/src/index.ts:30-35`). Fix the `.env` line, deploy the same SHA again.
+
+Sign in at `https://<staging-host>/admin/sign-in` with `ADMIN_1_EMAIL`, then check `ADMIN_2_*` the same way.
+
+**What changing the admin lines later does NOT do**
+
+| You change in the `.env` | What happens |
+|---|---|
+| `ADMIN_1_PASSWORD` | Nothing. An existing account is never changed at start (`seed.ts`, comment on `seedAdmins`). The old password works. |
+| `ADMIN_1_NAME` | Nothing for an existing account. |
+| `ADMIN_1_EMAIL` | A **second** admin account is created at the next start. The first stays. |
+| Emptying or removing `ADMIN_*` | No account is removed. |
+
+To change a password on purpose: `dc exec app node apps/server/dist/modules/auth/cli-create-admin.js`. It asks
+for the email, the password (not shown while typed) and the name. An existing email gets the new password, its
+sessions are signed out, and it is made admin again (`apps/server/src/modules/auth/create-admin.ts:51-61`).
+It prints `Admin account created successfully.` even then.
+
+---
+
+## 3. Is the deploy healthy?
+
+Healthy means all four hold: `dc ps -a` shows `postgres` and `app` healthy (2.3); the
+`Admin accounts checked at start` line appears (2.4); the public address answers `200` (`curl -sI https://<staging-host>/`, `HTTP/2 200`; `502` or error `1033` means the tunnel is down, see [server-setup 8.7](server-setup.md#87-from-outside)); the tunnel
+shows two connectors.
+
+**The app's health check is not a real check yet.** Compose checks `GET /`, which passes for any answer below 500
+(`compose/compose.yml:64-75`). `/health` answers `200` today with the web page, because the app falls back to the
+page for any path that is not an API path (`apps/server/src/app.ts:102-109`). It proves nothing until #256 (open)
+makes it answer from Postgres and the LISTEN connection. Do not use `/health` as a check before then.
+
+---
+
+## 4. Promote the same SHA to production (#250)
+
+Only after staging passed section 3 with the same SHA.
+
+1. Check out the SHA on the production VM (2.1 with `<stack>` = `production`).
+2. Run `sh /srv/tournaments/repo/compose/deploy.sh production <full-commit-sha>`.
+3. Check with section 3, using the production helper.
+
+**The first production deploy has no earlier healthy tag.** If it fails, the script says
+`This was the first deploy: there is no healthy tag to go back to.` and there is no way back. So deploy one SHA
+that staging has already run and passed to production **well before 27 December**. After that, the freeze build
+has a healthy tag to return to.
+
+If the script says `this .env was made for the stack 'staging'`, you are on the wrong VM. Stop (`compose/deploy.sh:125`).
+
+---
+
+## 5. Roll back
+
+### 5.1 The way back
+
+1. Check out the SHA of the last good deploy (2.1 with `<last-good-sha>`).
+2. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
+
+The script takes a new backup first (`compose/deploy.sh:264-278`). Each dump in `/srv/tournaments/backups/` holds
+personal data. The state file `/srv/tournaments/.deploy-<stack>.tags` lists `healthy`, `previous_healthy` and
+`started`. Read it if you want, never edit it.
+
+If the backup fails (`Nothing was changed.`), the rollback did not start and the bad version still runs. Look at
+`dc ps -a` and `df -h` first. If play is waiting and the backup still fails, go back without one; everything that
+happened since the newest dump is then not backed up:
+
+```
+sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha> --skip-backup
+```
+
+The script allows it only for the last healthy tag or the one before it (`compose/deploy.sh:172-174`).
+
+### 5.2 When the newer version ran a migration
+
+The script does not undo a migration (`compose/deploy.sh:209`). Find the migrations between the two SHAs (after 2.1):
+
+```
+git -C /srv/tournaments/repo diff <last-good-sha> <new-sha> -- 'apps/server/migrations/*.sql'
+```
+
+- **Empty:** no migration. Roll back as in 5.1.
+- **Only additions** (a new table, or a new nullable column or one with a default): the old code usually runs.
+  Roll back as in 5.1, then check section 3.
+- **`DROP`, `RENAME` or a new `NOT NULL`:** the old code may fail. Do this:
+  - **28 December (rehearsal):** do not restore. Roll back only if the migration is additions-only. Otherwise
+    leave the new version running, open a GitHub issue with the SHA and the error line (no player data), and
+    wait for the fix.
+  - **29 December (event day):** do not roll back and do not restore. Leave the new version running and open the
+    issue the same way.
+
+There is no restore script. The restore steps are written by #228 and tested by #252; until both are merged
+and tested, do not restore a dump yourself.
+
+---
+
+## 6. The freeze (27 December)
+
+- Code freeze 27 December 2026. Dress rehearsal at the venue on **28 December**, including a real iPhone run of the
+  referee flow (`context.md` section 3).
+- **No database migration after the freeze** (`AGENTS.md`, hard facts). Before each deploy after 27 December:
+
+  ```
+  git -C /srv/tournaments/repo diff <healthy-sha> <new-sha> -- 'apps/server/migrations/*.sql'
+  ```
+
+  It must print nothing. If it prints anything, stop and open an issue (no player data). The script only reminds you
+  (`compose/deploy.sh:307`); this command is the real guard.
+
+---
+
+## Known problems
+
+Check this table before a deploy. Do not fix a problem by editing files on a VM. Remove a row when its issue is merged.
+Problems in the scripts are reported, not changed here.
+
+| What you will see or risk | Where | Issue |
+|---|---|---|
+| `previous` after a failed pull or backup goes one version too far. Use the SHA instead (section 5). | `compose/deploy.sh:162`, `:283`, `:286` | none yet |
+| The health check is `GET /`, so a broken database can still pass. | `compose/compose.yml:64-75`; `apps/server/src/app.ts:102-109` | #256 (open) |
+| Restore steps are not written and not tested. | `docs/development.md`, Event day | #228 (write), #252 (test) |
+| Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
+| The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |
+| No script blocks a migration after 27 December. | `compose/deploy.sh:307` | none yet |
