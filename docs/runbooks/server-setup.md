@@ -587,7 +587,8 @@ Newer: check out the new SHA and deploy it, as in
 [deploy-and-rollback.md, section 2](deploy-and-rollback.md#2-deploy-the-first-one-goes-to-staging-227). Back: use
 [section 5](deploy-and-rollback.md#5-roll-back). Do not use `previous`.
 
-`/health` (#256) is not in use. Do not use that path for a check.
+`/health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`. The Compose
+check still asks `GET /`, so check `/health` by hand after a deploy (deploy-and-rollback.md section 3).
 
 ---
 

@@ -7,7 +7,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { queryClient } from './queryClient';
 import { router } from './router';
-import { LiveProvider, getLiveClient } from './lib/live';
+import { LiveProvider, configureLiveClient, getLiveClient } from './lib/live';
+import { snapshotLoader } from './lib/live/snapshot-loader';
+import { api } from './lib/api';
 import './index.css';
 
 // The first picture does not wait for the server's settings (#699). Sentry starts when they arrive;
@@ -20,6 +22,9 @@ void loadPublicConfig().then((state) => {
     dropEarlyReports();
   }
 });
+
+// Reconnecting screens load each followed table from the snapshot route (LIV-005 AC1) before they apply events.
+configureLiveClient({ loadTable: snapshotLoader(api) });
 
 ReactDOM.createRoot(document.getElementById('root')!, reactRootOptions()).render(
   <StrictMode>

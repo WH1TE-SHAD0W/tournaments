@@ -59,13 +59,18 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** the client side of items 1 and 2 in `apps/web/src/lib/live` (#281): a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found; the load itself waits for the table snapshot route (#209), which is not on main, so no loader is configured yet; item 3 (the referee device) waits for its issue
+- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 3 (the referee device) waits for its issue
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
   2. A screen that sees a gap in a table's sequence numbers reloads that table's state.
   3. A referee device that drops out resumes from the live state.
+- **Default:** The server shares one read of a table's state between viewers: a request that
+  arrives while that read runs gets it, and a finished answer is reused for at most 1 second
+  (counted from when its read started). A screen that reloads after a gap compares the sequence
+  number in the answer with the event that made it reload and asks again if it is still behind.
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. Item 2 settled by default.
+  2026-12-17: sharing and the 1-second limit settled by default.
 
 ### LIV-006 Polling fallback
 - **Status:** accepted
@@ -95,8 +100,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. The 95th percentile settled by default.
 
 ### LIV-009 The app server keeps no state of its own
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 as far as the server goes: #280 (two instances deliver every event; stopping one closes only its own sockets); the LISTEN side is #232; LIV-009 item 2, through LIV-005 item 1 (the screens' reconnect), is not delivered, so the status stays accepted
+- **Status:** implemented
+- **Delivered by:** items 1 and 2: #280 (two instances deliver every event; stopping one closes only its own sockets), #232 (the LISTEN side), and the screens' reconnect through LIV-005 items 1 and 2 (#209: a reconnecting screen loads the table's snapshot with its sequence number and continues from the next event)
 - **Acceptance:**
   1. Two server instances against the same Postgres deliver every event to the screens connected to
      either instance.

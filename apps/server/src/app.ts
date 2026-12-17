@@ -21,6 +21,8 @@ import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modu
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createAdminMatchRoutes } from './modules/scoring/routes.js';
 import { createPool, createDb, type Db } from './lib/db.js';
+import { createHealthRoutes } from './modules/health/routes.js';
+import type { HealthListener } from './modules/health/service.js';
 
 export {
   ERROR_CODES,
@@ -36,6 +38,8 @@ export interface CreateAppOptions {
   logger?: Logger;
   /** Database instance override (for tests/DI). */
   db?: Db;
+  /** The LISTEN connection whose state `/health` reports (PLT-005); without one `/health` answers 503. */
+  listener?: HealthListener;
   /** Better Auth settings override (tests); defaults to the environment. */
   authSettings?: AuthSettings;
 }
@@ -97,7 +101,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .all('/api', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
     .route('/api', api)
     // Real upgrades are answered by the live hub before Hono sees them; a plain request must not reach the SPA fallback.
-    .all('/ws', (c) => errorResponse(c, 400, ERROR_CODES.BAD_REQUEST));
+    .all('/ws', (c) => errorResponse(c, 400, ERROR_CODES.BAD_REQUEST))
+    .route('/health', createHealthRoutes(database, options.listener));
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });

@@ -4,6 +4,10 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { tables } from '../tables/schema.js';
 import type { LiveEvent } from './types.js';
 
+// ADR 0011: other modules reach the live module through this file.
+export { getTableSnapshot } from './snapshot.js';
+export { publicTableSnapshotSchema, tableIdParamSchema, type PublicTableSnapshot } from './snapshot-schema.js';
+
 export type RefreshEventWhat = Extract<LiveEvent, { kind: 'refresh' }>['what'];
 export type RefreshEvent = Extract<LiveEvent, { kind: 'refresh' }>;
 
