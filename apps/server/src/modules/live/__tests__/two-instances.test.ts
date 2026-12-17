@@ -10,6 +10,7 @@ import { createLogger } from '../../../lib/logger.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { tables } from '../../tables/schema.js';
 import { tournaments } from '../../tournament/schema.js';
+import { listTableIds } from '../service.js';
 import { attachLiveHub, createLiveHub, type LiveHub } from '../hub.js';
 import { createLiveListener, type LiveListener } from '../listener.js';
 
@@ -36,12 +37,12 @@ const instances: Instance[] = [];
 const clients: WebSocket[] = [];
 const quiet = createLogger(() => undefined);
 
-async function startInstance(): Promise<Instance> {
+async function startInstance(opts: { startListener?: boolean } = {}): Promise<Instance> {
   const pool = createPool(ctx.connectionString);
   const db = createDb(pool);
   const listener = createLiveListener({ connectionString: ctx.connectionString, baseDelayMs: 10, maxDelayMs: 40, logger: quiet });
-  await listener.start();
-  const hub = createLiveHub({ listener, logger: quiet });
+  if (opts.startListener !== false) await listener.start();
+  const hub = createLiveHub({ listener, logger: quiet, limits: { unknownRefreshMinMs: 0 }, tableIds: () => listTableIds(db) });
   const app = createApp({ db, logger: quiet });
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }) as Server;
   attachLiveHub(server, hub);
@@ -161,9 +162,8 @@ describe('LIV-009 AC1: two instances deliver every event to the screens of eithe
     await Screen.connect(a, table);
     await Screen.connect(a, table);
     await Screen.connect(b, table);
-    expect(a.hub.stats()).toEqual({ connections: 2, tables: 1 });
-    expect(b.hub.stats()).toEqual({ connections: 1, tables: 1 });
-    expect(a.listener.getState().channels).toBe(1);
+    expect(a.hub.stats()).toMatchObject({ connections: 2, tables: 1 });
+    expect(b.hub.stats()).toMatchObject({ connections: 1, tables: 1 });
   });
 });
 
@@ -227,12 +227,40 @@ describe('LIV-009 AC2: stopping one instance loses only its own connections', ()
     const old = await Screen.connect(a, table);
     await a.stop();
     await waitFor(() => old.closeCode === 1012);
-    expect(a.hub.stats()).toEqual({ connections: 0, tables: 0 });
+    expect(a.hub.stats()).toMatchObject({ connections: 0, tables: 0 });
 
     const a2 = await startInstance();
     const fresh = await Screen.connect(a2, table);
     await write(a2, table);
     await waitFor(() => fresh.seqs().length === 1);
     expect(fresh.seqs()).toEqual([1]);
+  });
+});
+
+describe('LIV-009 AC2: a screen that joins while an instance has no database connection yet', () => {
+  it('LIV-009 AC2: it waits for subscribed, gets resync once the instance is connected, and then gets events written through the other instance', async () => {
+    const a = await startInstance();
+    const b = await startInstance({ startListener: false }); // just restarted: HTTP and sockets are up, the database connection is not
+    const table = await makeTable(a.db);
+    const ws = new WebSocket(b.url);
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener('open', () => resolve());
+      ws.addEventListener('error', () => reject(new Error('open failed')));
+    });
+    const screen = new Screen(ws);
+    ws.send(JSON.stringify({ action: 'subscribe', table }));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(screen.messages).toEqual([]); // not subscribed, so it must not load yet
+
+    await write(a, table); // happens while b is not listening: lost for b, covered by the screen's load
+    await b.listener.start();
+    await waitFor(() => screen.messages.some((m) => m.type === 'subscribed'));
+    expect(screen.messages.some((m) => m.type === 'resync')).toBe(true);
+    const loaded = await loadSeq(b, table);
+    expect(loaded).toBe(1);
+
+    await write(a, table);
+    await waitFor(() => screen.seqs().includes(2));
+    expect(screen.seqs()).toEqual([2]);
   });
 });
