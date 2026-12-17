@@ -8,7 +8,8 @@ import { user } from '../../auth/schema.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { divisions } from '../../divisions/schema.js';
 import { groups, groupMemberships } from '../../divisions/group-schema.js';
-import { matches } from '../../scoring/schema.js';
+import { matches, games } from '../../scoring/schema.js';
+import { createIdempotencyService, openStoredReply } from '../../idempotency/service.js';
 import { tables } from '../../tables/schema.js';
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
@@ -196,6 +197,63 @@ describe('REG-004 AC2: merging two duplicate players', () => {
     }
   });
 
+  it('REG-004 AC2: confirmed sets stay with their moved matches; a kept player without an age can still be merged into', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { division, mk } = await fixture(db);
+      const a = await mk('Peter Malý', 31);
+      const r = await mk('Eva Kráľová', 28);
+      const k = await mk('eva kralova', 28);
+      await db.update(players).set({ age: null, sex: null }).where(eq(players.id, k.player.id));
+      await addGroup(db, division.id, 'g1', [a.player.id, r.player.id], true);
+      await addMatch(db, { id: 'm1', divisionId: division.id, groupId: 'g1', playerAId: a.player.id, playerBId: r.player.id, status: 'completed', winnerId: a.player.id });
+      await db.insert(games).values([
+        { id: 'gm1-1', matchId: 'm1', index: 1, pointsA: 11, pointsB: 7 },
+        { id: 'gm1-2', matchId: 'm1', index: 2, pointsA: 11, pointsB: 9 },
+      ]);
+
+      await mergePlayers(db, k.player.id, r.player.id);
+
+      const sets = await db.select().from(games).where(eq(games.matchId, 'm1'));
+      expect(sets.map((g) => [g.index, g.pointsA, g.pointsB]).sort()).toEqual([[1, 11, 7], [2, 11, 9]]);
+      const [m1] = await db.select().from(matches).where(eq(matches.id, 'm1'));
+      expect(m1).toMatchObject({ playerBId: k.player.id, winnerId: a.player.id, status: 'completed' });
+      const [kept] = await db.select().from(players).where(eq(players.id, k.player.id));
+      expect(kept).toMatchObject({ age: null, sex: null, isDuplicate: false });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-004 AC2 & PRV-004 AC1: the removed player\'s audit copies and encrypted stored replies are cleared; others stay', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { mk } = await fixture(db);
+      const keep = await mk('Ján Novák');
+      const dup = await mk('jan novak');
+      const service = createIdempotencyService(db);
+      await service.checkAndStore('req-has-dup', 'POST /api/x', async () => ({ status: 201, body: { player: { id: dup.player.id, name: 'jan novak' } } }));
+      await service.checkAndStore('req-no-dup', 'POST /api/x', async () => ({ status: 201, body: { player: { id: keep.player.id, name: 'Ján Novák' } } }));
+      const [encrypted] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-has-dup'));
+      expect(encrypted.responseBody.startsWith('enc1.')).toBe(true);
+      expect(encrypted.responseBody).not.toContain(dup.player.id);
+      const dupAudits = await db.select().from(auditEntries).where(eq(auditEntries.playerId, dup.player.id));
+      expect(JSON.stringify(dupAudits)).toMatch(/jan novak/i); // present before the merge
+
+      await mergePlayers(db, keep.player.id, dup.player.id);
+
+      expect(await db.select().from(auditEntries).where(eq(auditEntries.playerId, dup.player.id))).toHaveLength(0);
+      const all = JSON.stringify(await db.select().from(auditEntries));
+      expect(all).not.toMatch(/jan novak/i);
+      const [cleared] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-has-dup'));
+      expect(await openStoredReply(db, cleared, 'POST /api/x')).toMatchObject({ kind: 'reply', status: 201, body: { cleared: true } });
+      const [untouched] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-no-dup'));
+      expect(await openStoredReply(db, untouched, 'POST /api/x')).toMatchObject({ kind: 'reply', body: { player: { id: keep.player.id } } });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('REG-004 AC2 & PLT-001: POST /api/admin/players/merge needs an admin, validates ids, 404 for unknown, merges once per request id with a reply that holds ids and counts only', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
@@ -233,6 +291,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       expect(await db.select().from(players)).toHaveLength(1);
       const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-m4'));
       expect(stored.responseBody).not.toMatch(/Nov|jan/i);
+      expect(stored.responseBody.startsWith('enc1.')).toBe(true);
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = oldDbUrl;

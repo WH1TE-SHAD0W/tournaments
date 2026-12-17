@@ -4,7 +4,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { auditEntries } from '../audit/schema.js';
-import { idempotencyRequests } from '../idempotency/schema.js';
+import { clearRepliesMentioning, createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { matches } from '../scoring/schema.js';
 import { nextMatchVersion } from '../scoring/service.js';
@@ -90,12 +90,14 @@ export async function mergePlayers(
   keepId: string,
   removeId: string,
   actorWho = 'admin@tournaments.sk',
+  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
 ): Promise<MergePlayersResult> {
   if (keepId === removeId) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'removeId');
 
   return await db.transaction(async (tx) => {
     const t = tx as unknown as DbTransaction;
     await lockRegistrations(tx as unknown as Db);
+    const merge = async (): Promise<MergePlayersResult> => {
 
     const planned = await divisionIdsOf(t, keepId, removeId);
     await lockDivisionIds(t, planned);
@@ -212,8 +214,8 @@ export async function mergePlayers(
 
     // The removed record's personal data must not outlive it (PRV-004 is the full deletion, #372):
     // audit entries about that player keep who/what/when but lose their before/after copies and
-    // now point at the kept player; stored request replies that mention the removed id lose their
-    // body (the row stays, so the request id cannot be used again).
+    // now point at the kept player; stored (encrypted) request replies that mention the removed id are
+    // opened and cleared by clearRepliesMentioning (the row stays, so the request id is not reused).
     await t
       .update(auditEntries)
       .set({
@@ -222,10 +224,7 @@ export async function mergePlayers(
         after: sql`case when ${auditEntries.after} is null then null else '{"removedByMerge":true}'::jsonb end`,
       })
       .where(eq(auditEntries.playerId, removeId));
-    await t
-      .update(idempotencyRequests)
-      .set({ responseBody: '{"removedByMerge":true}' })
-      .where(sql`position(${removeId} in ${idempotencyRequests.responseBody}) > 0`);
+    await clearRepliesMentioning(tx as unknown as Db, removeId);
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
@@ -251,5 +250,13 @@ export async function mergePlayers(
     if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: TOURNAMENT_ID });
 
     return { keptId: keepId, removedId: removeId, movedMatches: removeMatches.length, movedMembership: !!removeMem };
+    };
+
+    if (!options.requestId) return merge();
+    // The reply is stored in this transaction after the registration lock (checkAndStore, only `tx`).
+    const service = options.idempotency?.service ?? createIdempotencyService(db);
+    const route = options.idempotency?.route ?? routeKey('POST', '/api/admin/players/merge');
+    const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 200, body: await merge() }), tx as unknown as Db);
+    return out.body as MergePlayersResult;
   });
 }

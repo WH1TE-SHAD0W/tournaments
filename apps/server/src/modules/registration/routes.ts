@@ -87,7 +87,10 @@ export function createRegistrationRoutes(db: Db) {
     .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
       try {
         const body = (await c.req.json()) as { keepId: string; removeId: string };
-        const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk');
+        const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk', {
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
         return c.json(result);
       } catch (err) {
         if (err instanceof MergeRefusedError) {
