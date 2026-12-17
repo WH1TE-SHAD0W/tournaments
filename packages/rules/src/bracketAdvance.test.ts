@@ -148,8 +148,11 @@ describe('advance property: whole brackets (BRK-005 AC1, AC2)', () => {
       const row = byId.get(def.key)!;
       const player = (s: (typeof def)['slotA']): string | null =>
         s.kind === 'seed' ? s.playerId : (s.kind === 'winner' ? results.get(s.matchKey)?.winner : results.get(s.matchKey)?.loser) ?? null;
-      expect([row.playerA, row.playerB]).toEqual([player(def.slotA), player(def.slotB)]);
-      expect(row.winnerId).toBe(results.get(def.key)?.winner ?? null);
+      // plain comparison: this runs after every step of every run, so no expect() here
+      const want = [player(def.slotA), player(def.slotB), results.get(def.key)?.winner ?? null];
+      if (row.playerA !== want[0] || row.playerB !== want[1] || row.winnerId !== want[2]) {
+        throw new Error(`slot mismatch in ${def.key}: ${JSON.stringify([row.playerA, row.playerB, row.winnerId])} vs ${JSON.stringify(want)}`);
+      }
     }
   }
 
