@@ -276,6 +276,41 @@
   height: 16px;
 }
 
+.ref-game-chip {
+  min-width: 38px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font: 650 8px "Geist Mono", monospace;
+}
+
+.ref-game-chip.game-done {
+  border-color: color-mix(in srgb, var(--success), transparent 70%);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success), transparent 94%);
+}
+
+.ref-game-chip.game-current {
+  border-color: color-mix(in srgb, var(--primary), transparent 60%);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary), transparent 92%);
+}
+
+.ref-score-retry {
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 14px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .ref-sr-only {
   position: absolute;
   width: 1px;

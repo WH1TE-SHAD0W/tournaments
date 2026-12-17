@@ -77,13 +77,8 @@
   },
   "match": {
     "stage": "02 / ŽIVÉ SKÓRE",
-    "back": "Späť na zápasy",
     "live": "ZÁPAS PREBIEHA",
-    "not_found": "Tento zápas už nie je v zozname.",
-    "points_line": "BODY {{a}}:{{b}}",
-    "referee_line": "Rozhodca: {{name}}",
-    "not_started": "Zápas ešte nebeží.",
-    "no_scoring_yet": "Zapisovanie bodov zatiaľ nie je k dispozícii, zápas je tu len na zobrazenie."
+    "referee_line": "Rozhodca: {{name}}"
   },
   "score": {
     "back": "Späť na zápasy",
@@ -95,10 +90,9 @@
     "locked": "Iný telefón prevzal zápas a zapisuje ho. Panely sú zastavené. Ďalší krok: vráť sa na zoznam zápasov.",
     "session": "Relácia rozhodcu skončila. Prihlás sa PINom znova.",
     "invalid": "Bod sa nedal zapísať, zápas alebo set teraz nie je v stave, v akom sa dá bodovať. Skóre je podľa servera. Ďalší krok: skontroluj skóre, alebo sa vráť na zoznam zápasov.",
-    "stale": "Zápas sa medzitým zmenil, bod sa nezapísal. Skóre je podľa servera. Ďalší krok: ťukni znova.",
-    "conflict_counted": "Posledné body sa už zapísali. Skóre je podľa servera.",
-    "conflict_lost": "Posledný bod sa nezapočítal. Skóre je podľa servera. Ďalší krok: ťukni znova, ak bod chýba.",
-    "refused_unknown": "Bod sa nepodarilo zapísať. Skontroluj skóre a ťukni znova.",
+    "stale": "Zápas sa medzitým zmenil. Skóre je podľa servera. Počkaj, kým sa obnoví, potom ťukni znova.",
+    "conflict_lost": "Posledný bod sa nezapočítal. Skóre je podľa servera. Počkaj, kým sa obnoví, potom ťukni znova.",
+    "refused_unknown": "Bod sa nepodarilo zapísať. Počkaj, kým sa skóre obnoví, potom ťukni znova.",
     "dropped_one": "{{count}} čakajúci bod sa nezapočítal.",
     "dropped_few": "{{count}} čakajúce body sa nezapočítali.",
     "dropped_other": "{{count}} čakajúcich bodov sa nezapočítalo.",
@@ -119,11 +113,24 @@
     "set_finished": "Set je ukončený. Ďalšie body sa nepridávajú. Potvrdenie setu na tejto obrazovke zatiaľ nie je.",
     "match_won": "Zápas je rozhodnutý. Ďalšie body sa nepridávajú. Ukončenie zápasu na tejto obrazovke zatiaľ nie je.",
     "undo": "Späť",
-    "undo_later": "Späť bude k dispozícii v ďalšej časti obrazovky.",
+    "undo_later": "Vrátenie bodu zatiaľ nie je k dispozícii.",
     "notice_ok": "Rozumiem",
     "sets_sep": "—",
     "points_sep": "/",
     "pending": "Čaká na potvrdenie servera: {{count}} bodov.",
-    "dropped": "{{count}} čakajúcich bodov sa nezapočítalo."
+    "dropped": "{{count}} čakajúcich bodov sa nezapočítalo.",
+    "conflict_unknown": "Nevieme, či sa posledný bod započítal. Skontroluj skóre.",
+    "notice_locked": "Zápas medzitým prevzal iný telefón. Panely sú zastavené.",
+    "notice_session": "Relácia rozhodcu skončila.",
+    "notice_not_found": "Zápas už nie je v zozname.",
+    "notice_stopped": "Tento telefón už zápas nedrží.",
+    "refreshing": "Skóre sa obnovuje. Body sa dajú pridať po obnovení.",
+    "retry": "Skúsiť znova",
+    "load_error": "Zápas sa nepodarilo načítať.",
+    "call_desk": "Odpoveď neprichádza ani po 30 sekundách. Zavolaj k pultu; bod sa posiela ďalej.",
+    "leave_title": "Odísť z obrazovky?",
+    "leave_text": "Body, ktoré ešte nie sú potvrdené, sa stratia.",
+    "stay": "Zostať",
+    "leave": "Odísť"
   }
 }

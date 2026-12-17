@@ -7,5 +7,6 @@ export const Route = createFileRoute('/referee/match/$id')({
 
 function MatchRoute() {
   const { id } = Route.useParams();
-  return <ScoringScreen matchId={id} />;
+  // key: another match is a new screen, with its own state and queue (the route can keep this component mounted).
+  return <ScoringScreen key={id} matchId={id} />;
 }

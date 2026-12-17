@@ -33,13 +33,20 @@ Tap a player's panel to add one point to that player. Each tap is sent in order 
   then the number is final.
 - If the answer does not arrive, the same point is sent again and the screen says it is not confirmed yet.
   Wait for it: do not tap again to "fix" it.
-- If another phone has taken the match over, the panels stop and the screen says so. Go back to the list.
-- If the referee session ended, you are sent back to the PIN page.
+- If the server refuses a point, the screen says why and the point does not count. If the score changed
+  on another phone (the server's score is shown), wait for the score to refresh before you tap again.
+- If another phone has taken the match over, or the server says the match cannot be scored now, the
+  panels stop and the screen says so. Go back to the list. Points still waiting then do not count, and
+  the screen says how many.
+- If no answer comes for 30 seconds, the screen asks you to call the desk. The point is still sent again
+  in the meantime, and it counts once.
+- If the referee session ended, the screen says so; tap "Rozumiem" and you are sent to the PIN page.
 - When a set is finished by the scoring rules or the match is won, no more points are added. The
   screen says so. Confirming the set and finishing the match are not on this screen yet.
 
-Points that are still waiting when you leave or reload the page are not kept, and the screen cannot tell
-whether they counted. Check the score on return: it is the server's.
+Leaving the screen with points still waiting asks first: "Odísť z obrazovky?". If you leave, those points
+do not count; "Zostať" keeps you on the screen. Reloading or closing the page asks the browser's own
+question. After a reload, the score is the server's: check it before you carry on.
 
 **Not on this screen yet:** Undo (it is visible but disabled), the set and match confirmations, timers,
 the timeout, walkovers and retirements, taking over a match from another phone, and who serves.

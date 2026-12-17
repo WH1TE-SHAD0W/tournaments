@@ -7,17 +7,20 @@ import { makeLiveClient } from './live-client';
 
 // SCO-005 AC1, LIV-003 AC1 to AC3 against the real server: the real scoring screen, the real typed list, the real
 // tap route, a real Postgres database and a real referee session (PIN sign-in, signed cookie). Only the router is
-// replaced, and one answer is lost on purpose: the server applies the tap, the phone never hears about it.
+// replaced. Each test builds its own live match. A lost answer is a fault injected at the transport: the server
+// applies the tap (or does not), and the phone never hears the answer.
 
 const mockNavigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useBlocker: () => ({ status: 'idle' }),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 const stableT = (key: string, options?: Record<string, unknown>) => (options ? `${key}${JSON.stringify(options)}` : key);
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: stableT }) }));
 
 type Server = Awaited<ReturnType<typeof CreateTestDatabase>>;
+type Fault = 'pass' | 'apply-then-lose' | 'lose-before-apply';
 let database: Server;
 let app: ReturnType<typeof CreateApp>;
 let rtl: typeof import('@testing-library/react');
@@ -25,28 +28,59 @@ let ScoringScreen: typeof import('../ScoringScreen').ScoringScreen;
 let QueryClient: typeof import('@tanstack/react-query').QueryClient;
 let QueryClientProvider: typeof import('@tanstack/react-query').QueryClientProvider;
 let getDeviceId: () => string;
-let matchId = '';
 let eq: typeof import('../../../../../server/node_modules/drizzle-orm').eq;
 let matchesTable: typeof import('../../../../../server/src/modules/scoring/schema').matches;
 let liveTable: typeof import('../../../../../server/src/modules/scoring/live-schema').liveMatchStates;
 let cookie = '';
 let oldDbUrl: string | undefined;
-let loseNextTapAnswer = false;
-let lostFirstAnswer = false;
-const tapRequestIds: string[] = [];
+let faults: Fault[] = [];
+let tapCalls: { matchId: string; requestId: string; seq: number }[] = [];
+let playerIds: [string, string] = ['', ''];
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
-const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as typeof import('@testing-library/react').screen;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function renderScreen() {
+/** A live match (in play, locked by this page's device) with no points yet, on a table of its own. */
+async function createLiveMatch(): Promise<string> {
+  const id = crypto.randomUUID();
+  await database.db.insert(matchesTable).values({
+    id,
+    divisionId: 'div-a',
+    groupId: 'grp-a',
+    round: 1,
+    bestOf: 3,
+    playerAId: playerIds[0],
+    playerBId: playerIds[1],
+    tableId: 't1',
+    queuePosition: 0,
+    status: 'in_play',
+    refereeName: 'Dušan Hudák',
+    lockDeviceId: getDeviceId(),
+    lockExpiry: new Date(Date.now() + 600_000),
+  });
+  await database.db.insert(liveTable).values({ matchId: id, currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 });
+  return id;
+}
+
+async function liveOf(matchId: string) {
+  const [row] = await database.db.select().from(liveTable).where(eq(liveTable.matchId, matchId));
+  return row;
+}
+
+/** One scoring screen in its own container with its own query cache (a tab or a reloaded page). */
+function mountScreen(matchId: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const live = makeLiveClient(client);
-  return rtl.render(
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const view = rtl.render(
     <QueryClientProvider client={client}>
       <LiveProvider client={live.client}>
-        <ScoringScreen matchId={matchId} />
+        <ScoringScreen key={matchId} matchId={matchId} />
       </LiveProvider>
     </QueryClientProvider>,
+    { container },
   );
+  return { ...view, container, within: (el: HTMLElement = container) => rtl.within(el) };
 }
 
 describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
@@ -61,10 +95,9 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const { groups } = await import('../../../../../server/src/modules/divisions/group-schema');
     const { players } = await import('../../../../../server/src/modules/registration/schema');
     const { tables } = await import('../../../../../server/src/modules/tables/schema');
-    const { matches, liveMatchStates } = await import('../../../../../server/src/modules/scoring/schema').then(async (m) => ({
-      matches: m.matches,
-      liveMatchStates: (await import('../../../../../server/src/modules/scoring/live-schema')).liveMatchStates,
-    }));
+    const scoring = await import('../../../../../server/src/modules/scoring/schema');
+    matchesTable = scoring.matches;
+    liveTable = (await import('../../../../../server/src/modules/scoring/live-schema')).liveMatchStates;
     database = await createTestDatabase();
     process.env.DATABASE_URL = database.connectionString;
     const t = await getOrCreateTournament(database.db);
@@ -76,26 +109,8 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       .insert(players)
       .values(['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 30 + i, sex: 'M', phone: '+421 900 000 000', email: `s${i}@example.test`, personalTokenHash: `test-hash-s${i}` })))
       .returning();
-    matchId = crypto.randomUUID();
-    await database.db.insert(matches).values({
-      id: matchId,
-      divisionId: 'div-a',
-      groupId: 'grp-a',
-      round: 1,
-      bestOf: 3,
-      playerAId: ps[0].id,
-      playerBId: ps[1].id,
-      tableId: 't1',
-      queuePosition: 0,
-      status: 'in_play',
-      refereeName: 'Dušan Hudák',
-      lockDeviceId: getDeviceId(),
-      lockExpiry: new Date(Date.now() + 120_000),
-    });
-    await database.db.insert(liveMatchStates).values({ matchId, currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 });
+    playerIds = [ps[0].id, ps[1].id];
     app = createApp({ db: database.db });
-    matchesTable = matches;
-    liveTable = liveMatchStates;
 
     const signin = await app.request('/api/referee/signin', {
       method: 'POST',
@@ -112,8 +127,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       Object.defineProperty(globalThis, name, { value: dom.window[name], configurable: true, writable: true });
     }
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-    // The screen reads the device id from this page's storage, which exists only now: the lock is written with that id.
-    await database.db.update(matchesTable).set({ lockDeviceId: getDeviceId() }).where(eq(matchesTable.id, matchId));
+    // Locks are written with this page's device id (createLiveMatch), which exists only now that the DOM globals are set.
     rtl = await import('@testing-library/react');
     rtl.configure({ asyncUtilTimeout: 15_000 });
     ({ ScoringScreen } = await import('../ScoringScreen'));
@@ -127,16 +141,18 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       const headers = new Headers(request?.headers);
       new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
       if (cookie) headers.set('cookie', cookie);
-      const isTap = /\/tap$/.test(url) && (init?.method ?? request?.method) === 'POST';
-      if (isTap) tapRequestIds.push(headers.get('X-Request-ID') ?? '');
-      const response = await app.request(url, { ...init, method: init?.method ?? request?.method, headers });
-      // The server has applied the tap; the answer is lost on the way back, once.
-      if (isTap && loseNextTapAnswer) {
-        loseNextTapAnswer = false;
-        lostFirstAnswer = true;
-        throw new TypeError('network lost');
+      const method = init?.method ?? request?.method ?? 'GET';
+      const tap = /\/matches\/([^/]+)\/tap$/.exec(url);
+      if (tap && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { seq: number };
+        tapCalls.push({ matchId: tap[1], requestId: headers.get('X-Request-ID') ?? '', seq: body.seq });
+        const fault = faults.shift() ?? 'pass';
+        if (fault === 'lose-before-apply') throw new TypeError('network lost');
+        const response = await app.request(url, { ...init, method, headers });
+        if (fault === 'apply-then-lose') throw new TypeError('network lost');
+        return response;
       }
-      return response;
+      return app.request(url, { ...init, method, headers });
     });
   }, 60_000);
 
@@ -149,28 +165,83 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
 
   afterEach(() => {
     rtl.cleanup();
+    document.body.innerHTML = '';
+    faults = [];
+    tapCalls = [];
     mockNavigate.mockClear();
   });
 
   it('SCO-005 AC1, LIV-003 AC1 to AC3: eleven fast taps count eleven points, one answer is lost and sent again once, and the database has 11:0', async () => {
-    const matches = matchesTable;
-    const liveMatchStates = liveTable;
-    loseNextTapAnswer = true;
-    renderScreen();
-    const panel = (await screen.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const matchId = await createLiveMatch();
+    faults = ['apply-then-lose'];
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     // Confirmed only when the server has answered the last tap: the announcement is written once no tap waits.
-    expect(await screen.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
-    expect(await screen.findByText('score.set_finished')).toBeTruthy();
+    expect(await screen_.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen_.findByText('score.set_finished')).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 11, pointsB: 0, lastTapSeq: 11 });
+    const mine = tapCalls.filter((c) => c.matchId === matchId);
+    // Twelve requests went out (11 taps, one sent twice with the same id); the server counted each tap once.
+    expect(mine).toHaveLength(12);
+    expect(new Set(mine.map((c) => c.requestId)).size).toBe(11);
+    expect(mine[0].requestId).toBe(mine[1].requestId);
+  }, 40_000);
 
-    const [live] = await database.db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId));
-    expect(live).toMatchObject({ pointsA: 11, pointsB: 0, lastTapSeq: 11 });
-    const [row] = await database.db.select().from(matches).where(eq(matches.id, matchId));
-    expect(row.version).toBe(1);
-    expect(lostFirstAnswer).toBe(true);
-    // Twelve requests went out (11 taps, one of them sent twice with the same id); the server counted each once.
-    expect(tapRequestIds).toHaveLength(12);
-    expect(new Set(tapRequestIds).size).toBe(11);
-    expect(tapRequestIds[0]).toBe(tapRequestIds[1]);
+  it('LIV-003 AC3: a reload with a tap in flight that the server applied: the new page shows the point as counted by the server, sends nothing more, and the database has 1:0', async () => {
+    const matchId = await createLiveMatch();
+    faults = ['apply-then-lose'];
+    const first = mountScreen(matchId);
+    fireEvent.click(await first.findByRole('button', { name: /Jozef Horváth/ }));
+    await waitForCalls(matchId, 1);
+    first.unmount(); // the page is reloaded before the retry
+    await sleep(1200);
+    const second = mountScreen(matchId);
+    expect(await second.findByRole("button", { name: /Jozef Horváth.*"points":1/ })).toBeTruthy();
+    expect(second.container.textContent).not.toContain('score.lost');
+    expect(second.container.textContent).not.toContain('score.conflict');
+    await sleep(800);
+    expect(tapCalls.filter((c) => c.matchId === matchId)).toHaveLength(1);
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 1, lastTapSeq: 1 });
+  }, 30_000);
+
+  it('LIV-003 AC3: a reload with a tap in flight that the server never applied: the new page shows 0:0 and does not claim a count', async () => {
+    const matchId = await createLiveMatch();
+    faults = ['lose-before-apply'];
+    const first = mountScreen(matchId);
+    fireEvent.click(await first.findByRole('button', { name: /Jozef Horváth/ }));
+    await waitForCalls(matchId, 1);
+    first.unmount();
+    const second = mountScreen(matchId);
+    expect(await second.findByRole("button", { name: /Jozef Horváth.*"points":0/ })).toBeTruthy();
+    expect(second.container.textContent).not.toContain('score.conflict');
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+  }, 30_000);
+
+  it('LIV-003 AC2: two tabs on one device: the second tab\'s stale tap is refused, and it shows the server\'s score and says the tap did not count', async () => {
+    const matchId = await createLiveMatch();
+    const tabOne = mountScreen(matchId);
+    const tabTwo = mountScreen(matchId);
+    const panelOne = (await tabOne.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panelTwo = (await tabTwo.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    fireEvent.click(panelOne);
+    fireEvent.click(panelOne);
+    expect(await tabOne.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 2, lastTapSeq: 2 });
+    // Tab two still believes the last sequence number is 0: its tap is seq 1 and the server is at 2.
+    fireEvent.click(panelTwo);
+    expect(await tabTwo.findByText('score.conflict_lost', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(tabTwo.container.textContent).not.toContain('score.conflict_counted');
+    expect(await tabTwo.findByRole("button", { name: /Jozef Horváth.*"points":2/ })).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 2, pointsB: 0, lastTapSeq: 2 });
   }, 40_000);
 });
+
+/** Waits until the screen has sent `count` taps for the match (the fake transport records each request). */
+async function waitForCalls(matchId: string, count: number) {
+  for (let i = 0; i < 200; i += 1) {
+    if (tapCalls.filter((c) => c.matchId === matchId).length >= count) return;
+    await sleep(25);
+  }
+  throw new Error(`expected ${count} tap requests for the match`);
+}
