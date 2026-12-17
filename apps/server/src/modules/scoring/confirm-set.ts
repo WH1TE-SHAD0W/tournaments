@@ -7,12 +7,12 @@ import { ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { deviceIdSchema } from './device-id.js';
-import { isLockTimeout, loadLiveMatch } from './live-guard.js';
+import { isLockTimeout, loadLiveMatch, lockExpirySql } from './live-guard.js';
 import { setHistoryOf } from './undo-history.js';
 import { liveMatchStates } from './live-schema.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, updateMatchGuarded } from './match-version.js';
 import { games } from './schema.js';
-import { MATCH_LOCK_TTL_MS, MatchBusyError } from './start-match.js';
+import { MatchBusyError } from './lock-constants.js';
 
 /** Body of `POST /matches/:id/confirm-set` (SCO-006 AC2). The request id travels in the `x-request-id` header. */
 export const confirmSetBodySchema = z.object({
@@ -78,7 +78,7 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
       const index = m.current_set;
 
       const updated = await updateMatchGuarded(tx, matchId, input.version, {
-        lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS),
+        lockExpiry: lockExpirySql(),
       });
 
       const [row] = await tx

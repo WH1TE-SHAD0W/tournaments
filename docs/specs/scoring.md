@@ -59,7 +59,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen waits for its web issue
 - **Acceptance:**
   1. The lock expires after 2 minutes with no tap from the locking device.
   2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
@@ -67,7 +67,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. The admin can always take over.
   4. After a takeover, the old device's next tap is refused with the current state and a message that
      another device now scores the match.
+- **Default:** (items 1 to 4) The lock runs out 2 minutes after the database's clock and every accepted action extends it. A takeover of a live lock needs `confirmed: true`; an expired one does not. The holder of a live lock cannot take over from itself; the holder of an expired lock may take it again. The takeover raises the version and keeps the undo history. A refusal carries the state without the other referee's name or device id. A referee takeover sends a `refresh` event for the match on its table, because the referee name is shown publicly. The admin takeover needs no confirmation and no typed name, keeps the match's referee name, and is audited as `admin: <email>`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §9.
+  2026-12-17: the defaults above settled by default (2026-12-17).
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
