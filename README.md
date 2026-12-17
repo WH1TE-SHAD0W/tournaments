@@ -44,6 +44,10 @@ full acceptance criteria.
   - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
 
+#### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
+- **Implemented:**
+  - `DIV-010` (items 1, 2, 3): The admin sets best of 3, 5 or 7 for the group stage, the preliminary round and each playoff round on the setup screen, and per division; a match keeps the sets it was created with (`apps/web/src/features/setup/MatchFormatPanel.tsx`, `DivisionFormatPanel.tsx`, `BestOfField.tsx`, `format-labels.ts`, `setup-model.ts`; server: `resolveMatchBestOf` and `createMatch` in `apps/server/src/modules/scoring/service.ts`).
+
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
@@ -66,7 +70,7 @@ full acceptance criteria.
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+.
+The remaining application modules (`REG`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
