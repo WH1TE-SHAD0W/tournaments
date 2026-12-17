@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as FontsTestRouteImport } from './routes/fonts-test'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as PublicGroupsRouteImport } from './routes/_public.groups'
+import { Route as PublicMatchesRouteImport } from './routes/_public.matches'
+import { Route as PublicPlayerViewRouteImport } from './routes/_public.player-view'
+import { Route as PublicPlayoffsRouteImport } from './routes/_public.playoffs'
+import { Route as PublicTablesRouteImport } from './routes/_public.tables'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminBracketRouteImport } from './routes/admin.bracket'
@@ -40,6 +46,10 @@ import { Route as RegisterConfirmationSplatRouteImport } from './routes/register
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicRoute = PublicRouteImport.update({
+  id: '/_public',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -71,6 +81,31 @@ const TvRoute = TvRouteImport.update({
   id: '/tv',
   path: '/tv',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PublicGroupsRoute = PublicGroupsRouteImport.update({
+  id: '/groups',
+  path: '/groups',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicMatchesRoute = PublicMatchesRouteImport.update({
+  id: '/matches',
+  path: '/matches',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicPlayerViewRoute = PublicPlayerViewRouteImport.update({
+  id: '/player-view',
+  path: '/player-view',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicPlayoffsRoute = PublicPlayoffsRouteImport.update({
+  id: '/playoffs',
+  path: '/playoffs',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicTablesRoute = PublicTablesRouteImport.update({
+  id: '/tables',
+  path: '/tables',
+  getParentRoute: () => PublicRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
@@ -183,6 +218,11 @@ export interface FileRoutesByFullPath {
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/groups': typeof PublicGroupsRoute
+  '/matches': typeof PublicMatchesRoute
+  '/player-view': typeof PublicPlayerViewRoute
+  '/playoffs': typeof PublicPlayoffsRoute
+  '/tables': typeof PublicTablesRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -209,6 +249,11 @@ export interface FileRoutesByTo {
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/tv': typeof TvRoute
+  '/groups': typeof PublicGroupsRoute
+  '/matches': typeof PublicMatchesRoute
+  '/player-view': typeof PublicPlayerViewRoute
+  '/playoffs': typeof PublicPlayoffsRoute
+  '/tables': typeof PublicTablesRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -233,12 +278,18 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_public': typeof PublicRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/_public/groups': typeof PublicGroupsRoute
+  '/_public/matches': typeof PublicMatchesRoute
+  '/_public/player-view': typeof PublicPlayerViewRoute
+  '/_public/playoffs': typeof PublicPlayoffsRoute
+  '/_public/tables': typeof PublicTablesRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -270,6 +321,11 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/groups'
+    | '/matches'
+    | '/player-view'
+    | '/playoffs'
+    | '/tables'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -296,6 +352,11 @@ export interface FileRouteTypes {
     | '/fonts-test'
     | '/player'
     | '/tv'
+    | '/groups'
+    | '/matches'
+    | '/player-view'
+    | '/playoffs'
+    | '/tables'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -319,12 +380,18 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_public'
     | '/admin'
     | '/fonts-test'
     | '/player'
     | '/referee'
     | '/register'
     | '/tv'
+    | '/_public/groups'
+    | '/_public/matches'
+    | '/_public/player-view'
+    | '/_public/playoffs'
+    | '/_public/tables'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -349,6 +416,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PublicRoute: typeof PublicRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
@@ -368,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_public': {
+      id: '/_public'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PublicRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -411,6 +486,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/tv'
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_public/groups': {
+      id: '/_public/groups'
+      path: '/groups'
+      fullPath: '/groups'
+      preLoaderRoute: typeof PublicGroupsRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/matches': {
+      id: '/_public/matches'
+      path: '/matches'
+      fullPath: '/matches'
+      preLoaderRoute: typeof PublicMatchesRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/player-view': {
+      id: '/_public/player-view'
+      path: '/player-view'
+      fullPath: '/player-view'
+      preLoaderRoute: typeof PublicPlayerViewRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/playoffs': {
+      id: '/_public/playoffs'
+      path: '/playoffs'
+      fullPath: '/playoffs'
+      preLoaderRoute: typeof PublicPlayoffsRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/tables': {
+      id: '/_public/tables'
+      path: '/tables'
+      fullPath: '/tables'
+      preLoaderRoute: typeof PublicTablesRouteImport
+      parentRoute: typeof PublicRoute
     }
     '/admin/': {
       id: '/admin/'
@@ -555,6 +665,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface PublicRouteChildren {
+  PublicGroupsRoute: typeof PublicGroupsRoute
+  PublicMatchesRoute: typeof PublicMatchesRoute
+  PublicPlayerViewRoute: typeof PublicPlayerViewRoute
+  PublicPlayoffsRoute: typeof PublicPlayoffsRoute
+  PublicTablesRoute: typeof PublicTablesRoute
+}
+
+const PublicRouteChildren: PublicRouteChildren = {
+  PublicGroupsRoute: PublicGroupsRoute,
+  PublicMatchesRoute: PublicMatchesRoute,
+  PublicPlayerViewRoute: PublicPlayerViewRoute,
+  PublicPlayoffsRoute: PublicPlayoffsRoute,
+  PublicTablesRoute: PublicTablesRoute,
+}
+
+const PublicRouteWithChildren =
+  PublicRoute._addFileChildren(PublicRouteChildren)
+
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
   AdminBracketRoute: typeof AdminBracketRoute
@@ -616,6 +745,7 @@ const RegisterRouteWithChildren = RegisterRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PublicRoute: PublicRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,

@@ -1,0 +1,79 @@
+/*
+ * Public site shell (DSH-001, #297). Ported from the v0 prototype (app/globals.css: .app-shell, .topbar,
+ * .brand, .event-strip, .dashboard-panel, .tabs-row, .tab-button, .sync-state ...), written phone first
+ * (390 px) with 44 px targets; colours only from the theme variables.
+ */
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); transition: background .2s, color .2s; }
+.topbar-inner, .event-strip-inner, .content-wrap { width: min(100% - 28px, 1180px); margin-inline: auto; }
+
+.topbar { min-height: 59px; border-bottom: 1px solid var(--border); }
+.topbar-inner { min-height: 59px; display: flex; align-items: center; gap: 12px; }
+.brand { min-height: 44px; display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; color: var(--foreground); text-decoration: none; font-size: 17px; font-weight: 850; letter-spacing: -.06em; }
+.brand-period { color: var(--primary); }
+.brand-mark { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; gap: 2px; transform: skew(-16deg); }
+.brand-mark span { display: block; width: 5px; border-radius: 3px; background: var(--primary); }
+.brand-mark span:nth-child(1) { height: 12px; opacity: .65; }
+.brand-mark span:nth-child(2) { height: 20px; }
+.brand-mark span:nth-child(3) { height: 15px; opacity: .8; }
+.main-nav { display: none; height: 100%; align-items: center; gap: 30px; }
+.main-nav a { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--muted-foreground); text-decoration: none; font-size: 13px; font-weight: 550; }
+.main-nav a.nav-active { border-color: var(--primary); color: var(--foreground); }
+.top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.event-date { color: var(--foreground); font: 700 10px/1 'Geist Mono', monospace; letter-spacing: .04em; white-space: nowrap; }
+.live-pulse { width: 7px; height: 7px; flex: 0 0 auto; display: inline-block; border-radius: 50%; background: var(--primary); box-shadow: 0 0 10px #ff6a1380; animation: live 1.8s ease-out infinite; }
+.event-date .live-pulse { margin-right: 7px; }
+.icon-button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 8px; color: var(--muted-foreground); background: transparent; }
+.icon-button:hover { border-color: var(--border); color: var(--foreground); background: var(--surface-2); }
+.icon-button svg, .outline-action svg, .event-meta svg { width: 16px; height: 16px; }
+
+.event-strip { background: var(--surface); border-bottom: 1px solid var(--border); }
+.event-strip-inner { min-height: 112px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding-block: 16px; }
+.eyebrow { color: var(--muted-foreground); font: 600 10px/1.4 'Geist Mono', monospace; letter-spacing: .1em; }
+.event-title-row h1 { min-height: 30px; margin: 4px 0 0; font-size: 25px; font-weight: 720; letter-spacing: -.045em; line-height: 1.2; overflow-wrap: anywhere; }
+.event-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--muted-foreground); font-size: 12px; }
+.event-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.event-meta svg { width: 14px; height: 14px; color: var(--muted-foreground); }
+.event-error { color: var(--muted-foreground); font-size: 12px; }
+.outline-action { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 7px; padding: 0 14px; color: var(--foreground); background: transparent; text-decoration: none; font-size: 12px; font-weight: 650; }
+.outline-action:hover { border-color: var(--primary); color: var(--primary); }
+
+.content-wrap { flex: 1; padding-top: 17px; padding-bottom: 24px; }
+.dashboard-panel { min-height: 390px; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+/* Five tabs share the row, so nothing scrolls sideways at 390 px. */
+.tabs-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--border); padding: 0 6px; }
+.tab-button { min-height: 48px; position: relative; display: flex; align-items: center; justify-content: center; border: 0; border-bottom: 2px solid transparent; padding: 1px 2px 0; color: var(--muted-foreground); background: transparent; text-decoration: none; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; text-align: center; }
+.tab-button:hover { color: var(--foreground); }
+.tab-button.tab-active { border-color: var(--primary); color: var(--foreground); }
+
+.coming-soon { min-height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.coming-soon-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--muted-foreground); background: var(--surface-2); }
+.coming-soon-icon svg { width: 18px; height: 18px; }
+.coming-soon h2 { margin: 6px 0 0; font-size: 16px; font-weight: 700; }
+.coming-soon p { margin: 0; max-width: 32ch; color: var(--muted-foreground); font-size: 12px; }
+
+/* The one place that shows the state of the live connection (useLiveConnection). */
+.sync-state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
+.sync-dot { width: 6px; height: 6px; display: inline-block; border-radius: 100%; background: var(--success); }
+.sync-state[data-state='offline'] .sync-dot { background: var(--warning); }
+.sync-state[data-state='idle'] { visibility: hidden; }
+
+.page-footer { min-height: 44px; display: flex; align-items: center; justify-content: flex-end; padding-top: 12px; }
+
+@keyframes live { 0% { box-shadow: 0 0 0 0 #ff6a1366; } 70% { box-shadow: 0 0 0 5px #ff6a1300; } 100% { box-shadow: 0 0 0 0 #ff6a1300; } }
+
+@media (min-width: 621px) {
+  .topbar-inner, .event-strip-inner, .content-wrap { width: min(100% - 40px, 1180px); }
+  .topbar, .topbar-inner { min-height: 68px; }
+  .topbar-inner { gap: 48px; }
+  .brand { font-size: 19px; }
+  .main-nav { display: flex; }
+  .top-actions { gap: 16px; }
+  .event-date { font-size: 10px; }
+  .event-strip-inner { min-height: 130px; flex-direction: row; align-items: center; gap: 32px; }
+  .event-title-row h1 { font-size: clamp(24px, 3vw, 31px); }
+  .event-meta { margin-left: 22px; gap: 23px; }
+  .outline-action { margin-left: auto; }
+  .content-wrap { padding-top: 26px; }
+  .tabs-row { display: flex; gap: 24px; padding: 0 17px; }
+  .tab-button { padding-inline: 4px; }
+}

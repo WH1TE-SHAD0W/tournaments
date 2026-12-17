@@ -1,0 +1,36 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+
+export const publicKeys = {
+  tournament: ['public', 'tournament'] as const,
+};
+
+export interface PublicTournamentInfo {
+  name: string;
+  date: string;
+  venue: string;
+}
+
+/** Name, date and place of the tournament from `GET /api/public/tournament` (PLT-002), nothing else. */
+export function useTournament() {
+  return useQuery<PublicTournamentInfo>({
+    queryKey: publicKeys.tournament,
+    queryFn: async () => {
+      const res = await api.api.public.tournament.$get();
+      if (!res.ok) throw new Error('tournament');
+      const { name, date, venue } = (await res.json()) as PublicTournamentInfo;
+      return { name, date, venue };
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** "NE 29. DEC": the weekday and day of the tournament's date, for the header. */
+export function eventDateLabel(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const weekday = new Intl.DateTimeFormat('sk-SK', { weekday: 'short' }).format(d).replace('.', '');
+  const month = new Intl.DateTimeFormat('sk-SK', { month: 'short' }).format(d).replace('.', '');
+  return `${weekday} ${d.getDate()}. ${month}`.toUpperCase();
+}
