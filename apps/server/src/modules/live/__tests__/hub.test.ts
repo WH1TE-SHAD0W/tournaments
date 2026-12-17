@@ -348,7 +348,10 @@ describe('LIV-004: bad messages and limits', () => {
     const r = await start({ limits: { maxMessagesPerWindow: 3, maxBadMessages: 100 } });
     const c = await Client.open(r.url);
     for (let i = 0; i < 5; i++) c.send({ action: 'unsubscribe', table: 'x' });
-    await waitFor(() => errors(c).length === 2); // three were answered, two were over the window
+    // three were answered (unsubscribed), two were over the window (errors); the order between them is not fixed
+    await waitFor(
+      () => errors(c).length === 2 && c.messages.filter((m) => m.type === 'unsubscribed').length === 3,
+    );
     expect(errors(c).map((m) => m.code)).toEqual(['RATE_LIMITED', 'RATE_LIMITED']);
     expect(c.messages.filter((m) => m.type === 'unsubscribed')).toHaveLength(3);
   });
@@ -788,3 +791,50 @@ describe('LIV-004: answers while a table is new, bursts, and failed reads', () =
     expect(errors(c)).toEqual([]);
   });
 });
+
+describe('LIV-004: the LISTEN connection is checked again after each await', () => {
+  it('LIV-004 AC1: a table already followed is answered UNAVAILABLE while the LISTEN connection is down', async () => {
+    const a = await newTable();
+    const r = await start();
+    const c = await Client.open(r.url);
+    await c.subscribe(a);
+    await r.listener.stop();
+    c.send({ action: 'subscribe', table: a });
+    await waitFor(() => c.messages.some((m) => m.code === 'UNAVAILABLE' && m.table === a));
+    expect(c.messages.filter((m) => m.type === 'subscribed' && m.table === a)).toHaveLength(1);
+  });
+
+  it('LIV-004 AC1: a listener lost during a table read in flight leaves both waiting subscribes UNAVAILABLE, never known', async () => {
+    const tables: string[] = [];
+    let reads = 0;
+    let gate: Promise<void> | null = null;
+    const r = await start({
+      tableIds: async () => {
+        reads += 1;
+        if (gate) await gate; // the read is held here until the test lets it go
+        return [...tables];
+      },
+    });
+    const fresh = await newTable();
+    tables.push(fresh);
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const readsBefore = reads;
+    const a = await Client.open(r.url);
+    const b = await Client.open(r.url);
+    a.send({ action: 'subscribe', table: fresh }); // starts a read, held at the gate
+    await waitFor(() => reads > readsBefore);
+    b.send({ action: 'subscribe', table: fresh }); // waits for the read in flight
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await r.listener.stop();
+    release();
+    await waitFor(() => errors(a).length === 1 && errors(b).length === 1);
+    expect(errors(a)).toEqual([{ type: 'error', code: 'UNAVAILABLE', table: fresh }]);
+    expect(errors(b)).toEqual([{ type: 'error', code: 'UNAVAILABLE', table: fresh }]);
+    expect(a.messages.some((m) => m.type === 'subscribed')).toBe(false);
+    expect(b.messages.some((m) => m.type === 'subscribed')).toBe(false);
+  });
+});
+
