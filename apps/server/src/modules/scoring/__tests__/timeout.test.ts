@@ -11,7 +11,7 @@ import { tournaments } from '../../tournament/schema.js';
 import { auditEntries } from '../../audit/schema.js';
 import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
-import { applyTimeout } from '../timeout.js';
+import { applyTimeout, type TimeoutInput } from '../timeout.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -48,7 +48,7 @@ async function setup(db: TestDb): Promise<Fx> {
   return { app, cookie, id, db };
 }
 
-const body = (over: Record<string, unknown> = {}) => ({ version: 1, seq: 1, deviceId: 'device-1', ...over });
+const body = (over: Partial<TimeoutInput> = {}): TimeoutInput => ({ version: 1, seq: 1, deviceId: 'device-1', ...over });
 
 function send(f: Fx, action: 'start' | 'cancel', payload: unknown, requestId: string): Promise<Response> {
   return Promise.resolve(
@@ -76,7 +76,7 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
       // The server's clock is 26 years off: the end must follow the server clock, not the stored lock.
       const serverNow = new Date('2000-01-01T00:00:00Z');
       const before = await db.select().from(matches).where(eq(matches.id, f.id));
-      const res = await applyTimeout(db, f.id, 'start', body() as never, { now: serverNow });
+      const res = await applyTimeout(db, f.id, 'start', body(), { now: serverNow });
       expect(res.ok).toBe(true);
       const row = await live(f);
       expect(row.timeoutEnd?.toISOString()).toBe('2000-01-01T00:01:00.000Z');
@@ -142,7 +142,7 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
       expect(await again.json()).toMatchObject({ code: 'INVALID_STATE' });
       // The countdown ended long ago (its end is in the past): it is no longer running, so a start is allowed.
       await db.update(liveMatchStates).set({ timeoutEnd: new Date('1999-01-01T00:01:00Z') }).where(eq(liveMatchStates.matchId, f.id));
-      const expired = await applyTimeout(db, f.id, 'start', body({ seq: 2 }) as never, { now: new Date('2000-01-01T00:00:00Z') });
+      const expired = await applyTimeout(db, f.id, 'start', body({ seq: 2 }), { now: new Date('2000-01-01T00:00:00Z') });
       expect(expired.ok).toBe(true);
     } finally {
       await cleanup();

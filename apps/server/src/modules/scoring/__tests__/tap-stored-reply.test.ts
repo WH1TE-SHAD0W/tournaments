@@ -138,4 +138,35 @@ describe('LIV-003 AC3 & PLT-001 AC2: a repeated tap is answered with its first r
       await cleanup();
     }
   });
+
+  it('PLT-001 AC2: a stored-route request that fails with SERVER_BUSY (not a conflict) is not stored, and a retry with the same request id runs again', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      // Another connection holds the match row, so the tap waits for its lock until the lock timeout (503, nothing changed).
+      const holder = await db.$client.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT id FROM matches WHERE id = $1 FOR UPDATE', [f.id]);
+        const busy = await tap(f, tapBody(), 'req-362-busy');
+        expect(busy.status).toBe(503);
+        expect(await busy.json()).toMatchObject({ code: 'SERVER_BUSY' });
+      } finally {
+        await holder.query('ROLLBACK');
+        holder.release();
+      }
+      // Nothing was stored under the id, so the claim is gone and the same id runs the tap now.
+      const rows = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-362-busy'));
+      expect(rows).toHaveLength(0);
+      expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+
+      const retry = await tap(f, tapBody(), 'req-362-busy');
+      expect(retry.status).toBe(200);
+      expect(retry.headers.get('X-Idempotent-Replay')).toBeNull();
+      expect(await live(f)).toMatchObject({ pointsA: 1, lastTapSeq: 1 });
+      expect(await tableSeq(f)).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  });
 });
