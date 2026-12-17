@@ -41,15 +41,17 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **Acceptance:**
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
+     Default: a won match at 0-0 reopens its deciding set at its final score (SCO-008 item 1, `tryReopenDecidingSet`).
   3. Undo at 0-0 of the first set does nothing and says so.
-     Default: every refusal has a reason code the caller can branch on: `match_won`, `at_start` (this item)
-     and `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it,
-     `undo` throws an `UndoRefusedError` carrying it. Without a history, the last point of a finished set is
-     its winner's, and at a lead of one from 10-10 on (11-10, 12-11, ...) it is the leader's; a history that
-     does not agree with the score counts as missing: the score forces the last point (the winner of a finished
-     set; the leader at 11:10, 12:11, ...; the only player with points) and a stored last scorer is ignored then;
-     without a forced scorer the stored one is used, else `order_unknown`. A point-count mismatch is missing too.
-     Default: a won match at 0-0 reopens its deciding set (SCO-008 item 1, `tryReopenDecidingSet`).
+     Default: every refusal has a reason code the caller can branch on: `match_won` (points on the table in a
+     won match), `at_start` (nothing to undo: 0-0 of the first set, or a won match with nothing to reopen) and
+     `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it, `undo`
+     throws an `UndoRefusedError` carrying it. The point taken back is the last entry of the stored order of the
+     open set when that order agrees with the score: a partial order is accepted, but neither player may have more
+     entries than the score gives that player, and where the score forces the last point the last entry is that
+     point. Otherwise the score decides: the winner of a finished set, the leader at a lead of one from 10-10 on
+     (11-10, 12-11, ...), or the only player with points. When neither gives the scorer, the refusal is
+     `order_unknown`. The stored last scorer is never read.
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points

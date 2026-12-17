@@ -50,6 +50,8 @@ full acceptance criteria.
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
 
 #### Referee scoring ([`docs/specs/scoring.md`](docs/specs/scoring.md))
+- **Implemented:**
+  - `SCO-008` (items 1, 2, server part): undo takes back the last point, or reopens the last confirmed set (the deciding set too), with one audit entry per undo (`apps/server/src/modules/scoring/undo.ts`, `POST /api/referee/matches/:id/undo`); the referee's undo button awaits its web issue.
 - **Partially delivered (remaining items await their issues):**
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
 
