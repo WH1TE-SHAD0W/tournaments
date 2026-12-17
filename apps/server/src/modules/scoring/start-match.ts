@@ -1,3 +1,4 @@
+import { lockExpirySql } from './live-guard.js';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { createMatchScoreState, type BestOf } from '@tournaments/rules';
@@ -21,9 +22,9 @@ import {
 } from './match-version.js';
 import { findInPlayConflict } from './play-conflicts.js';
 import { games, matches } from './schema.js';
+import { START_LOCK_TIMEOUT_MS, MatchBusyError } from './lock-constants.js';
 
-/** The lock lasts 2 minutes without a tap from the locking device (SCO-004 AC1). */
-export const MATCH_LOCK_TTL_MS = 2 * 60 * 1000;
+export { MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError } from './lock-constants.js';
 
 /** Body of `POST /matches/:id/start` (SCO-003 AC1). The request id travels in the `x-request-id` header. */
 export const startMatchBodySchema = z.object({
@@ -33,17 +34,6 @@ export const startMatchBodySchema = z.object({
   deviceId: deviceIdSchema,
 });
 export type StartMatchInput = z.infer<typeof startMatchBodySchema>;
-
-/** How long a start waits for the queue lock before it gives up with a retryable error. */
-export const START_LOCK_TIMEOUT_MS = 3000;
-
-/** 503 SERVER_BUSY: the locks were not free in time (Postgres 55P03). Nothing was changed; the phone may retry. */
-export class MatchBusyError extends AppError {
-  constructor() {
-    super(503, ERROR_CODES.SERVER_BUSY);
-    this.name = 'MatchBusyError';
-  }
-}
 
 function isLockTimeout(err: unknown): boolean {
   for (let e = err as { code?: string; cause?: unknown } | undefined, i = 0; e && i < 4; e = e.cause as typeof e, i++) {
@@ -128,7 +118,7 @@ export async function startMatch(
         status: 'in_play',
         refereeName: input.refereeName,
         lockDeviceId: input.deviceId,
-        lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS),
+        lockExpiry: lockExpirySql(),
       });
 
       await tx
