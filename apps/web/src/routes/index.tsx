@@ -1,16 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** The public site opens on its first tab; `replace` keeps the back button useful. */
 export const Route = createFileRoute('/')({
-  component: IndexSkeleton,
+  beforeLoad: () => {
+    throw redirect({ to: '/tables', replace: true });
+  },
 });
-
-function IndexSkeleton() {
-  const { t } = useTranslation();
-  return (
-    <div className="p-6 text-foreground">
-      <h1 className="text-2xl font-bold">{t('routes.index.title')}</h1>
-      <p className="text-muted-foreground mt-2">{t('routes.index.loading')}</p>
-    </div>
-  );
-}

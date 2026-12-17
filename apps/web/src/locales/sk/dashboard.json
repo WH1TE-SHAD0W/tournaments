@@ -1,1 +1,38 @@
-{}
+{
+  "brand": {
+    "home": "Domovská stránka Rally",
+    "name": "RALLY",
+    "period": "."
+  },
+  "nav": {
+    "label": "Hlavná navigácia",
+    "live": "Živý prehľad",
+    "register": "Registrácia"
+  },
+  "tabs": {
+    "label": "Pohľady prehľadu",
+    "tables": "Stoly",
+    "matches": "Zápasy",
+    "groups": "Skupiny",
+    "playoffs": "Play-off",
+    "player": "Hráč"
+  },
+  "theme": {
+    "toLight": "Prepnúť na svetlý vzhľad",
+    "toDark": "Prepnúť na tmavý vzhľad"
+  },
+  "header": {
+    "live": "NAŽIVO",
+    "tv": "TV režim",
+    "tournamentError": "Údaje o turnaji sa nepodarilo načítať.",
+    "separator": "·"
+  },
+  "connection": {
+    "connected": "Synchronizované",
+    "offline": "Bez spojenia"
+  },
+  "comingSoon": {
+    "title": "Pripravujeme",
+    "text": "Táto časť sa objaví čoskoro."
+  }
+}
