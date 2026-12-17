@@ -83,6 +83,7 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersSta
     const list = db.filter((p) => (!divisionId || p.divisionId === divisionId) && (!q || fold(p.name).includes(fold(q))));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
   });
+  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
 }
 
 test('ADM-003 AC1: the list shows name, age, sex, status, source and division, and never the contact fields', async ({ page }) => {

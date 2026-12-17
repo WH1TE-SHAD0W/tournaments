@@ -55,6 +55,7 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; full?: boo
     const list = db.filter((p) => p.name.toLowerCase().includes(q));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
   });
+  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
 }
 
 const reviewItems = (page: Page) => page.locator('li.admin-review-item');

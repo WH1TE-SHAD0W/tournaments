@@ -77,6 +77,8 @@ function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; di
       if (opts.divisionsFailAfterFirst && divisionCalls > 1) return reply(500, { code: 'INTERNAL_ERROR' });
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
+    // REG-004 AC2: the possible-duplicates section reads its own route; these tests have no pair to show.
+    if (url.pathname === '/api/admin/players/duplicates' && method === 'GET') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       if (opts.playersHandler) return opts.playersHandler(url);
       const q = url.searchParams.get('q');
@@ -539,7 +541,7 @@ describe('REG-007 AC1: the admin adds and edits a player', () => {
     fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '34' } });
     fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
     fireEvent.click(submitOf());
-    expect(await screen.findByText(/Pozor: hráč s rovnakým menom a vekom už v zozname je/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pozor: hráč s rovnakým menom, vekom a pohlavím už v zozname je/)).toBeInTheDocument();
   });
 
   it('REG-007 AC1: a refusal names its field in Slovak, not the server code', async () => {
