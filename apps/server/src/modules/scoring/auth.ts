@@ -8,6 +8,7 @@ import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createRefereeMatchRoutes } from './routes.js';
+import { getRefereeCookieSecret } from '../../lib/env.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
@@ -18,11 +19,10 @@ const pinSigninSchema = z.object({
 });
 
 const COOKIE_NAME = 'referee_session';
-const SIGNING_SECRET = process.env.BETTER_AUTH_SECRET || process.env.SESSION_SECRET || 'tournaments-referee-secret-key';
 const rateLimitService = createRateLimitService();
 
 function signCookieValue(value: string): string {
-  const hmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+  const hmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
   return `${value}.${hmac}`;
 }
 
@@ -31,7 +31,7 @@ function unsignCookieValue(signedValue: string): string | null {
   if (lastDot === -1) return null;
   const value = signedValue.slice(0, lastDot);
   const signature = signedValue.slice(lastDot + 1);
-  const expectedHmac = createHmac('sha256', SIGNING_SECRET).update(value).digest('hex');
+  const expectedHmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
 
   try {
     const sigBuf = Buffer.from(signature, 'hex');
