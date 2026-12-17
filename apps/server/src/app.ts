@@ -92,13 +92,12 @@ export function createApp(options: CreateAppOptions = {}) {
       return staticAssets(c, next);
     });
 
+    // A missing hashed file must never answer with the page (a script address would get HTML).
+    app.get('/assets/*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
+
     app.get('*', (c, next) => {
       if (isApiPath(c.req.path) || !existsSync(join(staticDir, 'index.html'))) {
         return next();
-      }
-      // A missing hashed file must never answer with the page (a script address would get HTML).
-      if (c.req.path.startsWith('/assets/')) {
-        return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
       }
       return spaIndex(c, next);
     });
