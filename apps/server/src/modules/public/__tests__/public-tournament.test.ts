@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
+import { z } from 'zod';
+import { createLogger } from '../../../lib/logger.js';
+import { publicRoute } from '../respond.js';
 import { count } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
@@ -47,7 +50,7 @@ describe('PLT-002 public tournament summary', () => {
           { id: 'd-ch', name: 'Chlapci', stage: 'playoffs' },
         ],
       });
-      expect(res.headers.get('cache-control')).toBe('public, max-age=10');
+      expect(res.headers.get('cache-control')).toBe('no-store');
     } finally {
       await cleanup();
     }
@@ -91,5 +94,35 @@ describe('PLT-002 public tournament summary', () => {
     expect(() => expectPublicResponse({ ...ok, settings: {} }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse({ ...ok, divisions: [{ id: 'x', name: 'y', stage: 'pool', age: 3 }] }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();
+  });
+
+  it('PLT-002 AC2: the shared wrapper answers 500 INTERNAL_ERROR with no-store and logs one fixed message without row data when the response breaks its schema or the build throws', async () => {
+    const lines: string[] = [];
+    const logger = createLogger((line) => lines.push(line));
+    const schema = z.strictObject({ name: z.string() });
+    const app = new Hono()
+      .get('/bad', publicRoute(schema, async () => ({ name: 'Ján Mrkvička', age: 31 }) as never, logger))
+      .get('/boom', publicRoute(schema, async () => { throw new Error('row Žofia Kováčová zofia@example.test'); }, logger))
+      .get('/none', publicRoute(schema, async () => null, logger))
+      .get('/ok', publicRoute(schema, async () => ({ name: 'Eva Hudáková' }), logger));
+    for (const path of ['/bad', '/boom']) {
+      const res = await app.request(path);
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ code: 'INTERNAL_ERROR' });
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+    const none = await app.request('/none');
+    expect(none.status).toBe(404);
+    expect(none.headers.get('cache-control')).toBe('no-store');
+    const ok = await app.request('/ok');
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('cache-control')).toBe('no-store');
+    expect(lines).toHaveLength(2);
+    const logged = lines.join('\n');
+    for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', 'age']) {
+      expect(logged).not.toContain(leak);
+    }
+    expect(logged).toContain('public response failed its schema');
+    expect(logged).toContain('public route failed');
   });
 });

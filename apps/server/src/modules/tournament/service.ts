@@ -190,3 +190,13 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
     };
   });
 }
+
+/** Read-only: id, name, date and venue of the current tournament, or `null`. Never inserts (unlike `getOrCreateTournament`). */
+export async function getTournamentSummary(db: Db): Promise<{ id: string; name: string; date: string; venue: string } | null> {
+  const [row] = await db
+    .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue })
+    .from(tournaments)
+    .where(eq(tournaments.id, 'current'))
+    .limit(1);
+  return row ?? null;
+}
