@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { checkBranch, derivePrRef, parseArgs } from "./check-branch.mjs";
+import { writeTestRecord } from "./run-tests.mjs";
 
 const SCRIPT_PATH = resolve(import.meta.dirname, "check-branch.mjs");
 
@@ -89,6 +90,49 @@ describe("check-branch (FAC-013 / #620)", () => {
       assert.match(cliRes.stdout, /OK: fetched feat\/620-empty -> refs\/heads\/pr\/620-empty \(1 commit\(s\) ahead of main\)/);
       const rev = git(mainRepo, "rev-parse", "--verify", "refs/heads/pr/620-empty");
       assert.ok(rev.length >= 7);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses an app branch without a passing run-tests record for exactly its tip (#772)", () => {
+    const root = mkdtempSync(join(tmpdir(), "check-branch-record-"));
+    const mainRepo = join(root, "main-repo");
+    const wtRepo = join(root, "wt-repo");
+
+    try {
+      git(root, "init", "-b", "main", mainRepo);
+      git(mainRepo, "config", "user.email", "test@example.test");
+      git(mainRepo, "config", "user.name", "Test User");
+      writeFileSync(join(mainRepo, "README.md"), "init\n", "utf8");
+      git(mainRepo, "add", "README.md");
+      git(mainRepo, "commit", "-m", "chore: init");
+      const mainSha = git(mainRepo, "rev-parse", "HEAD");
+
+      git(mainRepo, "worktree", "add", "-b", "feat/772-app", wtRepo, "main");
+      mkdirSync(join(wtRepo, "apps", "server"), { recursive: true });
+      writeFileSync(join(wtRepo, "apps", "server", "tap.ts"), "export const tap = 1;\n", "utf8");
+      git(wtRepo, "add", "apps/server/tap.ts");
+      git(wtRepo, "commit", "-m", "feat(server): add tap");
+      const tipSha = git(wtRepo, "rev-parse", "HEAD");
+
+      const check = () => checkBranch({ worktree: wtRepo, branch: "feat/772-app", cwd: mainRepo });
+
+      // 1. No record at all
+      assert.throws(check, /no test record/);
+
+      // 2. A passing record for an older commit does not count
+      writeTestRecord(wtRepo, { commit: mainSha, package: "server", result: "passed", repeatedFiles: [] });
+      assert.throws(check, /Test record is for .* but feat\/772-app is at/);
+
+      // 3. A record for the tip that is not a pass is refused
+      writeTestRecord(wtRepo, { commit: tipSha, package: "server", result: "not-proven", repeatedFiles: [] });
+      assert.throws(check, /says not-proven, not passed/);
+
+      // 4. A passing record for exactly the tip is accepted
+      writeTestRecord(wtRepo, { commit: tipSha, package: "server", result: "passed", repeatedFiles: [] });
+      const result = check();
+      assert.equal(result.testRecord.commit, tipSha);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -42,7 +42,7 @@ You deliver changes for the tournament app in one coherent context: code, tests,
 2. **Never write under `design/`** (hook-enforced). Never edit `context.md`, `context/`, or ADR decisions unless explicitly asked.
 3. **Synthetic data only:** use the Slovak sample names in `docs/05-slovak.md` and `example.test` emails. Never log or commit real player data or secrets.
 4. **No chatter:** never send `send_message` progress updates or "I am ready to implement" turns; start implementing immediately and send one final report when complete (or if blocked).
-5. **Commit slices & pre-report gate:** commit on the issue branch (`<type>(<scope>): <what>`, `Refs #N`), staging only your changed files. Before reporting, run one pre-report verification command confirming `git diff --stat main...HEAD` is non-empty, `git status --short` has no uncommitted tracked edits, and `pnpm --filter <pkg> lint && pnpm --filter <pkg> typecheck && pnpm --filter <pkg> test` pass.
+5. **Commit slices & pre-report gate:** commit on the issue branch (`<type>(<scope>): <what>`, `Refs #N`), staging only your changed files. Before reporting, run one pre-report verification command confirming `git diff --stat main...HEAD` is non-empty, `git status --short` has no uncommitted tracked edits, and `pnpm --filter <pkg> lint && pnpm --filter <pkg> typecheck` pass. Run the tests with `node factory/scripts/run-tests.mjs <package>` (package = `server`, `web` or `rules`), not `pnpm test`: it repeats only a known Windows worker crash and writes the result for your HEAD commit (#772). `check-branch.mjs` refuses an app branch without a passing record for its tip, so commit before you run it.
 
 ## Report
 - Issue fetched (URL), `pwd`, branch name, and files changed mapped to acceptance criteria.

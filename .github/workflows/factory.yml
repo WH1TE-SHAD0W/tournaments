@@ -31,3 +31,9 @@ jobs:
         run: node --test factory/scripts/check-pr-body.test.mjs
       - name: Roadmap refresh tests pass
         run: node --test factory/scripts/refresh-roadmap.test.mjs
+      - name: Test-run record tests pass (#772)
+        run: node --test factory/scripts/run-tests.test.mjs
+      - name: Branch check tests pass (#772)
+        run: node --test factory/scripts/check-branch.test.mjs
+      - name: Squashed-base merge tests pass (#760)
+        run: node --test factory/scripts/merge-squashed-base.test.mjs

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Pre-review coordinator guard: verifies a builder worktree is clean of tracked edits,
 // fetches <worktree> <branch> into refs/heads/pr/<N>-<slug>, and confirms main..<ref>
-// has at least one commit before invoking reviewer. Zero external npm dependencies.
+// has at least one commit before invoking reviewer. A branch that changes apps/ or packages/
+// also needs a passing run-tests record for its tip commit (#772). Zero external npm dependencies.
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readTestRecord } from "./run-tests.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "../..");
@@ -82,6 +84,45 @@ function defaultRunCommand(cmd, args, cwd) {
 }
 
 /**
+ * A branch that changes `apps/` or `packages/` needs a passing `run-tests` record for exactly its
+ * tip commit (#772). Returns null when no record is needed, otherwise the record that passed.
+ * @param {{ worktreePath: string, branch: string, prRef: string, base: string, cwd: string, runCommand: typeof defaultRunCommand }} options
+ */
+export function checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCommand }) {
+  const diffRes = runCommand("git", ["diff", "--name-only", `${base}...${prRef}`], cwd);
+  if (diffRes.error || diffRes.status !== 0) {
+    const detail = (diffRes.stderr || diffRes.stdout || diffRes.error?.message || `exit ${diffRes.status}`).trim();
+    throw new Error(`Failed to list changed files for ${base}...${prRef}: ${detail}`);
+  }
+  const changed = (diffRes.stdout || "").split(/\r?\n/).filter(Boolean);
+  if (!changed.some((file) => file.startsWith("apps/") || file.startsWith("packages/"))) {
+    return null;
+  }
+
+  const shaRes = runCommand("git", ["rev-parse", "--verify", `${prRef}^{commit}`], cwd);
+  if (shaRes.error || shaRes.status !== 0) {
+    throw new Error(`Failed to resolve ${prRef}`);
+  }
+  const tip = (shaRes.stdout || "").trim();
+
+  const record = readTestRecord(worktreePath);
+  if (!record) {
+    throw new Error(
+      `Branch ${branch} changes apps/ or packages/ but has no test record. Run: node factory/scripts/run-tests.mjs <package> in ${worktreePath}`,
+    );
+  }
+  if (record.commit !== tip) {
+    throw new Error(
+      `Test record is for ${record.commit}, but ${branch} is at ${tip}. Run run-tests again on this commit.`,
+    );
+  }
+  if (record.result !== "passed") {
+    throw new Error(`Test record for ${tip} says ${record.result}, not passed. Fix the failure and run run-tests again.`);
+  }
+  return record;
+}
+
+/**
  * Fetch `<worktree> <branch>` into `<prRef>` and verify `<base>..<prRef>` has >0 commits
  * and `<worktree>` has no uncommitted tracked edits.
  * @param {{
@@ -138,19 +179,25 @@ export function checkBranch({
     throw new Error(`Branch ${branch} (${prRef}) has 0 commits ahead of ${base}; nothing to review.`);
   }
 
+  const testRecord = checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCommand });
+
   return {
     worktree: worktreePath,
     branch,
     prRef,
     base,
     commitCount,
+    testRecord,
   };
 }
 
 function main() {
   const parsed = parseArgs(process.argv.slice(2));
   const result = checkBranch({ ...parsed, cwd: process.cwd() });
-  process.stdout.write(`OK: fetched ${result.branch} -> ${result.prRef} (${result.commitCount} commit(s) ahead of ${result.base})\n`);
+  const recordNote = result.testRecord ? `; test record: ${result.testRecord.result} for ${result.testRecord.commit}` : "";
+  process.stdout.write(
+    `OK: fetched ${result.branch} -> ${result.prRef} (${result.commitCount} commit(s) ahead of ${result.base})${recordNote}\n`,
+  );
 }
 
 const isMain = (() => {
