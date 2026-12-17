@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 function isPostgresUrl(value: string): boolean {
@@ -47,6 +48,19 @@ function isSentryDsn(value: string): boolean {
   }
 }
 
+/**
+ * Compose passes an unset optional setting as empty text (`${NAME:-}`), so an
+ * empty or whitespace-only value counts as absent (PLT-008 AC2). Required
+ * settings do not use this and stay refused when empty.
+ */
+function emptyAsAbsent(value: unknown): unknown {
+  return typeof value === 'string' && value.trim() === '' ? undefined : value;
+}
+
+function optionalSetting<T extends z.ZodType>(schema: T) {
+  return z.preprocess(emptyAsAbsent, schema.optional());
+}
+
 const portSchema = z
   .union([z.number(), z.string()])
   .optional()
@@ -73,17 +87,35 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
   DATABASE_URL: z.string().trim().min(1).refine(isPostgresUrl),
-  APP_ORIGIN: z.string().trim().min(1).refine(isHttpOrigin).optional(),
+  APP_ORIGIN: optionalSetting(z.string().trim().min(1).refine(isHttpOrigin)),
+  // Not treated as absent when empty: an empty signing secret must stop the server,
+  // not fall back to a built-in one.
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   REFEREE_COOKIE_SECRET: z.string().min(32).optional(),
-  TURNSTILE_SITE_KEY: z.string().trim().min(1).optional(),
-  TURNSTILE_SECRET_KEY: z.string().trim().min(1).optional(),
-  SMTP_HOST: z.string().trim().min(1).optional(),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-  SMTP_USER: z.string().trim().min(1).optional(),
-  SMTP_PASS: z.string().trim().min(1).optional(),
-  SMTP_FROM: z.string().trim().min(1).optional(),
-  SENTRY_DSN: z.string().trim().min(1).refine(isSentryDsn).optional(),
+  TURNSTILE_SITE_KEY: optionalSetting(z.string().trim().min(1)),
+  TURNSTILE_SECRET_KEY: optionalSetting(z.string().trim().min(1)),
+  SMTP_HOST: optionalSetting(z.string().trim().min(1)),
+  SMTP_PORT: optionalSetting(z.coerce.number().int().min(1).max(65535)),
+  SMTP_USER: optionalSetting(z.string().trim().min(1)),
+  SMTP_PASS: optionalSetting(z.string().trim().min(1)),
+  SMTP_FROM: optionalSetting(z.string().trim().min(1)),
+  SENTRY_DSN: optionalSetting(z.string().trim().min(1).refine(isSentryDsn)),
+}).superRefine((env, ctx) => {
+  // In production the signing secrets are required: there is no built-in fallback (SCO-001, PLT-008 AC4).
+  if (env.NODE_ENV === 'production') {
+    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
+      if (env[name] === undefined) {
+        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
+      }
+    }
+  }
+  // The two secrets must differ, so that one cookie type cannot stand in for the other.
+  if (
+    env.BETTER_AUTH_SECRET !== undefined &&
+    env.BETTER_AUTH_SECRET === env.REFEREE_COOKIE_SECRET
+  ) {
+    ctx.addIssue({ code: 'custom', path: ['REFEREE_COOKIE_SECRET'], message: 'must differ' });
+  }
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -130,4 +162,28 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerEnv {
 
 export function loadEnv(): ServerEnv {
   return parseEnv(process.env);
+}
+
+let developmentRefereeSecret: string | undefined;
+
+/**
+ * The secret that signs referee session cookies (SCO-001). Read from
+ * `REFEREE_COOKIE_SECRET` when called, never at import time. There is no
+ * built-in value: in production a missing or short secret throws an error that
+ * names the variable; in development and tests, when it is not set, a random
+ * secret is made once per process (sessions then end on restart).
+ */
+export function getRefereeCookieSecret(rawEnv: NodeJS.ProcessEnv = process.env): string {
+  const value = rawEnv.REFEREE_COOKIE_SECRET;
+  if (value !== undefined && value.trim() !== '') {
+    if (value.length < 32) {
+      throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'too_small' }]);
+    }
+    return value;
+  }
+  if (rawEnv.NODE_ENV === 'production') {
+    throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'custom' }]);
+  }
+  developmentRefereeSecret ??= randomBytes(32).toString('hex');
+  return developmentRefereeSecret;
 }
