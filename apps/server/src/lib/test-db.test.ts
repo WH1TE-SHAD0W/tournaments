@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createTestDatabase } from './test-db.js';
+import { requireDatabaseUrl } from './database-url.js';
 import { sql } from 'drizzle-orm';
 import pkg from 'pg';
 const { Client } = pkg;
@@ -34,7 +35,7 @@ describe('PLT-009 AC1: Postgres test helper', () => {
 
     await testDb.cleanup();
 
-    const adminClient = new Client({ connectionString: process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments' });
+    const adminClient = new Client({ connectionString: requireDatabaseUrl() });
     await adminClient.connect();
     try {
       const check = await adminClient.query('SELECT datname FROM pg_database WHERE datname = $1', [dbName]);
