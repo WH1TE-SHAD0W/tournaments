@@ -11,7 +11,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-001 Registration opens and closes with a window key
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 3, the closed page of the form: #309; the other items wait for their issues
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
      the tournament, and shows a QR code and short URL for `/register?t=<key>` to print or project.
@@ -23,8 +23,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (a new key per window keeps a leaked link from reopening registration).
 
 ### REG-002 The registration form collects only what is needed
-- **Status:** implemented
-- **Delivered by:** #144
+- **Status:** accepted
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 4's try-later page: #309; item 2 (names and results are kept, how to ask for deletion) waits for #307
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -38,8 +38,13 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   6. When the age entered is under 16 (the age of digital consent in Slovakia), the form shows a
      required checkbox confirming that a parent or guardian is registering the player; a submission
      without it is refused with the field named.
+- **Default:** phone and email are used only to contact the player about the tournament, are visible to
+  the admin only and are removed after the event (PRV-003). Limits: phone 6 to 20 characters (digits,
+  spaces, `+`, `-` and brackets), email at most 254 characters; a blank value counts as absent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
+  2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
+  admin turns them on, and a field that is off is refused with its name.
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
@@ -66,7 +71,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
-- **Delivered by:** #144
+- **Delivered by:** #144; item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.
@@ -74,6 +79,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      accepts them. The default is instant entry (`active`).
   3. The player's confirmation page says which status they have.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.3.
+  2026-12-17: **Default:** accepting a pending or waitlisted player (#327): refused when the cap is full (`REGISTRATION_FULL`; the admin raises the cap first), when the player is withdrawn (`INVALID_STATE`); an already active player is returned unchanged.
 
 ### REG-006 Everyone goes into one shared pool
 - **Status:** implemented
@@ -87,7 +93,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted
-- **Delivered by:** AC2 preview by #329 (AC1, AC3 and the saving part of AC2 by their own issues, incl. #349)
+- **Delivered by:** server side of items 2 and 3: preview #329, saving #349; the screens wait for their web issues
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -102,3 +108,5 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   ignoring case and diacritics: M, muž, male (M); F, Ž, žena, female (F); other, iné, neuvádzať
   (other); anything else is invalid. At most 500 rows and 100,000 characters per import. A row equal to an earlier row of
   the same file (same name and age under the REG-004 rule) is a possible duplicate, still importable.
+  2026-12-17: **Default:** saving an import (#349): all rows in one transaction, one audit entry with counts only. The player cap applies as for a player added by hand: past it rows go to the waitlist when it is enabled, otherwise they are not imported (`REGISTRATION_FULL`). Rows under 16 are invalid (`PARENT_CONFIRMATION_REQUIRED`) unless the admin confirms parent or guardian agreement for the whole import. A repeated request id imports nothing twice.
+  2026-12-17: **Default:** editing a player (#753, #327): an edit never changes the division (a different `divisionId` is refused, `VALIDATION_ERROR` on field `divisionId`; moving is the move action, and the spec asks for no way back to the pool) and never activates a pending or waitlisted player (`status: active` is refused, `INVALID_STATE`; accept does that).
