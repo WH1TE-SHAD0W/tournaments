@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
@@ -79,7 +80,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
         seq: 7,
         current: {
           matchId: 'm-live', status: 'in_play', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', bestOf: 3,
-          sets: [1, 1], points: [4, 2], setIndex: 2, server: 'A', timeoutEndsAt: null,
+          sets: [1, 1], points: [4, 2], setIndex: 2, server: 'B', timeoutEndsAt: null, // RUL-002: third set starts with A, 6 points = 3 changes
         },
         queue: [
           { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },
@@ -135,7 +136,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
       expect(await unknown.json()).toEqual({ code: 'NOT_FOUND' });
       expect(unknown.headers.get('cache-control')).toBe('no-store');
 
-      for (const bad of ['a%20b', 'x'.repeat(65), 'a%27%3B--', '%3Cscript%3E']) {
+      for (const bad of ['a%20b', 'x'.repeat(65), 'a%27%3B--', '%3Cscript%3E', '%00', 'table-1%00x', 'a%0Ab', 'a%1Fb']) {
         const res = await app.request(`/api/public/tables/${bad}`);
         expect(res.status).toBe(400);
         const json = (await res.json()) as { code: string; field?: string };
@@ -148,18 +149,34 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
     }
   });
 
-  it('LIV-005 AC1: 250 phones asking at once all get the same snapshot (time printed)', async () => {
+  it('LIV-005 AC1: a snapshot costs 3 data queries; 250 phones asking at once over 10 tables all get their table (time printed)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seed(db);
+      await db.insert(tables).values(
+        Array.from({ length: 8 }, (_, i) => ({ id: `table-x${i}`, tournamentId: 'current', label: `Stôl ${i + 3}` })),
+      );
       const app = appFor(db);
+
+      // Count the data queries of one snapshot.
+      const spy = vi.spyOn(pg.Client.prototype, 'query');
+      let dataQueries = 0;
+      try {
+        await app.request('/api/public/tables/table-1');
+        dataQueries = spy.mock.calls.filter((call) => /^\s*select/i.test(String((call[0] as { text?: string })?.text ?? call[0]))).length;
+      } finally {
+        spy.mockRestore();
+      }
+      expect(dataQueries).toBe(3);
+
+      const ids = ['table-1', 'table-2', ...Array.from({ length: 8 }, (_, i) => `table-x${i}`)];
       const started = performance.now();
-      const results = await Promise.all(Array.from({ length: 250 }, () => app.request('/api/public/tables/table-1')));
+      const results = await Promise.all(Array.from({ length: 250 }, (_, i) => app.request(`/api/public/tables/${ids[i % 10]}`)));
       const ms = Math.round(performance.now() - started);
-      console.log(`table snapshot: 250 concurrent reads in ${ms} ms`);
+      console.log(`table snapshot: 250 concurrent reads over 10 tables in ${ms} ms`);
       expect(results.every((r) => r.status === 200)).toBe(true);
-      const bodies = await Promise.all(results.map((r) => r.text()));
-      expect(new Set(bodies).size).toBe(1);
+      const bodies = (await Promise.all(results.map((r) => r.json()))) as Array<{ id: string }>;
+      expect(bodies.map((b) => b.id)).toEqual(Array.from({ length: 250 }, (_, i) => ids[i % 10]));
     } finally {
       await cleanup();
     }
