@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { sql } from 'drizzle-orm';
+import { createTestDatabase } from '../../../lib/test-db.js';
+import { registerErrorHandlers } from '../../../lib/errors.js';
+import { createPublicRoutes } from '../../public/routes.js';
+import { expectPublicResponse } from '../../public/__tests__/public-fields.js';
+import { tournaments } from '../../tournament/schema.js';
+import { divisions } from '../../divisions/schema.js';
+import { tables } from '../../tables/schema.js';
+import { players } from '../../registration/schema.js';
+import { matches, games } from '../../scoring/schema.js';
+import { liveMatchStates } from '../../scoring/live-schema.js';
+import { emit } from '../../../lib/events.js';
+import { getTableSnapshot } from '../snapshot.js';
+import { publicTableSnapshotSchema } from '../snapshot-schema.js';
+
+type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
+
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const C = '00000000-0000-4000-8000-00000000000c';
+const D = '00000000-0000-4000-8000-00000000000d';
+
+function appFor(db: Db) {
+  const app = new Hono().route('/api/public', createPublicRoutes(db));
+  registerErrorHandlers(app);
+  return app;
+}
+
+async function seed(db: Db) {
+  await db.insert(tournaments).values({
+    name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret',
+  });
+  await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži' });
+  await db.insert(tables).values([
+    { id: 'table-1', tournamentId: 'current', label: 'Stôl 1', status: 'in_play', eventSeq: 7 },
+    { id: 'table-2', tournamentId: 'current', label: 'Stôl 2' },
+  ]);
+  const person = (id: string, name: string) => ({
+    id, name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret',
+  });
+  await db.insert(players).values([
+    person(A, 'Jozef Horváth'), person(B, 'Mária Nováková'), person(C, 'Ján Kováč'), person(D, 'Zuzana Kováčová'),
+  ]);
+  await db.insert(matches).values([
+    { id: 'm-live', divisionId: 'd1', round: 1, playerAId: A, playerBId: B, tableId: 'table-1', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Referee Secret', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
+    { id: 'm-called', divisionId: 'd1', round: 2, playerAId: C, playerBId: D, tableId: 'table-1', queuePosition: 2, status: 'called' },
+    { id: 'm-next', divisionId: 'd1', round: 3, playerAId: A, playerBId: C, tableId: 'table-1', queuePosition: 3, status: 'scheduled' },
+    { id: 'm-done', divisionId: 'd1', round: 0, playerAId: A, playerBId: D, tableId: 'table-1', queuePosition: 0, status: 'completed' },
+  ]);
+  await db.insert(games).values([
+    { id: 'g1', matchId: 'm-live', index: 1, pointsA: 11, pointsB: 7, endedAt: new Date() },
+    { id: 'g2', matchId: 'm-live', index: 2, pointsA: 5, pointsB: 11, endedAt: new Date() },
+  ]);
+  await db.insert(liveMatchStates).values({ matchId: 'm-live', currentSet: 3, pointsA: 4, pointsB: 2, firstServer: 'A' });
+}
+
+async function tap(db: Db, pointsA: number, pointsB: number) {
+  await db.transaction(async (tx) => {
+    await tx.update(liveMatchStates).set({ pointsA, pointsB }).where(sql`match_id = 'm-live'`);
+    await emit(tx, 'table-1', { kind: 'refresh', what: 'match' });
+  });
+}
+
+describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
+  it('LIV-005 AC1: returns the table, the live score, the called match and the queue with the table sequence number', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const res = await appFor(db).request('/api/public/tables/table-1');
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const body = await res.json();
+      expect(body).toEqual({
+        id: 'table-1',
+        label: 'Stôl 1',
+        status: 'in_play',
+        seq: 7,
+        current: {
+          matchId: 'm-live', status: 'in_play', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', bestOf: 3,
+          sets: [1, 1], points: [4, 2], setIndex: 2, server: 'A', timeoutEndsAt: null,
+        },
+        queue: [
+          { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },
+          { matchId: 'm-next', position: 3, called: false, playerA: 'Jozef Horváth', playerB: 'Ján Kováč' },
+        ],
+      });
+      expectPublicResponse(body, publicTableSnapshotSchema);
+      const text = JSON.stringify(body);
+      for (const secret of ['Referee Secret', 'device-secret', 'private@example.test', '+421900111222', 'hash-secret']) {
+        expect(text).not.toContain(secret);
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('LIV-005 AC1: a table without a match in play answers an empty current and an empty queue', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const res = await appFor(db).request('/api/public/tables/table-2');
+      expect(await res.json()).toEqual({ id: 'table-2', label: 'Stôl 2', status: 'free', seq: 0, current: null, queue: [] });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('LIV-005 AC1: the sequence number is never newer than the data when a tap lands between the reads', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const before = await getTableSnapshot(db, 'table-1', async () => {
+        await tap(db, 9, 9); // commits on another connection after the snapshot started
+      });
+      expect(before?.seq).toBe(7);
+      expect(before?.current?.points).toEqual([4, 2]);
+
+      const after = await getTableSnapshot(db, 'table-1');
+      expect(after?.seq).toBe(8);
+      expect(after?.current?.points).toEqual([9, 9]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('LIV-005 AC1: an unknown table is 404, a bad id is 400 without echoing it, and both are no-store', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const app = appFor(db);
+      const unknown = await app.request('/api/public/tables/does-not-exist');
+      expect(unknown.status).toBe(404);
+      expect(await unknown.json()).toEqual({ code: 'NOT_FOUND' });
+      expect(unknown.headers.get('cache-control')).toBe('no-store');
+
+      for (const bad of ['a%20b', 'x'.repeat(65), 'a%27%3B--', '%3Cscript%3E']) {
+        const res = await app.request(`/api/public/tables/${bad}`);
+        expect(res.status).toBe(400);
+        const json = (await res.json()) as { code: string; field?: string };
+        expect(json.code).toBe('VALIDATION_ERROR');
+        expect(JSON.stringify(json)).not.toContain('script');
+        expect(res.headers.get('cache-control')).toBe('no-store');
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('LIV-005 AC1: 250 phones asking at once all get the same snapshot (time printed)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const app = appFor(db);
+      const started = performance.now();
+      const results = await Promise.all(Array.from({ length: 250 }, () => app.request('/api/public/tables/table-1')));
+      const ms = Math.round(performance.now() - started);
+      console.log(`table snapshot: 250 concurrent reads in ${ms} ms`);
+      expect(results.every((r) => r.status === 200)).toBe(true);
+      const bodies = await Promise.all(results.map((r) => r.text()));
+      expect(new Set(bodies).size).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  }, 60_000);
+});
