@@ -77,6 +77,8 @@ Admins sign in with email and password; there is no public sign-up. The server c
 2. Start the server (`pnpm dev`). Changing a password in `.env` later changes nothing, because an existing account is never touched; use the command below instead.
 3. To add an admin or reset one's password by hand (it also ends that user's sessions), run `pnpm --filter server admin:create` and answer the three questions.
 
+Both admins should sign in once before the event on every device they will use: a browser that has signed in before skips the waiting line that slows down repeated wrong passwords from one address.
+
 Sign-in is `POST /api/auth/sign-in/email` with a JSON body `{ "email", "password" }`; the sign-in screen is a separate issue.
 
 ---
