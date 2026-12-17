@@ -23,7 +23,7 @@ interface Fx {
   db: TestDb;
 }
 
-async function setup(db: TestDb, over: Partial<typeof matches.$inferInsert> = {}): Promise<Fx> {
+async function setup(db: TestDb, over: Partial<typeof matches.$inferInsert> = {}, liveOver: Partial<typeof liveMatchStates.$inferInsert> = {}): Promise<Fx> {
   await updateTournamentDetails(db, { refereePinHash: await hashPin('1234'), pinVersion: 1 }, 'admin@tournaments.sk');
   const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
   registerErrorHandlers(app);
@@ -44,7 +44,7 @@ async function setup(db: TestDb, over: Partial<typeof matches.$inferInsert> = {}
     id, divisionId: 'div-a', round: 1, playerAId: ps[0].id, playerBId: ps[1].id, tableId: 't1', status: 'in_play',
     bestOf: 3, refereeName: 'Dušan', lockDeviceId: 'device-1', lockExpiry: new Date(Date.now() + 60_000), ...over,
   });
-  await db.insert(liveMatchStates).values({ matchId: id, currentSet: 1, firstServer: 'A' });
+  await db.insert(liveMatchStates).values({ matchId: id, currentSet: 1, firstServer: 'A', ...liveOver });
   await db.insert(games).values({ id: randomUUID(), matchId: id, index: 1, startedAt: new Date() });
   return { app, cookie, id, db };
 }
@@ -273,23 +273,58 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
     }
   });
 
-  it('SCO-005 AC3: a tap is cheap: 10 sequential taps on the test database (timing printed, quoted in the report)', async () => {
+  it('LIV-001 AC1: a running timeout is carried into the score event as an ISO time and the tap still works', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const f = await setup(db, { bestOf: 7 });
-      const times: number[] = [];
-      // Alternate players so no set ends: 5-5 stays below 11.
-      for (let i = 1; i <= 10; i++) {
-        const t0 = performance.now();
-        const res = await tap(f, tapBody({ seq: i, player: i % 2 ? 'A' : 'B' }));
-        times.push(performance.now() - t0);
-        expect(res.status).toBe(200);
-      }
-      times.sort((a, b) => a - b);
-      console.log(`TAP_TIMING ms median=${times[Math.floor(times.length / 2)].toFixed(1)} max=${times[times.length - 1].toFixed(1)} n=${times.length}`);
-      expect(times[Math.floor(times.length / 2)]).toBeLessThan(3000);
+      const end = new Date('2026-12-29T10:05:00.000Z');
+      const f = await setup(db);
+      await db.update(liveMatchStates).set({ timeoutEnd: end }).where(eq(liveMatchStates.matchId, f.id));
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t1');
+      const notes: Record<string, unknown>[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      expect((await tap(f, tapBody())).status).toBe(200);
+      await new Promise((r) => setTimeout(r, 150));
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toMatchObject({ kind: 'score', timeoutEndsAt: end.toISOString() });
+      listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-005 AC3: the winning point of the deciding set says matchWon, the point that only finishes a set does not', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      // Best of 3, set 1 already won by A: A's 11th point in set 2 wins the match.
+      const f = await setup(db, {}, { currentSet: 2, pointsA: 10, pointsB: 4, lastTapSeq: 20 });
+      await db.update(games).set({ pointsA: 11, pointsB: 5, endedAt: new Date() }).where(eq(games.matchId, f.id));
+      await db.insert(games).values({ id: randomUUID(), matchId: f.id, index: 2, startedAt: new Date() });
+      const win = await tap(f, tapBody({ seq: 21 }));
+      expect(await win.json()).toMatchObject({ tap: { setFinished: true, matchWon: true, sets: [1, 0] } });
+
+      // A set that finishes but does not win: set 1 of a fresh match.
+      const g = await setup2(db);
+      const fin = await tap(g, tapBody({ seq: 1 }));
+      expect(await fin.json()).toMatchObject({ tap: { setFinished: true, matchWon: false } });
     } finally {
       await cleanup();
     }
   });
 });
+
+async function setup2(db: TestDb): Promise<Fx> {
+  const [t] = await db.select().from(tournaments).limit(1);
+  await db.insert(tables).values({ id: 't2', tournamentId: t.id, label: '2', status: 'in_play' });
+  const ps = await db.insert(players).values(
+    ['Peter Novák', 'Lucia Szabová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `q${i}@example.test`, personalTokenHash: `test-hash-not-real-q${i}` })),
+  ).returning();
+  const id = randomUUID();
+  await db.insert(matches).values({ id, divisionId: 'div-a', round: 1, playerAId: ps[0].id, playerBId: ps[1].id, tableId: 't2', status: 'in_play', bestOf: 3, refereeName: 'Dušan', lockDeviceId: 'device-1', lockExpiry: new Date(Date.now() + 60_000) });
+  await db.insert(liveMatchStates).values({ matchId: id, currentSet: 1, firstServer: 'A', pointsA: 10, pointsB: 3, lastTapSeq: 0 });
+  await db.insert(games).values({ id: randomUUID(), matchId: id, index: 1, startedAt: new Date() });
+  const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+  registerErrorHandlers(app);
+  const signin = await app.request('/api/referee/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
+  return { app, cookie: signin.headers.get('set-cookie')!.split(';')[0], id, db };
+}

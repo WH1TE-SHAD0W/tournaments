@@ -36,6 +36,12 @@ full acceptance criteria.
   - `I18N-005`: Names sort in Slovak order via PostgreSQL ICU `sk_sk_icu` collation and `Intl.Collator('sk')` (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
   - `I18N-006`: Name search ignores diacritics and case via PostgreSQL `unaccent` extension (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
 
+#### Live system ([`docs/specs/live.md`](docs/specs/live.md))
+- **Implemented:**
+  - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
+- **Partially delivered (remaining items await their issues):**
+  - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); item 3, the stored reply for a repeated request id, awaits #705.
+
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).

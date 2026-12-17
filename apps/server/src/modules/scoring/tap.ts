@@ -1,9 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   addPoint,
   createMatchScoreState,
   currentServer,
+  confirmSet,
   isMatchWon,
   isSetFinished,
   type BestOf,
@@ -13,6 +14,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { deviceIdSchema } from './device-id.js';
+import { games } from './schema.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
 import { MatchBusyError, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './start-match.js';
 
@@ -49,10 +51,10 @@ interface TapRow {
   points_a: number;
   points_b: number;
   first_server: 'A' | 'B';
-  timeout_end: Date | null;
+  /** A raw `tx.execute` returns timestamps as strings, not Date objects. */
+  timeout_end: string | null;
   last_tap_seq: number;
   undo_history: unknown;
-  done: { a: number; b: number }[];
 }
 
 function isTimeout(err: unknown): boolean {
@@ -65,7 +67,7 @@ function isTimeout(err: unknown): boolean {
 /**
  * Applies one tap (SCO-005 AC3, LIV-001, LIV-003 AC1 to AC4) in one transaction with its score event.
  *
- * Locks: only the match row (`FOR UPDATE`), never the tournament queue lock or a division lock, so ten
+ * Locks: the match row and its live row (`FOR UPDATE OF m, l`), never the tournament queue lock or a division lock, so ten
  * referees never wait for each other; the table's event sequence row is written last, by `emit`
  * (order everywhere: queue lock, match row, table row).
  *
@@ -90,9 +92,7 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
       const read = await tx.execute(sql`
         select m.status, m.table_id, m.lock_device_id, m.version, m.best_of,
                l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end,
-               l.last_tap_seq, l.undo_history,
-               coalesce((select json_agg(json_build_object('a', g.points_a, 'b', g.points_b) order by g.index)
-                         from games g where g.match_id = m.id and g.ended_at is not null), '[]'::json) as done
+               l.last_tap_seq, l.undo_history
         from matches m join live_match_states l on l.match_id = m.id
         where m.id = ${matchId} for update of m, l`);
       const m = read.rows[0] as unknown as TapRow | undefined;
@@ -110,11 +110,17 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
       if (m.best_of !== 3 && m.best_of !== 5 && m.best_of !== 7) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       if (input.seq !== m.last_tap_seq + 1) throw new MatchConflictError(matchId, ERROR_CODES.CONFLICT);
 
+      // The finished sets are read in a second statement, after the locks above are held, so they cannot be stale.
+      const done = await tx
+        .select({ a: games.pointsA, b: games.pointsB })
+        .from(games)
+        .where(and(eq(games.matchId, matchId), isNotNull(games.endedAt)))
+        .orderBy(asc(games.index));
       const history = Array.isArray(m.undo_history) ? (m.undo_history as (1 | 2)[]) : [];
       const base = createMatchScoreState(m.best_of as BestOf, m.first_server === 'A' ? 1 : 2);
       const before: MatchScoreState = {
         ...base,
-        sets: m.done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
+        sets: done.map((g) => ({ player1Points: g.a, player2Points: g.b })),
         player1CurrentPoints: m.points_a,
         player2CurrentPoints: m.points_b,
         setIndex: m.current_set - 1,
@@ -154,9 +160,12 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         points,
         server,
         setIndex: after.setIndex,
-        timeoutEndsAt: m.timeout_end ? m.timeout_end.toISOString() : null,
+        timeoutEndsAt: m.timeout_end ? new Date(m.timeout_end).toISOString() : null,
       });
 
+      // The set is finished: would confirming it win the match? The rules decide (confirmSet, isMatchWon).
+      const setFinished = isSetFinished(points[0], points[1]);
+      const matchWon = setFinished && isMatchWon(confirmSet(after));
       return {
         seq: input.seq,
         version: m.version,
@@ -164,8 +173,8 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
         points,
         sets,
         server,
-        setFinished: isSetFinished(points[0], points[1]),
-        matchWon: isMatchWon(after) || false,
+        setFinished,
+        matchWon,
       };
     });
   } catch (err) {
