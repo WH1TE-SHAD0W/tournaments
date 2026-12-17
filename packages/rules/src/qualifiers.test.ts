@@ -260,12 +260,17 @@ describe('qualifiers (RUL-009)', () => {
     const pick = (k: number) => Math.floor(rng.next() * k);
     for (let iter = 0; iter < 300; iter++) {
       const groups: RankedGroup[] = [];
+      const plain = pick(2) === 0; // plain: every match 3-0 to the better ranked, so ties are common
       const count = 2 + pick(3);
       for (let g = 0; g < count; g++) {
         const size = 3 + pick(4);
         const ranking = Array.from({ length: size }, (_, i) => `g${g}p${i + 1}`);
         const matches: FinishedMatch[] = [];
         for (let i = 0; i < size; i++) for (let j = i + 1; j < size; j++) {
+          if (plain) {
+            matches.push(win(ranking[i], ranking[j]));
+            continue;
+          }
           if (pick(5) === 0) continue; // not played
           const [w, l] = pick(3) === 0 ? [ranking[j], ranking[i]] : [ranking[i], ranking[j]];
           const kind = pick(6);
