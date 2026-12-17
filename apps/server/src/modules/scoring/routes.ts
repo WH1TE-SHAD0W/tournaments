@@ -123,7 +123,8 @@ export function createRefereeMatchRoutes(db: Db) {
         }
       },
     )
-    // SCO-010: a referee flags an issue on a match (`POST /:id/flag`); the flag router checks the same session.
+    // SCO-010: a referee flags an issue on a match (`POST /:id/flag`). The outer router (createRefereeAuthRoutes) checks the
+    // referee session for this path; the flag router itself does not check it.
     .route('/', createRefereeFlagRoutes(db));
 }
 
