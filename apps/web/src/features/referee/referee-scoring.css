@@ -1,0 +1,320 @@
+/*
+ * The scoring screen (SCO-005). Rules copied from the prototype (design/v0 app/referee/referee.css, referee-polish.css)
+ * for the parts this screen shows, written out for reading. Added here: names wrap on long Slovak words, the panels
+ * never zoom or select text on a double tap, and each panel has a focus ring.
+ */
+
+.ref-scoring-screen {
+  padding-bottom: 24px;
+}
+
+.ref-score-matchline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 14px 0 10px;
+  color: var(--muted-foreground);
+  font: 600 8px "Geist Mono", monospace;
+  letter-spacing: 0.045em;
+}
+
+.ref-score-matchline > span:nth-child(1),
+.ref-score-matchline > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ref-score-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary);
+}
+
+.ref-score-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.ref-score-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.ref-score-main {
+  min-width: 0;
+}
+
+.ref-game-summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 10px;
+  background: var(--surface);
+}
+
+.ref-game-summary > span:first-child {
+  color: var(--muted-foreground);
+  font: 650 8px "Geist Mono", monospace;
+  letter-spacing: 0.06em;
+}
+
+.ref-game-summary > b {
+  margin-left: auto;
+  color: var(--foreground);
+  font: 700 14px "Geist Mono", monospace;
+}
+
+.ref-game-summary > b i {
+  padding: 0 3px;
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+
+/* The two panels fill the screen: stacked on a phone, side by side on a wider screen. */
+.ref-player-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ref-score-player {
+  min-height: max(150px, calc((100dvh - 330px) / 2));
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  text-align: left;
+  color: var(--foreground);
+  background: var(--surface);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.ref-score-player:not(:disabled):active {
+  border-color: color-mix(in srgb, var(--primary), transparent 45%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary), transparent 93%), var(--surface) 72%);
+}
+
+.ref-score-player:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ref-score-player:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ref-score-side {
+  color: var(--muted-foreground);
+  font: 650 8px "Geist Mono", monospace;
+  letter-spacing: 0.09em;
+}
+
+.ref-score-player > strong {
+  max-width: 100%;
+  margin-top: 6px;
+  font-size: clamp(18px, 2.4vw, 26px);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.ref-game-points {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ref-game-points > b {
+  color: var(--foreground);
+  font: 700 22px "Geist Mono", monospace;
+}
+
+.ref-game-points > b.ref-current-points {
+  color: var(--primary);
+  font-size: 40px;
+}
+
+.ref-game-points > i {
+  color: var(--muted-foreground);
+  font: 600 7px "Geist Mono", monospace;
+  letter-spacing: 0.04em;
+  font-style: normal;
+}
+
+.ref-point-separator {
+  padding: 0 4px;
+  color: var(--border);
+  font: 400 18px "Geist Mono", monospace;
+}
+
+.ref-pending-chip {
+  margin-top: 6px;
+  border: 1px dashed color-mix(in srgb, var(--primary), transparent 40%);
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: var(--primary);
+  font: 650 9px "Geist Mono", monospace;
+}
+
+.ref-select-score {
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font: 600 7px "Geist Mono", monospace;
+  letter-spacing: 0.07em;
+}
+
+.ref-score-stop,
+.ref-score-pending,
+.ref-score-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ref-score-stop {
+  border: 1px solid color-mix(in srgb, var(--danger), transparent 55%);
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--danger), transparent 92%);
+}
+
+.ref-score-pending {
+  color: var(--muted-foreground);
+}
+
+.ref-score-note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.ref-score-notice {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning), transparent 50%);
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--warning), transparent 92%);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ref-score-notice p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+
+.ref-score-notice button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 12px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ref-score-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ref-undo-button {
+  min-height: 48px;
+  min-width: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 12px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ref-undo-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ref-undo-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ref-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Wide screens (TV, desktop): the panels sit side by side and use the height. */
+@media (min-width: 900px) {
+  .ref-player-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .ref-score-player {
+    min-height: 62dvh;
+    padding: 24px 28px;
+  }
+
+  .ref-score-player > strong {
+    font-size: clamp(28px, 3.4vw, 44px);
+  }
+
+  .ref-game-points > b {
+    font-size: 32px;
+  }
+
+  .ref-game-points > b.ref-current-points {
+    font-size: 104px;
+  }
+
+  .ref-score-side,
+  .ref-select-score,
+  .ref-game-points > i {
+    font-size: 11px;
+  }
+}

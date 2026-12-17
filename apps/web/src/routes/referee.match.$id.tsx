@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MatchPlaceholder } from '../features/referee/MatchPlaceholder';
+import { ScoringScreen } from '../features/referee/ScoringScreen';
 
 export const Route = createFileRoute('/referee/match/$id')({
   component: MatchRoute,
@@ -7,5 +7,5 @@ export const Route = createFileRoute('/referee/match/$id')({
 
 function MatchRoute() {
   const { id } = Route.useParams();
-  return <MatchPlaceholder matchId={id} />;
+  return <ScoringScreen matchId={id} />;
 }
