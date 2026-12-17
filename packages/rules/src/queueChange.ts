@@ -74,10 +74,6 @@ export function queueSlots(queues: readonly QueueTable[], duration: number = DEF
   return out;
 }
 
-function withQueue(queues: readonly QueueTable[], tableId: string, queue: readonly QueuedMatch[]): QueueTable[] {
-  return queues.map((t) => (t.tableId === tableId ? { ...t, queue } : t));
-}
-
 export type ApplyResult =
   | { readonly ok: true; readonly queues: readonly QueueTable[] }
   | { readonly ok: false; readonly reason: QueueChangeRefusal };
