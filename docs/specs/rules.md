@@ -141,7 +141,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 4 and the play-in (item 1, item 2 for a play-in) by #374 (`applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`); the mini round-robin and the draw (#375, #376) wait for their issues
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -151,9 +151,17 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
      differences are counted as in RUL-009 item 2. Players it does not separate stay tied.
+     Default: head-to-head among three or more tied players uses the matches among them (matches won,
+     then set and point difference, as the mini-table of RUL-008 item 3); between players of different
+     groups it separates nothing, because they have not played each other; the set and point
+     differences leave out the last-placed players of larger groups as in RUL-009 item 2; a play-in
+     counts a walkover as a result and refuses any other number than two players; with one spot it
+     decides who takes it, with none or all it decides only their order. A walkover counts as played for
+     head-to-head. Players who are level are never listed in an order; they stay one rank, or tied.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
+  2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted

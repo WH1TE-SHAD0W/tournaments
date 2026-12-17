@@ -21,3 +21,4 @@ export * from './bracketCompare.js';
 export * from './blockedHead.js';
 export * from './bracketAdvance.js';
 export * from './matchResult.js';
+export * from './tieDecider.js';
