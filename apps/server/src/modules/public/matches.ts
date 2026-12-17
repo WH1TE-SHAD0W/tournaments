@@ -9,7 +9,7 @@ import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { searchName } from '../../lib/search.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
-import type { PublicMatches } from './schemas.js';
+import type { PublicFixture, PublicMatches } from './schemas.js';
 import type { MatchesQuery } from './queries.js';
 
 const FILTER_STATUSES = {
@@ -102,4 +102,44 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
     limit: query.limit,
     offset: query.offset,
   };
+}
+
+/**
+ * REG-003 item 3 / DSH-006: every match one player is in, any division and stage, in the public fixture shape.
+ * The same joins and game reads as the list above; ordered group, decider, playoff, then round and id.
+ * Two queries whatever the number of matches.
+ */
+export async function getPlayerFixtures(db: Db, playerId: string): Promise<PublicFixture[]> {
+  const playerA = alias(players, 'player_a');
+  const playerB = alias(players, 'player_b');
+  const rows = await db
+    .select({
+      id: matches.id,
+      status: matches.status,
+      bestOf: matches.bestOf,
+      stage: matches.stage,
+      round: matches.round,
+      playerAId: matches.playerAId,
+      playerBId: matches.playerBId,
+      winnerId: matches.winnerId,
+      playerAName: playerA.name,
+      playerBName: playerB.name,
+      tableLabel: tables.label,
+    })
+    .from(matches)
+    .leftJoin(playerA, eq(matches.playerAId, playerA.id))
+    .leftJoin(playerB, eq(matches.playerBId, playerB.id))
+    .leftJoin(tables, eq(matches.tableId, tables.id))
+    .where(or(eq(matches.playerAId, playerId), eq(matches.playerBId, playerId)))
+    .orderBy(
+      sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
+      asc(matches.round),
+      asc(matches.id),
+    );
+  const gameRows = rows.length === 0 ? [] : await db
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .from(games)
+    .where(inArray(games.matchId, rows.map((m) => m.id)));
+  const gamesByMatch = groupGames(gameRows);
+  return rows.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []));
 }
