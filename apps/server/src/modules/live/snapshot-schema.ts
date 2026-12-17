@@ -13,7 +13,7 @@ const playerNameSchema = z.string().nullable();
 
 export const publicTableMatchSchema = z.strictObject({
   matchId: z.string(),
-  status: z.enum(['called', 'in_play']),
+  status: z.literal('in_play'),
   playerA: playerNameSchema,
   playerB: playerNameSchema,
   bestOf: z.number().int(),

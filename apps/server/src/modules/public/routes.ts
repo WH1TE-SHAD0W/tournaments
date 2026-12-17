@@ -2,8 +2,7 @@ import { getPublicTournament } from './service.js';
 import { createPublicRouter, publicRoute } from './respond.js';
 import { publicTournamentSchema } from './schemas.js';
 import { validateRequest } from '../../lib/validator.js';
-import { getTableSnapshot } from '../live/snapshot.js';
-import { publicTableSnapshotSchema, tableIdParamSchema } from '../live/snapshot-schema.js';
+import { getTableSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
 import type { Db } from '../../lib/db.js';
 import type { Logger } from '../../lib/logger.js';
 

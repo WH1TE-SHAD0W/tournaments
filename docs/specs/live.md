@@ -64,7 +64,12 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      sequence number; it ignores events with a sequence number it has already seen.
   2. A screen that sees a gap in a table's sequence numbers reloads that table's state.
   3. A referee device that drops out resumes from the live state.
+- **Default:** "The server shares one read of a table's state between viewers: a request that
+  arrives while that read runs gets it, and a finished answer is reused for at most 1 second
+  (counted from when its read started). A screen that reloads after a gap compares the sequence
+  number in the answer with the event that made it reload and asks again if it is still behind."
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. Item 2 settled by default.
+  2026-12-17: sharing and the 1-second limit settled by default.
 
 ### LIV-006 Polling fallback
 - **Status:** accepted

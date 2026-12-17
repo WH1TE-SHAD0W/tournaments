@@ -8,6 +8,11 @@ import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
 
+// ADR 0011 exceptions, listed on purpose: this read-only snapshot queries other modules' tables
+// directly (one transaction, three queries, so the sequence number matches the data) instead of
+// calling their services: tables (`tables`), scoring (`matches`, `games`, `liveMatchStates`) and
+// registration (`players`, names only). Other modules reach this file only through `service.ts`.
+
 /**
  * One table's state with the sequence number it reflects (LIV-005 AC1): for a screen that
  * reconnects, and for the 3-second polling fallback. Returns `null` for an unknown table.
@@ -17,7 +22,7 @@ import type { PublicTableSnapshot } from './snapshot-schema.js';
  * and this snapshot sees either both or neither. Three queries (table, matches with names and live
  * state, finished sets of the match in play), none per player or per queue row.
  */
-export async function getTableSnapshot(
+export async function readTableSnapshot(
   db: Db,
   tableId: string,
   /** Test seam: runs after the first read and before the others, to prove the snapshot stays consistent. */
@@ -117,4 +122,59 @@ export async function getTableSnapshot(
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
+}
+
+/** How long a table's answer is reused (LIV-005 Default): never older than this when it is handed out. */
+export const SNAPSHOT_KEEP_MS = 1000;
+
+type Entry = { startedAt: number; result: Promise<PublicTableSnapshot | null>; done: boolean };
+
+/**
+ * Shares the read for a table between viewers (LIV-005 Default): 250 screens polling every 3 s
+ * would otherwise be about 83 transactions a second for one table. A caller that arrives while a
+ * read is in flight gets that read; a finished read is kept for `keepMs`, counted from when the
+ * read STARTED (so a kept answer is never older than `keepMs`). Unknown tables and failures are
+ * not kept, so nothing grows with made-up ids and an error is never replayed. A screen that
+ * reloads after a gap checks `seq` against the event that made it reload and asks again if it is
+ * still behind.
+ */
+export function createSnapshotReader(
+  db: Db,
+  options: { keepMs?: number; now?: () => number; read?: typeof readTableSnapshot } = {},
+) {
+  const keepMs = options.keepMs ?? SNAPSHOT_KEEP_MS;
+  const now = options.now ?? Date.now;
+  const read = options.read ?? readTableSnapshot;
+  const entries = new Map<string, Entry>();
+
+  return function get(tableId: string): Promise<PublicTableSnapshot | null> {
+    const existing = entries.get(tableId);
+    if (existing && (!existing.done || now() - existing.startedAt < keepMs)) return existing.result;
+    const entry: Entry = { startedAt: now(), done: false, result: undefined as unknown as Promise<PublicTableSnapshot | null> };
+    entry.result = read(db, tableId).then(
+      (snapshot) => {
+        entry.done = true;
+        if (snapshot === null && entries.get(tableId) === entry) entries.delete(tableId);
+        return snapshot;
+      },
+      (error: unknown) => {
+        if (entries.get(tableId) === entry) entries.delete(tableId);
+        throw error;
+      },
+    );
+    entries.set(tableId, entry);
+    return entry.result;
+  };
+}
+
+const readers = new WeakMap<Db, ReturnType<typeof createSnapshotReader>>();
+
+/** The table snapshot the public route serves: one shared reader per database (see `createSnapshotReader`). */
+export function getTableSnapshot(db: Db, tableId: string): Promise<PublicTableSnapshot | null> {
+  let reader = readers.get(db);
+  if (!reader) {
+    reader = createSnapshotReader(db);
+    readers.set(db, reader);
+  }
+  return reader(tableId);
 }

@@ -13,7 +13,7 @@ import { players } from '../../registration/schema.js';
 import { matches, games } from '../../scoring/schema.js';
 import { liveMatchStates } from '../../scoring/live-schema.js';
 import { emit } from '../../../lib/events.js';
-import { getTableSnapshot } from '../snapshot.js';
+import { createSnapshotReader, readTableSnapshot } from '../snapshot.js';
 import { publicTableSnapshotSchema } from '../snapshot-schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
@@ -112,13 +112,13 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await seed(db);
-      const before = await getTableSnapshot(db, 'table-1', async () => {
+      const before = await readTableSnapshot(db, 'table-1', async () => {
         await tap(db, 9, 9); // commits on another connection after the snapshot started
       });
       expect(before?.seq).toBe(7);
       expect(before?.current?.points).toEqual([4, 2]);
 
-      const after = await getTableSnapshot(db, 'table-1');
+      const after = await readTableSnapshot(db, 'table-1');
       expect(after?.seq).toBe(8);
       expect(after?.current?.points).toEqual([9, 9]);
     } finally {
@@ -158,20 +158,31 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
       );
       const app = appFor(db);
 
-      // Count the data queries of one snapshot.
-      const spy = vi.spyOn(pg.Client.prototype, 'query');
-      let dataQueries = 0;
+      const countSelects = (spy: { mock: { calls: unknown[][] } }) =>
+        spy.mock.calls.filter((call) => /^\s*select/i.test(String((call[0] as { text?: string })?.text ?? call[0]))).length;
+
+      // One snapshot of an unshared table costs 3 data queries.
+      const one = vi.spyOn(pg.Client.prototype, 'query');
       try {
-        await app.request('/api/public/tables/table-1');
-        dataQueries = spy.mock.calls.filter((call) => /^\s*select/i.test(String((call[0] as { text?: string })?.text ?? call[0]))).length;
+        await readTableSnapshot(db, 'table-1');
+        expect(countSelects(one)).toBe(3);
       } finally {
-        spy.mockRestore();
+        one.mockRestore();
       }
-      expect(dataQueries).toBe(3);
 
       const ids = ['table-1', 'table-2', ...Array.from({ length: 8 }, (_, i) => `table-x${i}`)];
       const started = performance.now();
-      const results = await Promise.all(Array.from({ length: 250 }, (_, i) => app.request(`/api/public/tables/${ids[i % 10]}`)));
+      const spy = vi.spyOn(pg.Client.prototype, 'query');
+      let results: Response[];
+      let selects = 0;
+      try {
+        results = await Promise.all(Array.from({ length: 250 }, (_, i) => app.request(`/api/public/tables/${ids[i % 10]}`)));
+        selects = countSelects(spy);
+      } finally {
+        spy.mockRestore();
+      }
+      // Viewers of one table share one read: 250 requests cost one snapshot (3 queries) per table.
+      expect(selects).toBeLessThanOrEqual(30);
       const ms = Math.round(performance.now() - started);
       console.log(`table snapshot: 250 concurrent reads over 10 tables in ${ms} ms`);
       expect(results.every((r) => r.status === 200)).toBe(true);
@@ -181,4 +192,58 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
       await cleanup();
     }
   }, 60_000);
+
+  it('LIV-005 AC1: viewers share a read in flight and a kept answer is never older than 1 s', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      let clock = 10_000;
+      const reader = createSnapshotReader(db, { now: () => clock, keepMs: 1000 });
+      const spy = vi.spyOn(pg.Client.prototype, 'query');
+      const reads = () => spy.mock.calls.filter((c) => /^\s*select/i.test(String((c[0] as { text?: string })?.text ?? c[0]))).length;
+      try {
+        const first = await Promise.all(Array.from({ length: 50 }, () => reader('table-1')));
+        expect(reads()).toBe(3); // one snapshot: 3 data queries
+        expect(first.every((r) => r?.seq === 7)).toBe(true);
+
+        await tap(db, 9, 9); // seq 8 commits
+        const afterTap = reads();
+        clock += 999;
+        expect((await reader('table-1'))?.seq).toBe(7); // kept: 999 ms old
+        expect(reads()).toBe(afterTap);
+
+        clock += 1; // exactly 1000 ms after the read started: no longer kept
+        const fresh = await reader('table-1');
+        expect(fresh?.seq).toBe(8);
+        expect(fresh?.current?.points).toEqual([9, 9]);
+        expect(reads()).toBe(afterTap + 3);
+      } finally {
+        spy.mockRestore();
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('LIV-005 AC1: an unknown table and a failed read are not kept', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      let calls = 0;
+      let fail = true;
+      const reader = createSnapshotReader(db, {
+        read: async () => {
+          calls += 1;
+          if (fail) throw new Error('boom');
+          return null;
+        },
+      });
+      await expect(reader('table-9')).rejects.toThrow('boom');
+      fail = false;
+      expect(await reader('table-9')).toBeNull();
+      expect(await reader('table-9')).toBeNull();
+      expect(calls).toBe(3);
+    } finally {
+      await cleanup();
+    }
+  });
 });
