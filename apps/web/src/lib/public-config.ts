@@ -32,9 +32,11 @@ export const PUBLIC_CONFIG_TIMEOUT_MS = 5000;
 /** Fetch the raw answer (the typed client by default; tests give their own). */
 export type FetchConfig = (
   signal: AbortSignal,
+  cache?: RequestCache,
 ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
-const defaultFetchConfig: FetchConfig = (signal) => api.api.config.$get(undefined, { init: { signal } });
+const defaultFetchConfig: FetchConfig = (signal, cache) =>
+  api.api.config.$get(undefined, { init: { signal, cache } });
 
 let loaded: PublicConfigState | null = null;
 let inFlight: Promise<PublicConfigState> | null = null;
@@ -43,11 +45,15 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-async function request(fetchConfig: FetchConfig, timeoutMs: number): Promise<PublicConfigState> {
+async function request(
+  fetchConfig: FetchConfig,
+  timeoutMs: number,
+  cache?: RequestCache,
+): Promise<PublicConfigState> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchConfig(controller.signal);
+    const res = await fetchConfig(controller.signal, cache);
     if (!res.ok) {
       return { status: 'unavailable' };
     }
@@ -74,12 +80,13 @@ async function request(fetchConfig: FetchConfig, timeoutMs: number): Promise<Pub
 export function loadPublicConfig(
   fetchConfig: FetchConfig = defaultFetchConfig,
   timeoutMs: number = PUBLIC_CONFIG_TIMEOUT_MS,
+  cache?: RequestCache,
 ): Promise<PublicConfigState> {
   if (loaded) {
     return Promise.resolve(loaded);
   }
   if (!inFlight) {
-    inFlight = request(fetchConfig, timeoutMs).then((state) => {
+    inFlight = request(fetchConfig, timeoutMs, cache).then((state) => {
       inFlight = null;
       if (state.status === 'ready') {
         loaded = state;
@@ -100,7 +107,8 @@ export function reloadPublicConfig(
 ): Promise<PublicConfigState> {
   loaded = null;
   inFlight = null;
-  return loadPublicConfig(fetchConfig, timeoutMs);
+  // 'no-cache': the browser must not answer with the empty answer it stored before.
+  return loadPublicConfig(fetchConfig, timeoutMs, 'no-cache');
 }
 
 /** Forget everything loaded (tests). */

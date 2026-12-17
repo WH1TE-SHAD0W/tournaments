@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TURNSTILE_TEST_SITE_KEY,
   loadPublicConfig,
+  reloadPublicConfig,
   resetPublicConfig,
   sentryDsnFor,
   turnstileKeyFor,
@@ -45,6 +46,18 @@ describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
     await loadPublicConfig(fetchConfig);
     expect(a).toBe(b);
     expect(fetchConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('REG-002 AC3: a retry asks with cache no-cache, so a stored empty answer is never reused', async () => {
+    const fetchConfig = answer(READY_EMPTY.config);
+    await reloadPublicConfig(fetchConfig);
+    expect(fetchConfig).toHaveBeenCalledWith(expect.any(AbortSignal), 'no-cache');
+  });
+
+  it('REG-002 AC3: the first load does not ask for no-cache', async () => {
+    const fetchConfig = answer(READY_EMPTY.config);
+    await loadPublicConfig(fetchConfig);
+    expect(fetchConfig).toHaveBeenCalledWith(expect.any(AbortSignal), undefined);
   });
 
   it('REG-002 AC3: "not set up" is an answer: ready, with null values', async () => {
