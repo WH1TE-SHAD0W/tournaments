@@ -323,7 +323,7 @@ describe('REG-004 AC2: every refusal and failure has its own text, and the pair 
     ['FINAL_PLACING_SET', [refusal('FINAL_PLACING_SET')], /konečné umiestnenie/],
     ['KEPT_PLAYER_NOT_ACTIVE', [refusal('KEPT_PLAYER_NOT_ACTIVE')], /nie je aktívny/],
     ['MATCH_CONFLICT', [refusal('MATCH_CONFLICT', ['m2', 'm3'])], /Ak ide o dvoch rôznych hráčov, nechajte oba záznamy tak, ako sú\.\s*Počet zápasov, ktoré bránia zlúčeniu: 2/],
-    ['NOT_A_DUPLICATE', [refusal('NOT_A_DUPLICATE')], /nemajú zhodné meno a vek/],
+    ['NOT_A_DUPLICATE', [refusal('NOT_A_DUPLICATE')], /nemajú zhodné meno, vek a pohlavie/],
     ['404 (already gone)', [{ status: 404, body: { code: 'NOT_FOUND' } }], /pravdepodobne zlúčenie už prebehlo/],
     ['500', [{ status: 500, body: { code: 'INTERNAL_ERROR' } }], /Zlúčenie sa nepodarilo\./],
     ['no answer on every try', ['lost', 'lost', 'lost'], /nie je isté, či sa zlúčenie uložilo/],
@@ -414,7 +414,7 @@ describe('REG-004 AC2: every refusal and failure has its own text, and the pair 
     confirmInDialog();
     await waitFor(() => expect(pairItems()).toHaveLength(0));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText(/nemajú zhodné meno a vek/)).toBeNull();
+    expect(screen.queryByText(/nemajú zhodné meno, vek a pohlavie/)).toBeNull();
   });
 
   it('REG-004 AC2: a gone or unknown answer whose pair has left the list says so neutrally, and takes the focus', async () => {
@@ -441,7 +441,7 @@ describe('REG-004 AC2: every refusal and failure has its own text, and the pair 
     renderSection();
     await openMerge('Mária Kováčová');
     confirmInDialog();
-    await waitFor(() => expect(within(pairItem('Mária Kováčová')).getByRole('alert')).toHaveTextContent('nemajú zhodné meno a vek'));
+    await waitFor(() => expect(within(pairItem('Mária Kováčová')).getByRole('alert')).toHaveTextContent('nemajú zhodné meno, vek a pohlavie'));
     // The second pair: swapped, and no message.
     await openMerge('Ján Varga');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vymeniť, ktorý záznam zostane' }));
@@ -450,7 +450,7 @@ describe('REG-004 AC2: every refusal and failure has its own text, and the pair 
     await openMerge('Ján Varga');
     expect(keptBlock()).toHaveTextContent(when('2026-12-03T09:00:00.000Z'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Zrušiť' }));
-    expect(within(pairItem('Mária Kováčová')).getByRole('alert')).toHaveTextContent('nemajú zhodné meno a vek');
+    expect(within(pairItem('Mária Kováčová')).getByRole('alert')).toHaveTextContent('nemajú zhodné meno, vek a pohlavie');
   });
 
   it('REG-004 AC2: a swap made for a pair is kept when the confirmation is opened again after a refusal', async () => {

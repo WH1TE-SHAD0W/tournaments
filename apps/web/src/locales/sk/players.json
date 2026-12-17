@@ -302,7 +302,7 @@
       "FINAL_PLACING_SET": "Odstraňovaný hráč už má konečné umiestnenie v kategórii, preto sa nedá zlúčiť. Ak má zostať tento záznam, zvoľte ho ako ponechaný. Záznamy zostávajú nezmenené.",
       "KEPT_PLAYER_NOT_ACTIVE": "Ponechaný záznam nie je aktívny, ale druhý záznam je aktívny alebo má miesto či zápasy. Zvoľte ako ponechaný aktívny záznam, alebo najprv prijmite ponechaný záznam v zozname čakajúcich. Záznamy zostávajú nezmenené.",
       "MATCH_CONFLICT": "Zlúčenie by dalo hráčovi zápas sám so sebou, dva zápasy s tým istým súperom alebo dva zápasy v jednom kole. Zlúčenie sa nedá, záznamy zostávajú oddelené a nezmenené. Ak ide o dvoch rôznych hráčov, nechajte oba záznamy tak, ako sú.",
-      "NOT_A_DUPLICATE": "Tieto záznamy už nie sú možnou duplicitou, lebo nemajú zhodné meno a vek. Zoznam sa obnovuje. Záznamy zostávajú nezmenené.",
+      "NOT_A_DUPLICATE": "Tieto záznamy už nie sú možnou duplicitou, lebo nemajú zhodné meno, vek a pohlavie. Zoznam sa obnovuje. Záznamy zostávajú nezmenené.",
       "gone": "Jeden z hráčov už v turnaji nie je, pravdepodobne zlúčenie už prebehlo. Zoznam sa obnovuje.",
       "session": "Relácia administrátora skončila. Prihláste sa znova.",
       "unknown": "Odpoveď servera nedorazila alebo nebola úplná, preto nie je isté, či sa zlúčenie uložilo. Zoznam sa obnovuje. Zlúčenie sa môže odoslať znova; server ho uloží iba raz.",
