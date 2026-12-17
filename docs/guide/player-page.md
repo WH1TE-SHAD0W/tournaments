@@ -1,27 +1,34 @@
 # Player: your page from the personal link
 
 For the players. The page opens from the personal link you got when you registered (`/player?token=…`).
-It needs no login. Keep the link: the page is the same on every visit (DSH-006, REG-003).
+It needs no login. Keep the link: it shows the same page on every visit (DSH-006, REG-003).
 
-**Your name and division.** The top of the page shows your name and your division. If you have no
-division yet, the page says so and shows nothing else about it.
+**Your name and division.** The top of the page shows your name, your division and your group. If you have
+no division yet, the page says so.
 
-**Your group.** The place in your group and the group table (DSH-006 AC1). A place the group has not
-decided yet is shown as "not known yet"; tied players share a place. The group is shown when the
-organisers have locked it. Your own row is marked TY.
+**Your group.** The place in your group and the group table (DSH-006 AC1). Before the first match everybody
+is level, so the page says the place is not known yet. Tied players share a place, and the page says so
+("Delíš sa o 2. miesto"). The group is shown once the organisers have locked it. Your own row is marked TY.
+A withdrawn player sees that the registration was cancelled.
 
-**Your matches.** Matches in play come first, then the called one, then the ones still to play, then
-the played ones, and cancelled matches last. A played match shows the sets from your side. A walkover
-or a retirement says whether it was in your favour or against you.
+**Your matches.** Matches in play come first, then the called one, then the ones still to play, then the
+played ones, and cancelled matches last. Group matches show their round; play-off matches show no round
+number yet. A played match shows the sets from your side. A walkover says "Kontumácia v tvoj prospech" or
+"Kontumácia proti tebe". A retirement says whether the opponent retired or you did, with no set scores.
 
-**Next match.** The next match and its table. A table that is not set yet says so.
+**Next match.** The next match and its table. A table that is not set yet says so. With no next match the
+page says "Ďalší zápas zatiaľ nie je určený."; for a finished division or a withdrawn player it says
+"Žiadny ďalší zápas."
 
-**The call (VYHLÁSENÝ).** While your match is called, a banner at the top of the page shows the table
-and your opponent: "Vyber sa k stolu." If the table or the opponent is not known yet, the page says
-that. The banner goes away by itself when the match starts. The page checks for changes every 30
-seconds and when you bring the phone back to the front, so the banner can take up to 30 seconds to
-appear.
+**The call (VYHLÁSENÝ).** While your match is called, a banner at the top of the page (it stays in view as
+you scroll) shows the table and your opponent, with "Vyber sa k stolu." If the table or the opponent is not
+known yet, the page says that. The banner is read out once per call and table, so a call moved to another
+table is read out again. It goes away by itself when the match starts.
 
-**If the page cannot update.** It keeps what it showed and says the information may be old. Pull
-the page again later. If the link itself is no longer valid (for example your registration was
-removed), the page says the link is not valid. Ask at the desk.
+**How fresh it is.** The page follows the live feed of your tables: a call, a start or a queue move updates
+it at once. A match with no table yet is not on that feed, so the page also asks every 30 seconds (every 3
+seconds while the connection is down). If a refresh fails, or the last answer is more than two minutes old,
+the page and the banner say the information may be old. The page keeps the last answer on screen.
+
+**If the link is no longer valid** (for example your registration was removed), the page says the link is not
+valid. Ask at the desk.

@@ -51,7 +51,7 @@ full acceptance criteria.
 
 #### Dashboard and player view ([`docs/specs/dashboard.md`](docs/specs/dashboard.md))
 - **Implemented:**
-  - `DSH-006` (items 1, 2): The player page from the personal link shows the name, the division, the place in the group with the table, the matches with their results from the player's side, the next match with its table, and the banner "TVÔJ ZÁPAS JE VYHLÁSENÝ" with the table and the opponent while the match is called (`apps/web/src/features/player/`; server: `apps/server/src/modules/public/player-page.ts`). The page asks again every 30 s, when the phone comes back to the front and after a reconnect; the banner is announced once. A live push of the call waits for a public list of table ids, which no route gives yet.
+  - `DSH-006` (items 1, 2): The player page from the personal link (`/player?token=`) shows the name, the division, the place in the group with the group table, the matches with their results from the player's side, the next match with its table, and the banner "TVOJ ZÁPAS JE VYHLÁSENÝ" with the table and the opponent while the match is called (`apps/web/src/features/player/`; server: `apps/server/src/modules/public/player-page.ts`, which gives each match its `tableId`). The page follows the live feed of its open matches' tables: a call, a start or a queue move asks it again at once, a score tap does not. It also asks every 30 s, or every 3 s while the socket is down. Data older than two minutes, or a failed refresh, is said to be possibly old inside the banner. The banner is announced once per call and table.
 - **Partially delivered:**
   - `TAB-005` (item 2): the banner on the player page, see `DSH-006` above; item 1 on the dashboard and the TV card waits for its issues (`docs/specs/tables.md`).
 
