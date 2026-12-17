@@ -1,17 +1,23 @@
 import { useEffect, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Play, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { confirmLines, type ConfirmLine, type SentMove } from './stage-model';
+import { adminKey } from '../admin/admin-api';
+import { fetchGroups } from '../groups/api';
+import { confirmLines, lockSizeSummary, type ConfirmLine, type SentMove } from './stage-model';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /**
- * The stage confirmation (DIV-004 AC2), a real dialog modelled on the withdraw dialog: the focus starts on the safe
+ * The stage confirmation (DIV-004 AC2, DIV-008 AC1), a real dialog modelled on the withdraw dialog: the focus starts on the safe
  * default, Cancel; Tab and Shift+Tab stay inside; Escape closes it unless the move is on its way. The lines say only
- * what the server does (stage-model.ts `confirmLines`). `failure` is the text of a lost answer: the dialog stays open so
+ * what the server does (stage-model.ts `confirmLines`). A lock also says how many groups and players there are, and
+ * names the groups that will have no match: the dialog reads the groups itself, so the card and the groups board show the
+ * same text, and the confirmation waits for them. `failure` is the text of a lost answer: the dialog stays open so
  * the same move is sent again with the same request id.
  */
 export function StageDialog({
+  divisionId,
   name,
   move,
   failure,
@@ -19,6 +25,7 @@ export function StageDialog({
   onCancel,
   onConfirm,
 }: {
+  divisionId: string;
   name: string;
   move: SentMove;
   /** The text of a lost answer, or null. Other refusals close the dialog and show their text on the page. */
@@ -28,9 +35,21 @@ export function StageDialog({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation('divisions');
+  const queryClient = useQueryClient();
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const Icon = move === 'start' ? Play : Lock;
+  // The group sizes are read for a lock only; the read is never answered from a cache older than this opening.
+  const sizes = useQuery({
+    queryKey: adminKey('groups', divisionId),
+    queryFn: () => fetchGroups(queryClient, divisionId),
+    enabled: move === 'lock',
+    refetchOnMount: 'always',
+    retry: false,
+    select: (groups) => groups.map((group) => ({ name: group.name, players: group.members.length })),
+  });
+  const summary = sizes.data ? lockSizeSummary(sizes.data) : null;
+  const confirmReady = move === 'start' || summary !== null;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
     'start.draws': t('screen.stage.dialog.start.draws'),
@@ -109,10 +128,36 @@ export function StageDialog({
           </button>
         </header>
         <ul id="stage-text" className="admin-dialog-text">
+          {summary && (
+            <>
+              <li>{t('screen.stage.dialog.lock.groupsCount', { count: summary.groups })}</li>
+              <li>{t('screen.stage.dialog.lock.playersCount', { count: summary.players })}</li>
+              {summary.withoutMatches.map((group) => (
+                <li key={group.name}>
+                  {t(group.kind === 'empty' ? 'screen.stage.dialog.lock.emptyGroup' : 'screen.stage.dialog.lock.oneGroup', { name: group.name })}
+                </li>
+              ))}
+            </>
+          )}
           {confirmLines(move).map((line) => (
             <li key={line}>{lineText[line]}</li>
           ))}
         </ul>
+        {move === 'lock' && sizes.isPending && (
+          <p className="admin-field-hint" role="status">
+            {t('screen.stage.dialog.lock.loading')}
+          </p>
+        )}
+        {move === 'lock' && sizes.isError && (
+          <div>
+            <p className="admin-form-error" role="alert">
+              {t('screen.stage.dialog.lock.loadError')}
+            </p>
+            <button type="button" className="admin-text-button" onClick={() => void sizes.refetch()} disabled={busy}>
+              {t('screen.stage.dialog.lock.retry')}
+            </button>
+          </div>
+        )}
         {failure && (
           <p className="admin-form-error" role="alert">
             {failure}
@@ -122,7 +167,7 @@ export function StageDialog({
           <button ref={cancel} type="button" className="admin-text-button" onClick={onCancel} disabled={busy}>
             {t('screen.stage.dialog.cancel')}
           </button>
-          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy}>
+          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy || !confirmReady}>
             {t(move === 'start' ? 'screen.stage.dialog.startConfirm' : 'screen.stage.dialog.lockConfirm')}
           </button>
         </div>

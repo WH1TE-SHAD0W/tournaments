@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { DivisionsScreen } from '../DivisionsScreen';
@@ -25,6 +25,8 @@ interface StageState {
   matchesCount?: number;
   /** A start waits for this before it answers (another division's move in flight). */
   holdStart?: Promise<unknown>;
+  /** The groups of the division with their player counts (DIV-008 AC1: the lock confirmation reads them). */
+  groups?: Array<{ name: string; players: number }>;
 }
 
 const division = (id: string, name: string, stage: string): FakeDivision => ({ id, name, minAge: 18, maxAge: 35, sexRule: 'any', stage });
@@ -43,6 +45,12 @@ function fakeServer(state: StageState) {
       return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
     }
     if (method === 'GET' && url.pathname === '/api/admin/players') return reply(200, { players: [] });
+
+    const groupsRead = /^\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url.pathname);
+    if (method === 'GET' && groupsRead) {
+      const sizes = state.groups ?? [{ name: 'Skupina 1', players: 4 }];
+      return reply(200, sizes.map((g, i) => ({ id: `g-${i}`, name: g.name, locked: false, pinned: false, members: Array.from({ length: g.players }, (_, j) => ({ playerId: `p-${i}-${j}`, name: `Hráč ${j + 1}`, position: j + 1, pinned: false, preAssigned: false })) })));
+    }
 
     const move = /^\/api\/admin\/divisions\/([^/]+)\/(start|lock)$/.exec(url.pathname);
     if (method === 'POST' && move) {
@@ -92,6 +100,13 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+/** The lock confirmation, once the group sizes are read: the dialog keeps Confirm off until then (DIV-008 AC1). */
+async function lockConfirm(): Promise<HTMLElement> {
+  const button = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Zamknúť skupiny' });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+}
 
 describe('DIV-004 AC1: the stage of each division and its one next move', () => {
   it('DIV-004 AC1: a pool division shows its stage among the five and the start button', async () => {
@@ -176,10 +191,26 @@ describe('DIV-004 AC1-2: a confirmed move reaches the server and the card shows 
     renderScreen();
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(await lockConfirm());
     expect(await screen.findByText('Skupiny kategórie Deti sú zamknuté. Vytvorilo sa 6 zápasov.')).toBeInTheDocument();
     const again = await region('Deti');
     expect(within(again).getByText('Skupinová fáza')).toHaveAttribute('aria-current', 'step');
+  });
+});
+
+describe('DIV-008 AC1: the lock confirmation from the card', () => {
+  it('names the group that will have no match and gives the group and player counts', async () => {
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'started')], calls: [], listReads: 0, groups: [{ name: 'Skupina 1', players: 4 }, { name: 'Skupina 2', players: 1 }] };
+    fakeServer(state);
+    renderScreen();
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Zamknú sa 2 skupiny.')).toBeInTheDocument();
+    expect(within(dialog).getByText('V skupinách je 5 hráčov.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled();
+    expect(state.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 });
 
@@ -203,6 +234,7 @@ describe('DIV-004 AC2: every refusal has its own text and the list shows the sta
       const deti = await region('Deti');
       const readsBefore = state.listReads;
       fireEvent.click(within(deti).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Zamknúť skupiny' }));
+      if (item.move === 'lock') await lockConfirm();
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: item.move === 'start' ? 'Spustiť kategóriu' : 'Zamknúť skupiny' }));
       expect(await screen.findByText(item.text)).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
