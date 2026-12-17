@@ -6,27 +6,42 @@ import { createTableSchema, queueChangeSchema, updateTableSchema } from './valid
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
+import { AppError, ERROR_CODES } from '../../lib/errors.js';
+
+/** The signed-in admin, set by the admin middleware; the audit actor (ADM-005). */
+function actorOf(c: Context): string | undefined {
+  return (c.get('user' as never) as { email?: string } | undefined)?.email;
+}
+
+/** The JSON body; anything that is not JSON is a 400, never a 500. */
+async function readJson(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
+  }
+}
 
 export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
   const idempotency = createIdempotencyMiddleware(db);
   const app = new Hono();
 
-  // Public list tables
-  app.get('/', async (c) => {
+  // Admin list of tables
+  app.get('/', adminAuthMiddleware, async (c) => {
     const tournamentId = c.req.query('tournamentId') || 'current';
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });
 
-  // Admin create table
+  // Admin create table (the server makes the id)
   app.post(
     '/',
     adminAuthMiddleware,
     idempotency,
     validateRequest({ body: createTableSchema }),
     async (c) => {
-      const input = await c.req.json();
-      const created = await tablesService.createTable(db, input);
+      const input = createTableSchema.parse(await readJson(c));
+      const created = await tablesService.createTable(db, input, actorOf(c));
       return c.json(created, 201);
     }
   );
@@ -38,8 +53,8 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
     idempotency,
     validateRequest({ body: queueChangeSchema }),
     async (c) => {
-      const input = queueChangeSchema.parse(await c.req.json());
-      const actor = (c.get('user' as never) as { email?: string } | undefined)?.email;
+      const input = queueChangeSchema.parse(await readJson(c));
+      const actor = actorOf(c);
       try {
         const result = await changeQueue(db, input, actor);
         if (!result.ok) return c.json(result.body, result.status);
@@ -61,8 +76,8 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
     validateRequest({ body: updateTableSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const input = await c.req.json();
-      const updated = await tablesService.updateTable(db, id, input);
+      const input = updateTableSchema.parse(await readJson(c));
+      const updated = await tablesService.updateTable(db, id, input, actorOf(c));
       return c.json(updated);
     }
   );
@@ -74,7 +89,7 @@ export function createTablesRoutes(db: Db, adminAuthMiddleware: (c: Context, nex
     idempotency,
     async (c) => {
       const id = c.req.param('id');
-      await tablesService.deleteTable(db, id);
+      await tablesService.deleteTable(db, id, actorOf(c));
       return c.json({ success: true });
     }
   );

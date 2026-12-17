@@ -79,13 +79,13 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
           'x-request-id': 'req-t-create-5',
         },
         body: JSON.stringify({
-          id: 'tbl-5',
           tournamentId,
           label: 'Table 5',
           status: 'free',
         }),
       });
       expect(createRes.status).toBe(201);
+      const tbl5 = ((await createRes.json()) as { id: string }).id;
 
       // Seed a division and a queued match assigned to tbl-5
       const [div] = await db.insert(divisions).values({
@@ -99,13 +99,13 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
         divisionId: div.id,
         stage: 'group',
         round: 1,
-        tableId: 'tbl-5',
+        tableId: tbl5,
         status: 'scheduled',
         bestOf: 3,
       });
 
       // Try deleting tbl-5 which has a queued match -> should fail with 409 MATCH_LOCKED (TAB-001 AC1)
-      const lockedDelRes = await app.request('/api/tables/tbl-5', {
+      const lockedDelRes = await app.request(`/api/tables/${tbl5}`, {
         method: 'DELETE',
         headers: {
           'x-request-id': 'req-t-del-locked',
@@ -118,7 +118,7 @@ describe('TAB-001 & PLT-001: Table definition, 4-10 limits, relabeling, and remo
       // Remove match assignment from tbl-5, then delete successfully
       await db.update(matches).set({ tableId: null }).where(eq(matches.id, 'm-queued'));
 
-      const delRes = await app.request('/api/tables/tbl-5', {
+      const delRes = await app.request(`/api/tables/${tbl5}`, {
         method: 'DELETE',
         headers: {
           'x-request-id': 'req-t-del-5',

@@ -1,12 +1,14 @@
 import type { Db } from '../../lib/db.js';
-import { tables, type Table, type NewTable } from './schema.js';
+import { randomUUID } from 'node:crypto';
+import { tables, type Table } from './schema.js';
+import type { CreateTableInput, UpdateTableInput } from './validation.js';
 import { matches } from '../scoring/schema.js';
 import { eq, count, and, inArray, isNull, sql } from 'drizzle-orm';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
 import { resolveQueueDepth } from '../tournament/validation.js';
-import { emitQueueChanged } from '../live/service.js';
+import { emitQueueChanged, emitTableStatusChanged } from '../live/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
@@ -221,7 +223,7 @@ export const tablesService = {
     return await db.select().from(tables).where(eq(tables.tournamentId, tournamentId));
   },
 
-  async createTable(db: Db, input: NewTable, actorWho = 'admin@tournaments.sk'): Promise<Table> {
+  async createTable(db: Db, input: CreateTableInput, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
       const tournId = input.tournamentId || 'current';
       await lockTableQueues(tx, tournId);
@@ -229,12 +231,14 @@ export const tablesService = {
       const currentCount = countRow?.count ?? 0;
 
       if (currentCount >= 10) {
-        throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tournament cannot have more than 10 tables');
+        throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tableCount');
       }
 
       const [created] = await tx.insert(tables).values({
-        ...input,
+        id: randomUUID(),
         tournamentId: tournId,
+        label: input.label,
+        status: input.status,
       }).returning();
 
       await auditService.record(tx as unknown as Db, {
@@ -253,7 +257,7 @@ export const tablesService = {
     });
   },
 
-  async updateTable(db: Db, id: string, input: { label?: string; status?: 'free' | 'in_play' | 'out_of_service' }, actorWho = 'admin@tournaments.sk'): Promise<Table> {
+  async updateTable(db: Db, id: string, input: UpdateTableInput, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
       const [found] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!found) {
@@ -266,6 +270,16 @@ export const tablesService = {
       const [before] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!before) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      }
+
+      // Until #301 re-deals a table's queue, a table with queued matches cannot be taken out of service.
+      if (input.status === 'out_of_service' && before.status !== 'out_of_service') {
+        const queued = await tx
+          .select({ id: matches.id })
+          .from(matches)
+          .where(and(eq(matches.tableId, id), inArray(matches.status, ['scheduled', 'called'])))
+          .limit(1);
+        if (queued.length > 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
       }
 
       const updateData: Record<string, unknown> = {};
@@ -282,6 +296,10 @@ export const tablesService = {
         before: before as unknown as Record<string, unknown>,
         after: updated as unknown as Record<string, unknown>,
       });
+
+      if (updated.label !== before.label || updated.status !== before.status) {
+        await emitTableStatusChanged(tx, id);
+      }
 
       // A table back in service has room in its queue (TAB-003 AC1).
       if (before.status === 'out_of_service' && updated.status !== 'out_of_service') {
@@ -309,7 +327,7 @@ export const tablesService = {
       const currentCount = countRow?.count ?? 0;
 
       if (currentCount <= 4) {
-        throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tournament must have at least 4 tables');
+        throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tableCount');
       }
 
       // Check if table has queued or live match (status in 'scheduled', 'called', 'in_play')
@@ -318,7 +336,7 @@ export const tablesService = {
       );
       const activeMatch = queuedOrLiveMatches.some((m) => ['scheduled', 'called', 'in_play'].includes(m.status));
       if (activeMatch) {
-        throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'cannot remove table with queued or live match');
+        throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'tableId');
       }
 
       await tx.delete(tables).where(eq(tables.id, id));
