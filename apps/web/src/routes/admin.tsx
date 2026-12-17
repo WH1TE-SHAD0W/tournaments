@@ -1,16 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
+import { Outlet, createFileRoute } from '@tanstack/react-router';
+import { AdminGuard } from '@/features/admin/AdminGuard';
 
+// Layout of the whole /admin tree: every screen under it passes the session check first.
+// The sign-in, reset and verification screens are `admin_.*` routes and sit outside it.
 export const Route = createFileRoute('/admin')({
-  component: AdminSkeleton,
+  component: AdminLayout,
 });
 
-function AdminSkeleton() {
-  const { t } = useTranslation();
+function AdminLayout() {
   return (
-    <div className="p-6 text-foreground">
-      <h1 className="text-2xl font-bold">{t('routes.admin.title')}</h1>
-      <p className="text-muted-foreground mt-2">{t('routes.admin.loading')}</p>
-    </div>
+    <AdminGuard>
+      <Outlet />
+    </AdminGuard>
   );
 }

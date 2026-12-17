@@ -16,6 +16,7 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-password'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
@@ -59,6 +60,11 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
   id: '/admin_/forgot-password',
   path: '/admin/forgot-password',
@@ -99,7 +105,7 @@ const RegisterConfirmationTokenRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
@@ -109,13 +115,13 @@ export interface FileRoutesByFullPath {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
+  '/admin/': typeof AdminIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
@@ -124,6 +130,7 @@ export interface FileRoutesByTo {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
+  '/admin': typeof AdminIndexRoute
   '/register': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
@@ -131,7 +138,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
@@ -141,6 +148,7 @@ export interface FileRoutesById {
   '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/admin_/sign-in': typeof AdminSignInRoute
   '/admin_/verify-email': typeof AdminVerifyEmailRoute
+  '/admin/': typeof AdminIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
@@ -159,13 +167,13 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/sign-in'
     | '/admin/verify-email'
+    | '/admin/'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/fonts-test'
     | '/player'
     | '/referee'
@@ -174,6 +182,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/sign-in'
     | '/admin/verify-email'
+    | '/admin'
     | '/register'
     | '/register/confirmation/$token'
     | '/register/confirmation'
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/admin_/reset-password'
     | '/admin_/sign-in'
     | '/admin_/verify-email'
+    | '/admin/'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
@@ -197,7 +207,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
   RefereeRoute: typeof RefereeRoute
@@ -260,6 +270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin_/forgot-password': {
       id: '/admin_/forgot-password'
       path: '/admin/forgot-password'
@@ -312,6 +329,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface RegisterRouteChildren {
   RegisterIndexRoute: typeof RegisterIndexRoute
   RegisterConfirmationTokenRoute: typeof RegisterConfirmationTokenRoute
@@ -330,7 +357,7 @@ const RegisterRouteWithChildren = RegisterRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,
   RefereeRoute: RefereeRoute,

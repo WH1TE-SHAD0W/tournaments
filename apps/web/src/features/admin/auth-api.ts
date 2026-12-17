@@ -246,3 +246,29 @@ export async function requestVerificationEmail(email: string): Promise<RequestVe
   if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
   return { kind: 'invalid-email' };
 }
+
+/** What the guard knows about the browser's session; `unreachable` is not the same as signed out. */
+export type SessionState = 'signed-in' | 'signed-out' | 'unreachable';
+
+/**
+ * Asks get-session and tells "nobody is signed in" (200 null, or 401) from "cannot tell" (no answer, a timeout,
+ * a 5xx, a page that is not JSON). Only the first is allowed to send the visitor to sign-in.
+ */
+export async function getSessionState(): Promise<SessionState> {
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+  } catch {
+    return 'unreachable';
+  }
+  if (res.status === 401) return 'signed-out';
+  if (!res.ok) return 'unreachable';
+  try {
+    const body: unknown = await res.json();
+    if (body === null) return 'signed-out';
+    if (typeof body === 'object' && 'session' in body && body.session) return 'signed-in';
+    return 'signed-out';
+  } catch {
+    return 'unreachable';
+  }
+}

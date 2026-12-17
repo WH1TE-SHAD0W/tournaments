@@ -8,6 +8,7 @@ import { AdminSignIn } from '../AdminSignIn';
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ history: { push: vi.fn() } }),
   Link: ({ children, to, search, className }: { children: React.ReactNode; to: string; search?: Record<string, unknown>; className?: string }) => (
     <a href={`${to}${search ? `?${new URLSearchParams(Object.entries(search).map(([k, v]) => [k, String(v)])).toString()}` : ''}`} className={className}>
       {children}
