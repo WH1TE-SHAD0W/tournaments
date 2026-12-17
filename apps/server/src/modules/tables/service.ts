@@ -83,7 +83,8 @@ export async function refillTableQueues(
  * - A head whose player is in play at another table, or in any match that is already called, is not
  *   called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Two new heads that share
  *   a player: the one at the table that comes first in the label order is called (numbers sort as
- *   numbers); tables with equal labels are a tie, and neither head is called.
+ *   numbers; tables whose labels compare equal, such as "Stôl 2" and "Stôl 02", go by table id). A head
+ *   whose rival was not called is not blocked by it: only called matches claim a player.
  * - A call that changes nothing writes nothing. Each call is audited with the match id.
  * - `tableIds` limits the call to those tables. Unless `announce` is false, one `match` refresh event
  *   goes to each table where a call was made.
@@ -124,7 +125,7 @@ export async function callCurrentMatches(
     .map((t) => ({ table: t, head: headOf(t.id) }))
     .filter((c): c is { table: (typeof tableRows)[number]; head: Match } => !!c.head && c.head.status === 'scheduled' && !!c.head.playerAId && !!c.head.playerBId)
     .filter((c) => !busy.has(c.head.playerAId as string) && !busy.has(c.head.playerBId as string))
-    .sort((a, b) => collator.compare(a.table.label, b.table.label));
+    .sort((a, b) => collator.compare(a.table.label, b.table.label) || a.table.id.localeCompare(b.table.id));
 
   const called: CalledMatch[] = [];
   const claimed = new Set<string>();
@@ -132,11 +133,6 @@ export async function callCurrentMatches(
     const { table: t, head } = candidates[i];
     const players = [head.playerAId as string, head.playerBId as string];
     if (players.some((p) => claimed.has(p))) continue; // an earlier table in the label order has this player
-    // Equal labels are a tie: when a head with an equal label shares a player, neither is called.
-    const tied = candidates.some(
-      (o, j) => j !== i && collator.compare(o.table.label, t.label) === 0 && [o.head.playerAId, o.head.playerBId].some((p) => p && players.includes(p)),
-    );
-    if (tied) continue;
     // Guarded by version and status: a match that changed under us (started, scored) is skipped.
     const [row] = await tx
       .update(matches)

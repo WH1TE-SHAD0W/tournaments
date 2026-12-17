@@ -262,11 +262,6 @@ async function applyChange(
     if (known) Object.assign(known, { status: row.status, version: row.version });
     else record(row);
   }
-  for (const w of written) {
-    const [row] = await tx.select().from(matches).where(eq(matches.id, w.id)).limit(1);
-    if (row) Object.assign(w, { status: row.status, version: row.version });
-  }
-
   // One sorted batch: every table the change or the refill touched gets exactly one event.
   const affectedTableIds = [...new Set([...affected, ...refill.affectedTableIds])].sort();
   await emitQueueChanged(tx, affectedTableIds);

@@ -132,13 +132,13 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1 & RUL-013: a head whose player is in play at another table is not called; of two heads that share a player the lower table id is called', async () => {
+  it('TAB-005 AC1 & RUL-013: a head whose player is in play at another table is not called; of two heads that share a player the first in label order is called', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 4);
       await w.mk(0, 1, 't1', 1, 'in_play');
       const blocked = await w.mk(1, 2, 't2', 1); // player 1 is playing at t1
-      const first = await w.mk(3, 4, 't3', 1); // players 3 and 4 also head t4: the lower id wins
+      const first = await w.mk(3, 4, 't3', 1); // players 3 and 4 also head t4: t3 comes first in the label order
       const second = await w.mk(4, 5, 't4', 1);
       await tablesService.callCurrent(db);
       expect((await row(db, blocked)).status).toBe('scheduled');
@@ -223,7 +223,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1: of two new first matches that share a player the table first in label order is called, not the one with the lower id; equal labels call neither', async () => {
+  it('TAB-005 AC1: of two new first matches that share a player the table first in label order is called, not the one with the lower id; equal labels go by table id', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 0);
@@ -237,12 +237,12 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       expect((await row(db, two)).status).toBe('called');
       expect((await row(db, ten)).status).toBe('scheduled');
 
-      // Equal labels are a tie: neither head is called.
+      // Labels that compare equal ("Stôl 2" and "Stôl 02") go by table id, so one head is still called.
       await db.update(matches).set({ status: 'scheduled' }).where(eq(matches.id, two));
-      await db.update(tables).set({ label: 'Stôl 2' }).where(eq(tables.id, 'aa-first-by-id'));
+      await db.update(tables).set({ label: 'Stôl 02' }).where(eq(tables.id, 'aa-first-by-id'));
       await tablesService.callCurrent(db);
+      expect((await row(db, ten)).status).toBe('called');
       expect((await row(db, two)).status).toBe('scheduled');
-      expect((await row(db, ten)).status).toBe('scheduled');
     } finally { await cleanup(); }
   }, 60000);
 
@@ -255,6 +255,18 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       const head = await w.mk(3, 4, 't2', 1); // player 3 is in that called match
       await tablesService.callCurrent(db);
       expect((await row(db, head)).status).toBe('scheduled');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-005 AC1: a head whose rival could not be called is not blocked by it (A and B share a player, B and C share another: A and C are called)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 3);
+      const a = await w.mk(0, 1, 't1', 1); const b = await w.mk(1, 2, 't2', 1); const c = await w.mk(2, 3, 't3', 1);
+      await tablesService.callCurrent(db);
+      expect((await row(db, a)).status).toBe('called');
+      expect((await row(db, b)).status).toBe('scheduled');
+      expect((await row(db, c)).status).toBe('called');
     } finally { await cleanup(); }
   }, 60000);
 });

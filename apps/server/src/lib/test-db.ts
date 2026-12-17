@@ -18,14 +18,24 @@ export interface TestDatabase {
   cleanup: () => Promise<void>;
 }
 
+export interface CreateTestDatabaseOptions {
+  /** Set to false to get an empty database without migrations (default true). */
+  migrate?: boolean;
+}
+
 /**
- * Creates a fresh PostgreSQL database for testing, runs all migrations,
+ * Creates a fresh PostgreSQL database for testing, runs all migrations (unless
+ * `options.migrate` is false),
  * and returns a Drizzle client and cleanup function.
  * 
  * Satisfies PLT-009 AC1: unit tests against a real Postgres service container,
  * with a fresh database per test run and dropping nothing outside it.
  */
-export async function createTestDatabase(): Promise<TestDatabase & { connectionString: string }> {
+export async function createTestDatabase(
+  options: CreateTestDatabaseOptions = {},
+): Promise<
+  TestDatabase & { connectionString: string }
+> {
   const rootUrl = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
   
   const url = new URL(rootUrl);
@@ -97,7 +107,9 @@ export async function createTestDatabase(): Promise<TestDatabase & { connectionS
   };
 
   try {
-    await migrate(db, { migrationsFolder });
+    if (options.migrate !== false) {
+      await migrate(db, { migrationsFolder });
+    }
   } catch (err) {
     await cleanup();
     throw err;

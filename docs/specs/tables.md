@@ -78,8 +78,8 @@ shared across divisions; the admin can rearrange anything at any time.
      (a match that is already called keeps its timer). A first match whose player is in play at
      another table or in a match that is already called is not called until it is swapped for a ready
      match (RUL-013) or the player is free; of two such first matches that share a player, the one at
-     the table that comes first in the label order (numbers sort as numbers) is called, and with equal
-     labels neither is.
+     the table that comes first in the label order is called (numbers sort as numbers; labels that
+     compare equal go by table id). A first match whose rival could not be called is not blocked by it.
   2. A player who has their personal link open sees a banner with the table and opponent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
   2026-12-17: Default: only a table's first queued match is called; a first match blocked by a busy player is not called (settled by default, 2026-12-17).
