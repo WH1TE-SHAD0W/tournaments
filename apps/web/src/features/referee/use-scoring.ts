@@ -21,6 +21,7 @@ import {
   toBestOf,
   type Confirmed,
   type ConfirmReply,
+  type FinishedSet,
   type FinishReply,
   type ListSeed,
   type Refusal,
@@ -93,12 +94,12 @@ function sideNoAnswer(kind: SideKind, requestId: string, at: number, retryAfterM
 function sideRefused(
   kind: SideKind,
   requestId: string,
-  outcome: { code: Refusal; server: Confirmed | null; status?: string },
+  outcome: { code: Refusal; server: Confirmed | null; status?: string; games?: FinishedSet[] },
   at: number,
 ): TapAction {
   if (kind === "undo") return { type: "undo-refused", requestId, code: outcome.code, server: outcome.server, at };
   if (kind === "confirm") return { type: "confirm-refused", requestId, code: outcome.code, server: outcome.server, at };
-  return { type: "finish-refused", requestId, code: outcome.code, server: outcome.server, status: outcome.status ?? null, at };
+  return { type: "finish-refused", requestId, code: outcome.code, server: outcome.server, status: outcome.status ?? null, games: outcome.games ?? null, at };
 }
 
 function sideApplied(kind: SideKind, requestId: string, reply: unknown): TapAction {
@@ -139,7 +140,16 @@ export function useScoring(matchId: string) {
     return all.find((m) => m.id === matchId) ?? null;
   }, [query.data, matchId]);
 
+  // The last match the list showed: while a finish is out, the list may already have taken the match off (the server
+  // stored it), and the question keeps its names and sets until the answer is known (SCO-007 AC3).
+  const [lastMatch, setLastMatch] = useState<RefereeMatch | null>(match);
+  if (match && match !== lastMatch) setLastMatch(match);
+
+  // A stored finish (SCO-007 AC3) is read here, before the list effect: the list does not report the match missing after it.
+  const stored = state.stored;
+
   useEffect(() => {
+    if (stored) return;
     if (ended) {
       dispatch({ type: "list", stop: "session", seed: null, fetchedAt: Date.now() });
       return;
@@ -150,7 +160,7 @@ export function useScoring(matchId: string) {
       return;
     }
     dispatch({ type: "list", stop: stopOf(match), seed: seedOf(match), fetchedAt: dataUpdatedAt });
-  }, [ended, fresh, match, dataUpdatedAt]);
+  }, [ended, fresh, match, dataUpdatedAt, stored]);
 
   // The one side request that is out or waiting: an undo, the confirm of a finished set or the finish. Never two at once (the reducer).
   const sideKind: SideKind | null = state.undo !== null ? "undo" : state.confirm !== null ? "confirm" : state.finish !== null ? "finish" : null;
@@ -239,7 +249,6 @@ export function useScoring(matchId: string) {
 
   // A stored finish (SCO-007 AC3): the match is off the list at once, the list is read again, and the screen goes back to it.
   // The notice for the list is remembered for one visit; the leave question stays off (no request waits any more).
-  const stored = state.stored;
   useEffect(() => {
     if (!stored) return;
     rememberStoredResult();
@@ -294,7 +303,8 @@ export function useScoring(matchId: string) {
     failed,
     ended,
     offline,
-    match,
+    // The match as the list shows it; while a finish is out or stored, the last one it showed (the names stay on the question).
+    match: match ?? (state.finish !== null || stored ? lastMatch : null),
     state,
     shown: displayed(state),
     canTap: canTap(state),

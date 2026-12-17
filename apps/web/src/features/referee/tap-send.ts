@@ -1,4 +1,4 @@
-import { confirmedFromMatch, type Confirmed, type ConfirmReply, type FinishReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
+import { confirmedFromMatch, type Confirmed, type FinishedSet, type ConfirmReply, type FinishReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
 
 /**
  * Sends one tap to `POST /api/referee/matches/:id/tap` (SCO-005, LIV-003). It uses `fetch` and not the typed RPC
@@ -20,7 +20,11 @@ export type ActionOutcome<T> =
 export type TapOutcome = ActionOutcome<TapReply>;
 export type UndoOutcome = ActionOutcome<UndoReply>;
 export type ConfirmOutcome = ActionOutcome<ConfirmReply>;
-export type FinishOutcome = ActionOutcome<FinishReply>;
+/** A refusal of the finish carries the finished sets of the state it shows, so a completed state can be checked against the sets confirmed. */
+export type FinishOutcome =
+  | { kind: 'applied'; reply: FinishReply }
+  | { kind: 'refused'; code: Refusal; server: Confirmed | null; status?: string; games?: FinishedSet[] }
+  | { kind: 'no-answer'; retryAfterMs: number | null };
 
 interface RefusedBody {
   code?: unknown;
@@ -75,7 +79,8 @@ export async function sendConfirm(
 
 /**
  * Finish of the match (SCO-007 AC2): `POST /matches/:id/finish`, the reply under `finish`. The same request id and seq
- * on a repeat; a refusal's state shows whether the match is completed (`status`), which is the only proof of a stored result.
+ * on a repeat; a refusal's state shows whether the match is completed (`status`) and its finished sets (`games`): a
+ * completed state with the sets this phone confirmed is the proof of a stored result.
  */
 export async function sendFinish(
   matchId: string,
@@ -130,7 +135,10 @@ async function sendAction<T extends { seq: number }>(
     const code: Refusal = SERVER_REFUSALS.has(refused.code as Refusal) ? (refused.code as Refusal) : 'OTHER';
     const server = refused.match ? confirmedFromMatch(refused.match) : null;
     const status = typeof refused.match?.status === 'string' ? refused.match.status : undefined;
-    return { kind: 'refused', code, server, ...(status !== undefined ? { status } : {}) };
+    const games = Array.isArray(refused.match?.games)
+      ? refused.match.games.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB }))
+      : undefined;
+    return { kind: 'refused', code, server, ...(status !== undefined ? { status } : {}), ...(games !== undefined ? { games } : {}) };
   }
   if (response.status === 401) return { kind: 'refused', code: 'SESSION', server: null };
   if (response.status === 404) return { kind: 'refused', code: 'NOT_FOUND', server: null };

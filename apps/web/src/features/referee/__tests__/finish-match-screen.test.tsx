@@ -6,6 +6,7 @@ import { ScoringScreen } from '../ScoringScreen';
 import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
 import { peekStoredResult, clearStoredResult } from '../finish-notice';
+import { refereeMatchesKey } from '../matches-query';
 
 // SCO-007 items 1 and 3 on the scoring screen: the question for a stored won match opens by itself on a reload, Cancel
 // keeps the match open, Confirm sends the finish with the same sender as the set (one request id on a retry), a stored
@@ -49,8 +50,10 @@ const match = (over: Record<string, unknown> = {}) => ({
 });
 
 let rerenderScreen: () => void = () => undefined;
+let lastClient: QueryClient | null = null;
 function renderScreen(m: Record<string, unknown> | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  lastClient = client;
   mockGet.mockResolvedValue({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: m ? [m] : [] }], rest: [] }) });
   const live = makeLiveClient(client);
   const tree = () => (
@@ -175,7 +178,20 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
 
   it('SCO-007 AC3: a refusal whose state shows the match completed says the result is stored and goes back to the list', async () => {
     fetchMock.mockResolvedValueOnce(
-      answer(409, { code: 'INVALID_STATE', match: { id: 'm1', version: 5, status: 'completed', bestOf: 3, live: null, games: [] } }),
+      answer(409, {
+        code: 'INVALID_STATE',
+        match: {
+          id: 'm1',
+          version: 5,
+          status: 'completed',
+          bestOf: 3,
+          live: null,
+          games: [
+            { index: 1, pointsA: 11, pointsB: 5 },
+            { index: 2, pointsA: 11, pointsB: 9 },
+          ],
+        },
+      }),
     );
     renderScreen(match());
     await screen.findByRole('dialog', { name: 'score.finish_title' });
@@ -183,6 +199,29 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
     fireEvent.click(confirmButton());
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('SCO-007 AC3: the list drops the match while the finish answer is out: the question stays with its names, and the answer then stores it and leaves for the list', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    renderScreen(match());
+    await screen.findByRole('dialog', { name: 'score.finish_title' });
+    await waitFor(() => expect(confirmButton().disabled).toBe(false));
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(confirmButton().disabled).toBe(true));
+    // The live list is read again and the match is no longer in it (the server stored it).
+    mockGet.mockResolvedValue({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'free', matches: [] }], rest: [] }) });
+    await act(async () => {
+      await lastClient?.invalidateQueries({ queryKey: refereeMatchesKey });
+    });
+    expect(screen.queryByText('score.not_found')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(within(finishDialog() as HTMLElement).getByText('Jozef Horváth')).toBeTruthy();
+    await act(async () => {
+      release(finishOk());
+    });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    expect(screen.queryByText('score.not_found')).toBeNull();
   });
 
   it('SCO-007 AC3: while the answer is missing for 30 s the dialog says to call the desk, inside the dialog, and its buttons are off', async () => {

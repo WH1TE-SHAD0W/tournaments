@@ -179,6 +179,9 @@ describe('SCO-007 AC1 to AC3: a whole match from the scoring screen to the list,
     // SCO-007 AC1: the won match asks the result; the question is the one the referee confirms.
     const dialog = await screen_.findByRole('dialog', { name: 'score.finish_title' }, { timeout: 15_000 });
     expect(rtl.within(dialog).getByText('score.finish_sets{"a":2,"b":0}')).toBeTruthy();
+    // SCO-007 AC1: every finished set with its points, from the real list (each set was 11:0).
+    expect(rtl.within(dialog).getByText('score.finish_set_points{"set":1,"a":11,"b":0}')).toBeTruthy();
+    expect(rtl.within(dialog).getByText('score.finish_set_points{"set":2,"a":11,"b":0}')).toBeTruthy();
     const confirmFinish = (await screen_.findByRole('button', { name: 'score.finish_confirm' }, { timeout: 15_000 })) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirmFinish.disabled).toBe(false));
     fireEvent.click(confirmFinish);

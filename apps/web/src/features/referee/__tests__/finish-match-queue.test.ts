@@ -61,6 +61,18 @@ function waitingFinish(requestId = 'fin-1') {
   return reduceTap(started, { type: 'finish-sent' });
 }
 
+/** The finished sets of the won score this phone confirmed (the same sets as the list shows). */
+const WON_SETS = [
+  { index: 1, pointsA: 11, pointsB: 5 },
+  { index: 2, pointsA: 11, pointsB: 9 },
+];
+
+/** A finish request waiting, for a won score whose finished sets the phone knows. */
+function waitingWithSets(requestId = 'fin-1') {
+  const started = reduceTap(stateOf(won({ games: WON_SETS })), { type: 'finish-start', requestId });
+  return reduceTap(started, { type: 'finish-sent' });
+}
+
 describe('SCO-007 AC1: the finish question for a stored won match', () => {
   it('SCO-007 AC1: a stored won match asks the result: the question is due and the finish can be sent', () => {
     const state = stateOf(won());
@@ -145,13 +157,14 @@ describe('SCO-007 AC3: the result is stored, or the screen says what is true', (
     expect(reduceTap(waiting, { type: 'finished', requestId: 'other', reply: finishReply() })).toBe(waiting);
   });
 
-  it('SCO-007 AC3: a refusal whose state shows the match completed proves the result is stored (a lost answer worked)', () => {
-    const refused = reduceTap(waitingFinish('fin-1'), {
+  it('SCO-007 AC3: a refusal whose state shows the match completed, with the sets this phone confirmed, proves the result is stored', () => {
+    const refused = reduceTap(waitingWithSets('fin-1'), {
       type: 'finish-refused',
       requestId: 'fin-1',
       code: 'INVALID_STATE',
       server: null,
       status: 'completed',
+      games: WON_SETS,
       at: 10,
     });
     expect(refused.stored).toBe(true);
@@ -188,11 +201,34 @@ describe('SCO-007 AC3: the result is stored, or the screen says what is true', (
     expect(refused.notice).toMatchObject({ kind: 'finish-unknown', unsure: true, finish: true });
   });
 
-  it('SCO-007 AC3: a lost answer that is followed by a completed state is stored', () => {
-    let state = waitingFinish('fin-1');
+  it('SCO-007 AC3: a lost answer that is followed by a completed state with the same sets is stored', () => {
+    let state = waitingWithSets('fin-1');
     state = reduceTap(state, { type: 'finish-no-answer', requestId: 'fin-1', at: 5, retryAfterMs: null });
-    const refused = reduceTap(state, { type: 'finish-refused', requestId: 'fin-1', code: 'STALE_VERSION', server: null, status: 'completed', at: 9 });
+    const refused = reduceTap(state, { type: 'finish-refused', requestId: 'fin-1', code: 'STALE_VERSION', server: null, status: 'completed', games: WON_SETS, at: 9 });
     expect(refused.stored).toBe(true);
+  });
+
+  it('SCO-007 AC3: a walkover that ended the match is not a stored result: a completed state with other sets stops the screen', () => {
+    const refused = reduceTap(waitingWithSets('fin-1'), {
+      type: 'finish-refused',
+      requestId: 'fin-1',
+      code: 'INVALID_STATE',
+      server: null,
+      status: 'completed',
+      games: [],
+      at: 10,
+    });
+    expect(refused.stored).toBe(false);
+    expect(refused.stop).toBe('invalid');
+    expect(refused.notice).toMatchObject({ kind: 'finish-invalid', finish: true });
+  });
+
+  it('SCO-007 AC3: a walkover after a lost answer is not a stored result either (the sets differ)', () => {
+    let state = waitingWithSets('fin-1');
+    state = reduceTap(state, { type: 'finish-no-answer', requestId: 'fin-1', at: 5, retryAfterMs: null });
+    const refused = reduceTap(state, { type: 'finish-refused', requestId: 'fin-1', code: 'INVALID_STATE', server: null, status: 'completed', games: [], at: 9 });
+    expect(refused.stored).toBe(false);
+    expect(refused.stop).toBe('invalid');
   });
 
   it('SCO-007 AC3: INVALID_STATE without a completed state stops the screen with its notice, and no result is stored', () => {
@@ -216,11 +252,33 @@ describe('SCO-007 AC3: the result is stored, or the screen says what is true', (
     expect(refused.notice).toMatchObject({ kind: 'locked', finish: true });
   });
 
-  it('SCO-007 AC3: a list that stops the screen while the finish waits says the finish did not count, and no result is stored', () => {
-    const stopped = reduceTap(waitingFinish('fin-1'), { type: 'list', stop: 'not-found', seed: null, fetchedAt: 4 });
-    expect(stopped.finish).toBeNull();
-    expect(stopped.stored).toBe(false);
-    expect(stopped.notice).toMatchObject({ kind: 'stopped', finish: true });
+  it('SCO-007 AC3: a list that drops the match while the finish waits does not stop the screen: the same request still waits for its answer', () => {
+    const held = reduceTap(waitingFinish('fin-1'), { type: 'list', stop: 'not-found', seed: null, fetchedAt: 4 });
+    expect(held.finish?.requestId).toBe('fin-1');
+    expect(held.stop).toBeNull();
+    expect(held.stored).toBe(false);
+    expect(held.notice).toBeNull();
+  });
+
+  it('SCO-007 AC3: the list drops the match while the finish answer is out; the answer that comes then stores it and leaves for the list', () => {
+    const dropped = reduceTap(waitingFinish('fin-1'), { type: 'list', stop: 'not-found', seed: null, fetchedAt: 4 });
+    const stored = reduceTap(dropped, { type: 'finished', requestId: 'fin-1', reply: finishReply() });
+    expect(stored.stored).toBe(true);
+    expect(stored.notice).toBeNull();
+    expect(stored.stop).toBeNull();
+  });
+
+  it('SCO-007 AC3: offline for minutes with the finish out, the list comes first without the match; the same request id still gets its answer', () => {
+    let state = waitingFinish('fin-1');
+    state = reduceTap(state, { type: 'finish-no-answer', requestId: 'fin-1', at: 1_000, retryAfterMs: null });
+    state = reduceTap(state, { type: 'finish-no-answer', requestId: 'fin-1', at: 1_000 + 5 * 60_000, retryAfterMs: null });
+    state = reduceTap(state, { type: 'list', stop: 'not-found', seed: null, fetchedAt: 1_000 + 6 * 60_000 });
+    expect(state.finish?.requestId).toBe('fin-1');
+    expect(state.finish?.attempts).toBe(2);
+    expect(state.finish?.unansweredSince).toBe(1_000);
+    expect(state.stop).toBeNull();
+    const stored = reduceTap(state, { type: 'finished', requestId: 'fin-1', reply: finishReply() });
+    expect(stored.stored).toBe(true);
   });
 });
 

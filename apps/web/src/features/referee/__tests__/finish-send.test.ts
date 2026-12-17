@@ -35,7 +35,7 @@ describe('SCO-007 AC3: the finish is sent to the finish route with the request i
 
   it('SCO-007 AC3: a refusal carries the match status of its state, so a completed match is seen as stored', async () => {
     answerWith(409, { code: 'INVALID_STATE', match: { id: 'm1', version: 5, status: 'completed', bestOf: 3, live: null, games: [] } });
-    expect(await sendFinish('m1', finish, input)).toEqual({ kind: 'refused', code: 'INVALID_STATE', server: null, status: 'completed' });
+    expect(await sendFinish('m1', finish, input)).toEqual({ kind: 'refused', code: 'INVALID_STATE', server: null, status: 'completed', games: [] });
   });
 
   it('SCO-007 AC3: a refusal without a state has no status: nothing proves the result is stored', async () => {

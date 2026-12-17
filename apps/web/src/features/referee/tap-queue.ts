@@ -52,6 +52,12 @@ export function setsOf(games: FinishedSet[] | null | undefined, fallback: [numbe
   return [games.filter((g) => g.pointsA > g.pointsB).length, games.filter((g) => g.pointsB > g.pointsA).length];
 }
 
+/** Both lists hold the same finished sets with the same points (the stored result is the one this phone confirmed). */
+export function sameSets(a: FinishedSet[] | null | undefined, b: FinishedSet[] | null | undefined): boolean {
+  if (a == null || b == null || a.length !== b.length) return false;
+  return a.every((g, i) => g.index === b[i].index && g.pointsA === b[i].pointsA && g.pointsB === b[i].pointsB);
+}
+
 /** The finished sets with one set stored: the same number is replaced, the list stays in set order. Null stays null. */
 export function withSet(games: FinishedSet[] | null | undefined, set: FinishedSet): FinishedSet[] | null {
   if (games == null) return null;
@@ -274,7 +280,7 @@ export type TapAction =
   | { type: 'finished'; requestId: string; reply: FinishReply }
   | { type: 'finish-no-answer'; requestId: string; at: number; retryAfterMs: number | null }
   /** `status` is the match's status in the refusal's state: `completed` proves a lost answer worked (SCO-007 AC3). */
-  | { type: 'finish-refused'; requestId: string; code: Refusal; server: Confirmed | null; status: string | null; at: number }
+  | { type: 'finish-refused'; requestId: string; code: Refusal; server: Confirmed | null; status: string | null; games?: FinishedSet[] | null; at: number }
   | { type: 'finish-cancel' }
   | { type: 'finish-reopen' }
   | { type: 'prompt-cancel' }
@@ -460,6 +466,12 @@ function setStoredSince(server: Confirmed, before: Confirmed): boolean {
 export function reduceTap(state: TapState, action: TapAction): TapState {
   switch (action.type) {
     case 'list': {
+      // A stored finish is final: the list that follows it does not stop the screen (the screen is leaving for the list).
+      if (state.stored) return state;
+      // Absence from the list is not proof that the finish did not count (a walkover may have ended the match, or the
+      // list may be the one that came first). While the finish is out or waiting, the list does not stop the screen: the
+      // same request id gets its answer, or a refusal that says what the server's state shows (SCO-007 AC3).
+      if (action.stop === 'not-found' && state.finish !== null) return { ...state, holdSince: clearHold(state.holdSince, action.fetchedAt) };
       // A stop from the list while taps wait: they are not sent any more, and the notice says how many did not count.
       if (action.stop !== null && (state.queue.length > 0 || state.undo !== null || state.confirm !== null || state.finish !== null)) {
         // The head is out with the server or its answer was lost: it may have counted, so it is not among the dropped.
@@ -853,8 +865,12 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       const unsure = ambiguous ? { unsure: true as const } : {};
       const before = state.confirmed;
       const base = { ...state, finish: null };
-      // Only a state that shows the match completed proves that a lost answer worked: then the result is stored (SCO-007 AC3).
-      if (action.status === 'completed') return { ...base, confirmed: action.server ?? before, queue: [], stored: true, notice: null };
+      // Only a completed state with the sets this phone confirmed proves that the finish is stored (SCO-007 AC3); a walkover is not that.
+      // A completed state proves the result is stored only when it holds the same finished sets this phone confirmed: a
+      // walkover that completed the match has other sets, and is not shown as stored.
+      if (action.status === 'completed' && sameSets(action.games, state.confirmed?.games)) {
+        return { ...base, confirmed: action.server ?? before, queue: [], stored: true, notice: null };
+      }
       switch (action.code) {
         case 'MATCH_LOCKED':
           return { ...base, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: 0, finish: true, ...unsure } };

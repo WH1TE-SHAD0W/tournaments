@@ -38,6 +38,10 @@ interface FakeServer {
   refuseFinish: string | null;
   /** False: the list is an older reply without the finished sets (`games` missing). */
   withGames: boolean;
+  /** A walkover ended the match: every finish is refused with the completed state, whose sets are not the referee's. */
+  walkover: boolean;
+  /** Each finish answer waits this long before it is sent (the list is read again meanwhile). */
+  slowFinishMs: number;
   names: [string, string];
 }
 
@@ -112,8 +116,9 @@ function applyConfirm(server: FakeServer, seq: number) {
 
 /** The finish: only a won match with its sets confirmed; a completed match is refused with its state (the refusal shows it). */
 function applyFinish(server: FakeServer, seq: number) {
+  if (server.walkover) return { status: 409, body: { code: 'INVALID_STATE', match: { id: 'm1', version: server.version, status: 'completed', bestOf: server.bestOf, live: null, games: [] } } };
   if (server.refuseFinish !== null) return { status: 409, body: { code: server.refuseFinish, match: { id: 'm1', version: server.version, status: 'in_play', bestOf: server.bestOf, live: null, games: [] } } };
-  if (server.completed) return { status: 409, body: { code: 'INVALID_STATE', match: { id: 'm1', version: server.version, status: 'completed', bestOf: server.bestOf, live: null, games: [] } } };
+  if (server.completed) return { status: 409, body: { code: 'INVALID_STATE', match: { id: 'm1', version: server.version, status: 'completed', bestOf: server.bestOf, live: null, games: server.games.map((g) => ({ ...g })) } } };
   if (!wonMatch(server)) return { status: 409, body: { code: 'INVALID_STATE', match: null } };
   if (seq !== server.lastSeq + 1) return { status: 409, body: { code: 'CONFLICT', match: null } };
   const winner = server.sets[0] > server.sets[1] ? 'A' : 'B';
@@ -161,6 +166,8 @@ async function stubScoring(
     loseFinishes: 0,
     refuseFinish: null,
     withGames: start.withGames ?? true,
+    walkover: false,
+    slowFinishMs: 0,
     names: start.names ?? [NAME_A, NAME_B],
   };
   await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
@@ -191,6 +198,7 @@ async function stubScoring(
         await route.abort('failed');
         return;
       }
+      if (server.slowFinishMs > 0) await new Promise((resolve) => setTimeout(resolve, server.slowFinishMs));
     }
     await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
   });
@@ -301,6 +309,39 @@ test('SCO-007 AC3: a lost answer for the result is sent again with the same requ
   expect(server.finishIds).toHaveLength(2);
   expect(server.finishIds[0]).toBe(server.finishIds[1]);
   expect(server.completed).toBe(true);
+});
+
+test('SCO-007 AC3: the answer is lost and the match leaves the list before the answer comes: the question keeps its names, and the stored answer goes back to the list', async ({ page }) => {
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
+  server.loseFinishes = 1;
+  server.slowFinishMs = 4500;
+  await page.goto('/referee/match/m1');
+  await expect(finishConfirm(page)).toBeEnabled();
+  await finishConfirm(page).click();
+  // The lost answer: the match is stored, so the list is read again without it while the answer is out (the list is polled).
+  await expect.poll(() => server.finishIds.length).toBe(1);
+  await page.waitForTimeout(4000);
+  await expect(finishDialog(page).getByText(NAME_A, { exact: true })).toBeVisible();
+  await expect(page.getByText('Zápas sa nenašiel.', { exact: false })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/referee\/match\/m1/);
+  // The same request id is answered with the stored result: the referee goes back to the list with the notice.
+  await expect(page).toHaveURL(/\/referee\/?$/, { timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Zápas je ukončený a výsledok je uložený.' })).toBeVisible();
+  expect(server.finishIds[0]).toBe(server.finishIds[1]);
+  expect(server.completed).toBe(true);
+});
+
+test('SCO-007 AC3: a walkover that ended the match while the question was open is not shown as stored; the screen says the result did not save', async ({ page }) => {
+  const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
+  await page.goto('/referee/match/m1');
+  await expect(finishConfirm(page)).toBeEnabled();
+  server.walkover = true;
+  server.completed = true;
+  await finishConfirm(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Výsledok sa nedal uložiť' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Zápas je ukončený a výsledok je uložený.' })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/referee\/?$/);
+  expect(server.finishIds).toHaveLength(1);
 });
 
 test('SCO-007 AC3: a refused result says it is not stored; the question closes and does not come back by itself', async ({ page }) => {

@@ -59,8 +59,8 @@ const NOTICE_KEY = {
  * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
  * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
  * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
- * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), the match finish question
- * (#408), timers, timeout, walkover, takeover, who serves.
+ * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), timers, timeout, walkover,
+ * takeover, who serves.
  *
  * The finish of a won match (SCO-007 AC1 to AC3) is the question below: it opens for a stored won match, and a stored
  * finish leaves for the match list (use-scoring.ts).
@@ -170,7 +170,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
-              {s.deskHint && !s.confirmWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
+              {s.deskHint && !s.confirmWaiting && !s.finishWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
 
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
