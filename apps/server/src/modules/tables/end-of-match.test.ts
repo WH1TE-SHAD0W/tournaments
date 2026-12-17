@@ -43,7 +43,8 @@ describe('TAB-003 AC2: when a table finishes a match its queue moves up and the 
   it('TAB-003 AC2: the table is freed, the next match is called, the queue is refilled to its depth; events on the table, audited with the match id', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const w = await world(db, 2);
+      // One table only, so the pool match can only be dealt to t1 (no empty second table to take it).
+      const w = await world(db, 1);
       await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 't1'));
       const done = await w.mk(0, 1, 't1', 0, 'completed');
       const next = await w.mk(2, 3, 't1', 1);
@@ -57,10 +58,10 @@ describe('TAB-003 AC2: when a table finishes a match its queue moves up and the 
       expect((await tableRow(db, 't1')).status).toBe('free');
       expect((await row(db, next)).status).toBe('called');
       expect((await row(db, later)).status).toBe('scheduled');
-      expect((await row(db, pool)).tableId).not.toBeNull();
+      expect((await row(db, pool)).tableId).toBe('t1');
       const after = await seqOf(db);
-      // t1: the table event, the queue event for the match dealt to it and the match event for the call.
-      expect(after.get('t1')!).toBeGreaterThanOrEqual(before.get('t1')! + 2);
+      // t1: exactly three events, the table event, the queue event for the match dealt to it and the match event for the call.
+      expect(after.get('t1')! - before.get('t1')!).toBe(3);
       const freedAudit = (await db.select().from(auditEntries)).filter((e) => e.what === 'table.free_after_match');
       expect(freedAudit.map((e) => [e.matchId, e.who])).toEqual([[done, 'admin1@example.test']]);
       expect((await db.select().from(auditEntries)).filter((e) => e.what === 'match.call').some((e) => e.matchId === next)).toBe(true);
@@ -84,6 +85,21 @@ describe('TAB-003 AC2: when a table finishes a match its queue moves up and the 
       await expect(tablesService.endMatch(db, live)).rejects.toMatchObject({ status: 409 });
       expect((await row(db, live)).status).toBe('in_play');
       await expect(tablesService.endMatch(db, randomUUID())).rejects.toMatchObject({ status: 404 });
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-003 AC2: a called match ended by walkover at a free table (the normal no-show) frees nothing and the next match is still called', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 1);
+      // The table is free: only in_play tables are freed by a match ending.
+      const noShow = await w.mk(0, 1, 't1', 0, 'walkover');
+      const next = await w.mk(2, 3, 't1', 1);
+      const result = await tablesService.endMatch(db, noShow);
+      expect(result.freed).toBe(false);
+      expect((await tableRow(db, 't1')).status).toBe('free');
+      expect((await row(db, next)).status).toBe('called');
+      expect((await db.select().from(auditEntries)).filter((e) => e.what === 'table.free_after_match')).toEqual([]);
     } finally { await cleanup(); }
   }, 60000);
 

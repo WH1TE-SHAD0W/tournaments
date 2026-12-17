@@ -147,13 +147,14 @@ export async function swapBlockedQueueHeads(
 
   const tableRows = (await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId))).sort((a, b) => a.id.localeCompare(b.id));
   if (tableRows.length < 2) return none;
-  // A match with an unknown player (a playoff match waiting for its opponent) is left out of the swap.
-  const active = (await tx
+  const active = await tx
     .select()
     .from(matches)
-    .where(and(inArray(matches.tableId, tableRows.map((t) => t.id)), inArray(matches.status, ['scheduled', 'called', 'in_play'])))).filter(
-    (m) => m.status === 'in_play' || (m.playerAId !== null && m.playerBId !== null),
-  );
+    .where(and(inArray(matches.tableId, tableRows.map((t) => t.id)), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
+  // A match with an unknown player (a playoff match waiting for its opponent) stays in its queue, so it still
+  // holds its place as the head; its keys are placeholders (`toQueuedMatch`), so it never clashes. It is kept:
+  // never taken as the ready match of a swap, and never swapped away.
+  const unknownPlayer = active.filter((m) => m.status !== 'in_play' && (m.playerAId === null || m.playerBId === null)).map((m) => m.id);
   const byId = new Map(active.map((m) => [m.id, m]));
 
   const originalPositions = new Map<string, Array<number | null>>();
@@ -172,7 +173,7 @@ export async function swapBlockedQueueHeads(
     };
   });
 
-  const result = swapBlockedHeads(queues, undefined, new Set(options.keepMatchIds ?? []));
+  const result = swapBlockedHeads(queues, undefined, new Set([...(options.keepMatchIds ?? []), ...unknownPlayer]));
   const swapped: SwappedHead[] = [];
   const blocked: BlockedHead[] = [];
   for (const o of result.tables) {
@@ -233,12 +234,13 @@ export async function swapBlockedQueueHeads(
  * `queuePosition`) of an in-service table with nothing in play gets status `called`; its `updated_at`
  * is the call time and starts the no-show timer (SCO-011 AC1). Every path that can make a match the
  * current one calls this inside its transaction: a deal after a group lock, a refill, a queue change
- * (#302), the end of a match (#324), a swapped head (#343). It takes the queue lock first.
+ * (#302), the end of a match (#324), a swapped head (`swapBlockedQueueHeads`). It takes the queue lock first.
  *
  * - A head that is already called is left alone, so its timer is not restarted; a table with a match in
  *   play is not called again; out-of-service tables call nobody.
  * - A head whose player is in play at another table, or in any match that is already called, is not
- *   called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Two new heads that share
+ *   called: it is blocked, and swapping it for a ready match is done by `swapBlockedQueueHeads` (RUL-013,
+ *   TAB-003 AC3). Two new heads that share
  *   a player: the one at the table with the lower table id is called, the same order as
  *   `swapBlockedHeads` (RUL-013 item 3), so a swap and a call never disagree. A head whose rival was not
  *   called is not blocked by it: only called matches claim a player.
@@ -331,13 +333,16 @@ export interface EndOfMatchResult {
  * finished is refused with 409 INVALID_STATE.
  *
  * Lock order: this takes the queue lock first (`lockTableQueues`), then reads the match and the table.
- * A caller that already updated the match row before calling must have taken the same lock before that
- * update (call `lockTableQueues` first), or it can deadlock with a refill in another transaction.
+ * The caller (finish, walkover, retirement) must take the same lock BEFORE it locks the live match
+ * (`loadLiveMatch` in scoring/live-guard.ts) or updates the match row, or it can deadlock with a refill
+ * in another transaction. A caller that has already updated the match row must not call this without
+ * that lock taken first.
  *
  * - The table becomes `free` only from `in_play`, and only when no other match is in play there. A table
  *   that is `out_of_service` stays out of service (TAB-001 item 2), so it calls nobody and gets nothing.
  * - Events, in this transaction: one `table` event if the status changed, then what the refill sends
- *   (a `queue` event per table that received matches, a `match` event per table that called one).
+ *   (a `queue` event per table that received matches or a swap, a `match` event per table that called
+ *   one). The caller sends its own `match` event for the finished match; this function does not send it.
  * - Safe to repeat: a second call finds the table free and changes nothing. One audit entry
  *   `table.free_after_match` with the match id when the table was freed.
  */

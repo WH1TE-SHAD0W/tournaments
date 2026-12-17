@@ -10,7 +10,8 @@
  * blocked (`cause: 'head_clash'`). Players are identified by `playerKeys`.
  *
  * A swap clears `called` on both matches it moves: a call belongs to a table, so a moved match must not
- * keep a call for another table. Withdrawing the call itself (and telling the player) is up to #343.
+ * keep a call for another table. The server withdraws the call in the same transaction (`swapBlockedQueueHeads`,
+ * TAB-003 AC3); this function only reports the new state.
  *
  * Only the head of a table that can start now is judged: in service, no match in play, non-empty queue.
  * A table that is out of service, empty or has a match in play is skipped (its head starts later).

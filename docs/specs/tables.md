@@ -43,8 +43,11 @@ shared across divisions; the admin can rearrange anything at any time.
      Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
      or the stored value is invalid); lowering it removes nothing already queued.
   2. When a table finishes a match, its queue moves up and the next match is called.
+     Default: a match that ends at a table that is out of service leaves the table out of service; a
+     table is freed only from `in_play`.
   3. If the first match in a queue is blocked by a busy player, the app swaps in a ready match as
      RUL-013 says.
+     Default: a swapped blocked head and the ready match each go back to `scheduled`, and the new head is called.
   4. The admin can switch to tap-to-confirm: each refill or swap waits for the admin's confirmation.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-17: settled by default: the queue depth range is 1 to 10, and lowering the depth removes nothing already queued. 2026-12-17: settled by default: a match that ends at a table that is out of service leaves it out of service; a swapped blocked head and the ready match each go back to `scheduled` and the new head is called.
 
@@ -84,7 +87,7 @@ shared across divisions; the admin can rearrange anything at any time.
   2. A player who has their personal link open sees a banner with the table and opponent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
   2026-12-17: Default: only a table's first queued match is called; a first match blocked by a busy player is not called (settled by default, 2026-12-17).
-  2026-12-17: owner's decision: of two first matches that share a player the lower table id wins, as RUL-013 says, so the swap and the call agree (replaces the label order).
+  2026-12-17: settled by default: of two first matches that share a player the lower table id wins, as RUL-013 item 3 says, so the swap and the call agree (replaces the label order).
 
 ### TAB-006 The live control room
 - **Status:** accepted
