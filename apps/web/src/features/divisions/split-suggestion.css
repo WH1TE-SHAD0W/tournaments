@@ -1,0 +1,32 @@
+/* The suggested split card and its review dialog (DIV-002). Composed from the prototype's admin panel and pill parts; every
+   control is at least 44 px high. Scoped under .admin-divisions, the screen that mounts them. */
+.admin-divisions .admin-split-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 14px; background: var(--surface); color: var(--foreground); }
+.admin-divisions .admin-split-heading { display: flex; flex-direction: column; gap: 6px; }
+.admin-divisions .admin-split-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+.admin-divisions .admin-split-heading h2:focus { outline: 2px solid color-mix(in srgb, var(--primary), transparent 60%); outline-offset: 2px; }
+.admin-divisions .admin-split-pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: var(--primary); font: 700 10px 'Geist Mono', monospace; letter-spacing: .08em; }
+.admin-divisions .admin-split-pill i { width: 7px; height: 7px; border-radius: 999px; background: var(--primary); }
+.admin-divisions .admin-split-covers { margin: 0; font-size: 14px; color: var(--foreground); }
+.admin-divisions .admin-split-quiet { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+.admin-divisions .admin-split-targets { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.admin-divisions .admin-split-targets li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.admin-divisions .admin-split-small { color: var(--danger); }
+.admin-divisions .admin-split-small-text { flex-basis: 100%; color: var(--muted-foreground); font-size: 13px; }
+.admin-divisions .admin-split-unplaced h3 { margin: 0; font-size: 14px; }
+.admin-divisions .admin-split-unplaced p { margin: 2px 0 6px; }
+.admin-divisions .admin-split-unplaced ul { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.admin-divisions .admin-split-card .admin-primary-button { align-self: flex-start; }
+.admin-divisions .admin-split-card .admin-notice { font-size: 14px; }
+
+.admin-divisions .admin-split-dialog { width: min(560px, 100%); }
+.admin-divisions .admin-split-dialog .admin-notice { font-size: 14px; }
+.admin-divisions .admin-split-dialog .admin-split-targets { font-size: 13px; }
+.admin-divisions .admin-split-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 48vh; overflow-y: auto; }
+.admin-divisions .admin-split-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; }
+.admin-divisions .admin-split-player { display: flex; flex: 1 1 180px; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.admin-divisions .admin-split-player strong { overflow-wrap: anywhere; }
+.admin-divisions .admin-split-reason { color: var(--muted-foreground); font-size: 13px; }
+.admin-divisions .admin-split-choice { flex: 0 1 200px; min-width: 0; }
+.admin-divisions .admin-split-choice select { width: 100%; min-height: 44px; }
+.admin-divisions .admin-split-hint { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+.admin-divisions .admin-dialog-actions .admin-text-button { min-height: 44px; }

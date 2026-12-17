@@ -11,6 +11,7 @@ import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rp
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
+import { SplitSuggestionCard } from './SplitSuggestionCard';
 import { createDivision, fetchDivisions, fetchMembership, lockDivisionStage, mergeDivisions, renameDivision, splitDivision, startDivisionStage, updateDivisionRule, divisionsKey, membershipKey, playersKey, type LockReply, type StartReply } from './divisions-api';
 import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import {
@@ -406,6 +407,8 @@ export function DivisionsScreen() {
           {notice.text}
         </p>
       )}
+
+      <SplitSuggestionCard divisions={divisionsQuery.data} />
 
       {membersFailed && (
         <div className="admin-notice admin-notice-stale" role="alert">
