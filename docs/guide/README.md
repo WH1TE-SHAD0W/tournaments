@@ -18,6 +18,7 @@ Pages:
 - `admin-import.md`: importing players from a pasted list or a CSV or text file: the preview of every row, the parent confirmation and the confirmed save (REG-007 AC2).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
+- `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
 - `quick-start.md`: setting up a development machine.

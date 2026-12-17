@@ -42,6 +42,7 @@ full acceptance criteria.
 #### Admin console ([`docs/specs/admin.md`](docs/specs/admin.md))
 - **Implemented:**
   - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
+  - `ADM-005` (item 2): The admin sees the audit log at `/admin/audit`, newest first, a page of 50 at a time, filtered by match, player and kind (`apps/web/src/features/audit/`; the server answer is `listAuditEntries` in `apps/server/src/modules/audit/service.ts`). The prototype's text search is left out: the server answers only those three exact filters.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
 
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))

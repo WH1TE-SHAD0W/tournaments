@@ -14,12 +14,12 @@ pnpm seed                         # synthetic Slovak players (PLT-011)
 pnpm dev                          # server :3000, Vite :5173 (proxies /api and /ws)
 pnpm db:down                      # stop local Postgres without removing the volume
 ```
-Configuration comes from `.env` (copy `.env.example`, which defines `DATABASE_URL` for local Postgres; never commit or print `.env`, FAC-016).
+`DATABASE_URL` has no default (#730). `.env.example` holds the value for the local Postgres that `pnpm db:up` starts (`postgres://tournaments:tournaments@localhost:5432/tournaments`). Copy it to `.env`, then give the value to the shell that runs the command: nothing reads `.env` for you, so use for example `node --env-file=.env` or set `$env:DATABASE_URL` in PowerShell. Without the variable the server, the seed, the admin CLI, the Playwright run (unless `BASE_URL` is set) and the database tests stop with `DATABASE_URL is not set` and never fall back to another database. CI sets the variable in its workflow. Never commit or print `.env` (FAC-016).
 
 ## Checks
 ```
 pnpm typecheck
-pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up; the web tests also need the database, set DATABASE_URL)
+pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up and DATABASE_URL set, see above)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
