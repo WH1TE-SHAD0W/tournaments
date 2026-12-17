@@ -24,13 +24,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
   2. Each table's next matches come first, grouped by table; then the rest.
   3. A live match locked by another device shows as live, with the referee name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9.
+  2026-12-17: Default: the list holds called and in-play matches (also on an out-of-service table, so a match can be taken over
+  after a phone dies) and the queued matches of tables that are in service; "the rest" is a called or in-play match with no
+  table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
+  started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
+  `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
