@@ -24,7 +24,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
-- **Delivered by:** #144
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form)
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -38,8 +38,12 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   6. When the age entered is under 16 (the age of digital consent in Slovakia), the form shows a
      required checkbox confirming that a parent or guardian is registering the player; a submission
      without it is refused with the field named.
+- **Default:** phone and email are used only to contact the player about the tournament, are visible to
+  the admin only and are removed after the event (PRV-003). Limits: phone 6 to 20 characters (digits,
+  spaces, `+`, `-` and brackets), email at most 254 characters; a blank value counts as absent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
+  2026-12-17: contact-field purpose and limits settled by default (#308).
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
