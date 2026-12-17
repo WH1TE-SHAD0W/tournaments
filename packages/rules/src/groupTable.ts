@@ -4,6 +4,7 @@
 
 import { calculateMatchPoints, StandingsPointsConfig } from './standings.js';
 import { FinishedSet } from './matchState.js';
+import { playerMatchResult } from './matchResult.js';
 
 export type { FinishedSet };
 
@@ -68,46 +69,34 @@ export function groupTable(
     const p1 = map.get(match.player1Id);
     const p2 = map.get(match.player2Id);
     if (!p1 || !p2) continue;
+    const r1 = playerMatchResult(match, match.player1Id);
+    const r2 = playerMatchResult(match, match.player2Id);
+    if (!r1 || !r2) continue; // no winner: not a finished match
 
-    let p1Sets = 0;
-    let p2Sets = 0;
-    let p1Pts = 0;
-    let p2Pts = 0;
+    p1.setsFor += r1.setsFor;
+    p1.setsAgainst += r1.setsAgainst;
+    p2.setsFor += r2.setsFor;
+    p2.setsAgainst += r2.setsAgainst;
 
-    for (const set of match.sets) {
-      p1Pts += set.player1Points;
-      p2Pts += set.player2Points;
-      if (set.player1Points > set.player2Points) {
-        p1Sets++;
-      } else if (set.player2Points > set.player1Points) {
-        p2Sets++;
-      }
-    }
-
-    p1.setsFor += p1Sets;
-    p1.setsAgainst += p2Sets;
-    p2.setsFor += p2Sets;
-    p2.setsAgainst += p1Sets;
-
-    p1.pointsFor += p1Pts;
-    p1.pointsAgainst += p2Pts;
-    p2.pointsFor += p2Pts;
-    p2.pointsAgainst += p1Pts;
+    p1.pointsFor += r1.pointsFor;
+    p1.pointsAgainst += r1.pointsAgainst;
+    p2.pointsFor += r2.pointsFor;
+    p2.pointsAgainst += r2.pointsAgainst;
 
     p1.played++;
     p2.played++;
 
-    const wId = match.winnerId;
-    if (wId === match.player1Id) {
+    const loss = match.isWalkover ? 'walkover_loss' : 'played_loss';
+    if (r1.won) {
       p1.won++;
       p2.lost++;
       p1.points += calculateMatchPoints('win', config);
-      p2.points += match.isWalkover ? calculateMatchPoints('walkover_loss', config) : calculateMatchPoints('played_loss', config);
-    } else if (wId === match.player2Id) {
+      p2.points += calculateMatchPoints(loss, config);
+    } else if (r2.won) {
       p2.won++;
       p1.lost++;
       p2.points += calculateMatchPoints('win', config);
-      p1.points += match.isWalkover ? calculateMatchPoints('walkover_loss', config) : calculateMatchPoints('played_loss', config);
+      p1.points += calculateMatchPoints(loss, config);
     }
   }
 
