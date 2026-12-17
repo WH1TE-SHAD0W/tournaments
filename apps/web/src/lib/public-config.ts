@@ -1,3 +1,5 @@
+import { api } from './rpc';
+
 /**
  * Public settings the server hands to the browser at start (#699): the Turnstile
  * site key and the web Sentry address. They come from `GET /api/config`, so one
@@ -27,12 +29,12 @@ export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
 /** Give up waiting after this long, so a hanging request never blocks the page. */
 export const PUBLIC_CONFIG_TIMEOUT_MS = 5000;
 
-/** Fetch the raw answer. Replaced by the typed client when `/api/config` is mounted. */
+/** Fetch the raw answer (the typed client by default; tests give their own). */
 export type FetchConfig = (
   signal: AbortSignal,
 ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
-const defaultFetchConfig: FetchConfig = (signal) => fetch('/api/config', { signal });
+const defaultFetchConfig: FetchConfig = (signal) => api.api.config.$get(undefined, { init: { signal } });
 
 let loaded: PublicConfigState | null = null;
 let inFlight: Promise<PublicConfigState> | null = null;

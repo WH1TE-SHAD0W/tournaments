@@ -70,5 +70,7 @@
   "closedTitle": "Registrácia je uzavretá",
   "closedText": "Registrácia na turnaj je momentálne uzavretá. Spýtajte sa pri registrácii.",
   "fullTitle": "Registrácia je plná",
-  "tryAgainBtn": "Skúsiť znova"
+  "tryAgainBtn": "Skúsiť znova",
+  "notReadyText": "Registrácia ešte nie je pripravená. Skontrolujte pripojenie a skúste to znova.",
+  "notSetUpText": "Registrácia ešte nie je nastavená. Spýtajte sa pri registrácii."
 }

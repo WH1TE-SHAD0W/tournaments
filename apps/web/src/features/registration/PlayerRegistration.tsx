@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverRegistrationStatus } from "@/lib/registration-handover";
+import { loadPublicConfig, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 
 declare global {
   interface Window {
@@ -74,7 +75,18 @@ export function PlayerRegistration() {
   // nothing is shown in their place (no invented values).
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string } | null>(null);
 
-  const siteKey = (import.meta as unknown as { env: Record<string, string> }).env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
+  // The Turnstile site key comes from the server at run time (#699). A production build never uses Cloudflare's test key:
+  // without a key the form says that registration is not ready and offers to try again (the server still decides).
+  const [keyState, setKeyState] = useState<TurnstileKey | { status: "loading" }>({ status: "loading" });
+  const loadKey = useCallback(() => {
+    setKeyState({ status: "loading" });
+    const isDevelopment = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true;
+    void loadPublicConfig().then((state) => setKeyState(turnstileKeyFor(state, isDevelopment)));
+  }, []);
+  useEffect(() => {
+    loadKey();
+  }, [loadKey]);
+  const siteKey = keyState.status === "key" ? keyState.siteKey : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +108,14 @@ export function PlayerRegistration() {
       if (state.closed) setClosed(true);
     });
 
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!siteKey) return;
+    const widgetSiteKey: string = siteKey;
     // Load Cloudflare Turnstile script dynamically
     const scriptId = "cloudflare-turnstile-script";
     if (window.turnstile) {
@@ -118,7 +138,7 @@ export function PlayerRegistration() {
       if (window.turnstile) {
         try {
           widgetIdRef.current = window.turnstile.render("#turnstile-container", {
-            sitekey: siteKey,
+            sitekey: widgetSiteKey,
             callback: (token: string) => {
               setTurnstileToken(token);
               setErrors(curr => ({ ...curr, turnstile: undefined }));
@@ -137,9 +157,6 @@ export function PlayerRegistration() {
         }
       }
     }
-    return () => {
-      cancelled = true;
-    };
   }, [siteKey, t]);
 
   // When a closed or full page replaces the form, focus moves to its heading; after "try again" it goes back to the form.
@@ -482,11 +499,18 @@ export function PlayerRegistration() {
             )}
 
             <div className="player-form-field flex flex-col gap-1.5 my-2">
-              <div id="turnstile-container" className="flex justify-center" />
+              {keyState.status === "key" || keyState.status === "loading" ? (
+                <div id="turnstile-container" className="flex justify-center" />
+              ) : (
+                <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
+                  <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
+                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={loadKey}>{t("tryAgainBtn")}</button>
+                </div>
+              )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
             </div>
 
-            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting} aria-busy={submitting}>
+            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting || !siteKey} aria-busy={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
