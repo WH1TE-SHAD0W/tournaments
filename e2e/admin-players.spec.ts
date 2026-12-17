@@ -91,8 +91,8 @@ test('ADM-003 AC1: a missing age or sex shows an empty value, never 0 or null', 
   const row = page.getByRole('row', { name: /Peter Novák/ });
   await expect(row).toBeVisible();
   await expect(row).not.toContainText('null');
-  await expect(row.getByRole('cell').nth(1)).not.toHaveText('0');
   await expect(row.getByRole('cell').nth(2)).not.toHaveText('0');
+  await expect(row.getByRole('cell').nth(3)).not.toHaveText('0');
 });
 
 test('ADM-003 AC2: a name typed without diacritics finds the player', async ({ page }) => {
@@ -189,4 +189,48 @@ test('ADM-003 AC1: the list and the form are usable at phone size: targets are 4
   // The table scrolls inside its panel; the page itself does not.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+/** The bulk move route on top of `fakeServer`: records each body and the request id, answers a move as the server does. */
+async function fakeMove(page: Page) {
+  const moves: { body: { playerIds: string[]; targetDivisionId: string }; requestId: string | null }[] = [];
+  await page.route('**/api/admin/divisions/move-players', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fallback();
+    moves.push({ body: request.postDataJSON(), requestId: request.headers()['x-request-id'] ?? null });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ movedCount: moves[moves.length - 1].body.playerIds.length }) });
+  });
+  await page.route('**/api/admin/divisions/*/groups', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  return moves;
+}
+
+test('DIV-003 AC1 and AC2: two selected players move to another division; the list shows the result and the bar is gone', async ({ page }) => {
+  await fakeServer(page);
+  const moves = await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Mária Kováčová' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  await expect(bar.getByRole('status')).toHaveText('Vybraní 2 hráči');
+  await bar.getByRole('combobox', { name: 'Presunúť vybraných hráčov do' }).selectOption({ label: 'Deti do 18' });
+  await bar.getByRole('button', { name: 'Presunúť vybraných' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Presunutí 2 hráči do kategórie Deti do 18.' })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  expect(moves).toHaveLength(1);
+  expect(moves[0].body).toEqual({ playerIds: ['p1', 'p2'], targetDivisionId: 'd2' });
+});
+
+test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the last row', async ({ page }) => {
+  await fakeServer(page);
+  await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  const table = page.getByRole('table', { name: 'Zoznam hráčov turnaja' });
+  const barBox = await bar.boundingBox();
+  const tableBox = await table.boundingBox();
+  expect(barBox && tableBox && barBox.y + barBox.height <= tableBox.y + 1).toBe(true);
+  // Clearing the only selection hides the bar again.
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).uncheck();
+  await expect(bar).toHaveCount(0);
 });

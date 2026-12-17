@@ -10,6 +10,7 @@ import { adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
+import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
@@ -44,6 +45,7 @@ export function PlayersScreen() {
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const [form, setForm] = useState<OpenForm | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const restoreFocusTo = useRef<HTMLElement | null>(null);
 
   const filter: PlayersFilter = {
@@ -65,8 +67,48 @@ export function PlayersScreen() {
     placeholderData: keepPreviousData,
   });
 
+  // The unfiltered list is the whole tournament: a selected player a filter hides is still selected, and only a player
+  // this list no longer has leaves the selection. It is the same cache entry as the list when no filter is set.
+  const everyone = useQuery({
+    queryKey: playersKey({}),
+    queryFn: () => adminRequest(queryClient, () => fetchPlayers({})),
+    retry: false,
+  });
+  // A player the list no longer has is left out of the selection here, while it is read; the stored ids are not used.
+  const present = everyone.data ? new Set(everyone.data.map((player) => player.id)) : null;
+  const selection: ReadonlySet<string> = present ? new Set([...selected].filter((id) => present.has(id))) : selected;
+
   const rows = players.data ?? [];
   const divisionOptions = divisions.data ?? [];
+
+  function toggleOne(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  /** Selects every shown player, or clears the shown ones when all of them are already selected. */
+  function toggleShown(ids: readonly string[]) {
+    setSelected((current) => {
+      const allIn = ids.every((id) => current.has(id));
+      const next = new Set(current);
+      for (const id of ids) {
+        if (allIn) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function moved(outcome: MoveOutcome) {
+    void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+    setSelected(new Set());
+    const text = t('bulk.moved', { count: outcome.count, division: outcome.divisionName });
+    setNotice(outcome.uneven ? `${text} ${t('bulk.unevenWarning')}` : text);
+  }
   // Known names stay while a refresh fails: a loaded answer wins over the error state.
   const lookup: DivisionLookup = divisions.data
     ? { state: 'ready', names: new Map(divisionOptions.map((division) => [division.id, division.name])) }
@@ -140,7 +182,17 @@ export function PlayersScreen() {
       <EmptyState title={t('states.empty.title')} detail={t('states.empty.detail')} />
     );
   } else {
-    body = <PlayersTable players={rows} divisions={lookup} editDisabled={form !== null} onEdit={(player, opener) => openEdit(player, opener)} />;
+    body = (
+      <PlayersTable
+        players={rows}
+        divisions={lookup}
+        editDisabled={form !== null}
+        onEdit={(player, opener) => openEdit(player, opener)}
+        selectedIds={selection}
+        onToggle={toggleOne}
+        onToggleAll={toggleShown}
+      />
+    );
   }
 
   return (
@@ -184,6 +236,14 @@ export function PlayersScreen() {
           <p className="admin-players-notice" role="status">
             {notice}
           </p>
+        )}
+        {selection.size > 0 && (
+          <BulkMoveBar
+            selectedIds={[...selection]}
+            divisions={divisionOptions}
+            onMoved={moved}
+            onRefreshList={() => void queryClient.invalidateQueries({ queryKey: playersListPrefix() })}
+          />
         )}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
