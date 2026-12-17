@@ -9,6 +9,7 @@ import { createTournamentRoutes } from '../../tournament/routes.js';
 import { tournaments } from '../../tournament/schema.js';
 import { players } from '../../registration/schema.js';
 import { hashPersonalToken } from '../../registration/service.js';
+import { hashRegistrationKey } from '../../tournament/service.js';
 import { auditEntries } from '../schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
@@ -17,16 +18,57 @@ const PIN = '48291736'; // 8 digits: too long to appear in an id or a number by 
 const ADMIN_EMAIL = 'admin@example.test';
 const ADMIN_PASSWORD = 'Admin-Pass-9137-Zq!';
 
-/** Every text-like column (text, varchar, char, json, jsonb) of every table in the public schema, read from information_schema. */
-async function textColumns(db: Db): Promise<Array<{ table: string; column: string }>> {
+/** Column types the scan can read as text (enums and uuids are cast to text). */
+const SCANNED_TYPES = new Set(['text', 'character varying', 'character', 'json', 'jsonb', 'USER-DEFINED', 'uuid']);
+/** Column types that cannot hold a secret in a form the scan would miss. */
+const IGNORED_TYPES = new Set([
+  'integer',
+  'bigint',
+  'smallint',
+  'boolean',
+  'numeric',
+  'real',
+  'double precision',
+  'date',
+  'timestamp with time zone',
+  'timestamp without time zone',
+]);
+
+/**
+ * Every column of every table in the public schema, split into the ones the scan reads and
+ * the ones whose type is unknown (bytea, arrays, anything new). Unknown types fail the test
+ * with the column's name, so a new kind of column cannot slip by unscanned.
+ */
+async function columnsByKind(db: Db): Promise<{ scanned: Array<{ table: string; column: string }>; unknown: string[] }> {
   const res = await db.execute(sql`
-    SELECT table_name, column_name
+    SELECT table_name, column_name, data_type
     FROM information_schema.columns
     WHERE table_schema = 'public'
       AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE')
-      AND data_type IN ('text', 'character varying', 'character', 'json', 'jsonb')
     ORDER BY table_name, column_name`);
-  return (res.rows as Array<{ table_name: string; column_name: string }>).map((r) => ({ table: r.table_name, column: r.column_name }));
+  const scanned: Array<{ table: string; column: string }> = [];
+  const unknown: string[] = [];
+  for (const r of res.rows as Array<{ table_name: string; column_name: string; data_type: string }>) {
+    if (SCANNED_TYPES.has(r.data_type)) scanned.push({ table: r.table_name, column: r.column_name });
+    else if (!IGNORED_TYPES.has(r.data_type)) unknown.push(`${r.table_name}.${r.column_name} (${r.data_type})`);
+  }
+  return { scanned, unknown };
+}
+
+async function textColumns(db: Db): Promise<Array<{ table: string; column: string }>> {
+  return (await columnsByKind(db)).scanned;
+}
+
+/** A secret's plain, base64 (padded and unpadded), base64url and hex forms. */
+function forms(label: string, value: string): Record<string, string> {
+  const b64 = Buffer.from(value).toString('base64');
+  return {
+    [label]: value,
+    [`${label} (base64)`]: b64,
+    [`${label} (base64 no padding)`]: b64.replace(/=+$/, ''),
+    [`${label} (base64url)`]: Buffer.from(value).toString('base64url'),
+    [`${label} (hex)`]: Buffer.from(value).toString('hex'),
+  };
 }
 
 /** Where each needle is found: `table.column` (never the value). */
@@ -111,12 +153,21 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       expect(referee.status).toBe(200);
 
       const secrets: Record<string, string> = {
-        'referee PIN': PIN,
-        'admin password': ADMIN_PASSWORD,
-        'registration key 1': keys[0]!,
-        'registration key 2': keys[1]!,
+        ...forms('referee PIN', PIN),
+        ...forms('admin password', ADMIN_PASSWORD),
+        ...forms('registration key 1', keys[0]!),
+        ...forms('registration key 2', keys[1]!),
       };
-      [...registeredTokens, ...addedTokens].forEach((t, i) => { secrets[`personal token ${i + 1}`] = t; });
+      [...registeredTokens, ...addedTokens].forEach((t, i) => Object.assign(secrets, forms(`personal token ${i + 1}`, t)));
+
+      // positive control: the scan finds what is there, in text (players.name) and in jsonb (audit)
+      const control = await findInDatabase(db, { 'player name': 'Žofia Kováčová', 'other player name': 'Ján Mrkvička' });
+      expect(control).toContain('player name in players.name');
+      expect(control).toContain('other player name in players.name');
+      expect(control.some((c) => c.startsWith('player name in audit_entries.'))).toBe(true);
+
+      // no column of a type the scan cannot read (bytea, arrays, anything new), named if there is one
+      expect((await columnsByKind(db)).unknown).toEqual([]);
 
       // every table, every text and jsonb column, plain values
       expect(await findInDatabase(db, secrets)).toEqual([]);
@@ -126,10 +177,14 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       const hashes: Record<string, string> = {
         'PIN hash': t!.refereePinHash,
         'registration key hash': t!.registrationKeyHash!,
+        // the FIRST key was rotated away, but its hash must not be in the audit log either
+        'first registration key hash': await hashRegistrationKey(keys[0]!),
       };
       (await db.select({ h: players.personalTokenHash }).from(players)).forEach((p, i) => { hashes[`personal token hash ${i + 1}`] = p.h; });
       [...registeredTokens, ...addedTokens].forEach((tok, i) => { hashes[`sha256 of token ${i + 1}`] = hashPersonalToken(tok); });
-      expect(await findInDatabase(db, hashes, (table) => table === 'audit_entries')).toEqual([]);
+      const hashForms: Record<string, string> = {};
+      Object.entries(hashes).forEach(([label, hash]) => Object.assign(hashForms, forms(label, hash)));
+      expect(await findInDatabase(db, hashForms, (table) => table === 'audit_entries')).toEqual([]);
 
       // the scan really looked at the audit log and found the actions
       const audit = await db.select({ what: auditEntries.what }).from(auditEntries);
