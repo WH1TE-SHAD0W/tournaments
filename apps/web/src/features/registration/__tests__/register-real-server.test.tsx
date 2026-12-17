@@ -89,8 +89,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     process.env.DATABASE_URL = database.connectionString;
     await getOrCreateTournament(database.db);
     app = createApp({ db: database.db });
-    const passThrough = async (_c: unknown, next: () => Promise<Response | void>) => next();
-    const admin = new Hono().route('/api/tournament', createTournamentRoutes(database.db, passThrough));
+    const admin = new Hono().route('/api/tournament', createTournamentRoutes(database.db));
     patchTournament = (id, body) =>
       admin.request('/api/tournament', {
         method: 'PATCH',

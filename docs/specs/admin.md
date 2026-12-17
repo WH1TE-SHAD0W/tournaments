@@ -28,7 +28,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers, registration settings and item 2 wait for their issues
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration

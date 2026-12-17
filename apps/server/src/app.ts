@@ -8,6 +8,7 @@ import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createTournamentRoutes } from './modules/tournament/routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
@@ -68,6 +69,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const adminApi = new Hono()
     .use('*', adminMiddleware)
+    .route('/tournament', createTournamentRoutes(database))
     .route('/players', createRegistrationRoutes(database))
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))

@@ -11,8 +11,7 @@ async function setup(settings?: Record<string, unknown>) {
   const { db, connectionString, cleanup } = await createTestDatabase();
   process.env.DATABASE_URL = connectionString;
   await getOrCreateTournament(db);
-  const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-  const admin = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+  const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
   const patch = (id: string, body: unknown) =>
     admin.request('/api/tournament', {
       method: 'PATCH',

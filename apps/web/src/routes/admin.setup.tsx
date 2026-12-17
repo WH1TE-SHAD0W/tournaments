@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
+import { SetupScreen } from '@/features/setup/SetupScreen';
 
-// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
+// The setup section (ADM-002 AC1): the tournament's name, venue and date.
 export const Route = createFileRoute('/admin/setup')({
-  component: () => <SectionPlaceholder id="setup" />,
+  component: SetupScreen,
 });

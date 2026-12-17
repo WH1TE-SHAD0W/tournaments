@@ -205,5 +205,41 @@
         "description": "Stiahni CSV súbory z aktuálnych údajov turnaja."
       }
     }
+  },
+  "setup": {
+    "loading": "Načítavajú sa údaje turnaja…",
+    "loadError": {
+      "title": "Údaje turnaja sa nepodarilo načítať",
+      "detail": "Skontrolujte pripojenie a skúste to znova."
+    },
+    "refresh": "Obnoviť",
+    "refreshFailed": "Údaje sa nepodarilo obnoviť. Skontrolujte pripojenie a skúste to znova.",
+    "panel": {
+      "eyebrow": "ÚDAJE O PODUJATÍ",
+      "title": "Nastavenie turnaja"
+    },
+    "fields": {
+      "name": "NÁZOV TURNAJA",
+      "venue": "MIESTO KONANIA",
+      "date": "DÁTUM ZAČIATKU"
+    },
+    "dateHint": "Zobrazí sa ako {{date}}",
+    "dateEmpty": "Dátum nie je určený",
+    "save": "Uložiť nastavenie",
+    "saving": "Ukladá sa…",
+    "saved": "Nastavenie turnaja je uložené.",
+    "unchanged": "Nič sa nezmenilo. Údaje sú už uložené.",
+    "stale": "Údaje medzitým zmenil iný správca. V poliach zostali vaše hodnoty. Ak uložíte znova, uložia sa iba polia, ktoré ste zmenili.",
+    "error": {
+      "network": "Spojenie zlyhalo. Skontrolujte pripojenie a uložte znova."
+    },
+    "validation": {
+      "nameRequired": "Zadajte názov turnaja.",
+      "nameTooLong": "Názov môže mať najviac 120 znakov.",
+      "venueRequired": "Zadajte miesto konania.",
+      "venueTooLong": "Miesto konania môže mať najviac 120 znakov.",
+      "dateRequired": "Zadajte dátum začiatku.",
+      "dateInvalid": "Dátum nie je platný. Vyberte ho z kalendára."
+    }
   }
 }
