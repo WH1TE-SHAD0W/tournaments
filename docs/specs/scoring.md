@@ -105,8 +105,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
 
 ### SCO-006 The app asks to finish a set
-- **Status:** accepted
-- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
+- **Status:** implemented
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); the question and its refusals (items 1 to 3) on the scoring screen: #388 (`apps/web/src/features/referee/FinishSetDialog.tsx`, `ScoringScreen.tsx`, `tap-queue.ts`); item 3's refusal of a point past a finished score is #340
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
@@ -153,7 +153,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
-- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); items 1 and 2 and the referee screen wait for their issue
+- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); item 1 server side and its audit (item 4) by #342 (`POST /api/referee/matches/:id/walkover`, `modules/scoring/walkover.ts`, audit `match.walkover`); item 1 confirmation, item 2 and the referee screen wait for their issue
 - **Default:** a flag can be raised only on a match the referee still sees (scheduled, called or in play); a match that is completed, walkover, retired or cancelled refuses it (409 on the match). A second open flag of the same kind on the same match writes nothing and returns the first. There is no rate limit: the open-flag rule caps a match at three open flags, and the route needs a referee session.
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
