@@ -427,6 +427,68 @@
       "retry": "Skúsiť znova",
       "droppedNewer": "Iný správca medzitým vytvoril nový kód. Tento kód už nefunguje.",
       "droppedClosed": "Registráciu medzitým zatvoril iný správca. Tento kód už nefunguje."
+    },
+    "lifecycle": {
+      "eyebrow": "TURNAJ",
+      "title": "Stav turnaja",
+      "statusPill": "Stav: {{status}}",
+      "status": {
+        "Draft": "Koncept",
+        "Running": "Prebieha",
+        "Completed": "Ukončený"
+      },
+      "hint": {
+        "Draft": "Turnaj je v koncepte. Spustenie zapíše stav Prebieha; nič iné sa tým nemení.",
+        "Running": "Turnaj prebieha. Ukončenie zapíše stav Ukončený; nič iné sa tým nemení."
+      },
+      "completedText": "Turnaj je ukončený. Stav sa už nedá vrátiť späť.",
+      "button": {
+        "start": "Spustiť turnaj",
+        "complete": "Ukončiť turnaj"
+      },
+      "startDialog": {
+        "title": "Spustiť turnaj?",
+        "text": "Stav turnaja sa zmení z {{from}} na {{to}}. Nič iné sa tým nemení: registrácia, kategórie, rozhodcovia a verejná stránka fungujú rovnako. Späť na {{from}} sa nedá vrátiť.",
+        "confirm": "Áno, spustiť turnaj"
+      },
+      "completeDialog": {
+        "title": "Ukončiť turnaj?",
+        "text": "Stav turnaja sa zmení z {{from}} na {{to}}. Nič iné sa tým nemení: otvorená registrácia zostane otvorená, rozhodcovia sa môžu prihlásiť a zápasy sa dajú ďalej zapisovať. Späť na {{from}} sa nedá vrátiť.",
+        "confirm": "Áno, ukončiť turnaj"
+      },
+      "dialog": {
+        "cancel": "Zrušiť",
+        "busy": "Ukladá sa…"
+      },
+      "missingLabel": "Ešte nie je hotové:",
+      "missing": {
+        "noTables": "Ešte nie sú pridané žiadne stoly.",
+        "noPin": "Rozhodcovia nemajú PIN. Nastavte ho v sekcii Spoločný PIN rozhodcov.",
+        "noDivisionStarted": "Ešte nie je spustená žiadna kategória."
+      },
+      "complete": {
+        "openDivisions_one": "Ešte nie je ukončená {{count}} kategória.",
+        "openDivisions_few": "Ešte nie sú ukončené {{count}} kategórie.",
+        "openDivisions_other": "Ešte nie je ukončených {{count}} kategórií.",
+        "openDivisions": "Ešte nie je ukončených {{count}} kategórií.",
+        "openDivisions_many": "Ešte nie je ukončených {{count}} kategórií."
+      },
+      "done": {
+        "start": "Turnaj je spustený. Stav: Prebieha.",
+        "complete": "Turnaj je ukončený. Stav: Ukončený."
+      },
+      "refused": {
+        "startAlreadyDone": "Turnaj už spustil iný správca.",
+        "completeAlreadyDone": "Turnaj už ukončil iný správca.",
+        "changed": "Stav turnaja sa medzitým zmenil. Teraz je: {{status}}. Nič sa nezmenilo."
+      },
+      "unknown": "Spojenie zlyhalo a nevieme, či sa zmena uložila. Stlačte „Skúsiť znova“: pošle sa tá istá žiadosť a uloží sa len raz.",
+      "retry": "Skúsiť znova",
+      "sending": "Odosiela sa…",
+      "session": "Relácia skončila. Prihláste sa znova.",
+      "network": "Spojenie zlyhalo. Skúste to znova.",
+      "refreshFailed": "Stav sa nepodarilo obnoviť. Skontrolujte pripojenie a skúste to znova.",
+      "place": "{{date}} · {{venue}}"
     }
   }
 }

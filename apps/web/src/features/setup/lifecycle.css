@@ -1,0 +1,26 @@
+/* The tournament lifecycle panel (ADM-002 item 2), scoped under the setup screen. Ported from the prototype's admin setup hero
+   (admin.css: admin-setup-hero, admin-setup-overline, admin-hero-status). Every control is at least 44 px high. */
+.admin-setup .admin-setup-hero {
+  min-height: 112px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;
+  border: 1px solid color-mix(in srgb, var(--primary), transparent 65%); border-radius: 8px; padding: 17px 20px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--primary), transparent 91%), var(--surface) 55%);
+}
+.admin-setup .admin-setup-overline { color: var(--muted-foreground); font: 650 10px 'Geist Mono', monospace; letter-spacing: .12em; }
+.admin-setup .admin-setup-hero h2 { margin: 4px 0 2px; color: var(--foreground); font: 700 22px 'Geist', sans-serif; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.admin-setup .admin-setup-hero p { margin: 0; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
+.admin-setup .admin-setup-hero p span { color: var(--primary); padding: 0 3px; }
+.admin-setup .admin-hero-status {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--success);
+  font: 650 11px 'Geist Mono', monospace; letter-spacing: .08em; white-space: nowrap;
+}
+.admin-setup .admin-hero-status[data-status='Draft'] { color: var(--muted-foreground); }
+.admin-setup .admin-hero-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+/* On the light theme the green needs more contrast; the status keeps its text colour there. */
+.light .admin-setup .admin-hero-status, .light-mode .admin-setup .admin-hero-status { color: var(--foreground); }
+.admin-setup .lifecycle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.admin-setup .lifecycle-state .admin-secondary-button { flex: 0 0 auto; }
+
+/* The dialog's list of what is still missing: text, not colour alone. */
+.setup-confirm-notes p { margin: 0 0 6px; font-weight: 600; }
+.setup-confirm-notes ul { margin: 0; padding-left: 20px; }
+.setup-confirm-notes li { margin: 2px 0; }

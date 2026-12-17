@@ -14,6 +14,7 @@ import { MatchFormatPanel } from './MatchFormatPanel';
 import { DivisionFormatPanel } from './DivisionFormatPanel';
 import { TablesPanel } from './TablesPanel';
 import { RegistrationPanel } from './RegistrationPanel';
+import { LifecyclePanel } from './LifecyclePanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -71,6 +72,8 @@ export function SetupScreen() {
   const [formatPending, setFormatPending] = useState(false);
   // The registration window (REG-001) shares the tournament version as well.
   const [registrationPending, setRegistrationPending] = useState(false);
+  // The lifecycle change (ADM-002 item 2) moves the version too: the other forms wait for it, as for the others.
+  const [lifecyclePending, setLifecyclePending] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
@@ -112,7 +115,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
-  const detailsBusy = saving || pinPending || formatPending || registrationPending;
+  const detailsBusy = saving || pinPending || formatPending || registrationPending || lifecyclePending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -176,6 +179,17 @@ export function SetupScreen() {
           </button>
         </div>
       )}
+      {form && record && (
+        <LifecyclePanel
+          record={record}
+          busy={saving || pinPending || formatPending || registrationPending}
+          onPendingChange={setLifecyclePending}
+          onSaved={(saved) => {
+            // The change moved the version: the details base moves to it only when the details are the same (as the others do).
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+        />
+      )}
       {form && (
         <section className="admin-panel" aria-label={t('setup.panel.title')}>
           <PanelHeading eyebrow={t('setup.panel.eyebrow')} title={t('setup.panel.title')} />
@@ -238,7 +252,7 @@ export function SetupScreen() {
       {form && record && (
         <RefereePinPanel
           record={record}
-          detailsBusy={saving || formatPending || registrationPending}
+          detailsBusy={saving || formatPending || registrationPending || lifecyclePending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
@@ -252,7 +266,7 @@ export function SetupScreen() {
       {form && record && (
         <MatchFormatPanel
           record={record}
-          busy={saving || pinPending || registrationPending}
+          busy={saving || pinPending || registrationPending || lifecyclePending}
           pending={formatPending}
           onPendingChange={setFormatPending}
           onSaved={(saved) => {
@@ -265,7 +279,7 @@ export function SetupScreen() {
       {form && record && (
         <RegistrationPanel
           record={record}
-          busy={saving || pinPending || formatPending}
+          busy={saving || pinPending || formatPending || lifecyclePending}
           onPendingChange={setRegistrationPending}
           onSaved={(saved) => {
             // The window moved the version: the details base moves to it only when the details are the same (as the PIN does).
