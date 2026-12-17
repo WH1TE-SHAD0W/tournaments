@@ -28,13 +28,13 @@ The locking device and expiry sit on the match and are set in one atomic update 
 The server stamps each set's start and end. Screens calculate elapsed time from those timestamps, never from their own clocks (SCO-014).
 
 ## Fallback and scaling
-If the WebSocket drops, the screen polls the same data every 3 seconds until it reconnects (LIV-006 AC1, AC2). `GET /health` answers `200` when the database and the `LISTEN` connection are up, and `503` otherwise, with no personal data (PLT-005 AC1). The app server keeps no state of its own, so a second instance can run behind the tunnel and restarting one loses only its open connections (LIV-009).
+If the WebSocket drops, the screen polls the same data every 3 seconds until it reconnects (LIV-006 AC1, AC2). `GET /health` answers `200` when the database answers, the image's migrations are applied and the `LISTEN` connection is up, and `503` otherwise, with no personal data (PLT-005 AC1, Default). The app server keeps no state of its own, so a second instance can run behind the tunnel and restarting one loses only its open connections (LIV-009).
 
 ## Persistence
-Finishing a set writes its Game row (points, started at, ended at) and an audit entry. Finishing a match also writes the winner and status, moves the queue up and removes the `LiveMatchState` row. Each of these is one transaction, together with its events (LIV-007). Individual points are not kept as history (LIV-001 AC3).
+Finishing a set writes its Game row (points, started at, ended at) and an audit entry. Finishing a match also writes the winner and status, moves the queue up and removes the `LiveMatchState` row. Each of these is one transaction, together with its events (LIV-007). The order of the points is held only in the live state, for undo, and is removed when the match finishes; no point history is kept (RUL-003 AC4, LIV-001 AC3).
 
 ## Later target
 Cloudflare Workers: one Durable Object per table, Postgres reached through Hyperdrive. Keep the event shape the same so the move is a swap of the transport (LIV-002 AC4).
 
 ## Load
-Design for 250 viewers and 10 referees tapping, about 1 to 3 events per second. Load test on staging; the script and its last result are in `load/` (LIV-010).
+Design for 250 viewers and 10 referees tapping, about 1 to 3 events per second. Load test on staging; the script and its last result will be kept in `load/` (LIV-010, not built yet).

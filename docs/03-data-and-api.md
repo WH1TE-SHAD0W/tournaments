@@ -15,20 +15,20 @@ All entities live in Postgres. The live state is one overwritten row per match i
 | Table | label, status (`free`, `in_play`, `out_of_service`), queue, event sequence number |
 | Match | stage, round, player A and B (null until known), table, queue position, referee name (typed on the match only, SCO-003), status (`scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled`), best of, bracket links, winner, lock device id, lock expiry, version |
 | Game (set) | match, index, points A and B, started at, ended at |
-| LiveMatchState | match, current set and points, first server, timeout end, last tap sequence number. Overwritten on every tap, removed when the match finishes (LIV-001, LIV-007) |
+| LiveMatchState | match, current set and points, first server, timeout end, last tap sequence number, point order for undo (RUL-003 AC4). Overwritten on every tap, removed when the match finishes (LIV-001, LIV-007) |
 | User | email, password (Better Auth), role (`admin` now, Organiser later) |
 | AuditEntry | who, what, before, after, when. Never a token, the PIN or the registration key (ADM-005 AC3) |
 | RateLimit | key (IP or device), count, window start (PLT-004 AC1) |
 
 Referees have no records of their own.
 
-## Actions (HTTP endpoints, zod-validated, audited)
+## Actions (HTTP endpoints, zod-validated)
 Register, add or edit player, suggest and accept division split, start division, generate and shuffle groups, pin, swap, move, generate fixtures, deal table queues, start match (lock), tap point, finish set, finish match, undo, timeout, walkover, retire, take over, reassign or reorder queue, confirm bracket, advance stage, export, delete a player's data.
 
-Every mutation carries a request id (PLT-001 AC2). A repeat of the same request id gets the first reply and changes nothing; stored replies are kept for 48 hours (PLT-001 Default). A mutation on a match also carries the match's version, and a stale version is refused with `409` (PLT-001 AC3). A tap also carries the match's sequence number and the device id (LIV-003 AC1); a tap checks the version but does not raise it (SCO-005 Default). Every mutation writes an audit entry (PLT-001 AC4).
+Every mutation carries a request id (PLT-001 AC2). A repeat of the same request id gets the first reply and changes nothing; stored replies are kept for 48 hours (PLT-001 Default). A mutation on a match also carries the match's version, and a stale version is refused with `409` (PLT-001 AC3). A tap also carries the match's sequence number and the device id (LIV-003 AC1); a tap checks the version but does not raise it (SCO-005 Default). Every mutation except a tap writes an audit entry (PLT-001 AC4); an entry per tap would be a point history (SCO-005 Default, LIV-001 AC3).
 
 ## Public read endpoints
-Tournament summary, tables with live state (`GET /api/public/tables/:id`, with its sequence number), matches, standings, bracket per division, player by token. Public fields only; no age, sex, phone, email or token hashes (PLT-002, PRV-001).
+Tournament summary, tables with live state (`GET /api/public/tables/:id`, with its sequence number), matches and standings; the bracket per division and the player by token are still to be built. `GET /api/config` gives the web app its public settings (PLT-002 AC3). Public fields only; no age, sex, phone, email or token hashes (PLT-002, PRV-001).
 
 ## Privacy (GDPR)
 The venue is in Slovakia and the server in Ireland, so GDPR applies; some players are minors.
