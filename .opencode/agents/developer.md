@@ -96,7 +96,7 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
    recommend and list under **Decisions taken** in your report; do not stop. A gap under *Ask only
    when* goes back to `spec-writer`; never decide that one in code.
    When done, set each delivered requirement's **Status** to `implemented` and fill **Delivered by**;
-   change nothing else in the spec.
+   for a routine gap, add its `Default:` and a **History** line (FAC-012); change nothing else in the spec.
 2. Read `context.md` and the ADRs that touch the task, `docs/architecture.md` for the layout,
    `docs/data-model.md` when touching data, and the background page (`docs/01`–`05`) for worked
    examples.
