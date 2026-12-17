@@ -73,6 +73,8 @@ export function WithdrawDialog({
     },
   });
   const busy = withdraw.isPending;
+  // A player who waits was never in the pool: the text says so instead of describing a group and a division he does not have.
+  const waiting = player.status === 'pending' || player.status === 'waitlist';
 
   // REG-007 AC1: the focus moves into the dialog, onto the safe default.
   useEffect(() => {
@@ -131,15 +133,24 @@ export function WithdrawDialog({
       <section ref={dialog} tabIndex={-1} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="withdraw-title" aria-describedby="withdraw-text">
         <header className="admin-dialog-heading">
           <UserMinus aria-hidden="true" />
-          <h2 id="withdraw-title">{t('withdraw.dialog.title', { name: player.name })}</h2>
+          <h2 id="withdraw-title">{waiting ? t('withdraw.refuse.title', { name: player.name }) : t('withdraw.dialog.title', { name: player.name })}</h2>
           <button type="button" className="admin-icon-button" aria-label={t('form.close')} onClick={onCancel} disabled={busy}>
             <X aria-hidden="true" />
           </button>
         </header>
         <div id="withdraw-text" className="admin-dialog-text">
-          <p>{t('withdraw.dialog.unlocked')}</p>
-          <p>{t('withdraw.dialog.locked')}</p>
-          <p>{t('withdraw.dialog.stays')}</p>
+          {waiting ? (
+            <>
+              <p>{t('withdraw.refuse.text')}</p>
+              <p>{t('withdraw.refuse.stays')}</p>
+            </>
+          ) : (
+            <>
+              <p>{t('withdraw.dialog.unlocked')}</p>
+              <p>{t('withdraw.dialog.locked')}</p>
+              <p>{t('withdraw.dialog.stays')}</p>
+            </>
+          )}
           <p>{t('withdraw.dialog.irreversible')}</p>
         </div>
         {failure && (
@@ -152,7 +163,7 @@ export function WithdrawDialog({
             {t('withdraw.dialog.cancel')}
           </button>
           <button type="button" className="admin-danger-button" disabled={busy} onClick={() => withdraw.mutate()}>
-            {busy ? t('withdraw.dialog.submitting') : t('withdraw.dialog.confirm')}
+            {waiting ? (busy ? t('withdraw.refuse.submitting') : t('withdraw.refuse.confirm')) : busy ? t('withdraw.dialog.submitting') : t('withdraw.dialog.confirm')}
           </button>
         </div>
       </section>

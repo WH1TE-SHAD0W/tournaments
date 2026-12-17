@@ -29,6 +29,10 @@ const DIVISIONS = [
   { id: 'd2', name: 'Deti do 18', stage: 'groups' },
 ];
 
+// The bulk move ticks players, and only active players have a tick box (REG-005 AC2, DIV-003): these tests start with
+// the two waiting players accepted, as the server would have them.
+const ACCEPTED_WAITING = PLAYERS.map((p) => (p.id === 'p2' || p.id === 'p3' ? { ...p, status: 'active' } : p));
+
 // Lower case without diacritics: the server's unaccent search compares names this way (I18N-006).
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -138,8 +142,10 @@ test('ADM-003 AC2: choosing a division shows only its players', async ({ page })
 test('ADM-003 AC1: a failed answer shows the error with a way to retry', async ({ page }) => {
   await fakeServer(page, { playersStatus: 500 });
   await page.goto('/admin/players');
-  await expect(page.getByRole('alert')).toContainText('Nastala neočakávaná chyba servera');
-  await expect(page.getByRole('button', { name: 'Skúsiť znova' })).toBeVisible();
+  // The review has its own read and its own panel (REG-005 AC2): this test looks at the table's panel.
+  const panel = page.locator('.admin-players-error').filter({ hasText: 'Nastala neočakávaná chyba servera' });
+  await expect(panel).toContainText('Nastala neočakávaná chyba servera');
+  await expect(panel.getByRole('button', { name: 'Skúsiť znova' })).toBeVisible();
 });
 
 test('REG-007 AC1: an admin adds a player; the list shows the new player and the focus goes back to the button', async ({ page }) => {
@@ -275,7 +281,7 @@ async function fakeMove(page: Page) {
 }
 
 test('DIV-003 AC1 and AC2: two selected players move to another division; the list shows the result and the bar is gone', async ({ page }) => {
-  await fakeServer(page);
+  await fakeServer(page, { players: ACCEPTED_WAITING });
   const moves = await fakeMove(page);
   await page.goto('/admin/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
@@ -291,7 +297,7 @@ test('DIV-003 AC1 and AC2: two selected players move to another division; the li
 });
 
 test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the last row', async ({ page }) => {
-  await fakeServer(page);
+  await fakeServer(page, { players: ACCEPTED_WAITING });
   await fakeMove(page);
   await page.goto('/admin/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).check();
@@ -306,7 +312,7 @@ test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the las
 });
 
 test('DIV-003 AC2 and phone layout: with the bulk bar open the controls are 44 px and the page does not scroll sideways', async ({ page }) => {
-  await fakeServer(page);
+  await fakeServer(page, { players: ACCEPTED_WAITING });
   await fakeMove(page);
   await page.goto('/admin/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();

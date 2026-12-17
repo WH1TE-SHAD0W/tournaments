@@ -87,12 +87,12 @@ function PlayerRow({
   selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
-  // A withdrawn player is not selectable: the server refuses a move of him (DIV-003), so the box is not offered.
+  // Only an active player is selectable: the server refuses a move of any other (DIV-003), so no box is offered.
   const withdrawn = player.status === 'withdrawn';
   return (
     <tr aria-selected={selected || undefined}>
       <td>
-        {withdrawn ? null : <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />}
+        {player.status !== 'active' ? null : <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />}
       </td>
       <td>
         <span className="admin-player-cell">
@@ -159,8 +159,9 @@ export function PlayersTable({
   selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
-  // Only players who can be ticked count for the header box: a withdrawn player has no box.
-  const selectable = players.filter((player) => player.status !== 'withdrawn');
+  // Only players who can be ticked count for the header box: the server moves active players only (DIV-003), so a
+  // withdrawn, pending or waitlisted player has no box. Pending and waitlisted players are accepted first (REG-005).
+  const selectable = players.filter((player) => player.status === 'active');
   const shownSelected = selectable.filter((player) => selectedIds.has(player.id)).length;
   const allShown = selectable.length > 0 && shownSelected === selectable.length;
   return (
