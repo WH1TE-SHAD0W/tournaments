@@ -7,6 +7,7 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
+import { createRefereeMatchRoutes } from './routes.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
@@ -122,9 +123,18 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
 }
 
 export function createRefereeAuthRoutes(db: Db) {
-  const router = new Hono();
+  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
+  const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
+    .use('*', createRefereeAuthMiddleware(db))
+    .get('/session', (c) => {
+      const session = c.get('refereeSession');
+      return c.json({ success: true, session });
+    })
+    .route('/matches', createRefereeMatchRoutes(db));
 
-  router.post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+  // Chained, so the route types reach the Hono RPC client (PLT-001 AC5).
+  const router = new Hono()
+  .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
     const clientIp = getClientIp(c);
     const rateLimitKey = `pin-fail:${clientIp}`;
     const MAX_ATTEMPTS = 5;
@@ -174,22 +184,12 @@ export function createRefereeAuthRoutes(db: Db) {
     });
 
     return c.json({ success: true, pinVersion: tournament.pinVersion });
-  });
-
-  router.post('/signout', async (c) => {
+  })
+  .post('/signout', async (c) => {
     clearAppCookie(c, COOKIE_NAME);
     return c.json({ success: true });
-  });
-
-  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
-  const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
-    .use('*', createRefereeAuthMiddleware(db))
-    .get('/session', (c) => {
-      const session = c.get('refereeSession');
-      return c.json({ success: true, session });
-    });
-
-  router.route('/', protectedRouter);
+  })
+  .route('/', protectedRouter);
 
   return router;
 }

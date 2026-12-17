@@ -24,13 +24,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
   2. Each table's next matches come first, grouped by table; then the rest.
   3. A live match locked by another device shows as live, with the referee name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9.
+  2026-12-17: Default: the list holds called and in-play matches (also on an out-of-service table, so a match can be taken over
+  after a phone dies) and the queued matches of tables that are in service; "the rest" is a called or in-play match with no
+  table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
+  started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
+  `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
@@ -112,20 +117,24 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
   2. The referee can record a retirement mid-match (RUL-014), after a confirmation.
-  3. The referee can flag an issue to the admin: injury, dispute or a table problem, with an optional
-     short note; it appears in the live control room (TAB-006).
+  3. The referee can flag an issue to the admin: injury, dispute or a table problem. There is no free
+     text. The flag stores the referee's name, and it appears in the live control room (TAB-006).
   4. Each of these writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9. 2026-12-16: owner's answer to the
+  schema questions (#184): item 3 drops the optional note and stores the referee's name.
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. When a match is called, a no-show timer starts (default 10 minutes, configurable).
+  1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
+     the last change to the match, so changing a called match (moving it to another table, for
+     example) restarts it.
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
   `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
-  of time to find the player").
+  of time to find the player"). 2026-12-16: owner's answer to the schema questions (#300): no separate
+  call time is stored; item 1 counts from the match's last change.
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted

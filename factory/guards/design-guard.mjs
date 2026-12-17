@@ -15,8 +15,8 @@ const rel = path.relative(root, path.resolve(root, file)).replace(/\\/g, "/");
 if (/^design\//i.test(rel) || /(^|\/)\.claude\/worktrees\/[^/]+\/design\//i.test(rel)) {
   deny(
     "design/ is the owner's v0 design and is read-only for you (ADR 0012). Port it into " +
-      "apps/web/src/features/<feature>/ instead. If the design is missing or wrong, stop and tell " +
-      "the supervisor what the owner needs to make in v0.",
+      "apps/web/src/features/<feature>/ instead. If the design lacks something, compose it from the " +
+      "prototype's existing parts (ADR 0015).",
   );
 }
 process.exit(0);

@@ -59,8 +59,8 @@ Follow it step by step. The owner sets the defaults and vetoes by exception (AGE
    - HTTP routes behind the right check (admin, referee or a public route the spec asks for)
    - live events, if the module changes what screens show (LIV-002)
    - screens ported from their v0 design in `design/v0/` (see its screen map) (ADR 0012), with their Slovak
-     strings, checked at phone and TV size in Playwright WebKit. A screen whose design is not there
-     yet is marked **design pending** and blocked on the owner; never plan an agent task to design it
+     strings, checked at phone and TV size in Playwright WebKit. A screen whose design is not
+     there is an ordinary task: it is composed from the prototype's parts (ADR 0015)
 
    Each task names the IDs it implements, its wave in `docs/roadmap.md` and its **Depends on**.
    Shared plumbing (the event hub, audit, rate limits) becomes a task in the foundation epic. Work

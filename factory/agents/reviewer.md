@@ -48,10 +48,12 @@ hand-edited under `apps/server/migrations/meta/`; no migration at all after 27 D
 data deleted only by the privacy actions (PRV-003, PRV-004).
 **Slovak** (ADR 0008) — no hard-coded user-facing text; new keys exist in `apps/web/src/locales/sk/`;
 plurals use i18next forms; names sort with the Slovak collator.
-**Design** (ADR 0012) — every screen is a port of its `design/v0/` (see its screen map) source: same
+**Design** (ADRs 0012, 0015) — every screen that has a design is a port of its `design/v0/` (see its screen map) source: same
 structure, components, classes and copy; only Next.js APIs, mock data and handlers replaced; English
-design text translated into Slovak, not rewritten; nothing designed that the source lacks (no new
-screens, sections, states or copy) unless the owner answered for it; every departure is forced by a
+design text translated into Slovak, not rewritten. A screen or state the source lacks is
+composed from the prototype's parts: it meets its requirement, adds no new colours, fonts, icon sets,
+animations, UI libraries or unasked features, and the PR names the parts used; a missing v0 design is
+never a finding. Every departure is forced by a
 cited requirement and listed in the PR; nothing under `design/` changed. The spec is the source of
 truth: a port that follows a requirement where the prototype differs is correct, never a finding;
 building a prototype element that no requirement asks for is. BLOCK otherwise.

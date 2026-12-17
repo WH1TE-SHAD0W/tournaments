@@ -88,3 +88,34 @@ export function drawGroups(
 
   return assignments;
 }
+
+/**
+ * Group capacities for a draw (RUL-006 AC3, RUL-005 AC1). `fixedCounts[i]` is how many players
+ * are fixed (pre-assigned, pinned, or in a pinned group) in group i. A group never gets fewer
+ * places than players fixed in it; the free places are spread as evenly as the pins allow, so a
+ * pinned group is filled to its normal size like any other.
+ * Returns null when the pins cannot be satisfied (more fixed players than players, or a size
+ * list that does not fit the total).
+ */
+export function fitGroupSizes(
+  baseSizes: readonly number[],
+  total: number,
+  fixedCounts: readonly number[]
+): readonly number[] | null {
+  const caps = baseSizes.map((size, i) => Math.max(size, fixedCounts[i] ?? 0));
+  let diff = total - caps.reduce((a, b) => a + b, 0);
+  while (diff !== 0) {
+    let pick = -1;
+    for (let i = 0; i < caps.length; i++) {
+      if (diff > 0) {
+        if (pick < 0 || caps[i] < caps[pick]) pick = i;
+      } else if (caps[i] > (fixedCounts[i] ?? 0) && (pick < 0 || caps[i] >= caps[pick])) {
+        pick = i;
+      }
+    }
+    if (pick < 0) return null;
+    caps[pick] += diff > 0 ? 1 : -1;
+    diff += diff > 0 ? -1 : 1;
+  }
+  return caps;
+}
