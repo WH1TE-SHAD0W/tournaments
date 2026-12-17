@@ -35,7 +35,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283 (items 1 and 3 not claimed here)
+- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247 (moving players in item 1 waits for #271 and #289); item 3 not claimed here
 - **Acceptance:**
   1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
      while that division's groups are not locked.
