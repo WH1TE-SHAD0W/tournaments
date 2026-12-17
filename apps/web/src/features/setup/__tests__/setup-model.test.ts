@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkSetupForm, formatSlovakDate, isCalendarDate, isSameDetails, MAX_TEXT_LENGTH, trimmedDetails } from '../setup-model';
+import { changedDetails, checkSetupForm, formatSlovakDate, isCalendarDate, isSameDetails, MAX_TEXT_LENGTH, trimmedDetails } from '../setup-model';
 
 // Synthetic details only: a made-up tournament name and venue.
 const base = { name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16' };
@@ -24,6 +24,8 @@ describe('ADM-002 AC1: tournament details form rules', () => {
     expect(checkSetupForm({ ...base, date: '' })).toBe('dateRequired');
     expect(checkSetupForm({ ...base, date: '2027-02-30' })).toBe('dateInvalid');
     expect(checkSetupForm({ ...base, date: '16.1.2027' })).toBe('dateInvalid');
+    expect(checkSetupForm({ ...base, date: '1999-12-31' })).toBe('dateInvalid');
+    expect(checkSetupForm({ ...base, date: '2000-01-01' })).toBeNull();
     expect(isCalendarDate('2028-02-29')).toBe(true);
     expect(isCalendarDate('2027-02-29')).toBe(false);
   });
@@ -32,6 +34,21 @@ describe('ADM-002 AC1: tournament details form rules', () => {
     expect(trimmedDetails({ ...base, name: '  Jesenný pohár ' }).name).toBe('Jesenný pohár');
     expect(isSameDetails({ ...base, venue: ' Košice ' }, base)).toBe(true);
     expect(isSameDetails({ ...base, date: '2027-01-17' }, base)).toBe(false);
+  });
+});
+
+describe('ADM-002 AC1: only the fields the admin typed are sent', () => {
+  it('ADM-002 AC1: a field the admin did not type is not sent, so it never overwrites another admin change', () => {
+    const saved = { name: 'Rally — Slovenský pohár', venue: 'Žilina', date: '2026-12-29' };
+    // The screen's copy of the venue is the old one; only the name was typed.
+    const form = { name: 'Jesenný pohár', venue: 'Bratislava', date: '2026-12-29' };
+    expect(changedDetails(saved, form, ['name'])).toEqual({ name: 'Jesenný pohár' });
+    expect(changedDetails(saved, form, ['venue'])).toEqual({ venue: 'Bratislava' });
+  });
+
+  it('ADM-002 AC1: a typed value equal to the saved one (after trimming) is not a change', () => {
+    const saved = { name: 'Rally — Slovenský pohár', venue: 'Košice', date: '2027-01-16' };
+    expect(changedDetails(saved, { ...saved, venue: ' Košice ' }, ['venue'])).toEqual({});
   });
 });
 

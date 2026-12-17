@@ -68,7 +68,7 @@ describe('ADM-002 AC1: tournament details screen', () => {
     fireEvent.change(venue, { target: { value: 'Košice' } });
     fireEvent.click(screen.getByRole('button', { name: /Uložiť nastavenie/ }));
     expect(await screen.findByText('Nastavenie turnaja je uložené.')).toBeInTheDocument();
-    expect(calls).toEqual([{ method: 'PATCH', body: { name: 'Rally — Slovenský pohár', venue: 'Košice', date: '2026-12-29', expectedVersion: 'v1' } }]);
+    expect(calls).toEqual([{ method: 'PATCH', body: { venue: 'Košice', expectedVersion: 'v1' } }]);
   });
 
   it('ADM-002 AC1: an unchanged form sends nothing and says it is unchanged', async () => {
@@ -92,6 +92,23 @@ describe('ADM-002 AC1: tournament details screen', () => {
     expect(await screen.findByText(/Údaje medzitým zmenil iný správca/)).toBeInTheDocument();
     expect(calls).toHaveLength(1);
     expect(name).toHaveValue('Jesenný pohár');
+  });
+
+  it('ADM-002 AC1: edit, another admin saves, the screen refetches, then save: the old version is sent, refused, and the notice shows', async () => {
+    const stored = fresh();
+    const { calls } = fakeServer(stored, { patchStatus: 409 });
+    const client = renderScreen();
+    const name = await screen.findByLabelText(/NÁZOV TURNAJA/);
+    fireEvent.change(name, { target: { value: 'Jesenný pohár' } });
+    // Another admin saves a new venue and version; this screen refetches but the admin has not saved yet.
+    Object.assign(stored, { venue: 'Žilina', version: 'v9' });
+    await client.refetchQueries({ queryKey: ['admin', 'setup'] });
+    fireEvent.click(screen.getByRole('button', { name: /Uložiť nastavenie/ }));
+    expect(await screen.findByText(/Údaje medzitým zmenil iný správca/)).toBeInTheDocument();
+    // The version sent is the one the admin started from; only the typed name is sent.
+    expect(calls).toEqual([{ method: 'PATCH', body: { name: 'Jesenný pohár', expectedVersion: 'v1' } }]);
+    expect(name).toHaveValue('Jesenný pohár');
+    expect(screen.getByLabelText(/MIESTO KONANIA/)).toHaveValue('Žilina');
   });
 
   it('ADM-002 AC1: a lost answer shows the network text and keeps the typed values', async () => {

@@ -18,10 +18,10 @@ export async function fetchSetup(): Promise<SetupRecord> {
 }
 
 /**
- * Saves name, venue and date (ADM-002 AC1). `expectedVersion` is the version the screen was showing: a change made
- * by another admin since then is refused (STALE_VERSION), so it is never overwritten without notice.
+ * Saves the changed fields (ADM-002 AC1). `expectedVersion` is the version the change was made against: if another
+ * admin has changed the details since, the server refuses it (STALE_VERSION) and nothing is overwritten.
  */
-export async function saveSetup(details: SetupDetails, expectedVersion: string): Promise<SetupRecord> {
-  const res = await api.api.admin.tournament.$patch({ json: { ...details, expectedVersion } });
+export async function saveSetup(changes: Partial<SetupDetails>, expectedVersion: string): Promise<SetupRecord> {
+  const res = await api.api.admin.tournament.$patch({ json: { ...changes, expectedVersion } });
   return (await res.json()) as unknown as SetupRecord;
 }

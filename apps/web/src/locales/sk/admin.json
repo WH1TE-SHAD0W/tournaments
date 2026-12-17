@@ -229,7 +229,7 @@
     "saving": "Ukladá sa…",
     "saved": "Nastavenie turnaja je uložené.",
     "unchanged": "Nič sa nezmenilo. Údaje sú už uložené.",
-    "stale": "Údaje medzitým zmenil iný správca. Zobrazujú sa aktuálne údaje, vaše zmeny zostali v poliach. Ak ich chcete uložiť, uložte znova.",
+    "stale": "Údaje medzitým zmenil iný správca. V poliach zostali vaše hodnoty. Ak uložíte znova, prepíšete jeho zmeny.",
     "error": {
       "network": "Spojenie zlyhalo. Skontrolujte pripojenie a uložte znova."
     },

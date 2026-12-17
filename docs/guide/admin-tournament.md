@@ -5,8 +5,8 @@ one tournament: the name, the venue and the date.
 
 ## Change the details
 1. Open **Nastavenie** in the console. The form shows the saved name, venue and date.
-2. Change any of the three fields. The date is the day the tournament starts; the screen shows it in Slovak words.
-3. Press **Uložiť nastavenie**. The header of the console and the public pages show the new details.
+2. Change any of the three fields. The date is the day the tournament starts; the screen shows it in Slovak words (years from 2000 on).
+3. Press **Uložiť nastavenie**. The console header shows the new name and venue; open public pages show them after a reload.
 
 ## What the screen tells you
 - **Nič sa nezmenilo.** The form has the saved values, so nothing is sent.

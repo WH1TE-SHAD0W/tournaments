@@ -15,11 +15,14 @@ export const MAX_TEXT_LENGTH = 120;
 
 export type SetupProblem = 'nameRequired' | 'nameTooLong' | 'venueRequired' | 'venueTooLong' | 'dateRequired' | 'dateInvalid';
 
-/** A calendar day as YYYY-MM-DD that exists (no 30 February). */
+/** The earliest year a tournament date may have (the server's MIN_TOURNAMENT_YEAR). */
+export const MIN_TOURNAMENT_YEAR = 2000;
+
+/** A calendar day as YYYY-MM-DD that exists (no 30 February) and is not before MIN_TOURNAMENT_YEAR. */
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const day = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value && Number(value.slice(0, 4)) >= MIN_TOURNAMENT_YEAR;
 }
 
 /** The first problem with the form, in the order of the fields; `null` when the form can be saved. */
@@ -45,6 +48,19 @@ export function isSameDetails(a: SetupDetails, b: SetupDetails): boolean {
   const left = trimmedDetails(a);
   const right = trimmedDetails(b);
   return left.name === right.name && left.venue === right.venue && left.date === right.date;
+}
+
+/**
+ * The fields the admin typed that differ from the saved record: only these are sent, so a field the admin did not
+ * touch never overwrites a change another admin made (the lost update of two screens).
+ */
+export function changedDetails(saved: SetupDetails, form: SetupDetails, typed: ReadonlyArray<keyof SetupDetails>): Partial<SetupDetails> {
+  const values = trimmedDetails(form);
+  const changes: Partial<SetupDetails> = {};
+  for (const key of typed) {
+    if (values[key] !== saved[key]) changes[key] = values[key];
+  }
+  return changes;
 }
 
 /**

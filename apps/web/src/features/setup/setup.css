@@ -24,6 +24,9 @@
   padding: 0 14px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 14px; font-weight: 700; white-space: nowrap;
 }
 .admin-setup .admin-primary-button { align-self: flex-start; }
+/* On the light theme the orange needs dark text to reach 4.5:1; the dark theme keeps the theme's own primary-foreground. */
+.light .admin-setup .admin-primary-button, .light-mode .admin-setup .admin-primary-button,
+.light .admin-setup .admin-panel-heading span, .light-mode .admin-setup .admin-panel-heading span { color: var(--foreground); }
 .admin-setup .admin-primary-button svg,
 .admin-setup .admin-secondary-button svg { width: 14px; height: 14px; }
 .admin-setup .admin-primary-button:disabled { cursor: not-allowed; opacity: .45; }

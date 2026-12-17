@@ -8,18 +8,40 @@ import { RpcError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
-import { fetchSetup, saveSetup, setupKey } from './setup-api';
-import { checkSetupForm, formatSlovakDate, isSameDetails, trimmedDetails, type SetupDetails, type SetupProblem } from './setup-model';
+import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
+import {
+  changedDetails,
+  checkSetupForm,
+  formatSlovakDate,
+  isSameDetails,
+  trimmedDetails,
+  type SetupDetails,
+  type SetupProblem,
+} from './setup-model';
 
 type Notice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
+type Field = keyof SetupDetails;
+
+const FIELD_ID: Record<Field, string> = { name: 'setup-name', venue: 'setup-venue', date: 'setup-date' };
 
 function toForm(record: SetupDetails): SetupDetails {
   return { name: record.name, venue: record.venue, date: record.date };
 }
 
+/** The field a problem belongs to: the first one that gets the focus. */
+function fieldOf(problem: SetupProblem): Field {
+  if (problem === 'nameRequired' || problem === 'nameTooLong') return 'name';
+  if (problem === 'venueRequired' || problem === 'venueTooLong') return 'venue';
+  return 'date';
+}
+
 /**
  * The admin tournament details (ADM-002 AC1), ported from the prototype's `SetupView`: the "Nastavenie turnaja"
  * panel with name, venue and date. The other parts of that view belong to other requirements and are not here.
+ *
+ * Editing works on a base: the saved record the admin started from, with its version. Only the fields the admin
+ * typed are sent, against that version. A change by another admin makes the server refuse the save; the screen then
+ * takes the new record as its base, keeps the typed values and says so. Nothing is overwritten without a second save.
  */
 export function SetupScreen() {
   const { t } = useTranslation('admin');
@@ -32,10 +54,10 @@ export function SetupScreen() {
   });
   const record = setupQuery.data;
 
-  // The form shows the answer until the admin types or saves; from then on it keeps its own values, so a reload of
-  // the answer (a second admin's change, a focus refresh) never replaces an edit in progress.
-  const [edits, setEdits] = useState<SetupDetails | null>(null);
-  const form = edits ?? (record ? toForm(record) : null);
+  // `typed` holds only what the admin changed; `base` is the record those changes are made against (set at the first
+  // change, moved only by a refused save). Until the admin types, the form follows the saved record.
+  const [typed, setTyped] = useState<Partial<SetupDetails>>({});
+  const [base, setBase] = useState<SetupRecord | null>(null);
   const [problem, setProblem] = useState<SetupProblem | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -44,60 +66,75 @@ export function SetupScreen() {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
 
-  /** The text of a failed save: a network failure has its own text, a server error is translated from its code. */
-  const failureText = (error: unknown): string =>
-    error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network');
+  const baseRecord = base ?? record ?? null;
+  const form: SetupDetails | null = baseRecord ? { ...toForm(baseRecord), ...typed } : null;
 
-  // The save writes the cache itself, so the header and this screen get the saved details even if the admin has left
-  // the screen while the request was running.
   const saveMutation = useMutation({
-    mutationFn: async (input: { details: SetupDetails; expectedVersion: string }) => {
-      const saved = await adminRequest(queryClient, () => saveSetup(input.details, input.expectedVersion));
+    mutationFn: async (input: { changes: Partial<SetupDetails>; base: SetupRecord; details: SetupDetails }) => {
+      const saved = await adminRequest(queryClient, () => saveSetup(input.changes, input.base.version));
       queryClient.setQueryData(setupKey, saved);
       void queryClient.invalidateQueries({ queryKey: adminKey('tournament') });
       return saved;
     },
-    onSuccess: (saved) => {
-      setEdits(toForm(saved));
+    onSuccess: () => {
+      setTyped({});
+      setBase(null);
       setNotice({ tone: 'status', text: t('setup.saved') });
     },
     onError: async (error, input) => {
-      // The answer may have been lost after the server saved: the current details decide what the screen says.
+      // The answer may have been lost after the server saved, or another admin may have changed the details:
+      // the current details decide what the screen says.
       const current = (await setupQuery.refetch()).data;
       if (current && isSameDetails(current, input.details)) {
-        setEdits(toForm(current));
+        setTyped({});
+        setBase(null);
         setNotice({ tone: 'status', text: t('setup.saved') });
+      } else if (current && current.version !== input.base.version) {
+        setBase(current);
+        setNotice({ tone: 'stale', text: t('setup.stale') });
       } else if (error instanceof RpcError && error.code === 'STALE_VERSION') {
         setNotice({ tone: 'stale', text: t('setup.stale') });
       } else {
-        setNotice({ tone: 'error', text: failureText(error) });
+        setNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
       }
     },
   });
 
   const saving = saveMutation.isPending;
 
+  function change(field: Field, value: string) {
+    if (baseRecord === null) return;
+    if (base === null && record) setBase(record);
+    setTyped({ ...typed, [field]: value });
+    setProblem(null);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form === null || record === undefined || saving) return;
+    if (form === null || baseRecord === null || saving) return;
+    setNotice(null);
     const found = checkSetupForm(form);
     setProblem(found);
-    if (found) return;
-    const details = trimmedDetails(form);
-    if (isSameDetails(details, record)) {
+    if (found) {
+      document.getElementById(FIELD_ID[fieldOf(found)])?.focus();
+      return;
+    }
+    const changes = changedDetails(baseRecord, form, Object.keys(typed) as Field[]);
+    if (Object.keys(changes).length === 0) {
       setNotice({ tone: 'status', text: t('setup.unchanged') });
       return;
     }
-    setNotice(null);
-    saveMutation.mutate({ details, expectedVersion: record.version });
+    saveMutation.mutate({ changes, base: baseRecord, details: trimmedDetails(form) });
   }
 
   const loadFailed = setupQuery.isError && record === undefined;
   const stale = setupQuery.isError && record !== undefined;
   const dateText = form ? formatSlovakDate(form.date) : '';
-  const invalidName = problem === 'nameRequired' || problem === 'nameTooLong';
-  const invalidVenue = problem === 'venueRequired' || problem === 'venueTooLong';
-  const invalidDate = problem === 'dateRequired' || problem === 'dateInvalid';
+  const problemField = problem ? fieldOf(problem) : null;
+  const describe = (field: Field, hint?: string) => {
+    const ids = [problemField === field ? 'setup-error' : null, hint ?? null].filter(Boolean);
+    return ids.length > 0 ? ids.join(' ') : undefined;
+  };
 
   return (
     <div className="admin-screen-content admin-setup">
@@ -125,45 +162,45 @@ export function SetupScreen() {
         </div>
       )}
       {form && (
-        <section className="admin-panel" aria-labelledby="setup-panel-title">
+        <section className="admin-panel" aria-label={t('setup.panel.title')}>
           <PanelHeading eyebrow={t('setup.panel.eyebrow')} title={t('setup.panel.title')} />
           <form className="admin-setup-form" onSubmit={submit} noValidate>
             <div className="admin-form-grid">
               <label className="admin-field admin-field-wide">
                 {t('setup.fields.name')}
                 <input
-                  id="setup-name"
+                  id={FIELD_ID.name}
                   name="name"
                   value={form.name}
                   disabled={saving}
-                  onChange={(event) => setEdits({ ...form, name: event.target.value })}
-                  aria-invalid={invalidName ? true : undefined}
-                  aria-describedby={problem ? 'setup-error' : undefined}
+                  onChange={(event) => change('name', event.target.value)}
+                  aria-invalid={problemField === 'name' ? true : undefined}
+                  aria-describedby={describe('name')}
                 />
               </label>
               <label className="admin-field">
                 {t('setup.fields.venue')}
                 <input
-                  id="setup-venue"
+                  id={FIELD_ID.venue}
                   name="venue"
                   value={form.venue}
                   disabled={saving}
-                  onChange={(event) => setEdits({ ...form, venue: event.target.value })}
-                  aria-invalid={invalidVenue ? true : undefined}
-                  aria-describedby={problem ? 'setup-error' : undefined}
+                  onChange={(event) => change('venue', event.target.value)}
+                  aria-invalid={problemField === 'venue' ? true : undefined}
+                  aria-describedby={describe('venue')}
                 />
               </label>
               <label className="admin-field">
                 {t('setup.fields.date')}
                 <input
-                  id="setup-date"
+                  id={FIELD_ID.date}
                   name="date"
                   type="date"
                   value={form.date}
                   disabled={saving}
-                  onChange={(event) => setEdits({ ...form, date: event.target.value })}
-                  aria-invalid={invalidDate ? true : undefined}
-                  aria-describedby={problem ? 'setup-error' : 'setup-date-hint'}
+                  onChange={(event) => change('date', event.target.value)}
+                  aria-invalid={problemField === 'date' ? true : undefined}
+                  aria-describedby={describe('date', 'setup-date-hint')}
                 />
                 <small id="setup-date-hint" className="admin-field-hint">
                   {dateText ? t('setup.dateHint', { date: dateText }) : t('setup.dateEmpty')}
@@ -186,7 +223,7 @@ export function SetupScreen() {
         <p
           ref={noticeRef}
           tabIndex={-1}
-          className={notice.tone === 'error' || notice.tone === 'stale' ? 'admin-notice admin-notice-error' : 'admin-notice'}
+          className={notice.tone === 'status' ? 'admin-notice' : 'admin-notice admin-notice-error'}
           role={notice.tone === 'status' ? 'status' : 'alert'}
         >
           {notice.tone === 'stale' && <CircleAlert aria-hidden="true" />}
