@@ -157,6 +157,89 @@ export async function callCurrentMatches(
   return { called };
 }
 
+const FINISHED_STATUSES = ['completed', 'walkover', 'retired', 'cancelled'] as const;
+
+export interface EndOfMatchResult {
+  /** The table the match was played at; null when it had none (nothing else happens then). */
+  tableId: string | null;
+  /** True when the table went from `in_play` to `free`. An out-of-service table stays out of service. */
+  freed: boolean;
+  called: CalledMatch[];
+  affectedTableIds: string[];
+}
+
+/**
+ * The end of a match at a table (TAB-003 AC2): frees the table, calls the next match and refills the
+ * queues. Finish, walkover and retirement call this in their own transaction AFTER they have set the
+ * match's final status (`completed`, `walkover`, `retired` or `cancelled`); a match that is not
+ * finished is refused with 409 INVALID_STATE.
+ *
+ * Lock order: this takes the queue lock first (`lockTableQueues`), then reads the match and the table.
+ * A caller that already updated the match row before calling must have taken the same lock before that
+ * update (call `lockTableQueues` first), or it can deadlock with a refill in another transaction.
+ *
+ * - The table becomes `free` only from `in_play`, and only when no other match is in play there. A table
+ *   that is `out_of_service` stays out of service (TAB-001 item 2), so it calls nobody and gets nothing.
+ * - Events, in this transaction: one `table` event if the status changed, then what the refill sends
+ *   (a `queue` event per table that received matches, a `match` event per table that called one).
+ * - Safe to repeat: a second call finds the table free and changes nothing. One audit entry
+ *   `table.free_after_match` with the match id when the table was freed.
+ */
+export async function endMatchAtTable(
+  tx: DbTransaction,
+  matchId: string,
+  options: { actorWho?: string } = {},
+): Promise<EndOfMatchResult> {
+  // Unlocked read, only to find the tournament whose queue lock to take (match -> division -> tournament).
+  const [scope] = await tx
+    .select({ tournamentId: divisions.tournamentId })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .where(eq(matches.id, matchId))
+    .limit(1);
+  if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  await lockTableQueues(tx, scope.tournamentId);
+
+  const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+  if (!match) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  if (!(FINISHED_STATUSES as readonly string[]).includes(match.status)) {
+    throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+  }
+  const actorWho = options.actorWho ?? 'system';
+  if (!match.tableId) return { tableId: null, freed: false, called: [], affectedTableIds: [] };
+
+  let freed = false;
+  const [table] = await tx.select().from(tables).where(eq(tables.id, match.tableId)).limit(1);
+  if (table && table.status === 'in_play') {
+    const stillPlaying = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(and(eq(matches.tableId, table.id), eq(matches.status, 'in_play')))
+      .limit(1);
+    if (stillPlaying.length === 0) {
+      const [updated] = await tx
+        .update(tables)
+        .set({ status: 'free' })
+        .where(and(eq(tables.id, table.id), eq(tables.status, 'in_play')))
+        .returning({ id: tables.id });
+      if (updated) {
+        freed = true;
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'table.free_after_match',
+          matchId,
+          before: { status: 'in_play', tableId: table.id },
+          after: { status: 'free', tableId: table.id },
+        });
+        await emitTableStatusChanged(tx, table.id);
+      }
+    }
+  }
+
+  const refill = await refillTableQueues(tx, { tournamentId: scope.tournamentId, actorWho });
+  return { tableId: match.tableId, freed, called: refill.called ?? [], affectedTableIds: refill.affectedTableIds };
+}
+
 async function dealIntoQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions = {},
@@ -351,6 +434,11 @@ export const tablesService = {
   refillTableQueues,
   callCurrentMatches,
   lockTableQueues,
+  endMatchAtTable,
+
+  async endMatch(db: Db, matchId: string, options: { actorWho?: string } = {}): Promise<EndOfMatchResult> {
+    return await db.transaction((tx) => endMatchAtTable(tx, matchId, options));
+  },
 
   async callCurrent(db: Db, options: Parameters<typeof callCurrentMatches>[1] = {}): Promise<{ called: CalledMatch[] }> {
     return await db.transaction((tx) => callCurrentMatches(tx, options));
