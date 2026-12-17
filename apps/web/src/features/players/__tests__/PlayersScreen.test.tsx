@@ -145,8 +145,14 @@ function renderScreen() {
   return client;
 }
 
+// The rows of the players table. A waiting player also shows in the review list (REG-005 AC2), so a name is looked up in the table.
+const tableOf = () => screen.getByRole('table');
+/** The table when one is shown, else the page: a player a filter hides is gone from the table, not from the review. */
+const inTable = (): HTMLElement => (document.querySelector('table.admin-data-table') as HTMLElement | null) ?? document.body;
+
 async function rowOf(name: string) {
-  const cell = await screen.findByText(name);
+  await screen.findByRole('table');
+  const cell = await within(tableOf()).findByText(name);
   return cell.closest('tr')!;
 }
 
@@ -282,7 +288,7 @@ describe('ADM-003 AC2: search and division filter', () => {
     await rowOf('Mária Kováčová');
     fireEvent.change(searchBox(), { target: { value: 'kovac' } });
     expect(await screen.findByText('Mária Kováčová')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Ján Varga')).toBeNull());
+    await waitFor(() => expect(within(inTable()).queryByText('Ján Varga')).toBeNull());
     expect(gets.some((u) => u.searchParams.get('q') === 'kovac')).toBe(true);
   });
 
@@ -294,7 +300,7 @@ describe('ADM-003 AC2: search and division filter', () => {
     fireEvent.change(input, { target: { value: 'J' } });
     fireEvent.change(input, { target: { value: 'Já' } });
     fireEvent.change(input, { target: { value: 'Ján' } });
-    await waitFor(() => expect(screen.queryByText('Mária Kováčová')).toBeNull());
+    await waitFor(() => expect(within(inTable()).queryByText('Mária Kováčová')).toBeNull());
     expect(gets.map((u) => u.searchParams.get('q')).filter((q) => q !== null)).toEqual(['Ján']);
   });
 
@@ -324,8 +330,8 @@ describe('ADM-003 AC2: search and division filter', () => {
     renderScreen();
     await rowOf('Mária Kováčová');
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }), { target: { value: 'd2' } });
-    expect(await screen.findByText('Ján Varga')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Mária Kováčová')).toBeNull());
+    expect(await within(tableOf()).findByText('Ján Varga')).toBeInTheDocument();
+    await waitFor(() => expect(within(inTable()).queryByText('Mária Kováčová')).toBeNull());
     expect(gets.some((u) => u.searchParams.get('divisionId') === 'd2')).toBe(true);
   });
 
@@ -342,7 +348,7 @@ describe('ADM-003 AC2: search and division filter', () => {
     renderScreen();
     await rowOf('Mária Kováčová');
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }), { target: { value: 'd1' } });
-    await waitFor(() => expect(screen.queryByText('Ján Varga')).toBeNull());
+    await waitFor(() => expect(within(inTable()).queryByText('Ján Varga')).toBeNull());
     fireEvent.change(searchBox(), { target: { value: 'Ján' } });
     expect(await screen.findByText('Nenašli sa žiadni hráči')).toBeInTheDocument();
   });
@@ -370,14 +376,14 @@ describe('ADM-003 AC2: search and division filter', () => {
     await waitFor(() => expect(asked).toContain('Mária'));
     fireEvent.change(searchBox(), { target: { value: 'Ján' } });
     // The newer search is answered and shown while the older one is still waiting.
-    expect(await screen.findByText('Ján Varga')).toBeInTheDocument();
+    expect(await within(tableOf()).findByText('Ján Varga')).toBeInTheDocument();
     releaseOld();
     // Wait until the late answer has been handed over, and until the old row would have appeared.
     await waitFor(() => expect(oldAnswered).toBe(true));
     // A real 50 ms wait lets the late answer reach the screen before the check.
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    await waitFor(() => expect(screen.queryByText('Mária Kováčová')).toBeNull());
-    expect(screen.getByText('Ján Varga')).toBeInTheDocument();
+    await waitFor(() => expect(within(tableOf()).queryByText('Mária Kováčová')).toBeNull());
+    expect(within(tableOf()).getByText('Ján Varga')).toBeInTheDocument();
   });
 });
 

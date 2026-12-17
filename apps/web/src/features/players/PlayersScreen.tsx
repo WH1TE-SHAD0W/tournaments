@@ -13,6 +13,8 @@ import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
+import { PendingReview } from './PendingReview';
+import { waitingOldestFirst } from './waiting';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
@@ -76,11 +78,15 @@ export function PlayersScreen() {
 
   // The unfiltered list is the whole tournament: a selected player a filter hides is still selected, and only a player
   // this list no longer has leaves the selection. It is the same cache entry as the list when no filter is set.
+  // Read again every 30 s while the tab is open, so a new registration shows up without a reload (REG-005 AC2).
   const everyone = useQuery({
     queryKey: playersKey({}),
     queryFn: () => adminRequest(queryClient, () => fetchPlayers({})),
     retry: false,
+    refetchInterval: 30_000,
   });
+  // The review of the waiting players reads the whole list, not the search or the division filter.
+  const waiting = waitingOldestFirst(everyone.data ?? []);
   const rows = players.data ?? [];
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
@@ -304,6 +310,14 @@ export function PlayersScreen() {
             {t('form.openAdd')}
           </button>
         </div>
+        <PendingReview
+          waiting={waiting}
+          loaded={everyone.data !== undefined}
+          onAcceptStart={() => setNotice(null)}
+          onChanged={refreshAfterChange}
+          onRefuse={openWithdraw}
+          refuseDisabled={withdrawing !== null || form !== null}
+        />
         {notice && (
           <p
             className="admin-players-notice"
