@@ -92,7 +92,11 @@ export type TieRefusal = {
     | 'invalid_spots'
     | 'play_in_needs_two_players'
     | 'result_has_no_winner'
-    | 'result_is_for_other_players';
+    | 'result_is_for_other_players'
+    | 'mini_round_robin_needs_three_players'
+    | 'results_missing'
+    | 'duplicate_result'
+    | 'invalid_seed';
 };
 
 /** Groups a best-first list into blocks of players equal under `cmp` (0 means equal). */

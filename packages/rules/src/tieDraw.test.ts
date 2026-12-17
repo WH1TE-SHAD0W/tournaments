@@ -33,25 +33,27 @@ describe('random draw (RUL-010 item 3)', () => {
   it('RUL-010 AC3: the result carries the seed and the chosen ids, and is the common settlement shape', () => {
     const r = okOf(drawTie({ players, spots: 2 }, 7));
     expect(r.draw.seed).toBe(7);
-    expect(r.draw.chosen).toEqual(r.settled.map((x) => x.playerId));
+    expect(r.draw.chosen).toEqual(r.settled.flat().map((x) => x.playerId));
+    expect(r.status).toBe('settled'); // a draw gives a full order: each drawn player is a rank of one
     expect(r.settled).toHaveLength(2);
     expect(r.eliminated).toHaveLength(3);
     expect(r.stillTied).toBeNull();
-    expect([...r.settled, ...r.eliminated].map((x) => x.playerId).sort()).toEqual(['jana', 'juraj', 'lucia', 'martina', 'peter']);
+    expect([...r.settled, ...r.eliminated].flat().map((x) => x.playerId).sort()).toEqual(['jana', 'juraj', 'lucia', 'martina', 'peter']);
   });
 
   it('RUL-010 AC3: any number of players and spots works: none, one, all, more spots than players', () => {
     expect(okOf(drawTie({ players, spots: 0 }, 1)).settled).toEqual([]);
-    expect(okOf(drawTie({ players: [p('jana', 'A')], spots: 1 }, 1)).settled).toEqual([p('jana', 'A')]);
+    expect(okOf(drawTie({ players: [p('jana', 'A')], spots: 1 }, 1)).settled).toEqual([[p('jana', 'A')]]);
     expect(okOf(drawTie({ players, spots: 5 }, 1)).eliminated).toEqual([]);
     expect(okOf(drawTie({ players, spots: 9 }, 1)).settled).toHaveLength(5);
-    expect(okOf(drawTie({ players: [], spots: 1 }, 1)).settled).toEqual([]);
   });
 
   it('RUL-010 AC3: refuses a seed that is not an integer and a spots count that is negative or fractional', () => {
     expect(drawTie({ players, spots: 1 }, 1.5)).toEqual({ ok: false, reason: 'invalid_seed' });
     expect(drawTie({ players, spots: -1 }, 1)).toEqual({ ok: false, reason: 'invalid_spots' });
     expect(drawTie({ players, spots: 1.5 }, 1)).toEqual({ ok: false, reason: 'invalid_spots' });
+    expect(drawTie({ players: [], spots: 1 }, 1)).toEqual({ ok: false, reason: 'empty_tie' });
+    expect(drawTie({ players: [p('jana', 'A'), p('jana', 'A')], spots: 1 }, 1)).toEqual({ ok: false, reason: 'duplicate_player' });
   });
 
   it('RUL-010 AC3: over many seeds each of the players is chosen sometimes (the draw is not fixed by order)', () => {

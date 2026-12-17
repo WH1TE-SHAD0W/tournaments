@@ -3,8 +3,8 @@
  */
 
 import { createSeededRng } from './rng.js';
-import type { TiedPlayer } from './qualifiers.js';
-import { refuse, type OpenTie, type TieRefusal, type TieSettlement } from './tieDecider.js';
+import type { OpenTie, TieRefusal, TieSettlement } from './tieDecider.js';
+import { byTiedPlayer, refuse, settleBlocks } from './tieShared.js';
 
 /** What a draw leaves to store: the seed and the chosen players' ids, in the order they were drawn. */
 export interface TieDraw {
@@ -13,9 +13,6 @@ export interface TieDraw {
 }
 
 export type TieDrawResult = (TieSettlement & { readonly draw: TieDraw }) | TieRefusal;
-
-const byTiedPlayer = (a: TiedPlayer, b: TiedPlayer) =>
-  a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0;
 
 /**
  * Draws the players who take the open spots. The players are put in a fixed order first (group, then
@@ -27,6 +24,8 @@ const byTiedPlayer = (a: TiedPlayer, b: TiedPlayer) =>
  */
 export function drawTie(tie: OpenTie, seed: number): TieDrawResult {
   if (!Number.isSafeInteger(seed)) return refuse('invalid_seed');
+  if (tie.players.length === 0) return refuse('empty_tie');
+  if (new Set(tie.players.map((p) => `${p.groupId}\u0000${p.playerId}`)).size !== tie.players.length) return refuse('duplicate_player');
   if (!Number.isInteger(tie.spots) || tie.spots < 0) return refuse('invalid_spots');
   const rng = createSeededRng(seed);
   const order = [...tie.players].sort(byTiedPlayer);
@@ -34,13 +33,8 @@ export function drawTie(tie: OpenTie, seed: number): TieDrawResult {
     const j = Math.floor(rng.next() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
   }
-  const settled = order.slice(0, tie.spots);
-  const eliminated = order.slice(tie.spots);
-  return {
-    ok: true,
-    settled,
-    stillTied: null,
-    eliminated,
-    draw: { seed, chosen: settled.map((x) => x.playerId) },
-  };
+  // Each drawn player is a rank of one: the draw gives a full order, so nothing is left level.
+  const result = settleBlocks(order.map((x) => [x]), { ...tie, spots: Math.min(tie.spots, order.length) });
+  const chosen = result.settled.flat().map((x) => x.playerId);
+  return { ...result, draw: { seed, chosen } };
 }

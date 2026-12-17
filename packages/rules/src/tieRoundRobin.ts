@@ -8,7 +8,8 @@ import type { FinishedMatch } from './groupTable.js';
 import { playerMatchResult } from './matchResult.js';
 import type { TiedPlayer } from './qualifiers.js';
 import { rankGroup, type GroupPlayerStats, type RankingCriterion } from './standings.js';
-import { refuse, settleBlocks, type OpenTie, type TieRefusal, type TieSettlement } from './tieDecider.js';
+import type { OpenTie, TieRefusal, TieSettlement } from './tieDecider.js';
+import { byTiedPlayer, checkTie, refuse, settleBlocks } from './tieShared.js';
 
 /** A match of the mini round-robin to schedule: pure data, no id (the scheduler gives it one). */
 export interface MiniRoundRobinMatch {
@@ -19,9 +20,6 @@ export interface MiniRoundRobinMatch {
   readonly player2Id: string;
 }
 
-const byTiedPlayer = (a: TiedPlayer, b: TiedPlayer) =>
-  a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0;
-
 /**
  * The fixtures for three or more tied players: Berger rounds over the players (RUL-004), numbered in
  * group-then-player-id order so that the fixtures do not depend on the order the players are passed in.
@@ -30,6 +28,8 @@ const byTiedPlayer = (a: TiedPlayer, b: TiedPlayer) =>
 export function miniRoundRobinMatches(
   tie: OpenTie,
 ): { readonly ok: true; readonly matches: readonly MiniRoundRobinMatch[] } | TieRefusal {
+  const invalid = checkTie(tie);
+  if (invalid) return invalid;
   if (tie.players.length < 3) return refuse('mini_round_robin_needs_three_players');
   const numbered = [...tie.players].sort(byTiedPlayer);
   const matches: MiniRoundRobinMatch[] = [];
@@ -59,7 +59,6 @@ export function settleMiniRoundRobin(
 ): TieSettlement | TieRefusal {
   const planned = miniRoundRobinMatches(tie);
   if (!planned.ok) return planned;
-  if (!Number.isInteger(tie.spots) || tie.spots < 0 || tie.spots > tie.players.length) return refuse('invalid_spots');
 
   const ids = new Set(tie.players.map((p) => p.playerId));
   const seen = new Set<string>();
@@ -116,5 +115,5 @@ export function settleMiniRoundRobin(
     for (const g of group) placed.add(g);
     blocks.push(group.map((g) => byId.get(g) as TiedPlayer).sort(byTiedPlayer)); // a tie: this order ranks nobody
   }
-  return settleBlocks(blocks, tie.spots);
+  return settleBlocks(blocks, tie);
 }

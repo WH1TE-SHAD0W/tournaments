@@ -52,35 +52,46 @@ describe('mini round-robin fixtures (RUL-010 items 1, 2)', () => {
 
   it('RUL-010 AC1: fewer than three players is refused', () => {
     expect(miniRoundRobinMatches({ players: [p('jana', 'A'), p('peter', 'B')], spots: 1 })).toEqual({ ok: false, reason: 'mini_round_robin_needs_three_players' });
+    expect(miniRoundRobinMatches({ players: [], spots: 0 })).toEqual({ ok: false, reason: 'empty_tie' });
+    expect(miniRoundRobinMatches({ players: [p('jana', 'A'), p('jana', 'A'), p('peter', 'B')], spots: 1 })).toEqual({ ok: false, reason: 'duplicate_player' });
   });
 });
 
 describe('mini round-robin result (RUL-010 items 1, 2)', () => {
   it('RUL-010 AC2: the group ranking order on those matches alone settles the spot', () => {
     const r = okOf(settleMiniRoundRobin(three, [win('jana', 'peter'), win('jana', 'martina'), win('peter', 'martina')]));
-    expect(r).toEqual({ ok: true, settled: [p('jana', 'A')], stillTied: null, eliminated: [p('peter', 'B'), p('martina', 'C')] });
+    expect(r).toEqual({ ok: true, status: 'settled', settled: [[p('jana', 'A')]], stillTied: null, eliminated: [[p('peter', 'B')], [p('martina', 'C')]] });
   });
 
   it('RUL-010 AC2: more than one spot takes the best in order', () => {
     const r = okOf(settleMiniRoundRobin({ ...three, spots: 2 }, [win('jana', 'peter'), win('jana', 'martina'), win('peter', 'martina')]));
-    expect(r.settled).toEqual([p('jana', 'A'), p('peter', 'B')]);
-    expect(r.eliminated).toEqual([p('martina', 'C')]);
+    expect(r.settled).toEqual([[p('jana', 'A')], [p('peter', 'B')]]);
+    expect(r.eliminated).toEqual([[p('martina', 'C')]]);
   });
 
   it('RUL-010 AC2: a circle with equal scores is still tied: stillTied with the open spots, not broken by order or id', () => {
     const circle = [win('jana', 'peter'), win('peter', 'martina'), win('martina', 'jana')];
     const r = okOf(settleMiniRoundRobin(three, circle));
+    expect(r.status).toBe('still_tied');
     expect(r.settled).toEqual([]);
     expect(r.stillTied?.spots).toBe(1);
     expect(r.stillTied?.players.map((x) => x.playerId).sort()).toEqual(['jana', 'martina', 'peter']);
     expect(r.eliminated).toEqual([]);
   });
 
+  it('RUL-010 AC2: a circle with equal scores for all the spots leaves only the order open', () => {
+    const circle = [win('jana', 'peter'), win('peter', 'martina'), win('martina', 'jana')];
+    const r = okOf(settleMiniRoundRobin({ ...three, spots: 3 }, circle));
+    expect(r.status).toBe('order_open');
+    expect(r.settled).toHaveLength(1);
+    expect(r.settled[0]).toHaveLength(3);
+  });
+
   it('RUL-010 AC2: a circle is separated by set difference when the scores differ', () => {
     const circle = [win('jana', 'peter', 2), win('peter', 'martina'), win('martina', 'jana')];
     // One win each. Set difference: Jana +1 -3 = -2, Peter -1 +3 = +2, Martina +3 -3 = 0, so Peter is first.
     const r = okOf(settleMiniRoundRobin(three, circle));
-    expect(r.settled).toEqual([p('peter', 'B')]);
+    expect(r.settled).toEqual([[p('peter', 'B')]]);
   });
 
   it('RUL-010 AC2: part of the tie is settled and the rest stays tied with its spots', () => {
@@ -90,7 +101,7 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
       win('peter', 'martina'), win('martina', 'juraj'), win('juraj', 'peter'),
     ];
     const r = okOf(settleMiniRoundRobin(four, results));
-    expect(r.settled).toEqual([p('jana', 'A')]);
+    expect(r.settled).toEqual([[p('jana', 'A')]]);
     expect(r.stillTied?.spots).toBe(1);
     expect(r.stillTied?.players.map((x) => x.playerId).sort()).toEqual(['juraj', 'martina', 'peter']);
   });
@@ -101,8 +112,8 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
       sets: [0, 1, 2].map(() => ({ player1Points: 0, player2Points: 0 })),
     });
     const r = okOf(settleMiniRoundRobin(three, [win('jana', 'peter'), walkover('jana', 'martina'), walkover('peter', 'martina')]));
-    expect(r.settled).toEqual([p('jana', 'A')]);
-    expect(r.eliminated.map((x) => x.playerId)).toEqual(['peter', 'martina']);
+    expect(r.settled).toEqual([[p('jana', 'A')]]);
+    expect(r.eliminated.flat().map((x) => x.playerId)).toEqual(['peter', 'martina']);
   });
 
   it('RUL-010 AC2: refuses missing, duplicate and foreign results with a reason', () => {
@@ -117,9 +128,9 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
     // Jana beat Peter 3-2 (Peter +points), both beat Martina; with point difference first Peter's margin over Martina decides.
     const results = [win('jana', 'peter', 2, 10), win('jana', 'martina', 0, 10), win('peter', 'martina', 0, 0)];
     const byDefault = okOf(settleMiniRoundRobin({ ...three, spots: 1 }, results));
-    expect(byDefault.settled).toEqual([p('jana', 'A')]);
+    expect(byDefault.settled).toEqual([[p('jana', 'A')]]);
     const byPoints = okOf(settleMiniRoundRobin({ ...three, spots: 1 }, results, ['point_diff', 'matches_won']));
-    expect(byPoints.settled).toEqual([p('peter', 'B')]);
+    expect(byPoints.settled).toEqual([[p('peter', 'B')]]);
   });
 
   it('RUL-010 AC1, AC2: from a last-spot tie across three groups to the settled spot', () => {
@@ -133,6 +144,6 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
     expect(fixtures.matches).toHaveLength(3);
     const [first, second, third] = q.lastSpotTie.players.map((x) => x.playerId).sort();
     const r = okOf(settleMiniRoundRobin(q.lastSpotTie, [win(first, second), win(first, third), win(second, third)]));
-    expect(r.settled.map((x) => x.playerId)).toEqual([first]);
+    expect(r.settled.flat().map((x) => x.playerId)).toEqual([first]);
   });
 });
