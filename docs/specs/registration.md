@@ -60,7 +60,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
-- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 (the screen waits; delete waits for #372)
+- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 and its screen by #371 (delete waits for #372)
 - **Acceptance:**
   1. A registration with the same name (compared ignoring case and diacritics) and age as an existing
      player of the tournament is accepted but flagged as a possible duplicate.

@@ -13,6 +13,7 @@ Pages:
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
 - `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
+- `admin-duplicates.md`: the possible duplicates: picking the record to keep, the merge confirmation and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
