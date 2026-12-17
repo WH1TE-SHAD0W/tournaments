@@ -588,10 +588,15 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       expect(activeBeforeJson.players.some((p) => p.id === pendingJson1.player.id)).toBe(false);
 
       // Admin accepts pending player -> status becomes 'active'
-      const acceptRes = await adminPlayersApp.request(`/api/admin/players/${pendingJson1.player.id}`, {
+      // (accepting goes through the accept route: it refuses a full cap, so the admin raises it first)
+      await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-approval-accept' },
-        body: JSON.stringify({ status: 'active' }),
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-raise-cap' },
+        body: JSON.stringify({ settings: { approvalMode: true, playerCap: 3 } }),
+      });
+      const acceptRes = await adminPlayersApp.request(`/api/admin/players/${pendingJson1.player.id}/accept`, {
+        method: 'POST',
+        headers: { 'x-request-id': 'req-approval-accept' },
       });
       expect(acceptRes.status).toBe(200);
       const acceptJson = (await acceptRes.json()) as { player: { id: string; status: string } };
