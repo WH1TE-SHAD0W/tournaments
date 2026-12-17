@@ -15,6 +15,7 @@ import { DivisionFormatPanel } from './DivisionFormatPanel';
 import { TablesPanel } from './TablesPanel';
 import { RegistrationPanel } from './RegistrationPanel';
 import { LifecyclePanel } from './LifecyclePanel';
+import { RegistrationSettingsPanel } from './RegistrationSettingsPanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -74,6 +75,8 @@ export function SetupScreen() {
   const [registrationPending, setRegistrationPending] = useState(false);
   // The lifecycle change (ADM-002 item 2) moves the version too: the other forms wait for it, as for the others.
   const [lifecyclePending, setLifecyclePending] = useState(false);
+  // The registration settings and the standings settings (REG-005, RUL-007, RUL-008) share the tournament version as well.
+  const [settingsPending, setSettingsPending] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
@@ -115,7 +118,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
-  const detailsBusy = saving || pinPending || formatPending || registrationPending || lifecyclePending;
+  const detailsBusy = saving || pinPending || formatPending || registrationPending || lifecyclePending || settingsPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -182,7 +185,7 @@ export function SetupScreen() {
       {form && record && (
         <LifecyclePanel
           record={record}
-          busy={saving || pinPending || formatPending || registrationPending}
+          busy={saving || pinPending || formatPending || registrationPending || settingsPending}
           onPendingChange={setLifecyclePending}
           onSaved={(saved) => {
             // The change moved the version: the details base moves to it only when the details are the same (as the others do).
@@ -252,7 +255,7 @@ export function SetupScreen() {
       {form && record && (
         <RefereePinPanel
           record={record}
-          detailsBusy={saving || formatPending || registrationPending || lifecyclePending}
+          detailsBusy={saving || formatPending || registrationPending || lifecyclePending || settingsPending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
@@ -266,7 +269,7 @@ export function SetupScreen() {
       {form && record && (
         <MatchFormatPanel
           record={record}
-          busy={saving || pinPending || registrationPending || lifecyclePending}
+          busy={saving || pinPending || registrationPending || lifecyclePending || settingsPending}
           pending={formatPending}
           onPendingChange={setFormatPending}
           onSaved={(saved) => {
@@ -279,12 +282,25 @@ export function SetupScreen() {
       {form && record && (
         <RegistrationPanel
           record={record}
-          busy={saving || pinPending || formatPending || lifecyclePending}
+          busy={saving || pinPending || formatPending || lifecyclePending || settingsPending}
           onPendingChange={setRegistrationPending}
           onSaved={(saved) => {
             // The window moved the version: the details base moves to it only when the details are the same (as the PIN does).
             setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
+        />
+      )}
+      {form && record && (
+        <RegistrationSettingsPanel
+          record={record}
+          busy={saving || pinPending || formatPending || registrationPending || lifecyclePending}
+          pending={settingsPending}
+          onPendingChange={setSettingsPending}
+          onSaved={(saved) => {
+            // The settings moved the version: the details base moves to it only when the details are the same (as the others do).
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+          onNotice={setNotice}
         />
       )}
       {record && <DivisionFormatPanel settings={record.settings} onNotice={setNotice} />}

@@ -328,6 +328,30 @@
         "pinLength": "PIN musí mať 4 až 8 číslic."
       }
     },
+    "regSettings": {
+      "eyebrow": "REGISTRÁCIA · LIMIT A SCHVAĽOVANIE",
+      "title": "Nastavenie registrácie",
+      "cap": "Limit počtu hráčov",
+      "capHint": "Prázdne pole znamená bez limitu.",
+      "waitlist": "Čakacia listina, keď je limit naplnený",
+      "waitlistHint": "Hráči nad limit sa zaradia na čakaciu listinu. Bez čakacej listiny sa registrácia odmietne so správou, že je plná.",
+      "approval": "Schvaľovať nových hráčov",
+      "approvalHint": "Nový hráč čaká na schválenie správcom a do zoznamu hráčov sa dostane až potom.",
+      "contactLegend": "Nepovinné kontaktné údaje vo formulári",
+      "phone": "Telefónne číslo",
+      "email": "E-mail",
+      "contactHint": "Polia sa zobrazia v registračnom formulári. Verejne sa nikdy nezobrazujú.",
+      "save": "Uložiť registráciu",
+      "saving": "Ukladá sa…",
+      "retry": "Skúsiť znova",
+      "saved": "Nastavenie registrácie je uložené.",
+      "unchanged": "Nastavenie registrácie sa nezmenilo.",
+      "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Skontrolujte ho a uložte znova.",
+      "validation": {
+        "capInvalid": "Limit musí byť kladné celé číslo, alebo nechajte pole prázdne."
+      }
+    },
     "format": {
       "eyebrow": "FORMÁT ZÁPASU · POČET SETOV",
       "title": "Počet setov v zápasoch",

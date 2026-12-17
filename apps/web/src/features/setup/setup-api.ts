@@ -91,3 +91,30 @@ export async function saveDivisionFormat(divisionId: string, bestOfOverrides: Re
   const res = await divisionRoutes[':id'].$patch({ param: { id: divisionId }, json: { bestOfOverrides: JSON.stringify(bestOfOverrides) } });
   return res.json();
 }
+
+/** The tournament settings a change may name (REG-005, RUL-007, RUL-008); only the keys a change names are sent. */
+export interface TournamentSettingsChange {
+  playerCap?: number | null;
+  waitlistEnabled?: boolean;
+  approvalMode?: boolean;
+  phoneEnabled?: boolean;
+  emailEnabled?: boolean;
+  standingsPoints?: { winPoints?: number; playedLossPoints?: number; walkoverLossPoints?: number };
+  tiebreakOrder?: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
+}
+
+/**
+ * Saves the changed tournament settings against the version the admin was looking at. `requestId` is the attempt's id (see
+ * settings-attempt.ts): the same id is sent again only for the same attempt.
+ */
+export async function saveTournamentSettings(
+  settings: Record<string, unknown>,
+  expectedVersion: string,
+  requestId: string,
+): Promise<SetupRecord> {
+  const res = await api.api.admin.tournament.$patch(
+    { json: { settings: settings as TournamentSettingsChange, expectedVersion } },
+    { headers: { 'X-Request-ID': requestId } },
+  );
+  return (await res.json()) as unknown as SetupRecord;
+}
