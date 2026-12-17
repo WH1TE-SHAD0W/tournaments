@@ -18,6 +18,8 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
     if (status < 300) signedIn = false;
     return route.fulfill({ status, contentType: 'application/json', body: status < 300 ? '{"success":true}' : '{"code":"INTERNAL_SERVER_ERROR"}' });
   });
+  // The players list answers with no players, so its screen shows its empty state.
+  await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
@@ -49,7 +51,8 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
     await expect(page).toHaveURL(new RegExp(`/admin/${id}$`));
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-    await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
+    // The players list has its own screen (features/players); the other sections still show the placeholder.
+    if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
 });
 

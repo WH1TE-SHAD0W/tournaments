@@ -40,7 +40,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #246 (items 1 and 2); item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source and division, sorted with Slovak
      collation (I18N-005).
