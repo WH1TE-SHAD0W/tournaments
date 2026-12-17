@@ -77,7 +77,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-007 Finishing a set or match persists it before the events go out
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #364 (`confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); item 2 waits for its issue
 - **Acceptance:**
   1. Finishing a set writes its Game row (points, started at, ended at) and an audit entry in one
      transaction with its events.

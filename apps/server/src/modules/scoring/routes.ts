@@ -6,12 +6,13 @@ import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, confirmSetBodySchema, confirmSetForMatch, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, tapBodySchema } from './service.js';
 
 /**
- * Referee match routes (SCO-002). Mounted behind the referee PIN session middleware by
- * `createRefereeAuthRoutes`; every route here is a read, so none needs a request id.
+ * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
+ * `createRefereeAuthRoutes`. The list is a read and needs no request id; every POST (start, tap, confirm set) carries one.
  */
 export function createRefereeMatchRoutes(db: Db) {
-  // One place for the request-id middleware: when the idempotency service can store the reply inside the
-  // mutation's transaction (#705), switch these routes by changing this one line.
+  // One place for the request-id middleware on every POST. Storing the reply inside the mutation's transaction
+  // (`checkAndStore`, #362) is not a one-line switch: each route would pass its own transaction to it, so the
+  // handlers change as well. Until then the middleware stores the reply after the response.
   const idempotent = createIdempotencyMiddleware(db);
   return new Hono()
     // Live data about who holds which lock must never come from a browser or proxy cache.

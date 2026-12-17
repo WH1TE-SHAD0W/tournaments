@@ -95,6 +95,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-17: Default: a confirm takes the next sequence number like a tap and raises the match version by one (the reply carries
   it); the version rises whenever stored match data changes (a set is written or reopened, status, winner, lock holder), not for a tap
   or the undo of a point. A set that wins the match is stored, no next set opens, and the reply says `matchWon: true`.
+  Confirming a set also ends a running timeout.
   (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
