@@ -81,7 +81,8 @@ describe('ADM-002: Tournament details read and update', () => {
       // 4. Verify audit entries do not contain the PIN
       const auditLogModule = await import('../../audit/schema.js');
       const auditEntries = await db.select().from(auditLogModule.auditEntries);
-      // Check all audit entries for any occurrence of '1234' or '98765432'
+      // Check all audit entries for any occurrence of '1234' or '98765432' (the PIN changes above wrote entries)
+      expect(auditEntries.length).toBeGreaterThan(0);
       for (const entry of auditEntries) {
         // only the audited content: the random id and the timestamp can contain '1234' by chance
         const str = JSON.stringify({ who: entry.who, what: entry.what, before: entry.before, after: entry.after });
