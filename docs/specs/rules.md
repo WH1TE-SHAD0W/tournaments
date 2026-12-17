@@ -37,7 +37,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-003 Undo steps back one point at a time to the start of the match
 - **Status:** implemented
-- **Delivered by:** `packages/rules/src/scoring.ts`, `packages/rules/src/scoring.test.ts` (#178, #199)
+- **Delivered by:** `packages/rules/src/scoring.ts`, `packages/rules/src/scoring.test.ts` (#178, #199, #750)
 - **Acceptance:**
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
@@ -46,6 +46,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
   are not stored as history (AGENTS.md), so the live state carries what undo needs. 2026-12-15: implemented and verified via #178 and #199.
+  2026-12-17: #750: the score state keeps who scored each point of the confirmed sets (`setPointHistory`, optional), so undo is exact back to 0-0 of the match; without a history the last point of a finished set is its winner's and anything beyond is refused. (settled by default, 2026-12-17)
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** implemented
@@ -140,8 +141,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #374 (item 4 and the play-in; `applyTieCriterion`, `playInMatch`, `settlePlayIn`, `packages/rules/src/tieDecider.ts`), #375 (`miniRoundRobinMatches`, `settleMiniRoundRobin`, `packages/rules/src/tieRoundRobin.ts`), #376 (`drawTie`, `packages/rules/src/tieDraw.ts`)
 - **Acceptance:**
   1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
      (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
@@ -151,9 +152,30 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
      point difference. Head-to-head applies only when the tied players have all played each other; the
      differences are counted as in RUL-009 item 2. Players it does not separate stay tied.
+     Default: head-to-head among three or more tied players uses the matches among them (matches won,
+     then set and point difference, as the mini-table of RUL-008 item 3); between players of different
+     groups it separates nothing, because they have not played each other; the set and point
+     differences leave out the last-placed players of larger groups as in RUL-009 item 2; a play-in
+     counts a walkover as a result and refuses any other number than two players; with one spot it
+     decides who takes it, with none or all it decides only their order. A walkover counts as played for
+     head-to-head. Players who are level are never listed in an order; they stay one rank, or tied.
+     The mini round-robin numbers the tied players by group, then id (fixtures only), is ranked on its own
+     matches alone and, if it ends level again, reports who is still tied with the open spots for the
+     admin to choose another decider; the draw puts the players in that fixed order and shuffles them
+     with the seed, and the seed and the chosen ids are what is stored. Every decider returns the same
+     result, with a status: settled, order open (level players are all in or all out) or still tied.
+     Default (seed order): when everyone in a tie qualifies and only the seed order between players of
+     different groups is open, the division's criterion is tried first; what it leaves level is ordered by a
+     random draw, which is the only way in practice (the criterion cannot separate players who have not met),
+     with no extra matches. Each such tie gets its own seed, made by the server, and each draw is recorded
+     (`drawTie`). The admin's choice of decider stays for the last spot only. The seed is a whole number from
+     0 to 2^32 - 1, and a draw never chooses more spots than there are players.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
+  2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
+  2026-12-17: items 1 to 3 implemented via #374, #375 and #376; Default under items 2 and 3: the mini round-robin and the draw as described under item 4. (settled by default, 2026-12-17)
+  2026-12-17: Default: when everyone in a tie qualifies and only the seed order between players of different groups is open, the division's criterion is tried first, and what it leaves level is ordered by one random draw that is recorded; no extra matches. The admin's choice of decider stays for the last spot only. (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted

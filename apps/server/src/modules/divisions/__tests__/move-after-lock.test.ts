@@ -442,4 +442,102 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       await cleanup();
     }
   });
+
+  it('DIV-003 AC2: a player who is not active cannot be moved out of a locked group', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 });
+      const [g1] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+      const members = (await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, g1.id))).map((m) => m.playerId);
+      const matchesBefore = (await db.select().from(matches)).length;
+      for (const [i, status] of (['withdrawn', 'waitlist', 'pending'] as const).entries()) {
+        await db.update(players).set({ status }).where(eq(players.id, members[i]));
+        expect(await failure(service.movePlayersDivision(db, { playerId: members[i], targetDivisionId: 'div-c' }))).toMatchObject({ status: 400, field: 'playerId' });
+        expect(await groupOf(db, members[i])).toBe(g1.id);
+      }
+      expect((await db.select().from(matches)).length).toBe(matchesBefore);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC2: a target group is refused when neither division is locked', async () => {
+    const { db, cleanup, service } = await setup(2, 2);
+    try {
+      await db.insert(divisions).values([
+        { id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 },
+        { id: 'div-d', tournamentId: 'current', name: 'div-d', groupSize: 4 },
+      ]);
+      const id = randomUUID();
+      await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-c' });
+      expect(await failure(service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-d', targetGroupId: 'some-group' }))).toMatchObject({ status: 400, field: 'targetGroupId' });
+      expect((await db.select().from(players).where(eq(players.id, id)))[0].divisionId).toBe('div-c');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-008 AC3: with a match in play and waiting matches starting above 1, the waiting ones are numbered from the lowest waiting position', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [g1] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+      // Rebuild the queue of tbl-1: one match in play at 1, then waiting matches at 2, 3, 4 (all of div-a group 1).
+      await db.update(matches).set({ tableId: null, queuePosition: null }).where(eq(matches.tableId, 'tbl-1'));
+      const g1Matches = await db.select().from(matches).where(and(eq(matches.groupId, g1.id), eq(matches.status, 'scheduled')));
+      const inPlay = g1Matches[0];
+      const waiting = g1Matches.filter((m) => m.id !== inPlay.id).slice(0, 3);
+      expect(waiting.length).toBe(3);
+      await db.update(matches).set({ tableId: 'tbl-1', queuePosition: 1, status: 'in_play' }).where(eq(matches.id, inPlay.id));
+      for (const [i, m] of waiting.entries()) await db.update(matches).set({ tableId: 'tbl-1', queuePosition: i + 2 }).where(eq(matches.id, m.id));
+      const inPlayBefore = (await db.select().from(matches).where(eq(matches.id, inPlay.id)))[0];
+      // Move a player who is in the middle waiting match and not in the one in play.
+      const mover = [waiting[1].playerAId!, waiting[1].playerBId!].find((p) => p !== inPlay.playerAId && p !== inPlay.playerBId)!;
+      expect([inPlay.playerAId, inPlay.playerBId]).not.toContain(mover);
+      const [, g2] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+
+      await service.movePlayer(db, { playerId: mover, targetGroupId: g2.id });
+
+      const onTable = (await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), inArray(matches.status, ['scheduled', 'called', 'in_play'])))).sort((a, b) => a.queuePosition! - b.queuePosition!);
+      const inPlayAfter = onTable.find((m) => m.id === inPlay.id)!;
+      expect(inPlayAfter.queuePosition).toBe(1);
+      expect(inPlayAfter.version).toBe(inPlayBefore.version);
+      expect(inPlayAfter.updatedAt).toEqual(inPlayBefore.updatedAt);
+      const waitingAfter = onTable.filter((m) => m.status !== 'in_play').map((m) => m.queuePosition);
+      expect(waitingAfter.length).toBeGreaterThan(0);
+      expect(waitingAfter).toEqual(waitingAfter.map((_, i) => i + 2));
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC2: a player from the real pool (no division) can be moved into a locked group', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [bg] = await db.select().from(groups).where(eq(groups.divisionId, 'div-b'));
+      const id = randomUUID();
+      await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: null, status: 'active', source: 'admin', personalTokenHash: 'h-pool-null' });
+      await service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-b', targetGroupId: bg.id });
+      expect((await db.select().from(players).where(eq(players.id, id)))[0].divisionId).toBe('div-b');
+      expect(await groupOf(db, id)).toBe(bg.id);
+      await expectConsistent(db, 'div-b');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC2: a player moved away and back ends with exactly the matches of his group', async () => {
+    const { db, cleanup, service } = await setup();
+    try {
+      const [g1, g2] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
+      const mover = (await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, g1.id)))[0].playerId;
+      await service.movePlayer(db, { playerId: mover, targetGroupId: g2.id });
+      await service.movePlayer(db, { playerId: mover, targetGroupId: g1.id });
+      expect(await groupOf(db, mover)).toBe(g1.id);
+      await expectConsistent(db, 'div-a');
+      const mine = (await db.select().from(matches)).filter((m) => m.playerAId === mover || m.playerBId === mover);
+      expect(mine.every((m) => m.groupId === g1.id)).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
 });
