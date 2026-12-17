@@ -44,7 +44,7 @@ function createTestApp() {
 
   app.get('/app-error/:status', (c) => {
     const statusParam = Number(c.req.param('status')) as ErrorHttpStatus;
-    const cases: Record<Exclude<ErrorHttpStatus, 500 | 503>, { code: ErrorCode; field?: string }> = {
+    const cases: Record<Exclude<ErrorHttpStatus, 500>, { code: ErrorCode; field?: string }> = {
       400: { code: ERROR_CODES.VALIDATION_ERROR, field: 'age' },
       401: { code: ERROR_CODES.UNAUTHORIZED },
       403: { code: ERROR_CODES.REGISTRATION_CLOSED },
@@ -54,7 +54,7 @@ function createTestApp() {
       503: { code: ERROR_CODES.SERVER_BUSY },
     };
 
-    const spec = cases[statusParam as Exclude<ErrorHttpStatus, 500 | 503>];
+    const spec = cases[statusParam as Exclude<ErrorHttpStatus, 500>];
     throw new AppError(statusParam, spec.code, spec.field);
   });
 
@@ -149,7 +149,7 @@ describe('server error codes and Hono error handlers', () => {
     const app = createTestApp();
 
     const expected: Array<{
-      status: Exclude<ErrorHttpStatus, 500 | 503>;
+      status: Exclude<ErrorHttpStatus, 500>;
       body: { code: ErrorCode; field?: string };
     }> = [
       { status: 400, body: { code: ERROR_CODES.VALIDATION_ERROR, field: 'age' } },

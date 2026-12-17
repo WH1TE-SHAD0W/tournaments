@@ -7,7 +7,9 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { createTournamentRoutes } from '../tournament/routes.js';
 import { tournaments } from '../tournament/schema.js';
 import { idempotencyRequests } from './schema.js';
-import { createIdempotencyMiddleware, createIdempotencyService, pruneIdempotency, startIdempotencyPruning } from './service.js';
+import { createIdempotencyMiddleware, createIdempotencyService, openStoredReply, pruneIdempotency, startIdempotencyPruning } from './service.js';
+import { createLogger } from '../../lib/logger.js';
+import { registerErrorHandlers } from '../../lib/errors.js';
 import { decryptReply, ENCRYPTED_PREFIX, encryptReply, replyAad } from './crypto.js';
 
 const SECRET_A = 'test-secret-not-real-aaaaaaaaaaaaaaaaaaaa';
@@ -388,6 +390,90 @@ describe('PLT-001 AC2: stored replies are encrypted, answer one route, and expir
       } finally {
         timer.stop();
       }
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: behind the middleware checkAndStore refuses to run without the route\'s transaction', async () => {
+    const t = await createTestDatabase();
+    try {
+      let runs = 0;
+      const app = new Hono().use('*', createIdempotencyMiddleware(t.db)).post('/n', async (c) => {
+        const service = c.get('idempotencyService' as never) as ReturnType<typeof createIdempotencyService>;
+        try {
+          await service.checkAndStore('req-notx-705', 'POST /n', async () => ({ status: 200, body: { runs: ++runs } }));
+          return c.json({ ok: true });
+        } catch {
+          return c.json({ code: 'INTERNAL_ERROR' }, 500);
+        }
+      });
+      const res = await app.request('/n', { method: 'POST', headers: { 'x-request-id': 'req-notx-705' } });
+      expect(res.status).toBe(500);
+      expect(runs).toBe(0); // the mutation did not run
+      expect(await t.db.select().from(idempotencyRequests)).toHaveLength(0); // and the claim was released
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: checkAndStore does not store a 5xx answer, so the id can be retried', async () => {
+    const t = await createTestDatabase();
+    try {
+      const service = createIdempotencyService(t.db);
+      let runs = 0;
+      const run = async () => ({ status: ++runs === 1 ? 503 : 200, body: { runs } });
+      expect((await service.checkAndStore('req-5xx-svc', 'POST /s', run)).status).toBe(503);
+      expect(await t.db.select().from(idempotencyRequests)).toHaveLength(0);
+      const again = await service.checkAndStore('req-5xx-svc', 'POST /s', run);
+      expect(again).toMatchObject({ status: 200, replayed: false });
+      expect(runs).toBe(2);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: REQUEST_IN_PROGRESS thrown by checkAndStore is a 409 with Retry-After', async () => {
+    const t = await createTestDatabase();
+    try {
+      await t.db.insert(idempotencyRequests).values({ requestId: 'req-busy-705', route: 'POST /s', status: 0, responseBody: '' });
+      const service = createIdempotencyService(t.db, { waitMs: 100 });
+      const app = new Hono().post('/s', async (c) => {
+        const r = await service.checkAndStore('req-busy-705', 'POST /s', async () => ({ status: 200, body: {} }));
+        return c.json(r.body as object);
+      });
+      registerErrorHandlers(app);
+      const res = await app.request('/s', { method: 'POST' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ code: 'REQUEST_IN_PROGRESS' });
+      expect(res.headers.get('Retry-After')).toBe('1');
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: a claim (status 0) is never opened as a reply', async () => {
+    const t = await createTestDatabase();
+    try {
+      const row = { requestId: 'req-pending-705', route: 'POST /a', status: 0, responseBody: '', createdAt: new Date() };
+      expect(await openStoredReply(t.db, row, 'POST /a')).toEqual({ kind: 'pending' });
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: a failed prune logs the Postgres error code from the wrapped error, and nothing else', async () => {
+    const t = await createTestDatabase();
+    await t.db.execute(sql`ALTER TABLE idempotency_requests RENAME TO idempotency_moved`); // the prune now fails
+    try {
+      const lines: string[] = [];
+      const timer = startIdempotencyPruning(t.db, { firstAfterMs: 10, everyMs: 60_000, logger: createLogger((l) => lines.push(l)) });
+      const end = Date.now() + 5000;
+      while (lines.length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+      timer.stop();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('42P01');
+      expect(lines[0]).not.toContain('idempotency_requests');
     } finally {
       await t.cleanup();
     }

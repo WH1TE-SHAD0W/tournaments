@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
-import { createLogger } from '../../lib/logger.js';
+import { createLogger, type Logger } from '../../lib/logger.js';
 import { idempotencyRequests } from './schema.js';
 import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad } from './crypto.js';
 
@@ -32,6 +32,7 @@ interface Envelope {
 export type OpenedReply =
   | { kind: 'reply'; status: number; body: unknown }
   | { kind: 'unreadable' }
+  | { kind: 'pending' }
   | { kind: 'other-route' };
 
 /** The route a reply is stored under: the method with the path, so PATCH and DELETE never replay each other. */
@@ -64,6 +65,7 @@ function sealReply(requestId: string, route: string, status: number, bodyText: s
  * encryption (no prefix) is replayed as it is and encrypted in place. Status 0 is never a reply.
  */
 export async function openStoredReply(db: Executor, row: StoredRow, route: string): Promise<OpenedReply> {
+  if (row.status === PENDING_STATUS) return { kind: 'pending' }; // a claim, never a reply
   if (!sameRoute(row.route, route)) return { kind: 'other-route' };
 
   if (!row.responseBody.startsWith(ENCRYPTED_PREFIX)) {
@@ -157,13 +159,15 @@ const pruning = new WeakSet<object>();
  */
 export function startIdempotencyPruning(
   db: Db,
-  options: { everyMs?: number; firstAfterMs?: number } = {},
+  options: { everyMs?: number; firstAfterMs?: number; logger?: Logger } = {},
 ): { stop(): void } {
-  const logger = createLogger();
+  const logger = options.logger ?? createLogger();
   const run = () => {
     if ((db.$client as { ended?: boolean }).ended) return; // the pool is closed: shutting down
     pruneIdempotency(db).catch((err: unknown) => {
-      const code = (err as { code?: unknown } | null)?.code;
+      // Drizzle wraps the Postgres error: its code is in `cause`.
+      const wrapped = err as { code?: unknown; cause?: { code?: unknown } } | null;
+      const code = wrapped?.cause?.code ?? wrapped?.code;
       logger.warn('idempotency prune failed', { code: typeof code === 'string' ? code : 'unknown' });
     });
   };
@@ -190,6 +194,10 @@ export function startIdempotencyPruning(
  *     }, tx));                                              // pass the transaction as `txDb`
  *   return c.json(result.body, result.status);
  *
+ * Inside the transaction use only `tx`, never `db` (a second connection would not see the claim and
+ * could deadlock on it), and let the transaction commit right after `checkAndStore` returns, with
+ * nothing slow in between. Behind the middleware `checkAndStore` refuses to run without `tx`.
+ *
  * The middleware has already claimed the request id (a placeholder row, status 0). Because the
  * service knows that claim is the caller's own, it runs the mutation and updates the placeholder
  * through `tx`: the writes and the stored reply commit, or roll back, together. After a rollback
@@ -214,6 +222,10 @@ export interface IdempotencyService {
 export function createIdempotencyService(db: Db, options: { ownClaim?: string; waitMs?: number } = {}): IdempotencyService {
   return {
     async checkAndStore(requestId, route, executeMutation, txDb = db) {
+      if (options.ownClaim === requestId && txDb === db) {
+        // The mutation must commit together with the stored reply: pass the transaction.
+        throw new Error('checkAndStore behind the idempotency middleware needs the route\'s transaction');
+      }
       const runAndStore = async (storedRoute: string, claimedHere: boolean) => {
         let result: { status: number; body: unknown };
         try {
@@ -227,6 +239,13 @@ export function createIdempotencyService(db: Db, options: { ownClaim?: string; w
               .catch(() => undefined);
           }
           throw err;
+        }
+        if (result.status >= 500) {
+          // A 5xx is never stored: release the claim so that the same request id can be retried.
+          await txDb
+            .delete(idempotencyRequests)
+            .where(and(eq(idempotencyRequests.requestId, requestId), eq(idempotencyRequests.status, PENDING_STATUS)));
+          return { status: result.status, body: result.body, replayed: false };
         }
         const bodyText = typeof result.body === 'string' ? result.body : JSON.stringify(result.body);
         await storeReply(txDb, requestId, storedRoute, result.status, bodyText);
@@ -246,7 +265,7 @@ export function createIdempotencyService(db: Db, options: { ownClaim?: string; w
           const opened = await openStoredReply(txDb, row, route);
           if (opened.kind === 'reply') return { status: opened.status, body: opened.body, replayed: true };
           // Another route's id, or a reply that can no longer be read: never run the mutation again.
-          throw new IdempotencyConflictError();
+          throw new IdempotencyConflictError(opened.kind === 'pending' ? ERROR_CODES.REQUEST_IN_PROGRESS : ERROR_CODES.CONFLICT);
         }
         if (Date.now() >= deadline) throw new IdempotencyConflictError(ERROR_CODES.REQUEST_IN_PROGRESS);
         await sleep(delay);
@@ -292,7 +311,7 @@ export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number }
           return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
         }
         // Another route's id, or a reply that can no longer be read: never run the mutation again.
-        return errorResponse(c, 409, ERROR_CODES.CONFLICT);
+        return opened.kind === 'pending' ? inProgress(c) : errorResponse(c, 409, ERROR_CODES.CONFLICT);
       }
       if (Date.now() >= deadline) return inProgress(c);
       await sleep(row ? delay : POLL_MIN_MS);

@@ -93,6 +93,7 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
 ): Hono<E, S, BasePath> {
   app.onError((err, c) => {
     if (err instanceof AppError) {
+      if (err.code === ERROR_CODES.REQUEST_IN_PROGRESS) c.header('Retry-After', '1');
       return errorResponse(c, err.status, err.code, err.field);
     }
 
