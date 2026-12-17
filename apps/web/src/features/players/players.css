@@ -106,3 +106,16 @@
 .admin-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-review-actions button { min-height: 44px; }
 .admin-review-message { width: 100%; margin: 0; }
+
+/* REG-004 AC2: the possible duplicates. Two records side by side on a wide screen, stacked on a phone. */
+.admin-duplicate-list { list-style: none; margin: 0 0 11px; padding: 0; display: grid; gap: 8px; }
+.admin-duplicate-pair { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--surface-2); }
+.admin-duplicate-records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.admin-duplicate-record { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; min-width: 0; padding: 6px; border: 1px solid var(--border); border-radius: 5px; cursor: pointer; }
+.admin-duplicate-record input[type='radio'] { width: 20px; height: 20px; margin: 4px 0 0; flex: none; accent-color: var(--primary); }
+.admin-duplicate-text { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.admin-duplicate-keep { color: var(--muted-foreground); font-size: 12px; }
+.admin-duplicate-pair .admin-review-actions { align-items: center; }
+@media (max-width: 760px) {
+  .admin-duplicate-records { grid-template-columns: minmax(0, 1fr); }
+}

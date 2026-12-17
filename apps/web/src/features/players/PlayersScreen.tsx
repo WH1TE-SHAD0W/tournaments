@@ -15,6 +15,7 @@ import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { PendingReview } from './PendingReview';
+import { DuplicatePairs } from './DuplicatePairs';
 import { waitingOldestFirst } from './waiting';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
@@ -335,6 +336,18 @@ export function PlayersScreen() {
           onRefuse={openWithdraw}
           onRetryLoad={() => void everyone.refetch()}
           refuseDisabled={withdrawing !== null || form !== null}
+        />
+        <DuplicatePairs
+          disabled={withdrawing !== null || form !== null || moving}
+          onMerged={(removedId) => {
+            // A merged-away record leaves the bulk selection: the server no longer has him (REG-004 AC2).
+            setSelected((current) => {
+              if (!current.has(removedId)) return current;
+              const next = new Set(current);
+              next.delete(removedId);
+              return next;
+            });
+          }}
         />
         {notice && (
           <p
