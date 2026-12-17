@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, listRefereeMatches } from './service.js';
+import { validateRequest } from '../../lib/validator.js';
+import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, listRefereeMatches, startMatch, startMatchBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002). Mounted behind the referee PIN session middleware by
@@ -24,5 +26,18 @@ export function createRefereeMatchRoutes(db: Db) {
         deviceId = parsed.data;
       }
       return c.json(await listRefereeMatches(db, { deviceId }));
-    });
+    })
+    // SCO-003: the referee session middleware (outer router) comes first, then idempotency (a replay skips
+    // everything after it), then validation, then the guarded start.
+    .post(
+      '/:id/start',
+      createIdempotencyMiddleware(db),
+      validateRequest({ body: startMatchBodySchema }),
+      async (c) => {
+        const input = startMatchBodySchema.parse(await c.req.json());
+        const result = await startMatch(db, c.req.param('id'), input);
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value, 200);
+      },
+    );
 }

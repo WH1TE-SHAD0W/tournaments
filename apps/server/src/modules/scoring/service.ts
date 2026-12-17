@@ -87,6 +87,7 @@ export async function createMatch(
 // The match-version guard for the other scoring endpoints and modules (ADR 0011). The state reader
 // and the error body types stay private to this module.
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
+export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, type StartMatchInput } from './start-match.js';
 export {
   MatchConflictError,
   matchVersionSchema,
