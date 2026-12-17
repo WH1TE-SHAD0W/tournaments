@@ -184,8 +184,8 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       const created = await tablesService.createTable(db, { tournamentId: 'current', label: 'Stôl 9', status: 'free' });
       expect(await queuedCount(db)).toBe(6);
       const row = (await db.select().from(tables).where(eq(tables.id, created.id)))[0];
-      expect(row.eventSeq).toBe(3); // the table event of the new table, the queue event and the match event (its first match was called)
-      expect(created.eventSeq).toBe(3);
+      expect(row.eventSeq).toBe(2); // the queue event and the match event (its first match was called)
+      expect(created.eventSeq).toBe(2);
     } finally {
       await cleanup();
     }

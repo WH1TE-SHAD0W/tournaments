@@ -641,9 +641,6 @@ export const tablesService = {
         after: created as unknown as Record<string, unknown>,
       });
 
-      // A `table` event in the same transaction, so an open TV learns of the new table (as the other table changes do).
-      await emitTableStatusChanged(tx, created.id);
-
       // A new empty table has room in its queue (TAB-003 AC1).
       await refillTableQueues(tx, { tournamentId: tournId, actorWho });
 
