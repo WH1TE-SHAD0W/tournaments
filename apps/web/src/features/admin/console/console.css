@@ -1,0 +1,73 @@
+/* Ported from the prototype's app/admin/admin.css and admin-polish.css (frame, header, sidebar, navigation, page heading, empty state).
+   Not ported: the "local only" pill and sidebar note, the content footer, the state pill. Sizes follow admin-polish.css;
+   touch targets are 44 px. */
+.admin-app { min-height: 100dvh; background: var(--background); color: var(--foreground); }
+.admin-app :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-header { min-height: 64px; display: flex; align-items: center; gap: 35px; border-bottom: 1px solid var(--border); padding: 0 28px; background: var(--surface); }
+.admin-header .brand { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); text-decoration: none; font-size: 16px; font-weight: 700; letter-spacing: -.03em; }
+.admin-brand-mark { width: 22px; height: 22px; border-radius: 5px; background: var(--primary-gradient); }
+.admin-top-context { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font: 650 10px var(--font-mono); letter-spacing: .08em; }
+.admin-top-context > span:not(.admin-context-dot) { color: var(--primary); }
+.admin-top-sep::before { content: '/'; }
+.admin-context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 9px color-mix(in srgb, var(--primary), transparent 55%); }
+.admin-header-actions { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.admin-user { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px; }
+.admin-referee-link { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 600; }
+.admin-referee-link:hover { color: var(--foreground); }
+.admin-referee-link svg { width: 14px; height: 14px; }
+.admin-signout { min-height: 44px; border: 1px solid var(--border); border-radius: 5px; padding: 0 12px; color: var(--foreground); background: var(--background); font-size: 12px; font-weight: 600; }
+.admin-signout:hover:not(:disabled) { border-color: var(--primary); }
+.admin-signout:disabled { cursor: not-allowed; opacity: .6; }
+.admin-signout-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px 28px; color: var(--danger); background: var(--surface); font-size: 14px; }
+.admin-frame { min-height: calc(100dvh - 64px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 64px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
+.admin-sidebar-event { display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 12px 10px; background: var(--background); }
+.admin-sidebar-eyebrow { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .1em; }
+.admin-sidebar-event strong { font-size: 14px; }
+.admin-sidebar-event > span:last-child { display: flex; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 10px; }
+.admin-sidebar-event svg { width: 11px; height: 11px; color: var(--primary); }
+.admin-navigation { display: flex; flex-direction: column; gap: 3px; margin-top: 19px; }
+.admin-navigation a { min-height: 44px; display: flex; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: 5px; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 12px; font-weight: 550; text-decoration: none; }
+.admin-navigation a:hover { color: var(--foreground); background: var(--surface-2); }
+.admin-navigation a.admin-nav-active { border-color: color-mix(in srgb, var(--primary), transparent 84%); color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 93%); }
+.admin-navigation a svg { width: 15px; height: 15px; }
+.admin-navigation a span { flex: 1; }
+.admin-main-column { min-width: 0; }
+.admin-mobile-nav { display: none; }
+.admin-content { width: min(1250px, 100%); margin-inline: auto; padding: 28px clamp(18px, 3vw, 42px) 10px; }
+.admin-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.admin-eyebrow { color: var(--muted-foreground); font: 650 9px var(--font-mono); letter-spacing: .13em; }
+.admin-page-heading h1 { margin: 5px 0 4px; font-size: clamp(26px, 2.4vw, 34px); font-weight: 730; letter-spacing: -.055em; }
+.admin-page-heading p { margin: 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.admin-empty-state { min-height: 160px; display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 20px; text-align: center; color: var(--muted-foreground); background: var(--surface); }
+.admin-empty-state svg { width: 21px; height: 21px; margin-bottom: 4px; color: var(--primary); }
+.admin-empty-state strong { color: var(--foreground); font-size: 14px; }
+.admin-empty-state span { font-size: 12px; }
+@media (max-width: 1050px) {
+  .admin-frame { grid-template-columns: 190px minmax(0, 1fr); }
+  .admin-sidebar { padding-inline: 9px; }
+  .admin-content { padding-inline: 18px; }
+}
+@media (max-width: 760px) {
+  .admin-header { min-height: 57px; gap: 10px; padding: 0 14px; }
+  .admin-header .brand { gap: 5px; font-size: 15px; }
+  .admin-brand-mark { width: 20px; height: 20px; }
+  .admin-top-context, .admin-user, .admin-referee-link { display: none; }
+  .admin-header-actions { gap: 8px; }
+  .admin-signout-error { padding-inline: 14px; }
+  .admin-frame { min-height: calc(100dvh - 57px); display: block; }
+  .admin-sidebar { display: none; }
+  .admin-mobile-nav { display: flex; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--border); padding: 7px 12px; background: var(--surface); scrollbar-width: none; }
+  .admin-mobile-nav::-webkit-scrollbar { display: none; }
+  .admin-mobile-nav a { min-height: 44px; display: inline-flex; flex: 0 0 auto; align-items: center; border: 1px solid transparent; border-radius: 4px; padding: 0 12px; color: var(--muted-foreground); background: transparent; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .admin-mobile-nav a.admin-nav-active { border-color: color-mix(in srgb, var(--primary), transparent 77%); color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 94%); }
+  .admin-content { padding: 18px 12px 8px; }
+  .admin-page-heading { align-items: start; gap: 8px; margin-bottom: 14px; }
+  .admin-page-heading h1 { font-size: 24px; }
+  .admin-page-heading p { max-width: 300px; font-size: 11px; }
+}
+
+/* Light theme: small orange text is too pale on white, so it takes the normal text colour; the orange border and the dot stay. */
+.light .admin-top-context > span:not(.admin-context-dot), .light-mode .admin-top-context > span:not(.admin-context-dot),
+.light .admin-navigation a.admin-nav-active, .light-mode .admin-navigation a.admin-nav-active,
+.light .admin-mobile-nav a.admin-nav-active, .light-mode .admin-mobile-nav a.admin-nav-active { color: var(--foreground); }
