@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
-import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
+import type { DbTransaction } from '../../lib/events.js';
 import { liveMatchStates } from './live-schema.js';
 import { games, matches, type Match } from './schema.js';
 
@@ -37,12 +38,12 @@ export const nextMatchVersion = sql`${matches.version} + 1`;
  * - stage, round, status, bestOf: what the match is and whether it is still playable.
  * - tableId, queuePosition: where it is now (a reassignment is a likely cause of the conflict).
  * - playerAId, playerBId, winnerId: which side is which (opaque ids; names come from the public views).
- * - refereeName: the typed name saved on the match (a referee has no record; it is not personal data of a player).
  * - locked: only whether a lock is held and unexpired. The holder's device id is never exposed.
  * - live: the set, points, first server, timeout end and last tap sequence, so the phone re-renders the score.
  * - games: the finished sets only (no point history, ADR 0006).
  * Never included: player age, sex, contact, any token hash, lockDeviceId, undoHistory (it holds the other
- * device's taps), timestamps.
+ * device's taps), timestamps, refereeName (the 409 body is stored by the idempotency table and no
+ * requirement asks for the name there).
  */
 export interface RefereeMatchState {
   id: string;
@@ -56,7 +57,6 @@ export interface RefereeMatchState {
   playerAId: string | null;
   playerBId: string | null;
   winnerId: string | null;
-  refereeName: string | null;
   locked: boolean;
   live: {
     currentSet: number;
@@ -69,21 +69,25 @@ export interface RefereeMatchState {
   games: { index: number; pointsA: number; pointsB: number }[];
 }
 
-export interface StaleMatchVersionBody {
-  code: typeof ERROR_CODES.STALE_VERSION;
+export interface MatchConflictBody {
+  code: ErrorCode;
   match: RefereeMatchState;
 }
 
-/** Thrown inside the caller's transaction to roll it back; `runMatchMutation` turns it into a result. */
-export class StaleMatchVersionError extends Error {
-  constructor(readonly matchId: string) {
-    super(ERROR_CODES.STALE_VERSION);
-    this.name = 'StaleMatchVersionError';
+/**
+ * A 409 on one match: a stale version (STALE_VERSION), another device holds the lock (MATCH_LOCKED),
+ * an out-of-order tap, and so on. It is an AppError, so a route that does not use `runMatchMutation`
+ * still answers 409 with the code (without the state). `runMatchMutation` answers with the current state.
+ */
+export class MatchConflictError extends AppError {
+  constructor(readonly matchId: string, code: ErrorCode = ERROR_CODES.STALE_VERSION) {
+    super(409, code);
+    this.name = 'MatchConflictError';
   }
 }
 
 /** Read the referee-safe current state of a match, or `null` when it does not exist. */
-export async function readRefereeMatchState(db: Db, matchId: string): Promise<RefereeMatchState | null> {
+async function readRefereeMatchStateIn(db: Db, matchId: string): Promise<RefereeMatchState | null> {
   const [m] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!m) return null;
   const [live] = await db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
@@ -104,7 +108,6 @@ export async function readRefereeMatchState(db: Db, matchId: string): Promise<Re
     playerAId: m.playerAId,
     playerBId: m.playerBId,
     winnerId: m.winnerId,
-    refereeName: m.refereeName,
     locked: m.lockExpiry !== null && m.lockExpiry.getTime() > Date.now(),
     live: live
       ? {
@@ -120,18 +123,31 @@ export async function readRefereeMatchState(db: Db, matchId: string): Promise<Re
   };
 }
 
+/** Read the state as ONE snapshot (repeatable read, read only), so match, live state and sets agree. */
+export async function readRefereeMatchState(db: Db, matchId: string): Promise<RefereeMatchState | null> {
+  return db.transaction((tx) => readRefereeMatchStateIn(tx as unknown as Db, matchId), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+}
+
 type MatchChanges = Partial<
   Omit<Match, 'id' | 'version' | 'createdAt' | 'updatedAt'>
 >;
 
 /**
- * The guarded UPDATE. Run it inside the caller's transaction with the transaction handle.
+ * The guarded UPDATE. Run it inside the caller's transaction (`DbTransaction`; a bare `db` does not
+ * type-check, because a guard outside a transaction would not roll back the caller's other writes).
  * Applies `changes`, raises the version by one and stamps `updatedAt` in a single statement and returns
- * the new row. Throws `StaleMatchVersionError` when the version no longer matches, `AppError` 404 when
- * the match does not exist. Pass `extraWhere` for a state guard of the caller (it is ANDed in).
+ * the new row. Throws `MatchConflictError` (409 STALE_VERSION) when the version no longer matches and
+ * AppError 404 when the match does not exist.
+ *
+ * Order of checks in a mutation: check the lock first (MATCH_LOCKED / takeover), then the version here.
+ * Call the guard ONCE per match per callback: the first call raises the version, so a second call with
+ * the same expected version conflicts with itself.
  */
 export async function updateMatchGuarded(
-  tx: Db,
+  tx: DbTransaction,
   matchId: string,
   expectedVersion: number,
   changes: MatchChanges,
@@ -145,30 +161,30 @@ export async function updateMatchGuarded(
 
   const [exists] = await tx.select({ id: matches.id }).from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!exists) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-  throw new StaleMatchVersionError(matchId);
+  throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
 }
 
 export type MatchMutationResult<T> =
   | { ok: true; value: T }
-  | { ok: false; status: 409; body: StaleMatchVersionBody };
+  | { ok: false; status: 409; body: MatchConflictBody };
 
 /**
  * Run a match mutation in one transaction. `mutate` receives the transaction handle and must call
- * `updateMatchGuarded` (or a service that does) first. On a stale version everything the callback wrote
- * is rolled back and the result carries the 409 body with the committed current state.
+ * `updateMatchGuarded` (or a service that does). On any `MatchConflictError` everything the callback
+ * wrote is rolled back and the result carries the 409 body: the conflict's code and the committed current state.
  */
 export async function runMatchMutation<T>(
   db: Db,
-  mutate: (tx: Db) => Promise<T>,
+  mutate: (tx: DbTransaction) => Promise<T>,
 ): Promise<MatchMutationResult<T>> {
   try {
-    const value = await db.transaction((tx) => mutate(tx as unknown as Db));
+    const value = await db.transaction((tx) => mutate(tx));
     return { ok: true, value };
   } catch (err) {
-    if (err instanceof StaleMatchVersionError) {
+    if (err instanceof MatchConflictError) {
       const match = await readRefereeMatchState(db, err.matchId);
       if (!match) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-      return { ok: false, status: 409, body: { code: ERROR_CODES.STALE_VERSION, match } };
+      return { ok: false, status: 409, body: { code: err.code, match } };
     }
     throw err;
   }
