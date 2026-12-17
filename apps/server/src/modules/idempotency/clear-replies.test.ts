@@ -25,7 +25,8 @@ describe('PLT-001 AC2 & PRV-004 AC1: clearing stored replies that mention a play
 
       const [mention] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-mention'));
       expect(mention.responseBody.startsWith(ENCRYPTED_PREFIX)).toBe(true);
-      expect(mention.responseBody).not.toContain('Kr');
+      // Without decrypting: a base64url body has no space, quote or brace (a chance-free check, as in import-save).
+      expect(mention.responseBody.slice(ENCRYPTED_PREFIX.length)).toMatch(/^[A-Za-z0-9_-]+$/);
 
       const result = await clearRepliesMentioning(db, ID);
       expect(result).toEqual({ cleared: 2, unreadable: 1 });
