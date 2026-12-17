@@ -20,16 +20,14 @@ async function fakeSession(page: Page) {
   );
 }
 
-test('ADM-001 AC1: sign-in links to the reset request, which answers the same text and sends the landing path', async ({ page }) => {
+test('ADM-001 AC1: the reset request answers with the neutral text and sends the landing path', async ({ page }) => {
   await fakeSession(page);
   let body: unknown;
   await page.route('**/api/auth/request-password-reset', (route) => {
     body = route.request().postDataJSON();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: true, message: 'If this email exists in our system, check your email for the reset link' }) });
   });
-  await page.goto('/admin/sign-in');
-  await page.getByRole('link', { name: 'Zabudli ste heslo?' }).click();
-  await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+  await page.goto('/admin/forgot-password');
   await page.getByLabel('E-MAIL').fill(EMAIL);
   await page.getByRole('button', { name: 'Poslať odkaz' }).click();
   await expect(page.getByRole('status')).toContainText('Ak e-mail patrí k účtu');
@@ -133,4 +131,12 @@ test('ADM-001 AC1: the verification landing without an error says the email is v
   await expect(page.getByRole('heading', { name: 'E-mail je overený' })).toBeVisible();
   await page.getByRole('link', { name: /Prihlásiť sa/ }).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
+});
+
+test('ADM-001 AC1: the sign-in screen links to the reset request', async ({ page }) => {
+  await fakeSession(page);
+  await page.goto('/admin/sign-in');
+  await page.getByRole('link', { name: 'Zabudli ste heslo?' }).click();
+  await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+  await expect(page.getByRole('button', { name: 'Poslať odkaz' })).toBeVisible();
 });
