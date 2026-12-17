@@ -1,11 +1,11 @@
-import { and, eq, lt, not, like } from 'drizzle-orm';
+import { and, eq, gte, lt, not, like } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
 import { idempotencyRequests } from './schema.js';
-import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad } from './crypto.js';
+import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad, replyKey } from './crypto.js';
 
 /** Stored replies are removed after this long (Default on PLT-001 item 2). */
 export const REPLY_RETENTION_MS = 48 * 60 * 60 * 1000;
@@ -371,4 +371,63 @@ async function runClaimed(
   // The save failed: after a 2xx the claim stays (the mutation happened; a repeat answers "in
   // progress" until the claim is pruned, instead of running it again). A 4xx changed nothing.
   if (status >= 400) await release();
+}
+
+/**
+ * Routes whose SUCCESSFUL replies can never hold a player (a tap's 2xx reply is match state only),
+ * so `clearRepliesMentioning` does not open them: with a tournament of taps there are many. A 409 tap
+ * reply is {code, match} and carries playerAId, playerBId and winnerId, so it is still opened. Each
+ * entry is a route ending; add one only if its successful reply has no player id or name.
+ */
+export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap'] as const;
+
+/**
+ * Clears every stored reply (at most REPLY_RETENTION_MS old, since older ones are pruned) that
+ * mentions `playerId`: each reply is opened, and one that holds the id gets a body of
+ * `{"cleared":true}`, sealed again. The row stays, so its request id still answers and is never
+ * run twice. Needed because the stored replies are encrypted, so SQL cannot search them. Used by
+ * the merge of two players (#348) and by "delete this player" (#372). Runs on `db`, which may be a
+ * transaction. A row that cannot be opened is left alone and counted as `unreadable`.
+ */
+
+export async function clearRepliesMentioning(
+  db: Db,
+  playerId: string,
+  now: Date = new Date(),
+): Promise<{ cleared: number; unreadable: number }> {
+  const needle = playerId.toLowerCase();
+  const rows = await db
+    .select()
+    .from(idempotencyRequests)
+    .where(
+      and(
+        not(eq(idempotencyRequests.status, PENDING_STATUS)),
+        gte(idempotencyRequests.createdAt, new Date(now.getTime() - REPLY_RETENTION_MS)),
+        // skip the successful replies of those routes only (a 4xx reply of a tap can hold a player id)
+        ...ROUTE_ENDINGS_WITHOUT_PLAYERS.map((ending) => sql`not (${idempotencyRequests.route} like ${`%${ending}`} and ${idempotencyRequests.status} < 400)`),
+      ),
+    );
+  const key = replyKey(); // derived once for all rows
+  let cleared = 0;
+  let unreadable = 0;
+  for (const row of rows) {
+    let text: string | null;
+    if (row.responseBody.startsWith(ENCRYPTED_PREFIX)) {
+      const plain = decryptReply(replyAad(row.requestId, row.route, row.status), row.responseBody, key);
+      text = plain === null ? null : (JSON.parse(plain) as Envelope).body;
+    } else {
+      text = row.responseBody;
+    }
+    if (text === null) {
+      unreadable += 1;
+      continue;
+    }
+    if (!text.toLowerCase().includes(needle)) continue;
+    await db
+      .update(idempotencyRequests)
+      .set({ responseBody: sealReply(row.requestId, row.route, row.status, '{"cleared":true}') })
+      .where(eq(idempotencyRequests.requestId, row.requestId));
+    cleared += 1;
+  }
+  return { cleared, unreadable };
 }
