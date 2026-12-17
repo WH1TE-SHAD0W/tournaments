@@ -123,7 +123,7 @@ describe('qualifiers (RUL-009)', () => {
     expect(r.lastSpotTie).toBeNull();
   });
 
-  it('RUL-009 AC3: a match with a player outside the group is invalid_group', () => {
+  it('input check: a match with a player outside the group is invalid_group', () => {
     const stray: RankedGroup = { groupId: 'A', ranking: ['a1', 'a2'], matches: [win('a1', 'zz')] };
     expect(qualifiers([stray], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
   });

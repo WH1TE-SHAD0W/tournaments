@@ -118,15 +118,17 @@ server is the authority; the phone uses the same functions for prompts and offli
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
      position are compared on win percentage, then set difference, then point difference, ignoring
      their results against the last-placed player of larger groups.
-     Default: the comparison always applies (also for equal groups, so the bracket's seeds come only from
-     the group results); "larger" means larger among the groups that have a player at that position, and
+     Default: for equal groups and a total that divides evenly, where this item sets no order, the same
+     comparison gives the seed order, because the bracket's seeds come only from the group results
+     (BRK-004); "larger" means larger among the groups that have a player at that position, and
      their last-placed players are left out until the sizes match; a player with no counted match has
      0%; a flagged walkover counts the sets needed and no points, and the unfinished set of a
-     retirement counts for the one who led. A tie that remains is reported, never broken by group or
-     id; for the last spot it is held back for the criterion and the decider of RUL-010.
+     retirement counts for the one who led. A tie that remains is reported; until it is settled, the
+     tied players' seeds are listed in group-id order and are provisional; for the last spot it is held
+     back for the criterion and the decider of RUL-010.
   3. The result names the qualifiers in seed order and any tie for the last spot (RUL-010).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
-  2026-12-17: Default under item 2: always compare; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
+  2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted

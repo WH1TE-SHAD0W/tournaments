@@ -130,8 +130,9 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * one of the left-out players, so every compared player counts all results against the others that stay.
  *
  * A tie that remains is never broken by array order or id: it is reported in `ties`, and a tie that
- * straddles the last spot is held back in `lastSpotTie` for the decider (RUL-010, #352). The order of
- * the tied players inside those fields is by `groupId` and is not a ranking.
+ * straddles the last spot is held back in `lastSpotTie` for the criterion and the decider (RUL-010).
+ * Until a tie is settled, the tied players' seeds are listed in `groupId` order and are provisional;
+ * that order is not a ranking.
  *
  * - `{ perGroup: n }`: the top n of every group (a smaller group gives all its players).
  * - `{ total: n }`: positions are filled in order until n qualifiers are chosen
