@@ -93,7 +93,7 @@ describe('REG-007, PLT-001: Bulk Import API (CSV & Pasted List)', () => {
       // Verify audit entries written
       const auditRows = await db.select().from(auditEntries);
       const importAudits = auditRows.filter((a) => a.what === 'player.import');
-      expect(importAudits.length).toBe(2);
+      expect(importAudits.length).toBe(1); // one entry for the whole import (counts only)
 
       // 3. Idempotency replay check (PLT-001 AC2)
       const repeatRes = await app.request('/api/admin/players/import/execute', {

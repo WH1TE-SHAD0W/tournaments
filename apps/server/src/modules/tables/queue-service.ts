@@ -84,13 +84,14 @@ function refusal(reason: QueueChangeRefusal): AppError {
  * Order of work in one transaction: queue lock first, then reads; every named match's version is
  * checked (`updateMatchGuarded`); the changed queues are renumbered (matches that only shift
  * get their version raised, but keep `updated_at`, which starts a called match's no-show timer);
- * a source queue that fell below its depth is refilled; one `queue` event goes to every affected
- * table, including those the refill touched; one audit entry names the match.
+ * a source queue that fell below its depth is refilled, and every table's new first match is called (a
+ * `match` event per call, by the refill); one `queue` event goes to every affected table, including those
+ * the refill touched; one audit entry names the match.
  *
  * Defaults (see docs/specs/tables.md TAB-004): a manual move may make a queue longer than its depth
  * (depth limits only automatic dealing); a called match keeps its call only as the first match of its
  * queue (a moved one then restarts its no-show timer, SCO-011 AC1), otherwise it becomes `scheduled`.
- * The change never calls the new head: that is #300.
+ * The refill calls the new first match of any table, moved or not.
  */
 export async function changeQueue(
   db: Db,
@@ -213,7 +214,9 @@ async function applyChange(
 
   // A called match keeps its call only as the first match of its queue (TAB-005 AC1: only a table's
   // current match is called); one moved or pushed behind another becomes `scheduled` again.
-  const statusAfter = (m: Match, index: number): Match['status'] => (m.status === 'called' && index > 0 ? 'scheduled' : m.status);
+  const inPlayAt = (tableId: string) => queues.find((q) => q.tableId === tableId)?.inPlay !== undefined;
+  const statusAfter = (m: Match, tableId: string, index: number): Match['status'] =>
+    m.status === 'called' && (index > 0 || inPlayAt(tableId)) ? 'scheduled' : m.status;
 
   const written: QueueChangeResult['matches'] = [];
   const namedIds = new Set(named.map((n) => n.id));
@@ -225,12 +228,12 @@ async function applyChange(
   for (const n of named) {
     const m = byId.get(n.id) as Match;
     const t = target.get(n.id) as { tableId: string; queuePosition: number; index: number };
-    record(await updateMatchGuarded(tx, n.id, n.version, { tableId: t.tableId, queuePosition: t.queuePosition, status: statusAfter(m, t.index) }));
+    record(await updateMatchGuarded(tx, n.id, n.version, { tableId: t.tableId, queuePosition: t.queuePosition, status: statusAfter(m, t.tableId, t.index) }));
   }
   for (const [id, t] of target) {
     if (namedIds.has(id)) continue;
     const m = byId.get(id) as Match;
-    const status = statusAfter(m, t.index);
+    const status = statusAfter(m, t.tableId, t.index);
     if (m.tableId === t.tableId && m.queuePosition === t.queuePosition && m.status === status) continue;
     // Shifted only: raise the version, keep updated_at (a called match's no-show timer runs from it).
     // Guarded by version and status, so a match that changed under us (started, scored) is a 409.
@@ -251,6 +254,14 @@ async function applyChange(
     record(row);
   }
 
+  // The refill also called every table's new first match (a `match` event each). Show those matches in
+  // the answer too, also one that was called but not moved (its version rose).
+  for (const c of refill.called ?? []) {
+    const [row] = await tx.select().from(matches).where(eq(matches.id, c.matchId)).limit(1);
+    const known = written.find((x) => x.id === c.matchId);
+    if (known) Object.assign(known, { status: row.status, version: row.version });
+    else record(row);
+  }
   // One sorted batch: every table the change or the refill touched gets exactly one event.
   const affectedTableIds = [...new Set([...affected, ...refill.affectedTableIds])].sort();
   await emitQueueChanged(tx, affectedTableIds);
