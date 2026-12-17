@@ -1,76 +1,70 @@
 import { eq } from 'drizzle-orm';
-import pg from 'pg';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import * as schema from '../../db/schema.js';
-import { user, account } from './schema.js';
+import type { Db } from '../../lib/db.js';
 import { createLogger } from '../../lib/logger.js';
+import { account, user } from './schema.js';
+import { assertPasswordLength, hashAdminPassword, normalizeEmail, safeDbErrorCode } from './credentials.js';
 
 const logger = createLogger();
 
-export async function createAdminAccount(email: string, password: string, name = 'Admin User', providedDb?: unknown): Promise<void> {
-  let db: ReturnType<typeof drizzle<typeof schema>>;
-  let pool: pg.Pool | undefined;
+/**
+ * Operator command (`pnpm --filter server admin:create`): creates an admin, or sets the role and
+ * the password of an existing account. Unlike the start-up seed this one changes an existing
+ * account on purpose (a reset by the person with shell access). The password is stored hashed
+ * with Better Auth's function; nothing about the account is logged (FAC-016).
+ */
+export async function createAdminAccount(email: string, password: string, name: string | undefined, db: Db): Promise<void> {
+  assertPasswordLength(password, 'The password');
+  const normalizedEmail = normalizeEmail(email);
+  const passwordHash = await hashAdminPassword(password);
+  const displayName = name?.trim() || 'Admin User';
 
-  if (providedDb) {
-    db = providedDb as ReturnType<typeof drizzle<typeof schema>>;
-  } else {
-    const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
-    pool = new pg.Pool({ connectionString });
-    db = drizzle(pool, { schema });
-  }
-
+  let failureCode: string | undefined;
   try {
-    const existing = await db.select().from(user).where(eq(user.email, email)).limit(1);
-    const now = new Date();
-    const userId = `admin-${globalThis.crypto.randomUUID()}`;
+    await createInTransaction(db, normalizedEmail, passwordHash, displayName);
+  } catch (err) {
+    // Never log or rethrow Drizzle's text: it carries the query's values (FAC-016).
+    failureCode = safeDbErrorCode(err);
+  }
+  if (failureCode) {
+    logger.error('Failed to create the admin account', { code: failureCode });
+    throw new Error(`ADMIN_CREATE_FAILED (${failureCode})`);
+  }
+  logger.info('Admin account created or updated');
+}
 
-    if (existing.length > 0) {
-      // Update role & password/account if exists, or insert new credential account
-      await db.update(user).set({ role: 'admin', updatedAt: now }).where(eq(user.email, email));
-      const targetUser = existing[0];
-      const existingAccount = await db.select().from(account).where(eq(account.userId, targetUser.id)).limit(1);
-      if (existingAccount.length > 0) {
-        await db.update(account).set({ password, updatedAt: now }).where(eq(account.userId, targetUser.id));
-      } else {
-        await db.insert(account).values({
-          id: `acc-${globalThis.crypto.randomUUID()}`,
-          accountId: targetUser.id,
-          providerId: 'credential',
-          userId: targetUser.id,
-          password,
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
-    } else {
-      await db.insert(user).values({
-        id: userId,
-        name,
-        email,
+async function createInTransaction(db: Db, normalizedEmail: string, passwordHash: string, displayName: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const now = new Date();
+    const [existing] = await tx
+      .insert(user)
+      .values({
+        id: `admin-${globalThis.crypto.randomUUID()}`,
+        name: displayName,
+        email: normalizedEmail,
         emailVerified: true,
         role: 'admin',
         createdAt: now,
         updatedAt: now,
-      });
+      })
+      .onConflictDoUpdate({
+        target: user.email,
+        set: { role: 'admin', emailVerified: true, updatedAt: now },
+      })
+      .returning({ id: user.id });
 
-      await db.insert(account).values({
+    const [credential] = await tx.select({ id: account.id }).from(account).where(eq(account.userId, existing.id)).limit(1);
+    if (credential) {
+      await tx.update(account).set({ password: passwordHash, updatedAt: now }).where(eq(account.id, credential.id));
+    } else {
+      await tx.insert(account).values({
         id: `acc-${globalThis.crypto.randomUUID()}`,
-        accountId: userId,
+        accountId: existing.id,
         providerId: 'credential',
-        userId: userId,
-        password,
+        userId: existing.id,
+        password: passwordHash,
         createdAt: now,
         updatedAt: now,
       });
     }
-
-    logger.info('Admin account created/updated successfully');
-  } catch (err) {
-    logger.error('Failed to create admin account', { err: String(err) });
-    throw err;
-  } finally {
-    if (pool) {
-      await pool.end();
-    }
-  }
+  });
 }

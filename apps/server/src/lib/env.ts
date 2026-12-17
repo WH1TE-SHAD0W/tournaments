@@ -69,6 +69,12 @@ const portSchema = z
   })
   .pipe(z.number().int().min(1).max(65535));
 
+/** Minimum length of an admin password from the environment (ADM-001 AC3); also Better Auth's limit. */
+export const ADMIN_PASSWORD_MIN_LENGTH = 12;
+
+/** An empty value (`ADMIN_1_EMAIL=` or Compose's `${VAR:-}`) counts as not set. */
+const emptyAsUnset = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
@@ -84,6 +90,12 @@ export const envSchema = z.object({
   SMTP_PASS: z.string().trim().min(1).optional(),
   SMTP_FROM: z.string().trim().min(1).optional(),
   SENTRY_DSN: z.string().trim().min(1).refine(isSentryDsn).optional(),
+  ADMIN_1_EMAIL: z.preprocess(emptyAsUnset, z.string().trim().email().optional()),
+  ADMIN_1_PASSWORD: z.preprocess(emptyAsUnset, z.string().min(ADMIN_PASSWORD_MIN_LENGTH).optional()),
+  ADMIN_1_NAME: z.preprocess(emptyAsUnset, z.string().trim().optional()),
+  ADMIN_2_EMAIL: z.preprocess(emptyAsUnset, z.string().trim().email().optional()),
+  ADMIN_2_PASSWORD: z.preprocess(emptyAsUnset, z.string().min(ADMIN_PASSWORD_MIN_LENGTH).optional()),
+  ADMIN_2_NAME: z.preprocess(emptyAsUnset, z.string().trim().optional()),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
