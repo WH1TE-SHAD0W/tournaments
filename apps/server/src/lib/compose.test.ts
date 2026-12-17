@@ -68,3 +68,23 @@ describe('compose/compose.yml (PLT-008)', () => {
     expect(composeText).not.toMatch(/https?:\/\/(?!127\.0\.0\.1)/);
   });
 });
+
+describe('SMTP settings in every Compose file (ADM-001 AC1, #698)', () => {
+  const smtpNames = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'];
+  const composeExample = readFileSync(resolve(REPO_ROOT, 'compose/.env.example'), 'utf8');
+
+  for (const file of ['compose.yml', 'staging.yml', 'production.yml']) {
+    it(`ADM-001 AC1: compose/${file} passes the five SMTP settings to the app as optional`, () => {
+      const text = readFileSync(resolve(REPO_ROOT, 'compose', file), 'utf8');
+      for (const name of smtpNames) {
+        expect(text).toMatch(new RegExp(`^\\s+${name}: \\$\\{${name}:-\\}\\r?$`, 'm'));
+      }
+    });
+  }
+
+  it('ADM-001 AC1: compose/.env.example lists the five SMTP settings empty', () => {
+    for (const name of smtpNames) {
+      expect(composeExample).toMatch(new RegExp(`^${name}=\\r?$`, 'm'));
+    }
+  });
+});
