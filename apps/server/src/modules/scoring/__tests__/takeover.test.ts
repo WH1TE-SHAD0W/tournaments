@@ -1,0 +1,251 @@
+import { describe, it, expect } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
+import { createTestDatabase } from '../../../lib/test-db.js';
+import { registerErrorHandlers } from '../../../lib/errors.js';
+import { createRefereeAuthRoutes } from '../auth.js';
+import { updateTournamentDetails, hashPin } from '../../tournament/service.js';
+import { divisions } from '../../divisions/schema.js';
+import { players } from '../../registration/schema.js';
+import { tables } from '../../tables/schema.js';
+import { tournaments } from '../../tournament/schema.js';
+import { auditEntries } from '../../audit/schema.js';
+import { games, matches } from '../schema.js';
+import { liveMatchStates } from '../live-schema.js';
+
+type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
+
+interface Fx {
+  app: Hono;
+  cookie: string;
+  id: string;
+  db: TestDb;
+}
+
+async function setup(db: TestDb, over: Partial<typeof matches.$inferInsert> = {}, liveOver: Partial<typeof liveMatchStates.$inferInsert> = {}): Promise<Fx> {
+  await updateTournamentDetails(db, { refereePinHash: await hashPin('1234'), pinVersion: 1 }, 'admin@tournaments.sk');
+  const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
+  registerErrorHandlers(app);
+  const signin = await app.request('/api/referee/signin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: '1234' }),
+  });
+  const cookie = signin.headers.get('set-cookie')!.split(';')[0];
+  const [t] = await db.select().from(tournaments).limit(1);
+  await db.insert(divisions).values({ id: 'div-a', tournamentId: t.id, name: 'Muži', stage: 'group_stage' });
+  await db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1', status: 'in_play' });
+  const ps = await db.insert(players).values(
+    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+  ).returning();
+  const id = randomUUID();
+  await db.insert(matches).values({
+    id, divisionId: 'div-a', round: 1, playerAId: ps[0].id, playerBId: ps[1].id, tableId: 't1', status: 'in_play',
+    bestOf: 3, refereeName: 'Dušan', lockDeviceId: 'device-1', lockExpiry: new Date(Date.now() + 60_000), ...over,
+  });
+  await db.insert(liveMatchStates).values({ matchId: id, currentSet: 1, firstServer: 'A', ...liveOver });
+  await db.insert(games).values({ id: randomUUID(), matchId: id, index: 1, startedAt: new Date() });
+  return { app, cookie, id, db };
+}
+
+const tapBody = (over: Record<string, unknown> = {}) => ({ version: 1, seq: 1, player: 'A', deviceId: 'device-1', ...over });
+const takeBody = (over: Record<string, unknown> = {}) => ({ version: 1, refereeName: 'Mária', confirmed: true, deviceId: 'device-2', ...over });
+
+function post(f: Fx, path: string, payload: unknown, requestId: string = randomUUID()): Promise<Response> {
+  return Promise.resolve(
+    f.app.request(`/api/referee/matches/${f.id}/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie: f.cookie, 'x-request-id': requestId },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+const takeover = (f: Fx, payload: unknown) => post(f, 'takeover', payload);
+const tap = (f: Fx, payload: unknown) => post(f, 'tap', payload);
+
+async function matchRow(f: Fx) {
+  return (await f.db.select().from(matches).where(eq(matches.id, f.id)))[0];
+}
+async function live(f: Fx) {
+  return (await f.db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, f.id)))[0];
+}
+
+describe('SCO-004: taking over a locked match', () => {
+  it('SCO-004 AC2: without the confirmation a live lock is refused with MATCH_LOCKED and the state, and nothing changes', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await takeover(f, takeBody({ confirmed: false }));
+      expect(res.status).toBe(409);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ code: 'MATCH_LOCKED', match: { id: f.id, version: 1, locked: true } });
+      expect(text).not.toMatch(/device-1|Dušan|lockDeviceId|refereeName/);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', refereeName: 'Dušan', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC2: a confirmed takeover moves the lock, stores the typed name, raises the version and audits both device ids', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await takeover(f, takeBody());
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ takeover: { version: 2, match: { id: f.id, version: 2, locked: true, live: { lastTapSeq: 0 } } } });
+      expect(text).not.toMatch(/device-1|device-2|Dušan|Mária|lockDeviceId|refereeName|undoHistory/);
+      const row = await matchRow(f);
+      expect(row).toMatchObject({ lockDeviceId: 'device-2', refereeName: 'Mária', version: 2 });
+      const ttl = row.lockExpiry!.getTime() - Date.now();
+      expect(ttl).toBeGreaterThan(110_000);
+      expect(ttl).toBeLessThan(125_000);
+      const audit = (await db.select().from(auditEntries)).filter((a) => a.what === 'match.takeover');
+      expect(audit).toHaveLength(1);
+      expect(audit[0].matchId).toBe(f.id);
+      expect(audit[0].who).toBe('referee: Mária (device-2)');
+      expect(audit[0].before).toMatchObject({ version: 1, lockDeviceId: 'device-1' });
+      expect(audit[0].after).toMatchObject({ version: 2, lockDeviceId: 'device-2' });
+      // The old referee's name is nowhere in the entry (a deletion by name could not find it there).
+      expect(JSON.stringify(audit[0])).not.toContain('Dušan');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC1 & AC2: an expired lock is taken over without confirmation', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { lockExpiry: new Date(Date.now() - 1000) });
+      const res = await takeover(f, takeBody({ confirmed: false }));
+      expect(res.status).toBe(200);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-2', version: 2 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC4: after the takeover the old device is refused with the state, the new one scores on, and the undo history is kept', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { pointsA: 1, pointsB: 1, lastTapSeq: 2, undoHistory: { pointHistory: [1, 2], setPointHistory: [] } });
+      expect((await takeover(f, takeBody())).status).toBe(200);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [1, 2], setPointHistory: [] });
+
+      const old = await tap(f, tapBody({ version: 1, seq: 3 }));
+      expect(old.status).toBe(409);
+      const oldText = await old.text();
+      expect(JSON.parse(oldText)).toMatchObject({ code: 'MATCH_LOCKED', match: { id: f.id, version: 2, live: { pointsA: 1, pointsB: 1, lastTapSeq: 2 } } });
+      expect(oldText).not.toMatch(/device-2|Mária/);
+      expect(await live(f)).toMatchObject({ pointsA: 1, pointsB: 1, lastTapSeq: 2 });
+
+      const mine = await tap(f, tapBody({ version: 2, seq: 3, deviceId: 'device-2' }));
+      expect(mine.status).toBe(200);
+      expect((await live(f)).undoHistory).toEqual({ pointHistory: [1, 2, 1], setPointHistory: [] });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC2: the device that holds the lock cannot take it over again; a stale version is refused with the state', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const own = await takeover(f, takeBody({ deviceId: 'device-1' }));
+      expect(own.status).toBe(409);
+      expect(await own.json()).toMatchObject({ code: 'INVALID_STATE' });
+      const stale = await takeover(f, takeBody({ version: 7 }));
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toMatchObject({ code: 'STALE_VERSION', match: { version: 1 } });
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC1: a body without the confirmation flag is a 400 and a match that is not in play is INVALID_STATE', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { status: 'scheduled', tableId: null });
+      const bad = await takeover(f, { version: 1, refereeName: 'Mária', deviceId: 'device-2' });
+      expect(bad.status).toBe(400);
+      const res = await takeover(f, takeBody());
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC2: two devices taking over at the same moment, one wins and the other is refused with the state', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const [a, b] = await Promise.all([
+        takeover(f, takeBody({ deviceId: 'device-2', refereeName: 'Mária' })),
+        takeover(f, takeBody({ deviceId: 'device-3', refereeName: 'Peter' })),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      const winner = a.status === 200 ? 'device-2' : 'device-3';
+      const loser = a.status === 200 ? b : a;
+      expect(await loser.json()).toMatchObject({ code: 'STALE_VERSION', match: { version: 2 } });
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: winner, version: 2 });
+      expect((await db.select().from(auditEntries)).filter((x) => x.what === 'match.takeover')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  async function holdRows(f: Fx) {
+    const c = await f.db.$client.connect();
+    await c.query('BEGIN');
+    await c.query('select 1 from matches m join live_match_states l on l.match_id = m.id where m.id = $1 for update of m, l', [f.id]);
+    return c;
+  }
+  const pause = () => new Promise((r) => setTimeout(r, 250));
+
+  it('SCO-004 AC4 & LIV-003: a tap of the old device that waits for the takeover is applied first when it came first, never lost or counted twice', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const c = await holdRows(f);
+      const tapping = tap(f, tapBody());
+      await pause();
+      const taking = takeover(f, takeBody());
+      await pause();
+      await c.query('COMMIT');
+      c.release();
+      const [t, k] = await Promise.all([tapping, taking]);
+      expect(t.status).toBe(200);
+      expect(k.status).toBe(200);
+      expect(await k.json()).toMatchObject({ takeover: { match: { live: { pointsA: 1, lastTapSeq: 1 } } } });
+      expect(await live(f)).toMatchObject({ pointsA: 1, lastTapSeq: 1 });
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC4: a tap of the old device that waits behind the takeover is refused with the state and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const c = await holdRows(f);
+      const taking = takeover(f, takeBody());
+      await pause();
+      const tapping = tap(f, tapBody());
+      await pause();
+      await c.query('COMMIT');
+      c.release();
+      const [t, k] = await Promise.all([tapping, taking]);
+      expect(k.status).toBe(200);
+      expect(t.status).toBe(409);
+      expect(await t.json()).toMatchObject({ code: 'MATCH_LOCKED', match: { version: 2, live: { pointsA: 0, lastTapSeq: 0 } } });
+      expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(0);
+    } finally {
+      await cleanup();
+    }
+  });
+});

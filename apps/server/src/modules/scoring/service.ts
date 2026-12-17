@@ -89,6 +89,7 @@ export async function createMatch(
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
 export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError, type StartMatchInput } from './start-match.js';
 export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type ConfirmSetResult } from './confirm-set.js';
+export { takeOverMatch, takeoverBodySchema, type TakeoverInput, type TakeoverResult } from './takeover.js';
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {

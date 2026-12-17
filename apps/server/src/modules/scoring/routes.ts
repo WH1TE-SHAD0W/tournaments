@@ -3,7 +3,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, confirmSetBodySchema, confirmSetForMatch, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, tapBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, confirmSetBodySchema, confirmSetForMatch, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, takeOverMatch, takeoverBodySchema, tapBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -80,6 +80,23 @@ export function createRefereeMatchRoutes(db: Db) {
           const result = await confirmSetForMatch(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
           return c.json({ confirm: result.value }, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-004 AC2, AC4: move the lock to this device after the confirmation screen. Same order as the others.
+    .post(
+      '/:id/takeover',
+      idempotent,
+      validateRequest({ body: takeoverBodySchema }),
+      async (c) => {
+        const input = takeoverBodySchema.parse(await c.req.json());
+        try {
+          const result = await takeOverMatch(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json({ takeover: result.value }, 200);
         } catch (err) {
           if (err instanceof MatchBusyError) c.header('Retry-After', '1');
           throw err;
