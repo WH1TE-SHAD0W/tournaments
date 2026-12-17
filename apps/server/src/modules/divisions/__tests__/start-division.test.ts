@@ -27,9 +27,8 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
-        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)),
+        new Hono().route('/api/divisions', createDivisionsRoutes(db)),
       );
 
       const service = createDivisionsService();
@@ -43,7 +42,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         sexRule: 'male',
         groupSize: 3,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',
@@ -144,12 +143,12 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const publicApp = createApp({ db });
+      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const adminApp = registerErrorHandlers(
         new Hono()
           .route('/api/tournament', createTournamentRoutes(db, mockAdminAuth))
-          .route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)),
+          .route('/api/divisions', createDivisionsRoutes(db)),
       );
 
       // Open public registration window
@@ -175,7 +174,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         sexRule: 'male',
         groupSize: 3,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',
@@ -190,7 +189,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         sexRule: 'female',
         groupSize: 3,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',
@@ -205,7 +204,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         sexRule: 'any',
         groupSize: 3,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',
@@ -366,9 +365,8 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
-        new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)),
+        new Hono().route('/api/divisions', createDivisionsRoutes(db)),
       );
 
       // Unknown division -> 404 NOT_FOUND
@@ -390,7 +388,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
         sexRule: 'any',
         groupSize: 4,
         qualifiersCount: 2,
-        bracketMode: 'single_elimination',
+        bracketMode: 'byes',
         tieDecider: 'head_to_head',
         bestOfOverrides: '{}',
         stage: 'pool',

@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, QrCode } from "lucide-react";
 import {
   buildPersonalLink,
   extractTokenFromPersonalLink,
+  isPersonalLinkStored,
   storePersonalLink,
   useStoredPersonalLink,
 } from "@/lib/personal-link";
@@ -36,6 +37,8 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
   }, [propToken]);
 
   const effectiveToken = propToken ?? storedToken ?? "";
+  // The browser may refuse to keep the link (blocked or full storage): then the player must save it by hand.
+  const notSaved = Boolean(effectiveToken) && storedToken !== effectiveToken && !isPersonalLinkStored(effectiveToken);
   const profilePath = useMemo(() => {
     if (propToken) return buildPersonalLink(propToken);
     return storedPersonalLink || "/player";
@@ -148,6 +151,7 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
             </button>
           </div>
 
+          {notSaved && <p className="link-not-saved-message text-xs text-destructive font-medium mb-2" role="alert">{t("linkNotSaved")}</p>}
           {copied && <p className="copied-message text-xs text-emerald-500 font-medium mb-2" role="status">{t("linkCopied")}</p>}
           <p className="qr-card-note text-xs text-muted-foreground text-center mt-2">{t("qrNote")}</p>
         </section>

@@ -15,5 +15,6 @@
   "STALE_VERSION": "Údaje zápasu boli medzitým zmenené. Obnovte stav a skúste to znova.",
   "INVALID_STATE": "Túto akciu nie je možné vykonať v aktuálnom stave.",
   "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
+  "SERVER_BUSY": "Server je práve vyťažený. Skúste to prosím znova.",
   "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova."
 }

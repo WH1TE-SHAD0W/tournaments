@@ -18,6 +18,12 @@ export interface MatchScoreState {
   readonly setIndex: number; // 0-indexed current set
   readonly lastScorer?: 1 | 2;
   readonly pointHistory?: readonly (1 | 2)[];
+  /**
+   * Who scored each point of the confirmed sets, in order, so that undo is exact back to 0-0 of the
+   * match (RUL-003). Entry i belongs to `sets[i]`; an empty entry means the order is not known. Only
+   * what `confirmSet` copied from `pointHistory` is in it, so a caller that never passes it still works.
+   */
+  readonly setPointHistory?: readonly (readonly (1 | 2)[])[];
 }
 
 /**

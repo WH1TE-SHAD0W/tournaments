@@ -87,6 +87,9 @@ export async function createMatch(
 // The match-version guard for the other scoring endpoints and modules (ADR 0011). The state reader
 // and the error body types stay private to this module.
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
+export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError, type StartMatchInput } from './start-match.js';
+export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
+export { findInPlayConflict } from './play-conflicts.js';
 export {
   MatchConflictError,
   matchVersionSchema,
@@ -109,7 +112,7 @@ export interface RefereeListMatch {
   id: string;
   version: number;
   status: 'scheduled' | 'called' | 'in_play';
-  stage: 'group' | 'playoff';
+  stage: 'group' | 'playoff' | 'decider';
   round: number;
   queuePosition: number | null;
   divisionName: string;
