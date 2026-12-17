@@ -155,7 +155,9 @@ server is the authority; the phone uses the same functions for prompts and offli
      then set and point difference, as the mini-table of RUL-008 item 3); between players of different
      groups it separates nothing, because they have not played each other; the set and point
      differences leave out the last-placed players of larger groups as in RUL-009 item 2; a play-in
-     counts a walkover as a result and refuses any other number than two players for one spot.
+     counts a walkover as a result and refuses any other number than two players; with one spot it
+     decides who takes it, with none or all it decides only their order. A walkover counts as played for
+     head-to-head. Players who are level are never listed in an order; they stay one rank, or tied.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
   schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
   the decider only for players still tied (item 1). How item 4 counts is settled by default.
