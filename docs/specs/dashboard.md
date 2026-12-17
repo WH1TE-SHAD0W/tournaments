@@ -56,7 +56,7 @@ projector.
 
 ### DSH-006 Player view
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the player screen waits for its web issue
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
