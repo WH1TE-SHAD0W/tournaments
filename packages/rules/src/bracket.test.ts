@@ -41,8 +41,8 @@ describe('buildBracket byes mode (RUL-011)', () => {
   });
 
   it('RUL-011 AC1: 0 and 1 qualifiers give no matches', () => {
-    expect(buildBracket(qs(0))).toEqual({ mode: 'byes', size: 0, rounds: 0, matches: [], byes: [] });
-    expect(buildBracket(qs(1))).toEqual({ mode: 'byes', size: 1, rounds: 0, matches: [], byes: [] });
+    expect(buildBracket(qs(0))).toEqual({ mode: 'byes', size: 0, rounds: 0, matches: [], byes: [], groupClashes: 0 });
+    expect(buildBracket(qs(1))).toEqual({ mode: 'byes', size: 1, rounds: 0, matches: [], byes: [], groupClashes: 0 });
   });
 
   it('RUL-011 AC1: 2 qualifiers are a single final', () => {
@@ -166,8 +166,8 @@ describe('buildBracket play-in mode (RUL-011 AC3)', () => {
   });
 
   it('RUL-011 AC3: 0 and 1 qualifiers give no matches', () => {
-    expect(buildBracket(qs(0), 'play_in')).toEqual({ mode: 'play_in', size: 0, rounds: 0, matches: [], byes: [] });
-    expect(buildBracket(qs(1), 'play_in')).toEqual({ mode: 'play_in', size: 1, rounds: 0, matches: [], byes: [] });
+    expect(buildBracket(qs(0), 'play_in')).toEqual({ mode: 'play_in', size: 0, rounds: 0, matches: [], byes: [], groupClashes: 0 });
+    expect(buildBracket(qs(1), 'play_in')).toEqual({ mode: 'play_in', size: 1, rounds: 0, matches: [], byes: [], groupClashes: 0 });
   });
 
   it('RUL-011 AC3: 2 qualifiers are a single final, no preliminary round', () => {
@@ -280,7 +280,7 @@ describe('buildBracket third-place match (RUL-011 AC1)', () => {
           }
           expect(thirds).toHaveLength(1);
           const third = thirds[0]!;
-          expect(third).toMatchObject({ key: 'T1', round: b.rounds, nextMatchKey: null, nextSlot: null });
+          expect(third).toMatchObject({ key: 'T1', round: b.rounds, position: 2, nextMatchKey: null, nextSlot: null });
           expect(third.key).not.toBe(last.key);
           expect(b.matches[b.matches.length - 2]).toBe(third); // just before the final
 
@@ -319,12 +319,17 @@ describe('buildBracket third-place match (RUL-011 AC1)', () => {
     expect(semis[1]!.slotA).toMatchObject({ kind: 'seed', seed: 2 });
   });
 
-  it('RUL-011 AC1: worked example, 7 groups top 2 (14 qualifiers; a tied last spot would make 15)', () => {
-    for (const n of [14, 15]) {
-      const b = buildBracket(qs(n));
-      expect(b.size).toBe(16);
-      expect(b.matches.filter((m) => m.loserNextMatchKey === 'T1')).toHaveLength(2);
-    }
+  it('RUL-011 AC1: worked example, 7 groups top 2 (14 qualifiers; a tie for the last spot is settled by a decider, so the count stays 14)', () => {
+    const b = buildBracket(qs(14));
+    expect(b.size).toBe(16);
+    expect(b.matches.filter((m) => m.loserNextMatchKey === 'T1')).toHaveLength(2);
+  });
+
+  it('RUL-011 AC1: 15 qualifiers fill a bracket of 16 with one bye', () => {
+    const b = buildBracket(qs(15));
+    expect(b.size).toBe(16);
+    expect(b.byes).toEqual([1]);
+    expect(b.matches.filter((m) => m.loserNextMatchKey === 'T1')).toHaveLength(2);
   });
 
   it('RUL-011 AC3: play-in pairs sum to a constant and winners take the slot of the better seed', () => {

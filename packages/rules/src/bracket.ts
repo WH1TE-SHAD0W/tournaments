@@ -8,7 +8,11 @@
  * and the links to the next match for its winner and its loser.
  */
 
+import { placeGroupMates } from './bracketPlacement.js';
 import type { Qualifier } from './qualifiers.js';
+
+/** What `buildBracket` needs of a qualifier; without a `groupId` nobody is a group-mate. */
+export type BracketQualifier = Pick<Qualifier, 'seed' | 'playerId'> & { readonly groupId?: string };
 
 /** Where a slot of a bracket match gets its player from. */
 export type SlotSource =
@@ -32,13 +36,17 @@ export interface BracketMatch {
   /** Main bracket: 1 is its first round, the last round is the final. Play-in matches: 0.
    * The third-place match has the round of the final. */
   readonly round: number;
-  /** 1-based position within the round, top of the draw first. */
+  /**
+   * 1-based position within the round, top of the draw first. The third-place match is position 2
+   * of the final's round (the final is position 1); use `stage` or the list order, not the
+   * position, to tell them apart.
+   */
   readonly position: number;
   readonly slotA: SlotSource;
   readonly slotB: SlotSource;
-  /** Key of the match the winner goes to; null for the final. */
+  /** Key of the match the winner goes to; null for the final and the third-place match. */
   readonly nextMatchKey: string | null;
-  /** Slot of the next match the winner takes; null for the final. */
+  /** Slot of the next match the winner takes; null for the final and the third-place match. */
   readonly nextSlot: SlotName | null;
   /** Semi-finals only: key of the third-place match the loser goes to; otherwise null. */
   readonly loserNextMatchKey: string | null;
@@ -64,8 +72,13 @@ export interface Bracket {
    * the last match. Matches that would only hold a bye are not listed.
    */
   readonly matches: readonly BracketMatch[];
-  /** Byes mode: seeds that skip round 1 (empty in play-in mode); they are the slot sources of round 2 matches), best first. */
+  /** Byes mode: seeds that skip round 1 (empty in play-in mode); they are the slot sources of round 2 matches, best first. */
   readonly byes: readonly number[];
+  /**
+   * Number of matches whose two players both come straight from the qualifiers (round 1 of the
+   * main bracket, or a play-in) and are from the same group. 0 whenever separation was possible.
+   */
+  readonly groupClashes: number;
 }
 
 /** Next power of two at or above n (1 for n <= 1). */
@@ -107,9 +120,14 @@ const keyOf = (round: number, position: number): string => `R${round}M${position
  * power of two and the top seeds get the byes. Play-in mode: the lowest qualifiers play a
  * preliminary round into a main bracket of the largest power of two not above n. With two real
  * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
+ *
+ * Group-mates are kept apart in a player's first match wherever possible (AC5): seeds stay as
+ * given and only the draw slots of the weaker players of each pair change, minimally and
+ * deterministically; see `bracketPlacement.ts` for the allowed moves and the exact objective.
+ * Cost is O(n^3) in the worst case (n <= 64 qualifiers: a few milliseconds).
  */
 export function buildBracket(
-  qualifiers: readonly Pick<Qualifier, 'seed' | 'playerId'>[],
+  qualifiers: readonly BracketQualifier[],
   mode: BracketMode = 'byes',
 ): Bracket {
   const bySeed = [...qualifiers].sort((a, b) => a.seed - b.seed);
@@ -117,16 +135,23 @@ export function buildBracket(
   bySeed.forEach((q, i) => {
     if (q.seed !== i + 1) throw new RangeError('seeds must be 1..n, each once');
   });
-  if (n < 2) return { mode, size: n, rounds: 0, matches: [], byes: [] };
+  if (n < 2) return { mode, size: n, rounds: 0, matches: [], byes: [], groupClashes: 0 };
 
   const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
   const rounds = Math.log2(size);
   const order = seedingOrder(size);
-  const plainSource = (seed: number): SlotSource => ({
-    kind: 'seed',
-    seed,
-    playerId: bySeed[seed - 1]!.playerId,
+  const occupant = placeGroupMates({
+    mode,
+    n,
+    size,
+    order,
+    groupOf: (seed) => bySeed[seed - 1]!.groupId,
   });
+  // Source for the player standing in the slot of `slotSeed` (the same seed unless moved).
+  const plainSource = (slotSeed: number): SlotSource => {
+    const seed = occupant.get(slotSeed)!;
+    return { kind: 'seed', seed, playerId: bySeed[seed - 1]!.playerId };
+  };
 
   // Play-in: the lowest 2k seeds (k = n - size) pair best against worst, seed size-k+j against
   // seed n-j+1; the winner takes the main-bracket slot of the better seed.
@@ -220,5 +245,10 @@ export function buildBracket(
     };
     withLinks.splice(withLinks.length - 1, 0, third); // the final stays last
   }
-  return { mode, size, rounds, matches: withLinks, byes: byes.sort((x, y) => x - y) };
+  const groupClashes = withLinks.filter((m) => {
+    if (m.slotA.kind !== 'seed' || m.slotB.kind !== 'seed') return false;
+    const g = bySeed[m.slotA.seed - 1]!.groupId;
+    return g !== undefined && g === bySeed[m.slotB.seed - 1]!.groupId;
+  }).length;
+  return { mode, size, rounds, matches: withLinks, byes: byes.sort((x, y) => x - y), groupClashes };
 }
