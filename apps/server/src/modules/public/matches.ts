@@ -9,7 +9,7 @@ import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { searchName } from '../../lib/search.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
-import type { PublicMatches } from './schemas.js';
+import type { PublicFixture, PublicMatches } from './schemas.js';
 import type { MatchesQuery } from './queries.js';
 
 const FILTER_STATUSES = {
@@ -102,4 +102,70 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
     limit: query.limit,
     offset: query.offset,
   };
+}
+
+/**
+ * REG-003 item 3 / DSH-006: every match one player is in, any division and stage, in the public fixture shape.
+ * The same joins and game reads as the list above; ordered group, decider, playoff, then round and id.
+ * Two queries whatever the number of matches.
+ */
+/** A player fixture plus the queue facts the next-match pick needs; these never leave the server. */
+export interface PlayerFixtureRow {
+  fixture: PublicFixture;
+  tableId: string | null;
+  queuePosition: number | null;
+}
+
+export async function getPlayerFixtures(db: Db, playerId: string): Promise<PlayerFixtureRow[]> {
+  const playerA = alias(players, 'player_a');
+  const playerB = alias(players, 'player_b');
+  const rows = await db
+    .select({
+      id: matches.id,
+      status: matches.status,
+      bestOf: matches.bestOf,
+      stage: matches.stage,
+      round: matches.round,
+      playerAId: matches.playerAId,
+      playerBId: matches.playerBId,
+      winnerId: matches.winnerId,
+      playerAName: playerA.name,
+      playerBName: playerB.name,
+      tableLabel: tables.label,
+      tableId: matches.tableId,
+      queuePosition: matches.queuePosition,
+    })
+    .from(matches)
+    .leftJoin(playerA, eq(matches.playerAId, playerA.id))
+    .leftJoin(playerB, eq(matches.playerBId, playerB.id))
+    .leftJoin(tables, eq(matches.tableId, tables.id))
+    .where(or(eq(matches.playerAId, playerId), eq(matches.playerBId, playerId)))
+    .orderBy(
+      sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
+      asc(matches.round),
+      asc(matches.id),
+    );
+  const gameRows = rows.length === 0 ? [] : await db
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .from(games)
+    .where(inArray(games.matchId, rows.map((m) => m.id)));
+  const gamesByMatch = groupGames(gameRows);
+  return rows.map((m) => ({
+    fixture: buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []),
+    tableId: m.tableId,
+    queuePosition: m.queuePosition,
+  }));
+}
+
+/**
+ * The open matches (scheduled, called, in play) queued at the given tables, with their queue position: one query.
+ * Used only to rank a player's own matches among the other open matches of their table (the admin's order).
+ */
+export async function getOpenTableQueues(db: Db, tableIds: readonly string[]): Promise<Array<{ id: string; tableId: string; queuePosition: number | null }>> {
+  if (tableIds.length === 0) return [];
+  const rows = await db
+    .select({ id: matches.id, tableId: matches.tableId, queuePosition: matches.queuePosition })
+    .from(matches)
+    .where(and(inArray(matches.tableId, [...tableIds]), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
+  return rows.filter((r): r is { id: string; tableId: string; queuePosition: number | null } => r.tableId !== null);
 }

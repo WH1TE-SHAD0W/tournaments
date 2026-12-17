@@ -7,6 +7,7 @@ import { refereeMatchesKey, type RefereeMatch } from "./matches-query";
 import { useRefereeMatches } from "./use-referee-matches";
 import {
   canTap,
+  canUndo,
   displayed,
   initialTapState,
   reduceTap,
@@ -17,7 +18,7 @@ import {
   type Stop,
   type TapState,
 } from "./tap-queue";
-import { sendTap } from "./tap-send";
+import { sendTap, sendUndo } from "./tap-send";
 
 /** How long one tap may wait for its answer before it counts as lost and is sent again (same id, same seq). */
 export const SEND_TIMEOUT_MS = 8_000;
@@ -93,11 +94,12 @@ export function useScoring(matchId: string) {
     dispatch({ type: "list", stop: stopOf(match), seed: seedOf(match), fetchedAt: dataUpdatedAt });
   }, [ended, fresh, match, dataUpdatedAt]);
 
+  // One sender: a tap and an undo are never out at the same time (the reducer keeps them apart).
   const head = state.queue[0];
   const version = state.confirmed?.version;
-  const { attempts, sending, stop, retryAfterMs } = state;
+  const { attempts, sending, stop, retryAfterMs, undo } = state;
   useEffect(() => {
-    if (!head || sending || stop !== null || version === undefined) return;
+    if (!head || sending || stop !== null || version === undefined || undo !== null) return;
     const delay = Math.max(retryDelayMs(attempts), retryAfterMs ?? 0);
     const timer = setTimeout(() => {
       if (!alive.current) return;
@@ -124,24 +126,64 @@ export function useScoring(matchId: string) {
       });
     }, delay);
     return () => clearTimeout(timer);
-  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient]);
+  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, undo]);
 
-  const unansweredSince = state.unansweredSince;
+  // The undo's own sender: the same request id, seq and version on every retry (SCO-008, LIV-003 AC3).
+  const undoRequestId = undo?.requestId;
+  const undoSeq = undo?.seq;
+  const undoVersion = undo?.version;
+  const undoSending = undo?.sending ?? false;
+  const undoAttempts = undo?.attempts ?? 0;
+  const undoRetryAfterMs = undo?.retryAfterMs ?? null;
+  useEffect(() => {
+    if (undoRequestId === undefined || undoSeq === undefined || undoVersion === undefined) return;
+    if (undoSending || stop !== null) return;
+    const delay = Math.max(retryDelayMs(undoAttempts), undoRetryAfterMs ?? 0);
+    const timer = setTimeout(() => {
+      if (!alive.current) return;
+      dispatch({ type: "undo-sent" });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+      void sendUndo(matchId, { requestId: undoRequestId, seq: undoSeq, version: undoVersion }, { deviceId: getDeviceId(), signal: controller.signal })
+        .then((outcome) => {
+          clearTimeout(timeout);
+          if (!alive.current) return;
+          const at = Date.now();
+          if (outcome.kind === "applied") {
+            dispatch({ type: "undone", requestId: undoRequestId, reply: outcome.reply });
+          } else if (outcome.kind === "no-answer") {
+            dispatch({ type: "undo-no-answer", requestId: undoRequestId, at, retryAfterMs: outcome.retryAfterMs });
+          } else {
+            dispatch({ type: "undo-refused", requestId: undoRequestId, code: outcome.code, server: outcome.server, at });
+            if (outcome.code !== "SESSION") void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+          }
+        })
+        .catch(() => {
+          clearTimeout(timeout);
+          if (alive.current) dispatch({ type: "undo-no-answer", requestId: undoRequestId, at: Date.now(), retryAfterMs: null });
+        });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [undoRequestId, undoSeq, undoVersion, undoSending, undoAttempts, undoRetryAfterMs, stop, matchId, queryClient]);
+
+  const unansweredSince = state.unansweredSince ?? state.undo?.unansweredSince ?? null;
   useEffect(() => {
     if (unansweredSince === null) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, unansweredSince + DESK_HINT_MS - Date.now()) + 50);
     return () => clearTimeout(timer);
   }, [unansweredSince]);
 
-  // Waiting points are not silently lost: leaving the screen in the app asks first, and reloading the page asks too.
+  // Waiting points and a waiting undo are not silently lost: leaving the screen in the app asks first, and reloading asks too.
+  const waiting = state.queue.length > 0 || state.undo !== null;
   const blocker = useBlocker({
     shouldBlockFn: () => true,
-    disabled: state.queue.length === 0,
-    enableBeforeUnload: state.queue.length > 0,
+    disabled: !waiting,
+    enableBeforeUnload: waiting,
     withResolver: true,
   });
 
   const tap = useCallback((side: Side) => dispatch({ type: "tap", side, requestId: randomRequestId() }), []);
+  const undoLast = useCallback(() => dispatch({ type: "undo-start", requestId: randomRequestId() }), []);
   const leaveToPin = useCallback(() => {
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
     void navigate({ to: "/referee/pin", replace: true });
@@ -164,9 +206,12 @@ export function useScoring(matchId: string) {
     state,
     shown: displayed(state),
     canTap: canTap(state),
-    deskHint: state.unansweredSince !== null && now - state.unansweredSince >= DESK_HINT_MS,
+    deskHint: unansweredSince !== null && now - unansweredSince >= DESK_HINT_MS,
     held: state.holdSince !== null,
     tap,
+    canUndo: canUndo(state),
+    undoWaiting: state.undo !== null,
+    undoLast,
     dismiss,
     retry,
     blocker,

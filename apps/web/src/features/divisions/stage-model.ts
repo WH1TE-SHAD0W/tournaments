@@ -1,0 +1,110 @@
+import { isNoAnswer, RpcError, RpcNetworkError } from '@/lib/rpc';
+import type { AdminDivision } from './divisions-model';
+
+export type Stage = AdminDivision['stage'];
+
+/** The five stages in their order (DIV-004 AC1). A stage never moves back. */
+export const STAGES: readonly Stage[] = ['pool', 'started', 'group_stage', 'playoffs', 'completed'];
+
+/**
+ * The one move a card offers next. `start` is pool -> started (POST /start), `lock` is started -> group_stage (POST /lock).
+ * `bracket` is group_stage -> playoffs and playoffs -> completed: they are shown, not offered, until the bracket exists
+ * (BRK-001 item 3: confirming the bracket moves the division on, and a stage never goes back).
+ */
+export type StageMove = { kind: 'start' | 'lock' } | { kind: 'bracket'; next: 'playoffs' | 'completed' } | null;
+
+export function nextStageMove(stage: Stage): StageMove {
+  switch (stage) {
+    case 'pool':
+      return { kind: 'start' };
+    case 'started':
+      return { kind: 'lock' };
+    case 'group_stage':
+      return { kind: 'bracket', next: 'playoffs' };
+    case 'playoffs':
+      return { kind: 'bracket', next: 'completed' };
+    case 'completed':
+      return null;
+  }
+}
+
+/** Starting and locking are the two moves this screen sends. */
+export type SentMove = 'start' | 'lock';
+
+/**
+ * The lines the confirmation lists for a move. Each one is true for the server code in `service.ts`:
+ * - start (`startDivision`): the groups are generated now, registration for this division closes (other divisions stay
+ *   open), the start time is
+ *   recorded (lockedSummary), groups stay editable until the lock (`loadDivisionForPins` refuses only group_stage and
+ *   later), and rename, split, merge and rule edits refuse any stage but pool.
+ * - lock (`lockDivisionGroupsAndGenerateFixtures`): the groups lock, the Berger matches of every group are created in
+ *   the same transaction, and the first of them enter the table queues (`refillTableQueues` fills the queues to a limited
+ *   depth; the rest follow as tables free up). Every active player needs a place first, and the stage moves on.
+ * The stage itself never goes back (`updateDivisionStage` refuses a backward move; the moves here only go forward).
+ */
+export type ConfirmLine =
+  | 'start.draws'
+  | 'start.registration'
+  | 'start.time'
+  | 'start.stillEditable'
+  | 'start.noRename'
+  | 'start.format'
+  | 'lock.locks'
+  | 'lock.matches'
+  | 'lock.queues'
+  | 'lock.everyPlayer'
+  | 'noBack';
+
+export function confirmLines(move: SentMove): ConfirmLine[] {
+  return move === 'start'
+    ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
+    : ['lock.locks', 'lock.matches', 'lock.queues', 'lock.everyPlayer', 'noBack'];
+}
+
+/** The stage a sent move moves the division to. */
+export function movesTo(move: SentMove): Stage {
+  return move === 'start' ? 'started' : 'group_stage';
+}
+
+export type MoveFailure =
+  | 'moved' // MATCH_LOCKED: another admin moved the division already
+  | 'gone' // 404: the division no longer exists
+  | 'notDrawn' // lock: the groups do not exist yet (400, no field)
+  | 'empty' // start: the division has no players (400, field divisionId)
+  | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
+  | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
+  | 'session' // 401: the admin session ended
+  | 'noAnswer' // no answer: the move may or may not have happened
+  | 'retry' // 409 CONFLICT or REQUEST_IN_PROGRESS: an earlier attempt may be running
+  | 'other'; // any other refusal: its error code is shown
+
+export interface MoveFailureInfo {
+  failure: MoveFailure;
+  /** The server's code, shown for `other` only. */
+  code?: string;
+  /** Whether the list reloads so the card shows the stage the server has. A session that ended is not reloaded. */
+  refresh: boolean;
+  /** Whether the dialog stays open with the same move ready to send again (only a lost answer). */
+  keepDialog: boolean;
+}
+
+/** Maps a refused or lost move to what the screen shows (DIV-004 items 1 and 2, the refusals listed in #273). */
+export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
+  if (isNoAnswer(error) || error instanceof RpcNetworkError) {
+    return { failure: 'noAnswer', refresh: true, keepDialog: true };
+  }
+  if (!(error instanceof RpcError)) return { failure: 'other', code: 'INTERNAL_ERROR', refresh: true, keepDialog: false };
+  if (error.status === 401) return { failure: 'session', refresh: false, keepDialog: false };
+  if (error.code === 'MATCH_LOCKED') return { failure: 'moved', refresh: true, keepDialog: false };
+  if (error.status === 404) return { failure: 'gone', refresh: true, keepDialog: false };
+  if (error.status === 409 && error.code === 'INVALID_STATE') return { failure: 'playerGroup', refresh: true, keepDialog: false };
+  if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
+    if (move === 'start' && error.field === 'divisionId') return { failure: 'empty', refresh: true, keepDialog: false };
+    if (move === 'lock') return { failure: 'notDrawn', refresh: true, keepDialog: false };
+  }
+  if (move === 'start' && error.status === 409 && error.code === 'CONFLICT' && error.field === 'groupId') {
+    return { failure: 'placedNoRoom', refresh: true, keepDialog: false };
+  }
+  if (error.code === 'CONFLICT' || error.code === 'REQUEST_IN_PROGRESS') return { failure: 'retry', refresh: true, keepDialog: false };
+  return { failure: 'other', code: error.code, refresh: true, keepDialog: false };
+}

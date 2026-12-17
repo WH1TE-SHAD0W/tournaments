@@ -34,10 +34,16 @@ let liveTable: typeof import('../../../../../server/src/modules/scoring/live-sch
 let cookie = '';
 let oldDbUrl: string | undefined;
 let faults: Fault[] = [];
-let tapCalls: { matchId: string; requestId: string; seq: number }[] = [];
+let tapCalls: { matchId: string; requestId: string; seq: number; action: 'tap' | 'undo' }[] = [];
 let playerIds: [string, string] = ['', ''];
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The stored version of a match (the version rises when persistent data changes, VERSION RULE in confirm-set.ts). */
+async function versionOf(matchId: string): Promise<number> {
+  const [row] = await database.db.select({ version: matchesTable.version }).from(matchesTable).where(eq(matchesTable.id, matchId));
+  return row.version;
+}
 
 /** A live match (in play, locked by this page's device) with no points yet, on a table of its own. */
 async function createLiveMatch(): Promise<string> {
@@ -142,10 +148,10 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
       if (cookie) headers.set('cookie', cookie);
       const method = init?.method ?? request?.method ?? 'GET';
-      const tap = /\/matches\/([^/]+)\/tap$/.exec(url);
+      const tap = /\/matches\/([^/]+)\/(tap|undo)$/.exec(url);
       if (tap && method === 'POST') {
         const body = JSON.parse(String(init?.body ?? '{}')) as { seq: number };
-        tapCalls.push({ matchId: tap[1], requestId: headers.get('X-Request-ID') ?? '', seq: body.seq });
+        tapCalls.push({ matchId: tap[1], requestId: headers.get('X-Request-ID') ?? '', seq: body.seq, action: tap[2] as 'tap' | 'undo' });
         const fault = faults.shift() ?? 'pass';
         if (fault === 'lose-before-apply') throw new TypeError('network lost');
         const response = await app.request(url, { ...init, method, headers });
@@ -235,6 +241,81 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     expect(await tabTwo.findByRole("button", { name: /Jozef Horváth.*"points":2/ })).toBeTruthy();
     expect(await liveOf(matchId)).toMatchObject({ pointsA: 2, pointsB: 0, lastTapSeq: 2 });
   }, 40_000);
+  it('SCO-008 AC1, LIV-003 AC1: an undo takes back one point on the real server; the database has one point less and the version is unchanged', async () => {
+    const matchId = await createLiveMatch();
+    const versionBefore = await versionOf(matchId);
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    fireEvent.click(panel);
+    fireEvent.click(panel);
+    expect(await screen_.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
+    fireEvent.click(await screen_.findByRole('button', { name: 'score.undo' }));
+    expect(await screen_.findByText('score.announce{"a":1,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen_.container.textContent).toContain('score.undo_done');
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 1, pointsB: 0, lastTapSeq: 3 });
+    expect(await versionOf(matchId)).toBe(versionBefore);
+    expect(tapCalls.filter((c) => c.matchId === matchId && c.action === 'undo')).toHaveLength(1);
+  }, 30_000);
+
+  it('SCO-008 AC1, SCO-006 AC2: an undo that reopens a confirmed set raises the version; the undo of a point and the next tap carry that version', async () => {
+    const matchId = await createLiveMatch();
+    const versionBefore = await versionOf(matchId);
+    const first = mountScreen(matchId);
+    const panel = (await first.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
+    expect(await first.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
+    first.unmount();
+    // The set is confirmed by the server (the confirm screen is not built yet): the stored version rises by one.
+    const confirm = await fetch(`/api/referee/matches/${matchId}/confirm-set`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Request-ID': crypto.randomUUID() },
+      body: JSON.stringify({ version: versionBefore, seq: 12, deviceId: getDeviceId() }),
+    });
+    expect(confirm.status).toBe(200);
+    expect(await versionOf(matchId)).toBe(versionBefore + 1);
+
+    // A new page reads the confirmed score from the list: one set won, the second set open.
+    const second = mountScreen(matchId);
+    fireEvent.click(await second.findByRole('button', { name: 'score.undo' }));
+    expect(await second.findByText('score.set_line{"set":1}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await versionOf(matchId)).toBe(versionBefore + 2);
+    expect(await liveOf(matchId)).toMatchObject({ currentSet: 1, pointsA: 11, pointsB: 0, lastTapSeq: 13 });
+
+    // The reopened set is finished (11:0), so a tap waits: one point undone first, then the tap carries the raised version.
+    fireEvent.click(await second.findByRole('button', { name: 'score.undo' }));
+    expect(await second.findByText('score.announce{"a":10,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
+    fireEvent.click(await second.findByRole('button', { name: /Jozef Horváth/ }));
+    expect(await second.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 11, lastTapSeq: 15 });
+    expect(await versionOf(matchId)).toBe(versionBefore + 2);
+    const tapSent = tapCalls.filter((c) => c.matchId === matchId && c.action === 'tap').pop();
+    expect(tapSent?.seq).toBe(15);
+  }, 60_000);
+
+  it('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same id and seq, and the point is taken back once', async () => {
+    const matchId = await createLiveMatch();
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    fireEvent.click(panel);
+    fireEvent.click(panel);
+    expect(await screen_.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
+    faults = ['apply-then-lose'];
+    fireEvent.click(await screen_.findByRole('button', { name: 'score.undo' }));
+    expect(await screen_.findByText('score.announce{"a":1,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 1, lastTapSeq: 3 });
+    const undos = tapCalls.filter((c) => c.matchId === matchId && c.action === 'undo');
+    expect(undos).toHaveLength(2);
+    expect(undos[0].requestId).toBe(undos[1].requestId);
+    expect(undos.map((c) => c.seq)).toEqual([3, 3]);
+  }, 40_000);
+
+  it('SCO-008 AC1: an undo with no point says there is nothing to take back, and the database is unchanged', async () => {
+    const matchId = await createLiveMatch();
+    const screen_ = mountScreen(matchId);
+    fireEvent.click(await screen_.findByRole('button', { name: 'score.undo' }));
+    expect(await screen_.findByText('score.undo_nothing', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ pointsA: 0, pointsB: 0, lastTapSeq: 0 });
+  }, 30_000);
 });
 
 /** Waits until the screen has sent `count` taps for the match (the fake transport records each request). */

@@ -367,7 +367,8 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     renderScreen();
     const zeny = await region('Ženy');
     expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeInTheDocument();
-    expect(within(zeny).queryByRole('button')).toBeNull();
+    // DIV-004 AC1: the only button is the disabled next step (the bracket comes first).
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ďalší krok: play-off']);
 
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť' }));
@@ -379,9 +380,10 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fakeServer(setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })] }));
     renderScreen();
     const zeny = await region('Ženy');
-    expect(within(zeny).getByText('Kategória už začala, úpravy nie sú možné.')).toBeInTheDocument();
+    expect(within(zeny).getByText('Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Skupiny možno upravovať, kým ich nezamknete.')).toBeInTheDocument();
     expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
-    expect(within(zeny).queryByRole('button')).toBeNull();
+    // DIV-004 AC1: the card has exactly one button, the stage move; no edit action is offered.
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Zamknúť skupiny']);
   });
 
   it('DIV-003 AC1: a MATCH_LOCKED answer shows the locked text and reloads the list', async () => {

@@ -47,8 +47,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   admin turns them on, and a field that is off is refused with its name.
 
 ### REG-003 A registered player gets a personal link
-- **Status:** implemented
-- **Delivered by:** #144, #333
+- **Status:** accepted
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); the player screen waits for its web issue
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
      shown as a URL and a QR code, and the link is stored in the browser.

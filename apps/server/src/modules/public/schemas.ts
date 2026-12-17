@@ -94,3 +94,45 @@ export const publicStandingsSchema = z.strictObject({
 export type PublicFixture = z.infer<typeof publicFixtureSchema>;
 export type PublicMatches = z.infer<typeof publicMatchesSchema>;
 export type PublicStandings = z.infer<typeof publicStandingsSchema>;
+
+/**
+ * `GET /api/player?token=` (REG-003 items 3-4, DSH-006, TAB-005): the page a registered player opens with
+ * their personal link. `withdrawn` is the only status shown (PRV-001 AC2). `position`/`tied` are the
+ * player's own place in the group. Opponents and standings rows are names and results only.
+ */
+export const playerMatchSchema = z.strictObject({
+  id: z.string(),
+  stage: z.enum(['group', 'playoff', 'decider']),
+  round: z.number().int(),
+  status: matchStatusSchema,
+  called: z.boolean(),
+  opponent: publicPlayerRefSchema.nullable(),
+  tableLabel: z.string().nullable(),
+  /** Points per set, from the player's side. */
+  sets: z.array(z.strictObject({ mine: z.number().int(), theirs: z.number().int() })),
+  setsWon: z.number().int().nullable(),
+  setsLost: z.number().int().nullable(),
+  winner: z.enum(['me', 'opponent']).nullable(),
+});
+
+export const publicPlayerPageSchema = z.strictObject({
+  player: z.strictObject({ name: z.string(), withdrawn: z.boolean() }),
+  division: publicDivisionSchema.nullable(),
+  group: z.strictObject({
+    id: z.string(),
+    name: z.string(),
+    position: z.number().int().nullable(),
+    tied: z.boolean().nullable(),
+    standings: z.array(publicStandingRowSchema),
+  }).nullable(),
+  matches: z.array(playerMatchSchema),
+  nextMatch: playerMatchSchema.nullable(),
+  called: z.strictObject({
+    matchId: z.string(),
+    tableLabel: z.string().nullable(),
+    opponent: publicPlayerRefSchema.nullable(),
+  }).nullable(),
+});
+
+export type PublicPlayerPage = z.infer<typeof publicPlayerPageSchema>;
+export type PlayerMatch = z.infer<typeof playerMatchSchema>;

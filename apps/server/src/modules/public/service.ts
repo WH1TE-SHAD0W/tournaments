@@ -26,3 +26,5 @@ export async function getPublicTournament(db: Db): Promise<PublicTournament | nu
     divisions: sorted.map((d) => ({ id: d.id, name: d.name, stage: d.stage })),
   };
 }
+
+export { getPublicPlayerPage } from './player-page.js';

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { sendTap } from '../tap-send';
+import { sendTap, sendUndo } from '../tap-send';
 
 // SCO-005 AC4, LIV-003 AC3: which answers say what happened, and which may hide whether the tap was applied.
 const tap = { requestId: 'req-1', seq: 11, side: 'A' as const };
@@ -88,5 +88,53 @@ describe('SCO-005 AC4: a readable answer is a result', () => {
   it('LIV-003 AC1: a 200 with the tap reply is applied', async () => {
     answerWith(200, { tap: { seq: 11, version: 4, currentSet: 1, points: [4, 2], sets: [0, 0], server: 'A', setFinished: false, matchWon: false } });
     expect(await sendTap('m1', tap, input)).toMatchObject({ kind: 'applied', reply: { seq: 11, points: [4, 2] } });
+  });
+});
+
+// SCO-008 AC1: undo is sent to its own route with the same request id and seq on a repeat, and reads the same answers.
+describe('SCO-008 AC1: an undo is one request to /undo with its id, seq and version', () => {
+  const undo = { requestId: 'undo-1', seq: 11, version: 4 };
+  const undoInput = { deviceId: 'device-test-not-real', signal: new AbortController().signal };
+
+  it('SCO-008 AC1: the request goes to /undo with the id in the header and the seq and version in the body', async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ undo: { seq: 11, version: 4, currentSet: 1, points: [2, 2], sets: [0, 0], server: 'A', reopened: false, setFinished: false, matchWon: false } }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const outcome = await sendUndo('m1', undo, undoInput);
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/referee/matches/m1/undo');
+    expect((init.headers as Record<string, string>)['X-Request-ID']).toBe('undo-1');
+    expect(JSON.parse(String(init.body))).toEqual({ version: 4, seq: 11, deviceId: 'device-test-not-real' });
+    expect(outcome).toMatchObject({ kind: 'applied', reply: { seq: 11, version: 4, points: [2, 2], reopened: false } });
+  });
+
+  it('SCO-008 AC1: a 200 without the undo reply is no answer, so the same request is sent again', async () => {
+    answerWith(200, { tap: { seq: 11 } });
+    expect(await sendUndo('m1', undo, undoInput)).toEqual({ kind: 'no-answer', retryAfterMs: null });
+  });
+
+  it('SCO-008 AC1: NOTHING_TO_UNDO, ORDER_UNKNOWN and STALE_VERSION are readable refusals that carry the match', async () => {
+    const match = { version: 4, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 10 }, games: [] };
+    answerWith(409, { code: 'NOTHING_TO_UNDO', match });
+    expect(await sendUndo('m1', undo, undoInput)).toMatchObject({ kind: 'refused', code: 'NOTHING_TO_UNDO', server: { lastTapSeq: 10, points: [0, 0] } });
+    answerWith(409, { code: 'ORDER_UNKNOWN', match });
+    expect(await sendUndo('m1', undo, undoInput)).toMatchObject({ kind: 'refused', code: 'ORDER_UNKNOWN' });
+    answerWith(409, { code: 'STALE_VERSION', match });
+    expect(await sendUndo('m1', undo, undoInput)).toMatchObject({ kind: 'refused', code: 'STALE_VERSION' });
+  });
+
+  it('SCO-008 AC1: a 5xx or 429 on an undo is no answer, and 401 and 404 are the session and the match ending', async () => {
+    answerWith(503, { code: 'SERVER_BUSY' }, { 'Retry-After': '1' });
+    expect(await sendUndo('m1', undo, undoInput)).toEqual({ kind: 'no-answer', retryAfterMs: 1000 });
+    answerWith(429, {});
+    expect(await sendUndo('m1', undo, undoInput)).toMatchObject({ kind: 'no-answer' });
+    answerWith(401, { code: 'UNAUTHORIZED' });
+    expect(await sendUndo('m1', undo, undoInput)).toEqual({ kind: 'refused', code: 'SESSION', server: null });
+    answerWith(404, { code: 'NOT_FOUND' });
+    expect(await sendUndo('m1', undo, undoInput)).toEqual({ kind: 'refused', code: 'NOT_FOUND', server: null });
+  });
+
+  it('LIV-003 AC3: a connection that fails is no answer for an undo too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network'); }));
+    expect(await sendUndo('m1', undo, undoInput)).toEqual({ kind: 'no-answer', retryAfterMs: null });
   });
 });

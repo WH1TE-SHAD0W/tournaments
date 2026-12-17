@@ -803,3 +803,17 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
     updatedAt: isoTime(row.updatedAt),
   }));
 }
+
+/**
+ * REG-003 AC2/AC4: the player a personal link belongs to, found by the hash of its token. Null for an unknown
+ * or deleted record (a merged-away duplicate is deleted, so its link stops working). Reads only the columns the
+ * player page needs; the token and its hash never leave this function.
+ */
+export async function findPlayerByPersonalToken(db: Db, token: string) {
+  const [row] = await db
+    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId })
+    .from(players)
+    .where(eq(players.personalTokenHash, hashPersonalToken(token)))
+    .limit(1);
+  return row ?? null;
+}

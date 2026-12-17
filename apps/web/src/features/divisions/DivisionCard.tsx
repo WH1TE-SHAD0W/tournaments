@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowDownUp, CircleAlert, Pencil, Shuffle, SlidersHorizontal, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { StageControl } from './StageControl';
 import {
   checkName,
   checkRule,
@@ -41,13 +42,16 @@ interface CardProps {
   onSplit: (name: string) => void;
   onMerge: (targetId: string) => void;
   onRule: (change: RuleChange) => void;
+  /** The stage move of this division is on its way: only this card's stage button is off (DIV-004 AC4). */
+  stageBusy: boolean;
+  onOpenStage: (triggerId: string) => void;
 }
 
 /**
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule }: CardProps) {
+export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, stageBusy, onOpenStage }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
@@ -58,7 +62,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const caption = isOpenEnd(division)
     ? t('screen.ageSexOpen', { min: division.minAge, sex })
     : t('screen.ageSex', { min: division.minAge, max: division.maxAge, sex });
-  const triggerId = (kind: ActionKind) => `division-${division.id}-${kind}`;
+  const triggerId = (kind: ActionKind | 'stage') => `division-${division.id}-${kind}`;
   const membersKnown = members !== undefined;
 
   return (
@@ -133,6 +137,8 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
           </div>
         )
       )}
+
+      <StageControl division={division} busy={stageBusy} triggerId={triggerId('stage')} onOpen={() => onOpenStage(triggerId('stage'))} />
     </section>
   );
 }
