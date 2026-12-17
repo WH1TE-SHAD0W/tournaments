@@ -81,7 +81,10 @@ test('ADM-001 AC2: sign-out works and the console is closed afterwards', async (
   await page.goto('/admin/players');
   await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
-  await page.goto('/admin/players');
+  // Let the sign-in screen settle first, so a late address update of the old page cannot interrupt the next visit.
+  await expect(page.getByLabel('E-MAIL')).toBeVisible();
+  // The guard redirects while the page loads, which Playwright reports as an interrupted navigation; the URL is what counts.
+  await page.goto('/admin/players', { waitUntil: 'commit' }).catch(() => undefined);
   await expect(page).toHaveURL(/\/admin\/sign-in\?/);
 });
 

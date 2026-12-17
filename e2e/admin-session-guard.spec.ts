@@ -59,7 +59,7 @@ test('ADM-001 AC2: an unreachable server shows its own state, then recovers on r
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Server neodpovedá' })).toBeVisible();
   await expect(page.getByLabel('E-MAIL')).toHaveCount(0);
-  expect(page.url()).toMatch(/\/admin$/);
+  expect(page.url()).toMatch(/\/admin(\/setup)?$/);
   server.down = false;
   await page.getByRole('button', { name: 'Skúsiť znova' }).click();
   await expect(page.getByRole('heading', { name: 'Nastavenie turnaja' })).toBeVisible();

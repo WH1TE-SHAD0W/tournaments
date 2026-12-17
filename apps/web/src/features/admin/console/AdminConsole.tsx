@@ -58,8 +58,10 @@ export function AdminConsole() {
       setSignOutFailed(true);
       return;
     }
+    // Leave first: dropping the guard's session answer while it is still mounted would make it re-check and
+    // report an "ended" session for a sign-out the admin chose.
+    await navigate({ to: '/admin/sign-in', replace: true });
     queryClient.removeQueries({ queryKey: ['admin'] });
-    void navigate({ to: '/admin/sign-in', replace: true });
   }
 
   return (
