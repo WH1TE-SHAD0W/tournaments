@@ -59,7 +59,7 @@ describe('TAB-001 & PLT-001: tables routes', () => {
       const created = await call(app, 'POST', '/', { id: 'mine', eventSeq: 99, label: '  Stôl 5  ' });
       expect(created.status).toBe(201);
       expect(created.body.id).not.toBe('mine');
-      expect(created.body.eventSeq).toBe(0);
+      expect(created.body.eventSeq).toBe(1); // the server's own count: the table event of the insert, not the client's 99
       expect(created.body.label).toBe('Stôl 5');
       expect((await call(app, 'POST', '/', undefined, '{not json')).status).toBe(400);
       expect((await call(app, 'PATCH', '/tbl-1', undefined, 'oops')).status).toBe(400);
