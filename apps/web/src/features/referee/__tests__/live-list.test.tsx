@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RefereeMatchList } from '../MatchList';
+import { LiveProvider } from '@/lib/live/provider';
+import { FakeSocket, score } from '@/lib/live/test-support';
+import { makeLiveClient } from './live-client';
+
+const mockNavigate = vi.fn();
+const mockGet = vi.fn();
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mockNavigate,
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+const stableT = (key: string, options?: Record<string, unknown>) => (options ? `${key}${JSON.stringify(options)}` : key);
+const translation = { t: stableT };
+vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
+vi.mock('@/lib/api', () => ({
+  api: { api: { referee: { matches: { $get: (...a: unknown[]) => mockGet(...a), ':id': { start: { $post: vi.fn() } } } } } },
+}));
+
+const match = (over: Record<string, unknown> = {}) => ({
+  id: 'm1', version: 3, status: 'in_play', stage: 'group', round: 1, queuePosition: 1, divisionName: 'Muži 18-35', groupName: 'Skupina A',
+  playerA: { id: 'a', name: 'Jozef Horváth' }, playerB: { id: 'b', name: 'Mária Kováčová' }, refereeName: null, lock: 'none', score: null, ...over,
+});
+const reply = (tables: unknown[]) => ({ json: async () => ({ tables, rest: [] }) });
+
+describe('SCO-002: the referee list follows lib/live', () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.clearAllMocks();
+    mockGet.mockResolvedValue(reply([{ id: 't1', label: '1', status: 'in_play', matches: [match()] }]));
+  });
+  afterEach(() => cleanup());
+
+  function renderLive() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = makeLiveClient(client);
+    render(
+      <QueryClientProvider client={client}>
+        <LiveProvider client={live.client}><RefereeMatchList /></LiveProvider>
+      </QueryClientProvider>,
+    );
+    return live;
+  }
+
+  it('SCO-002 AC3: a score event on a table the list shows refetches the list, so the live score is current', async () => {
+    renderLive();
+    await screen.findByText(/Jozef Horváth/);
+    await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0));
+    const socket = FakeSocket.all[FakeSocket.all.length - 1];
+    socket.open();
+    socket.ack('t1');
+    const before = mockGet.mock.calls.length;
+    socket.event(score('t1', 1));
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+  });
+
+  it('SCO-002 AC3: the first connection of the socket refetches the list once, so nothing sent before it is missed', async () => {
+    renderLive();
+    await screen.findByText(/Jozef Horváth/);
+    await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0));
+    const before = mockGet.mock.calls.length;
+    FakeSocket.all[FakeSocket.all.length - 1].open();
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+  });
+});

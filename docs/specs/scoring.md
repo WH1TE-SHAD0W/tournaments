@@ -40,7 +40,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
 
 ### SCO-002 The match list shows each table's next matches first
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each

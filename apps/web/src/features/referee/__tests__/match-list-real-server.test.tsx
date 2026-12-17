@@ -2,6 +2,8 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import type { createApp as CreateApp } from '../../../../../server/src/app';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
+import { LiveProvider } from '@/lib/live/provider';
+import { makeLiveClient } from './live-client';
 
 // The real match list and start sheet, the real typed client, the real server (createApp), a real Postgres database
 // and a real referee session (PIN sign-in, signed cookie). Only the router is replaced.
@@ -34,7 +36,8 @@ const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.w
 
 function renderList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return rtl.render(<QueryClientProvider client={client}><RefereeMatchList /></QueryClientProvider>);
+  const live = makeLiveClient(client);
+  return rtl.render(<QueryClientProvider client={client}><LiveProvider client={live.client}><RefereeMatchList /></LiveProvider></QueryClientProvider>);
 }
 
 async function startFromSheet(name: string, firstServerName: string) {
@@ -159,8 +162,8 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
   it('SCO-002 AC3: a match another device holds shows as live with that referee\'s name and cannot be started', async () => {
     await database.db.update(matchesTable).set({ status: 'in_play', refereeName: 'Eva Mrázová', lockDeviceId: 'other-device-not-real', lockExpiry: new Date(Date.now() + 60_000), version: 2 }).where(eq(matchesTable.id, ids.other));
     renderList();
-    const row = (await screen.findByText(/list\.live_referee\{"name":"Eva Mrázová"\}/)).closest('button')!;
-    expect(row.disabled).toBe(true);
+    const row = (await screen.findByText(/list\.live_referee\{"name":"Eva Mrázová"\}/)).closest('li')!;
+    expect(row.querySelector('button')).toBeNull();
     expect(document.body.textContent).not.toContain('other-device-not-real');
   }, 30_000);
 
@@ -172,7 +175,9 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
     await database.db.update(matchesTable).set({ status: 'in_play', refereeName: 'Eva Mrázová', lockDeviceId: 'other-device-not-real', lockExpiry: new Date(Date.now() + 60_000) }).where(eq(matchesTable.id, ids.queued));
     await startFromSheet('Dušan Hudák', 'Peter Novák');
     expect(await screen.findByText('start.error_already_live')).toBeTruthy();
-    expect((screen.getByLabelText('start.name_label') as HTMLInputElement).value).toBe('Dušan Hudák');
+    // The start can no longer happen: the sheet closes and the list shows the match as live.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((await screen.findAllByText(/list\.live_referee\{"name":"Eva Mrázová"\}/)).length).toBeGreaterThan(0);
     expect(mockNavigate).not.toHaveBeenCalled();
   }, 30_000);
 

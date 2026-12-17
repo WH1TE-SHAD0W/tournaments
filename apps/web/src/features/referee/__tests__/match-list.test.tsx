@@ -2,6 +2,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LiveProvider } from '@/lib/live/provider';
+import { makeLiveClient } from './live-client';
 import { RefereeMatchList } from '../MatchList';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 
@@ -32,7 +34,8 @@ const reply = (data: unknown) => ({ json: async () => data });
 
 function renderList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><RefereeMatchList /></QueryClientProvider>);
+  const live = makeLiveClient(client);
+  return render(<QueryClientProvider client={client}><LiveProvider client={live.client}><RefereeMatchList /></LiveProvider></QueryClientProvider>);
 }
 
 async function openSheetFor(pair: string) {
@@ -67,8 +70,8 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
   it('SCO-002 AC3: a match live on another device shows as live with the referee name, cannot be started, and shows no device id', async () => {
     mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ id: 'l', status: 'in_play', lock: 'other', refereeName: 'Dušan', score: { currentSet: 1, pointsA: 4, pointsB: 2, setsA: 0, setsB: 0 } })], 'in_play')])));
     renderList();
-    const row = (await screen.findByText(/list.status_live/)).closest('button')!;
-    expect(row.disabled).toBe(true);
+    const row = (await screen.findByText(/list.status_live/)).closest('li')!;
+    expect(row.querySelector('button')).toBeNull();
     expect(row.textContent).toContain('list.live_referee{"name":"Dušan"}');
     expect(row.textContent).toContain('list.sets_points');
     expect(document.body.textContent).not.toMatch(/lockDevice|deviceId|"age"|"sex"/);
@@ -96,8 +99,9 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     renderList();
     await waitFor(() => expect(mockGet).toHaveBeenCalled());
     expect(mockGet.mock.calls[0][1].headers['x-device-id']).toBeTruthy();
-    const { refereeMatchesOptions } = await import('../matches-query');
-    expect(refereeMatchesOptions().refetchInterval).toBe(3000);
+    const { refereeMatchesOptions, FALLBACK_REFRESH_MS, DOWN_REFRESH_MS } = await import('../matches-query');
+    expect(refereeMatchesOptions().refetchInterval).toBe(FALLBACK_REFRESH_MS);
+    expect(DOWN_REFRESH_MS).toBe(3000);
   });
 
   it('SCO-002 AC1: without a session (401) the screen goes back to the PIN', async () => {
@@ -181,14 +185,15 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
   });
 
-  const refusals: [string, unknown, string][] = [
-    ['already live', new RpcError(409, 'MATCH_ALREADY_LIVE'), 'start.error_already_live'],
-    ['player or table in play elsewhere', new RpcError(409, 'INVALID_STATE'), 'start.error_invalid_state'],
-    ['stale version', new RpcError(409, 'STALE_VERSION'), 'start.error_stale'],
-    ['server busy', new RpcError(503, 'SERVER_BUSY'), 'start.error_busy'],
-    ['no connection', new RpcNetworkError(false), 'start.error_offline'],
+  // 'list': the start can no longer happen, so the sheet closes and the list says why. 'sheet': the sheet stays with the name.
+  const refusals: [string, unknown, string, 'list' | 'sheet'][] = [
+    ['already live', new RpcError(409, 'MATCH_ALREADY_LIVE'), 'start.error_already_live', 'list'],
+    ['player or table in play elsewhere', new RpcError(409, 'INVALID_STATE'), 'start.error_invalid_state', 'list'],
+    ['stale version', new RpcError(409, 'STALE_VERSION'), 'start.error_stale', 'sheet'],
+    ['server busy', new RpcError(503, 'SERVER_BUSY'), 'start.error_busy', 'sheet'],
+    ['lost answer', new RpcNetworkError(false), 'start.error_lost', 'sheet'],
   ];
-  for (const [name, error, text] of refusals) {
+  for (const [name, error, text, where] of refusals) {
     it(`SCO-003 AC2: ${name} is shown in Slovak, the name stays, and the list is reloaded where the server answered`, async () => {
       mockGet.mockResolvedValue(reply(list([table('t1', '1', [match()])])));
       mockStart.mockRejectedValueOnce(error);
@@ -199,7 +204,11 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
       const before = mockGet.mock.calls.length;
       fireEvent.click(screen.getByText('start.button'));
       expect(await screen.findByText(text)).toBeTruthy();
-      expect((screen.getByLabelText('start.name_label') as HTMLInputElement).value).toBe('Dušan Hudák');
+      if (where === 'list') {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      } else {
+        expect((screen.getByLabelText('start.name_label') as HTMLInputElement).value).toBe('Dušan Hudák');
+      }
       expect(mockNavigate).not.toHaveBeenCalled();
       if (error instanceof RpcError) await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before));
     });

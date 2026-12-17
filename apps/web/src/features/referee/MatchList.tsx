@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MapPin, Play } from "lucide-react";
@@ -6,8 +6,11 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
 import { getDeviceId } from "@/lib/device";
+import { useLiveConnection } from "@/lib/live";
 import { RpcError, RpcNetworkError } from "@/lib/rpc";
-import { refereeMatchesKey, refereeMatchesOptions, type RefereeMatch } from "./matches-query";
+import { DOWN_REFRESH_MS, FALLBACK_REFRESH_MS, refereeMatchesKey, refereeMatchesOptions, type RefereeMatch, type RefereeMatches } from "./matches-query";
+import { buildListModel, type ListRow } from "./list-model";
+import { useRefereeListLive } from "./live-list";
 import { rememberRefereeName } from "./referee-name";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
@@ -30,9 +33,18 @@ function whereText(t: TFunction<"referee">, match: RefereeMatch) {
   return [match.divisionName, match.groupName, roundText(t, match)].filter(Boolean).join(" · ");
 }
 
-function statusLabel(t: TFunction<"referee">, match: RefereeMatch) {
-  if (match.status === "in_play") return t("list.status_live");
+function statusLabel(t: TFunction<"referee">, match: RefereeMatch, kind: ListRow["kind"]) {
+  if (kind === "expired") return t("list.status_expired");
+  if (kind === "live") return t("list.status_live");
   return match.status === "called" ? t("list.status_called") : t("list.status_scheduled");
+}
+
+/** Where a refused or lost start leaves the referee: the sheet stays (name kept) or the list says why. */
+type Outcome = { kind: "sheet"; text: string } | { kind: "list"; text: string } | { kind: "pin" } | { kind: "ok" };
+
+function findMatch(data: RefereeMatches | undefined, id: string): RefereeMatch | undefined {
+  if (!data) return undefined;
+  return [...data.tables.flatMap((tb) => tb.matches), ...data.rest].find((m) => m.id === id);
 }
 
 /** SCO-002: one list grouped by table, each table's next matches first, then the rest. SCO-003: start a match. */
@@ -40,9 +52,19 @@ export function RefereeMatchList() {
   const { t } = useTranslation("referee");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const query = useQuery(refereeMatchesOptions());
-  // The match whose start sheet is open, as it was when tapped: the sheet stays even if the list moves on under it.
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const connection = useLiveConnection();
+  const query = useQuery({
+    ...refereeMatchesOptions(),
+    // Live updates come from lib/live; the fallback timer only runs while the socket is down (every 3 s).
+    refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
+  });
+  const tableIds = useMemo(() => query.data?.tables.map((tb) => tb.id) ?? [], [query.data]);
+  useRefereeListLive(tableIds);
+
+  const model = useMemo(() => buildListModel(query.data), [query.data]);
 
   // No session (the PIN was changed, the cookie expired): back to the PIN; signing in lands on this list again.
   const ended = query.error instanceof RpcError && query.error.status === 401;
@@ -50,15 +72,12 @@ export function RefereeMatchList() {
     if (ended) void navigate({ to: "/referee/pin" });
   }, [ended, navigate]);
 
-  const data = query.data;
-  const all = data ? [...data.tables.flatMap((tb) => tb.matches), ...data.rest] : [];
-  const own = all.filter((m) => m.status === "in_play" && m.lock === "own");
-  const selected = selectedMatch;
-  const selectedTable = selected && data ? data.tables.find((tb) => tb.matches.some((m) => m.id === selected.id))?.label ?? null : null;
   const offline = query.isError && !ended;
+  const selectedTable = selectedMatch
+    ? model.tables.find((tb) => tb.rows.some((r) => r.match.id === selectedMatch.id))?.label ?? null
+    : null;
 
-  // A refused start tells the referee why; the list is reloaded so the next try uses the newest version.
-  const refusalText = (err: unknown): string | null => {
+  const refusalText = (err: unknown): string => {
     if (err instanceof RpcError) {
       switch (err.code) {
         case "MATCH_ALREADY_LIVE": return t("start.error_already_live");
@@ -69,59 +88,80 @@ export function RefereeMatchList() {
         default: return t("start.error_general");
       }
     }
-    if (err instanceof RpcNetworkError) return t("start.error_offline");
+    if (err instanceof RpcNetworkError) return t("start.error_lost");
     return t("start.error_general");
   };
 
   const start = async (input: { refereeName: string; firstServer: "A" | "B" }): Promise<string | null> => {
-    // The newest version in the list, so a repeated tap sends the same request (and the same request id).
-    const current = selectedMatch ? all.find((m) => m.id === selectedMatch.id) ?? selectedMatch : undefined;
-    if (!current) return t("start.error_not_found");
+    // The version the referee was looking at when the sheet was opened (SCO-003, #322 item 25c).
+    const target = selectedMatch;
+    if (!target) return t("start.error_not_found");
+    setNotice("");
     rememberRefereeName(input.refereeName);
     try {
       await startMatchCall({
-        param: { id: current.id },
-        json: { version: current.version, refereeName: input.refereeName, firstServer: input.firstServer, deviceId: getDeviceId() },
+        param: { id: target.id },
+        json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, deviceId: getDeviceId() },
       });
     } catch (err) {
-      if (err instanceof RpcError && err.status === 401) {
+      let outcome: Outcome = { kind: "sheet", text: refusalText(err) };
+      if (err instanceof RpcError && err.status === 401) outcome = { kind: "pin" };
+      else if (err instanceof RpcError && (err.code === "MATCH_ALREADY_LIVE" || err.code === "INVALID_STATE" || err.code === "NOT_FOUND")) {
+        outcome = { kind: "list", text: refusalText(err) };
+      }
+      // Every refusal and every lost answer gets a fresh list, so the next try uses what the server holds now.
+      await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+      if (outcome.kind === "pin") {
         void navigate({ to: "/referee/pin" });
         return null;
       }
-      if (err instanceof RpcError) await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-      return refusalText(err);
+      if (outcome.kind === "list") {
+        setSelectedMatch(null);
+        setNotice(outcome.text);
+        return null;
+      }
+      if (err instanceof RpcError && err.code === "STALE_VERSION") {
+        // The sheet now holds the reloaded match, so the next tap sends the version on the screen.
+        const fresh = findMatch(queryClient.getQueryData(refereeMatchesKey), target.id);
+        if (fresh && (fresh.status === "called" || fresh.status === "scheduled")) setSelectedMatch(fresh);
+        else {
+          setSelectedMatch(null);
+          setNotice(t("start.error_not_found"));
+          return null;
+        }
+      }
+      return outcome.text;
     }
     await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
     setSelectedMatch(null);
-    void navigate({ to: "/referee/match/$id", params: { id: current.id } });
+    void navigate({ to: "/referee/match/$id", params: { id: target.id } });
     return null;
   };
 
-  const row = (m: RefereeMatch) => {
-    const live = m.status === "in_play";
+  const row = (r: ListRow) => {
+    const m = r.match;
     const body = (
       <>
         <span className="ref-table-queue-label">
-          {statusLabel(t, m)}
-          {live && ` · ${m.refereeName ? t("list.live_referee", { name: m.refereeName }) : t("list.live_unknown_referee")}`}
+          {statusLabel(t, m, r.kind)}
+          {r.kind !== "startable" && ` · ${m.refereeName ? t("list.live_referee", { name: m.refereeName }) : t("list.live_unknown_referee")}`}
         </span>
         <span className="ref-table-pair">{m.playerA.name} <i>{t("list.versus")}</i> {m.playerB.name}</span>
-        {live && m.score && (
+        {r.kind !== "startable" && m.score && (
           <span className="ref-table-queue-label">{t("list.sets_points", { setsA: m.score.setsA, setsB: m.score.setsB, pointsA: m.score.pointsA, pointsB: m.score.pointsB })}</span>
         )}
         <span className="ref-table-picker-bottom">{whereText(t, m)}</span>
       </>
     );
-    return live ? (
-      <li key={m.id}><button type="button" className="ref-match-row ref-match-row-live" disabled>{body}</button></li>
-    ) : (
+    // Only a match this device can start is a button; a match held elsewhere is read only and has no action.
+    return r.kind === "startable" ? (
       <li key={m.id}><button type="button" className="ref-match-row" onClick={() => setSelectedMatch(m)}>{body}</button></li>
+    ) : (
+      <li key={m.id}><div className="ref-match-row ref-match-row-live">{body}</div></li>
     );
   };
 
-  const tablesToShow = data?.tables.map((tb) => ({ ...tb, matches: tb.matches.filter((m) => !own.includes(m)) })).filter((tb) => tb.matches.length > 0) ?? [];
-  const rest = data?.rest.filter((m) => !own.includes(m)) ?? [];
-  const empty = Boolean(data) && all.length === 0;
+  const empty = Boolean(query.data) && model.total === 0;
 
   return (
     <RefereeShell offline={offline}>
@@ -135,11 +175,12 @@ export function RefereeMatchList() {
           </div>
         </div>
 
+        {notice && <p className="ref-form-error" role="alert">{notice}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
-        {offline && !data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}
+        {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}
         {empty && <p className="ref-list-note" role="status">{t("list.empty")}</p>}
 
-        {own.map((m) => (
+        {model.own.map((m) => (
           <article key={m.id} className="ref-current-match ref-own-match">
             <div className="ref-match-card-head"><span>{t("list.own_label")}</span><span>{whereText(t, m)}</span></div>
             <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{m.score?.setsA ?? 0}</b></div>
@@ -150,7 +191,7 @@ export function RefereeMatchList() {
           </article>
         ))}
 
-        {tablesToShow.map((tb) => (
+        {model.tables.map((tb) => (
           <section key={tb.id} className="ref-table-section" aria-label={t("list.table", { label: tb.label })}>
             <div className="ref-table-section-head">
               <span className="ref-table-number"><MapPin size={14} /> {tb.label}</span>
@@ -159,20 +200,20 @@ export function RefereeMatchList() {
                 <i />{tb.status === "free" ? t("list.table_free") : tb.status === "in_play" ? t("list.table_in_play") : t("list.table_out")}
               </span>
             </div>
-            <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>{tb.matches.map(row)}</ul>
+            <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>{tb.rows.map(row)}</ul>
           </section>
         ))}
 
-        {rest.length > 0 && (
+        {model.rest.length > 0 && (
           <section className="ref-table-section" aria-label={t("list.rest_heading")}>
             <div className="ref-table-section-head"><h2>{t("list.rest_heading")}</h2><span className="ref-table-state"><i />{t("list.rest_label")}</span></div>
-            <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>{rest.map(row)}</ul>
+            <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>{model.rest.map(row)}</ul>
           </section>
         )}
       </section>
 
-      {selected && (
-        <StartSheet match={selected} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
+      {selectedMatch && (
+        <StartSheet match={selectedMatch} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
       )}
     </RefereeShell>
   );

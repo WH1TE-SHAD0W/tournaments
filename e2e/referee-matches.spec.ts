@@ -59,3 +59,30 @@ test('SCO-002 AC1: a session that ended sends the referee to the PIN screen', as
   await page.goto('/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
 });
+
+test('SCO-002 AC3: a match whose lock expired is shown as expired and read only, with no button', async ({ page }) => {
+  await stubList(page, {
+    tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH({ id: 'old', status: 'in_play', lock: 'expired', refereeName: 'Dušan', score: { currentSet: 1, pointsA: 1, pointsB: 0, setsA: 0, setsB: 0 } })] }],
+    rest: [],
+  });
+  await page.goto('/referee');
+  const row = page.locator('li', { hasText: 'ZÁMOK VYPRŠAL' });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('SCO-003 AC2: a start the server refuses as already live closes the sheet, says so in Slovak, and the list shows the match live', async ({ page }) => {
+  await stubList(page, { tables: [{ id: 't2', label: '2', status: 'free', matches: [MATCH()] }], rest: [] });
+  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
+    route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'MATCH_ALREADY_LIVE', match: {} }) }),
+  );
+  await page.goto('/referee');
+  await page.getByRole('button', { name: /Jozef Horváth/ }).click();
+  await page.getByRole('dialog').getByLabel('MENO ROZHODCU').fill('Dušan Hudák');
+  await page.getByRole('dialog').getByRole('button', { name: 'Mária Kováčová' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Začať zápas' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Tento zápas už beží' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await noOverflow(page);
+});

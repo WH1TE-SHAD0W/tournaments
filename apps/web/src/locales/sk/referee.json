@@ -49,7 +49,9 @@
     "empty": "Teraz nie je k dispozícii žiadny zápas. Zoznam sa obnovuje sám.",
     "loading": "Načítavajú sa zápasy...",
     "offline": "Bez pripojenia · zoznam sa môže líšiť",
-    "load_error": "Zápasy sa nepodarilo načítať. Skúsime to znova."
+    "load_error": "Zápasy sa nepodarilo načítať. Skúsime to znova.",
+    "status_expired": "ZÁMOK VYPRŠAL",
+    "live_label": "ŽIVÝ"
   },
   "start": {
     "heading": "Začať zápas",
@@ -65,13 +67,13 @@
     "close": "Zavrieť okno",
     "error_name": "Zadaj meno (1 až 40 znakov).",
     "error_server": "Vyber, kto podáva ako prvý.",
-    "error_already_live": "Tento zápas už beží na inom zariadení. Zoznam sa obnovil.",
-    "error_invalid_state": "Zápas sa teraz nedá začať, hráč alebo stôl je v hre inde. Zoznam sa obnovil.",
+    "error_already_live": "Tento zápas už beží. Zoznam sa obnovil.",
+    "error_invalid_state": "Zápas sa teraz nedá začať: stôl nie je v prevádzke, hráč je v inom zápase, kategória nie je spustená alebo zápas už skončil. Zoznam sa obnovil.",
     "error_stale": "Zápas sa medzitým zmenil. Zoznam sa obnovil, meno ostalo. Skús to znova.",
     "error_busy": "Server je práve zaneprázdnený. Skús to znova.",
-    "error_offline": "Bez pripojenia. Skús to znova, keď sa pripojíš.",
     "error_general": "Zápas sa nepodarilo začať. Skús to znova.",
-    "error_not_found": "Tento zápas už neexistuje. Zoznam sa obnovil."
+    "error_not_found": "Tento zápas už neexistuje. Zoznam sa obnovil.",
+    "error_lost": "Odpoveď servera sa nedostala. Zápas sa mohol spustiť, preto sme obnovili zoznam. Skús to znova, meno ostalo."
   },
   "match": {
     "stage": "02 / ŽIVÉ SKÓRE",

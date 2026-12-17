@@ -1,14 +1,18 @@
+import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { refereeMatchesOptions } from "./matches-query";
+import { useRefereeListLive } from "./live-list";
 import { RefereeShell } from "./RefereeShell";
 
-/** Stands in for the scoring screen: both names and the score of the match the referee just started. */
+/** Stands in for the scoring screen (#368): both names and the score of the match the referee just started. */
 export function MatchPlaceholder({ matchId }: { matchId: string }) {
   const { t } = useTranslation("referee");
   const query = useQuery(refereeMatchesOptions());
+  const tableIds = useMemo(() => query.data?.tables.map((tb) => tb.id) ?? [], [query.data]);
+  useRefereeListLive(tableIds);
   const all = query.data ? [...query.data.tables.flatMap((tb) => tb.matches), ...query.data.rest] : [];
   const match = all.find((m) => m.id === matchId);
   return (
