@@ -4,9 +4,10 @@ import { getDeviceId } from '@/lib/device';
 
 /**
  * The referee's match list (SCO-002): the one place that knows the query key and the loader. Live updates come
- * from lib/live (`live-list.ts`): score events and reconnects refetch it at once. The timer below is only a
- * fallback, because lib/live does not yet tell a screen about a `match` or `queue` refresh when no table entry
- * is cached (see the report of #322); it is the only refetch timer of this screen.
+ * from lib/live (`live-list.ts`): score events and reconnects refetch it, spaced by a jitter. The fallback timer
+ * is needed because lib/live does not yet tell a screen about a `match` or `queue` refresh when no table entry is
+ * cached and no snapshot loader exists (the table snapshot, #209). When #209 is in main, this timer can go to about
+ * 60 s; until then it stays at 15 s while the socket is up.
  */
 export const refereeMatchesKey = ['referee', 'matches'] as const;
 

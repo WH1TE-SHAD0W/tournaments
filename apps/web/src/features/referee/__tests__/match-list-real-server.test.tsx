@@ -184,6 +184,6 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
   it('SCO-002 AC1: without a referee session the real server answers 401 and the screen goes back to the PIN', async () => {
     cookie = '';
     renderList();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
   }, 30_000);
 });

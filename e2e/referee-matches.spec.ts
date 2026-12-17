@@ -28,6 +28,7 @@ test('SCO-002 AC2: the list is grouped by table, a live match shows the referee 
   await page.goto('/referee');
   await expect(page.getByRole('region', { name: /Stôl 1/ })).toBeVisible();
   await expect(page.getByText(/Rozhodca: Dušan/)).toBeVisible();
+  await expect(page.getByText('PREBIEHA', { exact: true })).toBeVisible();
   await noOverflow(page);
 });
 
@@ -85,4 +86,60 @@ test('SCO-003 AC2: a start the server refuses as already live closes the sheet, 
   await expect(page.getByRole('alert').filter({ hasText: 'Tento zápas už beží' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await noOverflow(page);
+});
+
+/** Every visible button and link is at least 44 x 44 CSS pixels (SCO-002, SCO-003 item 4 of the review). */
+async function expectTargetsAtLeast44(page: Page, where: string) {
+  const targets = await page.locator("button:visible, a:visible").evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: (el.textContent ?? "").trim().slice(0, 40), w: r.width, h: r.height };
+    }),
+  );
+  expect(targets.length, where).toBeGreaterThan(0);
+  for (const target of targets) {
+    expect(target.h, `${where}: "${target.text}" height`).toBeGreaterThanOrEqual(44);
+    expect(target.w, `${where}: "${target.text}" width`).toBeGreaterThanOrEqual(44);
+  }
+}
+
+test("SCO-002 AC1: every visible control on the list is at least 44 px, at phone and TV size", async ({ page }) => {
+  await stubList(page, {
+    tables: [{ id: "t1", label: "1", status: "free", matches: [MATCH()] }],
+    rest: [],
+  });
+  await page.goto("/referee");
+  await expect(page.getByRole("button", { name: /Jozef Horváth/ })).toBeVisible();
+  await expectTargetsAtLeast44(page, "list");
+  await page.getByRole("button", { name: /Jozef Horváth/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectTargetsAtLeast44(page, "start sheet");
+});
+
+test("SCO-003 AC1: the two names in the start sheet are on separate lines, not run together", async ({ page }) => {
+  await stubList(page, { tables: [{ id: "t2", label: "2", status: "free", matches: [MATCH()] }], rest: [] });
+  await page.goto("/referee");
+  await page.getByRole("button", { name: /Jozef Horváth/ }).click();
+  const finish = page.getByRole("dialog").locator(".ref-finish-score");
+  const [first, second] = [finish.locator("span").nth(0), finish.locator("span").nth(1)];
+  const a = (await first.boundingBox())!;
+  const b = (await second.boundingBox())!;
+  // The second name starts at or after the end of the first one, horizontally or on a line below it.
+  expect(a.x + a.width <= b.x + 1 || b.y >= a.y + a.height - 1).toBe(true);
+  await noOverflow(page);
+});
+
+test("SCO-003 AC3: the match placeholder says points cannot be entered yet and never says in play for a called match", async ({ page }) => {
+  await stubList(page, { tables: [{ id: "t2", label: "2", status: "free", matches: [MATCH()] }], rest: [] });
+  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+  );
+  await page.goto("/referee");
+  await page.getByRole("button", { name: /Jozef Horváth/ }).click();
+  await page.getByRole("dialog").getByLabel("MENO ROZHODCU").fill("Dušan Hudák");
+  await page.getByRole("dialog").getByRole("button", { name: "Mária Kováčová" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Začať zápas" }).click();
+  await expect(page).toHaveURL(/\/referee\/match\/m1$/);
+  await expect(page.getByText("Zapisovanie bodov zatiaľ nie je k dispozícii")).toBeVisible();
+  await expect(page.getByText("PREBIEHA")).toHaveCount(0);
 });

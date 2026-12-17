@@ -38,7 +38,7 @@
     "table_out": "MIMO PREVÁDZKY",
     "status_called": "VYVOLANÝ",
     "status_scheduled": "V RADE",
-    "status_live": "ŽIVÝ",
+    "status_live": "PREBIEHA",
     "live_referee": "Rozhodca: {{name}}",
     "live_unknown_referee": "Rozhodca: —",
     "versus": "proti",
@@ -50,8 +50,7 @@
     "loading": "Načítavajú sa zápasy...",
     "offline": "Bez pripojenia · zoznam sa môže líšiť",
     "load_error": "Zápasy sa nepodarilo načítať. Skúsime to znova.",
-    "status_expired": "ZÁMOK VYPRŠAL",
-    "live_label": "ŽIVÝ"
+    "status_expired": "ZÁMOK VYPRŠAL"
   },
   "start": {
     "heading": "Začať zápas",
@@ -73,7 +72,8 @@
     "error_busy": "Server je práve zaneprázdnený. Skús to znova.",
     "error_general": "Zápas sa nepodarilo začať. Skús to znova.",
     "error_not_found": "Tento zápas už neexistuje. Zoznam sa obnovil.",
-    "error_lost": "Odpoveď servera sa nedostala. Zápas sa mohol spustiť, preto sme obnovili zoznam. Skús to znova, meno ostalo."
+    "error_lost": "Odpoveď servera neprišla. Zápas sa mohol spustiť, preto sme obnovili zoznam. Skús to znova, meno ostalo.",
+    "error_changed": "Zápas sa medzitým zmenil: iní hráči alebo iný stôl. Zoznam sa obnovil, vyber zápas znova."
   },
   "match": {
     "stage": "02 / ŽIVÉ SKÓRE",
@@ -81,6 +81,8 @@
     "live": "ZÁPAS PREBIEHA",
     "not_found": "Tento zápas už nie je v zozname.",
     "points_line": "BODY {{a}}:{{b}}",
-    "referee_line": "Rozhodca: {{name}}"
+    "referee_line": "Rozhodca: {{name}}",
+    "not_started": "Zápas ešte nebeží.",
+    "no_scoring_yet": "Zapisovanie bodov zatiaľ nie je k dispozícii, zápas je tu len na zobrazenie."
   }
 }

@@ -1,0 +1,37 @@
+import { useEffect, useMemo } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLiveConnection } from "@/lib/live";
+import { RpcError } from "@/lib/rpc";
+import { useRefereeListLive } from "./live-list";
+import { DOWN_REFRESH_MS, FALLBACK_REFRESH_MS, refereeMatchesKey, refereeMatchesOptions } from "./matches-query";
+
+/**
+ * The one query of the referee's screens: the list and the match placeholder share it, with the same timers,
+ * the same live feed and the same session rule. A 401 means the PIN was changed or the session ended: the cached
+ * error is dropped and the referee goes to the PIN page (replacing this entry, so Back does not return here).
+ */
+export function useRefereeMatches() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const connection = useLiveConnection();
+  const query = useQuery({
+    ...refereeMatchesOptions(),
+    // The fallback timer runs only while the socket is down (every 3 s); live updates come through lib/live.
+    refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
+  });
+  const tableIds = useMemo(() => query.data?.tables.map((tb) => tb.id) ?? [], [query.data]);
+  useRefereeListLive(tableIds);
+
+  // `!isFetching`: a 401 cached from before the PIN was entered again does not count while a new request is out.
+  const ended = query.error instanceof RpcError && query.error.status === 401 && !query.isFetching;
+  useEffect(() => {
+    if (!ended) return;
+    queryClient.removeQueries({ queryKey: refereeMatchesKey });
+    void navigate({ to: "/referee/pin", replace: true });
+  }, [ended, navigate, queryClient]);
+
+  // Offline: the request failed, or the browser is offline and the request waits (paused).
+  const offline = (query.isError && !ended) || query.fetchStatus === "paused";
+  return { query, ended, offline };
+}

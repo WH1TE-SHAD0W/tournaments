@@ -1,0 +1,49 @@
+/* Ported from design/v0 app/referee/referee-polish.css (font sizes of the referee pages), unchanged. */
+.ref-label { font-size: 9px; }
+.ref-pin-card h2 { font-size: 24px; }
+.ref-pin-card > p, .ref-page-title p { font-size: 12px; line-height: 1.55; }
+.ref-pin-hint, .ref-form-error { font-size: 10px; }
+.ref-table-queue-label, .ref-table-picker-bottom { font-size: 8px; }
+.ref-table-pair { font-size: 14px; }
+.ref-my-table-heading h1 { font-size: 30px; }
+.ref-current-round { font-size: 10px; }
+.ref-player-line strong { font-size: 16px; }
+.ref-score-matchline { font-size: 9px; }
+.ref-game-summary > span:first-child, .ref-keypad-head { font-size: 8px; }
+.ref-score-player { min-height: 168px; }
+.ref-score-player > strong { font-size: clamp(18px, 2vw, 24px); }
+.ref-select-score { font-size: 8px; }
+.ref-keypad button { min-height: 48px; font-size: 14px; }
+.ref-score-tools > button strong, .ref-quick-actions > button strong { font-size: 11px; }
+.ref-score-tools > button small, .ref-quick-actions > button small { font-size: 9px; }
+.ref-sheet-heading h2 { font-size: 21px; }
+.ref-sheet-content > p, .ref-sheet-content .ref-label { font-size: 12px; line-height: 1.5; }
+.ref-sheet-tool-grid > button strong { font-size: 12px; }
+.ref-sheet-tool-grid > button small { font-size: 10px; }
+.ref-winner-select button { min-height: 48px; font-size: 12px; }
+.ref-primary-button, .ref-sheet-text-button { font-size: 12px; }
+.ref-mobile-actions button { font-size: 10px; }
+.ref-score-error { font-size: 11px; }
+.ref-game-timer { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; background: var(--surface); }
+.ref-game-timer > div:first-child { display: flex; align-items: center; gap: 8px; }
+.ref-game-timer > div:first-child > svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--primary); }
+.ref-game-timer > div:first-child > span { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .05em; }
+.ref-game-timer > div:first-child > strong { color: var(--foreground); font: 700 13px 'Geist Mono', monospace; }
+.ref-game-timer > div:last-child { display: flex; gap: 6px; }
+.ref-game-timer button { min-height: 34px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font-size: 9px; font-weight: 600; }
+.ref-game-timer button:hover { border-color: var(--primary); }
+.ref-score-footer .ref-undo-button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 5px; padding: 0 11px; color: var(--foreground); background: var(--background); font-size: 9px; font-weight: 650; }
+.ref-score-footer .ref-undo-button:disabled { cursor: not-allowed; opacity: .45; }
+.ref-score-footer .ref-undo-button svg { width: 14px; height: 14px; }
+.referee-app :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .ref-pin-card h2 { font-size: 22px; }
+  .ref-score-player { min-height: 158px; padding: 12px; }
+  .ref-score-player > strong { font-size: 17px; }
+  .ref-game-points > b { font-size: 21px; }
+  .ref-game-points > b.ref-current-points { font-size: 27px; }
+  .ref-mobile-actions button { font-size: 9px; }
+  .ref-sheet-backdrop { padding: 10px; }
+  .ref-action-sheet { padding: 9px 17px 18px; }
+}

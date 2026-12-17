@@ -7,14 +7,18 @@ import { getRememberedRefereeName } from "./referee-name";
 export type StartSheetProps = {
   match: RefereeMatch;
   tableLabel: string | null;
-  /** Sends the start; resolves with the text of a refusal, or null when the match started. */
+  /** Sends the start; resolves with the text of a refusal, or null when the match started or the sheet is closing. */
   onStart: (input: { refereeName: string; firstServer: "A" | "B" }) => Promise<string | null>;
   onClose: () => void;
 };
 
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
 /**
  * SCO-003 AC1: the referee types a name (1 to 40 characters), chooses the first server and taps "Začať zápas".
- * Composed from the prototype's action sheet, name field, option buttons and start button.
+ * Composed from the prototype's action sheet, name field, option buttons and start button. While a start is on its
+ * way nothing closes the sheet (close, Escape, backdrop and Cancel are ignored), so the answer lands where it was asked.
+ * Tab stays inside the sheet; Escape closes it from anywhere; focus goes back to the row that opened it.
  */
 export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetProps) {
   const { t } = useTranslation("referee");
@@ -25,10 +29,48 @@ export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetPr
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  const close = () => {
+    if (!busyRef.current) onClose();
+  };
 
   useEffect(() => {
+    // The element that had focus when the sheet opened (the row) gets it back when the sheet goes away.
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     headingRef.current?.focus();
+    return () => {
+      opener.current?.focus();
+    };
   }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!busyRef.current) onClose();
+        return;
+      }
+      const sheet = sheetRef.current;
+      if (event.key !== "Tab" || !sheet) return;
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !(active instanceof Node) || !sheet.contains(active);
+      if (event.shiftKey && (active === first || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -50,15 +92,15 @@ export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetPr
   };
 
   return (
-    <div className="ref-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-start-title" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
+    <div className="ref-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <section ref={sheetRef} className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-start-title">
         <div className="ref-sheet-handle" />
         <div className="ref-sheet-heading">
           <div>
             {tableLabel && <span className="ref-kicker">{t("start.kicker", { label: tableLabel })}</span>}
             <h2 id="ref-start-title" ref={headingRef} tabIndex={-1}>{t("start.heading")}</h2>
           </div>
-          <button type="button" className="ref-sheet-close" aria-label={t("start.close")} onClick={onClose}><X /></button>
+          <button type="button" className="ref-sheet-close" aria-label={t("start.close")} disabled={busy} onClick={close}><X /></button>
         </div>
         <form className="ref-sheet-content" onSubmit={submit} noValidate>
           <p>{t("start.intro")}</p>
@@ -102,7 +144,7 @@ export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetPr
           <button className="ref-start-button" type="submit" disabled={busy} aria-busy={busy}>
             {busy ? t("start.starting") : t("start.button")}
           </button>
-          <button className="ref-sheet-text-button" type="button" onClick={onClose}>{t("start.cancel")}</button>
+          <button className="ref-sheet-text-button" type="button" disabled={busy} onClick={close}>{t("start.cancel")}</button>
         </form>
       </section>
     </div>

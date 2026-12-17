@@ -1,5 +1,6 @@
 import "./referee.css";
 import "./referee-list.css";
+import "./referee-polish.css";
 
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";

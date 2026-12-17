@@ -106,3 +106,12 @@
   .ref-sheet-backdrop { padding: 0; }
   .ref-action-sheet { border-radius: 12px 12px 0 0; padding-bottom: calc(21px + env(safe-area-inset-bottom)); }
 }
+
+/* Composed for the list and the start sheet (no design rule exists for these): the names of a match on two
+   lines with a visible "proti" between them, and a page heading at the design's referee heading size. */
+.ref-finish-score { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; text-align: center; color: var(--foreground); font-size: 13px; font-weight: 650; }
+.ref-finish-score > strong { color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .08em; }
+.ref-page-title h1 { margin: 6px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -.05em; line-height: 1.05; }
+/* 44 px targets for the header links (SCO-002 item 1, the review of #322). */
+.ref-public-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+.ref-header .brand { min-height: 44px; }

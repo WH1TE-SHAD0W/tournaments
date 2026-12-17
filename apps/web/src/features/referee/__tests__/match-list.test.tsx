@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
 import { RefereeMatchList } from '../MatchList';
@@ -107,7 +107,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
   it('SCO-002 AC1: without a session (401) the screen goes back to the PIN', async () => {
     mockGet.mockRejectedValue(new RpcError(401, 'UNAUTHORIZED'));
     renderList();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
   });
 
   it('SCO-002 AC1: with no connection the last list stays and an offline badge shows', async () => {
@@ -240,6 +240,94 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
     fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
     fireEvent.click(screen.getByText('start.button'));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
+  });
+  it('SCO-002 AC1: with the browser offline the request waits (fetch paused) and the offline badge shows', async () => {
+    onlineManager.setOnline(false);
+    try {
+      mockGet.mockResolvedValue(reply(list([])));
+      renderList();
+      expect(await screen.findByText('list.offline')).toBeTruthy();
+      expect(mockGet).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('SCO-003 AC2: after a stale version a match with other players or another table is not rebound: the list says it changed and the sheet closes', async () => {
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match({ version: 3 })])])));
+    mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ version: 4, playerA: { id: 'x', name: 'Peter Novák' } })])])));
+    mockStart.mockRejectedValueOnce(new RpcError(409, 'STALE_VERSION'));
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    expect(await screen.findByText('start.error_changed')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('SCO-003 AC2: after a stale version a match another device has started is refused as already live', async () => {
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match({ version: 3 })])])));
+    mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ version: 4, status: 'in_play', lock: 'other', refereeName: 'Eva Mrázová' })], 'in_play')])));
+    mockStart.mockRejectedValueOnce(new RpcError(409, 'STALE_VERSION'));
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    expect(await screen.findByText('start.error_already_live')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('SCO-003 AC2: after a stale version with nothing changed the sheet keeps the name and takes the new version', async () => {
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match({ version: 3 })])])));
+    mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ version: 4 })])])));
+    mockStart.mockRejectedValueOnce(new RpcError(409, 'STALE_VERSION'));
+    mockStart.mockResolvedValueOnce({ ok: true });
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    await screen.findByText('start.error_stale');
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    expect((screen.getByLabelText('start.name_label') as HTMLInputElement).value).toBe('Dušan Hudák');
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(1));
+    await new Promise((r) => setTimeout(r, 50));
+    fireEvent.click(screen.getByText('start.button'));
+    await waitFor(() => expect(mockStart).toHaveBeenCalledTimes(2));
+    expect(mockStart.mock.calls[1][0].json.version).toBe(4);
+  });
+
+  it('SCO-003 AC2: a lost answer shows its text at once; when the fresh list says the match is held by this device, it opens', async () => {
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match()])])));
+    // The fresh list is held back, so the test sees the lost-answer text before the match opens.
+    let answer: (v: unknown) => void = () => undefined;
+    mockGet.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    mockStart.mockRejectedValueOnce(new RpcNetworkError(false));
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    expect(await screen.findByText('start.error_lost')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(1));
+    answer(reply(list([table('t1', '1', [match({ status: 'in_play', lock: 'own', refereeName: 'Dušan Hudák' })], 'in_play')])));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
+  });
+
+  it('SCO-003 AC2: a successful start opens the match at once, without waiting for the list to be fetched again', async () => {
+    mockGet.mockResolvedValueOnce(reply(list([table('t1', '1', [match()])])));
+    mockGet.mockImplementation(() => new Promise(() => undefined));
+    mockStart.mockResolvedValueOnce({ ok: true });
+    renderList();
+    await openSheetFor('Jozef Horváth');
+    fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
+    fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
+    fireEvent.click(screen.getByText('start.button'));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
   });
 });

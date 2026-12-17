@@ -53,6 +53,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
   started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
   `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
+  2026-12-17: Default: the device that holds the lock sees its own match as `own` even after the lock ran out, because its
+  next tap renews the lock (SCO-005); other devices see `expired`. Its match stays on top of the list. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted

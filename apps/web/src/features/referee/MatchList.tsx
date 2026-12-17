@@ -1,19 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MapPin, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
 import { getDeviceId } from "@/lib/device";
-import { useLiveConnection } from "@/lib/live";
 import { RpcError, RpcNetworkError } from "@/lib/rpc";
-import { DOWN_REFRESH_MS, FALLBACK_REFRESH_MS, refereeMatchesKey, refereeMatchesOptions, type RefereeMatch, type RefereeMatches } from "./matches-query";
-import { buildListModel, type ListRow } from "./list-model";
-import { useRefereeListLive } from "./live-list";
+import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./matches-query";
+import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
+import { useRefereeMatches } from "./use-referee-matches";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
 // typed here, from `startMatchBodySchema` (apps/server/src/modules/scoring/start-match.ts).
@@ -39,12 +38,13 @@ function statusLabel(t: TFunction<"referee">, match: RefereeMatch, kind: ListRow
   return match.status === "called" ? t("list.status_called") : t("list.status_scheduled");
 }
 
-/** Where a refused or lost start leaves the referee: the sheet stays (name kept) or the list says why. */
-type Outcome = { kind: "sheet"; text: string } | { kind: "list"; text: string } | { kind: "pin" } | { kind: "ok" };
-
 function findMatch(data: RefereeMatches | undefined, id: string): RefereeMatch | undefined {
   if (!data) return undefined;
   return [...data.tables.flatMap((tb) => tb.matches), ...data.rest].find((m) => m.id === id);
+}
+
+function tableLabelOf(data: RefereeMatches | undefined, id: string): string | null {
+  return buildListModel(data).tables.find((tb) => tb.rows.some((r) => r.match.id === id))?.label ?? null;
 }
 
 /** SCO-002: one list grouped by table, each table's next matches first, then the rest. SCO-003: start a match. */
@@ -54,28 +54,10 @@ export function RefereeMatchList() {
   const queryClient = useQueryClient();
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   const [notice, setNotice] = useState("");
-
-  const connection = useLiveConnection();
-  const query = useQuery({
-    ...refereeMatchesOptions(),
-    // Live updates come from lib/live; the fallback timer only runs while the socket is down (every 3 s).
-    refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
-  });
-  const tableIds = useMemo(() => query.data?.tables.map((tb) => tb.id) ?? [], [query.data]);
-  useRefereeListLive(tableIds);
-
+  const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
 
-  // No session (the PIN was changed, the cookie expired): back to the PIN; signing in lands on this list again.
-  const ended = query.error instanceof RpcError && query.error.status === 401;
-  useEffect(() => {
-    if (ended) void navigate({ to: "/referee/pin" });
-  }, [ended, navigate]);
-
-  const offline = query.isError && !ended;
-  const selectedTable = selectedMatch
-    ? model.tables.find((tb) => tb.rows.some((r) => r.match.id === selectedMatch.id))?.label ?? null
-    : null;
+  const selectedTable = selectedMatch ? tableLabelOf(query.data, selectedMatch.id) : null;
 
   const refusalText = (err: unknown): string => {
     if (err instanceof RpcError) {
@@ -92,8 +74,46 @@ export function RefereeMatchList() {
     return t("start.error_general");
   };
 
+  const openMatch = (id: string) => {
+    setSelectedMatch(null);
+    setNotice("");
+    void navigate({ to: "/referee/match/$id", params: { id } });
+  };
+
+  /**
+   * After a stale version or a lost answer, the list is fetched again and the sheet follows what the server holds now.
+   * Runs after the text is already on screen, so the referee never waits for the list to read the refusal.
+   */
+  const reconcile = async (target: RefereeMatch, targetTable: string | null, after: "stale" | "lost") => {
+    await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+    const data = queryClient.getQueryData<RefereeMatches>(refereeMatchesKey);
+    const fresh = findMatch(data, target.id);
+    if (!fresh) {
+      setSelectedMatch(null);
+      setNotice(t("start.error_not_found"));
+      return;
+    }
+    const kind = rowKind(fresh);
+    if (kind === "own") return openMatch(target.id); // the start went through (lost answer) or this device holds it
+    if (kind === "live" || kind === "expired") {
+      setSelectedMatch(null);
+      setNotice(t("start.error_already_live"));
+      return;
+    }
+    if (after === "stale") {
+      const changed = fresh.playerA.id !== target.playerA.id || fresh.playerB.id !== target.playerB.id || tableLabelOf(data, target.id) !== targetTable;
+      if (changed) {
+        setSelectedMatch(null);
+        setNotice(t("start.error_changed"));
+      } else {
+        // Nothing the referee saw has changed: the sheet keeps the name and takes the new version.
+        setSelectedMatch(fresh);
+      }
+    }
+  };
+
   const start = async (input: { refereeName: string; firstServer: "A" | "B" }): Promise<string | null> => {
-    // The version the referee was looking at when the sheet was opened (SCO-003, #322 item 25c).
+    // The version the referee was looking at when the sheet was opened (SCO-003, the review of #322 item 25c).
     const target = selectedMatch;
     if (!target) return t("start.error_not_found");
     setNotice("");
@@ -104,37 +124,27 @@ export function RefereeMatchList() {
         json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, deviceId: getDeviceId() },
       });
     } catch (err) {
-      let outcome: Outcome = { kind: "sheet", text: refusalText(err) };
-      if (err instanceof RpcError && err.status === 401) outcome = { kind: "pin" };
-      else if (err instanceof RpcError && (err.code === "MATCH_ALREADY_LIVE" || err.code === "INVALID_STATE" || err.code === "NOT_FOUND")) {
-        outcome = { kind: "list", text: refusalText(err) };
-      }
-      // Every refusal and every lost answer gets a fresh list, so the next try uses what the server holds now.
-      await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-      if (outcome.kind === "pin") {
-        void navigate({ to: "/referee/pin" });
+      if (err instanceof RpcError && err.status === 401) {
+        void navigate({ to: "/referee/pin", replace: true });
         return null;
       }
-      if (outcome.kind === "list") {
+      const text = refusalText(err);
+      if (err instanceof RpcError && (err.code === "MATCH_ALREADY_LIVE" || err.code === "INVALID_STATE" || err.code === "NOT_FOUND")) {
+        // The start can no longer happen: the sheet closes and the list says why.
         setSelectedMatch(null);
-        setNotice(outcome.text);
+        setNotice(text);
+        void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
         return null;
       }
-      if (err instanceof RpcError && err.code === "STALE_VERSION") {
-        // The sheet now holds the reloaded match, so the next tap sends the version on the screen.
-        const fresh = findMatch(queryClient.getQueryData(refereeMatchesKey), target.id);
-        if (fresh && (fresh.status === "called" || fresh.status === "scheduled")) setSelectedMatch(fresh);
-        else {
-          setSelectedMatch(null);
-          setNotice(t("start.error_not_found"));
-          return null;
-        }
-      }
-      return outcome.text;
+      const lost = err instanceof RpcNetworkError;
+      const stale = err instanceof RpcError && err.code === "STALE_VERSION";
+      if (lost || stale) void reconcile(target, selectedTable, lost ? "lost" : "stale");
+      else void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+      return text;
     }
-    await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-    setSelectedMatch(null);
-    void navigate({ to: "/referee/match/$id", params: { id: target.id } });
+    // Success: the match opens at once; the list catches up in the background.
+    void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+    openMatch(target.id);
     return null;
   };
 

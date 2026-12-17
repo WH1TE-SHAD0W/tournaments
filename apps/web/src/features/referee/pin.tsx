@@ -1,4 +1,5 @@
 import "./referee.css";
+import "./referee-polish.css";
 
 import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "@tanstack/react-router"
