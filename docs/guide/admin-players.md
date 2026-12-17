@@ -26,5 +26,5 @@ Editing never changes the division, and a given age or sex cannot be cleared. Lo
 - **Skontrolujte označené polia.** Correct the named field, then save again.
 
 ## Move several players
-1. Tick players, or **Vybrať všetkých zobrazených hráčov**; the selection survives search and filter, and the bar counts all of it.
+1. Tick players, or **Vybrať všetkých zobrazených hráčov**; the selection survives search and filter, and the bar counts all of it. Only active players have a tick box: a waiting player is accepted first ([review](admin-review-waiting.md)).
 2. Pick **Presunúť do kategórie…** and press **Presunúť vybraných**. A locked division asks for a group. A player with a played or running match cannot move; a refusal says that nobody moved.

@@ -182,8 +182,15 @@
     },
     "done": "Hráč {{name}} je odhlásený.",
     "noAnswer": "Nie je isté, či sa hráč odhlásil: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
-    "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.",
-    "refused": "Hráč nebol odhlásený. Nič sa nezmenilo."
+    "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.",
+    "refused": "Hráč nebol odhlásený. Nič sa nezmenilo.",
+    "refuse": {
+      "title": "Neprijať hráča {{name}}?",
+      "text": "Hráč sa do turnaja neprijme. Nebude mať skupinu ani kategóriu.",
+      "stays": "Hráč zostane v zozname so stavom Odhlásený.",
+      "confirm": "Neprijať hráča",
+      "submitting": "Neprijíma sa…"
+    }
   },
   "states": {
     "loading": "Načítavajú sa hráči…",
@@ -198,10 +205,45 @@
     "error": {
       "network": "Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.",
       "general": "Zoznam hráčov sa nepodarilo načítať. Skúste to znova.",
-      "retry": "Skúsiť znova"
+      "retry": "Skúsiť znova",
+      "refresh": "Zoznam hráčov sa nepodarilo obnoviť. Zobrazuje sa posledný stav."
     },
     "divisions": {
       "error": "Kategórie sa nepodarilo načítať."
     }
+  },
+  "review": {
+    "heading": "Na rozhodnutie čaká {{count}} hráčov.",
+    "heading_one": "Na rozhodnutie čaká {{count}} hráč.",
+    "heading_few": "Na rozhodnutie čakajú {{count}} hráči.",
+    "heading_many": "Na rozhodnutie čaká {{count}} hráčov.",
+    "heading_other": "Na rozhodnutie čaká {{count}} hráčov.",
+    "empty": "Nikto nečaká na prijatie.",
+    "age": "Vek: {{age}}",
+    "registered": "Prihlásený: {{when}}",
+    "accept": "Prijať hráča",
+    "accepting": "Prijíma sa…",
+    "refuse": "Neprijať",
+    "accepted": "Hráči boli prijatí do turnaja: {{names}}.",
+    "accepted_one": "Hráč bol prijatý do turnaja: {{names}}.",
+    "accepted_few": "Hráči boli prijatí do turnaja: {{names}}.",
+    "accepted_many": "Hráči boli prijatí do turnaja: {{names}}.",
+    "accepted_other": "Hráči boli prijatí do turnaja: {{names}}.",
+    "refusal": {
+      "full": "Turnaj je plný, preto hráča nemožno prijať. Najprv treba zvýšiť limit hráčov.",
+      "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.",
+      "withdrawn": "Hráč bol medzitým odhlásený, preto ho nemožno prijať. Zoznam sa obnovuje.",
+      "unknown": "Odpoveď servera nedorazila, preto nie je isté, či sa hráč prijal. Zoznam sa obnovuje. Prijatie môžete odoslať znova; server ho uloží iba raz.",
+      "failed": "Hráča sa nepodarilo prijať.",
+      "accepted": "Hráč bol prijatý do turnaja: {{name}}."
+    },
+    "ageUnknown": "Vek: neuvedený",
+    "sex": "Pohlavie: {{sex}}",
+    "sexUnknown": "Pohlavie: neuvedené",
+    "acceptLabel": "Prijať hráča {{name}}",
+    "refuseLabel": "Neprijať hráča {{name}}",
+    "named": "{{name}}: {{text}}",
+    "region": "Čakajúci hráči",
+    "loadFailed": "Čakajúcich hráčov sa nepodarilo načítať."
   }
 }
