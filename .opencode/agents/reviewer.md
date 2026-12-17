@@ -133,7 +133,7 @@ nothing that `AGENTS.md`, `factory/rules/` or an ADR forbids.
 **Acceptance** — every criterion of the issue is implemented *and* has a test (`tester`'s table).
 **Spec match** (ADR 0002) — every requirement the issue cites is delivered, set to `implemented`,
 and named by a test; the code does nothing that no cited requirement asks for; the PR changes no
-requirement text (only Status and Delivered by). BLOCK otherwise.
+requirement text (only Status, Delivered by, History, and a routine gap's `Default:`; FAC-012). BLOCK otherwise.
 **Scope** — files changed stay inside each agent's write scope; no unrelated edits.
 **Security** (`AGENTS.md`, *Privacy & security*)
 - zod validation on every new input; parameterised SQL only (Drizzle) — no string-built SQL
