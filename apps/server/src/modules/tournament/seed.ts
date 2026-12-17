@@ -1,5 +1,7 @@
 import { createPool, createDb, closeDb } from '../../lib/db.js';
 import { ensureNotProduction } from '../../lib/prod-guard.js';
+import { requireDatabaseUrl } from '../../lib/database-url.js';
+import { pathToFileURL } from 'node:url';
 import { tournaments } from './schema.js';
 
 const SLOVAK_NAMES = [
@@ -23,7 +25,7 @@ const DEFAULT_DIVISIONS = [
 export async function seedTournament(connectionString?: string, options: { allowProd?: boolean } = {}) {
   ensureNotProduction('seed', connectionString, options);
 
-  const connStr = connectionString || process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
+  const connStr = connectionString || requireDatabaseUrl();
   const pool = createPool(connStr);
   const db = createDb(pool);
 
@@ -79,8 +81,14 @@ export async function seedTournament(connectionString?: string, options: { allow
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const databaseUrl = process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/tournaments';
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let databaseUrl: string;
+  try {
+    databaseUrl = requireDatabaseUrl();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'DATABASE_URL is not set.');
+    process.exit(1);
+  }
   const allowProd = process.argv.includes('--allow-prod');
   seedTournament(databaseUrl, { allowProd })
     .then(() => process.exit(0))
