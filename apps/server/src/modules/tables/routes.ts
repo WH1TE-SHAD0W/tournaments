@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { createTableSchema, queueChangeSchema, updateTableSchema } from './validation.js';
+import { createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -73,6 +73,8 @@ export function createTablesRoutes(db: Db) {
   // Admin update (relabel / status) table
   app.patch(
     '/:id',
+    // The id is checked before the idempotency middleware stores the path (a NUL cannot be stored).
+    validateRequest({ param: tableIdParamSchema }),
     idempotency,
     validateRequest({ body: updateTableSchema }),
     async (c) => {
@@ -86,6 +88,7 @@ export function createTablesRoutes(db: Db) {
   // Admin delete table
   app.delete(
     '/:id',
+    validateRequest({ param: tableIdParamSchema }),
     idempotency,
     async (c) => {
       const id = c.req.param('id');

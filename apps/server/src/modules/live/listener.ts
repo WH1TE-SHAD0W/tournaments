@@ -44,6 +44,8 @@ export interface LiveListener {
    */
   onReconnect(handler: () => void): () => void;
   getState(): ListenerState;
+  /** Resolves once connected and every LISTEN issued so far has been answered (the channels are active). */
+  settled(): Promise<void>;
   /** Resolves when the listener is connected (rejects if closed first). */
   whenConnected(): Promise<void>;
   stop(): Promise<void>;
@@ -189,10 +191,24 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     setConnected();
   }
 
+  const pendingListens = new Set<Promise<unknown>>();
+  /**
+   * LISTEN and UNLISTEN go out one after another on the one client: node-postgres queues parallel queries
+   * on a client and warns that this is deprecated (pg 9 removes it), so each waits for the one before.
+   */
+  let listenChain: Promise<unknown> = Promise.resolve();
+
+  function runOnClient(c: pg.Client, sql: string, onError: (err: unknown) => void): void {
+    const p = listenChain.then(() => c.query(sql)).catch(onError);
+    listenChain = p;
+    pendingListens.add(p);
+    void p.finally(() => pendingListens.delete(p));
+  }
+
   function listenNow(channel: string): void {
     if (client && status === 'connected') {
       const c = client;
-      c.query(`LISTEN ${quoteIdentifier(channel)}`).catch((err) => {
+      runOnClient(c, `LISTEN ${quoteIdentifier(channel)}`, (err) => {
         logger.warn('live listener LISTEN failed', { code: errorCode(err), channel });
         dropClient(c);
       });
@@ -201,7 +217,7 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
 
   function unlistenNow(channel: string): void {
     if (client && status === 'connected') {
-      client.query(`UNLISTEN ${quoteIdentifier(channel)}`).catch(() => undefined);
+      runOnClient(client, `UNLISTEN ${quoteIdentifier(channel)}`, () => undefined);
     }
   }
 
@@ -233,6 +249,10 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
       return () => {
         reconnectHandlers.delete(handler);
       };
+    },
+    async settled() {
+      await this.whenConnected();
+      while (pendingListens.size > 0) await Promise.all([...pendingListens]);
     },
     getState() {
       return { status, attempts, channels: handlers.size, lastConnectedAt };

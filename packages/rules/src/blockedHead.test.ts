@@ -34,6 +34,20 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(ids(r.queues, 'T1')).toEqual(['h']);
   });
 
+  it('RUL-013 AC1: a match in `keep` is never taken as the ready match, and a blocked head in `keep` stays blocked', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
+      { tableId: 'T2', queue: [m('h', JANA, LUCIA), m('x', MARTINA, JURAJ)] },
+      { tableId: 'T3', queue: [m('r', TOMAS, ZUZANA), m('y', MICHAL, 'w')] },
+    ];
+    const kept = swapBlockedHeads(q, undefined, new Set(['y']));
+    expect(kept.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'blocked', matchId: 'h' });
+    expect(ids(kept.queues, 'T3')).toEqual(['r', 'y']);
+    const keptHead = swapBlockedHeads(q, undefined, new Set(['h']));
+    expect(keptHead.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'blocked', matchId: 'h' });
+    expect(ids(keptHead.queues, 'T2')).toEqual(['h', 'x']);
+  });
+
   it('RUL-013 AC1: the input is not changed', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },

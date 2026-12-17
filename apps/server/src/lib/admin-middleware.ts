@@ -1,10 +1,17 @@
 import { createMiddleware } from 'hono/factory';
-import { auth } from '../modules/auth/auth.js';
 import { ERROR_CODES, errorResponse } from './errors.js';
-import type { auth as AuthType } from '../modules/auth/auth.js';
+import type { Auth } from '../modules/auth/auth.js';
 
-export function createAdminAuthMiddleware(authInstance: typeof AuthType = auth) {
+/**
+ * Middleware ensuring requests to `/api/admin/*` have a valid session with role `admin`.
+ * Returns 401 Unauthorized if no session or non-admin role (ADM-001 AC2, PLT-001).
+ */
+export function createAdminAuthMiddleware(authInstance?: Auth) {
   return createMiddleware(async (c, next) => {
+    // Without an auth instance there is nothing to check a session against: refuse (fail closed).
+    if (!authInstance) {
+      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+    }
     const session = await authInstance.api.getSession({
       headers: c.req.raw.headers,
     });
@@ -20,9 +27,3 @@ export function createAdminAuthMiddleware(authInstance: typeof AuthType = auth) 
     return next();
   });
 }
-
-/**
- * Middleware ensuring requests to `/api/admin/*` have a valid session with role `admin`.
- * Returns 401 Unauthorized if no session or non-admin role (ADM-001 AC2, PLT-001).
- */
-export const adminAuthMiddleware = createAdminAuthMiddleware(auth);

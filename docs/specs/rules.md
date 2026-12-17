@@ -232,8 +232,10 @@ server is the authority; the phone uses the same functions for prompts and offli
      position.
   2. When no ready match exists, the queue is left as it is and reported as blocked.
   3. Default: a player is busy while in a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id), and the other is swapped or reported blocked; a ready match is taken from another in-service table's queue, never another table's head that starts now; blocked tables are handled in table id order; the earliest slot wins (then table id, then position).
+     Default: a match the admin has just placed is neither taken nor moved by the swap in that same change.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
   2026-12-17: Default: busy means a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id); another table's head that starts now is never taken; tables are handled in id order; the earliest slot wins. (settled by default, 2026-12-17)
+  2026-12-17: Default: a match the admin has just placed is neither taken nor moved by the swap in that same change (settled by default, #343).
 
 ### RUL-014 Walkovers and retirements produce a result
 - **Status:** implemented

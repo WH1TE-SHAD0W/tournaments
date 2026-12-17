@@ -5,7 +5,10 @@ const REDACTED_PHONE = '[redacted-phone]';
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/g;
 const QUERY_SECRET_RE = /([?&](?:t|token|key|registrationKey|pin)=)[^&\s#]+/gi;
-const PATH_SECRET_RE = /(\/(?:p|r)\/)[^/?#\s]+/gi;
+// Personal links (/p/, /r/) and the emailed reset link (/api/auth/reset-password/<token>).
+// Better Auth's verify-email link carries its token in the query string, which QUERY_SECRET_RE and
+// the request logger (no query string) already cover.
+const PATH_SECRET_RE = /(\/(?:p|r)\/|\/api\/auth\/reset-password\/)[^/?#\s]+/gi;
 const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
