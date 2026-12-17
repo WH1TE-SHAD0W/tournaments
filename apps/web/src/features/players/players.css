@@ -121,3 +121,38 @@
 }
 .admin-duplicate-block { display: grid; gap: 4px; padding: 8px 0; }
 .admin-duplicate-lines { margin: 0; padding-left: 18px; font-size: 14px; }
+
+/* REG-007 AC2 (#373): the import dialog. The table scrolls inside its own box; the dialog stays inside the screen. */
+.admin-import-dialog { width: min(640px, 100%); }
+.admin-import-file { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-width: 0; }
+.admin-import-file .admin-secondary-button { position: relative; cursor: pointer; }
+.admin-import-file .admin-secondary-button:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-import-file input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.admin-import-file span { overflow-wrap: anywhere; color: var(--muted-foreground); font-size: 13px; }
+.admin-import-consent { min-height: 44px; display: flex; align-items: center; gap: 10px; color: var(--foreground); font-size: 14px; line-height: 1.4; }
+.admin-import-consent input { width: 22px; height: 22px; flex: 0 0 auto; margin: 0; accent-color: var(--primary); }
+.admin-import-ask { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; background: var(--surface-2); color: var(--foreground); font-size: 14px; line-height: 1.45; }
+.admin-import-ask p { margin: 0; }
+.admin-import-preview { display: grid; gap: 9px; min-width: 0; }
+.admin-import-counts { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.admin-import-table-wrap { max-height: 45vh; min-width: 0; overflow: auto; border: 1px solid var(--border); border-radius: 5px; }
+.admin-import-table-wrap:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-import-table-wrap table { width: 100%; border-collapse: collapse; color: var(--foreground); font-size: 13px; }
+.admin-import-table-wrap th { position: sticky; top: 0; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .06em; text-align: left; }
+.admin-import-table-wrap td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); vertical-align: top; }
+.admin-import-name { min-width: 120px; overflow-wrap: anywhere; font-weight: 600; }
+.admin-import-result { display: grid; gap: 8px; min-width: 0; }
+.admin-import-result p { margin: 0; color: var(--foreground); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.admin-import-skipped { margin: 0; padding-left: 18px; color: var(--muted-foreground); font-size: 13px; }
+
+/* REG-004 AC3 (#837): players who share a name. The summary is a 44 px line; each player is laid out like a review row. */
+.admin-shared-names { margin-bottom: 11px; }
+.admin-shared-names > summary { min-height: 44px; display: flex; align-items: center; color: var(--foreground); font-size: 14px; font-weight: 700; cursor: pointer; }
+.admin-shared-names > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-shared-names [role='region'] { display: grid; gap: 11px; margin-top: 8px; }
+.admin-review-group { display: grid; gap: 6px; min-width: 0; }
+.admin-review-group h3 { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.admin-shared-player { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--surface-2); min-width: 0; }
+.admin-shared-player > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--foreground); font-size: 14px; font-weight: 600; }
+.admin-shared-player .admin-review-meta { flex: 1 1 200px; }
+.admin-shared-player .admin-secondary-button { min-height: 44px; }

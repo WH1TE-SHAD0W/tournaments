@@ -324,7 +324,7 @@
     "noTime": "Čas prihlásenia nie je známy",
     "edit": "Upraviť",
     "editLabel": "Upraviť hráča {{name}}",
-    "summary": "Hráči s rovnakým menom: {{count}}"
+    "summary": "Hráči s rovnakým menom: {{count}} skupín"
   },
   "import": {
     "open": "Importovať hráčov",
@@ -349,7 +349,7 @@
       "withCount_many": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
       "withCount_other": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov).",
       "hint": "Bez tohto súhlasu sa hráči mladší ako 16 rokov neimportujú. Zaškrtnutie platí pre celý import.",
-      "withCount": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}})."
+      "withCount": "Rodič alebo zákonný zástupca súhlasí s registráciou hráčov mladších ako 16 rokov ({{count}} riadkov)."
     },
     "preview": {
       "button": "Zobraziť náhľad",
@@ -414,14 +414,15 @@
       "region": "Výsledok importu",
       "summary": "Importovaných hráčov: {{imported}}. Z toho možné duplicity: {{duplicate}}. Na čakacej listine: {{waitlisted}}. Nepridaných riadkov: {{skipped}}.",
       "skippedRow": "Riadok {{row}} sa nepridal: {{reason}}",
-      "unknown": "Odpoveď servera nedorazila, takže nie je isté, či sa import uložil. Odošlite ho znova; server ho uloží iba raz.",
+      "unknown": "Odpoveď servera nedorazila, takže nie je isté, či sa import uložil. Odošlite ho znova bez obnovenia stránky; server ho uloží iba raz.",
       "close": "Zavrieť"
     },
     "askClose": {
       "title": "Zatvoriť bez importu?",
       "text": "Zoznam a náhľad sa zahodia a nič sa neimportuje.",
       "stay": "Zostať",
-      "leave": "Zatvoriť bez importu"
+      "leave": "Zatvoriť bez importu",
+      "unknown": "Odpoveď servera nedorazila, takže import mohol byť uložený. Skontrolujte zoznam hráčov. Zatvorením sa text zahodí."
     }
   }
 }

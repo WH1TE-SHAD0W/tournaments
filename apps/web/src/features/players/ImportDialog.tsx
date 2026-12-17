@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileUp, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
-import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { isNoAnswer, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { executeImport, previewImport, type ImportInput, type ImportPreviewRow, type ImportResult } from './import-api';
-import { checkImportText, decodeImportBytes, importCounts, IMPORT_MAX_ROWS, type ImportTextFailure } from './import-model';
+import { checkImportText, decodeImportBytes, importCounts, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, type ImportTextFailure } from './import-model';
 import type { AdminPlayer } from './players-api';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
@@ -46,6 +46,9 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [askClose, setAskClose] = useState(false);
+  /** Set when the save's answer was lost: the import may be saved already, and the lists are read again. */
+  const [unknownSave, setUnknownSave] = useState(false);
+  const stayButton = useRef<HTMLButtonElement>(null);
 
   /** What the admin sees when the text cannot be read. */
   function textFailureText(failure: ImportTextFailure): string {
@@ -67,8 +70,17 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
     heading.current?.focus();
   }, []);
 
+  // The ask-close prompt takes the focus on its safe default, "Zostať".
+  useEffect(() => {
+    if (askClose) stayButton.current?.focus();
+  }, [askClose]);
+
   function requestClose() {
     if (saving) return;
+    if (askClose) {
+      setAskClose(false);
+      return;
+    }
     if (dirty) {
       setAskClose(true);
       return;
@@ -112,6 +124,11 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    // A file this large is refused before it is read (the text limit is 100,000 characters; 400,000 bytes covers any encoding).
+    if (file.size > IMPORT_MAX_FILE_BYTES) {
+      setFileError(textFailureText('tooLarge'));
+      return;
+    }
     const decoded = decodeImportBytes(new Uint8Array(await file.arrayBuffer()));
     if (!decoded.ok) {
       setFileError(textFailureText(decoded.failure));
@@ -167,9 +184,21 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
       onSaved();
     } catch (error) {
       setSaveError(errorText(error, true));
+      if (outcomeUnknown(error)) {
+        // No answer: the import may be saved already, so the lists are read again and closing says so.
+        setUnknownSave(true);
+        onSaved();
+      }
     } finally {
       setSaving(false);
     }
+  }
+
+  /** An answer that does not say whether the import was saved: no answer, or a request still running or a gateway failure. */
+  function outcomeUnknown(error: unknown): boolean {
+    if (isNoAnswer(error)) return true;
+    if (!(error instanceof RpcError)) return false;
+    return error.code === 'REQUEST_IN_PROGRESS' || error.code === 'CONFLICT' || error.status >= 520;
   }
 
   /** The server's words for a refusal or a lost answer. A lost answer says it is not known whether the import was saved. */
@@ -199,6 +228,12 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
     }
   }
 
+  /** The sex as the list shows it: the word for a valid value; the typed text only for a row that is refused. */
+  function sexText(row: ImportPreviewRow): string {
+    if (row.status !== 'invalid' && (row.sex === 'M' || row.sex === 'F' || row.sex === 'other')) return t(`sex.${row.sex}`);
+    return row.sex ?? t('import.empty');
+  }
+
   function reasonText(row: ImportPreviewRow): string {
     if (row.status === 'valid') return t('import.status.valid');
     if (row.status === 'invalid') return reasonLabel(row.reason);
@@ -226,9 +261,9 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
 
           {askClose && (
             <div className="admin-import-ask" role="alertdialog" aria-label={t('import.askClose.title')}>
-              <p>{t('import.askClose.text')}</p>
+              <p>{unknownSave ? t('import.askClose.unknown') : t('import.askClose.text')}</p>
               <div className="admin-dialog-actions">
-                <button type="button" className="admin-secondary-button" onClick={() => setAskClose(false)}>
+                <button type="button" className="admin-secondary-button" ref={stayButton} onClick={() => setAskClose(false)}>
                   {t('import.askClose.stay')}
                 </button>
                 <button type="button" className="admin-primary-button" onClick={onClose}>
@@ -304,7 +339,7 @@ export function ImportDialog({ players, onClose, onSaved }: { players: readonly 
                         <td>{row.rowNumber}</td>
                         <td className="admin-import-name">{row.name || t('import.empty')}</td>
                         <td>{row.age ?? row.ageText ?? t('import.empty')}</td>
-                        <td>{row.sex ?? t('import.empty')}</td>
+                        <td>{sexText(row)}</td>
                         <td>
                           <span className={row.status === 'invalid' ? 'admin-form-error' : undefined}>{reasonText(row)}</span>
                         </td>

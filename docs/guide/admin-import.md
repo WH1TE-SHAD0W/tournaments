@@ -11,8 +11,8 @@ For adding many players at once from a list (REG-007 AC2, #373). Open **Importov
 
 ## Save
 1. Press **Pokračovať**. The confirmation says how many players are added, how many possible duplicates are added and marked, and how many invalid rows are left out.
-2. Press **Importovať N hráčov**. If the player limit is full, players go to the waiting list when it is on, otherwise they are left out, and the result says so row by row.
-3. If the answer does not arrive, press **Odoslať znova** with the same list: the import is saved once.
+2. Press **Importovať N hráčov**. If the player limit is full, players go to the waiting list when it is on, otherwise they are left out. The result counts the players on the waiting list and lists the left-out rows one by one.
+3. If the answer does not arrive, the screen says that the import may be saved already. Press **Odoslať znova** with the same list and without reloading the page: the import is saved once. After a reload, check the player list before you send it again.
 
 ## Closing
 - Changing the list or the tick drops the preview; show the preview again before saving.

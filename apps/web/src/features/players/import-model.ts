@@ -3,6 +3,8 @@ import type { ImportPreviewRow } from './import-api';
 /** Limits of one import (REG-007 AC2, the same as the server: 500 rows, 100,000 characters). */
 export const IMPORT_MAX_CHARACTERS = 100_000;
 export const IMPORT_MAX_ROWS = 500;
+/** A file larger than this is refused before it is read (100,000 characters in UTF-8 or Windows-1250 take at most 400,000 bytes). */
+export const IMPORT_MAX_FILE_BYTES = 400_000;
 
 /** Why a file or pasted text cannot be imported at all. */
 export type ImportTextFailure = 'empty' | 'binary' | 'tooLarge';
@@ -54,7 +56,7 @@ export interface ImportCounts {
   invalid: number;
   /** Rows that will be imported (valid or a possible duplicate). */
   importable: number;
-  /** Rows of a player under 16, whatever their other fields: the parent or guardian checkbox concerns them. */
+  /** Rows of a player under 16 that the parent or guardian checkbox concerns: refused for it, or imported with it. */
   underSixteen: number;
 }
 
@@ -67,7 +69,7 @@ export function importCounts(rows: readonly ImportPreviewRow[]): ImportCounts {
     if (row.status === 'valid') valid++;
     else if (row.status === 'possible_duplicate') duplicate++;
     else invalid++;
-    if (row.age !== null && row.age < 16) underSixteen++;
+    if (row.age !== null && row.age < 16 && (row.status !== 'invalid' || row.reason === 'PARENT_CONFIRMATION_REQUIRED')) underSixteen++;
   }
   return { total: rows.length, valid, duplicate, invalid, importable: valid + duplicate, underSixteen };
 }

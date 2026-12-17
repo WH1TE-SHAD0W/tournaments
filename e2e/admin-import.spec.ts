@@ -124,12 +124,21 @@ test('REG-007 AC2: 70 rows with long names fit the screen, and Escape asks befor
   await page.getByLabel('Zoznam hráčov').fill(rows.join('\n'));
   await page.getByRole('button', { name: 'Zobraziť náhľad' }).click();
   await expect(page.getByText('Riadkov: 70. V poriadku: 70.')).toBeVisible();
-  // The table scrolls inside its own region: the page itself does not scroll sideways.
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  // The dialog itself fits the screen: its box is inside the viewport and its next button can be reached.
+  const viewport = page.viewportSize();
+  const box = await page.getByRole('dialog', { name: 'Importovať hráčov' }).boundingBox();
+  expect(viewport).not.toBeNull();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  await expect(page.getByRole('region', { name: 'Náhľad riadkov' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('alertdialog', { name: 'Zatvoriť bez importu?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Zostať' }).click();
+  await expect(page.getByRole('button', { name: 'Zostať' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog', { name: 'Zatvoriť bez importu?' })).toBeHidden();
   await expect(page.getByRole('dialog', { name: 'Importovať hráčov' })).toBeVisible();
 });
 

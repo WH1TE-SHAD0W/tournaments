@@ -163,7 +163,7 @@ describe('REG-007 AC2: a confirmed save and its answer', () => {
   it('REG-007 AC2: a lost answer is sent again with the same request id, and the import is saved once', async () => {
     const fake = fakeServer({ loseNextAnswer: true });
     installFetch(fake);
-    renderDialog();
+    const { onSaved } = renderDialog();
     pasteText(CSV);
     fireEvent.click(previewButton());
     await screen.findByText(/Riadkov: 3/);
@@ -177,6 +177,28 @@ describe('REG-007 AC2: a confirmed save and its answer', () => {
     expect(fake.saveIds).toHaveLength(2);
     expect(fake.saveIds[1]).toBe(fake.saveIds[0]);
     expect(fake.applied).toBe(1);
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('REG-007 AC2: after a lost answer the lists are read again, and closing says the import may be saved; Escape keeps the dialog', async () => {
+    const fake = fakeServer({ loseNextAnswer: true });
+    installFetch(fake);
+    const { onClose, onSaved } = renderDialog();
+    pasteText(CSV);
+    fireEvent.click(previewButton());
+    await screen.findByText(/Riadkov: 3/);
+    fireEvent.click(screen.getByRole('button', { name: 'Pokračovať' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Importovať 2 hráčov' }));
+    await screen.findByRole('alert');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const ask = screen.getByRole('alertdialog', { name: 'Zatvoriť bez importu?' });
+    expect(ask).toHaveTextContent('Odpoveď servera nedorazila, takže import mohol byť uložený.');
+    // The safe default takes the focus when the prompt opens; a second Escape keeps the import.
+    expect(screen.getByRole('button', { name: 'Zostať' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('REG-007 AC2: the pool changed between preview and save: the reply decides, waitlisted and skipped rows are counted', async () => {
@@ -200,6 +222,7 @@ describe('REG-007 AC2: closing with an unsaved import asks first', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByRole('alertdialog', { name: 'Zatvoriť bez importu?' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Zostať' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Zostať' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -226,5 +249,17 @@ describe('REG-007 AC2: a refused preview is said and saves nothing', () => {
     });
     expect(await screen.findByText('Zoznam má viac ako 500 riadkov. Rozdeľte ho na dva importy.')).toBeInTheDocument();
     await waitFor(() => expect(stub).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('REG-007 AC2: a file over 400,000 bytes is refused before it is read', () => {
+  it('REG-007 AC2: the size is checked first, so a huge file is never read into the dialog', async () => {
+    installFetch(fakeServer());
+    renderDialog();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const huge = new File([new Uint8Array(400_001)], 'velky.csv', { type: 'text/csv' });
+    fireEvent.change(input, { target: { files: [huge] } });
+    expect(await screen.findByText('Zoznam má viac ako 100 000 znakov. Rozdeľte ho na dva importy.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Zoznam hráčov')).toHaveValue('');
   });
 });

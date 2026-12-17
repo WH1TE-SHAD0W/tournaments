@@ -4,6 +4,9 @@ import type { AdminPlayer } from './players-api';
  * The name as the server compares it (REG-004 AC1, the same as `normalizedNameSql` in registration/service.ts):
  * surrounding spaces removed (spaces only, as Postgres `trim` does), every run of whitespace turned into one space,
  * lower case, then diacritics removed (Postgres `unaccent`). Slovak letters fold to their base letters (Č to c, ľ to l).
+ *
+ * Known limit: this is a JavaScript stand-in for `unaccent`. For letters and spaces outside Slovak the two can differ, so the
+ * warning may show a pair the server would not match (it only warns; it never changes or blocks anything).
  */
 export function normalizedName(name: string): string {
   return name
