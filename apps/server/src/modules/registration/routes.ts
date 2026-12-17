@@ -79,12 +79,17 @@ export function createRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/import/preview', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
+    // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
+    // middleware would persist the response (names and ages) in idempotency_requests.
+    .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();
         const rows = await previewBulkImport(db, body.content);
         return c.json({ rows });
-      } catch (_err) {
+      } catch (err) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
@@ -94,7 +99,10 @@ export function createRegistrationRoutes(db: Db) {
         const actorWho = 'admin@tournaments.sk';
         const result = await executeBulkImport(db, body.content, actorWho);
         return c.json(result, 201);
-      } catch (_err) {
+      } catch (err) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     });
