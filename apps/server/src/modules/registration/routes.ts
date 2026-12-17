@@ -1,3 +1,4 @@
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
@@ -20,6 +21,16 @@ const publicRegisterBodySchema = addPlayerSchema.extend({
   t: z.string().min(1, 'Registration key is required'),
   cfTurnstileToken: z.string().min(1, 'Turnstile token is required'),
 });
+
+/**
+ * The admin who made the request: the admin middleware puts the signed-in user on the context (REG-007 AC3, ADM-005:
+ * the audit names the admin who acted). Falls back to the shared admin address only when the router is used without
+ * that middleware (tests).
+ */
+function actorOf(c: Context): string {
+  const user = c.get('user' as never) as { email?: string } | undefined;
+  return user?.email || 'admin@tournaments.sk';
+}
 
 export function createRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -47,7 +58,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
         const body = addPlayerSchema.parse(await c.req.json());
-        const actorWho = 'admin@tournaments.sk';
+        const actorWho = actorOf(c);
         const result = await addPlayerByHand(db, body, actorWho);
         return c.json(result, 201);
       } catch (err) {
@@ -62,7 +73,7 @@ export function createRegistrationRoutes(db: Db) {
       const playerId = c.req.param('id');
       try {
         const body = await c.req.json();
-        const actorWho = 'admin@tournaments.sk';
+        const actorWho = actorOf(c);
         const updated = await editPlayer(db, playerId, body, actorWho);
         if (!updated) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
@@ -78,7 +89,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/:id/withdraw', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
       const playerId = c.req.param('id');
       try {
-        const actorWho = 'admin@tournaments.sk';
+        const actorWho = actorOf(c);
         const updated = await withdrawPlayer(db, playerId, actorWho);
         if (!updated) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
@@ -92,7 +103,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
       try {
         const body = (await c.req.json()) as { keepId: string; removeId: string };
-        const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk', {
+        const result = await mergePlayers(db, body.keepId, body.removeId, actorOf(c), {
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
           idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
         });
@@ -110,7 +121,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/:id/accept', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
       const playerId = c.req.param('id');
       try {
-        const accepted = await acceptPlayer(db, playerId, 'admin@tournaments.sk');
+        const accepted = await acceptPlayer(db, playerId, actorOf(c));
         if (!accepted) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
@@ -139,7 +150,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/import/execute', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();
-        const actorWho = 'admin@tournaments.sk';
+        const actorWho = actorOf(c);
         const requestId = c.req.header('x-request-id') || c.req.query('requestId');
         const result = await executeBulkImport(db, body.content, actorWho, {
           parentConfirmed: body.parentConfirmed === true,
