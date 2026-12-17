@@ -18,8 +18,8 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
     if (status < 300) signedIn = false;
     return route.fulfill({ status, contentType: 'application/json', body: status < 300 ? '{"success":true}' : '{"code":"INTERNAL_SERVER_ERROR"}' });
   });
-  await page.route('**/api/tournament', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }) }),
+  await page.route('**/api/public/tournament', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
 }
 

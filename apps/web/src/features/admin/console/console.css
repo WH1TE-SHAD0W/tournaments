@@ -20,7 +20,7 @@
 .admin-signout:disabled { cursor: not-allowed; opacity: .6; }
 .admin-signout-error { margin: 0; border-bottom: 1px solid var(--border); padding: 8px 28px; color: var(--danger); background: var(--surface); font-size: 14px; }
 .admin-frame { min-height: calc(100dvh - 64px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
-.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 64px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; background: var(--surface); }
+.admin-sidebar { position: sticky; top: 0; height: calc(100dvh - 64px); display: flex; flex-direction: column; border-right: 1px solid var(--border); padding: 20px 12px 13px; overflow-y: auto; background: var(--surface); }
 .admin-sidebar-event { display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 12px 10px; background: var(--background); }
 .admin-sidebar-eyebrow { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .1em; }
 .admin-sidebar-event strong { font-size: 14px; }
@@ -66,3 +66,8 @@
   .admin-page-heading h1 { font-size: 24px; }
   .admin-page-heading p { max-width: 300px; font-size: 11px; }
 }
+
+/* Light theme: small orange text is too pale on white, so it takes the normal text colour; the orange border and the dot stay. */
+.light .admin-top-context > span:not(.admin-context-dot), .light-mode .admin-top-context > span:not(.admin-context-dot),
+.light .admin-navigation a.admin-nav-active, .light-mode .admin-navigation a.admin-nav-active,
+.light .admin-mobile-nav a.admin-nav-active, .light-mode .admin-mobile-nav a.admin-nav-active { color: var(--foreground); }

@@ -1,10 +1,12 @@
 import './console.css';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { api } from '@/lib/api';
+import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, signOut } from '../auth-api';
 import { ADMIN_SECTIONS } from './sections';
 
@@ -13,18 +15,15 @@ interface TournamentInfo {
   venue?: string;
 }
 
-/** Public tournament header data (the registration form reads the same route). Absent or failed: the block is left out. */
+/**
+ * Public tournament header data (the same route the registration form reads). A failed or empty answer leaves
+ * the block out; the frame works without it.
+ */
 async function fetchTournament(): Promise<TournamentInfo | null> {
-  try {
-    const res = await fetch('/api/tournament', { cache: 'no-store' });
-    if (!res.ok) return null;
-    const body: unknown = await res.json();
-    if (body && typeof body === 'object' && 'name' in body && typeof body.name === 'string' && body.name !== '') {
-      const venue = 'venue' in body && typeof body.venue === 'string' && body.venue !== '' ? body.venue : undefined;
-      return { name: body.name, venue };
-    }
-  } catch {
-    // The frame works without it.
+  const res = await api.api.public.tournament.$get();
+  const body = await res.json();
+  if ('name' in body && body.name !== '') {
+    return { name: body.name, venue: body.venue !== '' ? body.venue : undefined };
   }
   return null;
 }
@@ -41,11 +40,21 @@ export function AdminConsole() {
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const tournament = useQuery({ queryKey: ['admin', 'tournament'], queryFn: fetchTournament, retry: false, staleTime: 60_000 });
+  const tournament = useQuery({ queryKey: adminKey('tournament'), queryFn: () => adminRequest(queryClient, fetchTournament), retry: false, staleTime: 60_000 });
   // Shown only when the session answer gives a name or an email.
-  const user = useQuery({ queryKey: ['admin', 'user'], queryFn: getSessionUser, retry: false, gcTime: 0 });
+  const user = useQuery({ queryKey: adminKey('user'), queryFn: getSessionUser, retry: false, gcTime: 0 });
 
   const active = ADMIN_SECTIONS.find((s) => pathname === s.path || pathname.startsWith(`${s.path}/`));
+
+  // After a change of section the focus moves to the new heading (keyboard and screen-reader users); not on first load.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shownSection = useRef(active?.id);
+  useEffect(() => {
+    if (shownSection.current !== active?.id) {
+      shownSection.current = active?.id;
+      heading.current?.focus();
+    }
+  }, [active?.id]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -60,7 +69,7 @@ export function AdminConsole() {
     // Leave first: dropping the guard's session answer while it is still mounted would make it re-check and
     // report an "ended" session for a sign-out the admin chose.
     await navigate({ to: '/admin/sign-in', replace: true });
-    queryClient.removeQueries({ queryKey: ['admin'] });
+    queryClient.removeQueries({ queryKey: adminKey() });
   }
 
   return (
@@ -134,7 +143,9 @@ export function AdminConsole() {
               <div className="admin-page-heading">
                 <div>
                   <div className="admin-eyebrow">{t(`console.sections.${active.id}.eyebrow`)}</div>
-                  <h1>{t(`console.sections.${active.id}.title`)}</h1>
+                  <h1 tabIndex={-1} ref={heading}>
+                    {t(`console.sections.${active.id}.title`)}
+                  </h1>
                   <p>{t(`console.sections.${active.id}.description`)}</p>
                 </div>
               </div>

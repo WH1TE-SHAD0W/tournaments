@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
@@ -25,9 +27,10 @@ vi.mock('@tanstack/react-router', () => ({
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
 
 function fakeServer(opts: { user?: unknown; tournament?: unknown; signOut?: () => Response }) {
-  const m = vi.fn(async (url: string) => {
+  const m = vi.fn(async (input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
     if (url === '/api/auth/get-session') return reply(200, opts.user === undefined ? null : { session: { id: 's' }, user: opts.user });
-    if (url === '/api/tournament') return opts.tournament === undefined ? reply(404) : reply(200, opts.tournament);
+    if (url.endsWith('/api/public/tournament')) return opts.tournament === undefined ? reply(404, { code: 'NOT_FOUND' }) : reply(200, { date: '2026-12-29', divisions: [], ...(opts.tournament as object) });
     if (url === '/api/auth/sign-out') return opts.signOut!();
     throw new Error(`unexpected ${url}`);
   });
@@ -132,5 +135,37 @@ describe('ADM-001 AC2: admin console frame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Odhlásiť sa' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Odhlásenie sa nepodarilo.');
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('ADM-001 AC2: the tournament header is read from the server\'s public route, never from a route that does not exist', async () => {
+    const m = fakeServer({ tournament: { name: 'Rally Open', venue: 'Bratislava' } });
+    renderConsole();
+    await screen.findByText('Rally Open');
+    const urls = m.mock.calls.map(([u]) => (typeof u === 'string' ? u : u instanceof URL ? u.pathname : (u as Request).url));
+    expect(urls.some((u) => u.endsWith('/api/public/tournament'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/api/tournament'))).toBe(false);
+  });
+
+  it('ADM-001 AC2: the focus moves to the new heading after a change of section, not on the first load', async () => {
+    fakeServer({});
+    const view = renderConsole();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
+    mockPath = '/admin/export';
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <AdminConsole />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Export údajov' })).toHaveFocus());
+  });
+
+  it('ADM-001 AC2: the export description is the prototype\'s text', () => {
+    expect(skAdmin.console.sections.export.description).toBe('Stiahni CSV súbory z aktuálnych údajov turnaja.');
+  });
+
+  it('ADM-001 AC2: the sidebar scrolls when it is taller than the window; on the light theme small orange text takes the text colour', () => {
+    const css = readFileSync(resolve(__dirname, '../console/console.css'), 'utf8');
+    expect(css).toMatch(/\.admin-sidebar \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.light \.admin-navigation a\.admin-nav-active[^{]*\{ color: var\(--foreground\)/);
   });
 });
