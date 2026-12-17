@@ -225,6 +225,26 @@ describe('LIV-005: loading, order and gaps', () => {
     expect(entry('t1')?.seq).toBe(8);
   });
 
+  it('LIV-005 AC2: a snapshot that is older than an event seen is asked for once more after a second', async () => {
+    let resolve!: (e: LiveTableEntry) => void;
+    let calls = 0;
+    make({
+      loadTable: () => {
+        calls += 1;
+        return calls === 1 ? new Promise((r) => (resolve = r)) : Promise.resolve({ seq: 9, score: null });
+      },
+    });
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    ws.event(score('t1', 9)); // seen while the (cached, old) snapshot was on its way
+    resolve({ seq: 7, score: null });
+    await tick();
+    expect(calls).toBe(1);
+    await tick(LIVE_LIMITS.minReloadGapMs);
+    expect(calls).toBe(2);
+    expect(entry('t1')?.seq).toBe(9);
+  });
+
   it('LIV-005 AC2: a refresh of the queue reloads the table through the loader', async () => {
     make();
     const { ws } = await connected(['t1']);
@@ -280,13 +300,40 @@ describe('LIV-004: what the server refuses, and the limits', () => {
     make();
     const { ws } = await connected(['t1', 'bad']);
     ws.ack('t1');
-    ws.receive({ type: 'error', code: 'INVALID_TABLE' }); // answer to the second subscribe
+    ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS' }); // answer to the second subscribe
     await tick();
     const h2 = client.watch(['bad', 't1']);
-    await tick(60_000);
+    await tick(120_000);
     expect(ws.subscribes()).toEqual(['t1', 'bad']);
     expect(client.followedTables()).toEqual(['t1']);
     h2.release();
+  });
+
+  it('LIV-004 AC2: an unknown table (INVALID_TABLE) reloads the table list and is asked for again a few times, not forever', async () => {
+    make();
+    const { ws } = await connected(['t1', 'new-table']);
+    qc.setQueryData(liveKeys.tables(), []);
+    for (let i = 0; i < 6; i++) {
+      ws.receive({ type: 'error', code: 'INVALID_TABLE' });
+      await tick(LIVE_LIMITS.unknownTableRetryMinMs + LIVE_LIMITS.unknownTableRetrySpreadMs);
+    }
+    expect(qc.getQueryState(liveKeys.tables())?.isInvalidated).toBe(true);
+    expect(ws.subscribes().filter((t) => t === 'new-table')).toHaveLength(1 + LIVE_LIMITS.unknownTableRetries);
+    // the table becomes known: the next ask is answered
+    await tick(120_000);
+    expect(ws.subscribes().filter((t) => t === 'new-table')).toHaveLength(1 + LIVE_LIMITS.unknownTableRetries);
+  });
+
+  it('LIV-004 AC2: UNAVAILABLE from the server is a failed connection: the socket is dropped and retried after the random delay', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    rnd = 0.5;
+    ws.receive({ type: 'error', code: 'UNAVAILABLE' });
+    expect(ws.closedByClient).toBe(1000);
+    expect(client.getConnection().connected).toBe(false);
+    expect(FakeSocket.all).toHaveLength(1);
+    await tick(LIVE_LIMITS.reconnectFirstWindowMs);
+    expect(FakeSocket.all).toHaveLength(2);
   });
 
   it('LIV-004 AC2: an id the server cannot accept is never sent', async () => {

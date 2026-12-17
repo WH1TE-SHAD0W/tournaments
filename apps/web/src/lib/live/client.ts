@@ -22,7 +22,9 @@ import {
  *   random delay.
  * - The socket is closed while the tab is hidden and while nothing is watched.
  * - At most 32 tables and 50 messages per 10 s per socket (the server allows 60); a table the server
- *   refuses is not asked for again on that socket.
+ *   refuses is not asked for again on that socket, except an unknown one (INVALID_TABLE: a new table
+ *   needs up to 15 s to be known), which is asked for a few more times. UNAVAILABLE (no database yet)
+ *   is treated like a failed connection. A snapshot older than an event seen is loaded again after 1 s.
  */
 
 export const LIVE_LIMITS = {
@@ -46,6 +48,10 @@ export const LIVE_LIMITS = {
   loadRetrySpreadMs: 4_000,
   loadRetries: 3,
   minReloadGapMs: 1_000,
+  /** A table unknown to the server (brand new): ask again this many times, this far apart. */
+  unknownTableRetries: 3,
+  unknownTableRetryMinMs: 5_000,
+  unknownTableRetrySpreadMs: 5_000,
 } as const;
 
 /** Loads a table's state; returns null when no snapshot is available (then only events fill the entry). */
@@ -147,6 +153,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const states = new Map<string, TableState>();
   /** Tables the server refused on the current socket. */
   const refused = new Set<string>();
+  const unknownRetries = new Map<string, number>();
+  const unknownTimers = new Set<ReturnType<typeof setTimeout>>();
 
   let socket: LiveSocket | null = null;
   let disposed = false;
@@ -202,6 +210,9 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     inflight = [];
     sentAt = [];
     refused.clear();
+    unknownRetries.clear();
+    for (const t of unknownTimers) clearTimeout(t);
+    unknownTimers.clear();
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = null;
     if (stableTimer) clearTimeout(stableTimer);
@@ -377,15 +388,54 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         // The server answers every message with exactly one frame, in order, so an error belongs to
         // the oldest message still unanswered.
         const m = inflight.shift();
+        if (msg.code === 'UNAVAILABLE') {
+          // the server has no database yet: the same as a failed connection
+          failSocket();
+          return;
+        }
         if (m?.action === 'subscribe') {
           refused.add(m.table);
           const s = states.get(m.table);
           if (s?.reloadTimer) clearTimeout(s.reloadTimer);
           states.delete(m.table);
+          if (msg.code === 'INVALID_TABLE') retryUnknownTable(m.table);
         }
         return;
       }
     }
+  }
+
+  /**
+   * A table created a moment ago can be unknown to the server for up to 15 s: reload the list of tables
+   * and ask again a few times, a few seconds apart, then leave it until the next connection.
+   */
+  function retryUnknownTable(table: string): void {
+    void queryClient.invalidateQueries({ queryKey: liveKeys.tables() });
+    const n = (unknownRetries.get(table) ?? 0) + 1;
+    unknownRetries.set(table, n);
+    if (n > L.unknownTableRetries) return;
+    const timer = setTimeout(() => {
+      unknownTimers.delete(timer);
+      refused.delete(table);
+      reconcile();
+    }, L.unknownTableRetryMinMs + random() * L.unknownTableRetrySpreadMs);
+    unknownTimers.add(timer);
+  }
+
+  /** Drops the socket as if the connection had failed and tries again after the growing random delay. */
+  function failSocket(): void {
+    const ws = socket;
+    if (!ws) return;
+    socket = null;
+    ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
+    try {
+      ws.close(1000, 'unavailable');
+    } catch {
+      // already closed
+    }
+    dropSocketState();
+    setConnection({ connected: false });
+    scheduleReconnect(backoff());
   }
 
   function removeFirst(list: typeof inflight, action: string, table: string): typeof inflight {
