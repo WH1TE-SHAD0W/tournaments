@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { z } from 'zod';
 import { createLogger, type Logger } from '../../lib/logger.js';
+import { clientAddressFromHeaders } from '../rate-limit/service.js';
 import type { LiveListener } from './listener.js';
 import type { LiveEvent } from './types.js';
 
@@ -19,17 +20,29 @@ import type { LiveEvent } from './types.js';
  *                     { "type": "resync" }                      (see below)
  *                     { "type": "error", "code": "<code>" }     (codes in HUB_ERROR_CODES)
  *
- *   resync: the server's LISTEN connection was lost and came back, so events may have been missed. The
- *   socket stays open and keeps its subscriptions; the client reloads the data of every table it shows
- *   (LIV-005) and continues from the next event. Sent once per reconnect to every open socket.
+ *   `subscribed` is sent only once the table's channel is listened on, so a client loads its data AFTER
+ *   `subscribed` and misses nothing. A table that does not exist gets INVALID_TABLE; while the server has
+ *   not yet connected to the database the subscribe waits (at most `readyTimeoutMs`, then UNAVAILABLE).
  *
- *   Close codes: 1012 (server restarting / shutting down) and 1013 (too slow, buffer full): reconnect with
- *   backoff and resubscribe. 1008 (policy): too many bad messages; do not reconnect at once.
+ *   resync: events may have been missed (the server's LISTEN connection was lost and came back, or the
+ *   server only just connected to the database for the first time). The socket stays open and keeps its
+ *   subscriptions; the client reloads the data of every table it shows (LIV-005) after a short random
+ *   delay, so 260 screens do not reload at once.
+ *
+ *   Close codes: 1012 (server restarting / shutting down). A client that was too slow is cut off without a
+ *   close frame (its buffer is full), which a browser reports as 1006. Treat 1006 like 1012: reconnect
+ *   with a spread-out, growing delay and resubscribe. 1008 (policy): too many bad messages; wait minutes.
  *   Handshake refusals are plain HTTP: 403 wrong Origin, 404 other path, 429 too many sockets from one
  *   address, 503 too many sockets in total.
  *
- * Nothing is kept beyond the open sockets: the subscription sets live on the socket, the hub only counts
- * subscribers per table so that one instance LISTENs once per table. Two instances behave identically.
+ * Which tables exist: the hub listens permanently on the channels of the real tables, from a list read
+ * from the database at start, every `tableRefreshMs`, and (at most every `unknownRefreshMinMs`) when a
+ * client names an id that is not in the list. A table added during the event therefore reaches every
+ * instance on its own (each reads the database), within seconds, without any message between instances.
+ * A client cannot make the server LISTEN on anything.
+ *
+ * Nothing is kept beyond the open sockets: the subscription sets live on the socket, the hub only holds
+ * the list of tables and the sockets per table. Two instances behave identically.
  */
 
 export const HUB_PATH = '/ws';
@@ -52,9 +65,17 @@ export const HUB_LIMITS = {
   /** Cloudflare Tunnel closes idle connections after about 100 s, so ping well inside that. */
   pingIntervalMs: 25_000,
   /** Unsent bytes held for one socket before it is cut off (a stuck phone must not hold memory). */
-  maxBufferedBytes: 256 * 1024,
+  maxBufferedBytes: 64 * 1024,
   /** Time sockets get to close cleanly at shutdown before they are terminated. */
   shutdownGraceMs: 1000,
+  /** The list of real tables is read again this often. */
+  tableRefreshMs: 15_000,
+  /** An unknown (well-formed) table id causes a new read at most this often. */
+  unknownRefreshMinMs: 2000,
+  /** A subscribe waits this long for the first database connection. */
+  readyTimeoutMs: 10_000,
+  /** Refused handshakes are counted and logged as one line per this interval. */
+  refusedLogIntervalMs: 60_000,
 } as const;
 
 export const HUB_ERROR_CODES = {
@@ -64,15 +85,17 @@ export const HUB_ERROR_CODES = {
   INVALID_TABLE: 'INVALID_TABLE',
   TOO_MANY_SUBSCRIPTIONS: 'TOO_MANY_SUBSCRIPTIONS',
   RATE_LIMITED: 'RATE_LIMITED',
+  UNAVAILABLE: 'UNAVAILABLE',
 } as const;
 
 export const CLOSE_RESTART = 1012;
-export const CLOSE_SLOW = 1013;
 export const CLOSE_POLICY = 1008;
 
 export type HubLimits = { -readonly [K in keyof typeof HUB_LIMITS]: number };
 
-const tableIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+/** Longest id: Postgres cuts channel names at 63 bytes and the channel is `table_<id>`. */
+const tableIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,57}$/);
+const matchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const actionSchema = z.object({ action: z.string().max(32), table: z.unknown().optional() });
 
 /**
@@ -85,12 +108,12 @@ const publicEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('score'),
     table: z.string(),
     seq: z.number().int(),
-    match: z.string(),
+    match: matchIdSchema,
     sets: scorePair,
     points: scorePair,
     server: z.enum(['A', 'B']),
     setIndex: z.number().int(),
-    timeoutEndsAt: z.string().nullable(),
+    timeoutEndsAt: z.iso.datetime({ offset: true }).nullable(),
   }),
   z.object({
     kind: z.literal('refresh'),
@@ -106,9 +129,11 @@ export function toPublicEvent(raw: unknown): LiveEvent | null {
 }
 
 export interface LiveHubOptions {
-  listener: Pick<LiveListener, 'subscribe' | 'onReconnect'>;
+  listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled'>;
+  /** Ids of the real tables (one database read; the hub caches it). */
+  tableIds: () => Promise<readonly string[]>;
   /**
-   * Allowed browser origin (APP_ORIGIN). When unset, a request whose Origin host differs from its Host
+   * Allowed browser origin (APP_ORIGIN; a trailing slash or path is ignored). When unset, a request whose Origin host differs from its Host
    * header is refused. A request without an Origin header (non-browser client, tests) is always allowed:
    * only browsers can be tricked into opening a socket for another site, and they always send Origin.
    */
@@ -122,7 +147,8 @@ export interface LiveHub {
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void;
   /** Closes every socket with 1012 and stops accepting new ones. */
   close(): Promise<void>;
-  stats(): { connections: number; tables: number };
+  /** `tables`: tables with at least one follower; `known`: tables the hub listens on. */
+  stats(): { connections: number; tables: number; known: number };
 }
 
 interface Client {
@@ -130,17 +156,19 @@ interface Client {
   address: string;
   tables: Set<string>;
   alive: boolean;
+  closing: boolean;
+  queue: Promise<void>;
   bad: number;
   windowStart: number;
   windowCount: number;
 }
 
 function clientAddress(req: IncomingMessage): string {
-  const cf = req.headers['cf-connecting-ip'];
-  if (typeof cf === 'string' && cf.trim()) return cf.trim();
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0]!.trim();
-  return req.socket.remoteAddress ?? 'unknown';
+  const header = (name: string) => {
+    const v = req.headers[name];
+    return typeof v === 'string' ? v : undefined;
+  };
+  return clientAddressFromHeaders(header) ?? req.socket.remoteAddress ?? 'unknown';
 }
 
 function refuse(socket: Duplex, status: number, text: string): void {
@@ -151,17 +179,112 @@ function refuse(socket: Duplex, status: number, text: string): void {
 export function createLiveHub(options: LiveHubOptions): LiveHub {
   const limits: HubLimits = { ...HUB_LIMITS, ...options.limits };
   const logger = options.logger ?? createLogger();
+  const allowedOrigin = options.appOrigin ? new URL(options.appOrigin).origin : undefined;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
   const clients = new Set<Client>();
   const perAddress = new Map<string, number>();
-  /** Per table: the listener unsubscribe function and the sockets following it. */
-  const tables = new Map<string, { off: () => void; sockets: Set<Client> }>();
+  /** Per real table: the permanent listener subscription and the sockets following it. */
+  const channels = new Map<string, { off: () => void; sockets: Set<Client> }>();
+  /** Tables whose channel is active (LISTEN answered). Only these can be subscribed. */
+  let known = new Set<string>();
+  let ready = false;
+  let markReady: () => void = () => undefined;
+  const readyPromise = new Promise<void>((resolve) => {
+    markReady = resolve;
+  });
+  let lastRefresh = 0;
+  let refreshing: Promise<void> | null = null;
   let closing = false;
+  const refused = { origin: 0, address: 0, connections: 0 };
+
+  function frameTo(c: Client, frame: string): void {
+    const ws = c.ws;
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (ws.bufferedAmount > limits.maxBufferedBytes) {
+      logger.warn('live hub cut off a slow socket', { code: 'slow_client' });
+      ws.terminate();
+      return;
+    }
+    ws.send(frame, (err) => {
+      if (err) ws.terminate();
+    });
+  }
+
+  function send(c: Client, message: unknown): void {
+    frameTo(c, JSON.stringify(message));
+  }
+
+  function openChannel(tableId: string): void {
+    const sockets = new Set<Client>();
+    const off = options.listener.subscribe(tableId, (raw) => {
+      const event = toPublicEvent(raw);
+      // an event for another table than its channel would leak across subscriptions
+      if (!event || event.table !== tableId || sockets.size === 0) return;
+      const frame = JSON.stringify({ type: 'event', event });
+      for (const c of sockets) frameTo(c, frame);
+    });
+    channels.set(tableId, { off, sockets });
+  }
+
+  /** Reads the real tables and keeps one permanent channel per table. Single flight. */
+  function refresh(): Promise<void> {
+    if (refreshing) return refreshing;
+    lastRefresh = Date.now();
+    refreshing = (async () => {
+      try {
+        await null; // `refreshing` must be assigned before anything below can finish
+        const ids = new Set(await options.tableIds());
+        for (const id of ids) {
+          if (!channels.has(id) && tableIdSchema.safeParse(id).success) openChannel(id);
+        }
+        for (const [id, entry] of [...channels]) {
+          if (!ids.has(id)) {
+            entry.off();
+            channels.delete(id);
+          }
+        }
+        // the channels count as active only once their LISTEN has been answered
+        await options.listener.settled();
+        known = new Set(channels.keys());
+        if (!ready) {
+          ready = true;
+          markReady();
+          // clients that were here before the first connection may have loaded data in the meantime
+          for (const c of clients) send(c, { type: 'resync' });
+        }
+      } catch {
+        logger.warn('live hub could not read the tables', { code: 'tables_failed' });
+      } finally {
+        refreshing = null;
+      }
+    })();
+    return refreshing;
+  }
+
+  async function isKnown(id: string): Promise<boolean | 'unavailable'> {
+    if (!ready) {
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, limits.readyTimeoutMs);
+        timer.unref();
+      });
+      await Promise.race([readyPromise, timeout]);
+      clearTimeout(timer);
+      if (!ready) return 'unavailable';
+    }
+    if (known.has(id)) return true;
+    // possibly a table added since the last read; asked at most every unknownRefreshMinMs
+    if (Date.now() - lastRefresh >= limits.unknownRefreshMinMs) {
+      await refresh();
+      return known.has(id);
+    }
+    return false;
+  }
 
   function originAllowed(req: IncomingMessage): boolean {
     const origin = req.headers.origin;
     if (origin === undefined) return true;
-    if (options.appOrigin) return origin === options.appOrigin;
+    if (allowedOrigin) return origin === allowedOrigin;
     try {
       return new URL(origin).host === req.headers.host;
     } catch {
@@ -169,67 +292,30 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     }
   }
 
-  function send(client: Client, message: unknown): void {
-    const ws = client.ws;
-    if (ws.readyState !== WebSocket.OPEN) return;
-    if (ws.bufferedAmount > limits.maxBufferedBytes) {
-      logger.warn('live hub closed a slow socket', { code: 'slow_client' });
-      ws.terminate();
-      return;
-    }
-    ws.send(JSON.stringify(message), (err) => {
-      if (err) ws.terminate();
-    });
-  }
-
   function follow(client: Client, tableId: string): void {
+    const entry = channels.get(tableId);
+    if (!entry) return;
     client.tables.add(tableId);
-    let entry = tables.get(tableId);
-    if (!entry) {
-      const sockets = new Set<Client>();
-      const off = options.listener.subscribe(tableId, (raw) => {
-        const event = toPublicEvent(raw);
-        // an event for another table than its channel would leak across subscriptions
-        if (!event || event.table !== tableId) return;
-        const frame = JSON.stringify({ type: 'event', event });
-        for (const c of sockets) {
-          if (c.ws.readyState !== WebSocket.OPEN) continue;
-          if (c.ws.bufferedAmount > limits.maxBufferedBytes) {
-            logger.warn('live hub closed a slow socket', { code: 'slow_client' });
-            c.ws.terminate();
-            continue;
-          }
-          c.ws.send(frame, (err) => {
-            if (err) c.ws.terminate();
-          });
-        }
-      });
-      entry = { off, sockets };
-      tables.set(tableId, entry);
-    }
     entry.sockets.add(client);
   }
 
   function unfollow(client: Client, tableId: string): void {
     client.tables.delete(tableId);
-    const entry = tables.get(tableId);
-    if (!entry) return;
-    entry.sockets.delete(client);
-    if (entry.sockets.size === 0) {
-      entry.off();
-      tables.delete(tableId);
-    }
+    channels.get(tableId)?.sockets.delete(client);
   }
 
   function bad(client: Client, code: string): void {
     send(client, { type: 'error', code });
     client.bad += 1;
-    if (client.bad >= limits.maxBadMessages) {
+    if (client.bad >= limits.maxBadMessages && !client.closing) {
+      client.closing = true;
       client.ws.close(CLOSE_POLICY, 'bad_messages');
     }
   }
 
+  /** Synchronous checks first (so a flood is counted at once); the subscribe itself runs in order per socket. */
   function onMessage(client: Client, data: RawData, isBinary: boolean): void {
+    if (client.closing) return;
     const now = Date.now();
     if (now - client.windowStart >= limits.messageWindowMs) {
       client.windowStart = now;
@@ -258,19 +344,34 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     if (action !== 'subscribe' && action !== 'unsubscribe') return bad(client, HUB_ERROR_CODES.UNKNOWN_ACTION);
     const id = tableIdSchema.safeParse(table);
     if (!id.success) return bad(client, HUB_ERROR_CODES.INVALID_TABLE);
+    const tableId = id.data;
 
-    if (action === 'subscribe') {
-      if (!client.tables.has(id.data)) {
+    client.queue = client.queue
+      .then(async () => {
+        if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
+        if (action === 'unsubscribe') {
+          unfollow(client, tableId);
+          send(client, { type: 'unsubscribed', table: tableId });
+          return;
+        }
+        if (client.tables.has(tableId)) {
+          send(client, { type: 'subscribed', table: tableId });
+          return;
+        }
         if (client.tables.size >= limits.maxSubscriptionsPerSocket) {
           return bad(client, HUB_ERROR_CODES.TOO_MANY_SUBSCRIPTIONS);
         }
-        follow(client, id.data);
-      }
-      send(client, { type: 'subscribed', table: id.data });
-    } else {
-      unfollow(client, id.data);
-      send(client, { type: 'unsubscribed', table: id.data });
-    }
+        const exists = await isKnown(tableId);
+        if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
+        if (exists === 'unavailable') return send(client, { type: 'error', code: HUB_ERROR_CODES.UNAVAILABLE });
+        if (!exists) return bad(client, HUB_ERROR_CODES.INVALID_TABLE);
+        follow(client, tableId);
+        send(client, { type: 'subscribed', table: tableId });
+      })
+      .catch(() => {
+        // never let one client's message take the server down
+        logger.warn('live hub message failed', { code: 'handler_error' });
+      });
   }
 
   function onClose(client: Client): void {
@@ -302,6 +403,20 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   }, limits.pingIntervalMs);
   pinger.unref();
 
+  const tableTimer = setInterval(() => void refresh(), limits.tableRefreshMs);
+  tableTimer.unref();
+
+  // refused handshakes are counted, never logged one by one (a flood must not flood the log)
+  function flushRefused(): void {
+    if (refused.origin + refused.address + refused.connections === 0) return;
+    logger.warn('live hub refused sockets', { ...refused });
+    refused.origin = refused.address = refused.connections = 0;
+  }
+  const refusedTimer = setInterval(flushRefused, limits.refusedLogIntervalMs);
+  refusedTimer.unref();
+
+  void refresh();
+
   return {
     handleUpgrade(req, socket, head) {
       socket.on('error', () => undefined);
@@ -314,31 +429,34 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       if (pathname !== HUB_PATH) return refuse(socket, 404, 'Not Found');
       if (closing) return refuse(socket, 503, 'Service Unavailable');
       if (!originAllowed(req)) {
-        logger.warn('live hub refused a socket', { code: 'origin' });
+        refused.origin += 1;
         return refuse(socket, 403, 'Forbidden');
       }
       const address = clientAddress(req);
       if ((perAddress.get(address) ?? 0) >= limits.maxConnectionsPerAddress) {
-        logger.warn('live hub refused a socket', { code: 'address_limit' });
+        refused.address += 1;
         return refuse(socket, 429, 'Too Many Requests');
       }
       if (clients.size >= limits.maxConnections) {
-        logger.warn('live hub refused a socket', { code: 'connection_limit' });
+        refused.connections += 1;
         return refuse(socket, 503, 'Service Unavailable');
       }
-      // counted before the handshake completes so a burst cannot overshoot the caps
-      perAddress.set(address, (perAddress.get(address) ?? 0) + 1);
+      // The callback runs synchronously and only for a completed handshake (ws never calls back for a bad
+      // one or a client that has gone), so the counters are raised exactly when a socket is registered.
       wss.handleUpgrade(req, socket, head, (ws) => {
         const client: Client = {
           ws,
           address,
           tables: new Set(),
           alive: true,
+          closing: false,
+          queue: Promise.resolve(),
           bad: 0,
           windowStart: Date.now(),
           windowCount: 0,
         };
         clients.add(client);
+        perAddress.set(address, (perAddress.get(address) ?? 0) + 1);
         ws.on('pong', () => {
           client.alive = true;
         });
@@ -346,7 +464,6 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           try {
             onMessage(client, data, isBinary);
           } catch {
-            // never let one client's message take the server down
             logger.warn('live hub message failed', { code: 'handler_error' });
           }
         });
@@ -358,6 +475,9 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     async close() {
       closing = true;
       clearInterval(pinger);
+      clearInterval(tableTimer);
+      clearInterval(refusedTimer);
+      flushRefused();
       offReconnect();
       const open = [...clients];
       const done = Promise.all(
@@ -369,11 +489,15 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       }, limits.shutdownGraceMs);
       await done;
       clearTimeout(timer);
+      for (const entry of channels.values()) entry.off();
+      channels.clear();
       wss.close();
     },
 
     stats() {
-      return { connections: clients.size, tables: tables.size };
+      let followed = 0;
+      for (const entry of channels.values()) if (entry.sockets.size > 0) followed += 1;
+      return { connections: clients.size, tables: followed, known: known.size };
     },
   };
 }

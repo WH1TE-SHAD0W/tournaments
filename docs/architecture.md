@@ -61,7 +61,7 @@ Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`,
 
 | Caller | How it is checked | Routes |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
+| Public | nothing, rate-limited | `GET /ws` (LIV-004: read-only WebSocket, Origin checked, socket caps instead of the rate limit), `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
 | Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
@@ -82,10 +82,10 @@ A new public route needs a spec requirement that asks for it.
 `{action:"subscribe"|"unsubscribe", table}` and pushes `{type:"event", event}` for every event of a
 subscribed table in order, plus `{type:"subscribed"|"unsubscribed"}` acknowledgements and
 `{type:"error", code}` (`BAD_MESSAGE`, `MESSAGE_TOO_LARGE`, `UNKNOWN_ACTION`, `INVALID_TABLE`,
-`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`). After the server's LISTEN connection was lost and came back it
+`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`). `subscribed` comes only once the table's channel is listened on, so a client loads its data after it. After the server's LISTEN connection was lost and came back it
 sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps its
-subscriptions. Close 1012 means the server restarts (reconnect and resubscribe), 1013 the client was too
-slow, 1008 too many bad messages. Limits and the full protocol are in `modules/live/hub.ts`. Nothing is
+subscriptions. Close 1012 means the server restarts (reconnect and resubscribe); a client that was too slow is
+cut off and sees 1006, which is treated like 1012; 1008 means too many bad messages (wait minutes). Limits and the full protocol are in `modules/live/hub.ts`. Nothing is
 kept beyond the open sockets, so two instances behave the same.
 
 ## Event shape (LIV-002)
