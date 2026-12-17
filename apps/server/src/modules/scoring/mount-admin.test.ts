@@ -76,3 +76,80 @@ describe('SCO-004 AC3: the admin takeover route is mounted under the admin API',
     }
   });
 });
+
+async function adminTakeoverFixture(db: Db) {
+  await updateTournamentDetails(db, { refereePinHash: await hashPin('1234'), pinVersion: 1 }, 'admin@example.test');
+  const [t] = await db.select().from(tournaments).limit(1);
+  await db.insert(divisions).values({ id: 'div-a', tournamentId: t.id, name: 'Muži', stage: 'group_stage' });
+  await db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1', status: 'in_play' });
+  const ps = await db.insert(players).values(
+    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+  ).returning();
+  const id = randomUUID();
+  await db.insert(matches).values({
+    id, divisionId: 'div-a', round: 1, playerAId: ps[0].id, playerBId: ps[1].id, tableId: 't1', status: 'in_play',
+    bestOf: 3, refereeName: 'Dušan', lockDeviceId: 'device-1', lockExpiry: new Date(Date.now() + 60_000),
+  });
+  await db.insert(liveMatchStates).values({ matchId: id, currentSet: 1, firstServer: 'A' });
+  await db.insert(games).values({ id: randomUUID(), matchId: id, index: 1, startedAt: new Date() });
+  const app = createApp({ db });
+  const signin = await app.request('/api/referee/signin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: '1234' }),
+  });
+  const refereeCookie = signin.headers.get('set-cookie')!.split(';')[0];
+  const adminCookie = await signInAdmin(db, 'admin@example.test');
+  const takeover = (cookie: string | undefined, rid: string) =>
+    app.request(`/api/admin/matches/${id}/takeover`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-request-id': rid, ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify({ version: 1, deviceId: 'device-admin' }),
+    });
+  return { app, id, refereeCookie, adminCookie, takeover };
+}
+
+describe('SCO-004 AC3 & LIV-002: an admin takeover changes no score and sends no event', () => {
+  it('SCO-004 AC3 & LIV-002 AC2: after an admin takeover the next event is the referee tap, the first one on the table (no extra refresh)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await adminTakeoverFixture(db);
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t1');
+      const notes: { kind?: string; seq?: number }[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      expect((await f.takeover(f.adminCookie, 'rid-takeover-events')).status).toBe(200);
+      const tapped = await f.app.request(`/api/referee/matches/${f.id}/tap`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: f.refereeCookie, 'x-request-id': 'rid-tap-after' },
+        body: JSON.stringify({ version: 2, seq: 1, player: 'A', deviceId: 'device-admin' }),
+      });
+      expect(tapped.status).toBe(200);
+      const deadline = Date.now() + 2000;
+      while (notes.length < 1 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+      expect(notes.map((n) => n.kind)).toEqual(['score']);
+      expect(notes[0].seq).toBe(1);
+      listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC2 & SCO-004 AC3: the admin check runs before a stored reply: the same request id without an admin session gets 401, not the stored answer', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await adminTakeoverFixture(db);
+      const first = await f.takeover(f.adminCookie, 'rid-stored-admin');
+      expect(first.status).toBe(200);
+      const anon = await f.takeover(undefined, 'rid-stored-admin');
+      expect(anon.status).toBe(401);
+      const referee = await f.takeover(f.refereeCookie, 'rid-stored-admin');
+      expect(referee.status).toBe(401);
+      const replay = await f.takeover(f.adminCookie, 'rid-stored-admin');
+      expect(replay.status).toBe(200);
+      expect(await db.select().from(matches).where(eq(matches.id, f.id)).then((r) => r[0])).toMatchObject({ lockDeviceId: 'device-admin', version: 2 });
+    } finally {
+      await cleanup();
+    }
+  });
+});

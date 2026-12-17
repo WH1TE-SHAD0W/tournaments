@@ -37,22 +37,28 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-003 Undo steps back one point at a time to the start of the match
 - **Status:** implemented
-- **Delivered by:** `packages/rules/src/scoring.ts`, `packages/rules/src/scoring.test.ts` (#178, #199, #750)
+- **Delivered by:** `packages/rules/src/scoring.ts`, `packages/rules/src/scoring.test.ts` (#178, #199, #750, #363)
 - **Acceptance:**
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
+     Default: a won match at 0-0 reopens its deciding set at its final score (SCO-008 item 1, `tryReopenDecidingSet`).
   3. Undo at 0-0 of the first set does nothing and says so.
-     Default: every refusal has a reason code the caller can branch on: `match_won`, `at_start` (this item)
-     and `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it,
-     `undo` throws an `UndoRefusedError` carrying it. Without a history, the last point of a finished set is
-     its winner's, and at a lead of one from 10-10 on (11-10, 12-11, ...) it is the leader's; a history that
-     does not agree with the score is refused.
+     Default: every refusal has a reason code the caller can branch on: `match_won` (points on the table in a
+     won match), `at_start` (nothing to undo: 0-0 of the first set, or a won match with nothing to reopen) and
+     `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it, `undo`
+     throws an `UndoRefusedError` carrying it. The point taken back is the last entry of the stored order of the
+     open set when that order agrees with the score: a partial order is accepted, but neither player may have more
+     entries than the score gives that player, and where the score forces the last point the last entry is that
+     point. Otherwise the score decides: the winner of a finished set, the leader at a lead of one from 10-10 on
+     (11-10, 12-11, ...), or the only player with points. When neither gives the scorer, the refusal is
+     `order_unknown`. The stored last scorer is never read.
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
   are not stored as history (AGENTS.md), so the live state carries what undo needs. 2026-12-15: implemented and verified via #178 and #199.
   2026-12-17: #750: the score state keeps who scored each point of the confirmed sets (`setPointHistory`, optional), so undo is exact back to 0-0 of the match; without a history the last point of a finished set is its winner's and anything beyond is refused. (settled by default, 2026-12-17)
   2026-12-17: #750 follow-up: refusals get reason codes (`match_won`, `at_start`, `order_unknown`); the open set's history is checked against its score. (settled by default, 2026-12-17)
+  2026-12-17: #363: an order that disagrees with the score counts as missing (the score forces the last point), and a won match at 0-0 reopens its deciding set. (settled by default, 2026-12-17)
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** implemented

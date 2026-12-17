@@ -50,7 +50,7 @@ interface TakeoverArgs {
  * Moves the lock of a match in play to the calling device (SCO-004 AC2, AC3, AC4).
  *
  * Locks, in this order: the match row, then its live row, both `FOR UPDATE` in one statement (the same order and
- * statement shape as `loadLiveMatch`; no queue lock, the queues do not change). A tap or confirm of the old device
+ * statement shape as `loadLiveMatch`; no queue lock, the queues do not change). A tap, confirm or undo of the old device
  * that arrives while the takeover runs waits for these locks: it is applied before the takeover (and the new
  * referee's reply, read after the locks, already shows it) or refused after it with MATCH_LOCKED and the state.
  * Two takeovers at the same moment are serialised the same way: the second one finds another holder and a new
@@ -85,7 +85,7 @@ async function takeOver(db: Db, matchId: string, args: TakeoverArgs, options: { 
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
       if (m.status !== 'in_play' || !m.table_id) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      // The holder cannot take over from itself while its lock is live. An expired lock of its own is simply renewed by a tap.
+      // The holder cannot take over from itself while its lock is live. An expired lock of its own is simply renewed by its next accepted live action (tap, confirm, undo).
       if (m.lock_device_id === args.deviceId && !m.lock_expired) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       if (args.actor.kind === 'referee' && !m.lock_expired && !args.actor.confirmed) {
         throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
