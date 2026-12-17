@@ -1,175 +1,140 @@
 /**
  * Group-mate separation for the first match of a bracket (RUL-011 AC5).
  *
- * Seeds never change; only which draw slot a player occupies does. A slot is named by the seed
- * that stands there in the plain standard seeding (`seedingOrder`), so "slot 9" is the slot of
- * seed 9 whoever sits in it.
+ * Seeds never change; only where a player (or a play-in winner) stands in the draw changes. A
+ * slot is named by the seed that stands there in the plain standard seeding, so "slot 9" is the
+ * place of seed 9 whoever is in it. A first match is a play-in pair or a pair of main round 1 in
+ * which both players are known.
  *
- * Allowed placements: only the weaker player of each first-match pair may move, and only among
- * the weaker-player slots of the same kind:
- * - byes mode: the real seeds above size/2 move among the slots of seeds size/2+1..n;
- * - play-in mode: the lowest qualifiers (seeds size+1..n) move among the play-in slots of the
- *   weaker side, and the main-round-1 seeds above size/2 move among their own slots.
- * Everything else is fixed: seeds 1..size/2 (so seeds 1 and 2 stay in opposite halves and seeds
- * 1-4 only meet from the semi-finals), every bye, and the set of players in the play-in.
+ * Fixed: seeds 1..size/2 and the play-in slots among them, every bye, and the set of players
+ * who play in. Free: everything else, as two independent choices that cannot affect each other:
+ * 1. main round 1: the weaker side of the pairs (slots size/2+1..) is filled by the real seeds
+ *    that skip the play-in and by the play-in winners, in any order. A winner is no group-mate of
+ *    anyone yet, so winners are the natural fillers when a real seed would meet a group-mate;
+ * 2. play-in mode: which of the lowest qualifiers faces which, among the weaker players of the
+ *    play-in pairs (seeds size+1..n).
+ * Each choice is solved exactly: it gets the fewest group-mate first matches there can be, since
+ * a maximum matching on the group-mate-free pairings is found (augmenting paths, no heuristic
+ * that can miss a solution). Not counted: two undecided play-in winners, or a bye seed and the
+ * winner of its round 2 opponent, who may turn out to be group-mates.
  *
- * Objective, compared in this order (the first difference decides):
- * 1. fewest pairs whose first match is against a group-mate;
- * 2. fewest possible group-mate meetings in the next match (a player with a bye against the two
- *    possible winners of its round-2 opponent; a seed against the possible winners of a play-in);
- * 3. smallest total seed displacement, the sum over moved players of |seed - slot seed|;
- * 4. tie rule: the strongest seed takes the earliest draw slot (slot seed ascending), then the
- *    next strongest, and so on.
- * The four are folded into one integer cost per (player, slot) and solved exactly as an
- * assignment problem (Hungarian algorithm, O(m^3) for m movable players, m <= n/2): the result
- * is optimal, not a heuristic, and never depends on input order.
+ * Tie rule (written down so the result is fixed): candidates are taken in order of the seed
+ * they start from, and each tries the slots nearest to its own first (smaller slot on equal
+ * distance); a candidate only leaves its own slot when staying would put it against a
+ * group-mate, and displaces an earlier one only when that one can move to a free-of-clash slot.
+ * With no group-mate pair nobody moves. The input order never matters (callers sort by seed).
+ *
+ * Cost: one augmenting search per candidate, O(m * m^2) steps for m candidates, m <= n / 2
+ * (at most about 32 * 32 * 32 for 64 qualifiers).
  */
 
 export interface PlacementInput {
   readonly mode: 'byes' | 'play_in';
-  /** Number of qualifiers. */
+  /** Number of qualifiers (at least 2). */
   readonly n: number;
   /** Main bracket size (power of two). */
   readonly size: number;
-  /** `seedingOrder(size)`. */
-  readonly order: readonly number[];
-  /** Group of a seed; undefined means "no group" (never a group-mate). */
-  readonly groupOf: (seed: number) => string | undefined;
+  /** Group of a seed; null means "no group" (never a group-mate). */
+  readonly groupOf: (seed: number) => string | null;
 }
 
-const sameGroup = (a: string | undefined, b: string | undefined): boolean =>
-  a !== undefined && a === b;
-
-interface Problem {
-  /** Slot seeds the movable players may occupy, ascending; the players are the same seeds. */
-  readonly slots: readonly number[];
-  /** Group-mate clash counts of putting `seed` into slot `t`: [first match, next match]. */
-  readonly clashes: (seed: number, t: number) => readonly [number, number];
+export interface Placement {
+  /** Slot seed -> seed of the player standing there, for every slot that holds a player. */
+  readonly occupant: ReadonlyMap<number, number>;
+  /**
+   * Play-in mode: main round 1 slot seed -> number j (1..k) of the play-in whose winner stands
+   * there. Slots not in the map hold a real seed. Empty in byes mode.
+   */
+  readonly unitAt: ReadonlyMap<number, number>;
 }
 
-function problems(input: PlacementInput): Problem[] {
-  const { mode, n, size, order, groupOf } = input;
-  const range = (lo: number, hi: number): number[] =>
-    Array.from({ length: Math.max(0, hi - lo) }, (_, i) => lo + 1 + i);
-  const half = size / 2;
-  const hit = (seed: number, other: number | undefined): number =>
-    other !== undefined && sameGroup(groupOf(seed), groupOf(other)) ? 1 : 0;
-
-  if (mode === 'byes') {
-    const slots = range(half, n);
-    return [
-      {
-        slots,
-        clashes: (seed, t) => {
-          const i = Math.floor(order.indexOf(t) / 2);
-          const partner = i ^ 1;
-          let bye: number | undefined;
-          if (2 * partner + 1 < size && order[2 * partner + 1]! > n) bye = order[2 * partner];
-          return [hit(seed, size + 1 - t), hit(seed, bye)];
-        },
-      },
-    ];
-  }
-
-  const k = n - size;
-  const list: Problem[] = [];
-  const realWeaker = range(half, size - k);
-  if (realWeaker.length > 0) {
-    list.push({ slots: realWeaker, clashes: (seed, t) => [hit(seed, size + 1 - t), 0] });
-  }
-  if (k > 0) {
-    list.push({
-      slots: range(size, n),
-      clashes: (seed, t) => {
-        const j = n - t + 1;
-        const opponent = k - j + 1; // who the winner of play-in j meets in main round 1
-        return [hit(seed, size - k + j), opponent <= size - k ? hit(seed, opponent) : 0];
-      },
-    });
-  }
-  return list;
-}
-
-/** Minimum-cost perfect assignment (rows to columns) with BigInt costs; returns column per row. */
-function hungarian(cost: readonly (readonly bigint[])[]): number[] {
-  const m = cost.length;
-  const INF = BigInt(1) << BigInt(400);
-  const u: bigint[] = new Array(m + 1).fill(BigInt(0));
-  const v: bigint[] = new Array(m + 1).fill(BigInt(0));
-  const p: number[] = new Array(m + 1).fill(0);
-  const way: number[] = new Array(m + 1).fill(0);
-  for (let i = 1; i <= m; i++) {
-    p[0] = i;
-    let j0 = 0;
-    const minv: bigint[] = new Array(m + 1).fill(INF);
-    const used: boolean[] = new Array(m + 1).fill(false);
-    do {
-      used[j0] = true;
-      const i0 = p[j0]!;
-      let delta = INF;
-      let j1 = 0;
-      for (let j = 1; j <= m; j++) {
-        if (used[j]) continue;
-        const cur = cost[i0 - 1]![j - 1]! - u[i0]! - v[j]!;
-        if (cur < minv[j]!) {
-          minv[j] = cur;
-          way[j] = j0;
-        }
-        if (minv[j]! < delta) {
-          delta = minv[j]!;
-          j1 = j;
-        }
-      }
-      for (let j = 0; j <= m; j++) {
-        if (used[j]) {
-          u[p[j]!] = u[p[j]!]! + delta;
-          v[j] = v[j]! - delta;
-        } else {
-          minv[j] = minv[j]! - delta;
-        }
-      }
-      j0 = j1;
-    } while (p[j0] !== 0);
-    do {
-      const j1 = way[j0]!;
-      p[j0] = p[j1]!;
-      j0 = j1;
-    } while (j0 !== 0);
-  }
-  const result: number[] = new Array(m).fill(0);
-  for (let j = 1; j <= m; j++) result[p[j]! - 1] = j - 1;
-  return result;
+interface Candidate {
+  readonly key: number;
+  /** The slot it starts from. */
+  readonly natural: number;
 }
 
 /**
- * Returns, for every slot seed, the seed that sits there (identity when nobody has to move).
- * Pure and deterministic; see the file header for the allowed placements and the objective.
+ * Maximum matching on pairings that are not group-mate meetings, candidates in order, nearest
+ * slot first; candidates left without a clash-free slot take the nearest free slot.
+ * Returns slot -> candidate key.
  */
-export function placeGroupMates(input: PlacementInput): Map<number, number> {
-  const occupant = new Map<number, number>();
-  for (let s = 1; s <= input.n; s++) occupant.set(s, s);
+function assign(
+  candidates: readonly Candidate[],
+  slots: readonly number[],
+  clash: (candidate: Candidate, slot: number) => boolean,
+): Map<number, Candidate> {
+  const preference = candidates.map((c) =>
+    [...slots].sort((x, y) => Math.abs(x - c.natural) - Math.abs(y - c.natural) || x - y),
+  );
+  const owner = new Map<number, number>(); // slot -> candidate index
+  const place = (i: number, seen: Set<number>): boolean => {
+    for (const slot of preference[i]!) {
+      if (seen.has(slot) || clash(candidates[i]!, slot)) continue;
+      seen.add(slot);
+      const holder = owner.get(slot);
+      if (holder === undefined || place(holder, seen)) {
+        owner.set(slot, i);
+        return true;
+      }
+    }
+    return false;
+  };
+  const left: number[] = [];
+  candidates.forEach((_, i) => {
+    if (!place(i, new Set())) left.push(i);
+  });
+  for (const i of left) owner.set(preference[i]!.find((slot) => !owner.has(slot))!, i);
+  return new Map([...owner].map(([slot, i]) => [slot, candidates[i]!]));
+}
 
-  for (const { slots, clashes } of problems(input)) {
-    const m = slots.length;
-    if (m < 2) continue;
-    const big = BigInt;
-    const base = big(m + 1);
-    const tieSpan = base ** big(m);
-    const displaceSpan = big(m * input.size + 1) * tieSpan;
-    const nextSpan = big(m + 1) * displaceSpan;
-    const cost = slots.map((seed, r) =>
-      slots.map((t, q) => {
-        const [first, next] = clashes(seed, t);
-        return (
-          big(first) * nextSpan +
-          big(next) * displaceSpan +
-          big(Math.abs(seed - t)) * tieSpan +
-          big(q) * base ** big(m - 1 - r)
-        );
-      }),
-    );
-    const chosen = hungarian(cost);
-    slots.forEach((seed, r) => occupant.set(slots[chosen[r]!]!, seed));
+export function placeGroupMates(input: PlacementInput): Placement {
+  const { mode, n, size, groupOf } = input;
+  const half = size / 2;
+  const k = mode === 'play_in' ? n - size : 0;
+  const occupant = new Map<number, number>();
+  const unitAt = new Map<number, number>();
+  for (let s = 1; s <= n; s++) occupant.set(s, s);
+  const same = (a: number, b: number): boolean => {
+    const g = groupOf(a);
+    return g !== null && g === groupOf(b);
+  };
+
+  // 1. Main round 1, weaker side: real seeds up to `realEnd`, play-in winners after that.
+  const realEnd = mode === 'byes' ? n : size - k;
+  const slotsEnd = mode === 'byes' ? n : size;
+  for (let t = realEnd + 1; t <= slotsEnd; t++) unitAt.set(t, t - realEnd);
+  const weakerSlots: number[] = [];
+  const candidates: Candidate[] = [];
+  for (let t = half + 1; t <= slotsEnd; t++) {
+    weakerSlots.push(t);
+    candidates.push({ key: t <= realEnd ? t : -(t - realEnd), natural: t });
   }
-  return occupant;
+  if (candidates.length > 1) {
+    const placed = assign(candidates, weakerSlots, (c, slot) => {
+      const opponent = size + 1 - slot; // seed 1..size/2, a real seed unless it plays in
+      return c.key > 0 && opponent <= realEnd && same(c.key, opponent);
+    });
+    for (const t of weakerSlots) {
+      const c = placed.get(t)!;
+      if (c.key > 0) {
+        occupant.set(t, c.key);
+        unitAt.delete(t);
+      } else {
+        unitAt.set(t, -c.key);
+      }
+    }
+  }
+
+  // 2. Play-in pairs: who of the lowest qualifiers (size+1..n) faces which better player.
+  if (k > 1) {
+    const slots = Array.from({ length: k }, (_, i) => size + 1 + i);
+    const placed = assign(
+      slots.map((s) => ({ key: s, natural: s })),
+      slots,
+      (c, slot) => same(c.key, size - k + (n - slot + 1)),
+    );
+    for (const slot of slots) occupant.set(slot, placed.get(slot)!.key);
+  }
+  return { occupant, unitAt };
 }

@@ -5,7 +5,7 @@ import { buildBracket, nextPowerOfTwo, prevPowerOfTwo, seedingOrder, type Bracke
 const noThird = (b: Bracket): Bracket => ({ ...b, matches: b.matches.filter((m) => m.stage !== 'third_place') });
 
 const qs = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ seed: i + 1, playerId: `p${i + 1}` }));
+  Array.from({ length: n }, (_, i) => ({ seed: i + 1, playerId: `p${i + 1}`, groupId: null }));
 
 /** Seeds that meet in a given match, following winners down to the seeds that can reach each slot. */
 function reachable(b: Bracket, src: SlotSource): number[] {
@@ -105,8 +105,8 @@ describe('buildBracket byes mode (RUL-011)', () => {
   });
 
   it('RUL-011 AC1: rejects seeds that are not 1..n', () => {
-    expect(() => buildBracket([{ seed: 1, playerId: 'a' }, { seed: 3, playerId: 'b' }])).toThrow(RangeError);
-    expect(() => buildBracket([{ seed: 1, playerId: 'a' }, { seed: 1, playerId: 'b' }])).toThrow(RangeError);
+    expect(() => buildBracket([{ seed: 1, playerId: 'a', groupId: null }, { seed: 3, playerId: 'b', groupId: null }])).toThrow(RangeError);
+    expect(() => buildBracket([{ seed: 1, playerId: 'a', groupId: null }, { seed: 1, playerId: 'b', groupId: null }])).toThrow(RangeError);
   });
 
   describe('RUL-011 AC1/AC2 properties for 2..40 qualifiers', () => {
