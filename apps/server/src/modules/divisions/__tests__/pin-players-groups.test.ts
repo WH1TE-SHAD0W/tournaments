@@ -365,7 +365,7 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
   });
 
   it('DIV-006 AC2: a draw against a group lock, a draw against a move and two starts never interleave', async () => {
-    const { db, cleanup, ids, service } = await setup(10);
+    const { db, cleanup, service } = await setup(10);
     try {
       await service.runDivisionDraw(db, 'div-a', { seed: 1 });
       const [r1, r2] = await Promise.allSettled([service.runDivisionDraw(db, 'div-a', { seed: 2 }), service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a')]);
