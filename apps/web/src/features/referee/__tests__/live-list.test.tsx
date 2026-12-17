@@ -8,6 +8,11 @@ import { FakeSocket, refresh, score } from '@/lib/live/test-support';
 import { snapshotLoader } from '@/lib/live/snapshot-loader';
 import type { LiveTableLoader } from '@/lib/live/client';
 import { makeLiveClient } from './live-client';
+import { LIVE_JITTER_MS, LIVE_REFETCH_MS } from '../live-list';
+
+// The list refetches LIVE_REFETCH_MS plus up to LIVE_JITTER_MS after a change. Wait longer than that worst case, so a
+// high jitter draw is not mistaken for a missing refetch (the assertion itself is unchanged).
+const LIVE_REFETCH_WAIT_MS = LIVE_REFETCH_MS + LIVE_JITTER_MS + 2_000;
 
 const mockNavigate = vi.fn();
 const mockGet = vi.fn();
@@ -57,7 +62,7 @@ describe('SCO-002: the referee list follows lib/live', () => {
     socket.ack('t1');
     const before = mockGet.mock.calls.length;
     socket.event(score('t1', 1));
-    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: LIVE_REFETCH_WAIT_MS });
   });
 
   it('SCO-002 AC3: the first connection of the socket refetches the list once, so nothing sent before it is missed', async () => {
@@ -66,7 +71,7 @@ describe('SCO-002: the referee list follows lib/live', () => {
     await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0));
     const before = mockGet.mock.calls.length;
     FakeSocket.all[FakeSocket.all.length - 1].open();
-    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: LIVE_REFETCH_WAIT_MS });
   });
 
   it('SCO-002 AC3: a match event reloads the table from its snapshot and the list shows the new match within a few seconds, not on the timer', async () => {
