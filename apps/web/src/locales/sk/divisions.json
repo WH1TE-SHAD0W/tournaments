@@ -23,6 +23,7 @@
     "playersCount_many": "{{count}} hráča",
     "playersCount_other": "{{count}} hráčov",
     "ageSex": "Vek {{min}}–{{max}} · {{sex}}",
+    "ageSexOpen": "Vek {{min}} a viac · {{sex}}",
     "info": "Odporúčaný počet pre jednu skupinu sú 4 hráči. Kategórie, v ktorých je menej ako 3 hráči, označujeme upozornením.",
     "create": {
       "label": "Názov novej kategórie",
@@ -57,7 +58,8 @@
     "actions": {
       "rename": "Premenovať",
       "split": "Rozdeliť",
-      "merge": "Zlúčiť"
+      "merge": "Zlúčiť",
+      "rule": "Upraviť pravidlá"
     },
     "rename": {
       "label": "Nový názov kategórie {{name}}",
@@ -107,7 +109,21 @@
       "locked": "Skupiny sa medzitým zamkli. Zoznam sa obnovil.",
       "stale": "Údaje sa medzitým zmenili. Zoznam sa obnovil.",
       "retry": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
-      "network": "Nie je spojenie so serverom. Skúste to znova."
+      "network": "Nie je spojenie so serverom. Skúste to znova.",
+      "ruleLocked": "Kategória sa medzitým uzavrela a pravidlá sa už nedajú upraviť. Zoznam sa obnovil.",
+      "ageRange": "Najnižší vek nesmie byť vyšší ako najvyšší. Zoznam sa obnovil, skontrolujte vek."
+    },
+    "rule": {
+      "label": "Pravidlá kategórie {{name}}",
+      "from": "OD VEKU",
+      "to": "DO VEKU",
+      "sex": "Pohlavie",
+      "openEnd": "Bez hornej hranice",
+      "note": "Zmena pravidiel nepresunie hráčov, ktorí už sú v kategórii, ani keď im nové pravidlá nevyhovujú. Nové pravidlá sa použijú pri návrhu rozdelenia hráčov, ktorí ešte nie sú zaradení.",
+      "save": "Uložiť pravidlá",
+      "cancel": "Zrušiť",
+      "saved": "Pravidlá kategórie boli uložené.",
+      "unchanged": "Pravidlá sa nezmenili."
     }
   }
 }

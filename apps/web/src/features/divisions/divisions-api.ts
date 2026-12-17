@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import type { AdminDivision, PlayerMembership } from './divisions-model';
+import type { AdminDivision, PlayerMembership, RuleChange } from './divisions-model';
 
 /**
  * The divisions router is mounted under the admin API, but 'createDivisionsRoutes' is not chained, so the
@@ -41,6 +41,15 @@ export async function fetchMembership(): Promise<PlayerMembership[]> {
  */
 export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
   const res = await divisionsRoutes.$post({ json: { id, ...input } });
+  return res.json();
+}
+
+/**
+ * DIV-001 AC2: edits a division's age range and sex rule. Only the fields in `change` are sent, so another admin's
+ * change to another field is not overwritten (the server keeps no version of a division).
+ */
+export async function updateDivisionRule(id: string, change: RuleChange) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
   return res.json();
 }
 

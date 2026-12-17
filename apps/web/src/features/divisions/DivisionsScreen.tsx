@@ -9,7 +9,7 @@ import { EmptyState } from '../admin/shared';
 import { RpcError, RpcNetworkError, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, updateDivisionRule, divisionsKey, membershipKey, playersKey } from './divisions-api';
 import {
   checkDivisionForm,
   isDivisionClosed,
@@ -19,11 +19,18 @@ import {
   type AdminDivision,
   type DivisionMembers,
   type FormProblem,
+  type RuleChange,
 } from './divisions-model';
 
 type OpenAction = { kind: ActionKind; divisionId: string } | null;
 type Notice = { tone: 'status' | 'error'; text: string } | null;
-type ErrorKey = 'screen.error.locked' | 'screen.error.stale' | 'screen.error.retry' | 'screen.error.network';
+type ErrorKey =
+  | 'screen.error.locked'
+  | 'screen.error.stale'
+  | 'screen.error.retry'
+  | 'screen.error.network'
+  | 'screen.error.ruleLocked'
+  | 'screen.error.ageRange';
 /** What a failed request shows: a text key of this screen, or the server's code when the screen has no text for it. */
 interface Failure {
   key?: ErrorKey;
@@ -43,6 +50,21 @@ function failureOf(error: unknown): Failure {
   }
   if (error instanceof RpcNetworkError) return { key: 'screen.error.network', refresh: false };
   return { key: 'screen.error.retry', refresh: false };
+}
+
+/**
+ * A refused rule edit (DIV-001 AC2): the server's refusals for updateDivision. A closed division (MATCH_LOCKED) and a
+ * division that is gone (NOT_FOUND) close the form; an age the server refuses keeps the typed values in the form.
+ */
+function ruleFailureOf(error: unknown): Failure & { closeForm: boolean } {
+  if (error instanceof RpcError) {
+    if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.ruleLocked', refresh: true, closeForm: true };
+    if (error.status === 404) return { code: error.code, refresh: true, closeForm: true };
+    if (error.code === 'VALIDATION_ERROR' && (error.field === 'minAge' || error.field === 'maxAge')) {
+      return { key: 'screen.error.ageRange', refresh: true, closeForm: false };
+    }
+  }
+  return { ...failureOf(error), closeForm: false };
 }
 
 interface Attempt {
@@ -99,18 +121,19 @@ export function DivisionsScreen() {
   // The reloads are awaited by the mutations, so `busy` (and the focus) waits until the list shows the new state.
   // The divisions key also covers the membership query (its key starts with it), so one reload refreshes both.
   const invalidateDivisions = () => queryClient.invalidateQueries({ queryKey: divisionsKey });
-  const failed = async (error: unknown) => {
-    const { key, code, refresh } = failureOf(error);
+  const showFailure = async ({ key, code, refresh }: Failure) => {
     setNotice({ tone: 'error', text: key ? t(key) : translateErrorCode(code ?? 'INTERNAL_ERROR') });
     if (refresh) await invalidateDivisions();
   };
-  const succeeded = async (text: string, movedPlayers: boolean) => {
+  const failed = (error: unknown) => showFailure(failureOf(error));
+  // A save that changes a rule (or moves players) also refreshes the players and the groups, which depend on the rules.
+  const succeeded = async (text: string, refreshPlayers: boolean) => {
     setNotice({ tone: 'status', text });
     setOpen(null);
     await invalidateDivisions();
     // The groups board shows the divisions' groups, so it is marked stale too (it never shows an old division).
     void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
-    if (movedPlayers) void queryClient.invalidateQueries({ queryKey: playersKey });
+    if (refreshPlayers) void queryClient.invalidateQueries({ queryKey: playersKey });
   };
 
   const createMutation = useMutation({
@@ -153,7 +176,16 @@ export function DivisionsScreen() {
     },
     onError: failed,
   });
-  const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending;
+  const ruleMutation = useMutation({
+    mutationFn: (input: { id: string; change: RuleChange }) => adminRequest(queryClient, () => updateDivisionRule(input.id, input.change)),
+    onSuccess: () => succeeded(t('screen.rule.saved'), true),
+    onError: async (error) => {
+      const { closeForm, ...failure } = ruleFailureOf(error);
+      if (closeForm) setOpen(null);
+      await showFailure(failure);
+    },
+  });
+  const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending || ruleMutation.isPending;
 
   // Focus goes back once the form has closed and no request is running: to the opener, or to the list when the
   // opener has gone (a merge removes its source).
@@ -357,6 +389,16 @@ export function DivisionsScreen() {
                 onMerge={(targetId) => {
                   setNotice(null);
                   mergeMutation.mutate({ source: division.id, target: targetId });
+                }}
+                onRule={(change) => {
+                  setNotice(null);
+                  // Nothing differs from what the admin saw: no request, the form just closes.
+                  if (Object.keys(change).length === 0) {
+                    setOpen(null);
+                    setNotice({ tone: 'status', text: t('screen.rule.unchanged') });
+                    return;
+                  }
+                  ruleMutation.mutate({ id: division.id, change });
                 }}
               />
             );

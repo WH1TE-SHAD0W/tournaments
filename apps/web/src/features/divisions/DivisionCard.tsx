@@ -1,9 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowDownUp, CircleAlert, Pencil, Shuffle, X } from 'lucide-react';
+import { ArrowDownUp, CircleAlert, Pencil, Shuffle, SlidersHorizontal, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { checkName, hasLockedGroups, isDivisionClosed, isTooSmall, splitMoveCount, type AdminDivision, type DivisionMembers, type FormProblem } from './divisions-model';
+import {
+  checkName,
+  checkRule,
+  hasLockedGroups,
+  isDivisionClosed,
+  isOpenEnd,
+  isTooSmall,
+  OPEN_END_AGE,
+  ruleChange,
+  splitMoveCount,
+  type AdminDivision,
+  type DivisionMembers,
+  type FormProblem,
+  type RuleChange,
+  type RuleProblem,
+  type RuleValues,
+} from './divisions-model';
 
-export type ActionKind = 'rename' | 'split' | 'merge';
+export type ActionKind = 'rename' | 'split' | 'merge' | 'rule';
 
 /** Pause before the merge confirmation can be sent (see MergeForm). */
 const CONFIRM_ARM_MS = 600;
@@ -24,19 +40,24 @@ interface CardProps {
   onRename: (name: string) => void;
   onSplit: (name: string) => void;
   onMerge: (targetId: string) => void;
+  onRule: (change: RuleChange) => void;
 }
 
 /**
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
- * (DIV-002 AC4, DIV-003 AC1). A division that has left `pool` shows its state and no actions.
+ * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge }: CardProps) {
+export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
   const shownKind = closed ? null : openKind;
   const small = members !== undefined && isTooSmall(members.active) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
+  // A stored upper age of 120 is "no upper limit", so the caption never reads "65–120" as a rule.
+  const caption = isOpenEnd(division)
+    ? t('screen.ageSexOpen', { min: division.minAge, sex })
+    : t('screen.ageSex', { min: division.minAge, max: division.maxAge, sex });
   const triggerId = (kind: ActionKind) => `division-${division.id}-${kind}`;
   const membersKnown = members !== undefined;
 
@@ -53,7 +74,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
           ) : (
             <h3>{division.name}</h3>
           )}
-          <span className="admin-division-caption">{t('screen.ageSex', { min: division.minAge, max: division.maxAge, sex })}</span>
+          <span className="admin-division-caption">{caption}</span>
         </div>
         <div className="admin-division-player-count">
           {members ? (
@@ -87,11 +108,17 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
               <SplitForm divisionId={division.id} movableCount={members?.movable.length ?? 0} taken={[...otherNames, division.name]} busy={busy} onSubmit={onSplit} onClose={onClose} />
             ) : shownKind === 'merge' && members ? (
               <MergeForm divisionId={division.id} sourceName={division.name} activeCount={members.active} totalCount={members.everyone} targets={targets} busy={busy} onSubmit={onMerge} onClose={onClose} />
+            ) : shownKind === 'rule' ? (
+              <RuleForm division={division} busy={busy} onSubmit={onRule} onClose={onClose} />
             ) : (
               <>
                 <button id={triggerId('rename')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rename', triggerId('rename'))}>
                   <Pencil aria-hidden="true" />
                   {t('screen.actions.rename')}
+                </button>
+                <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
+                  <SlidersHorizontal aria-hidden="true" />
+                  {t('screen.actions.rule')}
                 </button>
                 <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
                   <ArrowDownUp aria-hidden="true" />
@@ -325,6 +352,84 @@ function MergeForm({
           {t(`screen.validation.${problem}`)}
         </p>
       )}
+    </form>
+  );
+}
+
+/**
+ * DIV-001 AC2: the age range and sex rule of a division. The layout is the prototype's AgeBandEditor row (the labelled
+ * "OD VEKU" and "DO VEKU" fields, the open-end text), with a sex select and a checkbox for the open end added. The values
+ * the admin saw when the form opened are kept, so only the fields the admin changed are sent.
+ */
+function RuleForm({ division, busy, onSubmit, onClose }: { division: AdminDivision; busy: boolean; onSubmit: (change: RuleChange) => void; onClose: () => void }) {
+  const { t } = useTranslation('divisions');
+  const [seen] = useState<RuleValues>(() => ({ minAge: division.minAge, maxAge: division.maxAge, sexRule: division.sexRule }));
+  const [minText, setMinText] = useState(String(seen.minAge));
+  const [openEnd, setOpenEnd] = useState(isOpenEnd(seen));
+  const [maxText, setMaxText] = useState(isOpenEnd(seen) ? '' : String(seen.maxAge));
+  const [sexRule, setSexRule] = useState<RuleValues['sexRule']>(seen.sexRule);
+  const [problem, setProblem] = useState<RuleProblem | null>(null);
+  const errorId = `rule-${division.id}-error`;
+  const minId = `rule-${division.id}-min`;
+  const maxId = `rule-${division.id}-max`;
+  const sexId = `rule-${division.id}-sex`;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const found = checkRule({ minAge: minText, maxAge: maxText, openEnd });
+    setProblem(found);
+    if (found) return;
+    onSubmit(ruleChange({ minAge: Number(minText.trim()), maxAge: openEnd ? OPEN_END_AGE : Number(maxText.trim()), sexRule }, seen));
+  };
+  const invalid = problem !== null;
+  const describedBy = invalid ? errorId : undefined;
+
+  return (
+    <form className="admin-rule-form" onSubmit={submit} onKeyDown={escapeCloses(onClose)} noValidate>
+      <fieldset className="admin-rule-fields">
+        <legend className="sr-only">{t('screen.rule.label', { name: division.name })}</legend>
+        <label className="admin-rule-field" htmlFor={minId}>
+          <span>{t('screen.rule.from')}</span>
+          <input id={minId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={minText} autoFocus onChange={(event) => setMinText(event.target.value)} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
+        </label>
+        {openEnd ? (
+          <div className="admin-rule-field">
+            <span>{t('screen.rule.to')}</span>
+            <div className="admin-age-open-end">{t('screen.rule.openEnd')}</div>
+          </div>
+        ) : (
+          <label className="admin-rule-field" htmlFor={maxId}>
+            <span>{t('screen.rule.to')}</span>
+            <input id={maxId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={maxText} onChange={(event) => setMaxText(event.target.value)} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
+          </label>
+        )}
+        <label className="admin-rule-check">
+          <input type="checkbox" checked={openEnd} onChange={(event) => { setOpenEnd(event.target.checked); setProblem(null); }} />
+          <span>{t('screen.rule.openEnd')}</span>
+        </label>
+        <label className="admin-rule-field" htmlFor={sexId}>
+          <span>{t('screen.rule.sex')}</span>
+          <select id={sexId} value={sexRule} onChange={(event) => setSexRule(event.target.value as RuleValues['sexRule'])}>
+            <option value="any">{t('screen.sex.any')}</option>
+            <option value="male">{t('screen.sex.male')}</option>
+            <option value="female">{t('screen.sex.female')}</option>
+          </select>
+        </label>
+      </fieldset>
+      {problem && (
+        <p id={errorId} className="admin-field-error" role="alert">
+          {t(`screen.validation.${problem}`)}
+        </p>
+      )}
+      <p className="admin-field-hint">{t('screen.rule.note')}</p>
+      <div className="admin-rule-actions">
+        <button className="admin-small-primary" type="submit" disabled={busy}>
+          {t('screen.rule.save')}
+        </button>
+        <button className="admin-text-button" type="button" onClick={onClose}>
+          {t('screen.rule.cancel')}
+        </button>
+      </div>
     </form>
   );
 }
