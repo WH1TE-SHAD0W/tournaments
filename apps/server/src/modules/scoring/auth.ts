@@ -9,7 +9,7 @@ import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createRefereeMatchRoutes } from './routes.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
-import { createDeviceLimiter } from '../../lib/device-limit.js';
+import { createDeviceLimiter, Gate } from '../../lib/device-limit.js';
 import { createLogger } from '../../lib/logger.js';
 import { getClientIp } from '../rate-limit/service.js';
 import { DEVICE_ID_HEADER } from './device-id.js';
@@ -124,6 +124,9 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
   };
 }
 
+/** The PIN's own gate for queued checks, so that guessing PINs never delays an admin sign-in. */
+const pinCheckGate = new Gate(2, 50);
+
 /**
  * Wrong PINs are counted per device, never per address (SCO-001 AC3, PLT-004; owner's decision on #708).
  * A phone is told apart by its signed device cookie and by the id header it sends (the cookie is given at
@@ -145,6 +148,7 @@ export function createRefereeAuthRoutes(db: Db) {
     addressMax: 100,
     countAddressAlways: true,
     issueCookieOnFailure: true,
+    checkGate: pinCheckGate,
   });
 
   // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)

@@ -21,10 +21,20 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      10 minutes from the first wrong attempt have passed. Attempts are counted in Postgres.
   4. The PIN screen asks for nothing else: no name, no account.
   5. Default: a device is told apart by its signed device cookie and by the device id the phone sends
-     in the `X-Device-Id` header (the cookie is given at its first wrong answer). The shared venue address is
-     never locked: after 100 tries from one address in 10 minutes its answers come 1.5 to 2 seconds slower and
-     one log line is written. A PIN of 6 to 8 digits is recommended, because a client that drops both
-     identities is only slowed.
+     in the `X-Device-Id` header; a phone that has no cookie gets one at its first wrong answer, which
+     counts for it but does not skip the line below (only a correct PIN earns that). The PIN version is
+     part of what is counted, so a PIN change gives every device fresh tries. The shared venue address is
+     never locked: after 100 tries in 10 minutes from one address, tries without a proven device cookie wait
+     in a line, one at a time per address, each held 1.5 to 2 seconds, with at most 2 PIN checks at once in
+     the server (a gate of their own, apart from the admin sign-in). A full line (20 waiting) or 10 seconds
+     of waiting gives `503 SERVER_BUSY` with `Retry-After`, never a lock. Ten referees signing in together
+     with the right PIN are not slowed, because 100 tries come first. A log line is written at 101, 100 and
+     1000 tries. Honest numbers for a client that drops both identities (one address, about 0.73 tries a second:
+     100 free tries and about 340 queued per 10 minutes): finding a 4-digit PIN takes about 2 hours on average
+     (4 at most); a 6-digit PIN about 8 days (16 at most); an 8-digit PIN about 2 years (4 at most). With
+     100 addresses working together the same figures are about 100 times shorter: minutes, about 8 hours,
+     about 5 weeks. A 4-digit PIN is therefore no protection against a determined guesser; use 6 to 8 random
+     digits (ADM-004 still allows 4 to 8).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
 
