@@ -78,3 +78,16 @@ export async function createMatch(
   }).returning();
   return created;
 }
+
+// The match-version guard for the other scoring endpoints and modules (ADR 0011). The state reader
+// and the error body types stay private to this module.
+export {
+  MatchConflictError,
+  matchVersionSchema,
+  matchVersionBodySchema,
+  withMatchVersion,
+  nextMatchVersion,
+  updateMatchGuarded,
+  runMatchMutation,
+  type MatchMutationResult,
+} from './match-version.js';

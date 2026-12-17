@@ -66,7 +66,7 @@ describe('REG-007, PLT-001: Bulk Import API (CSV & Pasted List)', () => {
         rows: Array<{ rowNumber: number; name: string; status: string; reason?: string }>;
       };
       expect(previewJson.rows.length).toBe(3);
-      expect(previewJson.rows[0].status).toBe('possible duplicate');
+      expect(previewJson.rows[0].status).toBe('possible_duplicate');
       expect(previewJson.rows[1].status).toBe('valid');
       expect(previewJson.rows[2].status).toBe('invalid');
       expect(previewJson.rows[2].reason).toBeDefined();
