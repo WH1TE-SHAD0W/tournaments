@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 export const CRASH_EXIT_CODES = [3221226505, -1073740791]; // 0xC0000409, as unsigned and signed
 export const RECORD_NAME = "run-tests.json";
 const TEST_FILE = /[\w./\\-]+\.test\.[cm]?[jt]sx?/g;
-const ANSI = /\x1b\[[0-9;]*m/g;
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"); // ESC [ ... m colour codes
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "../..");
 
