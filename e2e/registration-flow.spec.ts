@@ -152,7 +152,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
   return { state, patches, registrations };
 }
 
-test('REG-001 AC1/AC2, REG-003 AC1, REG-006 AC1: the admin opens the window and gets a key; a phone registers with that key and gets its personal link; the admin sees the new player in the pool with no division', async ({ context }) => {
+test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window and gets a key; a phone registers with that key and gets its personal link; the admin sees the new player in the pool with no division', async ({ context }) => {
   const { state, patches, registrations } = await fakeServer(context);
   const admin = await context.newPage();
   const phone = await context.newPage();
@@ -196,7 +196,7 @@ test('REG-001 AC1/AC2, REG-003 AC1, REG-006 AC1: the admin opens the window and 
   await expect(phone.locator('svg[aria-label]')).toBeVisible();
   expect(await phone.evaluate(() => localStorage.getItem('rally_player_link'))).toBe(linkPath);
 
-  // REG-003 AC1: the link opens the player view with the player's name.
+  // REG-003 AC3: the link opens the player view with the player's name.
   const linkUrl = `${new URL(addressText).origin}${linkPath}`;
   await phone.goto(linkUrl);
   await expect(phone).toHaveURL(new RegExp(`/player\\?token=${PERSONAL_TOKEN}$`));
