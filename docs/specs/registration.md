@@ -72,7 +72,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
-- **Delivered by:** #144; item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332
+- **Delivered by:** #144; item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332; item 2's review screen (the waiting players, accept and refuse): #347
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.
@@ -80,7 +80,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      accepts them. The default is instant entry (`active`).
   3. The player's confirmation page says which status they have.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.3.
-  2026-12-17: **Default:** accepting a pending or waitlisted player (#327): refused when the cap is full (`REGISTRATION_FULL`; the admin raises the cap first), when the player is withdrawn (`INVALID_STATE`); an already active player is returned unchanged.
+  2026-12-17: **Default:** accepting a pending or waitlisted player (#327): refused when the cap is full (`REGISTRATION_FULL`; the admin raises the cap first), when the player is withdrawn (`INVALID_STATE`); an already active player is returned unchanged. 2026-12-17: **Default:** the review of the waiting players (#347) lists pending and waitlisted players, oldest registration first; a refusal there uses the withdraw dialog, worded for a player who was never in the pool.
 
 ### REG-006 Everyone goes into one shared pool
 - **Status:** implemented
