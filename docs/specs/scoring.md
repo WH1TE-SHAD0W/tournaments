@@ -11,7 +11,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-001 Referees sign in with the shared PIN
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 3: #708; the other items wait for their issues
 - **Acceptance:**
   1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
      PIN version.
@@ -20,7 +20,13 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. After 5 wrong attempts from a device within 10 minutes, that device is refused (`429`) until the
      10 minutes from the first wrong attempt have passed. Attempts are counted in Postgres.
   4. The PIN screen asks for nothing else: no name, no account.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5.
+  5. Default: a device is told apart by its signed device cookie and by the device id the phone sends
+     in the `X-Device-Id` header (the cookie is given at its first wrong answer). The shared venue address is
+     never locked: after 100 tries from one address in 10 minutes its answers come 1.5 to 2 seconds slower and
+     one log line is written. A PIN of 6 to 8 digits is recommended, because a client that drops both
+     identities is only slowed.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
+  wrong PINs never lock the shared address, only a device; item 5 settled by default.
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted

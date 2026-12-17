@@ -88,7 +88,7 @@ describe('Referee Sign-in (SCO-001, PLT-001)', () => {
       const app = new Hono().route('/api/referee', createRefereeAuthRoutes(db));
       registerErrorHandlers(app);
 
-      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.168.1.100' };
+      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.168.1.100', 'X-Device-Id': 'test-device-one' };
 
       // Make 5 wrong attempts
       for (let i = 0; i < 5; i++) {

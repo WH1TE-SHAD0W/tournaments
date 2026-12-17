@@ -8,6 +8,8 @@ import type { Logger } from './logger.js';
 import { rateLimits } from '../modules/rate-limit/schema.js';
 import { createRateLimitService } from '../modules/rate-limit/service.js';
 
+const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
+
 /**
  * Limit for wrong secrets (an admin password, the referee PIN) that cannot lock anybody out
  * through a shared address, such as the venue Wi-Fi where everybody has one IP (decision on #708).
@@ -20,6 +22,8 @@ import { createRateLimitService } from '../modules/rate-limit/service.js';
  *   `maxSlowWaiters` sleeping at once) and one log line with a count and no account is written.
  * - Every try is counted first with one atomic upsert, then the secret is checked, and the counter
  *   is cleared after a success. A correct secret always works for a browser without the cookie.
+ * - Options let the referee PIN use it too: a phone-chosen id header as a second key, a cookie given
+ *   at the first wrong answer, and an address counter over all tries (see `DeviceLimiterOptions`).
  */
 export interface DeviceLimiterOptions {
   db: Db;
@@ -34,6 +38,21 @@ export interface DeviceLimiterOptions {
   windowMs?: number;
   slowDownMs?: number;
   maxSlowWaiters?: number;
+  /**
+   * Name of a request header with an id the client chose (the phone's own device id). It is a
+   * second key: its counter is kept and enforced like the cookie's. A client can change it at will,
+   * so it only helps an honest phone; whoever drops it is treated as having no identity.
+   */
+  deviceHeader?: string;
+  /** Tries per window before answers from one address are slowed (default `max`). */
+  addressMax?: number;
+  /** Count every try against the address, not only those without an identity (the PIN: many phones share one). */
+  countAddressAlways?: boolean;
+  /**
+   * After a wrong answer from a browser without the cookie, give it one and count that try for it, so that
+   * an honest first-time phone is held to `max` tries too.
+   */
+  issueCookieOnFailure?: boolean;
 }
 
 export interface DeviceAttempt {
@@ -41,7 +60,8 @@ export interface DeviceAttempt {
   refused?: { retryAfterSeconds: number };
   /**
    * Call once with the answer of the secret check. After a success (status below 400) it clears
-   * the counter and returns the answer with the device cookie set; otherwise it returns it as is.
+   * the counters and returns the answer with the device cookie set; after a failure it returns the
+   * answer as is (with a new cookie when `issueCookieOnFailure` applies).
    */
   finish(response: Response): Promise<Response>;
 }
@@ -59,15 +79,14 @@ export async function purgeOldRateLimits(db: Db): Promise<void> {
   await db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(Date.now() - 24 * 60 * 60 * 1000)));
 }
 
-const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
-
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
 export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimiter {
-  const { db, scope, secret, clientAddress, logger } = options;
+  const { db, scope, secret, clientAddress, logger, deviceHeader } = options;
   const max = options.max ?? 10;
+  const addressMax = options.addressMax ?? max;
   const windowMs = options.windowMs ?? 5 * 60 * 1000;
   const slowDownMs = options.slowDownMs ?? 1500;
   const maxSlowWaiters = options.maxSlowWaiters ?? 20;
@@ -93,6 +112,11 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
     return given.length === expected.length && timingSafeEqual(given, expected) ? id : undefined;
   }
 
+  function readHeaderId(c: Context): string | undefined {
+    const raw = deviceHeader ? c.req.header(deviceHeader)?.trim() : undefined;
+    return raw && raw.length <= 100 ? raw : undefined;
+  }
+
   function withCookie(response: Response, subjectHash: string, id: string): Response {
     const copy = new Response(response.body, response);
     copy.headers.append(
@@ -108,8 +132,10 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
     return copy;
   }
 
-  async function clear(key: string): Promise<void> {
-    await db.delete(rateLimits).where(eq(rateLimits.key, key));
+  async function clear(keys: string[]): Promise<void> {
+    for (const key of keys) {
+      await db.delete(rateLimits).where(eq(rateLimits.key, key));
+    }
   }
 
   async function slowDown(): Promise<void> {
@@ -130,40 +156,55 @@ export function createDeviceLimiter(options: DeviceLimiterOptions): DeviceLimite
         void purgeOldRateLimits(db).catch(() => undefined);
       }
       const subjectHash = sha256(subject);
-      const deviceId = readDeviceId(c, subjectHash);
+      const cookieId = readDeviceId(c, subjectHash);
+      const headerId = readHeaderId(c);
 
-      if (deviceId) {
-        const key = `dev:${scope}:${subjectHash}:${deviceId}`;
+      // Count first (one atomic upsert per key), then the secret is checked by the caller.
+      const deviceKeys: string[] = [];
+      if (cookieId) deviceKeys.push(`dev:${scope}:${subjectHash}:${cookieId}`);
+      if (headerId) deviceKeys.push(`dev:${scope}:${subjectHash}:h:${sha256(headerId)}`);
+      let retryAfterSeconds = 0;
+      for (const key of deviceKeys) {
         const result = await service.hit(db, key, max, windowMs);
         if (!result.allowed) {
-          return { refused: { retryAfterSeconds: result.retryAfterSeconds }, finish: async (response) => response };
+          retryAfterSeconds = Math.max(retryAfterSeconds, result.retryAfterSeconds);
         }
-        return {
-          async finish(response) {
-            if (response.status >= 400) {
-              return response;
-            }
-            await clear(key);
-            return withCookie(response, subjectHash, deviceId);
-          },
-        };
+      }
+      if (retryAfterSeconds > 0) {
+        return { refused: { retryAfterSeconds }, finish: async (response) => response };
       }
 
-      const key = `addr:${scope}:${subjectHash}:${clientAddress(c)}`;
-      const result = await service.hit(db, key, max, windowMs);
-      if (!result.allowed) {
-        if (result.count === max + 1) {
-          logger?.warn('Repeated wrong secrets from one address; answers are slowed down', { scope, count: result.count });
+      // The address: only slower answers and one log line, never a refusal.
+      const addressKey = `addr:${scope}:${subjectHash}:${clientAddress(c)}`;
+      let addressOver = false;
+      const countAddress = deviceKeys.length === 0 || options.countAddressAlways === true;
+      if (countAddress) {
+        const result = await service.hit(db, addressKey, addressMax, windowMs);
+        if (!result.allowed) {
+          addressOver = true;
+          if (result.count === addressMax + 1) {
+            logger?.warn('Repeated wrong secrets from one address; answers are slowed down', { scope, count: result.count });
+          }
+          await slowDown();
         }
-        await slowDown();
       }
+
       return {
         async finish(response) {
-          if (response.status >= 400) {
-            return response;
+          if (response.status < 400) {
+            const keys = [...deviceKeys];
+            if (!options.countAddressAlways) keys.push(addressKey);
+            await clear(keys);
+            return withCookie(response, subjectHash, cookieId ?? randomBytes(16).toString('hex'));
           }
-          await clear(key);
-          return withCookie(response, subjectHash, randomBytes(16).toString('hex'));
+          // A wrong answer from a browser without the cookie: give it one and count this try for it,
+          // unless the address is already over its limit (then nothing is stored per try).
+          if (options.issueCookieOnFailure && !cookieId && !addressOver) {
+            const id = randomBytes(16).toString('hex');
+            await service.hit(db, `dev:${scope}:${subjectHash}:${id}`, max, windowMs);
+            return withCookie(response, subjectHash, id);
+          }
+          return response;
         },
       };
     },

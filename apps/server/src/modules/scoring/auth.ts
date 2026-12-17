@@ -9,7 +9,10 @@ import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createRefereeMatchRoutes } from './routes.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
-import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
+import { createDeviceLimiter, type DeviceLimiterOptions } from '../../lib/device-limit.js';
+import { createLogger } from '../../lib/logger.js';
+import { getClientIp } from '../rate-limit/service.js';
+import { DEVICE_ID_HEADER } from './device-id.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
 const scryptAsync = promisify(scrypt);
@@ -19,7 +22,6 @@ const pinSigninSchema = z.object({
 });
 
 const COOKIE_NAME = 'referee_session';
-const rateLimitService = createRateLimitService();
 
 function signCookieValue(value: string): string {
   const hmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
@@ -122,7 +124,29 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
   };
 }
 
-export function createRefereeAuthRoutes(db: Db) {
+/**
+ * Wrong PINs are counted per device, never per address (SCO-001 AC3, PLT-004; owner's decision on #708).
+ * A phone is told apart by its signed device cookie and by the id header it sends (the cookie is given at
+ * its first wrong answer). 5 wrong tries in 10 minutes refuse that phone (429) until 10 minutes after its
+ * first. The shared venue address is never locked: after 100 tries in 10 minutes its answers are slower
+ * and one log line is written.
+ */
+export function createRefereeAuthRoutes(db: Db, limits: Partial<DeviceLimiterOptions> = {}) {
+  const limiter = createDeviceLimiter({
+    db,
+    scope: 'referee',
+    secret: getRefereeCookieSecret(),
+    clientAddress: getClientIp,
+    logger: createLogger(),
+    max: 5,
+    windowMs: 10 * 60 * 1000,
+    deviceHeader: DEVICE_ID_HEADER,
+    addressMax: 100,
+    countAddressAlways: true,
+    issueCookieOnFailure: true,
+    ...limits,
+  });
+
   // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
   const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
     .use('*', createRefereeAuthMiddleware(db))
@@ -135,22 +159,13 @@ export function createRefereeAuthRoutes(db: Db) {
   // Chained, so the route types reach the Hono RPC client (PLT-001 AC5).
   const router = new Hono()
   .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
-    const clientIp = getClientIp(c);
-    const rateLimitKey = `pin-fail:${clientIp}`;
-    const MAX_ATTEMPTS = 5;
-    const WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-
-    // Pre-check rate limit status before verifying PIN (SCO-001 AC3, PLT-004)
-    const checkResult = await rateLimitService.check(db, rateLimitKey, MAX_ATTEMPTS, WINDOW_MS);
-    if (!checkResult.allowed) {
-      c.header('Retry-After', String(checkResult.retryAfterSeconds));
-      return c.json(
-        {
-          code: ERROR_CODES.RATE_LIMITED,
-          retryAfter: checkResult.retryAfterSeconds,
-        },
-        429
-      );
+    // Count first, then check the PIN (SCO-001 AC3, PLT-004). The PIN has no account: one constant subject.
+    const attempt = await limiter.begin(c, 'pin');
+    if (attempt.refused) {
+      const seconds = String(attempt.refused.retryAfterSeconds);
+      c.header('Retry-After', seconds);
+      c.header('X-Retry-After', seconds);
+      return c.json({ code: ERROR_CODES.RATE_LIMITED, retryAfter: attempt.refused.retryAfterSeconds }, 429);
     }
 
     const body = await c.req.json();
@@ -158,19 +173,7 @@ export function createRefereeAuthRoutes(db: Db) {
     const isValid = await verifyPin(tournament.refereePinHash, body.pin);
 
     if (!isValid) {
-      // Record failed attempt in Postgres rate limits table (SCO-001 AC3, PLT-004)
-      const limitResult = await rateLimitService.hit(db, rateLimitKey, MAX_ATTEMPTS, WINDOW_MS);
-      if (!limitResult.allowed) {
-        c.header('Retry-After', String(limitResult.retryAfterSeconds));
-        return c.json(
-          {
-            code: ERROR_CODES.RATE_LIMITED,
-            retryAfter: limitResult.retryAfterSeconds,
-          },
-          429
-        );
-      }
-      return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+      return attempt.finish(errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED));
     }
 
     const payload: RefereeSessionData = {
@@ -183,7 +186,7 @@ export function createRefereeAuthRoutes(db: Db) {
       maxAge: 12 * 60 * 60, // 12 hours
     });
 
-    return c.json({ success: true, pinVersion: tournament.pinVersion });
+    return attempt.finish(c.json({ success: true, pinVersion: tournament.pinVersion }));
   })
   .post('/signout', async (c) => {
     clearAppCookie(c, COOKIE_NAME);
