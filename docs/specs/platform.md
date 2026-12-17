@@ -51,11 +51,16 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **Delivered by:** waits for its issue
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
-     (default 10 per 10 minutes) and the referee PIN per device (SCO-001).
+     (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new
+     image; refused attempts count as well) and the referee PIN per device (SCO-001).
   2. Over a limit the server answers `429` with the seconds to wait.
   3. Cloudflare rate limiting at the edge is configured in front of `/register` and `/api`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. The registration limit settled by
   default.
+  2026-12-17: owner's decision: players register over the venue's Wi-Fi, where everybody shares one
+  internet address, and about 200 people register in a short time, so the default registration limit
+  goes from 10 to 600 per 10 minutes (room for three attempts each, since refused attempts count too).
+  Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted

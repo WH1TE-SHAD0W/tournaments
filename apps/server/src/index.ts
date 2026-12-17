@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
 import { createLogger } from './lib/logger.js';
+import { announceEmailStatus } from './lib/mailer.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
 
@@ -13,6 +14,7 @@ try {
   process.exit(1);
 }
 
+announceEmailStatus();
 announcePublicConfigProblems(createLogger());
 
 const app = createApp();
