@@ -129,12 +129,15 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
 
 ### SCO-008 Undo
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `apps/server/src/modules/scoring/undo.ts`, `apps/server/src/modules/scoring/routes.ts` (`POST /api/referee/matches/:id/undo`), `packages/rules/src/scoring.ts` (#363)
 - **Acceptance:**
   1. Undo steps back as RUL-003 says, also reopening a confirmed set.
+     Default: a reopened set gets its end stamp back and the Game row of the set the confirm opened is removed;
+     the match's version rises (a Game row changed); an undo of one point does not raise it.
   2. Every undo writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. 2026-12-17: #363 delivered both items; the reopen
+  rules of item 1 settled by default (2026-12-17).
 
 ### SCO-009 Timeout
 - **Status:** accepted
