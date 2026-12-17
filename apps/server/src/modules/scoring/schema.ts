@@ -46,3 +46,21 @@ export const games = pgTable('games', {
 
 export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
+
+/**
+ * Issue flags a referee raises to the admin (SCO-010 item 3): kind, the referee's typed name, the
+ * table and match (set null if either is deleted), when raised and when resolved (null = open).
+ * No free-text note.
+ */
+export const issueFlags = pgTable('issue_flags', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind', { enum: ['injury', 'dispute', 'table_problem'] }).notNull(),
+  refereeName: text('referee_name').notNull(),
+  tableId: text('table_id').references(() => tables.id, { onDelete: 'set null' }),
+  matchId: text('match_id').references(() => matches.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+});
+
+export type IssueFlag = typeof issueFlags.$inferSelect;
+export type NewIssueFlag = typeof issueFlags.$inferInsert;
