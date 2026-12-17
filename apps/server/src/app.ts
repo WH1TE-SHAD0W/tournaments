@@ -7,6 +7,8 @@ import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createAuditRoutes } from './modules/audit/routes.js';
+import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createAuth } from './modules/auth/auth.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
@@ -57,6 +59,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const adminApi = new Hono()
     .use('*', adminMiddleware)
     .route('/players', createRegistrationRoutes(database))
+    .route('/audit', createAuditRoutes(database))
+    .route('/export', createAdminExportRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()

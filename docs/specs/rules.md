@@ -112,7 +112,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC1 and the seed-order part of AC3 by #316 (`qualifiers`, `packages/rules/src/qualifiers.ts`); AC2 (#335) and the last-spot tie (#352) wait for their issues
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
@@ -133,7 +133,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC1 (single elimination and third-place match) and AC2 by #336, #355; AC3 by #354; the rest waits for its issues
 - **Acceptance:**
   1. Single elimination with a third-place match between the semi-final losers.
   2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.

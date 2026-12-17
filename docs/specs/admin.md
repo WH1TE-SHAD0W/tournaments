@@ -58,7 +58,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); items 1 and 3 remain
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,
@@ -78,7 +78,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-007 Exports
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); final-placings CSV and item 2 remain
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
