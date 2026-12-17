@@ -25,17 +25,24 @@ let memoryDeviceId: string | undefined;
 /**
  * Gets or creates a stable device ID stored in localStorage.
  * Required for referee identification and tap sequencing (LIV-003, SCO-001).
+ * Never throws: with no usable storage (missing, blocked or refusing) the id lives in memory for this page load.
  */
 export function getDeviceId(): string {
-  if (typeof globalThis.localStorage === 'undefined') {
+  try {
+    // `typeof localStorage` itself throws when site data is blocked, so it stays inside the try.
+    if (typeof globalThis.localStorage === 'undefined') {
+      memoryDeviceId ??= generateDeviceId();
+      return memoryDeviceId;
+    }
+
+    let deviceId = globalThis.localStorage.getItem(DEVICE_ID_KEY);
+    if (!deviceId || deviceId === LEGACY_FALLBACK_ID) {
+      deviceId = generateDeviceId();
+      globalThis.localStorage.setItem(DEVICE_ID_KEY, deviceId);
+    }
+    return deviceId;
+  } catch {
     memoryDeviceId ??= generateDeviceId();
     return memoryDeviceId;
   }
-
-  let deviceId = globalThis.localStorage.getItem(DEVICE_ID_KEY);
-  if (!deviceId || deviceId === LEGACY_FALLBACK_ID) {
-    deviceId = generateDeviceId();
-    globalThis.localStorage.setItem(DEVICE_ID_KEY, deviceId);
-  }
-  return deviceId;
 }
