@@ -7,8 +7,8 @@ export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
 export const players = pgTable('players', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(), // ICU sk collation applied at database migration level or collation property if supported
-  age: integer('age').notNull(),
-  sex: text('sex').notNull(), // 'M', 'F', etc. as per spec
+  age: integer('age'), // nullable: removed after the event (PRV-003)
+  sex: text('sex'), // 'M', 'F', etc. as per spec
   phone: text('phone'),
   email: text('email'),
   status: playerStatusEnum('status').notNull().default('active'),
