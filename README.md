@@ -44,6 +44,10 @@ full acceptance criteria.
   - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
 
+#### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
+- **Delivered so far:**
+  - `REG-003` item 4: `/player` asks `GET /api/player?token=` and shows the neutral "link not valid" page for an unknown or deleted link. A stored link is forgotten only when the server answers 404 for that very token; an outage keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
+
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
 - **Implemented:**
   - `DIV-001`: A new tournament gets the divisions `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+` and `Ženy` with their age ranges and sex rules (`createDefaultDivisions`, `apps/server/src/modules/divisions/service.ts`). On the divisions screen the admin edits a division's age range and sex rule until its groups are generated; "Bez hornej hranice" means no upper limit (`apps/web/src/features/divisions/`, `PATCH /api/admin/divisions/:id`). Ages are stored as typed.
