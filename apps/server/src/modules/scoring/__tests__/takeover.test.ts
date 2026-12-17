@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { createRefereeAuthRoutes } from '../auth.js';
+import { createAdminMatchRoutes } from '../routes.js';
 import { updateTournamentDetails, hashPin } from '../../tournament/service.js';
 import { divisions } from '../../divisions/schema.js';
 import { players } from '../../registration/schema.js';
@@ -244,6 +245,114 @@ describe('SCO-004: taking over a locked match', () => {
       expect(await t.json()).toMatchObject({ code: 'MATCH_LOCKED', match: { version: 2, live: { pointsA: 0, lastTapSeq: 0 } } });
       expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
       expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(0);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+/**
+ * The admin route, mounted as `/api/admin/matches` like app.ts mounts the other admin routers. The admin middleware
+ * sets `user` for a signed-in admin; this test stands in for it with a header, so the route's own admin check is what
+ * is tested: no user is 401, a user with an email is let in.
+ */
+function adminFx(f: Fx): Hono {
+  const app = new Hono()
+    .use('/api/admin/*', async (c, next) => {
+      if (c.req.header('x-test-admin') === 'admin@tournaments.sk') {
+        c.set('user' as never, { email: 'admin@tournaments.sk', role: 'admin' } as never);
+      }
+      await next();
+    })
+    .route('/api/admin/matches', createAdminMatchRoutes(f.db));
+  registerErrorHandlers(app);
+  return app;
+}
+
+function adminTakeover(f: Fx, payload: unknown, admin = true, requestId: string = randomUUID()): Promise<Response> {
+  return Promise.resolve(
+    adminFx(f).request(`/api/admin/matches/${f.id}/takeover`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-request-id': requestId,
+        ...(admin ? { 'x-test-admin': 'admin@tournaments.sk' } : {}),
+        cookie: f.cookie,
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+describe('SCO-004 AC3: the admin can always take over', () => {
+  it('SCO-004 AC3: the admin takes over a live lock held by another device at once, without a confirmation, and the lock moves', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await adminTakeover(f, { version: 1, deviceId: 'device-admin' });
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ takeover: { version: 2, match: { id: f.id, version: 2, locked: true } } });
+      expect(text).not.toMatch(/device-1|device-admin|Dušan|lockDeviceId|refereeName/);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-admin', refereeName: 'Dušan', version: 2 });
+      const audit = (await db.select().from(auditEntries)).filter((a) => a.what === 'match.takeover');
+      expect(audit).toHaveLength(1);
+      expect(audit[0].who).toBe('admin: admin@tournaments.sk');
+      expect(audit[0].matchId).toBe(f.id);
+      expect(audit[0].after).toMatchObject({ by: 'admin', lockDeviceId: 'device-admin' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC3 & PLT-001 AC4: the old device is refused with MATCH_LOCKED after the admin takeover', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await adminTakeover(f, { version: 1, deviceId: 'device-admin' })).status).toBe(200);
+      const old = await tap(f, tapBody({ version: 2 }));
+      expect(old.status).toBe(409);
+      expect(await old.json()).toMatchObject({ code: 'MATCH_LOCKED', match: { version: 2 } });
+      expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC3 & PLT-001 AC3: the admin takeover with a stale version is 409 STALE_VERSION and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await adminTakeover(f, { version: 9, deviceId: 'device-admin' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'STALE_VERSION', match: { version: 1 } });
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC3 & PLT-001 AC1: without an admin session the admin route is 401, and a referee cookie alone is not let in', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await adminTakeover(f, { version: 1, deviceId: 'device-admin' }, false);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
+      expect((await db.select().from(auditEntries)).filter((a) => a.what === 'match.takeover')).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC1: a body with an empty device id is a 400 and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await adminTakeover(f, { version: 1, deviceId: '' });
+      expect(res.status).toBe(400);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
     } finally {
       await cleanup();
     }

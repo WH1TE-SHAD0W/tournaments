@@ -21,14 +21,33 @@ export const takeoverBodySchema = z.object({
 });
 export type TakeoverInput = z.infer<typeof takeoverBodySchema>;
 
+/**
+ * Body of `POST /api/admin/matches/:id/takeover` (SCO-004 AC3). The admin has no device of their own, so the
+ * console sends the id of the device that will score from now on. No confirmation and no typed name: the admin
+ * can always take over, and the referee name on the match is kept.
+ */
+export const adminTakeoverBodySchema = z.object({
+  version: matchVersionSchema,
+  deviceId: deviceIdSchema,
+});
+export type AdminTakeoverInput = z.infer<typeof adminTakeoverBodySchema>;
+
 /** The reply is the referee-safe state of the match (no names, no device ids): the new device continues from `live.lastTapSeq`. */
 export interface TakeoverResult {
   version: number;
   match: RefereeMatchState;
 }
 
+type Actor = { kind: 'referee'; refereeName: string; confirmed: boolean } | { kind: 'admin'; email: string };
+
+interface TakeoverArgs {
+  version: number;
+  deviceId: string;
+  actor: Actor;
+}
+
 /**
- * Moves the lock of a match in play to the calling device (SCO-004 AC2, AC4).
+ * Moves the lock of a match in play to the calling device (SCO-004 AC2, AC3, AC4).
  *
  * Locks, in this order: the match row, then its live row, both `FOR UPDATE` in one statement (the same order and
  * statement shape as `loadLiveMatch`; no queue lock, the queues do not change). A tap or confirm of the old device
@@ -38,16 +57,15 @@ export interface TakeoverResult {
  * version and is refused (STALE_VERSION).
  *
  * Checks, each a 409 with the current state: the match is `in_play` (INVALID_STATE); the calling device does not hold
- * the lock already (INVALID_STATE); the lock is expired by the database's clock or `confirmed` is true
+ * the lock already (INVALID_STATE); for a referee, the lock is expired by the database's clock or `confirmed` is true
  * (MATCH_LOCKED otherwise: the phone shows the confirmation screen); the version equals the match's (STALE_VERSION).
- * Then one guarded update moves the lock (device, typed name, expiry 2 minutes from the database's time) and raises
- * the version, so the old device's next tap, with the old device id, is refused. The undo history stays in the live
- * row, so the new referee can undo the last point. One audit entry with both device ids; names only in `who`. No
- * live event: the lock holder and the referee name are in no public view and the score did not change.
- *
- * The admin takeover (SCO-004 AC3) is a separate route behind the admin session and is not part of this function.
+ * An admin needs neither the confirmation nor an expired lock. Then one guarded update moves the lock (device,
+ * expiry 2 minutes from the database's time; a referee also sets the typed name) and raises the version, so the old
+ * device's next tap, with the old device id, is refused. The undo history stays in the live row, so the new holder
+ * can undo the last point. One audit entry with both device ids; names only in `who`. No live event: the lock holder
+ * and the referee name are in no public view and the score did not change.
  */
-export async function takeOverMatch(db: Db, matchId: string, input: TakeoverInput, options: { lockTimeoutMs?: number } = {}) {
+async function takeOver(db: Db, matchId: string, args: TakeoverArgs, options: { lockTimeoutMs?: number }) {
   try {
     return await runMatchMutation<TakeoverResult>(db, async (tx) => {
       await tx.execute(sql`SELECT set_config('lock_timeout', ${`${options.lockTimeoutMs ?? START_LOCK_TIMEOUT_MS}ms`}, true)`);
@@ -65,21 +83,31 @@ export async function takeOverMatch(db: Db, matchId: string, input: TakeoverInpu
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
       if (m.status !== 'in_play' || !m.table_id) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (m.lock_device_id === input.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (!m.lock_expired && !input.confirmed) throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
+      if (m.lock_device_id === args.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      if (args.actor.kind === 'referee' && !m.lock_expired && !args.actor.confirmed) {
+        throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
+      }
+      if (m.version !== args.version) throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
 
-      const updated = await updateMatchGuarded(tx, matchId, input.version, {
-        refereeName: input.refereeName,
-        lockDeviceId: input.deviceId,
-        lockExpiry: lockExpirySql(),
-      });
+      const changes = args.actor.kind === 'referee'
+        ? { refereeName: args.actor.refereeName, lockDeviceId: args.deviceId, lockExpiry: lockExpirySql() }
+        : { lockDeviceId: args.deviceId, lockExpiry: lockExpirySql() };
+      const updated = await updateMatchGuarded(tx, matchId, args.version, changes);
 
+      const who = args.actor.kind === 'referee'
+        ? `referee: ${args.actor.refereeName} (${args.deviceId})`
+        : `admin: ${args.actor.email}`;
       await auditService.record(tx as unknown as Db, {
-        who: `referee: ${input.refereeName} (${input.deviceId})`,
+        who,
         what: 'match.takeover',
         matchId,
         before: { version: m.version, lockDeviceId: m.lock_device_id, lockExpired: m.lock_expired },
-        after: { version: updated.version, lockDeviceId: input.deviceId, confirmed: input.confirmed },
+        after: {
+          version: updated.version,
+          lockDeviceId: args.deviceId,
+          by: args.actor.kind,
+          confirmed: args.actor.kind === 'referee' ? args.actor.confirmed : true,
+        },
       });
 
       const match = await readRefereeMatchStateIn(tx as DbTransaction, matchId);
@@ -89,4 +117,22 @@ export async function takeOverMatch(db: Db, matchId: string, input: TakeoverInpu
     if (isLockTimeout(err)) throw new MatchBusyError();
     throw err;
   }
+}
+
+/** A referee takes over the match from their phone (SCO-004 AC1, AC2, AC4). */
+export async function takeOverMatch(db: Db, matchId: string, input: TakeoverInput, options: { lockTimeoutMs?: number } = {}) {
+  return takeOver(db, matchId, {
+    version: input.version,
+    deviceId: input.deviceId,
+    actor: { kind: 'referee', refereeName: input.refereeName, confirmed: input.confirmed },
+  }, options);
+}
+
+/** The admin takes over the match whatever the lock state (SCO-004 AC3). `email` is the signed-in admin (ADM-005). */
+export async function takeOverMatchAsAdmin(db: Db, matchId: string, input: AdminTakeoverInput & { email: string }, options: { lockTimeoutMs?: number } = {}) {
+  return takeOver(db, matchId, {
+    version: input.version,
+    deviceId: input.deviceId,
+    actor: { kind: 'admin', email: input.email },
+  }, options);
 }
