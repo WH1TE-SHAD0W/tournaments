@@ -53,7 +53,6 @@
     "rateLimitedSeconds": "Príliš veľa pokusov. Skúste to znova o {{seconds}} s.",
     "rateLimitedMinutes": "Príliš veľa pokusov. Skúste to znova o {{minutes}} min.",
     "registrationFull": "Registrácia je plná. Spýtajte sa pri registrácii.",
-    "registrationClosed": "Registrácia na turnaj je momentálne uzavretá.",
     "invalidName": "Neplatné meno.",
     "invalidAge": "Neplatný vek.",
     "invalidSex": "Neplatné pohlavie.",

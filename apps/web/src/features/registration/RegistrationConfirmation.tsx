@@ -77,8 +77,8 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
-        <div className="register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500">
-          <span className="registration-complete-mark w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center"><Check className="w-3 h-3" /></span> {t("completeMark")}
+        <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
+          <span className={`registration-complete-mark w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> {status === "active" ? t("completeMark") : t("recordedMark")}
         </div>
         <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" to="/register">
           <ArrowLeft className="w-4 h-4" /> {t("backLink")}

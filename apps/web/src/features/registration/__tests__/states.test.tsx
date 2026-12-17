@@ -112,6 +112,26 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     expect((screen.getByLabelText(/ageLabel/) as HTMLInputElement).value).toBe('24');
   });
 
+  it('REG-005 AC1: focus moves to the panel heading when a panel replaces the form, and back to the form after "try again"', async () => {
+    stubGet(open);
+    mockRegisterPost.mockRejectedValueOnce(new RpcError(409, 'REGISTRATION_FULL'));
+    render(<PlayerRegistration />);
+    fillRequired();
+    submit();
+    const heading = await screen.findByText('fullTitle');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    fireEvent.click(screen.getByText('tryAgainBtn'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/nameLabel/)));
+  });
+
+  it('REG-001 AC3: the closed and full pages carry no form step line and ask to go to the desk once', async () => {
+    stubGet({ open: false, valid: true, fields: {} });
+    render(<PlayerRegistration />);
+    await screen.findByText('closedTitle');
+    expect(screen.queryByText('step')).toBeNull();
+    expect(screen.queryByText('helpText')).toBeNull();
+  });
+
   it('REG-002 AC4: offline at load the form still shows; a failed send says so and keeps everything typed', async () => {
     stubGet('offline');
     mockRegisterPost.mockRejectedValueOnce(new TypeError('Failed to fetch'));
@@ -149,6 +169,15 @@ describe('REG-002 AC2: the form shows only what the server says about the tourna
 });
 
 describe('REG-005 AC3: the confirmation page says which status the player has', () => {
+  it('REG-005 AC3: the green "registration confirmed" mark is only for active; waitlist, pending and unknown get the neutral one', () => {
+    for (const [status, mark] of [['active', 'completeMark'], ['waitlist', 'recordedMark'], ['pending', 'recordedMark'], [undefined, 'recordedMark']] as const) {
+      render(<RegistrationConfirmation player={{ name: 'Mária Horváthová', token: 'tok_mark_1', status }} />);
+      expect(screen.getByText(mark)).toBeTruthy();
+      expect(screen.queryByText(mark === 'completeMark' ? 'recordedMark' : 'completeMark')).toBeNull();
+      cleanup();
+    }
+  });
+
   afterEach(() => cleanup());
   const player = { name: 'Mária Horváthová', token: 'tok_status_1' };
 

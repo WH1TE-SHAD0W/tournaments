@@ -197,6 +197,27 @@ describe('REG-002 AC1: optional phone and email fields', () => {
     expect(mockRegisterPost.mock.calls[1][0].json.phone).toBeUndefined();
   });
 
+  it('REG-002 AC1: if there is no answer when the fields are asked again after a refusal, the fields stay and what was typed is sent on the next try', async () => {
+    mockRegisterPost.mockRejectedValueOnce(new RpcError(400, 'VALIDATION_ERROR', 'email'));
+    await renderForm({ phone: true, email: true });
+    fillRequired();
+    fireEvent.change(screen.getByLabelText(/phoneLabel/), { target: { value: PHONE } });
+    fireEvent.change(screen.getByLabelText(/emailLabel/), { target: { value: EMAIL } });
+    mockRegisterGet.mockRejectedValue(new TypeError('Failed to fetch'));
+    submit();
+    await screen.findByText('errors.invalidEmail');
+    await waitFor(() => expect(mockRegisterGet).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText(/phoneLabel/)).toBeTruthy();
+    expect(screen.getByLabelText(/emailLabel/)).toBeTruthy();
+    // The new error is announced to a screen reader.
+    expect(screen.getByText('errors.invalidEmail').getAttribute('role')).toBe('alert');
+    submit();
+    await waitFor(() => expect(mockRegisterPost).toHaveBeenCalledTimes(2));
+    const body = mockRegisterPost.mock.calls[1][0].json;
+    expect(body.phone).toBe(PHONE);
+    expect(body.email).toBe(EMAIL);
+  });
+
   it('REG-002 AC1: contact details are never written to the browser storage', async () => {
     await renderForm({ phone: true, email: true });
     fillRequired();

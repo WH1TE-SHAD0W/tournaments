@@ -34,7 +34,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // `closed` is true only when the server says so (`open` or `valid` is exactly false): a wrong or old key looks
 // the same as a closed window. No answer at all (offline) is "unknown": the form stays and a send tells.
 type FormState = { fields: ContactFields; closed: boolean };
-async function loadFormState(registrationKey: string): Promise<FormState> {
+// `null` means no answer: the caller keeps what it has.
+async function loadFormState(registrationKey: string): Promise<FormState | null> {
   try {
     // The typed client: same timeout as every other call, and a non-2xx answer throws (treated as no answer).
     const res = await api.api.register.$get({ query: registrationKey ? { t: registrationKey } : {} });
@@ -44,10 +45,9 @@ async function loadFormState(registrationKey: string): Promise<FormState> {
       closed: data?.open === false || data?.valid === false,
     };
   } catch (_err) {
-    return { fields: NO_CONTACT_FIELDS, closed: false };
+    return null;
   }
 }
-const loadContactFields = async (registrationKey: string) => (await loadFormState(registrationKey)).fields;
 
 export function PlayerRegistration() {
   const navigate = useNavigate();
@@ -67,6 +67,8 @@ export function PlayerRegistration() {
   const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; phone?: string; email?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
+  const wasBlockedRef = useRef(false);
   const widgetIdRef = useRef<string | undefined>(undefined);
   // Name, place and date come from the public tournament endpoint; until it answers, or if it never does,
   // nothing is shown in their place (no invented values).
@@ -89,7 +91,7 @@ export function PlayerRegistration() {
       .catch(() => {});
 
     void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
-      if (cancelled) return;
+      if (cancelled || !state) return;
       setContactFields(state.fields);
       if (state.closed) setClosed(true);
     });
@@ -139,6 +141,14 @@ export function PlayerRegistration() {
       cancelled = true;
     };
   }, [siteKey, t]);
+
+  // When a closed or full page replaces the form, focus moves to its heading; after "try again" it goes back to the form.
+  useEffect(() => {
+    const blocked = closed || full;
+    if (blocked) panelHeadingRef.current?.focus();
+    else if (wasBlockedRef.current) document.getElementById("player-name")?.focus();
+    wasBlockedRef.current = blocked;
+  }, [closed, full]);
 
   const numericAge = age ? Number(age) : NaN;
   const isUnder16 = !isNaN(numericAge) && numericAge < 16;
@@ -262,9 +272,11 @@ export function PlayerRegistration() {
           // The server names the field: show it next to the field. It also refuses a field the admin switched
           // off meanwhile, so ask again which fields are on; a field that is gone cannot carry the message.
           const named = err.field;
-          void loadContactFields(new URLSearchParams(window.location.search).get("t") || "").then((fields) => {
-            setContactFields(fields);
-            if (!fields[named]) setErrors((curr) => ({ ...curr, [named]: undefined, form: t("errors.contactFieldOff") }));
+          void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+            // No answer: keep the fields as they are, so that what was typed is still sent on the next try.
+            if (!state) return;
+            setContactFields(state.fields);
+            if (!state.fields[named]) setErrors((curr) => ({ ...curr, [named]: undefined, form: t("errors.contactFieldOff") }));
           });
           return named === "phone" ? { phone: t("errors.invalidPhone") } : { email: t("errors.invalidEmail") };
         }
@@ -317,12 +329,8 @@ export function PlayerRegistration() {
 
         {(closed || full) && (
           <section className="registration-form-wrap registration-blocked bg-card p-8 rounded-2xl border shadow-sm flex flex-col gap-4" role="status">
-            <span className="registration-step text-xs font-bold text-primary tracking-wider uppercase block">{t("step")}</span>
-            <h2 className="text-2xl font-bold">{closed ? t("closedTitle") : t("fullTitle")}</h2>
+            <h2 ref={panelHeadingRef} tabIndex={-1} className="text-2xl font-bold focus:outline-none">{closed ? t("closedTitle") : t("fullTitle")}</h2>
             <p className="text-sm text-muted-foreground">{closed ? t("closedText") : t("errors.registrationFull")}</p>
-            <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground gap-2">
-              <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
-            </div>
             {!closed && (
               <button type="button" className="registration-submit w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors" onClick={() => setFull(false)}>
                 <span>{t("tryAgainBtn")}</span> <ArrowRight className="w-5 h-5" />
@@ -429,7 +437,7 @@ export function PlayerRegistration() {
                   aria-describedby={errors.phone ? "player-phone-error" : "player-phone-hint"}
                   className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
+                {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error" role="alert">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
               </div>
             )}
 
@@ -452,7 +460,7 @@ export function PlayerRegistration() {
                   aria-describedby={errors.email ? "player-email-error" : "player-email-hint"}
                   className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
+                {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error" role="alert">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
               </div>
             )}
               </div>
