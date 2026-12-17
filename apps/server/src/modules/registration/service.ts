@@ -5,7 +5,7 @@ import type { SQL, AnyColumn } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
-import { idempotencyRequests } from '../idempotency/schema.js';
+import { replayOrStoreInTx } from '../idempotency/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
@@ -182,6 +182,10 @@ async function createPlayerInPool(
   options: CreatePlayerOptions,
 ) {
   return await db.transaction(async (tx) => {
+    // Lock first, then read: the registration lock comes before the player-cap count and the
+    // duplicate check, so an import or another registration cannot slip in between.
+    await lockRegistrations(tx as unknown as Db);
+
     // Check player cap, waitlist, and approval mode (REG-005 AC1, AC2)
     const tournament = await getOrCreateTournament(tx as unknown as Db);
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
@@ -213,9 +217,6 @@ async function createPlayerInPool(
     const personalTokenHash = hashPersonalToken(rawToken);
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
-    // The transaction-scoped advisory lock serialises registrations so that two concurrent
-    // identical ones cannot both miss each other; it is released on commit/rollback.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
     const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age });
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({
@@ -295,20 +296,28 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
       return null;
     }
 
+    // An empty phone or email clears it (as in the add form); a stored value is the trimmed one.
+    const blankToNull = (v: string | null | undefined) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim());
+    const phone = blankToNull(input.phone);
+    const email = blankToNull(input.email);
     // REG-002 AC1 limits apply to a phone or email that changes, not to unchanged older data.
-    if (input.phone !== undefined && input.phone !== null && input.phone !== existing.phone && !phoneValueSchema.safeParse(input.phone).success) {
+    if (phone !== undefined && phone !== null && phone !== existing.phone && !phoneValueSchema.safeParse(phone).success) {
       throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'phone');
     }
-    if (input.email !== undefined && input.email !== null && input.email !== existing.email && !emailValueSchema.safeParse(input.email).success) {
+    if (email !== undefined && email !== null && email !== existing.email && !emailValueSchema.safeParse(email).success) {
       throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'email');
+    }
+    // REG-005 AC2: a pending or waitlisted player becomes active only through accept (lock, cap, audit).
+    if (input.status === 'active' && (existing.status === 'pending' || existing.status === 'waitlist')) {
+      throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
     }
 
     const updateData: Record<string, unknown> = {};
     if (input.name !== undefined) updateData.name = input.name;
     if (input.age !== undefined) updateData.age = input.age;
     if (input.sex !== undefined) updateData.sex = input.sex;
-    if (input.phone !== undefined) updateData.phone = input.phone;
-    if (input.email !== undefined) updateData.email = input.email;
+    if (phone !== undefined) updateData.phone = phone;
+    if (email !== undefined) updateData.email = email;
     if (input.status !== undefined) updateData.status = input.status;
     if (input.divisionId !== undefined) {
       updateData.divisionId = input.divisionId;
@@ -581,92 +590,87 @@ export async function executeBulkImport(
     const txDb = tx as unknown as Db;
     await lockRegistrations(txDb);
 
-    if (options.requestId) {
-      const [stored] = await txDb
-        .select()
-        .from(idempotencyRequests)
-        .where(eq(idempotencyRequests.requestId, options.requestId))
-        .limit(1);
-      if (stored) {
-        return JSON.parse(stored.responseBody) as ImportExecuteResult;
-      }
-    }
+    const run = async (): Promise<ImportExecuteResult> => {
+      const preview = await previewBulkImport(txDb, content, options);
 
-    const preview = await previewBulkImport(txDb, content, options);
-
-    const tournament = await getOrCreateTournament(txDb);
-    const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
-    const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
-    const waitlistEnabled = Boolean(settings.waitlistEnabled);
-    let activeCount = 0;
-    if (playerCap !== null) {
-      const [res] = await txDb.select({ count: sql<number>`count(*)` }).from(players).where(eq(players.status, 'active'));
-      activeCount = Number(res?.count ?? 0);
-    }
-
-    let importedCount = 0;
-    let duplicateCount = 0;
-    let waitlistedCount = 0;
-    const errors: Array<{ rowNumber: number; reason: string }> = [];
-
-    for (const row of preview) {
-      if (row.status === 'invalid') {
-        errors.push({ rowNumber: row.rowNumber, reason: row.reason ?? 'INVALID_ROW' });
-        continue;
+      const tournament = await getOrCreateTournament(txDb);
+      const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
+      const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
+      const waitlistEnabled = Boolean(settings.waitlistEnabled);
+      let activeCount = 0;
+      if (playerCap !== null) {
+        const [res] = await txDb.select({ count: sql<number>`count(*)` }).from(players).where(eq(players.status, 'active'));
+        activeCount = Number(res?.count ?? 0);
       }
 
-      let status: 'active' | 'waitlist' | 'pending';
-      try {
-        status = resolveInitialPlayerStatus({
-          source: 'admin',
-          approvalMode: false,
-          playerCap,
-          waitlistEnabled,
-          currentActiveCount: activeCount,
-        });
-      } catch (err) {
-        if (err instanceof AppError && err.code === ERROR_CODES.REGISTRATION_FULL) {
-          errors.push({ rowNumber: row.rowNumber, reason: ERROR_CODES.REGISTRATION_FULL });
+      let duplicateCount = 0;
+      let waitlistedCount = 0;
+      let underSixteen = 0;
+      const errors: Array<{ rowNumber: number; reason: string }> = [];
+      const toInsert: Array<typeof players.$inferInsert> = [];
+
+      for (const row of preview) {
+        if (row.status === 'invalid') {
+          errors.push({ rowNumber: row.rowNumber, reason: row.reason ?? 'INVALID_ROW' });
           continue;
         }
-        throw err;
+
+        let status: 'active' | 'waitlist' | 'pending';
+        try {
+          status = resolveInitialPlayerStatus({
+            source: 'admin',
+            approvalMode: false,
+            playerCap,
+            waitlistEnabled,
+            currentActiveCount: activeCount,
+          });
+        } catch (err) {
+          if (err instanceof AppError && err.code === ERROR_CODES.REGISTRATION_FULL) {
+            errors.push({ rowNumber: row.rowNumber, reason: ERROR_CODES.REGISTRATION_FULL });
+            continue;
+          }
+          throw err;
+        }
+
+        toInsert.push({
+          name: row.name,
+          age: row.age!,
+          sex: row.sex!,
+          status,
+          source: 'admin',
+          personalTokenHash: hashPersonalToken(randomBytes(16).toString('hex')),
+          isDuplicate: row.status === 'possible_duplicate',
+        });
+        if (status === 'active') activeCount++;
+        if (status === 'waitlist') waitlistedCount++;
+        if (row.status === 'possible_duplicate') duplicateCount++;
+        if (row.age! < 16) underSixteen++;
       }
 
-      const rawToken = randomBytes(16).toString('hex');
-      await txDb.insert(players).values({
-        name: row.name,
-        age: row.age!,
-        sex: row.sex!,
-        status,
-        source: 'admin',
-        personalTokenHash: hashPersonalToken(rawToken),
-        isDuplicate: row.status === 'possible_duplicate',
+      // One multi-row insert (a 500-row import stays one statement).
+      if (toInsert.length > 0) await txDb.insert(players).values(toInsert);
+
+      await auditService.record(txDb, {
+        who: actorWho,
+        what: 'player.import',
+        before: null,
+        after: {
+          importedCount: toInsert.length,
+          duplicateCount,
+          waitlistedCount,
+          skippedCount: errors.length,
+          parentConfirmed: options.parentConfirmed === true,
+          underSixteenImported: underSixteen,
+        },
       });
 
-      if (status === 'active') activeCount++;
-      if (status === 'waitlist') waitlistedCount++;
-      if (row.status === 'possible_duplicate') duplicateCount++;
-      importedCount++;
-    }
+      return { importedCount: toInsert.length, duplicateCount, waitlistedCount, errors };
+    };
 
-    await auditService.record(txDb, {
-      who: actorWho,
-      what: 'player.import',
-      before: null,
-      after: { importedCount, duplicateCount, waitlistedCount, skippedCount: errors.length },
-    });
-
-    const result: ImportExecuteResult = { importedCount, duplicateCount, waitlistedCount, errors };
-
-    if (options.requestId) {
-      // Stored inside this transaction so a concurrent repeat finds it after the lock; the answer
-      // holds counts and row numbers only.
-      await txDb
-        .insert(idempotencyRequests)
-        .values({ requestId: options.requestId, route: '/api/admin/players/import/execute', status: 201, responseBody: JSON.stringify(result) })
-        .onConflictDoNothing();
-    }
-    return result;
+    if (!options.requestId) return run();
+    // The reply is stored in this transaction, after the lock, so a concurrent repeat finds it.
+    const out = await replayOrStoreInTx(txDb, options.requestId, '/api/admin/players/import/execute', async () => ({ status: 201, body: await run() }));
+    return out.body;
   });
 }
 
@@ -682,7 +686,8 @@ export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@t
     const txDb = tx as unknown as Db;
     await lockRegistrations(txDb);
 
-    const [existing] = await txDb.select().from(players).where(eq(players.id, playerId)).limit(1);
+    // Row lock too: a withdrawal that does not take the registration lock must not be overwritten.
+    const [existing] = await txDb.select().from(players).where(eq(players.id, playerId)).limit(1).for('update');
     if (!existing) return null;
     if (existing.status === 'active') return { id: existing.id, status: existing.status };
     if (existing.status === 'withdrawn') {

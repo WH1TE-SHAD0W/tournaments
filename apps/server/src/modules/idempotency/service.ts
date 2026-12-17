@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { idempotencyRequests } from './schema.js';
 
 export interface IdempotencyService {
@@ -101,4 +101,29 @@ export function createIdempotencyMiddleware(db: Db): MiddlewareHandler {
       }
     }
   };
+}
+
+/**
+ * In-transaction idempotency for a mutation that must not run twice (import): finds the stored
+ * reply of this request id and route, or runs `run` and stores its reply in the SAME transaction,
+ * so a concurrent repeat that waits on the caller's lock finds it. An id first used on another
+ * route is refused (409 CONFLICT). Call it after the caller's lock is taken.
+ */
+export async function replayOrStoreInTx<T>(
+  tx: Db,
+  requestId: string,
+  route: string,
+  run: () => Promise<{ status: number; body: T }>,
+): Promise<{ status: number; body: T; replayed: boolean }> {
+  const [stored] = await tx.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, requestId)).limit(1);
+  if (stored) {
+    if (stored.route !== route) throw new AppError(409, ERROR_CODES.CONFLICT);
+    return { status: stored.status, body: JSON.parse(stored.responseBody) as T, replayed: true };
+  }
+  const result = await run();
+  await tx
+    .insert(idempotencyRequests)
+    .values({ requestId, route, status: result.status, responseBody: JSON.stringify(result.body) })
+    .onConflictDoNothing();
+  return { ...result, replayed: false };
 }

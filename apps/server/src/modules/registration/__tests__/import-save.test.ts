@@ -9,7 +9,7 @@ import { getOrCreateTournament, updateTournamentDetails } from '../../tournament
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { players } from '../schema.js';
-import { addPlayerByHand, editPlayer, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
+import { addPlayerByHand, registerPlayer, editPlayer, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 
@@ -51,7 +51,7 @@ describe('REG-007 AC2-3: saving an import', () => {
       expect(audits).toHaveLength(1);
       expect(audits[0].what).toBe('player.import');
       expect(JSON.stringify(audits[0])).not.toMatch(/Nov|Eva|jan|Zl/i);
-      expect(audits[0].after).toEqual({ importedCount: 3, duplicateCount: 2, waitlistedCount: 0, skippedCount: 1 });
+      expect(audits[0].after).toEqual({ importedCount: 3, duplicateCount: 2, waitlistedCount: 0, skippedCount: 1, parentConfirmed: false, underSixteenImported: 0 });
       const rows = await db.select().from(players);
       expect(rows.filter((p) => p.isDuplicate)).toHaveLength(2);
     } finally {
@@ -281,6 +281,139 @@ describe('REG-002 AC1: edit keeps older contact data editable', () => {
 
       const changed = await editPlayer(db, added.player.id, { phone: '+421 900 123 456', email: 'peter@example.test' });
       expect(changed).toMatchObject({ phone: '+421 900 123 456', email: 'peter@example.test' });
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-005 AC2 & REG-007: locks, cap and import review fixes', () => {
+  it('REG-005 AC2: accept reads the player under a row lock, so a withdrawal held open on a second connection is not overwritten', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const r = await addPlayerByHand(db, { name: 'Peter Malý', age: 30, sex: 'M' });
+      await db.update(players).set({ status: 'pending' }).where(eq(players.id, r.player.id));
+      const other = new pkg.Client({ connectionString });
+      await other.connect();
+      await other.query('BEGIN');
+      await other.query("UPDATE players SET status = 'withdrawn' WHERE id = $1", [r.player.id]);
+      let done = false;
+      const outcome = acceptPlayer(db, r.player.id).then(
+        () => { done = true; return null; },
+        (e: unknown) => { done = true; return e; },
+      );
+      for (let i = 0; i < 100; i++) {
+        const res = (await db.execute(`select 1 from pg_locks where not granted and locktype in ('transactionid','tuple')` as never)) as unknown as { rows: unknown[] };
+        if (res.rows.length > 0) break;
+        await new Promise((x) => setTimeout(x, 50));
+      }
+      expect(done).toBe(false);
+      await other.query('COMMIT');
+      await other.end();
+      expect(await outcome).toMatchObject({ status: 409, code: 'INVALID_STATE' });
+      expect((await db.select().from(players).where(eq(players.id, r.player.id)))[0].status).toBe('withdrawn');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-005 AC2: two accepts at once: the same player once; with a cap of 1 and two waiting players exactly one becomes active', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await setCap(db, { playerCap: 1, waitlistEnabled: true });
+      const mk = async (name: string) => {
+        const r = await addPlayerByHand(db, { name, age: 30, sex: 'M' });
+        await db.update(players).set({ status: 'waitlist' }).where(eq(players.id, r.player.id));
+        return r.player.id;
+      };
+      const a = await mk('Peter Malý');
+      const b = await mk('Eva Kráľová');
+      const before = (await db.select().from(auditEntries)).length;
+      const same = await Promise.all([acceptPlayer(db, a), acceptPlayer(db, a)]);
+      expect(same.map((x) => x?.status)).toEqual(['active', 'active']);
+      expect((await db.select().from(auditEntries)).length).toBe(before + 1);
+      await db.update(players).set({ status: 'waitlist' }).where(eq(players.id, a));
+      const results = await Promise.allSettled([acceptPlayer(db, a), acceptPlayer(db, b)]);
+      expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+      expect(results.filter((x) => x.status === 'rejected')).toHaveLength(1);
+      expect((await db.select().from(players)).filter((p) => p.status === 'active')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-005 AC1: a registration reads the player cap only after the registration lock (players added meanwhile are counted)', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      await setCap(db, { playerCap: 2, waitlistEnabled: true });
+      const holder = new pkg.Client({ connectionString });
+      await holder.connect();
+      await holder.query('BEGIN');
+      await holder.query("select pg_advisory_xact_lock(hashtext('players.duplicate-check'))");
+      const pending = registerPlayer(db, { name: 'Lucia Szabová', age: 29, sex: 'F' });
+      for (let i = 0; i < 100; i++) {
+        const res = (await db.execute(`select 1 from pg_locks where locktype = 'advisory' and not granted` as never)) as unknown as { rows: unknown[] };
+        if (res.rows.length > 0) break;
+        await new Promise((x) => setTimeout(x, 50));
+      }
+      // while it waits, an import (as the lock holder) fills the cap
+      await holder.query("INSERT INTO players (name, age, sex, status, source, personal_token_hash) VALUES ('Peter Malý', 31, 'M', 'active', 'admin', 'hash-1-not-real'), ('Eva Kráľová', 28, 'F', 'active', 'admin', 'hash-2-not-real')");
+      await holder.query('COMMIT');
+      await holder.end();
+      expect((await pending).player.status).toBe('waitlist');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-002 AC1: an empty phone or email clears it, a stored value is the trimmed one, and active is refused for a pending or waitlisted player (use accept)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const added = await addPlayerByHand(db, { name: 'Peter Malý', age: 30, sex: 'M', phone: '+421 900 123 456', email: 'peter@example.test' });
+      const trimmed = await editPlayer(db, added.player.id, { phone: '  0900 123 456  ', email: '  peter2@example.test ' });
+      expect(trimmed).toMatchObject({ phone: '0900 123 456', email: 'peter2@example.test' });
+      const cleared = await editPlayer(db, added.player.id, { phone: '', email: '   ' });
+      expect(cleared).toMatchObject({ phone: null, email: null });
+
+      await db.update(players).set({ status: 'pending' }).where(eq(players.id, added.player.id));
+      await expect(editPlayer(db, added.player.id, { status: 'active' })).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE', field: 'status' });
+      await db.update(players).set({ status: 'waitlist' }).where(eq(players.id, added.player.id));
+      await expect(editPlayer(db, added.player.id, { status: 'active' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+      expect((await db.select().from(players).where(eq(players.id, added.player.id)))[0].status).toBe('waitlist');
+      // other status changes still work
+      expect(await editPlayer(db, added.player.id, { status: 'withdrawn' })).toMatchObject({ status: 'withdrawn' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC3: the import audit entry also says whether parents were confirmed and how many under-16 rows were saved', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      await executeBulkImport(db, 'Mário Tóth,12,M\nPeter Malý,30,M', 'admin@tournaments.sk', { parentConfirmed: true });
+      const audits = (await db.select().from(auditEntries)).filter((e) => e.what === 'player.import');
+      expect(audits).toHaveLength(1);
+      expect(audits[0].after).toMatchObject({ importedCount: 2, parentConfirmed: true, underSixteenImported: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2: saving 500 rows is one transaction and fast (time reported)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const content = Array.from({ length: 500 }, (_v, i) => `Hráč Číslo${i},${18 + (i % 60)},${i % 2 ? 'F' : 'M'}`).join('\n');
+      const t0 = performance.now();
+      const result = await executeBulkImport(db, content, 'admin@tournaments.sk', { requestId: 'req-big-import' });
+      const ms = Math.round(performance.now() - t0);
+      process.stderr.write(`IMPORT500 ms=${ms}\n`);
+      expect(result).toMatchObject({ importedCount: 500, errors: [] });
+      expect(await db.select().from(players)).toHaveLength(500);
+      expect(ms).toBeLessThan(10_000);
     } finally {
       await cleanup();
     }
