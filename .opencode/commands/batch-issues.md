@@ -96,7 +96,7 @@ Present:
 
 **Finish** when every issue is green or parked. Report the PRs in merge order across all tracks, the parked issues with one numbered list of questions, then run the retro and end the turn. On a later `continue`:
 - Check the PR states once and take up parked issues the owner has answered.
-- Squash merges leave the later branches holding the unsquashed commits. For each open PR whose prerequisites are all merged, its builder merges `origin/main` into the branch (a normal merge and push, never a rebase or force-push), resolves conflicts so that the branch's own change and everything in `main` both survive, and takes it back to green.
+- Squash merges leave the later branches holding the unsquashed commits. For each open PR whose prerequisites are all merged, its builder, in the branch's worktree and with the branch checked out, runs once per merged base, in the order they were merged: `node factory/scripts/merge-squashed-base.mjs <S> <M>`, where `S` is that PR's `headRefOid` and `M` its `mergeCommit.oid` (`gh pr view <num> --json headRefOid,mergeCommit`). The script stops unless the worktree is clean, `S` is in the branch and `M` is exactly `S` merged into `M^`, then merges `M^` and records `M` with the ours strategy (#760). Then it runs `git merge origin/main` (a normal merge and push, never a rebase or force-push). A conflict the script or that merge stops on is a real one: the builder resolves it so that the branch's own change and everything in `main` both survive, then takes the branch back to green.
 - Report which PRs are ready to merge and end the turn.
 
 ## 6. `--speed-run`: merge what FAC-012 allows, without stopping
