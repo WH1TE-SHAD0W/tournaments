@@ -92,7 +92,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
-- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets; who serves and the Undo wiring wait) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets; who serves waits; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -132,7 +132,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-008 Undo
 - **Status:** implemented
-- **Delivered by:** `apps/server/src/modules/scoring/undo.ts`, `apps/server/src/modules/scoring/routes.ts` (`POST /api/referee/matches/:id/undo`), `packages/rules/src/scoring.ts` (#363)
+- **Delivered by:** `apps/server/src/modules/scoring/undo.ts`, `apps/server/src/modules/scoring/routes.ts` (`POST /api/referee/matches/:id/undo`), `packages/rules/src/scoring.ts` (#363); the Undo button on the scoring screen (`apps/web/src/features/referee/`: `tap-queue.ts` `canUndo`/`undo-*`, `tap-send.ts` `sendUndo`, `use-scoring.ts`, `ScoringScreen.tsx`) (#387)
 - **Acceptance:**
   1. Undo steps back as RUL-003 says, also reopening a confirmed set.
      Default: a reopened set gets its end stamp back and the Game row of the set the confirm opened is removed;

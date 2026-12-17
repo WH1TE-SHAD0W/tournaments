@@ -44,9 +44,16 @@ Tap a player's panel to add one point to that player. Each tap is sent in order 
 - When a set is finished by the scoring rules or the match is won, no more points are added. The
   screen says so. Confirming the set and finishing the match are not on this screen yet.
 
+**Undo** (the **Späť** button under the panels) takes back the last point. It is on when the score is
+confirmed and no point is waiting. It stays on after a set is finished or the match is won, so a wrong last
+point can still be taken back. While the undo waits for the server, the panels and Undo are off and the
+screen says so. If there is nothing to take back, the screen says "Nie je čo vrátiť." If the order of the
+points is not known, the screen says so and the desk corrects the score. Taking back the point that finished
+a set reopens that set; the next tap goes on from there.
+
 Leaving the screen with points still waiting asks first: "Odísť z obrazovky?". If you leave, those points
 do not count; "Zostať" keeps you on the screen. Reloading or closing the page asks the browser's own
 question. After a reload, the score is the server's: check it before you carry on.
 
-**Not on this screen yet:** Undo (it is visible but disabled), the set and match confirmations, timers,
+**Not on this screen yet:** the set and match confirmations, timers,
 the timeout, walkovers and retirements, taking over a match from another phone, and who serves.
