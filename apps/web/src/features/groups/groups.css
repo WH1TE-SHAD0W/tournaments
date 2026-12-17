@@ -54,7 +54,8 @@
   padding: 0 10px;
   background: var(--background);
   color: var(--foreground);
-  font-size: 14px;
+  /* 16 px or more: iOS zooms the page on focus when a select is smaller. */
+  font-size: 16px;
 }
 
 .groups-screen .admin-secondary-button,
@@ -80,7 +81,13 @@
 .groups-screen .admin-small-primary {
   border: 1px solid var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-foreground);
+}
+
+/* On the light theme the orange needs dark text to reach 4.5:1; the dark theme keeps the theme's own primary-foreground. */
+.light .groups-screen .admin-small-primary,
+.light-mode .groups-screen .admin-small-primary {
+  color: var(--foreground);
 }
 
 .groups-screen button:disabled,
@@ -139,9 +146,20 @@
 }
 
 .groups-screen .admin-info-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   color: var(--muted-foreground);
   font-size: 13px;
+}
+
+.groups-screen .admin-info-strip svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--primary);
 }
 
 .groups-screen .admin-group-move-toolbar {
@@ -310,8 +328,24 @@
   font-size: 11px;
 }
 
-.groups-member-position {
+.groups-screen .admin-seed-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: 12px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+/* A player row that a drag would swap with: the outline shows the swap before the drop. */
+.groups-screen .groups-swap-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: -2px;
+  border-radius: 4px;
 }

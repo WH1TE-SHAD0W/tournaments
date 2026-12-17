@@ -26,9 +26,9 @@ export function findMember(groups: readonly BoardGroup[], playerId: string): { g
 }
 
 /**
- * A move the server accepts from the board (DIV-007 AC1): both the player's group and the target are unlocked and
- * the target is another group. A locked group is never changed here; after the lock the server only relocates
- * through its own path, which this board does not offer.
+ * A move this board offers (DIV-007 AC1): both the player's group and the target are unlocked and the target is
+ * another group. A locked group cannot be changed on this board. DIV-003 AC2 lets the admin move a player who has
+ * not played after the lock, through the same POST /move; that control is not built here.
  */
 export function canMove(groups: readonly BoardGroup[], playerId: string, targetGroupId: string): boolean {
   const from = findMember(groups, playerId);

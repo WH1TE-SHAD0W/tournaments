@@ -44,7 +44,7 @@ interface FakeOptions {
 // Better Auth shapes (dist/api/routes/session.mjs): get-session answers {session, user} or null.
 // The divisions routes answer what divisions.routes.ts returns; the state of the groups changes with each move.
 async function fakeServer(page: Page, opts: FakeOptions = {}) {
-  const state = { groups: initialGroups(), moves: [] as unknown[] };
+  const state = { groups: initialGroups(), moves: [] as unknown[], swaps: [] as unknown[] };
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
@@ -67,9 +67,20 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
     }));
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
   });
-  await page.route('**/api/admin/divisions/swap', (route) => {
+  await page.route('**/api/admin/divisions/swap', async (route) => {
     if (opts.swapStatus) {
       return route.fulfill({ status: opts.swapStatus, contentType: 'application/json', body: JSON.stringify({ code: 'MATCH_LOCKED' }) });
+    }
+    const body = route.request().postDataJSON() as { player1Id: string; player2Id: string };
+    state.swaps.push(body);
+    const all = state.groups.flatMap((g) => g.members);
+    const first = all.find((m) => m.playerId === body.player1Id);
+    const second = all.find((m) => m.playerId === body.player2Id);
+    if (first && second) {
+      state.groups = state.groups.map((g) => ({
+        ...g,
+        members: g.members.map((m) => (m.playerId === first.playerId ? { ...second } : m.playerId === second.playerId ? { ...first } : m)),
+      }));
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
   });
@@ -88,7 +99,7 @@ test('DIV-007 AC1: the admin moves a player by tap, with 44 px targets and no dr
   for (const control of await moveForm.locator('select, button').all()) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await moveForm.getByLabel('Hráč').selectOption('p-peter');
+  await moveForm.getByLabel('Hráč na presun').selectOption('p-peter');
   await moveForm.getByLabel('Cieľová skupina').selectOption('g-2');
   await moveForm.getByRole('button', { name: 'Presunúť' }).click();
 
@@ -112,8 +123,22 @@ test('DIV-007 AC1: the admin swaps two players by tap; a stale answer from the s
   await swapForm.getByRole('button', { name: 'Vymeniť' }).click();
 
   const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Skupina bola medzitým zamknutá. Zmena sa neuložila.');
   await expect(alert).toContainText('Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.');
-  await expect(alert).toContainText('Zápas je uzamknutý a nedá sa upravovať.');
+});
+
+test('DIV-007 AC1: a successful tap swap moves both players and reads the groups again', async ({ page }) => {
+  const state = await fakeServer(page);
+  await page.goto('/admin/groups');
+  await expect(page.getByRole('region', { name: 'Skupina 2' })).toBeVisible();
+  const swapForm = page.getByRole('form', { name: 'Vymeniť dvoch hráčov' });
+  await swapForm.getByLabel('Prvý hráč').selectOption('p-peter');
+  await swapForm.getByLabel('Druhý hráč').selectOption('p-maria');
+  await swapForm.getByRole('button', { name: 'Vymeniť' }).click();
+  await expect(page.getByRole('status')).toContainText('Zmena je uložená.');
+  await expect(page.getByRole('region', { name: 'Skupina 2' }).getByTestId('group-member').first()).toContainText('Peter Novák');
+  await expect(page.getByRole('region', { name: 'Skupina 1' })).toContainText('Mária Kováčová');
+  expect(state.swaps).toEqual([{ player1Id: 'p-peter', player2Id: 'p-maria' }]);
 });
 
 test('DIV-007 AC1: a player dragged onto another group moves there (desktop and TV only; phones use the tap controls)', async ({ page }, testInfo) => {

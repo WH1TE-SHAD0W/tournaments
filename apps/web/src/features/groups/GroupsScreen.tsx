@@ -1,9 +1,10 @@
 import './groups.css';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { RpcError } from '@/lib/rpc';
+import { GripVertical } from 'lucide-react';
+import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
@@ -11,7 +12,9 @@ import { fetchDivisions, fetchGroups, movePlayer, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import { canMove, canSwap, movablePlayers, type BoardGroup } from './groups-model';
 
-type Action = { kind: 'swap'; player1Id: string; player2Id: string } | { kind: 'move'; playerId: string; targetGroupId: string };
+type Action =
+  | { kind: 'swap'; divisionId: string; player1Id: string; player2Id: string }
+  | { kind: 'move'; divisionId: string; playerId: string; targetGroupId: string };
 
 interface Notice {
   tone: 'ok' | 'warn' | 'error';
@@ -19,23 +22,35 @@ interface Notice {
   detail?: string;
 }
 
+const NO_PICK = { playerId: '', targetGroupId: '' };
+const NO_SWAP = { first: '', second: '' };
+
 /**
  * The admin groups board for one division (DIV-007 AC1, ported from the prototype's `GroupsView`).
  * Tap: a move or a swap from the controls above the cards. Drag: a player onto a card (move) or onto another
- * player (swap). Every change goes through the server, then the groups are read again.
+ * player (swap). Every change goes through the server, then the groups of that division are read again.
  */
 export function GroupsScreen() {
   const { t } = useTranslation('groups');
   const queryClient = useQueryClient();
   const [chosenDivision, setChosenDivision] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [movePick, setMovePick] = useState({ playerId: '', targetGroupId: '' });
-  const [swapPick, setSwapPick] = useState({ first: '', second: '' });
+  const [movePick, setMovePick] = useState(NO_PICK);
+  const [swapPick, setSwapPick] = useState(NO_SWAP);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const firstPlayerRef = useRef<HTMLSelectElement>(null);
+  // One request at a time: a second tap while a change is being saved sends nothing.
+  const inFlight = useRef(false);
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
   const divisions = divisionsQuery.data ?? [];
   const divisionId = divisions.some((d) => d.id === chosenDivision) ? chosenDivision : (divisions[0]?.id ?? null);
   const division = divisions.find((d) => d.id === divisionId);
+  // A late answer belongs to the division it was sent for; it may refresh that division but not the one on screen now.
+  const shownDivision = useRef(divisionId);
+  useEffect(() => {
+    shownDivision.current = divisionId;
+  }, [divisionId]);
 
   const groupsQuery = useQuery({
     queryKey: adminKey('groups', divisionId ?? ''),
@@ -44,8 +59,18 @@ export function GroupsScreen() {
   });
   const groups: BoardGroup[] = groupsQuery.data ?? [];
 
-  const refreshGroups = () => {
-    if (divisionId !== null) void queryClient.invalidateQueries({ queryKey: adminKey('groups', divisionId) });
+  const refreshGroups = (forDivision: string | null = divisionId) => {
+    if (forDivision !== null) void queryClient.invalidateQueries({ queryKey: adminKey('groups', forDivision) });
+  };
+
+  /** What a failed change says. A missing answer is not a failure we know about, so the board is read again. */
+  const failureNotice = (error: unknown): Notice => {
+    if (error instanceof RpcNetworkError) return { tone: 'error', text: t('noAnswer') };
+    const code = error instanceof RpcError ? error.code : 'INTERNAL_ERROR';
+    if (code === 'MATCH_LOCKED') return { tone: 'error', text: t('lockedMeanwhile'), detail: t('stale') };
+    if (code === 'CONFLICT') return { tone: 'error', text: t('stale') };
+    if (code === 'REQUEST_IN_PROGRESS') return { tone: 'error', text: t('retryLater') };
+    return { tone: 'error', text: translateErrorCode(code) };
   };
 
   const mutation = useMutation({
@@ -53,29 +78,37 @@ export function GroupsScreen() {
       action.kind === 'swap'
         ? swapPlayers(queryClient, { player1Id: action.player1Id, player2Id: action.player2Id })
         : movePlayer(queryClient, { playerId: action.playerId, targetGroupId: action.targetGroupId }),
-    onSuccess: (result) => {
+    onSuccess: (result, action) => {
+      refreshGroups(action.divisionId);
+      if (action.divisionId !== shownDivision.current) return;
       setNotice(result.unevenWarning ? { tone: 'warn', text: t('unevenWarning') } : { tone: 'ok', text: t('saved') });
-      setMovePick({ playerId: '', targetGroupId: '' });
-      setSwapPick({ first: '', second: '' });
-      refreshGroups();
+      setMovePick(NO_PICK);
+      setSwapPick(NO_SWAP);
     },
-    onError: (error) => {
-      const code = error instanceof RpcError ? error.code : 'INTERNAL_ERROR';
-      const status = error instanceof RpcError ? error.status : 500;
-      // 409: the groups changed or locked while the board was open; show the current state, not the old one.
-      if (status === 409) {
-        setNotice({ tone: 'error', text: t('stale'), detail: translateErrorCode(code) });
-      } else {
-        setNotice({ tone: 'error', text: translateErrorCode(code) });
-      }
-      refreshGroups();
+    onError: (error, action) => {
+      refreshGroups(action.divisionId);
+      if (action.divisionId !== shownDivision.current) return;
+      setNotice(failureNotice(error));
+    },
+    onSettled: () => {
+      inFlight.current = false;
+      firstPlayerRef.current?.focus();
     },
   });
 
   const busy = mutation.isPending;
   const run = (action: Action) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setNotice(null);
     mutation.mutate(action);
+  };
+
+  const chooseDivision = (value: string) => {
+    setChosenDivision(value);
+    setNotice(null);
+    setMovePick(NO_PICK);
+    setSwapPick(NO_SWAP);
   };
 
   const moveOptions = movablePlayers(groups);
@@ -83,6 +116,8 @@ export function GroupsScreen() {
   const moveReady = canMove(groups, movePick.playerId, movePick.targetGroupId);
   const swapReady = canSwap(groups, swapPick.first, swapPick.second);
   const allLocked = groups.length > 0 && unlockedGroups.length === 0;
+  const canMovePlayerTo = (playerId: string, groupId: string) => canMove(groups, playerId, groupId);
+  const canSwapPlayers = (playerId: string, otherPlayerId: string) => canSwap(groups, playerId, otherPlayerId);
 
   return (
     <div className="admin-screen-content groups-screen">
@@ -94,7 +129,11 @@ export function GroupsScreen() {
         <div className="admin-group-tools">
           <label className="groups-field">
             <span>{t('divisionLabel')}</span>
-            <select value={divisionId ?? ''} onChange={(event) => setChosenDivision(event.target.value)} disabled={divisions.length === 0}>
+            <select
+              value={divisionId ?? ''}
+              onChange={(event) => chooseDivision(event.target.value)}
+              disabled={divisions.length === 0 || busy}
+            >
               {divisions.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -117,7 +156,12 @@ export function GroupsScreen() {
 
       {divisionsQuery.isPending && <p className="groups-status" role="status">{t('loading')}</p>}
       {divisionsQuery.isError && (
-        <EmptyState title={t('errorTitle')} detail={t('errorDetail')} />
+        <div className="groups-error">
+          <EmptyState title={t('errorTitle')} detail={t('errorDetail')} />
+          <button type="button" className="admin-secondary-button" onClick={() => void divisionsQuery.refetch()}>
+            {t('retry')}
+          </button>
+        </div>
       )}
       {divisionsQuery.isSuccess && divisions.length === 0 && (
         <EmptyState title={t('noDivisionTitle')} detail={t('noDivisionDetail')} />
@@ -136,7 +180,7 @@ export function GroupsScreen() {
         <EmptyState title={t('noGroupsTitle')} detail={t('noGroupsDetail')} />
       )}
 
-      {groups.length > 0 && (
+      {groups.length > 0 && divisionId !== null && (
         <>
           {allLocked && <p className="admin-info-strip">{t('allLocked')}</p>}
 
@@ -146,13 +190,18 @@ export function GroupsScreen() {
               aria-label={t('moveHeading')}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (moveReady && !busy) run({ kind: 'move', playerId: movePick.playerId, targetGroupId: movePick.targetGroupId });
+                if (moveReady) run({ kind: 'move', divisionId, playerId: movePick.playerId, targetGroupId: movePick.targetGroupId });
               }}
             >
               <h3>{t('moveHeading')}</h3>
               <label>
                 <span className="sr-only">{t('playerLabel')}</span>
-                <select value={movePick.playerId} onChange={(event) => setMovePick({ ...movePick, playerId: event.target.value })} disabled={busy}>
+                <select
+                  ref={firstPlayerRef}
+                  value={movePick.playerId}
+                  onChange={(event) => setMovePick({ ...movePick, playerId: event.target.value })}
+                  disabled={busy}
+                >
                   <option value="">{t('playerPlaceholder')}</option>
                   {moveOptions.map((p) => (
                     <option key={p.playerId} value={p.playerId}>
@@ -163,7 +212,11 @@ export function GroupsScreen() {
               </label>
               <label>
                 <span className="sr-only">{t('targetLabel')}</span>
-                <select value={movePick.targetGroupId} onChange={(event) => setMovePick({ ...movePick, targetGroupId: event.target.value })} disabled={busy}>
+                <select
+                  value={movePick.targetGroupId}
+                  onChange={(event) => setMovePick({ ...movePick, targetGroupId: event.target.value })}
+                  disabled={busy}
+                >
                   <option value="">{t('targetPlaceholder')}</option>
                   {unlockedGroups.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -183,7 +236,7 @@ export function GroupsScreen() {
               aria-label={t('swapHeading')}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (swapReady && !busy) run({ kind: 'swap', player1Id: swapPick.first, player2Id: swapPick.second });
+                if (swapReady) run({ kind: 'swap', divisionId, player1Id: swapPick.first, player2Id: swapPick.second });
               }}
             >
               <h3>{t('swapHeading')}</h3>
@@ -223,17 +276,25 @@ export function GroupsScreen() {
                 group={group}
                 divisionName={division?.name ?? ''}
                 disabled={busy}
+                draggingPlayerId={dragging}
+                canMovePlayerTo={canMovePlayerTo}
+                canSwapPlayers={canSwapPlayers}
+                onDragStartPlayer={setDragging}
+                onDragEndPlayer={() => setDragging(null)}
                 onMoveDrop={(playerId, groupId) => {
-                  if (canMove(groups, playerId, groupId)) run({ kind: 'move', playerId, targetGroupId: groupId });
+                  setDragging(null);
+                  if (canMove(groups, playerId, groupId)) run({ kind: 'move', divisionId, playerId, targetGroupId: groupId });
                 }}
                 onSwapDrop={(draggedId, targetId) => {
-                  if (canSwap(groups, draggedId, targetId)) run({ kind: 'swap', player1Id: draggedId, player2Id: targetId });
+                  setDragging(null);
+                  if (canSwap(groups, draggedId, targetId)) run({ kind: 'swap', divisionId, player1Id: draggedId, player2Id: targetId });
                 }}
               />
             ))}
           </div>
 
           <div className="admin-info-strip">
+            <GripVertical aria-hidden="true" />
             <span>{t('dragHint')}</span>
           </div>
         </>
