@@ -29,6 +29,7 @@ full acceptance criteria.
 - **Partially delivered (other requirements are listed in their specs and await their entries here):**
   - `RUL-009`: Qualifiers per group or as a division total, in seed order, with the cross-group comparison and the tie for the last spot named (`packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`).
   - `RUL-010`: A tie for the last qualifying spot is settled by the division's criterion, then a play-in, a mini round-robin or a seeded random draw (`packages/rules/src/tieDecider.ts`, `packages/rules/src/tieRoundRobin.ts`, `packages/rules/src/tieDraw.ts`).
+  - `RUL-011`: The playoff bracket in byes or play-in mode with a third-place match, how many matches each player would play in each mode, and group-mates kept apart in the first match (`packages/rules/src/bracket.ts`, `packages/rules/src/bracketPlacement.ts`, `packages/rules/src/bracketCompare.ts`).
   - `RUL-012`: Matches are dealt from the Berger order into per-table queues (`packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts`).
   - `RUL-013`: A blocked queue head is swapped for a ready match, or the queue is reported blocked (`packages/rules/src/blockedHead.ts`, `packages/rules/src/queueChange.ts`).
 
