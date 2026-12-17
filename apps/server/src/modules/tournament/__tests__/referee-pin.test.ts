@@ -9,6 +9,19 @@ import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { openStoredReply } from '../../idempotency/service.js';
 import { tournaments } from '../schema.js';
+import { createApp } from '../../../app.js';
+import { createAuth } from '../../auth/auth.js';
+import { user } from '../../auth/schema.js';
+import { eq } from 'drizzle-orm';
+
+// Synthetic admin account (example.test address, made-up password).
+async function signInAdmin(db: Parameters<typeof createTournamentRoutes>[0], email: string): Promise<string> {
+  const auth = createAuth(db);
+  await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
+  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
+  return res.headers.get('set-cookie') || '';
+}
 
 // Synthetic PINs only. The first has a leading zero (kept as text); the second is 8 digits, too long to
 // appear in an id, a timestamp or a version by chance.
@@ -62,7 +75,9 @@ describe('ADM-004: the shared referee PIN, set and changed through the real admi
       expect(res.status).toBe(200);
       const body = (await res.json()) as Record<string, unknown>;
       expect(body.refereePinSet).toBe(true);
-      expect(Object.keys(body)).not.toEqual(expect.arrayContaining(['refereePinHash', 'pinVersion', 'refereePin']));
+      expect(body).not.toHaveProperty('refereePinHash');
+      expect(body).not.toHaveProperty('pinVersion');
+      expect(body).not.toHaveProperty('refereePin');
       expect((await readView(admin)).refereePinSet).toBe(true);
 
       const [row] = await db.select().from(tournaments);
@@ -137,6 +152,59 @@ describe('ADM-004: the shared referee PIN, set and changed through the real admi
       const replies = await Promise.all(rows.filter((r) => r.requestId === 'req-pin-audit-1').map((r) => openStoredReply(db, r, r.route)));
       expect(replies).toHaveLength(1);
       expect(JSON.stringify(replies)).not.toContain(NEW_PIN);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('ADM-004 AC2: through createApp with a real admin session, a change signs out the referee cookie; a visitor cannot change the PIN', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const app = createApp({ db });
+      const adminCookie = await signInAdmin(db, 'admin@example.test');
+      const change = (body: unknown, rid: string, cookie?: string) =>
+        app.request('/api/admin/tournament', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-request-id': rid, ...(cookie ? { Cookie: cookie } : {}) },
+          body: JSON.stringify(body),
+        });
+      const viewVersion = async () => ((await (await app.request('/api/admin/tournament', { headers: { Cookie: adminCookie } })).json()) as { version: string }).version;
+
+      expect((await change({ refereePin: NEW_PIN }, 'req-app-anon')).status).toBe(401);
+      expect((await app.request('/api/referee/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: NEW_PIN }) })).status).toBe(401);
+
+      expect((await change({ refereePin: FIRST_PIN, expectedVersion: await viewVersion() }, 'req-app-set', adminCookie)).status).toBe(200);
+      const signin = await app.request('/api/referee/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: FIRST_PIN }) });
+      const refereeCookie = signin.headers.get('set-cookie')?.split(';')[0] ?? '';
+      expect(refereeCookie).toMatch(/^referee_session=/);
+      expect((await app.request('/api/referee/session', { headers: { Cookie: refereeCookie } })).status).toBe(200);
+
+      expect((await change({ refereePin: NEW_PIN, expectedVersion: await viewVersion() }, 'req-app-change', adminCookie)).status).toBe(200);
+      expect((await app.request('/api/referee/session', { headers: { Cookie: refereeCookie } })).status).toBe(401);
+      expect((await app.request('/api/referee/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: NEW_PIN }) })).status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('ADM-004 AC2: two changes sent on the same version: one is saved (200), the other is refused (409), and only the saved PIN signs in', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const { admin, referee } = server(db);
+      const version = (await readView(admin)).version;
+      const attempts = [
+        { pin: FIRST_PIN, rid: 'req-race-a' },
+        { pin: NEW_PIN, rid: 'req-race-b' },
+      ];
+      const answers = await Promise.all(attempts.map((a) => admin.request('/api/tournament', patch({ refereePin: a.pin, expectedVersion: version }, a.rid))));
+      const statuses = answers.map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 409]);
+      const winner = attempts[answers.findIndex((r) => r.status === 200)];
+      const loser = attempts[answers.findIndex((r) => r.status === 409)];
+      expect((await signIn(referee, winner.pin)).status).toBe(200);
+      expect((await signIn(referee, loser.pin)).status).toBe(401);
     } finally {
       await cleanup();
     }
