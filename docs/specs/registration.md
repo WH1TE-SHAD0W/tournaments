@@ -98,3 +98,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.2. Pasted-list format settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 3 (#41, option a): players cannot edit or
   withdraw their own registration; they ask at the desk and the admin does it here.
+  2026-12-17: **Default:** import preview details settled by default (REG-007 AC2). Sex values accepted,
+  ignoring case and diacritics: M, muž, male (M); F, Ž, žena, female (F); other, iné, neuvádzať
+  (other); anything else is invalid. At most 500 rows per import. A row equal to an earlier row of
+  the same file (same name and age under the REG-004 rule) is a possible duplicate, still importable.

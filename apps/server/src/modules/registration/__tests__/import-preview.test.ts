@@ -8,7 +8,7 @@ import { getOrCreateTournament } from '../../tournament/service.js';
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { players } from '../schema.js';
-import { addPlayerByHand, previewBulkImport, MAX_IMPORT_ROWS } from '../service.js';
+import { addPlayerByHand, previewBulkImport, mapImportSex, MAX_IMPORT_ROWS } from '../service.js';
 
 type Row = {
   rowNumber: number;
@@ -148,6 +148,33 @@ describe('REG-007 AC2: bulk import preview', () => {
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2: Slovak and English sex values map to the stored codes ignoring case and diacritics; others stay SEX_INVALID', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const accepted: Array<[string, string]> = [
+        ['M', 'M'], ['muž', 'M'], ['MUŽ', 'M'], ['muz', 'M'], ['Male', 'M'],
+        ['F', 'F'], ['Ž', 'F'], ['žena', 'F'], ['ZENA', 'F'], ['Female', 'F'],
+        ['other', 'other'], ['iné', 'other'], ['INE', 'other'], ['Neuvádzať', 'other'],
+      ];
+      for (const [input, code] of accepted) expect(mapImportSex(input)).toBe(code);
+      for (const bad of ['', 'X', 'mužský', 'žen', 'm f']) expect(mapImportSex(bad)).toBeNull();
+
+      const rows = await previewBulkImport(
+        db,
+        ['Meno;Vek;Pohlavie', 'Ján Novák;30;muž', 'Eva Kráľová;28;Žena', 'Alex Hudák;20;iné', 'Zlý Hráč;20;chlap'].join('\r\n'),
+      );
+      expect(rows.map((r) => [r.rowNumber, r.sex, r.status, r.reason])).toEqual([
+        [2, 'M', 'valid', undefined],
+        [3, 'F', 'valid', undefined],
+        [4, 'other', 'valid', undefined],
+        [5, 'chlap', 'invalid', 'SEX_INVALID'],
+      ]);
+    } finally {
       await cleanup();
     }
   });

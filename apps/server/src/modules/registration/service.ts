@@ -355,7 +355,23 @@ export interface ImportExecuteResult {
 export const MAX_IMPORT_ROWS = 500;
 
 const HEADER_AGE_CELLS = new Set(['age', 'vek']);
-const IMPORT_SEXES = new Map([['m', 'M'], ['f', 'F'], ['other', 'other']]);
+function foldImportToken(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+// Accepted sex values for pasted/CSV lists, compared ignoring case and diacritics. The Slovak
+// words are those of the registration form (locales/sk/registration.json: Muž, Žena, Neuvádzať)
+// plus "iné". The stored codes are the ones of the manual add (M, F, other). Reused by #349.
+const IMPORT_SEXES = new Map<string, 'M' | 'F' | 'other'>([
+  ['m', 'M'], ['muz', 'M'], ['male', 'M'],
+  ['f', 'F'], ['z', 'F'], ['zena', 'F'], ['female', 'F'],
+  ['other', 'other'], ['ine', 'other'], ['neuvadzat', 'other'],
+]);
+
+/** Maps an imported sex cell to its stored code, or null when it is not an accepted value. */
+export function mapImportSex(value: string): 'M' | 'F' | 'other' | null {
+  return IMPORT_SEXES.get(foldImportToken(value)) ?? null;
+}
 
 /** Splits one line on comma, semicolon or tab, honouring double-quoted fields ("" is a quote). */
 function splitImportLine(line: string): string[] {
@@ -409,7 +425,7 @@ function parseImportContent(content: string): ParsedImportRow[] {
     if (!headerChecked) {
       headerChecked = true;
       // Optional header row: the second cell is "age" or "vek".
-      if (cells.length >= 2 && HEADER_AGE_CELLS.has(cells[1].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) {
+      if (cells.length >= 2 && HEADER_AGE_CELLS.has(foldImportToken(cells[1]))) {
         continue;
       }
     }
@@ -423,7 +439,7 @@ function parseImportContent(content: string): ParsedImportRow[] {
     const ageText = cells[1] ?? '';
     const sexText = cells[2] ?? '';
     const age = /^\d{1,3}$/.test(ageText) ? Number(ageText) : null;
-    const sex = IMPORT_SEXES.get(sexText.toLowerCase()) ?? null;
+    const sex = mapImportSex(sexText);
 
     let invalidReason: ImportRowReason | undefined;
     if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
