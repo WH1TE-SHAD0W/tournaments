@@ -56,6 +56,11 @@ export function publicConfigProblems(env: ConfigEnv = process.env): string[] {
   const problems: string[] = [];
   const siteKey = clean(env.TURNSTILE_SITE_KEY);
   const secret = clean(env.TURNSTILE_SECRET_KEY);
+  if (!secret && !siteKey && env.NODE_ENV === 'production') {
+    problems.push(
+      'TURNSTILE_SECRET_KEY and TURNSTILE_SITE_KEY are not set in production, so every registration is refused',
+    );
+  }
   if (secret && !siteKey) {
     problems.push('TURNSTILE_SITE_KEY is missing while TURNSTILE_SECRET_KEY is set');
   }

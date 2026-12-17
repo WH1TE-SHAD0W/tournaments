@@ -105,6 +105,18 @@ describe('PLT-008 AC4: start-up check of the public settings (#699)', () => {
     expect(publicConfigProblems({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' })).toEqual([]);
   });
 
+  it('REG-002 AC3: in production, no Turnstile secret and no site key is named, because every registration is refused', () => {
+    const problems = publicConfigProblems({ NODE_ENV: 'production', TURNSTILE_SECRET_KEY: '' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('TURNSTILE_SECRET_KEY');
+    expect(problems[0]).toContain('production');
+  });
+
+  it('REG-002 AC3: outside production, no Turnstile settings are not a problem', () => {
+    expect(publicConfigProblems({ NODE_ENV: 'development' })).toEqual([]);
+    expect(publicConfigProblems({})).toEqual([]);
+  });
+
   it('PLT-006: a Sentry address the web app cannot use is named', () => {
     expect(
       publicConfigProblems({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' }),
