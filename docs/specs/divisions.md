@@ -117,10 +117,12 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Default:** (item 2) The remaining matches are the scheduled and called matches of the player; the
   opponent wins each as a flagged walkover (RUL-014 AC3). A match in play is left alone and counted, as is
   a playoff match whose opponent is not known yet. After the lock the player keeps his division and group,
-  so the standings show his played matches.
+  so the standings show his played matches. The unplayed matches count as losses: a withdrawn player keeps a
+  qualifying place if the standings still give it to him, with no special rule (owner's decision).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5.
   2026-12-17: item 2's defaults settled by default (#292): remaining matches walked over, matches in play
   and playoff slots without an opponent left alone and counted, division and group kept after the lock.
+  2026-12-17: owner: a withdrawn player keeps a qualifying place if the standings still give it to him (#292).
 
 ### DIV-010 Match format per stage and round
 - **Status:** implemented
