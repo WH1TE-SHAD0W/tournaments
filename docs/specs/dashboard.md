@@ -28,19 +28,21 @@ projector.
 
 ### DSH-003 Matches tab
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #187 (`GET /api/public/matches`: filters, accent-insensitive search, paging); the web tab remains
 - **Acceptance:**
   1. A list of matches filterable by now playing, upcoming and finished, and by division.
   2. Search by player name ignores diacritics and case ("Kovac" finds "Kováčová") (I18N-006).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+- **Default:** cancelled matches appear only in the unfiltered list, never under now playing, upcoming or finished.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: cancelled-match default settled by default.
 
 ### DSH-004 Groups tab
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); the web tab and the qualifying cut line remain
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+- **Default:** a group is shown only once it is locked; before that its standings and fixtures stay hidden.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-17: hidden-until-locked default settled by default.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** accepted

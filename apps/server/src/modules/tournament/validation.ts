@@ -20,6 +20,26 @@ export function resolveQueueDepth(settingsJson: string | null | undefined): numb
   return DEFAULT_QUEUE_DEPTH;
 }
 
+/** No-show timer (SCO-011 AC1): minutes after a match is called before the referee is prompted for a walkover; default 10. */
+export const DEFAULT_NO_SHOW_MINUTES = 10;
+export const MIN_NO_SHOW_MINUTES = 1;
+export const MAX_NO_SHOW_MINUTES = 60;
+const noShowMinutesSchema = z.number().int().min(MIN_NO_SHOW_MINUTES).max(MAX_NO_SHOW_MINUTES);
+
+/** Reads the no-show timer from the stored settings JSON; a missing, broken or out-of-range value gives the default. */
+export function resolveNoShowMinutes(settingsJson: string | null | undefined): number {
+  try {
+    const parsed: unknown = JSON.parse(settingsJson ?? '{}');
+    if (parsed && typeof parsed === 'object') {
+      const result = noShowMinutesSchema.safeParse((parsed as Record<string, unknown>).noShowMinutes);
+      if (result.success) return result.data;
+    }
+  } catch {
+    // fall through to the default
+  }
+  return DEFAULT_NO_SHOW_MINUTES;
+}
+
 export const registrationSettingsSchema = z.object({
   playerCap: z.number().int().positive().optional().nullable(),
   waitlistEnabled: z.boolean().optional(),
@@ -60,6 +80,7 @@ export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   standingsPoints: standingsPointsSchema.optional().default({ winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 }),
   tiebreakOrder: z.array(rankingCriterionEnum).optional().default(['matches_won', 'set_diff', 'point_diff', 'head_to_head']),
   queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
+  noShowMinutes: noShowMinutesSchema.optional(),
   targetGroupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().optional(),
 }).passthrough();

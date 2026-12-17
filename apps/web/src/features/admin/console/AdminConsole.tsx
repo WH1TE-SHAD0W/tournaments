@@ -6,7 +6,7 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
-import { adminKey, adminRequest, clearAdminData } from '../admin-api';
+import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, signOut } from '../auth-api';
 import { ADMIN_SECTIONS } from './sections';
 
@@ -69,7 +69,7 @@ export function AdminConsole() {
     // Leave first: dropping the guard's session answer while it is still mounted would make it re-check and
     // report an "ended" session for a sign-out the admin chose.
     await navigate({ to: '/admin/sign-in', replace: true });
-    clearAdminData(queryClient);
+    queryClient.removeQueries({ queryKey: adminKey() });
   }
 
   return (

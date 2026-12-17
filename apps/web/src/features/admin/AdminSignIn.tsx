@@ -7,9 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { AuthShell } from './AuthShell';
 import { busyText, rateLimitText } from './rate-limit-text';
 import { queryClient } from '@/queryClient';
-import { safeAdminPath } from './session';
-import { clearAdminData } from './admin-api';
-import { readSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
+import { safeAdminPath, SESSION_KEY } from './session';
+import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
 
 type ErrorState = Exclude<SignInResult, { kind: 'ok' }> | { kind: 'empty' } | { kind: 'sign-out' };
 
@@ -37,16 +36,13 @@ export function AdminSignIn({
   const [error, setError] = useState<ErrorState | null>(null);
   const [pending, setPending] = useState(false);
   const [session, setSession] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
-  const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const sending = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
-    void readSession().then((found) => {
-      if (!alive) return;
-      setSignedInAs(found.user);
-      setSession(found.active ? 'signed-in' : 'signed-out');
+    void hasSession().then((found) => {
+      if (alive) setSession(found ? 'signed-in' : 'signed-out');
     });
     return () => {
       alive = false;
@@ -69,8 +65,7 @@ export function AdminSignIn({
     if (result.kind === 'ok') {
       setPassword('');
       // Drop any leftover guard answer so the console starts from a fresh check.
-      // and nothing the previous admin on this device had cached.
-      clearAdminData(queryClient);
+      queryClient.removeQueries({ queryKey: SESSION_KEY });
       goToTarget();
       return;
     }
@@ -86,8 +81,6 @@ export function AdminSignIn({
     const done = await signOut();
     setPending(false);
     if (done) {
-      clearAdminData(queryClient);
-      setSignedInAs(null);
       setSession('signed-out');
       setError(null);
     } else {
@@ -133,7 +126,6 @@ export function AdminSignIn({
         ) : session === 'signed-in' ? (
           <div className="admin-signin-card">
             <h2>{t('signIn.alreadyTitle')}</h2>
-            {signedInAs && <p className="admin-signin-lead">{t('signIn.alreadyAs', { user: signedInAs })}</p>}
             <p className="admin-signin-lead">{t('signIn.alreadyText')}</p>
             <a
               className="admin-signin-submit"

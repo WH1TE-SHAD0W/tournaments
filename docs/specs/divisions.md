@@ -35,7 +35,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283 (items 1 and 3 not claimed here)
+- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247 (moving players in item 1 waits for #271 and #289); item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen still refuse these changes, and the screen says so
 - **Acceptance:**
   1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
      while that division's groups are not locked.
@@ -85,13 +85,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-007 Manual swaps and moves with a preview
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #254 (items 2 to 4 not claimed here)
 - **Acceptance:**
   1. The admin swaps two players between groups by tap or drag, or moves one player to another group.
   2. Uneven sizes after a move show a warning but are allowed.
   3. The preview shows every change since the last saved state before it is saved.
   4. Every manual change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-17: moving a pinned or pre-assigned player by hand settled by default (#254).
+- **Default:** A pinned or pre-assigned player can be moved by hand; the pin protects only from a re-shuffle (DIV-006) and travels with the player.
 
 ### DIV-008 Locking the groups generates the fixtures
 - **Status:** accepted

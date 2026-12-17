@@ -395,7 +395,10 @@ describe('SCO-003: starting a match', () => {
       // Direct call with a short wait: a typed 503 error, nothing written.
       await expect(startMatch(db, f.m.called, startBody(), { lockTimeoutMs: 100 })).rejects.toMatchObject({ status: 503, code: 'SERVER_BUSY' });
       // Through the route (3 second default wait).
+      const t0 = Date.now();
       const busy = await start(f, f.m.called, body(), 'busy-req');
+      // The wait is bounded (3 s default): the 30 s test limit would not notice a raised lock wait.
+      expect(Date.now() - t0).toBeLessThan(5000);
       expect(busy.status).toBe(503);
       expect(busy.headers.get('retry-after')).toBe('1');
       expect(await busy.json()).toEqual({ code: 'SERVER_BUSY' });

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
+import { GroupsScreen } from '@/features/groups/GroupsScreen';
 
-// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
+// The admin groups board (DIV-007 AC1): one division at a time, moves and swaps through the server.
 export const Route = createFileRoute('/admin/groups')({
-  component: () => <SectionPlaceholder id="groups" />,
+  component: GroupsScreen,
 });

@@ -33,11 +33,9 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** A hanging server must not hold the screen: the form appears and the button is freed after these. */
 const SESSION_TIMEOUT_MS = 4000;
+const SIGN_IN_TIMEOUT_MS = 15000;
 /** The guard waits longer: slow venue Wi-Fi must not look like a lost session. */
 const GUARD_TIMEOUT_MS = 10000;
-const SIGN_IN_TIMEOUT_MS = 15000;
-/** The session check right after a successful sign-in (tried twice). */
-const CONFIRM_TIMEOUT_MS = 8000;
 
 /**
  * fetch that gives up (throws) after `ms`. The timer also covers reading the body, so a server that sends headers
@@ -116,11 +114,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
   } catch {
     return { kind: 'network' };
   }
-  if (res.ok) {
-    // The cookie was just set: a slow or failed first check gets a longer wait and one more try before it counts as "no session".
-    const confirmed = (await hasSession(CONFIRM_TIMEOUT_MS)) || (await hasSession(CONFIRM_TIMEOUT_MS));
-    return confirmed ? { kind: 'ok' } : { kind: 'error' };
-  }
+  if (res.ok) return (await hasSession()) ? { kind: 'ok' } : { kind: 'error' };
   if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
   const code = await readCode(res);
   if (res.status === 503 && code === 'SERVER_BUSY') return { kind: 'busy', retryAfterSeconds: readRetryAfter(res) };
@@ -129,37 +123,16 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return { kind: 'error' };
 }
 
-/** What get-session says: whether a session is open, and whose (display name or email) if it tells. */
-export interface SessionInfo {
-  active: boolean;
-  user: string | null;
-}
-
-function userLabel(body: object): string | null {
-  if (!('user' in body) || !body.user || typeof body.user !== 'object') return null;
-  for (const key of ['name', 'email'] as const) {
-    const value = (body.user as Record<string, unknown>)[key];
-    if (typeof value === 'string' && value.trim() !== '') return value.trim();
-  }
-  return null;
-}
-
-/** Reads get-session; `active: false` on any doubt. */
-export async function readSession(timeoutMs: number = SESSION_TIMEOUT_MS): Promise<SessionInfo> {
-  try {
-    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, timeoutMs);
-    if (!res.ok) return { active: false, user: null };
-    const body: unknown = await res.json();
-    if (!body || typeof body !== 'object' || !('session' in body) || !body.session) return { active: false, user: null };
-    return { active: true, user: userLabel(body) };
-  } catch {
-    return { active: false, user: null };
-  }
-}
-
 /** True when the browser already holds a valid admin session; false on any doubt. */
-export async function hasSession(timeoutMs: number = SESSION_TIMEOUT_MS): Promise<boolean> {
-  return (await readSession(timeoutMs)).active;
+export async function hasSession(): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    if (!res.ok) return false;
+    const body: unknown = await res.json();
+    return Boolean(body && typeof body === 'object' && 'session' in body && body.session);
+  } catch {
+    return false;
+  }
 }
 
 /** Ends the session; true when the server confirmed it. */
@@ -335,5 +308,19 @@ export async function getSessionState(): Promise<SessionState> {
  * Returns null otherwise; nothing is stored.
  */
 export async function getSessionUser(): Promise<string | null> {
-  return (await readSession()).user;
+  try {
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!body || typeof body !== 'object' || !('user' in body)) return null;
+    const user = body.user;
+    if (!user || typeof user !== 'object') return null;
+    for (const key of ['name', 'email'] as const) {
+      const value = (user as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value.trim() !== '') return value.trim();
+    }
+  } catch {
+    // No name to show.
+  }
+  return null;
 }

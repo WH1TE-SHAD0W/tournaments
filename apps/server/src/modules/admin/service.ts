@@ -1,6 +1,6 @@
 import { alias } from 'drizzle-orm/pg-core';
 import { asc, eq, sql } from 'drizzle-orm';
-import { isSetFinished, setsNeededToWin } from '@tournaments/rules';
+import { isSetFinished, playerMatchResult, walkoverResult, type FinishedMatch } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { matches, games } from '../scoring/schema.js';
 import { players } from '../registration/schema.js';
@@ -27,16 +27,44 @@ interface MatchLine {
   winnerId: string | null;
 }
 
-/** Sets won by each player. RUL-014: walkover counts the sets needed; a set counts as won only if the rules say it is finished. */
+const FINAL_STATUSES = new Set(['completed', 'walkover', 'retired']);
+
+/**
+ * Sets won by each player, taken from the rules package like the standings (RUL-008, RUL-014):
+ * a walkover counts the sets needed (2-0, 3-0, 4-0) whether or not 11-0 sets were stored, a retirement
+ * counts its unfinished set for the player who led. Otherwise the finished sets so far.
+ */
 function setsWon(match: MatchLine, sets: SetRow[]): { a: number | null; b: number | null } {
-  if (match.status === 'walkover') {
-    if (!isBestOf(match.bestOf) || match.winnerId === null) return { a: null, b: null };
-    const needed = setsNeededToWin(match.bestOf);
-    if (match.winnerId === match.playerAId) return { a: needed, b: 0 };
-    if (match.winnerId === match.playerBId) return { a: 0, b: needed };
-    return { a: null, b: null };
+  const counts =
+    FINAL_STATUSES.has(match.status) &&
+    match.playerAId !== null &&
+    match.playerBId !== null &&
+    (match.winnerId === match.playerAId || match.winnerId === match.playerBId);
+  if (counts && match.playerAId && match.playerBId && match.winnerId) {
+    const isWalkover = match.status === 'walkover';
+    let counted: readonly { player1Points: number; player2Points: number }[] = sets.map((s) => ({
+      player1Points: s.pointsA,
+      player2Points: s.pointsB,
+    }));
+    if (isWalkover && !counted.some((s) => s.player1Points !== 0 || s.player2Points !== 0)) {
+      if (!isBestOf(match.bestOf)) return { a: null, b: null };
+      counted = walkoverResult(match.winnerId === match.playerAId ? 1 : 2, match.bestOf);
+    }
+    const finished: FinishedMatch = {
+      player1Id: match.playerAId,
+      player2Id: match.playerBId,
+      winnerId: match.winnerId,
+      isWalkover,
+      isRetirement: match.status === 'retired',
+      sets: counted,
+    };
+    return {
+      a: playerMatchResult(finished, match.playerAId)?.setsFor ?? null,
+      b: playerMatchResult(finished, match.playerBId)?.setsFor ?? null,
+    };
   }
-  if (sets.length === 0) return { a: null, b: null };
+  // A player or the winner is gone (deleted on request), or the match is live: the finished sets so far; a walkover then has none.
+  if (sets.length === 0 || match.status === 'cancelled' || match.status === 'walkover') return { a: null, b: null };
   let a = 0;
   let b = 0;
   for (const s of sets) {

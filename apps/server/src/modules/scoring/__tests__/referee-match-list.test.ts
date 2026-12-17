@@ -187,7 +187,7 @@ describe('SCO-002: the referee match list', () => {
       expect(text).not.toMatch(/"(age|sex|phone|email|personalTokenHash|isDuplicate|lockDeviceId|lockExpiry|undoHistory)"|example\.test|\+421|device-secret/);
       const first = (JSON.parse(text) as RefereeMatchList).tables[1].matches[0];
       expect(Object.keys(first).sort()).toEqual([
-        'divisionName', 'groupName', 'id', 'lock', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
+        'calledAt', 'divisionName', 'groupName', 'id', 'lock', 'noShowAt', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
       ]);
       expect(Object.keys(first.playerA).sort()).toEqual(['id', 'name']);
       const bad = await get(app, cookie, { 'x-device-id': 'x'.repeat(101) });

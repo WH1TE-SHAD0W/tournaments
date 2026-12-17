@@ -1,10 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getSessionState, type SessionState } from './auth-api';
 import { AuthShell } from './AuthShell';
-import { clearAdminData } from './admin-api';
 import { currentAdminPath, SESSION_KEY } from './session';
 
 /**
@@ -15,9 +14,8 @@ import { currentAdminPath, SESSION_KEY } from './session';
 export function AdminGuard({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const location = useLocation();
   const seenSignedIn = useRef(false);
-  const redirected = useRef(false);
 
   const query = useQuery<SessionState>({
     queryKey: SESSION_KEY,
@@ -39,26 +37,18 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   const state = query.data;
 
   useEffect(() => {
-    if (state === 'signed-in') {
-      seenSignedIn.current = true;
-      redirected.current = false;
-    }
+    if (state === 'signed-in') seenSignedIn.current = true;
   }, [state]);
 
   useEffect(() => {
     if (state !== 'signed-out') return;
-    // The session is over (401, expiry or sign-out in another tab): nothing cached for the admin outlives it.
-    clearAdminData(queryClient, { keepSession: true });
-    // Once per signed-out episode: a change of the address while we leave must not read the return page again.
-    if (redirected.current) return;
-    redirected.current = true;
     const next = currentAdminPath();
     void navigate({
       to: '/admin/sign-in',
       search: { next: next ?? undefined, ended: seenSignedIn.current ? true : undefined },
       replace: true,
     });
-  }, [state, navigate, queryClient]);
+  }, [state, navigate, location.href]);
 
   if (state === 'signed-in') return <>{children}</>;
 

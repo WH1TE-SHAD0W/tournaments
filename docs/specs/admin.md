@@ -40,7 +40,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #246 (items 1 and 2); item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source and division, sorted with Slovak
      collation (I18N-005).
@@ -60,7 +60,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); items 1 and 3 remain
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #237 and #315 (item 3: no secret or hash in the audit log); item 1 remains
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,

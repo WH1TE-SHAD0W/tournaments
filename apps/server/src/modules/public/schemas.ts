@@ -22,3 +22,75 @@ export const publicTournamentSchema = z.strictObject({
 });
 
 export type PublicTournament = z.infer<typeof publicTournamentSchema>;
+
+const matchStatusSchema = z.enum(['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled']);
+
+/** A player as the public sees one: id (not a credential) and full name. Never age, sex or contact. */
+export const publicPlayerRefSchema = z.strictObject({ id: z.string(), name: z.string() });
+
+export const publicSetSchema = z.strictObject({ pointsA: z.number().int(), pointsB: z.number().int() });
+
+/** A match without its division, used inside a group (DSH-004). */
+export const publicFixtureSchema = z.strictObject({
+  id: z.string(),
+  stage: z.enum(['group', 'playoff', 'decider']),
+  round: z.number().int(),
+  status: matchStatusSchema,
+  called: z.boolean(),
+  playerA: publicPlayerRefSchema.nullable(),
+  playerB: publicPlayerRefSchema.nullable(),
+  sets: z.array(publicSetSchema),
+  setsWonA: z.number().int().nullable(),
+  setsWonB: z.number().int().nullable(),
+  winnerId: z.string().nullable(),
+  tableLabel: z.string().nullable(),
+});
+
+/** A match in the public matches list (DSH-003). */
+export const publicMatchSchema = publicFixtureSchema.extend({
+  divisionId: z.string(),
+  divisionName: z.string(),
+  groupName: z.string().nullable(),
+});
+
+export const publicMatchesSchema = z.strictObject({
+  matches: z.array(publicMatchSchema),
+  total: z.number().int(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+
+export const publicStandingRowSchema = z.strictObject({
+  position: z.number().int(),
+  tied: z.boolean(),
+  playerId: z.string(),
+  name: z.string(),
+  played: z.number().int(),
+  won: z.number().int(),
+  lost: z.number().int(),
+  points: z.number().int(),
+  setsFor: z.number().int(),
+  setsAgainst: z.number().int(),
+  pointsFor: z.number().int(),
+  pointsAgainst: z.number().int(),
+});
+
+export const publicGroupSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  standings: z.array(publicStandingRowSchema),
+  fixtures: z.array(publicFixtureSchema),
+});
+
+export const publicStandingsSchema = z.strictObject({
+  divisions: z.array(z.strictObject({
+    id: z.string(),
+    name: z.string(),
+    stage: divisionStageSchema,
+    groups: z.array(publicGroupSchema),
+  })),
+});
+
+export type PublicFixture = z.infer<typeof publicFixtureSchema>;
+export type PublicMatches = z.infer<typeof publicMatchesSchema>;
+export type PublicStandings = z.infer<typeof publicStandingsSchema>;

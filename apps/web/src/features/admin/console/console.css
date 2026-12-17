@@ -52,8 +52,7 @@
   .admin-header { min-height: 57px; gap: 10px; padding: 0 14px; }
   .admin-header .brand { gap: 5px; font-size: 15px; }
   .admin-brand-mark { width: 20px; height: 20px; }
-  .admin-top-context, .admin-referee-link { display: none; }
-  .admin-user { max-width: 120px; }
+  .admin-top-context, .admin-user, .admin-referee-link { display: none; }
   .admin-header-actions { gap: 8px; }
   .admin-signout-error { padding-inline: 14px; }
   .admin-frame { min-height: calc(100dvh - 57px); display: block; }

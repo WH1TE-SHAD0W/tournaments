@@ -2,14 +2,17 @@ import { z } from 'zod';
 import { matchVersionSchema } from '../scoring/service.js';
 
 /** An id from the client: not empty, not absurdly long, and never a NUL character (Postgres rejects it). */
-const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
+export const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
+
+/** The table id in a path: never empty, never a NUL character. */
+export const tableIdParamSchema = z.object({ id: idSchema });
 
 /** A table label: trimmed, 1 to 40 characters. */
 const labelSchema = z.string().trim().min(1).max(40);
 
 /** The server makes table ids; a client's `id` (or `eventSeq`) is ignored. Status cannot be `in_play` by hand. */
 export const createTableSchema = z.object({
-  tournamentId: z.string().min(1).default('current'),
+  tournamentId: idSchema.default('current'),
   label: labelSchema,
   status: z.enum(['free', 'out_of_service']).optional().default('free'),
 });
