@@ -252,6 +252,20 @@ describe('PLT-005 AC1: GET /health', () => {
     }
   });
 
+  it('PLT-005 AC1: HEAD answers the same status as GET, without a body (a monitor may use HEAD)', async () => {
+    const ctx = await createTestDatabase();
+    try {
+      await withListener(ctx, async (listener) => {
+        const app = createApp({ db: ctx.db, listener, logger: createLogger(() => undefined) });
+        const res = await app.request('/health', { method: 'HEAD' });
+        expect(res.status).toBe(200);
+        expect(await res.text()).toBe('');
+      });
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
   it('PLT-005 AC1: the SPA fallback does not catch /health', async () => {
     const ctx = await createTestDatabase();
     const staticDir = mkdtempSync(join(tmpdir(), 'health-static-'));
