@@ -1,0 +1,69 @@
+{
+  "footer": {
+    "shown_one": "Zobrazený {{count}} hráč",
+    "shown_few": "Zobrazení {{count}} hráči",
+    "shown_many": "Zobrazených {{count}} hráčov",
+    "shown_other": "Zobrazených {{count}} hráčov",
+    "shown": "Zobrazených {{count}} hráčov"
+  },
+  "search": {
+    "label": "Hľadať hráča podľa mena",
+    "placeholder": "Hľadať meno hráča…"
+  },
+  "filter": {
+    "label": "Filtrovať podľa kategórie",
+    "all": "Všetky kategórie"
+  },
+  "table": {
+    "caption": "Zoznam hráčov turnaja"
+  },
+  "columns": {
+    "name": "HRÁČ",
+    "age": "VEK",
+    "sex": "POHLAVIE",
+    "status": "STAV",
+    "source": "ZDROJ",
+    "division": "KATEGÓRIA"
+  },
+  "division": {
+    "loading": "Načítava sa…",
+    "failed": "Nepodarilo sa načítať",
+    "unknown": "Neznáma kategória"
+  },
+  "sex": {
+    "M": "Muž",
+    "F": "Žena",
+    "other": "Neuvedené"
+  },
+  "status": {
+    "active": "Aktívny",
+    "withdrawn": "Odhlásený",
+    "waitlist": "Na čakacej listine",
+    "pending": "Čaká na schválenie"
+  },
+  "source": {
+    "qr": "QR kód",
+    "admin": "Pridal admin"
+  },
+  "empty": "nie je uvedené",
+  "emptyMark": "—",
+  "states": {
+    "loading": "Načítavajú sa hráči…",
+    "empty": {
+      "title": "Zatiaľ tu nie sú žiadni hráči",
+      "detail": "Hráči sa zobrazia, keď sa prihlásia cez QR kód."
+    },
+    "noMatch": {
+      "title": "Nenašli sa žiadni hráči",
+      "detail": "Skús iné meno alebo kategóriu."
+    },
+    "error": {
+      "network": "Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.",
+      "general": "Zoznam hráčov sa nepodarilo načítať. Skúste to znova.",
+      "retry": "Skúsiť znova"
+    },
+    "divisions": {
+      "error": "Kategórie sa nepodarilo načítať."
+    }
+  }
+}

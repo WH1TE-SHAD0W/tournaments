@@ -7,6 +7,7 @@ import divisions from './divisions.json' assert { type: 'json' };
 import groups from './groups.json' assert { type: 'json' };
 import errors from './errors.json' assert { type: 'json' };
 import player from './player.json' assert { type: 'json' };
+import players from './players.json' assert { type: 'json' };
 import playoffs from './playoffs.json' assert { type: 'json' };
 import referee from './referee.json' assert { type: 'json' };
 import registration from './registration.json' assert { type: 'json' };
@@ -19,6 +20,8 @@ export const skResources = {
   registration,
   confirmation,
   player,
+
+  players,
   referee,
   admin,
   divisions,
