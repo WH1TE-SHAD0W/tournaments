@@ -462,8 +462,8 @@ describe('REG-005 AC2 & REG-007: locks, cap and import review fixes', () => {
       await db.update(players).set({ status: 'waitlist' }).where(eq(players.id, added.player.id));
       await expect(editPlayer(db, added.player.id, { status: 'active' })).rejects.toMatchObject({ code: 'INVALID_STATE' });
       expect((await db.select().from(players).where(eq(players.id, added.player.id)))[0].status).toBe('waitlist');
-      // other status changes still work
-      expect(await editPlayer(db, added.player.id, { status: 'withdrawn' })).toMatchObject({ status: 'withdrawn' });
+      // other status changes still work; a withdrawal is refused here (DIV-009: only the withdraw route withdraws)
+      await expect(editPlayer(db, added.player.id, { status: 'withdrawn' })).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE', field: 'status' });
     } finally {
       await cleanup();
     }

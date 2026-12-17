@@ -168,6 +168,19 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     expect(within(await rowOf('Mária Kováčová')).queryByRole('button', { name: /Odhlásiť/ })).toBeNull();
   });
 
+  it.each([
+    [{ walkovers: 1, matchesInPlay: 0 }, 'Hráč Mária Kováčová je odhlásený. 1 zápas sa zmenil na kontumačnú výhru pre súpera.'],
+    [{ walkovers: 3, matchesInPlay: 1 }, 'Hráč Mária Kováčová je odhlásený. 3 zápasy sa zmenili na kontumačnú výhru pre súperov. 1 zápas sa ešte hrá; dokončí ho rozhodca.'],
+    [{ walkovers: 5, matchesInPlay: 0 }, 'Hráč Mária Kováčová je odhlásený. 5 zápasov sa zmenilo na kontumačnú výhru pre súperov.'],
+    [{ walkovers: 0, matchesInPlay: 0 }, 'Hráč Mária Kováčová je odhlásený.'],
+  ])('DIV-009 AC2: the notice says what happened to the matches, and only where there were some: %o', async (counts, text) => {
+    fakeServer({ withdrawAnswers: [() => reply(200, { player: { ...PLAYERS[0], status: 'withdrawn' }, ...counts, matchesWithoutOpponent: 0, matchesInClosedDivision: 0 })] });
+    renderScreen();
+    fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
+    fireEvent.click(confirmIn());
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('REG-007 AC1: a withdrawn player leaves the selection, so the bulk bar no longer counts him', async () => {
     fakeServer();
     renderScreen();
@@ -255,7 +268,7 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
     const text = within(dialogEl()).getByText(/Ak skupiny kategórie ešte nie sú zamknuté/).parentElement!;
-    expect(text).toHaveTextContent('kontumácia sa zatiaľ neudeľuje');
+    expect(text).toHaveTextContent('vyhrajú súperi kontumačne');
     expect(text).toHaveTextContent('Späť sa to na tejto obrazovke vrátiť nedá.');
   });
 });
