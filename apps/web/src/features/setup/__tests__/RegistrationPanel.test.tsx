@@ -207,7 +207,7 @@ describe('REG-001: the registration window panel', () => {
         <PanelHarness />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Naposledy vytvorený kód funguje ďalej.')).toBeTruthy();
+    expect(await screen.findByText('Registrácia je otvorená. Tento kód sa tu už nedá zobraziť znova; naposledy vytvorený kód funguje ďalej.')).toBeTruthy();
     expect(qrImage()).toHaveLength(0);
     expect(button(/^Vytvoriť nový kód$/)).toBeTruthy();
     expect(button(/^Zavrieť registráciu$/)).toBeTruthy();

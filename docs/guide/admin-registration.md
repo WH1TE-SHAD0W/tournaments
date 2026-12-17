@@ -15,7 +15,7 @@ For the panel **Registrácia hráčov** on the setup screen, **Nastavenie** (REG
 
 ## What the screen can and cannot show
 - While a code is shown, the screen asks the server whether it still works: when the page opens, when the page gets focus, and every 30 seconds. If another admin made a new code, the screen drops this one and says **Iný správca medzitým vytvoril nový kód. Tento kód už nefunguje.**; if another admin closed the window, it says **Registráciu medzitým zatvoril iný správca. Tento kód už nefunguje.** If the check cannot be made (no connection, server error), the code stays.
-- The code is kept only in this browser tab. After a reload the screen cannot show it again and says **Naposledy vytvorený kód funguje ďalej.** Print or save the code right away: **Vytlačte alebo uložte kód teraz. Po obnovení stránky sa už nedá zobraziť.**
+- The code is kept only in this browser tab. After a reload the screen cannot show it again and says **Registrácia je otvorená. Tento kód sa tu už nedá zobraziť znova; naposledy vytvorený kód funguje ďalej.** Print or save the code right away: **Vytlačte alebo uložte kód teraz. Po obnovení stránky sa už nedá zobraziť.**
 
 ## When an answer is lost
 - The screen says **Spojenie zlyhalo a nevieme, či sa zmena uložila.** and shows only **Skúsiť znova**. Press it: the same change is sent again with the same request, so it is applied once. Nothing else can be pressed until the answer comes.

@@ -80,7 +80,8 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
       if ((!verdict.open || !verdict.valid) && queryClient.getQueryData<string | null>(registrationKeyKey) === key) {
         clearShownKey(queryClient);
         queryClient.setQueryData<RegistrationDropped>(registrationDroppedKey, verdict.open ? 'newer' : 'closed');
-        if (!verdict.open) void queryClient.invalidateQueries({ queryKey: setupKey });
+        // Either way the record on screen is old: without its new version the next action would be refused as stale.
+        void queryClient.invalidateQueries({ queryKey: setupKey });
       }
       return verdict;
     },
