@@ -441,6 +441,10 @@ export function createReplayMiddleware(db: Db): MiddlewareHandler {
   return async (c: Context, next) => {
     const requestId = c.req.header('x-request-id') || c.req.query('requestId');
     if (requestId && requestId.trim() !== '') {
+      // The same NUL refusal as the claim middleware: Postgres cannot store it in a text key.
+      if (requestId.includes('\u0000')) {
+        return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
+      }
       const row = await readRow(db, requestId);
       if (row && row.status !== PENDING_STATUS) {
         const opened = await openStoredReply(db, row, routeKey(c.req.method, c.req.path));
