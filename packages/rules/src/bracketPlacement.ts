@@ -13,23 +13,23 @@
  *    anyone yet, so winners are the natural fillers when a real seed would meet a group-mate;
  * 2. play-in mode: which of the lowest qualifiers faces which, among the weaker players of the
  *    play-in pairs (seeds size+1..n).
- * Each choice is solved exactly: it gets the fewest group-mate first matches there can be, since
- * a maximum matching on the group-mate-free pairings is found (augmenting paths, no heuristic
- * that can miss a solution). Not counted: two undecided play-in winners, or a bye seed and the
- * winner of its round 2 opponent, who may turn out to be group-mates.
+ * Each choice is solved exactly, as an assignment problem (Hungarian algorithm), not by a
+ * heuristic that can miss a solution. The result is the best one by these criteria, in order:
+ * 1. the fewest group-mate first matches there can be;
+ * 2. the fewest players moved from their own slot;
+ * 3. the smallest total distance moved (the sum of |slot - own slot|);
+ * 4. among equal ones, the stronger seeds are the ones that move (the weakest seeds keep their
+ *    place first), so a lone clash is fixed by the clashing player and a neighbour above;
+ * 5. at last, the strongest seed takes the earliest slot, then the next strongest, and so on.
+ * With no group-mate pair nobody moves. The input order never matters (callers sort by seed).
+ * Not counted: two undecided play-in winners, or a bye seed and the winner of its round 2
+ * opponent, who may turn out to be group-mates.
  *
- * Tie rule (written down so the result is fixed): candidates are taken in order of the seed
- * they start from, and each tries the slots nearest to its own first (smaller slot on equal
- * distance), taking the first slot that is free of a group-mate or that its holder can give up
- * by moving on in the same way. With no group-mate pair nobody moves. The number of players who
- * move is NOT the fewest possible: a player pushed out of a slot moves to the next slot that
- * works, which can displace others (n = 8 with groups D C A B A A E F: only seed 6 has to move,
- * yet seeds 5, 6 and 7 all change slots although one swap of seeds 6 and 7 would do). Only the
- * number of group-mate first matches is guaranteed to be the fewest. The input order never
- * matters (callers sort by seed).
+ * Example: 14 qualifiers where only seeds 5 and 12 share a group: seeds 11 and 12 swap slots
+ * (two players move, one place each); no other pair changes.
  *
- * Cost: one augmenting search per candidate, O(m * m^2) steps for m candidates, m <= n / 2
- * (at most about 32 * 32 * 32 for 64 qualifiers).
+ * Cost: O(m^3) steps for m candidates, m <= n / 2, on BigInt costs (at most 32 candidates for
+ * 64 qualifiers, a few milliseconds).
  */
 
 export interface PlacementInput {
@@ -61,38 +61,86 @@ interface Candidate {
   readonly natural: number;
 }
 
+/** Minimum-cost perfect assignment (rows to columns) with BigInt costs; returns column per row. */
+function hungarian(cost: readonly (readonly bigint[])[]): number[] {
+  const m = cost.length;
+  const INF = cost.flat().reduce((x, y) => x + y, BigInt(1)) * BigInt(4); // above any sum of costs
+  const u: bigint[] = new Array(m + 1).fill(BigInt(0));
+  const v: bigint[] = new Array(m + 1).fill(BigInt(0));
+  const p: number[] = new Array(m + 1).fill(0);
+  const way: number[] = new Array(m + 1).fill(0);
+  for (let i = 1; i <= m; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv: bigint[] = new Array(m + 1).fill(INF);
+    const used: boolean[] = new Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0]!;
+      let delta = INF;
+      let j1 = 0;
+      for (let j = 1; j <= m; j++) {
+        if (used[j]) continue;
+        const cur = cost[i0 - 1]![j - 1]! - u[i0]! - v[j]!;
+        if (cur < minv[j]!) {
+          minv[j] = cur;
+          way[j] = j0;
+        }
+        if (minv[j]! < delta) {
+          delta = minv[j]!;
+          j1 = j;
+        }
+      }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) {
+          u[p[j]!] = u[p[j]!]! + delta;
+          v[j] = v[j]! - delta;
+        } else {
+          minv[j] = minv[j]! - delta;
+        }
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do {
+      const j1 = way[j0]!;
+      p[j0] = p[j1]!;
+      j0 = j1;
+    } while (j0 !== 0);
+  }
+  const result: number[] = new Array(m).fill(0);
+  for (let j = 1; j <= m; j++) result[p[j]! - 1] = j - 1;
+  return result;
+}
+
 /**
- * Maximum matching on pairings that are not group-mate meetings, candidates in order, nearest
- * slot first; candidates left without a clash-free slot take the nearest free slot.
- * Returns slot -> candidate key.
+ * The best assignment of candidates to slots by the criteria in the file header. Candidates are in
+ * the order of their own slots, slots ascending. Returns slot -> candidate.
  */
 function assign(
   candidates: readonly Candidate[],
   slots: readonly number[],
   clash: (candidate: Candidate, slot: number) => boolean,
 ): Map<number, Candidate> {
-  const preference = candidates.map((c) =>
-    [...slots].sort((x, y) => Math.abs(x - c.natural) - Math.abs(y - c.natural) || x - y),
+  const m = candidates.length;
+  const big = BigInt;
+  const base = big(m + 1);
+  // One unit of a criterion is worth more than the most that everything below it can add up to.
+  const tieUnit = base ** big(m); // 5: slot as digits (all digits together < tieUnit / 1)
+  const weightUnit = big(2) ** big(m) * tieUnit; // 4 is a sum of 2^r units of tieUnit: < weightUnit
+  const movedUnit = big(m * (slots[m - 1]! + 1) + 1) * weightUnit; // 3 (units of weightUnit) sums below this
+  const clashUnit = big(m + 1) * movedUnit; // 2 (units of movedUnit, at most m) sums below this
+  const cost = candidates.map((c, r) =>
+    slots.map((slot, q) => {
+      const moved = slot !== c.natural;
+      return (
+        (clash(c, slot) ? clashUnit : big(0)) +
+        (moved ? movedUnit + big(Math.abs(slot - c.natural)) * weightUnit + big(2) ** big(r) * tieUnit : big(0)) +
+        big(q) * base ** big(m - 1 - r)
+      );
+    }),
   );
-  const owner = new Map<number, number>(); // slot -> candidate index
-  const place = (i: number, seen: Set<number>): boolean => {
-    for (const slot of preference[i]!) {
-      if (seen.has(slot) || clash(candidates[i]!, slot)) continue;
-      seen.add(slot);
-      const holder = owner.get(slot);
-      if (holder === undefined || place(holder, seen)) {
-        owner.set(slot, i);
-        return true;
-      }
-    }
-    return false;
-  };
-  const left: number[] = [];
-  candidates.forEach((_, i) => {
-    if (!place(i, new Set())) left.push(i);
-  });
-  for (const i of left) owner.set(preference[i]!.find((slot) => !owner.has(slot))!, i);
-  return new Map([...owner].map(([slot, i]) => [slot, candidates[i]!]));
+  const chosen = hungarian(cost);
+  return new Map(candidates.map((c, r) => [slots[chosen[r]!]!, c]));
 }
 
 export function placeGroupMates(input: PlacementInput): Placement {
