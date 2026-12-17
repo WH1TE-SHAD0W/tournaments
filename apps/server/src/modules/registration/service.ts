@@ -125,8 +125,8 @@ export async function findPossibleDuplicates(
 export interface DuplicatePairPlayer {
   id: string;
   name: string;
-  age: number;
-  sex: string;
+  age: number | null;
+  sex: string | null;
   status: string;
   source: string;
   divisionId: string | null;
@@ -165,8 +165,8 @@ export async function listDuplicatePairs(db: Db): Promise<DuplicatePair[]> {
   const pick = (r: Row, k: string): DuplicatePairPlayer => ({
     id: r[`${k}_id`] as string,
     name: r[`${k}_name`] as string,
-    age: Number(r[`${k}_age`]),
-    sex: r[`${k}_sex`] as string,
+    age: r[`${k}_age`] === null || r[`${k}_age`] === undefined ? null : Number(r[`${k}_age`]),
+    sex: (r[`${k}_sex`] as string | null) ?? null,
     status: r[`${k}_status`] as string,
     source: r[`${k}_source`] as string,
     divisionId: (r[`${k}_division_id`] as string | null) ?? null,
@@ -620,8 +620,8 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
   return result.rows.map((row: Record<string, unknown>) => ({
     id: String(row.id),
     name: String(row.name),
-    age: Number(row.age),
-    sex: String(row.sex),
+    age: row.age === null || row.age === undefined ? null : Number(row.age),
+    sex: row.sex === null || row.sex === undefined ? null : String(row.sex),
     phone: row.phone ? String(row.phone) : null,
     email: row.email ? String(row.email) : null,
     status: String(row.status),
