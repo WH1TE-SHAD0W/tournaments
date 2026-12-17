@@ -196,7 +196,7 @@ describe('LIV-009 AC2: stopping one instance loses only its own connections', ()
     await write(a, table);
     await write(b, table);
     await waitFor(() => first.seqs().length === 2);
-    let state = first.seqs().at(-1)!; // what the screen shows: seq 2
+    expect(first.seqs().at(-1)).toBe(2); // what the screen shows
 
     await a.stop();
     await waitFor(() => first.closeCode === 1012);
@@ -212,7 +212,7 @@ describe('LIV-009 AC2: stopping one instance loses only its own connections', ()
     await waitFor(() => again.seqs().length >= 1 && again.seqs().includes(5));
 
     expect(loaded).toBeGreaterThanOrEqual(4);
-    state = loaded;
+    let state = loaded;
     for (const seq of again.seqs()) {
       if (seq <= state) continue; // already in the loaded state
       expect(seq).toBe(state + 1);
