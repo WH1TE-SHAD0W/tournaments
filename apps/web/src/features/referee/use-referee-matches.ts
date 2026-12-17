@@ -19,6 +19,9 @@ export function useRefereeMatches(options: { leaveOnEnd?: boolean } = {}) {
   const connection = useLiveConnection();
   const query = useQuery({
     ...refereeMatchesOptions(),
+    // The scoring screen shows nothing from a cached list, so it always asks for a new one: with the app's stale time
+    // (5 s) a match opened right after the list loaded would otherwise wait for the next timer or event.
+    refetchOnMount: leaveOnEnd ? true : "always",
     // Live updates come through lib/live. The fallback timer is 60 s while the socket is up and 3 s while it is down.
     refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
   });

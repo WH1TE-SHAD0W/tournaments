@@ -156,7 +156,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               </div>
               <div className="ref-sheet-content">
                 <p>{t("score.leave_text")}</p>
-                <button type="button" className="ref-primary-button" onClick={() => s.blocker.reset?.()}>{t("score.stay")}</button>
+                <button type="button" autoFocus className="ref-primary-button" onClick={() => s.blocker.reset?.()}>{t("score.stay")}</button>
                 <button type="button" className="ref-sheet-text-button" onClick={() => s.blocker.proceed?.()}>{t("score.leave")}</button>
               </div>
             </section>
@@ -174,6 +174,7 @@ function NoticeLine({ notice, onDismiss }: { notice: Notice; onDismiss: () => vo
     <div className="ref-score-notice" role="alert">
       <p>{t(NOTICE_KEY[notice.kind])}</p>
       {dropped && <p>{dropped}</p>}
+      {notice.unsure && <p>{t("score.last_unsure")}</p>}
       <button type="button" onClick={onDismiss}>{t("score.notice_ok")}</button>
     </div>
   );

@@ -258,13 +258,29 @@ describe('SCO-003 AC3, SCO-004 AC2: a match that is not this phone\'s to score i
         <LiveProvider client={live.client}><ScoringScreen matchId="m1" /></LiveProvider>
       </QueryClientProvider>,
     );
-    console.log("DBGTXT", document.body.textContent?.slice(0,400));
-    console.log("DBGTXT", JSON.stringify(document.body.textContent).slice(0,300));
     expect(screen.getByText('list.loading')).toBeTruthy();
     expect(screen.queryByText('score.not_started')).toBeNull();
     await act(async () => release({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [match()] }], rest: [] }) }));
     expect(await screen.findByRole('button', { name: /Jozef Horváth/ })).toBeTruthy();
     expect(screen.queryByText('score.not_started')).toBeNull();
+  });
+
+  it('SCO-003 AC3: a match opened seconds after the list loaded is shown, although the cached list is not stale yet', async () => {
+    // The app's query client (queryClient.ts) keeps a list fresh for 5 s; the screen must still ask for a new one.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } });
+    client.setQueryData(refereeMatchesKey, { tables: [{ id: 't1', label: '1', status: 'in_play', matches: [match()] }], rest: [] });
+    renderScreen(match(), client);
+    expect(await screen.findByRole('button', { name: /Jozef Horváth/ })).toBeTruthy();
+    expect(mockGet).toHaveBeenCalled();
+  });
+
+  it('SCO-004 AC4: a 401 after a lost answer does not say that the point did not count', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(answer(401, { code: 'UNAUTHORIZED' }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    expect(await screen.findByText('score.notice_session', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('score.last_unsure')).toBeTruthy();
+    expect(screen.queryByText(/score\.dropped/)).toBeNull();
   });
 
   it('the list fails: the screen says so and offers a retry', async () => {

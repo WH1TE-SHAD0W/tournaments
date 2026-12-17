@@ -47,7 +47,11 @@ export interface PendingTap {
   side: Side;
 }
 
-export type Notice =
+/**
+ * `dropped` counts the taps that certainly did not count. `unsure` is set when one more tap was sent and its answer
+ * never came: the server may have counted it, so the screen must not say that it did not.
+ */
+export type Notice = { unsure?: true } & (
   | { kind: 'stale'; dropped: number } // STALE_VERSION: the match changed; nothing was applied
   | { kind: 'conflict-lost'; dropped: number } // CONFLICT, no lost answer before: the waiting taps did not count
   | { kind: 'conflict-unknown'; dropped: number } // CONFLICT after a lost answer, or without the server's state
@@ -56,7 +60,8 @@ export type Notice =
   | { kind: 'session'; dropped: number } // 401: the referee session ended
   | { kind: 'not-found'; dropped: number } // 404
   | { kind: 'stopped'; dropped: number } // the list says this phone no longer holds the match
-  | { kind: 'unknown'; dropped: number }; // any other refusal
+  | { kind: 'unknown'; dropped: number } // any other refusal
+);
 
 export interface TapState {
   confirmed: Confirmed | null;
@@ -209,6 +214,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     case 'list': {
       // A stop from the list while taps wait: they are not sent any more, and the notice says how many did not count.
       if (action.stop !== null && state.queue.length > 0) {
+        // The head is out with the server or its answer was lost: it may have counted, so it is not among the dropped.
+        const unsure = state.sending || state.attempts > 0;
         return {
           ...state,
           stop: action.stop,
@@ -217,7 +224,11 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
           attempts: 0,
           retryAfterMs: null,
           unansweredSince: null,
-          notice: { kind: 'stopped', dropped: state.queue.length },
+          notice: {
+            kind: action.stop === 'session' ? 'session' : 'stopped',
+            dropped: state.queue.length - (unsure ? 1 : 0),
+            ...(unsure ? { unsure: true as const } : {}),
+          },
           holdSince: clearHold(state.holdSince, action.fetchedAt),
         };
       }
@@ -238,7 +249,9 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       // shows this phone as holder does not restart the panels by itself.
       const sticky = state.stop === 'locked' || state.stop === 'invalid';
       const stop = sticky && action.stop === null ? state.stop : action.stop;
-      return { ...state, confirmed, stop, holdSince: clearHold(state.holdSince, action.fetchedAt) };
+      // A session that ended always has a notice: its button is the way to the PIN page.
+      const notice = stop === 'session' && state.stop !== 'session' ? { kind: 'session' as const, dropped: 0 } : state.notice;
+      return { ...state, confirmed, stop, notice, holdSince: clearHold(state.holdSince, action.fetchedAt) };
     }
 
     case 'tap': {
@@ -275,6 +288,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     }
 
     case 'no-answer':
+      // The queue was ended meanwhile (the list stopped this phone): there is no tap to send again.
+      if (state.queue.length === 0) return { ...state, sending: false };
       return {
         ...state,
         sending: false,
@@ -284,43 +299,46 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       };
 
     case 'refused': {
+      // The queue was ended meanwhile: its notice already says what happened to the taps.
+      if (state.queue.length === 0) return { ...state, sending: false };
       // A head with a lost answer before may have been applied: the screen cannot then say what happened.
       const ambiguous = state.attempts > 0;
-      const waiting = state.queue.length;
+      // With an ambiguous head only the taps behind it are certain not to have counted.
+      const waiting = state.queue.length - (ambiguous ? 1 : 0);
+      const unsure = ambiguous ? { unsure: true as const } : {};
       const base = { ...state, sending: false, attempts: 0, retryAfterMs: null, unansweredSince: null };
       switch (action.code) {
         case 'MATCH_LOCKED':
-          return { ...base, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: waiting } };
+          return { ...base, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: waiting, ...unsure } };
         case 'SESSION':
-          return { ...base, queue: [], stop: 'session', notice: { kind: 'session', dropped: waiting } };
+          return { ...base, queue: [], stop: 'session', notice: { kind: 'session', dropped: waiting, ...unsure } };
         case 'NOT_FOUND':
-          return { ...base, queue: [], stop: 'not-found', notice: { kind: 'not-found', dropped: waiting } };
+          return { ...base, queue: [], stop: 'not-found', notice: { kind: 'not-found', dropped: waiting, ...unsure } };
         case 'STALE_VERSION':
           return {
             ...base,
             confirmed: action.server ?? state.confirmed,
             queue: [],
             holdSince: action.at,
-            notice: { kind: 'stale', dropped: waiting },
+            notice: { kind: 'stale', dropped: waiting, ...unsure },
           };
         case 'CONFLICT': {
           // The server's state for this seq says only that some tap took it: this request is not proof of it.
           // A head that was never sent without an answer cannot have been applied by this screen, so it is lost.
           const unknown = action.server === null || ambiguous;
-          const dropped = unknown ? waiting - (ambiguous ? 1 : 0) : waiting;
           return {
             ...base,
             confirmed: action.server ?? state.confirmed,
             queue: [],
             holdSince: action.at,
-            notice: unknown ? { kind: 'conflict-unknown', dropped } : { kind: 'conflict-lost', dropped },
+            notice: { kind: unknown ? 'conflict-unknown' : 'conflict-lost', dropped: waiting },
           };
         }
         case 'INVALID_STATE':
-          return { ...base, confirmed: action.server ?? state.confirmed, queue: [], stop: 'invalid', notice: { kind: 'invalid', dropped: waiting } };
+          return { ...base, confirmed: action.server ?? state.confirmed, queue: [], stop: 'invalid', notice: { kind: 'invalid', dropped: waiting, ...unsure } };
         case 'OTHER':
         default:
-          return { ...base, queue: [], holdSince: action.at, notice: { kind: 'unknown', dropped: waiting } };
+          return { ...base, queue: [], holdSince: action.at, notice: { kind: ambiguous ? 'conflict-unknown' : 'unknown', dropped: waiting } };
       }
     }
 

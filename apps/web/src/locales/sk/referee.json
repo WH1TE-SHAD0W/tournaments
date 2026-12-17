@@ -120,6 +120,7 @@
     "pending": "Čaká na potvrdenie servera: {{count}} bodov.",
     "dropped": "{{count}} čakajúcich bodov sa nezapočítalo.",
     "conflict_unknown": "Nevieme, či sa posledný bod započítal. Skontroluj skóre.",
+    "last_unsure": "Pri poslednom odoslanom bode nevieme, či sa započítal. Skontroluj skóre.",
     "notice_locked": "Zápas medzitým prevzal iný telefón. Panely sú zastavené.",
     "notice_session": "Relácia rozhodcu skončila.",
     "notice_not_found": "Zápas už nie je v zozname.",

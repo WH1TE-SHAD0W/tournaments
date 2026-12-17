@@ -142,7 +142,10 @@ export function useScoring(matchId: string) {
   });
 
   const tap = useCallback((side: Side) => dispatch({ type: "tap", side, requestId: randomRequestId() }), []);
-  const leaveToPin = useCallback(() => void navigate({ to: "/referee/pin", replace: true }), [navigate]);
+  const leaveToPin = useCallback(() => {
+    queryClient.removeQueries({ queryKey: refereeMatchesKey });
+    void navigate({ to: "/referee/pin", replace: true });
+  }, [navigate, queryClient]);
   const dismiss = useCallback(() => {
     if (state.notice?.kind === "session") {
       leaveToPin();
