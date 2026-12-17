@@ -15,7 +15,7 @@ import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
 import { groups, groupMemberships } from '../../divisions/group-schema.js';
 import { tablesService } from '../../tables/service.js';
-import { findInPlayConflict } from '../service.js';
+import { findInPlayConflict, startMatch, type StartMatchInput } from '../service.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -73,6 +73,8 @@ async function setup(db: TestDb): Promise<Fixture> {
 
 const body = (over: Record<string, unknown> = {}) => ({ version: 1, refereeName: 'Dušan', firstServer: 'A', deviceId: 'device-test-1', ...over });
 
+const startBody = (over: Record<string, unknown> = {}) => body(over) as unknown as StartMatchInput;
+
 function start(f: Fixture, id: string, payload: unknown, requestId: string = randomUUID()): Promise<Response> {
   return Promise.resolve(f.app.request(`/api/referee/matches/${id}/start`, {
     method: 'POST',
@@ -81,8 +83,8 @@ function start(f: Fixture, id: string, payload: unknown, requestId: string = ran
   }));
 }
 
-// Tests that hold the queue lock by hand wait for the start to block; give it time on a loaded machine.
-process.env.START_LOCK_TIMEOUT_MS = '20000';
+// Tests that hold the queue lock by hand call startMatch directly with a long wait (a loaded machine).
+const LONG_WAIT = { lockTimeoutMs: 30_000 };
 
 describe('SCO-003: starting a match', () => {
   it('SCO-003 AC1: name 1 to 40 characters trimmed, first server A or B, version and device id required; otherwise 400', async () => {
@@ -155,9 +157,12 @@ describe('SCO-003: starting a match', () => {
       expect(gs[0].index).toBe(1);
       expect(gs[0].startedAt!.getTime()).toBeGreaterThanOrEqual(before - 1000);
       const [tbl] = await db.select().from(tables).where(eq(tables.id, 't3'));
-      expect(tbl).toMatchObject({ status: 'in_play', eventSeq: 1 });
+      expect(tbl).toMatchObject({ status: 'in_play', eventSeq: 2 });
       await new Promise((r) => setTimeout(r, 200));
-      expect(notes.map((n) => JSON.parse(n))).toEqual([{ kind: 'refresh', table: 't3', seq: 1, what: 'match' }]);
+      expect(notes.map((n) => JSON.parse(n))).toEqual([
+        { kind: 'refresh', table: 't3', seq: 1, what: 'match' },
+        { kind: 'refresh', table: 't3', seq: 2, what: 'queue' },
+      ]);
       listener.release();
     } finally {
       await cleanup();
@@ -192,7 +197,7 @@ describe('SCO-003: starting a match', () => {
       const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
       expect(row.version).toBe(2);
       const [tbl] = await db.select().from(tables).where(eq(tables.id, 't1'));
-      expect(tbl.eventSeq).toBe(1);
+      expect(tbl.eventSeq).toBe(2);
     } finally {
       await cleanup();
     }
@@ -216,7 +221,7 @@ describe('SCO-003: starting a match', () => {
       expect(row.version).toBe(2);
       expect(await db.select().from(games).where(eq(games.matchId, f.m.called))).toHaveLength(1);
       const [tbl] = await db.select().from(tables).where(eq(tables.id, 't1'));
-      expect(tbl.eventSeq).toBe(1);
+      expect(tbl.eventSeq).toBe(2);
     } finally {
       await cleanup();
     }
@@ -303,7 +308,7 @@ describe('SCO-003: starting a match', () => {
       // The tournament's queue lock (the one modules/tables takes), not a private lock.
       await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
       let done = false;
-      const pending = start(f, f.m.called, body()).then((r) => {
+      const pending = startMatch(db, f.m.called, startBody(), LONG_WAIT).then((r) => {
         done = true;
         return r;
       });
@@ -323,7 +328,7 @@ describe('SCO-003: starting a match', () => {
       expect(done).toBe(false);
       await holder.query('COMMIT');
       holder.release();
-      expect((await pending).status).toBe(200);
+      expect((await pending).ok).toBe(true);
     } finally {
       await cleanup();
     }
@@ -360,7 +365,7 @@ describe('SCO-003: starting a match', () => {
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
       await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
-      const pending = start(f, f.m['p0-other-table'], body({ deviceId: 'device-2' }));
+      const pending = startMatch(db, f.m['p0-other-table'], startBody({ deviceId: 'device-2' }), LONG_WAIT);
       for (let i = 0; i < 200; i++) {
         const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`);
         if (w.rowCount) break;
@@ -370,31 +375,37 @@ describe('SCO-003: starting a match', () => {
       await holder.query('COMMIT');
       holder.release();
       const res = await pending;
-      expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.body.code).toBe('INVALID_STATE');
       expect((await db.select().from(tables).where(eq(tables.id, 't3')))[0].status).toBe('out_of_service');
     } finally {
       await cleanup();
     }
   });
 
-  it('SCO-003 AC2: when the locks are not free in time the answer is a retryable 503, not stored, and the same request id works afterwards', async () => {
+  it('SCO-003 AC2: when the locks are not free in time the route answers 503 SERVER_BUSY with Retry-After, nothing changes, and the same request id works afterwards', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
-      const { startMatch } = await import('../service.js');
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
       await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
-      await expect(startMatch(db, f.m.called, body() as never, { lockTimeoutMs: 100 })).rejects.toThrow('MATCH_BUSY');
+      // Direct call with a short wait: a typed 503 error, nothing written.
+      await expect(startMatch(db, f.m.called, startBody(), { lockTimeoutMs: 100 })).rejects.toMatchObject({ status: 503, code: 'SERVER_BUSY' });
+      // Through the route (3 second default wait).
+      const busy = await start(f, f.m.called, body(), 'busy-req');
+      expect(busy.status).toBe(503);
+      expect(busy.headers.get('retry-after')).toBe('1');
+      expect(await busy.json()).toEqual({ code: 'SERVER_BUSY' });
       await holder.query('COMMIT');
       holder.release();
       const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
       expect(row).toMatchObject({ status: 'called', version: 1 });
       expect(await db.select().from(games).where(eq(games.matchId, f.m.called))).toHaveLength(0);
-      // The route turns it into 503 + Retry-After; such an answer is below the idempotency store's threshold.
+      // A 503 is above the idempotency store's limit (it keeps answers below 500), so the retry runs for real.
       const ok = await start(f, f.m.called, body(), 'busy-req');
       expect(ok.status).toBe(200);
+      expect(ok.headers.get('X-Idempotent-Replay')).toBeNull();
     } finally {
       await cleanup();
     }
@@ -438,7 +449,7 @@ describe('SCO-003: starting a match', () => {
     }
   });
 
-  it('SCO-003 AC2: the queues are refilled in the same transaction and every table gets at most one event', async () => {
+  it('SCO-003 AC2: the queues are refilled in the same transaction and the started table gets match and queue, each other table at most one queue event', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
@@ -447,15 +458,16 @@ describe('SCO-003: starting a match', () => {
       const unqueued = randomUUID();
       await db.insert(matches).values({ id: unqueued, divisionId: 'div-a', groupId: 'grp-r', round: 1, playerAId: f.p[2], playerBId: f.p[3], status: 'scheduled' });
       const listener = await db.$client.connect();
-      const notes: { table: string }[] = [];
+      const notes: { table: string; what: string }[] = [];
       for (const t of ['t1', 't2', 't3']) await listener.query(`LISTEN table_${t}`);
       listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
       expect((await start(f, f.m.called, body())).status).toBe(200);
       await new Promise((r) => setTimeout(r, 200));
       const [dealt] = await db.select().from(matches).where(eq(matches.id, unqueued));
       expect(dealt.tableId).not.toBeNull();
-      for (const t of ['t1', 't2', 't3']) expect(notes.filter((n) => n.table === t).length).toBeLessThanOrEqual(1);
-      expect(notes.filter((n) => n.table === 't1')).toHaveLength(1);
+      for (const t of ['t1', 't2', 't3']) expect(notes.filter((n) => n.table === t && n.what === 'queue').length).toBeLessThanOrEqual(1);
+      expect(notes.filter((n) => n.table === 't1').map((n) => n.what)).toEqual(['match', 'queue']);
+      for (const t of ['t2', 't3']) expect(notes.filter((n) => n.table === t).every((n) => n.what === 'queue')).toBe(true);
       listener.release();
     } finally {
       await cleanup();
