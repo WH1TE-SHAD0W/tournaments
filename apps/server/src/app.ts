@@ -12,6 +12,7 @@ import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
+import { createPublicRoutes } from './modules/public/routes.js';
 import { createAuth } from './modules/auth/auth.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
@@ -73,6 +74,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))
+    // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
+    .route('/public', createPublicRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()

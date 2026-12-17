@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
+import { announceEmailStatus } from './lib/mailer.js';
 import { createLiveListener } from './modules/live/listener.js';
 import type { Server } from 'node:http';
 
@@ -12,6 +13,8 @@ try {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);
 }
+
+announceEmailStatus();
 
 const app = createApp();
 
