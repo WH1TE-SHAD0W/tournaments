@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { DivisionsScreen } from '../DivisionsScreen';
+import { playersKey } from '../../players/players-api';
 
 // Synthetic data only: division names from the admin prototype, player ids made up for this test.
 interface FakeDivision { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string }
@@ -305,6 +306,22 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     expect(screen.getByText('Kategórie boli zlúčené.')).toBeInTheDocument();
     // The source is gone, so the focus goes to the list.
     await waitFor(() => expect(document.getElementById('divisions-list')).toHaveFocus());
+  });
+
+  it('DIV-003 AC1: a merge marks the players screen list (its own query key) as stale, so the player list refreshes', async () => {
+    const state = setup();
+    fakeServer(state);
+    const client = renderScreen();
+    // The key the players screen caches its list under (features/players/players-api.ts).
+    const listKey = playersKey({});
+    client.setQueryData(listKey, []);
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
+    await waitFor(() => expect(client.getQueryState(listKey)?.isInvalidated).toBe(true));
   });
 
   it('DIV-003 AC1: a merge invalidates the admin players queries as well as the divisions', async () => {

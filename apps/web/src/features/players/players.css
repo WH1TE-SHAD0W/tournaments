@@ -1,0 +1,38 @@
+/* Ported from the prototype's app/admin/admin.css and admin-polish.css (panel, panel heading, player toolbar,
+   search, select, data table, avatar, buttons). Font sizes are raised from the prototype's 6-8 px to 11-12 px so the
+   table can be read at 390 px; the table scrolls sideways inside its panel rather than shrinking. */
+.admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.admin-table-footer { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; color: var(--muted-foreground); font-size: 12px; }
+
+.admin-player-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 11px; }
+.admin-search { min-width: 180px; height: 46px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; background: var(--background); }
+.admin-search:focus-within { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-search svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--muted-foreground); }
+.admin-search input { width: 100%; height: 100%; border: 0; padding: 0; color: var(--foreground); background: transparent; outline: none; font-size: 13px; }
+.admin-select-wrap { position: relative; display: flex; align-items: center; }
+.admin-select-wrap select { height: 44px; appearance: none; min-width: 170px; border: 1px solid var(--border); border-radius: 4px; padding: 0 30px 0 9px; color: var(--foreground); background: var(--background); font-size: 13px; }
+.admin-select-wrap select:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-select-wrap > svg { width: 12px; height: 12px; position: absolute; right: 9px; pointer-events: none; color: var(--muted-foreground); }
+
+.admin-table-scroll { position: relative; width: 100%; overflow-x: auto; }
+.admin-data-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.admin-data-table th { height: 34px; padding: 0 8px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .065em; }
+.admin-data-table td { height: 46px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 30%); color: var(--muted-foreground); font-size: 12px; }
+.admin-data-table td:first-child, .admin-data-table th:first-child { padding-left: 3px; }
+
+.admin-player-cell { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); }
+.admin-player-cell strong { font-size: 13px; font-weight: 600; }
+.admin-avatar { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--primary); background: var(--surface-2); font: 650 9px var(--font-mono); }
+.admin-status-pill { display: inline-flex; align-items: center; min-height: 22px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; color: var(--foreground); background: var(--surface-2); font-size: 11px; }
+
+.admin-secondary-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border); border-radius: 4px; padding: 0 11px; color: var(--foreground); background: var(--background); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.admin-secondary-button:hover { border-color: var(--primary); color: var(--primary); }
+.admin-secondary-button svg { width: 13px; height: 13px; }
+
+.admin-players-status { min-height: 160px; display: flex; align-items: center; justify-content: center; }
+.admin-players-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 16px; color: var(--danger); background: var(--surface); font-size: 14px; }
+
+@media (max-width: 760px) {
+  .admin-player-toolbar { flex-direction: column; align-items: stretch; }
+  .admin-search, .admin-select-wrap select { width: 100%; }
+}
