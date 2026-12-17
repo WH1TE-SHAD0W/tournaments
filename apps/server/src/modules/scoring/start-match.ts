@@ -37,10 +37,10 @@ export type StartMatchInput = z.infer<typeof startMatchBodySchema>;
 /** How long a start waits for the queue lock before it gives up with a retryable error. */
 export const START_LOCK_TIMEOUT_MS = 3000;
 
-/** Thrown when the start could not get its locks in time (Postgres 55P03). Nothing was changed; the phone may retry. */
-export class MatchBusyError extends Error {
+/** 503 SERVER_BUSY: the locks were not free in time (Postgres 55P03). Nothing was changed; the phone may retry. */
+export class MatchBusyError extends AppError {
   constructor() {
-    super('MATCH_BUSY');
+    super(503, ERROR_CODES.SERVER_BUSY);
     this.name = 'MatchBusyError';
   }
 }
@@ -83,9 +83,7 @@ export async function startMatch(
     .where(eq(matches.id, matchId))
     .limit(1);
   if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-  // START_LOCK_TIMEOUT_MS (env) lets a loaded test machine wait longer; production keeps the default.
-  const envTimeout = Number(process.env.START_LOCK_TIMEOUT_MS);
-  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? (envTimeout > 0 ? envTimeout : START_LOCK_TIMEOUT_MS)));
+  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? START_LOCK_TIMEOUT_MS));
 
   try {
     return await runMatchMutation(db, async (tx) => {
@@ -177,12 +175,14 @@ export async function startMatch(
         });
       }
 
-      // The started match left its queue place: refill the queues now (TAB-003 AC1). The refill emits one
-      // event for each table it changed; a table it did not change gets the "match started" refresh here,
-      // so each table gets one event.
-      const refill = await refillTableQueues(tx as DbTransaction, { tournamentId: scope.tournamentId, actorWho: 'referee' });
+      // The started match left its queue place: refill the queues now (TAB-003 AC1; audited as `system`).
+      // The started table gets `match` (a match started) and `queue` (its queue changed), LIV-002 AC2, AC3;
+      // the refill already sends `queue` for every table it dealt into, so the started table gets a manual
+      // `queue` only when the refill did not touch it. Other touched tables get the refill's `queue`.
+      await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'match' });
+      const refill = await refillTableQueues(tx as DbTransaction, { tournamentId: scope.tournamentId });
       if (!refill.affectedTableIds.includes(m.tableId)) {
-        await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'match' });
+        await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'queue' });
       }
 
       // ADM-005 AC1: "referee" with the typed name and the device id. Admin-only; never in logs or in the reply.
