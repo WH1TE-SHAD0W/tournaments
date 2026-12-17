@@ -42,11 +42,17 @@ server is the authority; the phone uses the same functions for prompts and offli
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
   3. Undo at 0-0 of the first set does nothing and says so.
+     Default: every refusal has a reason code the caller can branch on: `match_won`, `at_start` (this item)
+     and `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it,
+     `undo` throws an `UndoRefusedError` carrying it. Without a history, the last point of a finished set is
+     its winner's, and at a lead of one from 10-10 on (11-10, 12-11, ...) it is the leader's; a history that
+     does not agree with the score is refused.
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
   are not stored as history (AGENTS.md), so the live state carries what undo needs. 2026-12-15: implemented and verified via #178 and #199.
   2026-12-17: #750: the score state keeps who scored each point of the confirmed sets (`setPointHistory`, optional), so undo is exact back to 0-0 of the match; without a history the last point of a finished set is its winner's and anything beyond is refused. (settled by default, 2026-12-17)
+  2026-12-17: #750 follow-up: refusals get reason codes (`match_won`, `at_start`, `order_unknown`); the open set's history is checked against its score. (settled by default, 2026-12-17)
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** implemented

@@ -10,6 +10,8 @@ import {
   validateScore,
   walkoverResult,
   retirementResult,
+  tryUndo,
+  UndoRefusedError,
 } from './index';
 
 describe('Match scoring and set confirmation (RUL-001)', () => {
@@ -482,5 +484,62 @@ describe('Exact undo back to 0-0 of the match (RUL-003, #750)', () => {
       confirmSet({ ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 9, pointHistory: run(1, 11) }),
     );
     expect(reopenFirst.pointHistory).toEqual([]);
+  });
+
+  it('RUL-003 AC3: refusals carry a reason code: match_won, at_start, order_unknown (tryUndo returns it, undo throws it)', () => {
+    const start = createMatchScoreState(5, 1);
+    expect(tryUndo(start)).toEqual({ ok: false, reason: 'at_start' });
+    let thrown: unknown;
+    try {
+      undo(start);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(UndoRefusedError);
+    expect((thrown as UndoRefusedError).reason).toBe('at_start');
+    expect((thrown as UndoRefusedError).message).toMatch(/cannot undo at 0-0 of the first set/i);
+
+    const won = { ...start, sets: [{ player1Points: 11, player2Points: 0 }, { player1Points: 11, player2Points: 0 }, { player1Points: 11, player2Points: 0 }], setIndex: 3 };
+    expect(tryUndo(won)).toEqual({ ok: false, reason: 'match_won' });
+
+    const unknown = { ...start, player1CurrentPoints: 5, player2CurrentPoints: 4 };
+    expect(tryUndo(unknown)).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(() => undo(unknown)).toThrowError(/order of the points is not known/i);
+
+    const ok = tryUndo({ ...start, player1CurrentPoints: 2 });
+    expect(ok.ok && ok.state.player1CurrentPoints).toBe(1);
+  });
+
+  it('RUL-003 AC1: the open set\'s history is checked against its score; one that does not agree is refused', () => {
+    const open = { ...createMatchScoreState(5, 1), player1CurrentPoints: 3, player2CurrentPoints: 2 };
+    expect(tryUndo({ ...open, pointHistory: [1, 2, 1, 2, 1] }).ok).toBe(true);
+    // More points than the score, or more for a player than that player has.
+    expect(tryUndo({ ...open, pointHistory: [1, 2, 1, 2, 1, 1] })).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(tryUndo({ ...open, pointHistory: [2, 2, 2] })).toEqual({ ok: false, reason: 'order_unknown' });
+    // A finished set whose history does not end with the winner's point.
+    const finished = { ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 5, pointHistory: [...Array<1 | 2>(11).fill(1), ...Array<1 | 2>(5).fill(2)] };
+    expect(tryUndo(finished)).toEqual({ ok: false, reason: 'order_unknown' });
+  });
+
+  it('RUL-003 AC1: at 11:10 without a history the leader scored last, because the set could only come from 10:10', () => {
+    const at = { ...createMatchScoreState(5, 1), player1CurrentPoints: 11, player2CurrentPoints: 10 };
+    const r = tryUndo(at);
+    expect(r.ok && [r.state.player1CurrentPoints, r.state.player2CurrentPoints]).toEqual([10, 10]);
+    const behind = tryUndo({ ...at, player1CurrentPoints: 10, player2CurrentPoints: 11 });
+    expect(behind.ok && [behind.state.player1CurrentPoints, behind.state.player2CurrentPoints]).toEqual([10, 10]);
+    // 12:11 too; but 10:10 itself and 9:8 are not forced.
+    expect(tryUndo({ ...at, player1CurrentPoints: 12, player2CurrentPoints: 11 }).ok).toBe(true);
+    expect(tryUndo({ ...at, player1CurrentPoints: 10, player2CurrentPoints: 10 })).toEqual({ ok: false, reason: 'order_unknown' });
+    expect(tryUndo({ ...at, player1CurrentPoints: 9, player2CurrentPoints: 8 })).toEqual({ ok: false, reason: 'order_unknown' });
+  });
+
+  it('RUL-003 AC4: nothing of the history is in a finished match\'s result: it keeps sets and winner only', () => {
+    const { final } = play([set911, set11_0, deuce, run(2, 11), flip(set911), flip(deuce), flip(set911)]);
+    expect(final.setPointHistory).toHaveLength(6);
+    const retired = retirementResult(final, 2);
+    expect(Object.keys(retired).sort()).toEqual(['sets', 'winner']);
+    expect(retired.sets.every((x) => Object.keys(x).sort().join() === 'player1Points,player2Points')).toBe(true);
+    expect(JSON.stringify(retired)).not.toContain('History');
+    expect(Object.keys(walkoverResult(1, 5)[0]).sort()).toEqual(['player1Points', 'player2Points']);
   });
 });
