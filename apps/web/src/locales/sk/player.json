@@ -1,1 +1,11 @@
-{}
+{
+  "notValidTitle": "Odkaz nie je platný",
+  "notValidText": "Tento osobný odkaz nie je platný. Spýtajte sa pri registrácii.",
+  "needLinkTitle": "Potrebujete osobný odkaz",
+  "needLinkText": "Stránka hráča sa otvára z osobného odkazu, ktorý dostanete pri registrácii. Ak ho nemáte, spýtajte sa pri registrácii.",
+  "registerText": "Ak ešte nemáte registráciu, môžete sa prihlásiť na stránke registrácie, ak je otvorená.",
+  "registerLink": "Na registráciu",
+  "unavailableTitle": "Stránku sa nepodarilo načítať",
+  "unavailableText": "Skontrolujte pripojenie a skúste to znova.",
+  "retryBtn": "Skúsiť znova"
+}
