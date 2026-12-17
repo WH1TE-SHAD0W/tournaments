@@ -175,6 +175,6 @@ describe('REG-005 AC2: the review screen accepts on the real server', () => {
     // The players are removed on the server meanwhile; the screen still shows the copy it read.
     await database.db.delete(players);
     fireEvent.click(acceptButton(await reviewItem('Ján Varga')));
-    expect(await screen.findByText(/Hráča sa v turnaji nenašiel/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hráč sa v turnaji nenašiel/)).toBeInTheDocument();
   }, 30_000);
 });

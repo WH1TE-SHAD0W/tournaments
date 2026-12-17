@@ -182,7 +182,7 @@
     },
     "done": "Hráč {{name}} je odhlásený.",
     "noAnswer": "Nie je isté, či sa hráč odhlásil: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Odhlásenie môžete odoslať znova; server ho uloží iba raz.",
-    "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.",
+    "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.",
     "refused": "Hráč nebol odhlásený. Nič sa nezmenilo.",
     "refuse": {
       "title": "Neprijať hráča {{name}}?",
@@ -231,7 +231,7 @@
     "accepted_other": "Hráči boli prijatí do turnaja: {{names}}.",
     "refusal": {
       "full": "Turnaj je plný, preto hráča nemožno prijať. Najprv treba zvýšiť limit hráčov.",
-      "gone": "Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.",
+      "gone": "Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.",
       "withdrawn": "Hráč bol medzitým odhlásený, preto ho nemožno prijať. Zoznam sa obnovuje.",
       "unknown": "Odpoveď servera nedorazila, preto nie je isté, či sa hráč prijal. Zoznam sa obnovuje. Prijatie môžete odoslať znova; server ho uloží iba raz.",
       "failed": "Hráča sa nepodarilo prijať.",

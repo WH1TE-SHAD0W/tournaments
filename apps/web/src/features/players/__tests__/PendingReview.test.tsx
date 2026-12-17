@@ -210,7 +210,7 @@ describe('REG-005 AC2: the admin reviews the pending and waitlisted players', ()
     fakeServer({ accepts: { p4: [{ status: 404, body: { code: 'NOT_FOUND' } }] } });
     renderScreen();
     fireEvent.click(acceptButton(await reviewItem('Martin Tóth')));
-    expect(await within(await reviewItem('Martin Tóth')).findByRole('alert')).toHaveTextContent('Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.');
+    expect(await within(await reviewItem('Martin Tóth')).findByRole('alert')).toHaveTextContent('Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.');
   });
 
   it('REG-005 AC2: an ended admin session (401) is said as the sign-in text', async () => {
