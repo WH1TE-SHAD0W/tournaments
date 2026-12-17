@@ -928,3 +928,41 @@ describe('REG-007 AC1: second review fixes of the add and edit form', () => {
     expect(db[0].name).toBe('Mária Kováčová');
   });
 });
+
+describe('REG-007 AC1: an open question about a lost add closes when the form changes', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('REG-007 AC1: a changed field closes the question, Escape closes it too, and the next save asks again with the new values', async () => {
+    const { calls } = fakeServer({ networkFailOnce: true });
+    renderScreen();
+    await rowOf('Mária Kováčová');
+    fireEvent.click(openAddButton());
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Szabová' } });
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '29' } });
+    fireEvent.change(document.getElementById('player-form-sex') as HTMLSelectElement, { target: { value: 'F' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('player-form-age') as HTMLInputElement, { target: { value: '30' } });
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Hráč už mohol byť uložený. Skontrolujte zoznam.')).toBeInTheDocument();
+    // A change to any field closes the question, so the next save cannot send the old values.
+    fireEvent.change(document.getElementById('player-form-name') as HTMLInputElement, { target: { value: 'Lucia Nová' } });
+    expect(screen.queryByText('Hráč už mohol byť uložený. Skontrolujte zoznam.')).toBeNull();
+    fireEvent.click(submitOf());
+    expect(await screen.findByText('Hráč už mohol byť uložený. Skontrolujte zoznam.')).toBeInTheDocument();
+    // Escape while the question is open goes back to the form.
+    fireEvent.keyDown(document.getElementById('player-form-name') as HTMLInputElement, { key: 'Escape' });
+    expect(screen.queryByText('Hráč už mohol byť uložený. Skontrolujte zoznam.')).toBeNull();
+    expect(formEl()).not.toBeNull();
+    expect(calls.filter((c) => c.method === 'POST').length).toBe(1);
+    fireEvent.click(submitOf());
+    fireEvent.click(await screen.findByRole('button', { name: 'Uložiť aj tak' }));
+    expect(await screen.findByText('Hráč bol pridaný.')).toBeInTheDocument();
+    const posts = calls.filter((c) => c.method === 'POST');
+    expect(posts.length).toBe(2);
+    expect(posts[1].body).toMatchObject({ name: 'Lucia Nová', age: 30 });
+  });
+});

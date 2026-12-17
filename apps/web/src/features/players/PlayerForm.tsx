@@ -267,9 +267,20 @@ export function PlayerForm({
     onClose();
   }
 
+  /** Any change to a field: the form keeps the new values, and an open question about an earlier add is closed. */
+  function change(patch: Partial<Values>) {
+    setValues((current) => ({ ...current, ...patch }));
+    setAddConflict(null);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
       event.stopPropagation();
+      // While the question is open, Escape goes back to the form, not to the close check.
+      if (addConflict) {
+        setAddConflict(null);
+        return;
+      }
       requestClose();
     }
   }
@@ -305,7 +316,7 @@ export function PlayerForm({
               value={values.name}
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={describedBy('name')}
-              onChange={(event) => setValues({ ...values, name: event.target.value })}
+              onChange={(event) => change({ name: event.target.value })}
             />
             {errors.name && <small id="player-form-name-error" role="alert">{errors.name}</small>}
           </label>
@@ -322,7 +333,7 @@ export function PlayerForm({
               value={values.age}
               aria-invalid={errors.age ? true : undefined}
               aria-describedby={describedBy('age')}
-              onChange={(event) => setValues({ ...values, age: event.target.value })}
+              onChange={(event) => change({ age: event.target.value })}
             />
             {errors.age && <small id="player-form-age-error" role="alert">{errors.age}</small>}
           </label>
@@ -335,7 +346,7 @@ export function PlayerForm({
               value={values.sex}
               aria-invalid={errors.sex ? true : undefined}
               aria-describedby={describedBy('sex')}
-              onChange={(event) => setValues({ ...values, sex: event.target.value as Values['sex'] })}
+              onChange={(event) => change({ sex: event.target.value as Values['sex'] })}
             >
               <option value="">{t('form.sex.choose')}</option>
               <option value="M">{t('sex.M')}</option>
@@ -356,7 +367,7 @@ export function PlayerForm({
               value={values.phone}
               aria-invalid={errors.phone ? true : undefined}
               aria-describedby={describedBy('phone')}
-              onChange={(event) => setValues({ ...values, phone: event.target.value })}
+              onChange={(event) => change({ phone: event.target.value })}
             />
             {errors.phone && <small id="player-form-phone-error" role="alert">{errors.phone}</small>}
           </label>
@@ -373,7 +384,7 @@ export function PlayerForm({
               value={values.email}
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={describedBy('email')}
-              onChange={(event) => setValues({ ...values, email: event.target.value })}
+              onChange={(event) => change({ email: event.target.value })}
             />
             {errors.email && <small id="player-form-email-error" role="alert">{errors.email}</small>}
           </label>
@@ -385,7 +396,7 @@ export function PlayerForm({
                 checked={values.parentConsent}
                 aria-invalid={errors.parentConsent ? true : undefined}
                 aria-describedby={describedBy('parentConsent')}
-                onChange={(event) => setValues({ ...values, parentConsent: event.target.checked })}
+                onChange={(event) => change({ parentConsent: event.target.checked })}
               />
               <span>{t('form.parentConsent.label')}</span>
               {errors.parentConsent && <small id="player-form-parentConsent-error" role="alert">{errors.parentConsent}</small>}
