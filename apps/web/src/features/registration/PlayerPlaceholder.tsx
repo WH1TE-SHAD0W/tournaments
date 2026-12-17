@@ -13,9 +13,9 @@ import { PlayerPage } from '@/features/player/PlayerPage';
 import type { PlayerPageData } from '@/features/player/player-model';
 
 /**
- * What the server said about one address token. `valid` is the placeholder for a working link (the player
- * view, DSH-006, is not built yet); `not-valid` is the neutral 404 (REG-003 item 4); `unavailable` is any other
- * failure, which never says the link is wrong.
+ * What the server said about one address token. `valid` opens the player page (DSH-006) with that answer;
+ * `not-valid` is the neutral 404 (REG-003 item 4); `unavailable` is any other failure, which never says the link
+ * is wrong.
  */
 type Answer = 'valid' | 'not-valid' | 'unavailable';
 type AnswerState = { token: string; attempt: number; result: Answer; page?: PlayerPageData; at?: number };

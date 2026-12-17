@@ -20,9 +20,32 @@ export type GroupView =
 export function groupView(page: PlayerPageData): GroupView {
   if (page.division === null) return { kind: 'none' };
   if (page.group === null) return { kind: 'hidden' };
-  if (page.group.position === null) return { kind: 'unknown' };
+  // Before any match is played every row is tied at the same place: that is not a place, so it is "not known yet".
+  if (page.group.position === null || page.group.standings.every((row) => row.played === 0)) return { kind: 'unknown' };
   if (page.group.tied) return { kind: 'tied', position: page.group.position };
   return { kind: 'placed', position: page.group.position };
+}
+
+/**
+ * The index of the player's own row in the group table, or -1. Two players with one name who are tied would both
+ * match on name and place, so the rows of the player's opponents are skipped first: a round-robin group meets every
+ * other member, so only the player's own row is left (DSH-006 AC1).
+ */
+export function ownRowIndex(page: PlayerPageData): number {
+  if (page.group === null || page.group.position === null) return -1;
+  const opponents = new Set(page.matches.flatMap((m) => (m.opponent ? [m.opponent.id] : [])));
+  const place = page.group.position;
+  return page.group.standings.findIndex(
+    (row) => !opponents.has(row.playerId) && row.position === place && row.name === page.player.name,
+  );
+}
+
+/**
+ * The round a match shows. Group matches have their round; playoff matches show none until the server names one
+ * (the round number is not shown for them), and the decider has none.
+ */
+export function roundShown(match: PlayerPageMatch): number | null {
+  return match.stage === 'group' ? match.round : null;
 }
 
 /** The rank of a match on the page: a match in play, then called, then scheduled, then played, then cancelled. */
@@ -88,6 +111,22 @@ export type CalledView = {
   tableLabel: string | null;
   opponent: string | null;
 };
+
+/**
+ * The key of one announcement: a call is read out once per match and table, so a called match that moves to another
+ * table is announced again, and a second call of another match is too (TAB-005 AC2).
+ */
+export function calledKey(called: CalledView): string {
+  return `${called.matchId}\n${called.tableLabel ?? ''}`;
+}
+
+/** Data older than this is said to be possibly old inside the banner (a call that may have changed). */
+export const STALE_AFTER_MS = 2 * 60_000;
+
+/** Whether the shown data is old: no good answer for two minutes, or a failed refresh (the caller passes the error). */
+export function isStale(updatedAt: number, now: number, failed: boolean): boolean {
+  return failed || now - updatedAt > STALE_AFTER_MS;
+}
 
 export function calledView(page: PlayerPageData): CalledView | null {
   if (page.called === null) return null;

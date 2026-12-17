@@ -30,7 +30,7 @@ function standing(position: number, playerId: string, name: string) {
 function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch {
   return {
     stage: 'group', round: 1, status: 'scheduled', called: false,
-    opponent: { id: 'p-peter', name: 'Peter Novák' }, tableLabel: null, sets: [], setsWon: null, setsLost: null, winner: null,
+    opponent: { id: 'p-peter', name: 'Peter Novák' }, tableLabel: null, tableId: null, sets: [], setsWon: null, setsLost: null, winner: null,
     ...over,
   };
 }
@@ -59,12 +59,12 @@ function reply(body: PlayerPageData) {
   return Promise.resolve({ status: 200, json: () => Promise.resolve(body) });
 }
 
-function renderPage(initial: PlayerPageData, opts: { client?: QueryClient; onGone?: () => void } = {}) {
+function renderPage(initial: PlayerPageData, opts: { client?: QueryClient; onGone?: () => void; updatedAt?: number } = {}) {
   const client = opts.client ?? new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } });
   const onGone = opts.onGone ?? vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <PlayerPage token={TOKEN} initialData={initial} initialUpdatedAt={Date.now()} onGone={onGone} />
+      <PlayerPage token={TOKEN} initialData={initial} initialUpdatedAt={opts.updatedAt ?? Date.now()} onGone={onGone} />
     </QueryClientProvider>,
   );
   return { client, onGone };
@@ -93,7 +93,7 @@ describe('DSH-006 AC1: the player page shows the group position, the matches and
     expect(screen.getByText('page.division|{"name":"Muži"}')).toBeTruthy();
     expect(screen.getByText('group.position|{"position":2}')).toBeTruthy();
     const table = screen.getByRole('table', { name: 'group.table' });
-    const own = within(table).getByText('group.you').closest('tr');
+    const own = within(table).getByText('group.you').closest('[role="row"]');
     expect(own?.textContent).toContain('Jakub Kováč');
     expect(within(table).getAllByRole('row')).toHaveLength(4);
   });
@@ -141,6 +141,19 @@ describe('DSH-006 AC1: the player page shows the group position, the matches and
     expect(screen.getByText('next.none')).toBeTruthy();
   });
 
+  it('DSH-006 AC1: with no next match a player still in the event is told none is set yet; a finished division or a withdrawn player gets the final text', () => {
+    const { client } = renderPage(answer({ nextMatch: null }));
+    expect(screen.getByText('next.none')).toBeTruthy();
+    expect(screen.queryByText('next.noneFinal')).toBeNull();
+    client.clear();
+    cleanup();
+    renderPage(answer({ nextMatch: null, division: { id: 'd-m', name: 'Muži', stage: 'completed' } }));
+    expect(screen.getByText('next.noneFinal')).toBeTruthy();
+    cleanup();
+    renderPage(answer({ nextMatch: null, player: { name: 'Jakub Kováč', withdrawn: true } }));
+    expect(screen.getByText('next.noneFinal')).toBeTruthy();
+  });
+
   it('DSH-006 AC1: a match with a result shows it from the player\'s side, with the set scores, and with a table', () => {
     renderPage(answer({
       matches: [
@@ -173,6 +186,37 @@ describe('DSH-006 AC1: the player page shows the group position, the matches and
     const list = screen.getByRole('region', { name: 'matches.heading' }).querySelector('ul')!;
     const statuses = within(list).getAllByRole('article').map((a) => a.querySelector('span.uppercase')?.textContent);
     expect(statuses).toEqual(['status.in_play', 'status.scheduled', 'status.completed', 'status.cancelled']);
+  });
+
+  it('DSH-006 AC1: the group name is printed as the server gives it, once', () => {
+    renderPage(answer());
+    expect(screen.getAllByText('Skupina A').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Skupina Skupina/)).toBeNull();
+  });
+
+  it('DSH-006 AC1: two tied players with one name: only the own row is marked', () => {
+    const body = answer();
+    body.group = {
+      id: 'g-a', name: 'Skupina A', position: 2, tied: true,
+      standings: [
+        standing(1, 'p-peter', 'Peter Novák'),
+        standing(2, 'p-other', 'Jakub Kováč'),
+        standing(2, ME, 'Jakub Kováč'),
+      ],
+    };
+    body.matches = [...body.matches, match({ id: 'm3', round: 3, opponent: { id: 'p-other', name: 'Jakub Kováč' } })];
+    renderPage(body);
+    const table = screen.getByRole('table', { name: 'group.table' });
+    expect(within(table).getAllByText('group.you')).toHaveLength(1);
+    // rows: header, Peter, the namesake (an opponent, not marked), the player (marked)
+    const rows = within(table).getAllByRole('row');
+    expect(rows[2]?.textContent).not.toContain('group.you');
+    expect(rows[3]?.textContent).toContain('group.you');
+  });
+
+  it('DSH-006 AC1: a playoff match shows no round number until the server names one', () => {
+    renderPage(answer({ matches: [match({ id: 'po', stage: 'playoff', round: 2, opponent: { id: 'p-eva', name: 'Eva Hudáková' } })] }));
+    expect(screen.queryByText('matches.round|{"round":2}')).toBeNull();
   });
 
   it('DSH-006 AC1: a playoff match with an unknown opponent says so instead of showing an empty place', () => {
@@ -248,6 +292,63 @@ describe('DSH-006 AC2, TAB-005 AC2: the called banner', () => {
     expect(mockPlayerGet).toHaveBeenCalledTimes(3);
     expect(changes.length).toBe(afterCall);
     observer.disconnect();
+  });
+});
+
+describe('DSH-006 AC2, TAB-005 AC2: the banner is never shown as current when it may be old', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('DSH-006 AC2: a failed refresh (offline) says inside the banner that the call may be old', async () => {
+    mockPlayerGet.mockImplementation(() => Promise.reject(new RpcError(503, 'INTERNAL_ERROR')));
+    renderPage(answer({ called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }));
+    await advance(PLAYER_POLL_MS);
+    const banner = await screen.findByRole('region', { name: 'called.title' });
+    await waitFor(() => expect(banner.textContent).toContain('called.stale'));
+  });
+
+  it('TAB-005 AC2: a page woken with data older than two minutes says the call may be old, and a fresh answer clears it', async () => {
+    const called = answer({ called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } });
+    mockPlayerGet.mockImplementation(() => reply(called));
+    renderPage(called, { updatedAt: Date.now() - 3 * 60_000 });
+    const banner = screen.getByRole('region', { name: 'called.title' });
+    expect(banner.textContent).toContain('called.stale');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await advance(PLAYER_VISIBLE_JITTER_MS);
+    await waitFor(() => expect(banner.textContent).not.toContain('called.stale'));
+  });
+
+  it('DSH-006 AC2: a refresh event (a call) asks the page again at once, before the timer', async () => {
+    mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } })));
+    const { client } = renderPage(answer());
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: liveKeys.player() });
+    });
+    await waitFor(() => expect(screen.getByRole('region', { name: 'called.title' })).toBeTruthy());
+    expect(mockPlayerGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('TAB-005 AC2: a call moved to another table is announced again, and a second call of another match is too', async () => {
+    mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } })));
+    renderPage(answer());
+    const region = document.querySelector<HTMLElement>('p.sr-only')!;
+    await advance(PLAYER_POLL_MS);
+    await waitFor(() => expect(region.textContent).toMatch(/label\\":\\"4\\"/));
+
+    mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm2', tableLabel: '5', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } })));
+    await advance(PLAYER_POLL_MS);
+    await waitFor(() => expect(region.textContent).toMatch(/label\\":\\"5\\"/));
+
+    mockPlayerGet.mockImplementation(() => reply(answer({ called: { matchId: 'm3', tableLabel: '5', opponent: { id: 'p-zuzana', name: 'Zuzana Balážová' } } })));
+    await advance(PLAYER_POLL_MS);
+    await waitFor(() => expect(region.textContent).toContain('Zuzana Balážová'));
   });
 });
 

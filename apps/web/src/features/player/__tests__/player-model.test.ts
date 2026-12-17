@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  calledKey,
   calledView,
   divisionCompleted,
+  isStale,
+  ownRowIndex,
+  roundShown,
   groupView,
   orderMatches,
   resultOf,
@@ -21,6 +25,7 @@ function match(over: Partial<PlayerPageMatch> & { id: string }): PlayerPageMatch
     called: false,
     opponent: { id: 'p-peter', name: 'Peter Novák' },
     tableLabel: null,
+    tableId: null,
     sets: [],
     setsWon: null,
     setsLost: null,
@@ -59,10 +64,71 @@ describe('DSH-006 AC1: the player page model', () => {
     expect(groupView(page({ group: null }))).toEqual({ kind: 'hidden' });
   });
 
-  it('DSH-006 AC1: a group that has not started has no position yet', () => {
+  it('DSH-006 AC1: a group whose place is not known yet shows no place', () => {
     const p = page();
     p.group!.position = null;
     expect(groupView(p)).toEqual({ kind: 'unknown' });
+  });
+
+  it('DSH-006 AC1: before any match is played everybody is tied at 1, so the place is not known yet, not "tied"', () => {
+    const p = page();
+    p.group = {
+      ...p.group!,
+      position: 1,
+      tied: true,
+      standings: p.group!.standings.map((row) => ({ ...row, position: 1, tied: true, played: 0, won: 0, lost: 0, points: 0 })),
+    };
+    expect(groupView(p)).toEqual({ kind: 'unknown' });
+    p.group!.standings[0]!.played = 1;
+    expect(groupView(p)).toEqual({ kind: 'tied', position: 1 });
+  });
+
+  it('DSH-006 AC1: the own row is the one of the player\'s non-opponents, so two tied players with one name are not both marked', () => {
+    const p = page({
+      matches: [match({ id: 'm1', opponent: { id: 'p-peter', name: 'Peter Novák' } })],
+    });
+    p.group = {
+      id: 'g-a', name: 'Skupina A', position: 2, tied: true,
+      standings: [
+        { position: 1, tied: false, playerId: 'p-peter', name: 'Peter Novák', played: 3, won: 3, lost: 0, points: 6, setsFor: 9, setsAgainst: 1, pointsFor: 99, pointsAgainst: 60 },
+        { position: 2, tied: true, playerId: 'p-other', name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 },
+        { position: 2, tied: true, playerId: ME, name: 'Jakub Kováč', played: 3, won: 2, lost: 1, points: 5, setsFor: 7, setsAgainst: 4, pointsFor: 90, pointsAgainst: 85 },
+      ],
+    };
+    // The namesake comes first in the table and is the player's opponent (p-other is in a match): the own row is the second.
+    p.matches.push(match({ id: 'm2', opponent: { id: 'p-other', name: 'Jakub Kováč' } }));
+    expect(ownRowIndex(p)).toBe(2);
+  });
+
+  it('DSH-006 AC1: a group with no place gives no own row', () => {
+    const p = page();
+    p.group!.position = null;
+    expect(ownRowIndex(p)).toBe(-1);
+  });
+
+  it('DSH-006 AC1: a playoff match shows no round number until the server names one; a group match shows its round', () => {
+    expect(roundShown(match({ id: 'g', stage: 'group', round: 3 }))).toBe(3);
+    expect(roundShown(match({ id: 'p', stage: 'playoff', round: 2 }))).toBeNull();
+    expect(roundShown(match({ id: 'd', stage: 'decider', round: 1 }))).toBeNull();
+  });
+
+  it('DSH-006 AC1: a retired match shows who retired and no set scores', () => {
+    const r = match({ id: 'r', status: 'retired', winner: 'me', sets: [{ mine: 11, theirs: 5 }], setsWon: 1, setsLost: 0 });
+    expect(resultOf(r)).toEqual({ kind: 'retired-for' });
+  });
+
+  it('TAB-005 AC2: the announcement key changes with the match and with its table, so a move is announced again', () => {
+    const a = { matchId: 'm2', tableLabel: '4', opponent: 'Eva Hudáková' };
+    expect(calledKey(a)).toBe(calledKey({ ...a }));
+    expect(calledKey(a)).not.toBe(calledKey({ ...a, tableLabel: '5' }));
+    expect(calledKey(a)).not.toBe(calledKey({ ...a, matchId: 'm3' }));
+  });
+
+  it('DSH-006 AC2: data older than two minutes, or from a failed refresh, is said to be possibly old', () => {
+    const now = 10_000_000;
+    expect(isStale(now - 60_000, now, false)).toBe(false);
+    expect(isStale(now - 120_001, now, false)).toBe(true);
+    expect(isStale(now, now, true)).toBe(true);
   });
 
   it('DSH-006 AC1: tied places say so with the shared place', () => {
