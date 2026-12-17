@@ -493,6 +493,8 @@ describe('LIV-004: listener reconnect and shutdown', () => {
 describe('LIV-004: only real tables are listened on; handshakes and readiness', () => {
   it('LIV-004: a flood of unknown table ids causes no LISTEN and at most one table read', async () => {
     let reads = 0;
+    await newTable(); // before the hub starts, so its first read (at once) already sees it
+    const total = (await listTableIds(ctx.db)).length;
     const r = await start({
       limits: { unknownRefreshMinMs: 60_000, maxMessagesPerWindow: 1000, maxBadMessages: 1000, maxPendingMessages: 1000 },
       tableIds: () => {
@@ -500,8 +502,6 @@ describe('LIV-004: only real tables are listened on; handshakes and readiness', 
         return listTableIds(ctx.db);
       },
     });
-    await newTable();
-    const total = (await listTableIds(ctx.db)).length;
     await waitFor(() => r.hub.stats().known === total); // the first read is done
     const channels = r.listener.getState().channels;
     const readsBefore = reads;

@@ -1,3 +1,4 @@
+import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { createDb, createPool } from './lib/db.js';
@@ -7,8 +8,6 @@ import { announceEmailStatus } from './lib/mailer.js';
 import { seedAdmins } from './modules/auth/seed.js';
 import { createLiveListener } from './modules/live/listener.js';
 import { listTableIds } from './modules/live/service.js';
-import { createDb, createPool } from './lib/db.js';
-import type { Server } from 'node:http';
 
 let env;
 try {
