@@ -13,7 +13,7 @@ Pages:
 - `admin-registration.md`: the registration window on the setup screen: open and close, the QR code and address, print, projected view (REG-001 item 1).
 - `admin-match-formats.md`: the sets of a match, per stage and round, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
-- `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007).
+- `admin-groups.md`: the groups board: moving and swapping players between groups (DIV-007), locking the groups and reading the schedule (DIV-008 AC1).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { adminRequest } from '../admin/admin-api';
+import type { StandingsReply } from './schedule-model';
 
 /** The divisions the board can show: the admin divisions list, shared with the divisions screen. */
 export function fetchDivisions(queryClient: QueryClient) {
@@ -20,4 +21,9 @@ export function swapPlayers(queryClient: QueryClient, input: { player1Id: string
 /** Move one player to another group of the same division (DIV-007 AC1). The server writes the audit entry. */
 export function movePlayer(queryClient: QueryClient, input: { playerId: string; targetGroupId: string }) {
   return adminRequest(queryClient, async () => (await api.api.admin.divisions.move.$post({ json: input })).json());
+}
+
+/** The locked groups of a division with their fixtures, from the public standings read (DIV-008 AC1; public fields only). */
+export function fetchSchedule(queryClient: QueryClient, divisionId: string): Promise<StandingsReply> {
+  return adminRequest(queryClient, async () => (await api.api.public.standings.$get({ query: { divisionId } })).json() as unknown as Promise<StandingsReply>);
 }

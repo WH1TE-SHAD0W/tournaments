@@ -59,6 +59,9 @@ full acceptance criteria.
   - `DIV-010` (items 1, 2, 3): The admin sets best of 3, 5 or 7 for the group stage, the preliminary round and each playoff round on the setup screen, and per division; a match keeps the sets it was created with (`apps/web/src/features/setup/MatchFormatPanel.tsx`, `DivisionFormatPanel.tsx`, `BestOfField.tsx`, `format-labels.ts`, `setup-model.ts`; server: `resolveMatchBestOf` and `createMatch` in `apps/server/src/modules/scoring/service.ts`).
   - `TAB-001` (item 1): The admin sets the tables on the setup screen: a label per table, 4 to 10 tables, one added or removed at a time, the removal asked first; the screen says how many are missing below 4 and why a button is off (`apps/web/src/features/setup/TablesPanel.tsx`, `TableRemoveDialog.tsx`, `tables-api.ts`, `tables-model.ts`; server: `apps/server/src/modules/tables/`). Item 2 on the screen waits for its issue.
 
+- **Partially delivered (remaining items await their issues):**
+  - `DIV-008` (item 1 partly): On the groups screen the admin locks the groups of the shown division, with the same confirmation as the divisions card (it names every group with fewer than two players, which gets no match), and reads each group's schedule by round, with the resting player of an odd group (`apps/web/src/features/groups/GroupsScreen.tsx`, `schedule-model.ts`; read: `GET /api/public/standings`). The Berger order within a round has no server field yet.
+
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).

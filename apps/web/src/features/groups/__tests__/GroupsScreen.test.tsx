@@ -11,7 +11,9 @@ interface Fake {
   groups: BoardGroup[];
   /** Groups per division id; a division not listed here answers `groups`. */
   groupsByDivision?: Record<string, BoardGroup[]>;
-  divisions: Array<{ id: string; name: string }>;
+  divisions: Array<{ id: string; name: string; stage?: string }>;
+  /** The public standings read (its locked groups with their fixtures), answered for the schedule panel. */
+  standings?: unknown;
   calls: Array<{ method: string; url: string; body?: unknown }>;
   mutate?: (method: string, url: string, body: unknown) => Response | null | Promise<Response>;
 }
@@ -55,6 +57,7 @@ function fakeServer(fake: Fake) {
     if (method === 'GET' && url.endsWith('/api/admin/divisions')) return reply(200, fake.divisions);
     const read = /\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url);
     if (method === 'GET' && read) return reply(200, fake.groupsByDivision?.[read[1]] ?? fake.groups);
+    if (method === 'GET' && url.includes('/api/public/standings')) return reply(200, fake.standings ?? { divisions: [] });
     const custom = await fake.mutate?.(method, url, body);
     if (custom) return custom;
     throw new Error(`unexpected ${method} ${url}`);
@@ -376,5 +379,142 @@ describe('DIV-007 AC1: the admin groups board', () => {
     failing = false;
     fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
     expect(await screen.findByRole('region', { name: 'Skupina 1' })).toBeInTheDocument();
+  });
+});
+
+describe('DIV-008 AC1: the groups screen locks the division and shows the schedule of each group', () => {
+  // Three players in one group (Berger rounds 1 to 3, each with one bye), one player in the other.
+  const before = (): BoardGroup[] => [
+    { id: 'g-1', name: 'Skupina 1', locked: false, pinned: false, members: [
+      { playerId: 'p-peter', name: 'Peter Novák', position: 1, pinned: false, preAssigned: false },
+      { playerId: 'p-jozef', name: 'Jozef Horváth', position: 2, pinned: false, preAssigned: false },
+      { playerId: 'p-maria', name: 'Mária Kováčová', position: 3, pinned: false, preAssigned: false },
+    ] },
+    { id: 'g-2', name: 'Skupina 2', locked: false, pinned: false, members: [{ playerId: 'p-martin', name: 'Martin Tóth', position: 1, pinned: false, preAssigned: false }] },
+  ];
+  const locked = (groups: BoardGroup[]): BoardGroup[] => groups.map((g) => ({ ...g, locked: true }));
+  const fixture = (id: string, round: number, a: [string, string] | null, b: [string, string] | null) => ({
+    id,
+    round,
+    status: 'scheduled',
+    called: false,
+    playerA: a ? { id: a[0], name: a[1] } : null,
+    playerB: b ? { id: b[0], name: b[1] } : null,
+    tableLabel: null,
+  });
+  const schedule = () => ({
+    divisions: [
+      {
+        id: 'div-a',
+        name: 'Muži',
+        stage: 'group_stage',
+        groups: [
+          {
+            id: 'g-1',
+            name: 'Skupina 1',
+            standings: [],
+            fixtures: [
+              fixture('m-2', 2, ['p-peter', 'Peter Novák'], ['p-jozef', 'Jozef Horváth']),
+              fixture('m-1', 1, ['p-jozef', 'Jozef Horváth'], ['p-maria', 'Mária Kováčová']),
+              fixture('m-3', 3, ['p-maria', 'Mária Kováčová'], ['p-peter', 'Peter Novák']),
+            ],
+          },
+          { id: 'g-2', name: 'Skupina 2', standings: [], fixtures: [] },
+        ],
+      },
+    ],
+  });
+  let fake: Fake;
+
+  beforeEach(() => {
+    fake = { groups: before(), divisions: [{ id: 'div-a', name: 'Muži', stage: 'started' }], calls: [] };
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('DIV-008 AC1: the lock is offered only for a started division, and its confirmation names the groups and the group with no match', async () => {
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Zamknú sa 2 skupiny.')).toBeInTheDocument();
+    expect(within(dialog).getByText('V skupinách sú 4 hráči.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
+    expect(fake.calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('DIV-008 AC1: no lock button for a division that is not started', async () => {
+    fake.divisions = [{ id: 'div-a', name: 'Muži', stage: 'group_stage' }];
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+  });
+
+  it('DIV-008 AC1: confirming the lock sends it, then reads the groups, the division list and the schedule again', async () => {
+    fakeServer(fake);
+    fake.mutate = (method, url) => {
+      if (method === 'POST' && url === '/api/admin/divisions/div-a/lock') {
+        fake.groups = locked(fake.groups);
+        fake.divisions = [{ id: 'div-a', name: 'Muži', stage: 'group_stage' }];
+        fake.standings = schedule();
+        return reply(200, { groups: fake.groups.map((g) => ({ id: g.id, name: g.name, locked: true })), matchesCount: 3 });
+      }
+      return null;
+    };
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' }));
+    expect(await screen.findByText('Skupiny kategórie Muži sú zamknuté. Vytvorili sa 3 zápasy.')).toBeInTheDocument();
+    expect(fake.calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/admin/divisions/div-a/lock']);
+    expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+  });
+
+  it('DIV-008 AC1: before the lock the schedule says so and shows no invented fixture', async () => {
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    expect(await screen.findByRole('heading', { name: 'Rozpis skupinových zápasov' })).toBeInTheDocument();
+    expect(await screen.findByText(/Rozpis tejto skupiny ešte nie je/)).toBeInTheDocument();
+    expect(screen.queryByText(/proti/)).not.toBeInTheDocument();
+  });
+
+  it('DIV-008 AC1: after the lock the schedule lists each round in the server order, names the resting player of an odd group, and filters by round', async () => {
+    fake.groups = locked(before());
+    fake.standings = schedule();
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    const panel = await screen.findByRole('region', { name: 'Rozpis skupinových zápasov' });
+    expect(await within(panel).findByRole('region', { name: '1. kolo' })).toHaveTextContent('Odpočíva: Peter Novák');
+    expect(within(panel).getByRole('region', { name: '2. kolo' })).toHaveTextContent('Odpočíva: Mária Kováčová');
+    expect(within(panel).getByRole('region', { name: '3. kolo' })).toHaveTextContent('Odpočíva: Jozef Horváth');
+    const order = within(panel).getAllByRole('article').map((a) => a.querySelector('strong')?.textContent);
+    expect(order).toEqual(['Jozef Horváth proti Mária Kováčová', 'Peter Novák proti Jozef Horváth', 'Mária Kováčová proti Peter Novák']);
+    fireEvent.change(within(panel).getByLabelText('Kolo rozpisu'), { target: { value: '2' } });
+    expect(within(panel).getAllByRole('article')).toHaveLength(1);
+    expect(within(panel).getAllByRole('article')[0]).toHaveTextContent('Peter Novák proti Jozef Horváth');
+  });
+
+  it('DIV-008 AC1: a locked group with fewer than two players says it has no matches', async () => {
+    fake.groups = locked(before());
+    fake.standings = schedule();
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    fireEvent.change(await screen.findByLabelText('Skupina'), { target: { value: 'g-2' } });
+    expect(await screen.findByText('V tejto skupine nebudú žiadne zápasy: má menej ako dvoch hráčov.')).toBeInTheDocument();
   });
 });
