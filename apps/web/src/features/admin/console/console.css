@@ -8,6 +8,7 @@
 .admin-brand-mark { width: 22px; height: 22px; border-radius: 5px; background: var(--primary-gradient); }
 .admin-top-context { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font: 650 10px var(--font-mono); letter-spacing: .08em; }
 .admin-top-context > span:not(.admin-context-dot) { color: var(--primary); }
+.admin-top-sep::before { content: '/'; }
 .admin-context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 9px color-mix(in srgb, var(--primary), transparent 55%); }
 .admin-header-actions { display: flex; align-items: center; gap: 18px; margin-left: auto; }
 .admin-user { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px; }

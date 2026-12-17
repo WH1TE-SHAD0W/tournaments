@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({ pathname: mockPath }),
   Outlet: () => <SectionPlaceholder id="audit" />,
-  Link: ({ children, to, className, ...rest }: { children: React.ReactNode; to: string; className?: string; 'aria-current'?: string }) => (
+  Link: ({ children, to, className, ...rest }: { children: React.ReactNode; to: string; className?: string; 'aria-current'?: 'page' }) => (
     <a href={to} className={className} {...rest}>
       {children}
     </a>
@@ -85,7 +85,8 @@ describe('ADM-001 AC2: admin console frame', () => {
   it('ADM-001 AC2: every section has all four texts, and no prototype-only notice is built', () => {
     for (const s of ADMIN_SECTIONS) {
       for (const field of ['label', 'eyebrow', 'title', 'description']) {
-        expect(i18n.t(`console.sections.${s.id}.${field}`, { ns: 'admin' }), `${s.id}.${field}`).not.toContain('console.sections');
+        const translate = i18n.t as unknown as (key: string, options: object) => string;
+        expect(translate(`console.sections.${s.id}.${field}`, { ns: 'admin' }), `${s.id}.${field}`).not.toContain('console.sections');
       }
     }
     expect(JSON.stringify(skAdmin)).not.toMatch(/PROTOTYP|NESYNCHRONIZ|IBA MIESTNY|MIESTNA UKÁŽKA|Zmeny zostávajú v tomto zariadení/);

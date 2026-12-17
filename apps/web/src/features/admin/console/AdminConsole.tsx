@@ -6,7 +6,6 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSessionUser, signOut } from '../auth-api';
-import { SESSION_KEY } from '../session';
 import { ADMIN_SECTIONS } from './sections';
 
 interface TournamentInfo {
@@ -73,7 +72,7 @@ export function AdminConsole() {
         </Link>
         <div className="admin-top-context">
           <span className="admin-context-dot" />
-          {t('console.context')} <span>/</span> {t('console.role')}
+          {t('console.context')} <span className="admin-top-sep" aria-hidden="true" /> {t('console.role')}
         </div>
         <div className="admin-header-actions">
           {user.data && <span className="admin-user">{user.data}</span>}
