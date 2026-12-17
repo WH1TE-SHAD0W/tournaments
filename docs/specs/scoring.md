@@ -23,7 +23,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   5. Default: a device is told apart by its signed device cookie and by the device id the phone sends
      in the `X-Device-Id` header; a phone that has no cookie gets one at its first wrong answer, which
      counts for it but does not skip the line below (only a correct PIN earns that). The PIN version is
-     part of what is counted, so a PIN change gives every device fresh tries. After a PIN change every phone starts without it, so change the PIN before play starts, not during it. The shared venue address is
+     part of what is counted, so a PIN change gives every device fresh tries. It also takes the proven
+     cookie from every phone, so change the PIN before play starts, not during it. The shared venue address is
      never locked: after 100 tries in 10 minutes from one address, tries without a proven device cookie wait
      in a line, one at a time per address, each held 1.5 to 2 seconds, with at most 2 PIN checks at once in
      the server (a gate of their own, apart from the admin sign-in). A full line (20 waiting) or 10 seconds
