@@ -29,7 +29,12 @@ The conventions every module follows, and what it takes to run the app reliably 
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
   2. They return public fields only (PRV-001) and need no login.
-- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+  3. `GET /api/config` gives the web app its public settings at start, so one image serves staging
+     and production: the Turnstile site key and the address (DSN) the browser reports errors to,
+     each a text or `null`. It returns nothing else (no secret, player or tournament data), reads a
+     fixed list of two settings rather than the whole environment, and may be cached for a short time.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 3 added for #699:
+  the browser learns its public settings from the server at run time instead of at build time.
 
 ### PLT-003 Security headers
 - **Status:** accepted
