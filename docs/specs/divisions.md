@@ -25,7 +25,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** implemented
-- **Delivered by:** #113
+- **Delivered by:** #113 (suggestion), #289 (review screen)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.

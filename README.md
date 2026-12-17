@@ -47,6 +47,7 @@ full acceptance criteria.
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
 - **Implemented:**
   - `DIV-001`: A new tournament gets the divisions `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+` and `Ženy` with their age ranges and sex rules (`createDefaultDivisions`, `apps/server/src/modules/divisions/service.ts`). On the divisions screen the admin edits a division's age range and sex rule until its groups are generated; "Bez hornej hranice" means no upper limit (`apps/web/src/features/divisions/`, `PATCH /api/admin/divisions/:id`). Ages are stored as typed.
+  - `DIV-002` (items 1, 2, 3, 4): The admin sees the suggested split of the pool with the count per division, the players no division fits (with the reason) and the divisions under 3 players, and changes, leaves out or accepts single players; nothing is assigned before the accept and a manual move is never overwritten (`apps/web/src/features/divisions/SplitSuggestionCard.tsx`, `SplitReviewDialog.tsx`, `split-model.ts`, `split-api.ts`; server: `getDivisionSuggestion` and `acceptDivisionSplit` in `apps/server/src/modules/divisions/service.ts`).
   - `DIV-010` (items 1, 2, 3): The admin sets best of 3, 5 or 7 for the group stage, the preliminary round and each playoff round on the setup screen, and per division; a match keeps the sets it was created with (`apps/web/src/features/setup/MatchFormatPanel.tsx`, `DivisionFormatPanel.tsx`, `BestOfField.tsx`, `format-labels.ts`, `setup-model.ts`; server: `resolveMatchBestOf` and `createMatch` in `apps/server/src/modules/scoring/service.ts`).
   - `TAB-001` (item 1): The admin sets the tables on the setup screen: a label per table, 4 to 10 tables, one added or removed at a time, the removal asked first; the screen says how many are missing below 4 and why a button is off (`apps/web/src/features/setup/TablesPanel.tsx`, `TableRemoveDialog.tsx`, `tables-api.ts`, `tables-model.ts`; server: `apps/server/src/modules/tables/`). Item 2 on the screen waits for its issue.
 
@@ -74,7 +75,7 @@ full acceptance criteria.
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
+The remaining application modules (`REG`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001`, `DIV-002` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
