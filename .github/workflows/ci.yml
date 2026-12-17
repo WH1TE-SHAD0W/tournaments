@@ -113,17 +113,18 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [checks, tests, playwright-webkit]
+    needs: [checks, tests, playwright-webkit, image-smoke]
     if: always()
     env:
       CHECKS: ${{ needs.checks.result }}
       TESTS: ${{ needs.tests.result }}
       PLAYWRIGHT_WEBKIT: ${{ needs.playwright-webkit.result }}
+      IMAGE_SMOKE: ${{ needs.image-smoke.result }}
     steps:
       - name: All checks and tests passed
         run: |
-          echo "checks: $CHECKS, tests: $TESTS, playwright-webkit: $PLAYWRIGHT_WEBKIT"
-          [ "$CHECKS" = success ] && [ "$TESTS" = success ] || exit 1
+          echo "checks: $CHECKS, tests: $TESTS, playwright-webkit: $PLAYWRIGHT_WEBKIT, image-smoke: $IMAGE_SMOKE"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$IMAGE_SMOKE" = success ] || exit 1
           case "$PLAYWRIGHT_WEBKIT" in success | skipped) ;; *) exit 1 ;; esac
 
   playwright-webkit:
@@ -180,3 +181,75 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Builds the image from the Dockerfile and starts it the way compose/compose.yml does:
+  # migrate, then app, then GET /health must answer 200 and every migration must be applied.
+  # Nothing is pushed. Secrets are generated here, two different ones, and never printed.
+  image-smoke:
+    name: image smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: tournaments_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (no push)
+        run: docker build -t tournaments:ci -f Dockerfile .
+
+      - name: Run migrate, then start app, then wait for health
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_smoke
+        run: |
+          set -eu
+          # Two different throwaway secrets, generated per run; values are never printed.
+          BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          REFEREE_COOKIE_SECRET="$(openssl rand -hex 32)"
+          COMMON_ENV="-e NODE_ENV=production -e PORT=3000 -e DATABASE_URL=$DATABASE_URL -e APP_ORIGIN=https://ci.example.test -e BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET -e REFEREE_COOKIE_SECRET=$REFEREE_COOKIE_SECRET"
+          # Same order as compose: migrate first (one-off, must exit 0), then app.
+          docker run --rm --network host $COMMON_ENV tournaments:ci node apps/server/dist/db/migrate.js
+          docker run -d --name app --network host $COMMON_ENV tournaments:ci
+          code=000
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health || true)
+            [ "$code" = 200 ] && break
+            sleep 2
+          done
+          echo "GET /health -> $code"
+          [ "$code" = 200 ] || exit 1
+
+      - name: Check applied migrations match the journal
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_smoke
+        run: |
+          set -eu
+          expected=$(node -p "require('./apps/server/migrations/meta/_journal.json').entries.length")
+          applied=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM drizzle.__drizzle_migrations")
+          echo "migrations applied: $applied, journal entries: $expected"
+          [ "$applied" = "$expected" ] || exit 1
+
+      - name: Print app and migrate logs on failure
+        if: failure()
+        run: |
+          docker logs app || true
+          docker ps -a || true
+
+      - name: Remove app container
+        if: always()
+        run: docker rm -f app || true
