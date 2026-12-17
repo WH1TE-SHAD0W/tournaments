@@ -128,7 +128,8 @@ const keyOf = (round: number, position: number): string => `R${round}M${position
  * Builds the bracket for seeded qualifiers (RUL-011 AC1-AC3). Byes mode: the bracket is the next
  * power of two and the top seeds get the byes. Play-in mode: the lowest qualifiers play a
  * preliminary round into a main bracket of the largest power of two not above n. With two real
- * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
+ * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted;
+ * seeds must be 1..n and player ids unique (a `RangeError` otherwise).
  *
  * Group-mates are kept apart in a player's first match wherever possible (AC5): seeds stay as
  * given and only the weaker side of each first-match pair is rearranged. The number of
@@ -145,6 +146,9 @@ export function buildBracket(
   bySeed.forEach((q, i) => {
     if (q.seed !== i + 1) throw new RangeError('seeds must be 1..n, each once');
   });
+  if (new Set(bySeed.map((q) => q.playerId)).size !== n) {
+    throw new RangeError('player ids must be unique');
+  }
   if (n < 2) return { mode, size: n, rounds: 0, matches: [], byes: [], groupClashes: 0 };
 
   const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
