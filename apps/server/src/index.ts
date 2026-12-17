@@ -1,7 +1,9 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
+import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { createLiveListener } from './modules/live/listener.js';
+import type { Server } from 'node:http';
 
 let env;
 try {
@@ -21,6 +23,10 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
 });
 
+/** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
+const liveHub = createLiveHub({ listener: liveListener, appOrigin: env.APP_ORIGIN });
+attachLiveHub(server as Server, liveHub);
+
 let shuttingDown = false;
 
 function shutdown(signal: NodeJS.Signals): void {
@@ -29,7 +35,8 @@ function shutdown(signal: NodeJS.Signals): void {
   }
   shuttingDown = true;
   console.log(`Received ${signal}, shutting down HTTP server`);
-  void liveListener.stop();
+  // close sockets with 1012 so clients reconnect to the next instance, then stop the listener
+  void liveHub.close().then(() => liveListener.stop());
   server.close((err) => {
     if (err) {
       console.error('Error while closing HTTP server', err);

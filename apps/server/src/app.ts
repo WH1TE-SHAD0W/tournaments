@@ -78,7 +78,9 @@ export function createApp(options: CreateAppOptions = {}) {
     .use('*', requestLogger(options.logger))
     .use('*', securityHeaders())
     .all('/api', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
-    .route('/api', api);
+    .route('/api', api)
+    // Real upgrades are answered by the live hub before Hono sees them; a plain request must not reach the SPA fallback.
+    .all('/ws', (c) => errorResponse(c, 400, ERROR_CODES.BAD_REQUEST));
 
   if (existsSync(staticDir)) {
     const staticAssets = serveStatic({ root: staticDir });
