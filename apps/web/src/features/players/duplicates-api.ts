@@ -1,7 +1,5 @@
-import { hc } from 'hono/client';
-import type { AppType } from '@tournaments/server/rpc';
 import { api } from '@/lib/api';
-import { RpcError, RpcNetworkError, randomRequestId } from '@/lib/rpc';
+import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import type { ErrorCode } from '@tournaments/server/lib/errors';
 import { adminKey } from '../admin/admin-api';
 import type { PlayerSex, PlayerSource, PlayerStatus } from './players-api';
@@ -28,10 +26,12 @@ export interface DuplicatePair {
   b: DuplicatePlayer;
 }
 
-/** The server's answer to a merge: the kept record, and what moved. No removed id comes back. */
-export type MergeAnswer =
-  | { kind: 'merged'; keptId: string; movedMatches: number; movedMembership: boolean }
-  | { kind: 'answer'; status: number; code: string; reason?: string; matchCount: number };
+/** What the server saved by a merge: the kept record, and what moved. No removed id comes back. */
+export interface MergedAnswer {
+  keptId: string;
+  movedMatches: number;
+  movedMembership: boolean;
+}
 
 /** Cache key of the pairs; under `adminKey()`, so a sign-out drops it with the other admin answers. */
 export const duplicatesKey = () => [...adminKey('players', 'duplicates')] as const;
@@ -79,80 +79,21 @@ export async function fetchDuplicatePairs(): Promise<DuplicatePair[]> {
 }
 
 /**
- * The merge goes through its own typed client, not the shared one: the shared client throws on every
- * refusal and keeps only the code, so the reason and the matches in the way of a 409 would be lost (REG-004 AC2).
- * The request id follows the same rule as the shared client (PLT-001 AC2): a request repeated after no answer
- * keeps its id, so the server saves it once; any answer, a refusal included, ends the id, and so does a changed
- * choice, whose body differs.
+ * Merges the other record of a pair into the kept one (REG-004 AC2), through the shared typed client: its request id
+ * is kept while no answer is stored (lib/rpc). Resolves with what was saved. A refusal, a 404 or a 401 rejects with
+ * RpcError, which carries the reason and the match ids of a refusal. A 2xx without the kept id does not say what was
+ * saved: it rejects with RpcNetworkError, which the screen reads as "not sure".
  */
-const PENDING_LIMIT = 20;
-const NO_ANSWER_STATUSES = new Set([429, 502, 503, 504]);
-const ANSWER_TIMEOUT_MS = 20_000;
-/** Body text (which holds the two ids) -> the request id of the attempt that got no answer. */
-const unanswered = new Map<string, string>();
-
-async function mergeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const body = typeof init?.body === 'string' ? init.body : '';
-  const requestId = unanswered.get(body) ?? randomRequestId();
-  unanswered.delete(body);
-  if (body) unanswered.set(body, requestId);
-  while (unanswered.size > PENDING_LIMIT) unanswered.delete(unanswered.keys().next().value as string);
-  const headers = new Headers(init?.headers);
-  headers.set('X-Request-ID', requestId);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ANSWER_TIMEOUT_MS);
-  let text: string;
-  let status: number;
-  let statusText: string;
-  let responseHeaders: Headers;
-  try {
-    const received = await fetch(input, { ...init, headers, signal: controller.signal });
-    status = received.status;
-    statusText = received.statusText;
-    responseHeaders = received.headers;
-    // The body is read in full here: an answer cut off on the way is no answer, and keeps its id.
-    text = await received.text();
-  } catch {
-    throw new RpcNetworkError(controller.signal.aborted);
-  } finally {
-    clearTimeout(timer);
+export async function mergeDuplicates(keepId: string, removeId: string): Promise<MergedAnswer> {
+  const res = await api.api.admin.players.merge.$post({ json: { keepId, removeId } });
+  const body: unknown = await res.json();
+  if (typeof body === 'object' && body !== null && 'keptId' in body && typeof body.keptId === 'string') {
+    const saved = body as { keptId: string; movedMatches?: unknown; movedMembership?: unknown };
+    return {
+      keptId: saved.keptId,
+      movedMatches: typeof saved.movedMatches === 'number' ? saved.movedMatches : 0,
+      movedMembership: saved.movedMembership === true,
+    };
   }
-  // A request still running with this id (REQUEST_IN_PROGRESS) and a gateway or rate-limit answer say nothing
-  // about the save, so the id stays; the server stores every other answer under its id, so that id is over.
-  let code: string | undefined;
-  try {
-    code = (JSON.parse(text) as { code?: string }).code;
-  } catch {
-    code = undefined;
-  }
-  if (!NO_ANSWER_STATUSES.has(status) && code !== 'REQUEST_IN_PROGRESS') unanswered.delete(body);
-  return new Response(text, { status, statusText, headers: responseHeaders });
-}
-
-const mergeRoute = hc<AppType>('', { fetch: mergeFetch }).api.admin.players.merge;
-
-/**
- * Merges the other record of a pair into the kept one (REG-004 AC2). Resolves with the server's answer, whatever it
- * is; rejects with RpcNetworkError when no answer arrived (connection lost, timeout), which the screen reports as unknown.
- */
-export async function mergeDuplicates(keepId: string, removeId: string): Promise<MergeAnswer> {
-  const res = await mergeRoute.$post({ json: { keepId, removeId } });
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    return { kind: 'answer', status: res.status, code: 'INTERNAL_ERROR', matchCount: 0 };
-  }
-  if (res.ok && typeof body === 'object' && body !== null && 'keptId' in body) {
-    const merged = body as { keptId: string; movedMatches: number; movedMembership: boolean };
-    return { kind: 'merged', keptId: merged.keptId, movedMatches: merged.movedMatches, movedMembership: merged.movedMembership };
-  }
-  const failure = (typeof body === 'object' && body !== null ? body : {}) as { code?: string; reason?: string; matchIds?: unknown };
-  return {
-    kind: 'answer',
-    status: res.status,
-    code: failure.code ?? 'INTERNAL_ERROR',
-    ...(typeof failure.reason === 'string' ? { reason: failure.reason } : {}),
-    matchCount: Array.isArray(failure.matchIds) ? failure.matchIds.length : 0,
-  };
+  throw new RpcNetworkError(false);
 }

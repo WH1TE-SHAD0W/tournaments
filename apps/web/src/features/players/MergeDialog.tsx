@@ -1,31 +1,49 @@
 import { useEffect, useRef } from 'react';
 import { Copy, X } from 'lucide-react';
+import { recordLabel } from './duplicates-model';
 import { useTranslation } from 'react-i18next';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
+/** One record as the card shows it: what identifies it (the registration time, source, status, division) and its name. */
+export interface RecordView {
+  name: string;
+  /** The registration time as text; `null` when the record has none. */
+  when: string | null;
+  source: string;
+  status: string;
+  division: string;
+}
+
 /**
- * The merge confirmation (REG-004 AC2), a real dialog. The text says what merge.ts does: whose data stays, that the other
- * record is deleted for good, that its personal link stops at once and which link the player uses from now on, and that
- * its group place and matches move to the kept record. The focus starts on Cancel; Tab stays inside; Escape closes unless
- * the merge is on its way. The screen closes it when the answer comes.
+ * The merge confirmation (REG-004 AC2), a real dialog, true to merge.ts: the record that stays and the one that is deleted
+ * are shown in their own blocks, each with its registration time, so two records with the same name stay apart. The text
+ * says whose data stays (the kept record's; the deleted record's phone and e-mail are lost even when the kept one has none),
+ * that the deleted record is gone for good, that its personal link stops at once, which link the player uses from now on,
+ * what happens to the division, and that its group place and matches move to the kept record. The focus starts on Cancel;
+ * Tab stays inside; Escape closes unless the merge is on its way. The screen closes it when the answer comes.
  */
 export function MergeDialog({
-  keptName,
-  removedName,
+  kept,
+  removed,
   busy,
+  onSwap,
   onCancel,
   onConfirm,
 }: {
-  keptName: string;
-  removedName: string;
+  kept: RecordView;
+  removed: RecordView;
   busy: boolean;
+  /** Swaps the two: the other record stays (the admin's choice is kept for the pair). */
+  onSwap: () => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const { t } = useTranslation('players');
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const keptLabel = recordLabel(kept, t);
+  const removedLabel = recordLabel(removed, t);
 
   // The focus moves into the dialog, onto the safe default.
   useEffect(() => {
@@ -75,18 +93,31 @@ export function MergeDialog({
       <section ref={dialog} tabIndex={-1} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="merge-title" aria-describedby="merge-text">
         <header className="admin-dialog-heading">
           <Copy aria-hidden="true" />
-          <h2 id="merge-title">{t('duplicates.dialog.title', { removed: removedName, kept: keptName })}</h2>
+          <h2 id="merge-title">{t('duplicates.dialog.title', { removed: removedLabel, kept: keptLabel })}</h2>
           <button type="button" className="admin-icon-button" aria-label={t('duplicates.dialog.close')} onClick={onCancel} disabled={busy}>
             <X aria-hidden="true" />
           </button>
         </header>
         <div id="merge-text" className="admin-dialog-text">
-          <p>{t('duplicates.dialog.keeps', { kept: keptName })}</p>
-          <p>{t('duplicates.dialog.removed', { removed: removedName })}</p>
-          <p>{t('duplicates.dialog.link', { removed: removedName, kept: keptName })}</p>
-          <p>{t('duplicates.dialog.moves', { kept: keptName })}</p>
+          <section className="admin-duplicate-block" data-record="kept">
+            <h3>{t('duplicates.dialog.keptHeading')}</h3>
+            <RecordLines record={kept} />
+          </section>
+          <section className="admin-duplicate-block" data-record="removed">
+            <h3>{t('duplicates.dialog.removedHeading')}</h3>
+            <RecordLines record={removed} />
+          </section>
+          <p>{t('duplicates.dialog.keeps', { kept: keptLabel })}</p>
+          <p>{t('duplicates.dialog.removedGone', { removed: removedLabel })}</p>
+          <p>{t('duplicates.dialog.contactLost')}</p>
+          <p>{t('duplicates.dialog.link', { kept: keptLabel })}</p>
+          <p>{t('duplicates.dialog.moves')}</p>
+          <p>{t('duplicates.dialog.division')}</p>
         </div>
         <div className="admin-dialog-actions">
+          <button type="button" className="admin-secondary-button" onClick={onSwap} disabled={busy}>
+            {t('duplicates.dialog.swap')}
+          </button>
           <button type="button" className="admin-secondary-button" ref={cancel} onClick={onCancel} disabled={busy}>
             {t('duplicates.dialog.cancel')}
           </button>
@@ -96,5 +127,20 @@ export function MergeDialog({
         </div>
       </section>
     </div>
+  );
+}
+
+function RecordLines({ record }: { record: RecordView }) {
+  const { t } = useTranslation('players');
+  return (
+    <ul className="admin-duplicate-lines">
+      <li>
+        <strong>{record.name}</strong>
+      </li>
+      <li>{record.when ? t('review.registered', { when: record.when }) : t('duplicates.noTime')}</li>
+      <li>{record.source}</li>
+      <li>{record.status}</li>
+      <li>{record.division}</li>
+    </ul>
   );
 }

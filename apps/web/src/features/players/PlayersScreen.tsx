@@ -16,6 +16,7 @@ import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
+import { duplicatesKey } from './duplicates-api';
 import { waitingOldestFirst } from './waiting';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
@@ -150,6 +151,7 @@ export function PlayersScreen() {
     void queryClient.invalidateQueries({ queryKey: divisionsKey });
     void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
     void queryClient.invalidateQueries({ queryKey: adminKey('players', 'target-groups') });
+    void queryClient.invalidateQueries({ queryKey: duplicatesKey() });
   }
 
   function moved(outcome: MoveOutcome) {
@@ -232,6 +234,7 @@ export function PlayersScreen() {
     // The list is refreshed after every save; a new player enters the pool without a division, and an edit never
     // moves a player, so the division options (names only) do not change.
     void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+    void queryClient.invalidateQueries({ queryKey: duplicatesKey() });
     if (result.kind === 'edited') {
       setNotice(t('notice.edited'));
     } else {
@@ -339,6 +342,7 @@ export function PlayersScreen() {
         />
         <DuplicatePairs
           disabled={withdrawing !== null || form !== null || moving}
+          actionToken={actionToken}
           onMerged={(removedId) => {
             // A merged-away record leaves the bulk selection: the server no longer has him (REG-004 AC2).
             setSelected((current) => {
