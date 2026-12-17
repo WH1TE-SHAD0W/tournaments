@@ -42,6 +42,27 @@
 .admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
 
+/* The match format (DIV-010): the per-division list with each division's effective values, and its editor. */
+.admin-setup .admin-setup-formats .admin-setup-form { margin-top: 14px; }
+.admin-setup .admin-division-format-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.admin-setup .admin-division-format-row { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 12px; min-width: 0; }
+.admin-setup .admin-division-format-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--foreground); font: 700 16px 'Geist', sans-serif; }
+.admin-setup .admin-division-format-tag { border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; color: var(--muted-foreground); font: 600 11px 'Geist Mono', monospace; letter-spacing: .04em; }
+.admin-setup .admin-division-format-values { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; margin: 0; }
+.admin-setup .admin-division-format-values div { min-width: 0; }
+.admin-setup .admin-division-format-values dt { color: var(--muted-foreground); font: 500 12px 'Geist', sans-serif; }
+.admin-setup .admin-division-format-values dd { margin: 0; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-division-format-own { margin-left: 6px; color: var(--primary); font-weight: 600; }
+.admin-setup .admin-division-format-row .admin-secondary-button { align-self: flex-start; }
+.admin-setup .admin-division-format-row .admin-setup-form { margin-top: 0; }
+.admin-setup .admin-field select {
+  min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 10px;
+  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+}
+.admin-setup .admin-field select:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-setup .admin-field select:disabled { opacity: .6; }
+.admin-setup .admin-division-format-row .admin-pin-tools .admin-primary-button { align-self: center; }
+
 @media (max-width: 600px) {
   .admin-setup .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
 }

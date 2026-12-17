@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import { adminKey } from '../admin/admin-api';
-import type { SetupDetails } from './setup-model';
+import { divisionsKey } from '../divisions/divisions-api';
+import type { BestOf, SetupDetails } from './setup-model';
 
 /** Cache key of the details: it starts with `admin`, so a sign-out drops it with the rest (see admin-api.ts). */
 export const setupKey = adminKey('setup');
@@ -10,6 +11,8 @@ export interface SetupRecord extends SetupDetails {
   status: 'Draft' | 'Running' | 'Completed';
   /** ADM-004: whether a referee PIN is set. The server never sends the PIN or its hash. */
   refereePinSet: boolean;
+  /** The stored settings as the admin reads them; `matchFormats` holds the DIV-010 best-of values. */
+  settings: Record<string, unknown>;
   version: string;
 }
 
@@ -37,4 +40,52 @@ export async function saveSetup(changes: Partial<SetupDetails>, expectedVersion:
 export async function saveRefereePin(pin: string, expectedVersion: string): Promise<SetupRecord> {
   const res = await api.api.admin.tournament.$patch({ json: { refereePin: pin, expectedVersion } });
   return (await res.json()) as unknown as SetupRecord;
+}
+
+/**
+ * Saves the tournament's match format (DIV-010 items 1 and 2): a `settings` change of `matchFormats` only, against the
+ * version the admin was looking at (a different current version is refused with STALE_VERSION).
+ */
+export async function saveMatchFormats(
+  matchFormats: { matchFormats: { group?: BestOf; playoffRounds?: Record<string, BestOf> } },
+  expectedVersion: string,
+): Promise<SetupRecord> {
+  const res = await api.api.admin.tournament.$patch({ json: { settings: matchFormats, expectedVersion } });
+  return (await res.json()) as unknown as SetupRecord;
+}
+
+/** A division as the admin reads it for the format screen: its stage and its stored best-of overrides. */
+export interface DivisionFormatRecord {
+  id: string;
+  name: string;
+  stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
+  bestOfOverrides: Record<string, unknown>;
+}
+
+/**
+ * The divisions with their overrides. The divisions router is not chained into the typed client's type (see
+ * features/divisions/divisions-api.ts), so the call is typed here; it still goes through the typed client.
+ */
+interface DivisionsGet {
+  $get: () => Promise<Response>;
+  ':id': { $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
+}
+const divisionRoutes = (api.api.admin as unknown as { divisions: DivisionsGet }).divisions;
+
+/** Cache key shared with the divisions screen: the same answer, so both read one list. */
+export const divisionFormatsKey = divisionsKey;
+
+export async function fetchDivisionFormats(): Promise<DivisionFormatRecord[]> {
+  const res = await divisionRoutes.$get();
+  const body = (await res.json()) as unknown;
+  return Array.isArray(body) ? (body as DivisionFormatRecord[]) : [];
+}
+
+/**
+ * Saves a division's overrides as one whole (the server replaces `bestOfOverrides`). The value is sent as JSON text, so
+ * the server keeps every key it is given, and the caller has built it from the list read just before the save.
+ */
+export async function saveDivisionFormat(divisionId: string, bestOfOverrides: Record<string, unknown>): Promise<unknown> {
+  const res = await divisionRoutes[':id'].$patch({ param: { id: divisionId }, json: { bestOfOverrides: JSON.stringify(bestOfOverrides) } });
+  return res.json();
 }

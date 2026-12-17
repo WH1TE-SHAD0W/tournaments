@@ -264,6 +264,51 @@
       "validation": {
         "pinLength": "PIN musí mať 4 až 8 číslic."
       }
+    },
+    "format": {
+      "eyebrow": "FORMÁT ZÁPASU · POČET SETOV",
+      "title": "Počet setov v zápasoch",
+      "group": "Skupinová fáza",
+      "round": "{{round}}. kolo",
+      "option": {
+        "3": "Najlepší z 3 · na 2 víťazné sety",
+        "5": "Najlepší z 5 · na 3 víťazné sety",
+        "7": "Najlepší zo 7 · na 4 víťazné sety"
+      },
+      "short": {
+        "3": "Najlepší z 3",
+        "5": "Najlepší z 5",
+        "7": "Najlepší zo 7"
+      },
+      "effectNote": "Zmena platí pre zápasy, ktoré ešte nevznikli. Skupinové zápasy kategórie vznikajú, keď sa začne jej skupinová fáza. Zápasy, ktoré už vznikli, si zachovajú pôvodný počet setov.",
+      "roundsNote": "Kolá sa počítajú od prvého kola pavúka, takže číslo kola nehovorí, ktoré kolo to je: posledné kolo je finále a zápas o 3. miesto hrá v kole finále.",
+      "save": "Uložiť formát zápasov",
+      "saving": "Ukladá sa…",
+      "saved": "Formát zápasov je uložený. Platí pre zápasy, ktoré ešte nevznikli.",
+      "unchanged": "Formát zápasov sa nezmenil.",
+      "stale": "Údaje medzitým zmenil iný správca. Formát sa neuložil. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Skontrolujte ho a uložte znova."
+    },
+    "division": {
+      "eyebrow": "FORMÁT PODĽA KATEGÓRIE",
+      "title": "Formát zápasov v kategóriách",
+      "hint": "Kategória môže hrať iný počet setov než turnaj. Ak zvolíte Ako v turnaji, vlastná hodnota sa odstráni a platí hodnota turnaja.",
+      "lockNote": "Zmena sa dá uložiť, kým kategória nezačne skupinovú fázu.",
+      "asTournament": "Ako v turnaji ({{value}})",
+      "custom": "Vlastný formát",
+      "own": "vlastný",
+      "lockedTag": "Zamknuté",
+      "locked": "Kategória už začala skupinovú fázu, preto sa jej formát zápasov nedá zmeniť. Zápasy, ktoré vznikli, si zachovajú svoj počet setov.",
+      "edit": "Upraviť formát",
+      "save": "Uložiť formát kategórie",
+      "saving": "Ukladá sa…",
+      "cancel": "Zrušiť",
+      "saved": "Formát kategórie {{name}} je uložený.",
+      "unchanged": "Formát kategórie sa nezmenil.",
+      "gone": "Kategória sa medzitým zmenila alebo zanikla. Obnovte stránku a skúste to znova.",
+      "none": "Zatiaľ nie sú žiadne kategórie.",
+      "loadError": "Kategórie sa nepodarilo načítať. Obnovte stránku.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa formát uložil. Obnovte stránku a skontrolujte ho."
     }
   }
 }

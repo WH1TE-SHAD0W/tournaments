@@ -10,6 +10,8 @@ import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
 import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
+import { MatchFormatPanel } from './MatchFormatPanel';
+import { DivisionFormatPanel } from './DivisionFormatPanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -63,6 +65,8 @@ export function SetupScreen() {
   const [notice, setNotice] = useState<Notice>(null);
   // The PIN form saves on its own; while it does, the details form waits (one tournament version, two forms).
   const [pinPending, setPinPending] = useState(false);
+  // The match format forms (DIV-010) share the tournament version too: the details form waits for them as well.
+  const [formatPending, setFormatPending] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   // A new result (saved, unchanged, refused) takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
@@ -104,7 +108,7 @@ export function SetupScreen() {
   });
 
   const saving = saveMutation.isPending;
-  const detailsBusy = saving || pinPending;
+  const detailsBusy = saving || pinPending || formatPending;
 
   function change(field: Field, value: string) {
     if (baseRecord === null) return;
@@ -229,7 +233,7 @@ export function SetupScreen() {
       {form && record && (
         <RefereePinPanel
           record={record}
-          detailsBusy={saving}
+          detailsBusy={saving || formatPending}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
@@ -240,6 +244,20 @@ export function SetupScreen() {
           onNotice={setNotice}
         />
       )}
+      {form && record && (
+        <MatchFormatPanel
+          record={record}
+          busy={saving || pinPending}
+          pending={formatPending}
+          onPendingChange={setFormatPending}
+          onSaved={(saved) => {
+            // The format moved the version: the details base moves to it only when the details are the same (as the PIN does).
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
+          }}
+          onNotice={setNotice}
+        />
+      )}
+      {record && <DivisionFormatPanel settings={record.settings} onNotice={setNotice} />}
       {notice && (
         <p
           ref={noticeRef}
