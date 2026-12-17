@@ -19,7 +19,7 @@ try {
 
 announceEmailStatus();
 
-// One pool for the app, Better Auth and the admin seed.
+// One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
 const db = createDb(createPool(env.DATABASE_URL));
 
 // Create the admin accounts from ADMIN_1_* / ADMIN_2_* that do not exist yet (ADM-001 AC3).
@@ -42,11 +42,10 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 });
 
 /** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
-const liveDb = createDb(createPool(env.DATABASE_URL));
 const liveHub = createLiveHub({
   listener: liveListener,
   appOrigin: env.APP_ORIGIN,
-  tableIds: () => listTableIds(liveDb),
+  tableIds: () => listTableIds(db),
 });
 attachLiveHub(server as Server, liveHub);
 

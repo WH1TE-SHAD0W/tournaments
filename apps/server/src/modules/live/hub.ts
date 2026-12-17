@@ -21,12 +21,16 @@ import type { LiveEvent } from './types.js';
  *                     { "type": "error", "code": "<code>" }     (codes in HUB_ERROR_CODES)
  *
  *   `subscribed` is sent only once the table's channel is listened on, so a client loads its data AFTER
- *   `subscribed` and misses nothing. A table that does not exist gets INVALID_TABLE (an answer, not a bad
- *   message: it does not count towards the 1008 close, only towards the message rate). While the server
- *   has not yet connected to the database the subscribe waits; each socket has ONE deadline of
- *   `readyTimeoutMs` from its connect for all its waiting messages, after which, and at any time the
- *   LISTEN connection is down, a subscribe is answered with UNAVAILABLE (retry with backoff).
- *   At most `maxPendingMessages` subscribes may wait on one socket; more count as RATE_LIMITED.
+ *   `subscribed` and misses nothing. A well-formed id that is not a table gets INVALID_TABLE, but only after a
+ *   successful table read that started after the request (an answer, not a bad message: it does not count
+ *   towards the 1008 close, only towards the message rate). While a read is throttled (at most one per
+ *   `unknownRefreshMinMs`) or has failed, the answer is UNAVAILABLE (retry with backoff): the table may be new.
+ *   Error frames name the `table` when the id was well formed. While the server has not yet connected to the
+ *   database the subscribe waits; each socket has ONE deadline of `readyTimeoutMs` from its connect for all its
+ *   waiting messages, after which, and at any time the LISTEN connection is down, a subscribe is answered with
+ *   UNAVAILABLE. At most `maxPendingMessages` messages (subscribe and unsubscribe alike) may wait in one
+ *   socket's queue; more count as RATE_LIMITED. That cap is at least `maxMessagesPerWindow`, so the queue never
+ *   refuses a burst the window allows.
  *
  *   A table that was deleted: its followers get `{"type":"unsubscribed","table":"<id>"}` without having
  *   asked (the same message as the answer to their own unsubscribe) and are no longer subscribed to it.
@@ -82,8 +86,8 @@ export const HUB_LIMITS = {
   unknownRefreshMinMs: 2000,
   /** One deadline per socket, counted from its connect, for subscribes that wait for the database. */
   readyTimeoutMs: 10_000,
-  /** Subscribes that may wait on one socket at the same time. */
-  maxPendingMessages: 16,
+  /** Messages (subscribe or unsubscribe) queued on one socket at the same time. Equal to maxMessagesPerWindow, so a burst the window allows is never refused here. */
+  maxPendingMessages: 60,
   /** Reading the table list (and the LISTEN answers) is given up after this long, then tried again. */
   tableReadTimeoutMs: 10_000,
   /** Refused handshakes are counted and logged as one line per this interval. */
@@ -208,7 +212,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     markReady = resolve;
   });
   let lastRefresh = 0;
-  let refreshing: Promise<void> | null = null;
+  let refreshing: Promise<boolean> | null = null;
   let closing = false;
   const refused = { origin: 0, address: 0, connections: 0 };
 
@@ -252,7 +256,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   }
 
   /** Reads the real tables and keeps one permanent channel per table. Single flight. */
-  function refresh(): Promise<void> {
+  /** Resolves true when the read completed (the table list and the LISTEN answers), false when it failed. */
+  function refresh(): Promise<boolean> {
     if (refreshing) return refreshing;
     lastRefresh = Date.now();
     refreshing = (async () => {
@@ -283,8 +288,10 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           // clients that were here before the first connection may have loaded data in the meantime
           for (const c of clients) send(c, { type: 'resync' });
         }
+        return true;
       } catch {
         logger.warn('live hub could not read the tables', { code: 'tables_failed' });
+        return false;
       } finally {
         refreshing = null;
       }
@@ -310,12 +317,14 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     // events of a table cannot arrive while the LISTEN connection is down, so nothing is promised then
     if (options.listener.getState().status !== 'connected') return 'unavailable';
     if (known.has(id)) return true;
-    // possibly a table added since the last read; asked at most every unknownRefreshMinMs
-    if (Date.now() - lastRefresh >= limits.unknownRefreshMinMs) {
-      await refresh();
-      return known.has(id);
-    }
-    return false;
+    // a read in flight started before this request and may predate the table: wait for it, then look again
+    if (refreshing) await refreshing;
+    if (known.has(id)) return true;
+    // the table may be new: a read is allowed at most every unknownRefreshMinMs; until one has been made
+    // that started after this request, nothing can be said about the id, so the client is told to retry
+    if (refreshing || Date.now() - lastRefresh < limits.unknownRefreshMinMs) return 'unavailable';
+    if (!(await refresh())) return 'unavailable';
+    return known.has(id);
   }
 
   function originAllowed(req: IncomingMessage): boolean {
@@ -341,8 +350,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     channels.get(tableId)?.sockets.delete(client);
   }
 
-  function bad(client: Client, code: string): void {
-    send(client, { type: 'error', code });
+  function bad(client: Client, code: string, table?: string): void {
+    send(client, table === undefined ? { type: 'error', code } : { type: 'error', code, table });
     client.bad += 1;
     if (client.bad >= limits.maxBadMessages && !client.closing) {
       client.closing = true;
@@ -383,7 +392,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     if (!id.success) return bad(client, HUB_ERROR_CODES.INVALID_TABLE);
     const tableId = id.data;
 
-    if (client.pending >= limits.maxPendingMessages) return bad(client, HUB_ERROR_CODES.RATE_LIMITED);
+    if (client.pending >= limits.maxPendingMessages) return bad(client, HUB_ERROR_CODES.RATE_LIMITED, tableId);
     client.pending += 1;
     client.queue = client.queue
       .then(async () => {
@@ -398,13 +407,15 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           return;
         }
         if (client.tables.size >= limits.maxSubscriptionsPerSocket) {
-          return bad(client, HUB_ERROR_CODES.TOO_MANY_SUBSCRIPTIONS);
+          return bad(client, HUB_ERROR_CODES.TOO_MANY_SUBSCRIPTIONS, tableId);
         }
         const exists = await isKnown(client, tableId);
         if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
-        if (exists === 'unavailable') return send(client, { type: 'error', code: HUB_ERROR_CODES.UNAVAILABLE });
+        if (exists === 'unavailable') {
+          return send(client, { type: 'error', code: HUB_ERROR_CODES.UNAVAILABLE, table: tableId });
+        }
         // a well-formed id that is not a table is an answer, not abuse: only the message rate limits it
-        if (!exists) return send(client, { type: 'error', code: HUB_ERROR_CODES.INVALID_TABLE });
+        if (!exists) return send(client, { type: 'error', code: HUB_ERROR_CODES.INVALID_TABLE, table: tableId });
         follow(client, tableId);
         send(client, { type: 'subscribed', table: tableId });
       })
