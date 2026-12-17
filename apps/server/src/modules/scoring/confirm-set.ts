@@ -70,14 +70,9 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
       const matchWon = isMatchWon(after);
-      // Keep the order of the points of every confirmed set, so undo can reopen a set exactly (RUL-003). The rules
-      // (#750) fill `setPointHistory` in `confirmSet`; with an older rules package we append it here. An unknown
-      // earlier set is an empty entry.
-      const fromRules = setHistoryOf(after);
-      const nextSetHistory =
-        fromRules.length === after.sets.length
-          ? fromRules
-          : [...Array.from({ length: before.sets.length }, (_, i) => setHistoryOf(before)[i] ?? []), before.pointHistory ? [...before.pointHistory] : []];
+      // The rules (`confirmSet`) keep the order of the points of every confirmed set, so undo can reopen a set exactly
+      // (RUL-003); an unknown earlier set is an empty entry.
+      const nextSetHistory = setHistoryOf(after);
       const finished = before.player1CurrentPoints;
       const finishedB = before.player2CurrentPoints;
       const index = m.current_set;
@@ -101,12 +96,13 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
         after.sets.filter((x) => x.player1Points > x.player2Points).length,
         after.sets.filter((x) => x.player2Points > x.player1Points).length,
       ];
-      const server = currentServer(after) === 1 ? 'A' : 'B';
+      // The server of the set that was just played when the match is won; otherwise the first server of the next set.
+      const server = currentServer(matchWon ? before : after) === 1 ? 'A' : 'B';
 
       if (matchWon) {
         await tx
           .update(liveMatchStates)
-          .set({ lastTapSeq: input.seq, undoHistory: { pointHistory: before.pointHistory ? [...before.pointHistory] : [], setPointHistory: setHistoryOf(before) }, updatedAt: now })
+          .set({ lastTapSeq: input.seq, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, updatedAt: now })
           .where(eq(liveMatchStates.matchId, matchId));
       } else {
         await tx.insert(games).values({ id: randomUUID(), matchId, index: index + 1, startedAt: now });

@@ -28,9 +28,7 @@ export function parseUndoHistory(raw: unknown): UndoHistory {
   return { pointHistory: [], setPointHistory: [] };
 }
 
-/** The per-set point history carried by a rules state, or empty when the rules package does not know it yet. */
-export function setHistoryOf(state: object): (1 | 2)[][] {
-  const v = (state as { setPointHistory?: unknown }).setPointHistory;
-  const parsed = z.array(z.array(scorer)).safeParse(v);
-  return parsed.success ? parsed.data : [];
+/** The per-set point history carried by a rules state (empty when none is known). */
+export function setHistoryOf(state: { readonly setPointHistory?: readonly (readonly (1 | 2)[])[] }): (1 | 2)[][] {
+  return (state.setPointHistory ?? []).map((set) => [...set]);
 }

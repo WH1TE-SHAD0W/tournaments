@@ -91,8 +91,7 @@ export async function loadLiveMatch(
     player2CurrentPoints: m.points_b,
     setIndex: m.current_set - 1,
     pointHistory: history.pointHistory,
-    // Optional in the rules state (#750); an older rules package simply ignores it.
-    ...({ setPointHistory: history.setPointHistory } as object),
+    setPointHistory: history.setPointHistory,
   };
   return { m, before, tableId: m.table_id };
 }
