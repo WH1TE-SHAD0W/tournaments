@@ -1,4 +1,5 @@
 import type { Logger } from '../../lib/logger.js';
+import { sentryIngestOrigin } from '../../lib/security-headers.js';
 
 /**
  * The only settings the browser may learn from the server (REG-002 AC3, PLT-006).
@@ -10,9 +11,6 @@ export interface PublicConfig {
   sentryDsn: string | null;
 }
 
-/** The names read, in one place. Any other variable is never touched. */
-export const PUBLIC_CONFIG_SOURCES = ['TURNSTILE_SITE_KEY', 'SENTRY_DSN'] as const;
-
 type ConfigEnv = Readonly<Record<string, string | undefined>>;
 
 function clean(value: string | undefined): string | null {
@@ -21,24 +19,29 @@ function clean(value: string | undefined): string | null {
 }
 
 /**
- * The browser reports to Sentry only over https, and a DSN may carry an old
- * secret part (`https://key:secret@host/1`); the secret part is dropped.
+ * The address the browser reports to. It must pass the same check as the page's
+ * security policy (`sentryIngestOrigin`: https and a plain host name), otherwise the
+ * browser would block the reports. It needs the public key, and it is rebuilt from
+ * key, host and path only: an old secret part, a query or a fragment never leaves.
  */
 function publicSentryDsn(value: string | null): string | null {
-  if (!value) {
+  if (!value || !sentryIngestOrigin(value)) {
     return null;
   }
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:' || url.hostname.length === 0 || url.pathname.length <= 1) {
+    const key = url.username;
+    if (!key || url.pathname.length <= 1) {
       return null;
     }
-    url.password = '';
-    return url.toString();
+    return `https://${key}@${url.host}${url.pathname}`;
   } catch {
     return null;
   }
 }
+
+/** Cloudflare's published Turnstile test keys (for example `1x00...AA`): they accept everybody. */
+const TURNSTILE_TEST_KEY = /^[123]x0{10,}[A-Z]{2}$/;
 
 export function getPublicConfig(env: ConfigEnv = process.env): PublicConfig {
   return {
@@ -67,10 +70,22 @@ export function publicConfigProblems(env: ConfigEnv = process.env): string[] {
   if (siteKey && !secret) {
     problems.push('TURNSTILE_SECRET_KEY is missing while TURNSTILE_SITE_KEY is set');
   }
+  if (env.NODE_ENV === 'production') {
+    if (siteKey && TURNSTILE_TEST_KEY.test(siteKey)) {
+      problems.push(
+        "TURNSTILE_SITE_KEY is one of Cloudflare's published test keys, which accept everybody",
+      );
+    }
+    if (secret && TURNSTILE_TEST_KEY.test(secret)) {
+      problems.push(
+        "TURNSTILE_SECRET_KEY is one of Cloudflare's published test keys, which accept everybody",
+      );
+    }
+  }
   const dsn = clean(env.SENTRY_DSN);
   if (dsn && !publicSentryDsn(dsn)) {
     problems.push(
-      'SENTRY_DSN is not an https address with a project path, so the web app will not report errors',
+      'SENTRY_DSN is not an https address with a public key and a project path, so the web app will not report errors',
     );
   }
   return problems;

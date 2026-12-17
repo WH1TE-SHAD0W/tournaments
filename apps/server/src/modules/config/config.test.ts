@@ -74,6 +74,28 @@ describe('REG-002 AC3 / PLT-006: public config for the web app (#699)', () => {
     expect(getPublicConfig({ SENTRY_DSN: 'not a url' }).sentryDsn).toBeNull();
   });
 
+  it('PLT-006: the address is rebuilt from key, host and path, so a query, a fragment or a secret part never leaves', () => {
+    const dirty = 'https://abc123:made-up-dsn-secret@o0.ingest.example.test:8443/7/42?x=1#frag';
+    expect(getPublicConfig({ SENTRY_DSN: dirty }).sentryDsn).toBe(
+      'https://abc123@o0.ingest.example.test:8443/7/42',
+    );
+  });
+
+  it('PLT-006: an address without the public key is not handed to the browser', () => {
+    expect(
+      getPublicConfig({ SENTRY_DSN: 'https://o0.ingest.example.test/42' }).sentryDsn,
+    ).toBeNull();
+  });
+
+  it('PLT-006: an address the page security policy would not allow is not handed to the browser', () => {
+    expect(
+      getPublicConfig({ SENTRY_DSN: 'https://abc123@*.example.test/42' }).sentryDsn,
+    ).toBeNull();
+    expect(
+      getPublicConfig({ SENTRY_DSN: 'https://abc123@o0.ingest.example.test;x/42' }).sentryDsn,
+    ).toBeNull();
+  });
+
   it('REG-002 AC3: sends a short cache time, not "no-store" and not a long one', async () => {
     const res = await appWith({}).request('/api/config');
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
@@ -115,6 +137,28 @@ describe('PLT-008 AC4: start-up check of the public settings (#699)', () => {
   it('REG-002 AC3: outside production, no Turnstile settings are not a problem', () => {
     expect(publicConfigProblems({ NODE_ENV: 'development' })).toEqual([]);
     expect(publicConfigProblems({})).toEqual([]);
+  });
+
+  it("REG-002 AC3: in production, Cloudflare's published test keys are named", () => {
+    const problems = publicConfigProblems({
+      NODE_ENV: 'production',
+      TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    });
+    expect(problems).toHaveLength(2);
+    expect(problems.join('\n')).toContain('TURNSTILE_SITE_KEY');
+    expect(problems.join('\n')).toContain('TURNSTILE_SECRET_KEY');
+    expect(problems.join('\n')).not.toContain('1x0000');
+  });
+
+  it('REG-002 AC3: the test keys are fine outside production', () => {
+    expect(
+      publicConfigProblems({
+        NODE_ENV: 'development',
+        TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+        TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+      }),
+    ).toEqual([]);
   });
 
   it('PLT-006: a Sentry address the web app cannot use is named', () => {
