@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
@@ -8,7 +8,25 @@ import { PlayersScreen } from '../PlayersScreen';
 
 // Synthetic players (Slovak sample names, docs/05-slovak.md). The answer carries contact fields and a token hash
 // on purpose: the list must not show them (ADM-003 AC1).
-const PLAYERS = [
+/** A player as the admin answer carries it (the contact fields and the hash included). */
+type FakePlayer = {
+  id: string;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  phone: string | null;
+  email: string | null;
+  personalTokenHash: string;
+  status: string;
+  source: string;
+  divisionId: string | null;
+  divisionManual: boolean;
+  isDuplicate: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const PLAYERS: FakePlayer[] = [
   { id: 'p1', name: 'Mária Kováčová', age: 34, sex: 'F', phone: '+421 900 000 001', email: 'maria@example.test', personalTokenHash: 'hash-not-real', status: 'active', source: 'qr', divisionId: 'd1', divisionManual: false, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
   { id: 'p2', name: 'Peter Novák', age: null, sex: null, phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'pending', source: 'admin', divisionId: null, divisionManual: false, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
   { id: 'p3', name: 'Ján Varga', age: 12, sex: 'M', phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'waitlist', source: 'qr', divisionId: 'd2', divisionManual: true, isDuplicate: false, createdAt: '2026-12-01', updatedAt: '2026-12-01' },
@@ -26,13 +44,16 @@ const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g,
 type Handler = (url: URL) => Response | Promise<Response>;
 
 /** Fake server: the admin players list (filtered by `q` and `divisionId` as the server does) and the public tournament. */
-function fakeServer(opts: { players?: typeof PLAYERS; playersHandler?: Handler } = {}) {
+function fakeServer(opts: { players?: FakePlayer[]; playersHandler?: Handler; divisionsStatus?: number } = {}) {
   const requests: URL[] = [];
   const m = vi.fn(async (input: string | URL | Request) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const url = new URL(raw, 'http://localhost');
     requests.push(url);
-    if (url.pathname === '/api/public/tournament') return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
+    if (url.pathname === '/api/public/tournament') {
+      if (opts.divisionsStatus) return reply(opts.divisionsStatus, { code: 'INTERNAL_ERROR' });
+      return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
+    }
     if (url.pathname === '/api/admin/players') {
       if (opts.playersHandler) return opts.playersHandler(url);
       const q = url.searchParams.get('q');
@@ -246,5 +267,87 @@ describe('ADM-003 AC2: search and division filter', () => {
     await waitFor(() => expect(screen.queryByText('Ján Varga')).toBeNull());
     fireEvent.change(screen.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' }), { target: { value: 'Ján' } });
     expect(await screen.findByText('Nenašli sa žiadni hráči')).toBeInTheDocument();
+  });
+});
+
+describe('ADM-003 AC1: division, sex and count details', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('ADM-003 AC1: a failed division lookup is not shown as no division; it is said and can be retried', async () => {
+    fakeServer({ divisionsStatus: 500 });
+    renderScreen();
+    expect(await screen.findByText('Kategórie sa nepodarilo načítať.')).toBeInTheDocument();
+    const row = await rowOf('Mária Kováčová');
+    const cell = within(row).getAllByRole('cell')[5];
+    expect(cell).toHaveTextContent('Nepodarilo sa načítať');
+    expect(cell).not.toHaveTextContent('—');
+    // A player with no division still shows the empty value.
+    const noDivision = within(await rowOf('Peter Novák')).getAllByRole('cell')[5];
+    expect(within(noDivision).getByText('—')).toBeInTheDocument();
+  });
+
+  it('ADM-003 AC1: a division id the loaded options do not know is shown as unknown, not as no division', async () => {
+    fakeServer({ players: [{ ...PLAYERS[0], divisionId: 'd9' }] });
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    const cell = within(row).getAllByRole('cell')[5];
+    expect(cell).toHaveTextContent('Neznáma kategória');
+    expect(cell).not.toHaveTextContent('—');
+  });
+
+  it('ADM-003 AC1: a player whose sex was not given shows the registration answer "Neuvedené", never "Iné"', async () => {
+    fakeServer({ players: [{ ...PLAYERS[0], sex: 'other' }] });
+    renderScreen();
+    const row = await rowOf('Mária Kováčová');
+    expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('Neuvedené');
+  });
+
+  it('ADM-003 AC1: the count is shown after the answer, not while the list loads', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fakeServer({ playersHandler: async () => (await gate, reply(200, { players: PLAYERS })) });
+    renderScreen();
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText(/Zobrazen/)).toBeNull();
+    release();
+    expect(await screen.findByText('Zobrazení 3 hráči')).toBeInTheDocument();
+  });
+
+  it('ADM-003 AC2: a late answer for an older search does not replace the rows of the newer search', async () => {
+    let releaseOld!: () => void;
+    const gateOld = new Promise<void>((resolve) => (releaseOld = resolve));
+    const asked: string[] = [];
+    fakeServer({
+      playersHandler: async (url) => {
+        const q = url.searchParams.get('q') ?? '';
+        asked.push(q);
+        if (q === 'Mária') await gateOld;
+        return reply(200, { players: PLAYERS.filter((p) => !q || fold(p.name).includes(fold(q))) });
+      },
+    });
+    renderScreen();
+    await rowOf('Peter Novák');
+    const input = screen.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' });
+    fireEvent.change(input, { target: { value: 'Mária' } });
+    // The older search is now waiting for its answer.
+    await waitFor(() => expect(asked).toContain('Mária'));
+    fireEvent.change(input, { target: { value: 'Ján' } });
+    // The newer search is answered and shown while the older one is still waiting.
+    await waitFor(() => expect(asked).toContain('Ján'));
+    expect(await screen.findByText('Ján Varga')).toBeInTheDocument();
+    releaseOld();
+    // Give the late answer time to arrive, then check that it did not replace the newer rows.
+    await waitFor(() => expect(screen.getByText('Ján Varga')).toBeInTheDocument());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(screen.getByText('Ján Varga')).toBeInTheDocument();
+    expect(screen.queryByText('Mária Kováčová')).toBeNull();
   });
 });

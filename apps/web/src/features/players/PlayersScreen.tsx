@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
-import { EmptyState, PanelHeading } from '../admin/shared';
-import { PlayersTable } from './PlayersTable';
+import { EmptyState } from '../admin/shared';
+import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
@@ -25,9 +25,10 @@ function useDebounced<T>(value: T, delay: number): T {
 }
 
 /**
- * The admin players list (ADM-003 AC1 and AC2): every player with name, age, sex, status, source and division;
- * a name search that ignores diacritics (answered by the server) and a division filter. The search text and the
- * filter stay in component state: they never go into the address bar or the logs.
+ * The admin players list (ADM-003 AC1 and AC2), in the prototype's `PlayersView` layout: toolbar, table, footer
+ * with the count. Every player with name, age, sex, status, source and division; a name search that ignores
+ * diacritics (answered by the server) and a division filter. The search text and the filter stay in component
+ * state: they never go into the address bar or the logs.
  */
 export function PlayersScreen() {
   const { t } = useTranslation('players');
@@ -46,7 +47,6 @@ export function PlayersScreen() {
     queryKey: divisionOptionsKey(),
     queryFn: () => adminRequest(queryClient, fetchDivisionOptions),
     retry: false,
-    staleTime: 60_000,
   });
   // Rows from the last answer stay on screen while a new search or filter is on its way.
   const players = useQuery({
@@ -58,7 +58,11 @@ export function PlayersScreen() {
 
   const rows = players.data ?? [];
   const divisionOptions = divisions.data ?? [];
-  const divisionNames = new Map(divisionOptions.map((division) => [division.id, division.name]));
+  const lookup: DivisionLookup = divisions.isError
+    ? { state: 'failed' }
+    : divisions.data
+      ? { state: 'ready', names: new Map(divisionOptions.map((division) => [division.id, division.name])) }
+      : { state: 'loading' };
 
   function errorText(error: unknown): string {
     if (error instanceof RpcNetworkError) return t('states.error.network');
@@ -84,18 +88,17 @@ export function PlayersScreen() {
     );
   } else if (rows.length === 0) {
     body = isFiltered ? (
-      <EmptyState title={t('states.noMatch.title')} detail={t('states.noMatch.detail')} />
+      <EmptyState icon={<Search />} title={t('states.noMatch.title')} detail={t('states.noMatch.detail')} />
     ) : (
       <EmptyState title={t('states.empty.title')} detail={t('states.empty.detail')} />
     );
   } else {
-    body = <PlayersTable players={rows} divisionNames={divisionNames} />;
+    body = <PlayersTable players={rows} divisions={lookup} />;
   }
 
   return (
     <div className="admin-screen-content">
       <section className="admin-panel" aria-busy={players.isFetching}>
-        <PanelHeading eyebrow={t('panel.eyebrow')} title={t('panel.title')} action={<span className="admin-muted-count">{t('panel.count', { count: rows.length })}</span>} />
         <div className="admin-player-toolbar">
           <div className="admin-search">
             <Search aria-hidden="true" />
@@ -126,7 +129,21 @@ export function PlayersScreen() {
             <ChevronDown aria-hidden="true" />
           </label>
         </div>
+        {divisions.isError && (
+          <div className="admin-players-error" role="alert">
+            <p>{t('states.divisions.error')}</p>
+            <button type="button" className="admin-secondary-button" onClick={() => void divisions.refetch()}>
+              {t('states.error.retry')}
+            </button>
+          </div>
+        )}
         {body}
+        {/* The count only once an answer is shown: never "0" while the list is loading or after a failed answer. */}
+        {players.data !== undefined && !players.isError && (
+          <div className="admin-table-footer">
+            <span>{t('footer.shown', { count: rows.length })}</span>
+          </div>
+        )}
       </section>
     </div>
   );

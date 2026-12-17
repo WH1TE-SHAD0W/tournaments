@@ -2,10 +2,7 @@
    search, select, data table, avatar, buttons). Font sizes are raised from the prototype's 6-8 px to 11-12 px so the
    table can be read at 390 px; the table scrolls sideways inside its panel rather than shrinking. */
 .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
-.admin-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
-.admin-panel-heading > div > span { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .09em; }
-.admin-panel-heading h2 { margin: 4px 0 0; font-size: 16px; letter-spacing: -.03em; }
-.admin-muted-count { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .055em; white-space: nowrap; }
+.admin-table-footer { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; color: var(--muted-foreground); font-size: 12px; }
 
 .admin-player-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 11px; }
 .admin-search { min-width: 180px; height: 46px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; background: var(--background); }
@@ -22,7 +19,6 @@
 .admin-data-table th { height: 34px; padding: 0 8px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .065em; }
 .admin-data-table td { height: 46px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 30%); color: var(--muted-foreground); font-size: 12px; }
 .admin-data-table td:first-child, .admin-data-table th:first-child { padding-left: 3px; }
-.admin-data-table td.admin-empty-value { color: var(--muted-foreground); }
 
 .admin-player-cell { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); }
 .admin-player-cell strong { font-size: 13px; font-weight: 600; }

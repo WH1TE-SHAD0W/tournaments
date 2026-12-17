@@ -1,12 +1,10 @@
 {
-  "panel": {
-    "eyebrow": "ZOZNAM HRÁČOV",
-    "title": "Hráči turnaja",
-    "count": "{{count}} hráčov",
-    "count_one": "{{count}} hráč",
-    "count_few": "{{count}} hráči",
-    "count_many": "{{count}} hráča",
-    "count_other": "{{count}} hráčov"
+  "footer": {
+    "shown_one": "Zobrazený {{count}} hráč",
+    "shown_few": "Zobrazení {{count}} hráči",
+    "shown_many": "Zobrazených {{count}} hráčov",
+    "shown_other": "Zobrazených {{count}} hráčov",
+    "shown": "Zobrazených {{count}} hráčov"
   },
   "search": {
     "label": "Hľadať hráča podľa mena",
@@ -27,10 +25,15 @@
     "source": "ZDROJ",
     "division": "KATEGÓRIA"
   },
+  "division": {
+    "loading": "Načítava sa…",
+    "failed": "Nepodarilo sa načítať",
+    "unknown": "Neznáma kategória"
+  },
   "sex": {
     "M": "Muž",
     "F": "Žena",
-    "other": "Iné"
+    "other": "Neuvedené"
   },
   "status": {
     "active": "Aktívny",
@@ -55,10 +58,12 @@
       "detail": "Skús iné meno alebo kategóriu."
     },
     "error": {
-      "title": "Zoznam hráčov sa nepodarilo načítať.",
       "network": "Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.",
       "general": "Zoznam hráčov sa nepodarilo načítať. Skúste to znova.",
       "retry": "Skúsiť znova"
+    },
+    "divisions": {
+      "error": "Kategórie sa nepodarilo načítať."
     }
   }
 }
