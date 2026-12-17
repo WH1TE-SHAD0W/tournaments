@@ -1,0 +1,20 @@
+# Runbooks
+
+A runbook is a list of steps the owner follows by hand. Agents write runbooks. Agents never run
+them on a server, on Cloudflare, on staging or on production.
+
+Every runbook follows the same rules:
+
+- Each step says what to do, what you should see, and what to do if it fails.
+- A step that nobody has tried yet is marked **not tried yet**. Treat it as a draft. When you try it,
+  report what was different so the page can be fixed.
+- The repository is public. A runbook never holds a real host name, IP address, account name, token
+  or `.env` value. It uses placeholders such as `<staging-host>`.
+- Where the code, `compose/` or `.env.example` is wrong, the runbook says what you will see and
+  links the issue.
+
+| Runbook | Use it when | Owner issues it serves |
+|---|---|---|
+| [server-setup.md](server-setup.md) | You set up the DNS, the two VMs, the Cloudflare Tunnels, the mailbox, Turnstile, Sentry, the edge rate limits and the `.env` files, in this order. | #54, #71, #82, #83, #84, #72, #94, #204 |
+
+More runbooks are added here as they are written.
