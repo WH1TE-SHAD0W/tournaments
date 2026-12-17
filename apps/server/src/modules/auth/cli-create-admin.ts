@@ -3,8 +3,16 @@ import { Writable } from 'node:stream';
 import { stdin as input, stdout as output } from 'node:process';
 import { createDb, createPool } from '../../lib/db.js';
 import { createAdminAccount } from './create-admin.js';
+import { requireDatabaseUrl } from '../../lib/database-url.js';
 
 async function main() {
+  let databaseUrl: string;
+  try {
+    databaseUrl = requireDatabaseUrl();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'DATABASE_URL is not set.');
+    process.exit(1);
+  }
   // On a terminal the typed password is not echoed: output is muted while that answer is read.
   let muted = false;
   const sink = new Writable({
@@ -28,7 +36,7 @@ async function main() {
     muted = false;
     return next.done ? '' : next.value;
   };
-  const pool = createPool(process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments');
+  const pool = createPool(databaseUrl);
   try {
     const email = await ask('Admin email: ');
     const password = await ask('Admin password: ', true);

@@ -1,0 +1,179 @@
+/*
+ * The audit log screen (ADM-005 AC2). The rules come from the prototype's app/admin/admin.css (audit toolbar, list,
+ * row, icon, code) and admin-polish.css. Sizes are larger than the prototype's 6–11 px so a phone reader can read
+ * them: row text 13 px, the time and the code 12 px, buttons 44 px high (a finger hits them). The list scrolls in
+ * its own panel; the page never does sideways.
+ */
+.audit-screen {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.audit-filters .admin-select-wrap select {
+  min-width: 190px;
+}
+.audit-clear {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 700;
+}
+.audit-clear:focus-visible,
+.audit-pager button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary), transparent 40%);
+  outline-offset: 2px;
+}
+.audit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.audit-row {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--border);
+  padding: 6px 0;
+}
+.audit-row-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--primary);
+  background: var(--background);
+}
+.audit-row-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.audit-row-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.audit-row-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.audit-row-copy span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.audit-row time {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.audit-row code {
+  flex: 0 1 auto;
+  max-width: 30%;
+  color: var(--muted-foreground);
+  font: 600 11px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.audit-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.audit-pager button {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 700;
+}
+.audit-pager button:disabled {
+  opacity: 0.45;
+}
+.audit-status {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 20px;
+  text-align: center;
+  color: var(--muted-foreground);
+  background: var(--surface);
+  font-size: 13px;
+}
+.audit-status strong {
+  color: var(--foreground);
+  font-size: 14px;
+}
+.audit-notice {
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.audit-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.audit-info svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--warning);
+}
+@media (max-width: 760px) {
+  .audit-filters .admin-select-wrap,
+  .audit-filters .admin-select-wrap select,
+  .audit-clear {
+    width: 100%;
+  }
+  .audit-row code {
+    display: none;
+  }
+}

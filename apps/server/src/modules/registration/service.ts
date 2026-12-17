@@ -177,12 +177,14 @@ function normalizedNameSql(value: SQL | AnyColumn) {
 
 /**
  * REG-004 AC1: ids of existing players (any status, withdrawn included) with the same name, compared ignoring case
- * and diacritics (and surrounding/repeated whitespace), and the same age.
+ * and diacritics (and surrounding/repeated whitespace), the same age and the same sex. Same names are common in a
+ * village, so the three together make a possible duplicate; a record without an age or without a sex is never one.
  */
 export async function findPossibleDuplicates(
   db: Db,
-  candidate: { name: string; age: number },
+  candidate: { name: string; age: number | null; sex: string | null },
 ): Promise<string[]> {
+  if (candidate.age === null || candidate.sex === null) return [];
   const rows = await db
     .select({ id: players.id })
     .from(players)
@@ -190,6 +192,7 @@ export async function findPossibleDuplicates(
       and(
         sql`${normalizedNameSql(players.name)} = ${normalizedNameSql(sql`${candidate.name}`)}`,
         eq(players.age, candidate.age),
+        eq(players.sex, candidate.sex),
       ),
     );
   return rows.map((r) => r.id);
@@ -228,7 +231,8 @@ export async function listDuplicatePairs(db: Db): Promise<DuplicatePair[]> {
       b.source AS b_source, b.division_id AS b_division_id, b.created_at AS b_created_at
     FROM players a
     JOIN players b
-      ON a.age = b.age
+      ON a.age IS NOT NULL AND a.age = b.age
+     AND a.sex IS NOT NULL AND a.sex = b.sex
      AND ${normalizedNameSql(sql`a.name`)} = ${normalizedNameSql(sql`b.name`)}
      AND (a.created_at, a.id) < (b.created_at, b.id)
     ORDER BY a.name COLLATE "sk_sk_icu" ASC, b.name COLLATE "sk_sk_icu" ASC,
@@ -289,7 +293,7 @@ async function createPlayerInPool(
     const personalTokenHash = hashPersonalToken(rawToken);
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
-    const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age });
+    const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age, sex: input.sex ?? null });
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({
       name: input.name.trim(),
@@ -595,7 +599,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
 
 /**
  * REG-007 AC2: classifies every row as valid, invalid (with a reason code) or a possible
- * duplicate, saving nothing. Duplicates use the one REG-004 rule (normalizedNameSql + same age,
+ * duplicate, saving nothing. Duplicates use the one REG-004 rule (normalizedNameSql + same age and sex,
  * any status) against existing players and against earlier rows of the same file, in one query.
  */
 export async function previewBulkImport(db: Db, content: string, options: ImportOptions = {}): Promise<ImportPreviewRow[]> {
@@ -606,15 +610,16 @@ export async function previewBulkImport(db: Db, content: string, options: Import
   if (candidates.length > 0) {
     const result = await db.execute(sql`
       WITH r AS (
-        SELECT * FROM jsonb_to_recordset(${JSON.stringify(candidates.map((c) => ({ rn: c.rowNumber, name: c.name, age: c.age })))}::jsonb)
-          AS t(rn int, name text, age int)
+        SELECT * FROM jsonb_to_recordset(${JSON.stringify(candidates.map((c) => ({ rn: c.rowNumber, name: c.name, age: c.age, sex: c.sex })))}::jsonb)
+          AS t(rn int, name text, age int, sex text)
       )
       SELECT r.rn AS rn,
         (SELECT p.id FROM players p
-          WHERE p.age = r.age AND ${normalizedNameSql(sql`p.name`)} = ${normalizedNameSql(sql`r.name`)}
+          WHERE r.age IS NOT NULL AND r.sex IS NOT NULL AND p.age = r.age AND p.sex = r.sex
+            AND ${normalizedNameSql(sql`p.name`)} = ${normalizedNameSql(sql`r.name`)}
           ORDER BY p.created_at, p.id LIMIT 1) AS existing_id,
         (SELECT MIN(r2.rn) FROM r r2
-          WHERE r2.rn < r.rn AND r2.age = r.age
+          WHERE r2.rn < r.rn AND r2.age = r.age AND r.sex IS NOT NULL AND r2.sex = r.sex
             AND ${normalizedNameSql(sql`r2.name`)} = ${normalizedNameSql(sql`r.name`)}) AS earlier_row
       FROM r
     `);

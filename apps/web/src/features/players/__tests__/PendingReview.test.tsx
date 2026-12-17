@@ -58,6 +58,8 @@ function fakeServer(opts: { players?: FakePlayer[]; accepts?: Record<string, Acc
     if (url.pathname === '/api/public/tournament') {
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
+    // REG-004 AC2: the possible-duplicates section reads its own route; these tests have no pair to show.
+    if (url.pathname === '/api/admin/players/duplicates' && method === 'GET') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       if (state.failList) return reply(500, { code: 'INTERNAL_ERROR' });
       // The search is answered by the server, as in the real list (ADM-003 AC2).

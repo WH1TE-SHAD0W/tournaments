@@ -46,6 +46,8 @@ function fakeServer(opts: { withdrawAnswers?: Answer[] } = {}) {
     if (url.pathname === '/api/public/tournament') {
       return reply(200, { name: 'Rally Open', date: '2026-12-29', venue: 'Bratislava', divisions: DIVISIONS });
     }
+    // REG-004 AC2: the possible-duplicates section reads its own route; these tests have no pair to show.
+    if (url.pathname === '/api/admin/players/duplicates' && method === 'GET') return reply(200, { pairs: [] });
     if (url.pathname === '/api/admin/players' && method === 'GET') {
       lists.count += 1;
       return reply(200, { players: db.map((p) => ({ ...p })) });

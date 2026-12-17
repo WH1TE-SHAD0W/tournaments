@@ -23,6 +23,7 @@ import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modu
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createAdminMatchRoutes } from './modules/scoring/routes.js';
 import { createPool, createDb, type Db } from './lib/db.js';
+import { requireDatabaseUrl } from './lib/database-url.js';
 import { createHealthRoutes } from './modules/health/routes.js';
 import type { HealthListener } from './modules/health/service.js';
 
@@ -56,7 +57,7 @@ let cachedDb: Db | undefined;
 
 function getDefaultDb(): Db {
   if (!cachedDb) {
-    const pool = createPool(process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments');
+    const pool = createPool(requireDatabaseUrl());
     cachedDb = createDb(pool);
   }
   return cachedDb;

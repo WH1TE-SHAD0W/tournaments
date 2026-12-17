@@ -52,7 +52,7 @@ export async function hashPin(pin: string): Promise<string> {
  * overwritten without notice. It holds no secret: the PIN is represented by its version number only.
  */
 export function tournamentVersion(row: typeof tournaments.$inferSelect): string {
-  const state = [row.name, row.date, row.venue, row.status, row.settings, row.registrationKeyHash !== null, row.pinVersion];
+  const state = [row.name, row.date, row.venue, row.status, row.settings, row.registrationKeyHash, row.pinVersion];
   return createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 32);
 }
 
