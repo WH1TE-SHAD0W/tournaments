@@ -4,8 +4,8 @@ For the owner. Serves #54, #71, #82, #83, #84, #72, #94 and #204. Requirements: 
 PLT-008 items 2, 4, 5 and 6 (`docs/specs/platform.md`). Nothing is marked delivered by this page.
 
 **State of this page:** written from `main` on 17 December 2026, with the setup scripts of #752
-(`compose/init-env.sh`, `compose/deploy.sh`). Nobody has run these steps yet. Every step is
-**not tried yet**. Cloudflare changes its menus often; settings are named by their label. If a label
+(`compose/init-env.sh`, `compose/deploy.sh`), and updated the same day for plain Ubuntu VMs (#846).
+Nobody has run these steps yet. Every step is **not tried yet**. Cloudflare changes its menus often; settings are named by their label. If a label
 differs, use the closest one and tell us.
 
 ## Placeholders
@@ -191,8 +191,36 @@ clone, and no inbound ports (PLT-008 items 2 and 5). Do the same on both; stagin
 
 ### 2.1 Install
 
-Needed: Docker Engine with the Compose plugin (v2), `git`, `openssl`, `curl`, `dig`. Install Docker
-from its guide, for your system: <https://docs.docker.com/engine/install/>.
+Needed: Docker Engine with the Compose plugin (v2), `git`, `openssl`, `curl`, `dig`.
+
+**On Ubuntu** (a long-term support release), as a user with `sudo`. These commands follow Docker's
+guide for Ubuntu (<https://docs.docker.com/engine/install/ubuntu/>); if they differ on the day, the
+guide wins. Use Docker's own packages, not Ubuntu's `docker.io`: if `docker.io` or `podman-docker` is
+already installed, remove it first, as the guide says.
+
+```
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git openssl dnsutils
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+If `apt-get update` says the Docker repository has no `Release` file, your Ubuntu release is too new
+or too old for Docker's packages: check the guide's list of supported releases. On another system,
+follow Docker's guide for it: <https://docs.docker.com/engine/install/>.
+
+Docker must start again after a reboot:
+
+```
+sudo systemctl enable --now docker
+systemctl is-enabled docker
+```
+
+You should see `enabled`. Check the versions:
 
 ```
 docker --version
@@ -201,7 +229,7 @@ git --version
 openssl version
 ```
 
-You should see a version for each. Then:
+You should see a version for each, and `dig -v` prints one too. Then:
 
 ```
 sudo docker run hello-world
@@ -209,8 +237,10 @@ sudo docker run hello-world
 
 You should see "Hello from Docker!".
 
-`<deploy-user>` must be in the `docker` group, so that the deploy script can run Docker:
-`sudo usermod -aG docker <deploy-user>`, then log in again. The group gives root rights, so add only
+`<deploy-user>` runs the stack. If that user does not exist yet, create it with
+`sudo adduser <deploy-user>`. It must be in the `docker` group, so that the deploy script can run Docker:
+`sudo usermod -aG docker <deploy-user>`, then log in again as that user. `docker ps` must then work
+without `sudo`. The group gives root rights, so add only
 `<deploy-user>`. The deploy script checks that Docker answers and stops with a message if not.
 
 ### 2.2 The image in GHCR
@@ -218,10 +248,10 @@ You should see "Hello from Docker!".
 The image is `ghcr.io/wh1te-shad0w/tournaments:<full-commit-sha>`. GitHub Actions builds it on each
 push to `main`. Use only a SHA whose "Push Docker Image to GHCR" run finished green.
 
-On GitHub, the repository's **Packages**, then **Package settings**: make the package **Public** (the
-VM then needs no login; recommended). If it stays private, run
-`docker login ghcr.io -u <github-user>` on each VM, type a token that has only `read:packages` when
-Docker asks, and never put the token on the command line (Docker keeps it unencrypted).
+The package is **public**: on 17 December 2026 an anonymous pull of a `main` tag worked, so the VM needs
+no login. If it is ever made private, run `docker login ghcr.io -u <github-user>` on each VM, type a
+token that has only `read:packages` when Docker asks, and never put the token on the command line
+(Docker keeps it unencrypted).
 
 ```
 docker pull ghcr.io/wh1te-shad0w/tournaments:<full-commit-sha>
@@ -532,10 +562,12 @@ You should see one row `unaccent` and one row `sk_sk_icu`. *Not tried yet on a V
 ### 8.5 The app inside the VM
 
 ```
-dc exec app node -e "fetch('http://127.0.0.1:3000/').then(r=>console.log(r.status))"
+dc exec app node -e "fetch('http://127.0.0.1:3000/health').then(r=>console.log(r.status))"
 ```
 
-You should see a number below 500, for example `200`.
+You should see `200`. `503` means the app cannot reach the database, the migrations are not applied, or
+its LISTEN connection is down (PLT-005): read `dc logs --tail 50 app`. Do not trust `GET /` for this:
+it answers even when the database is down, and the Compose check still uses it (#820).
 
 ### 8.6 The tunnel
 
@@ -588,7 +620,7 @@ Newer: check out the new SHA and deploy it, as in
 [section 5](deploy-and-rollback.md#5-roll-back). Do not use `previous`.
 
 `/health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`. The Compose
-check still asks `GET /`, so check `/health` by hand after a deploy (deploy-and-rollback.md section 3).
+check still asks `GET /` (#820), so check `/health` by hand after a deploy (8.5, and deploy-and-rollback.md section 3).
 
 ---
 
@@ -653,6 +685,8 @@ Tick for each stack:
 - [ ] `grep -n "ports:" /srv/tournaments/repo/compose/<stack>.yml` shows nothing; `sudo ss -tlnp` shows no published port.
 - [ ] The tunnel is **Healthy** with exactly two connectors.
 - [ ] `curl -sI https://<host of this stack>/` answers `200` with `referrer-policy: no-referrer`.
+- [ ] `curl -s -o /dev/null -w '%{http_code}\n' https://<host of this stack>/health` answers `200`.
+- [ ] `systemctl is-enabled docker` shows `enabled`.
 - [ ] `dc ps -a`: `migrate` exited `0`; `app` and `postgres` healthy.
 - [ ] The sign-up check of 8.8 answers `404`.
 

@@ -19,3 +19,6 @@ Every runbook follows the same rules:
 | [deploy-and-rollback.md](deploy-and-rollback.md) | You deploy a tag to staging, create the two admin accounts, check that a deploy is healthy, promote the same tag to production, roll back, or prepare for the 27 December freeze. | #227, #250, #251, #679 |
 
 More runbooks are added here as they are written.
+
+Preparing a VM and deploying to it will be automated with Ansible (#833). Until that is merged and
+tried, follow these pages by hand; they stay the fallback afterwards.
