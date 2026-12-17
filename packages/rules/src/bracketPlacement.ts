@@ -124,17 +124,17 @@ function assign(
   const m = candidates.length;
   const big = BigInt;
   const base = big(m + 1);
-  const tieSpan = base ** big(m); // criterion 5: the slot ranks as digits, strongest seed first
-  const weightSpan = big(2) ** big(m) * tieSpan; // criterion 4: moved seeds, weakest = highest bit
-  const moveSpan = big(m * (slots[m - 1]! + 1) + 1) * weightSpan; // criterion 3: distance
-  const movedSpan = big(m + 1) * moveSpan; // criterion 2: players moved
-  const clashSpan = big(m + 1) * movedSpan; // criterion 1: group-mate first matches
+  // One unit of a criterion is worth more than the most that everything below it can add up to.
+  const tieUnit = base ** big(m); // 5: slot as digits (all digits together < tieUnit / 1)
+  const weightUnit = big(2) ** big(m) * tieUnit; // 4 is a sum of 2^r units of tieUnit: < weightUnit
+  const movedUnit = big(m * (slots[m - 1]! + 1) + 1) * weightUnit; // 3 (units of weightUnit) sums below this
+  const clashUnit = big(m + 1) * movedUnit; // 2 (units of movedUnit, at most m) sums below this
   const cost = candidates.map((c, r) =>
     slots.map((slot, q) => {
       const moved = slot !== c.natural;
       return (
-        (clash(c, slot) ? clashSpan : big(0)) +
-        (moved ? movedSpan + big(Math.abs(slot - c.natural)) * moveSpan + big(2) ** big(r) * weightSpan : big(0)) +
+        (clash(c, slot) ? clashUnit : big(0)) +
+        (moved ? movedUnit + big(Math.abs(slot - c.natural)) * weightUnit + big(2) ** big(r) * tieUnit : big(0)) +
         big(q) * base ** big(m - 1 - r)
       );
     }),

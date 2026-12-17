@@ -325,3 +325,196 @@ describe('RUL-011 AC5: among the placements with the fewest clashes, the fewest 
     });
   }
 });
+
+describe('RUL-011 AC5: one clash is fixed by the nearest move, however many players there are (every n from 2 to 64)', () => {
+  /** Slot of the weakest real seed in the weaker side of main round 1 and the seed it meets. */
+  function weakestPair(n: number, mode: BracketMode): { seed: number; opponent: number; candidates: number } | null {
+    const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
+    const half = size / 2;
+    const realEnd = mode === 'byes' ? n : size - (n - size);
+    if (realEnd <= half) return null;
+    return { seed: realEnd, opponent: size + 1 - realEnd, candidates: (mode === 'byes' ? n : size) - half };
+  }
+
+  for (const mode of modes) {
+    it(`RUL-011 AC5: ${mode}: a lone group-mate pair at the weakest slot gives 0 clashes wherever one swap fixes it`, () => {
+      for (let n = 2; n <= 64; n++) {
+        const pair = weakestPair(n, mode);
+        if (!pair || pair.candidates < 2) continue;
+        const groups: (string | null)[] = Array.from({ length: n }, (_, i) => `solo${i + 1}`);
+        groups[pair.seed - 1] = 'A';
+        groups[pair.opponent - 1] = 'A';
+        const b = buildBracket(withGroups(groups), mode);
+        expect(b.groupClashes, `${mode} n=${n}`).toBe(0);
+        expect(firstMatchClashes(b, groups), `${mode} n=${n}`).toBe(0);
+      }
+    });
+  }
+
+  it('RUL-011 AC5: 52 qualifiers, only seeds 13 and 52 share a group: the weakest seed trades places with its neighbour (byes)', () => {
+    const groups = Array.from({ length: 52 }, (_, i) => `solo${i + 1}`);
+    groups[12] = 'A';
+    groups[51] = 'A';
+    const b = buildBracket(withGroups(groups), 'byes');
+    expect(b.groupClashes).toBe(0);
+    const pairs = pairsOf(b, 'main', 1);
+    expect(pairs).toContainEqual([13, 51]);
+    expect(pairs).toContainEqual([14, 52]);
+    expect(pairs).not.toContainEqual([13, 52]);
+  });
+
+  it('RUL-011 AC5: 52 qualifiers, only seeds 13 and 52 share a group: the two play-in players are not paired (play-in)', () => {
+    const groups = Array.from({ length: 52 }, (_, i) => `solo${i + 1}`);
+    groups[12] = 'A';
+    groups[51] = 'A';
+    const b = buildBracket(withGroups(groups), 'play_in');
+    expect(b.groupClashes).toBe(0);
+    const pairs = b.matches.filter((m) => m.stage === 'play_in').map((m) => [seedOf(m, 'slotA'), seedOf(m, 'slotB')]);
+    expect(pairs).toContainEqual([13, 51]);
+    expect(pairs).toContainEqual([14, 52]);
+    expect(pairs).not.toContainEqual([13, 52]);
+  });
+
+  it('RUL-011 AC5: 29 qualifiers, only seeds 4 and 29 share a group: seed 29 trades with seed 28, the nearest, not with 27', () => {
+    const groups = Array.from({ length: 29 }, (_, i) => `solo${i + 1}`);
+    groups[3] = 'A';
+    groups[28] = 'A';
+    const b = buildBracket(withGroups(groups), 'byes');
+    expect(b.groupClashes).toBe(0);
+    const pairs = pairsOf(b, 'main', 1);
+    expect(pairs).toContainEqual([4, 28]);
+    expect(pairs).toContainEqual([5, 29]);
+    expect(pairs).not.toContainEqual([6, 29]);
+    // every other pair is where plain seeding puts it
+    const plain = pairsOf(plainOf(29, 'byes'), 'main', 1);
+    expect(pairs.filter((p) => !plain.some((q) => q[0] === p[0] && q[1] === p[1]))).toHaveLength(2);
+  });
+});
+
+describe('RUL-011 AC5: the number of clashes is the proven minimum for every n (one large group)', () => {
+  for (const mode of modes) {
+    it(`RUL-011 AC5: ${mode}: with one group of c players the clashes are exactly the pigeonhole minimum, n = 2..64`, () => {
+      for (let n = 2; n <= 64; n++) {
+        const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
+        const half = size / 2;
+        const k = mode === 'play_in' ? n - size : 0;
+        const rnd = lcg(n * 31 + (mode === 'byes' ? 1 : 2));
+        for (let trial = 0; trial < 6; trial++) {
+          // the players who actually play a first match: all but the byes (byes: seeds 1..size-n)
+          const concerned = mode === 'byes' ? Array.from({ length: n - (size - n) }, (_, i) => size - n + 1 + i) : Array.from({ length: n }, (_, i) => i + 1);
+          const inGroup = new Set<number>();
+          const c = trial === 0 ? concerned.length : Math.floor(rnd() * (concerned.length + 1));
+          const pool = [...concerned];
+          for (let i = 0; i < c; i++) inGroup.add(pool.splice(Math.floor(rnd() * pool.length), 1)[0]!);
+          const groups = Array.from({ length: n }, (_, i) => (inGroup.has(i + 1) ? 'A' : `solo${i + 1}`));
+          let expected: number;
+          if (mode === 'byes') {
+            expected = Math.max(0, inGroup.size - (n - half));
+          } else {
+            const mainCount = [...inGroup].filter((s) => s <= size - k).length;
+            const playInCount = inGroup.size - mainCount;
+            expected = Math.max(0, mainCount - half) + Math.max(0, playInCount - k);
+          }
+          const b = buildBracket(withGroups(groups), mode);
+          if (b.groupClashes !== expected) throw new Error(`${mode} n=${n} c=${inGroup.size}: ${b.groupClashes} clashes, minimum ${expected}`);
+          if (firstMatchClashes(b, groups) !== expected) throw new Error(`${mode} n=${n}: the matches show a different count`);
+        }
+      }
+    });
+  }
+});
+
+describe('RUL-011 AC5: clashes, then players moved, then total distance, are each the least possible (brute force)', () => {
+  function* permutations<T>(items: readonly T[]): Generator<T[]> {
+    if (items.length <= 1) {
+      yield [...items];
+      return;
+    }
+    for (let i = 0; i < items.length; i++) {
+      for (const tail of permutations([...items.slice(0, i), ...items.slice(i + 1)])) yield [items[i]!, ...tail];
+    }
+  }
+  type Score = [number, number, number];
+  const less = (a: Score, b: Score): boolean => a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
+
+  /** Best [clashes, players moved, total distance] over every placement of the candidates, by the rules. */
+  function best(naturals: readonly number[], clashOf: (key: number, slot: number) => boolean, keys: readonly number[]): Score {
+    let top: Score = [Infinity, Infinity, Infinity];
+    for (const perm of permutations(keys)) {
+      const score: Score = [0, 0, 0];
+      perm.forEach((key, i) => {
+        const slot = naturals[i]!;
+        if (clashOf(key, slot)) score[0]++;
+        const own = naturals[keys.indexOf(key)]!;
+        if (own !== slot) {
+          score[1]++;
+          score[2] += Math.abs(own - slot);
+        }
+      });
+      if (less(score, top)) top = score;
+    }
+    return top;
+  }
+
+  const cases: [BracketMode, number][] = [];
+  for (let n = 3; n <= 14; n++) cases.push(['byes', n]);
+  for (let n = 3; n <= 22; n++) cases.push(['play_in', n]);
+
+  for (const [mode, n] of cases) {
+    it(`RUL-011 AC5: ${mode}, n = ${n}: no legal placement has fewer clashes, fewer players moved or less distance (in that order)`, () => {
+      const size = mode === 'byes' ? nextPowerOfTwo(n) : prevPowerOfTwo(n);
+      const half = size / 2;
+      const k = mode === 'play_in' ? n - size : 0;
+      const realEnd = mode === 'byes' ? n : size - k;
+      const slotsEnd = mode === 'byes' ? n : size;
+      for (let trial = 0; trial < 8; trial++) {
+        const groups = randomGroups(n, trial + 200);
+        const same = (a: number, b: number) => groups[a - 1] === groups[b - 1];
+        const b = buildBracket(withGroups(groups), mode);
+
+        // main round 1, weaker side. Keys: a real seed s > 0; the winner of play-in j is -j.
+        const slots = Array.from({ length: slotsEnd - half }, (_, i) => half + 1 + i);
+        const keys = slots.map((t) => (t <= realEnd ? t : -(t - realEnd)));
+        const clashMain = (key: number, slot: number) => key > 0 && size + 1 - slot <= realEnd && same(key, size + 1 - slot);
+        const expectedMain = best(slots, clashMain, keys);
+        const at = new Map<number, number>();
+        for (const m of b.matches.filter((x) => x.stage === 'main' && x.round === 1)) {
+          const keyOf = (s: BracketMatch['slotA']): number => (s.kind === 'seed' ? s.seed : -Number(s.kind === 'winner' ? s.matchKey.slice(1) : NaN));
+          const strongKey = keyOf(m.slotA);
+          const strongSlot = strongKey > 0 ? strongKey : realEnd - strongKey; // a play-in winner on the fixed side
+          at.set(size + 1 - strongSlot, keyOf(m.slotB));
+        }
+        const actualMain: Score = [0, 0, 0];
+        for (const slot of slots) {
+          const key = at.get(slot)!;
+          const own = slot <= realEnd ? slot : -(slot - realEnd);
+          if (clashMain(key, slot)) actualMain[0]++;
+          if (key !== own) {
+            actualMain[1]++;
+            const ownSlot = key > 0 ? key : realEnd - key;
+            actualMain[2] += Math.abs(ownSlot - slot);
+          }
+        }
+        expect(actualMain, `main ${mode} n=${n} trial ${trial}`).toEqual(expectedMain);
+
+        if (k > 1) {
+          const pSlots = Array.from({ length: k }, (_, i) => size + 1 + i);
+          const opponentOf = (slot: number) => size - k + (n - slot + 1);
+          const expectedPlayIn = best(pSlots, (key, slot) => same(key, opponentOf(slot)), pSlots);
+          const actualPlayIn: Score = [0, 0, 0];
+          for (const m of b.matches.filter((x) => x.stage === 'play_in')) {
+            const strong = seedOf(m, 'slotA')!;
+            const weak = seedOf(m, 'slotB')!;
+            const slot = size - k + n + 1 - strong;
+            if (same(weak, strong)) actualPlayIn[0]++;
+            if (weak !== slot) {
+              actualPlayIn[1]++;
+              actualPlayIn[2] += Math.abs(weak - slot);
+            }
+          }
+          expect(actualPlayIn, `play-in ${n} trial ${trial}`).toEqual(expectedPlayIn);
+        }
+      }
+    });
+  }
+});
