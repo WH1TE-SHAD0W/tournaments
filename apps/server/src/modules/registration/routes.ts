@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
+import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
@@ -81,6 +81,21 @@ export function createRegistrationRoutes(db: Db) {
     })
     // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
     // middleware would persist the response (names and ages) in idempotency_requests.
+    .post('/:id/accept', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
+      const playerId = c.req.param('id');
+      try {
+        const accepted = await acceptPlayer(db, playerId, 'admin@tournaments.sk');
+        if (!accepted) {
+          return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+        }
+        return c.json({ player: accepted });
+      } catch (err) {
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
     .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();

@@ -662,6 +662,47 @@ export async function executeBulkImport(
   });
 }
 
+/**
+ * REG-005 AC2: accepts a pending or waitlisted player: status `active`, in the shared pool
+ * (divisionId stays null until a division is assigned). Lock first, then read the player and the
+ * active count. Returns null when the player does not exist; an already active player is returned
+ * unchanged (nothing audited); a withdrawn player is refused (`INVALID_STATE`); a full cap is
+ * refused (`REGISTRATION_FULL`). The audit entry carries statuses only.
+ */
+export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
+  return await db.transaction(async (tx) => {
+    const txDb = tx as unknown as Db;
+    await lockRegistrations(txDb);
+
+    const [existing] = await txDb.select().from(players).where(eq(players.id, playerId)).limit(1);
+    if (!existing) return null;
+    if (existing.status === 'active') return { id: existing.id, status: existing.status };
+    if (existing.status === 'withdrawn') {
+      throw new AppError(409, ERROR_CODES.INVALID_STATE);
+    }
+
+    const tournament = await getOrCreateTournament(txDb);
+    const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
+    const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
+    if (playerCap !== null) {
+      const [res] = await txDb.select({ count: sql<number>`count(*)` }).from(players).where(eq(players.status, 'active'));
+      if (Number(res?.count ?? 0) >= playerCap) {
+        throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
+      }
+    }
+
+    await txDb.update(players).set({ status: 'active', updatedAt: new Date() }).where(eq(players.id, playerId));
+    await auditService.record(txDb, {
+      who: actorWho,
+      what: 'player.accept',
+      before: { status: existing.status },
+      after: { status: 'active' },
+      playerId,
+    });
+    return { id: playerId, status: 'active' as const };
+  });
+}
+
 export interface GetPlayersQuery {
   status?: string;
   divisionId?: string;

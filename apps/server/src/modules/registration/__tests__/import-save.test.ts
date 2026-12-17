@@ -2,11 +2,14 @@ import { describe, it, expect } from 'vitest';
 import pkg from 'pg';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { createApp } from '../../../app.js';
+import { createAuth } from '../../auth/auth.js';
+import { user } from '../../auth/schema.js';
 import { getOrCreateTournament, updateTournamentDetails } from '../../tournament/service.js';
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { players } from '../schema.js';
-import { addPlayerByHand, executeBulkImport, previewBulkImport } from '../service.js';
+import { addPlayerByHand, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>;
 
@@ -155,6 +158,105 @@ describe('REG-007 AC2-3: saving an import', () => {
       const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-import-same'));
       expect(stored.responseBody).not.toMatch(/Peter|Eva|Mal|Kr/);
     } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-005 AC2: accepting a pending or waitlisted player', () => {
+  it('REG-005 AC2: sets active in the pool, audited with statuses only; unknown, withdrawn, already accepted and full cap are answered correctly', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await setCap(db, { playerCap: 1, waitlistEnabled: true, approvalMode: true });
+      const mk = async (name: string, status: 'pending' | 'waitlist' | 'withdrawn' | 'active') => {
+        const r = await addPlayerByHand(db, { name, age: 30, sex: 'M' });
+        await db.update(players).set({ status }).where(eq(players.id, r.player.id));
+        return r.player.id;
+      };
+      const pending = await mk('Peter Malý', 'pending');
+      const gone = await mk('Ján Varga', 'withdrawn');
+
+      expect(await acceptPlayer(db, '00000000-0000-0000-0000-000000000000')).toBeNull();
+      await expect(acceptPlayer(db, gone)).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE' });
+
+      const before = (await db.select().from(auditEntries)).length;
+      expect(await acceptPlayer(db, pending)).toEqual({ id: pending, status: 'active' });
+      const [row] = await db.select().from(players).where(eq(players.id, pending));
+      expect(row.status).toBe('active');
+      expect(row.divisionId).toBeNull();
+      const audits = (await db.select().from(auditEntries)).slice(before);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({ what: 'player.accept', playerId: pending, before: { status: 'pending' }, after: { status: 'active' } });
+      expect(JSON.stringify(audits[0])).not.toMatch(/Peter|Mal/);
+
+      // accepted already: unchanged, nothing audited
+      expect(await acceptPlayer(db, pending)).toEqual({ id: pending, status: 'active' });
+      expect((await db.select().from(auditEntries)).length).toBe(before + 1);
+
+      // the cap (1) is now full
+      const waiting = await mk('Eva Kráľová', 'waitlist');
+      await expect(acceptPlayer(db, waiting)).rejects.toMatchObject({ status: 409, code: 'REGISTRATION_FULL' });
+      expect((await db.select().from(players).where(eq(players.id, waiting)))[0].status).toBe('waitlist');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-005 AC2: accepting waits for the registration lock before reading the cap (held from a second connection)', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      await setCap(db, { playerCap: 1, waitlistEnabled: true });
+      const r = await addPlayerByHand(db, { name: 'Peter Malý', age: 30, sex: 'M' });
+      await db.update(players).set({ status: 'waitlist' }).where(eq(players.id, r.player.id));
+      const holder = await holdRegistrationLock(connectionString);
+      let done = false;
+      const pending = acceptPlayer(db, r.player.id).then((x) => {
+        done = true;
+        return x;
+      });
+      await waitForBlockedLock(db);
+      expect(done).toBe(false);
+      await holder.query('COMMIT');
+      await holder.end();
+      expect(await pending).toEqual({ id: r.player.id, status: 'active' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-005 AC2 & PLT-001 AC1, AC2: POST /api/admin/players/:id/accept needs an admin (401), validates the id (400), 404 for unknown, replays a repeated request id', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      process.env.DATABASE_URL = connectionString;
+      await getOrCreateTournament(db);
+      const auth = createAuth(db);
+      await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
+      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
+      const cookie = signIn.headers.get('set-cookie') || '';
+      expect(cookie).not.toBe('');
+      const app = createApp({ db });
+      const r = await addPlayerByHand(db, { name: 'Peter Malý', age: 30, sex: 'M', email: 'peter@example.test' });
+      await db.update(players).set({ status: 'pending' }).where(eq(players.id, r.player.id));
+      const url = `/api/admin/players/${r.player.id}/accept`;
+      const call = (path: string, id: string, withCookie = true) =>
+        app.request(path, { method: 'POST', headers: { ...(withCookie ? { Cookie: cookie } : {}), 'X-Request-Id': id } });
+
+      expect((await call(url, 'req-acc-0', false)).status).toBe(401);
+      expect((await call('/api/admin/players/not-a-uuid/accept', 'req-acc-1')).status).toBe(400);
+      expect((await call('/api/admin/players/00000000-0000-0000-0000-000000000000/accept', 'req-acc-2')).status).toBe(404);
+      const ok = await call(url, 'req-acc-3');
+      expect(ok.status).toBe(200);
+      const text = await ok.text();
+      expect(JSON.parse(text)).toEqual({ player: { id: r.player.id, status: 'active' } });
+      expect(text).not.toMatch(/peter|example/i);
+      const replay = await call(url, 'req-acc-3');
+      expect(replay.headers.get('X-Idempotent-Replay')).toBe('true');
+      expect(await replay.text()).toBe(text);
+    } finally {
+      if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = oldDbUrl;
       await cleanup();
     }
   });
