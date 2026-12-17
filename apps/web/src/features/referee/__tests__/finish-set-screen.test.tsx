@@ -130,7 +130,8 @@ describe('SCO-006 AC1: the dialog is a real dialog: the safe start, a grace for 
   it('SCO-006 AC1: focus starts on "Pokračovať v hre" (cancel), so a fast tapping finger does not confirm by accident', async () => {
     fetchMock.mockResolvedValueOnce(finishingTap());
     await finishTheSet();
-    expect(document.activeElement).toBe(cancelButton());
+    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
   });
 
   it('SCO-006 AC1: Confirm is off at first, so a press in the first moment after it opens sends nothing; after the moment it works', async () => {
@@ -149,7 +150,8 @@ describe('SCO-006 AC1: the dialog is a real dialog: the safe start, a grace for 
     fireEvent.keyDown(document, { key: 'Tab' });
     expect(document.activeElement).toBe(confirmButton());
     fireEvent.keyDown(document, { key: 'Tab' });
-    expect(document.activeElement).toBe(cancelButton());
+    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(confirmButton());
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -380,7 +382,8 @@ describe('SCO-005 AC4, SCO-006 AC1: the finish question and the leave question a
   it('SCO-006 AC1, SCO-005 AC4: the referee presses back while the finish question is open: the leave question replaces it, focus stays in it, Escape answers only it', async () => {
     fetchMock.mockResolvedValueOnce(finishingTap());
     await finishTheSet();
-    expect(document.activeElement).toBe(cancelButton());
+    // The dialog moves focus once it is open: wait for it instead of checking at once.
+    await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
     mockBlocker.status = 'blocked';
     rerenderScreen();
     const dialogs = screen.getAllByRole('dialog');
