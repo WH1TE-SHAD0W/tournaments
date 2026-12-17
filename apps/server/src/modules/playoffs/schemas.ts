@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { MAX_SEED } from '@tournaments/rules';
+
+/** `PUT /api/admin/playoffs/:divisionId/qualifiers-rule` (BRK-002 AC1, PLT-001): how many advance. */
+export const qualifiersRuleSchema = z
+  .object({
+    mode: z.enum(['per_group', 'total']),
+    count: z.number().int().min(1).max(1000),
+  })
+  .strict();
+export type QualifiersRuleInput = z.infer<typeof qualifiersRuleSchema>;
+
+export const divisionParamSchema = z.object({ divisionId: z.string().min(1).max(100) });
+
+/** `POST /api/admin/playoffs/:divisionId/tie-decider` (BRK-003 AC1, PLT-001): the admin's decider for the last spot. */
+export const tieDeciderSchema = z.object({ decider: z.enum(['play_in', 'mini_round_robin', 'draw']) }).strict();
+export type TieDeciderInput = z.infer<typeof tieDeciderSchema>;
+
+/**
+ * What `divisions.tie_draw` holds: the recorded random draws of the division's ties. One entry per tie.
+ * `key` names the tie the draw belongs to (see `tieKey` in `drawStore.ts`): a draw is used only for a tie with
+ * exactly that key. Ids only, no names. The column is read entry by entry (`readStoredDraws`): an entry of
+ * another shape or kind is ignored but kept.
+ * - `seed_order` (RUL-010 Default): a seed and the drawn order of the level players, `chosen` is the whole order.
+ * - `tie_decider` (BRK-003, RUL-010 item 1): the admin's decider for the last spot. `decider` is its kind; a
+ *   `draw` keeps its `seed` and the `chosen` players who take the spots; a `play_in` or `mini_round_robin`
+ *   keeps the `matchIds` it created and has no seed.
+ */
+export const storedDrawSchema = z
+  .object({
+    kind: z.enum(['seed_order', 'tie_decider']),
+    key: z.string().min(1).max(5000),
+    position: z.number().int().min(1),
+    players: z.array(z.object({ playerId: z.string().min(1), groupId: z.string().min(1) })).min(2),
+    seed: z.number().int().min(0).max(MAX_SEED).optional(),
+    chosen: z.array(z.string().min(1)).max(1000),
+    /** Open places of a `tie_decider` draw (a draw for the last spot); a `seed_order` draw has none. */
+    spots: z.number().int().min(0).optional(),
+    decider: z.enum(['play_in', 'mini_round_robin', 'draw']).optional(),
+    matchIds: z.array(z.string().min(1)).max(100).optional(),
+  })
+  .strict()
+  .superRefine((draw, ctx) => {
+    if (draw.kind === 'seed_order' && (draw.seed === undefined || draw.chosen.length === 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'seed_order needs a seed and a chosen order' });
+    }
+    if (draw.kind === 'tie_decider' && (draw.decider === undefined || (draw.decider === 'draw' && draw.seed === undefined))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'tie_decider needs a decider, and a draw needs a seed' });
+    }
+  });
+export type StoredDraw = z.infer<typeof storedDrawSchema>;

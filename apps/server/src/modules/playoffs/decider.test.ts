@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { describe, it, expect } from 'vitest';
+import { drawTie } from '@tournaments/rules';
+import { auditEntries } from '../audit/schema.js';
+import { divisions } from '../divisions/schema.js';
+import { games, matches } from '../scoring/schema.js';
+import { bracketCanBeConfirmed } from './compute.js';
+import { readStoredDraws } from './drawStore.js';
+import { addPlayers, seedBase, symmetricGroup, withApp, type Db } from './helpers.test-util.js';
+
+const T = new Date('2026-12-29T10:00:00Z');
+const ids = (qs: Array<{ playerId: string }>) => qs.map((q) => q.playerId);
+
+/** Groups ga and gb are alike (1st beats 2nd and 3rd): a tie for the last of 3 spots between a2 and b2. */
+async function lastSpotScenario(db: Db) {
+  await seedBase(db, { mode: 'total', count: 3 });
+  const p = await addPlayers(db, ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
+  await symmetricGroup(db, 'ga', [p.a1!, p.a2!, p.a3!]);
+  await symmetricGroup(db, 'gb', [p.b1!, p.b2!, p.b3!]);
+  return p;
+}
+
+/** Three alike groups and 4 spots: the three 2nd places are level for the one spot left (a2, b2, c2). */
+async function threeWayScenario(db: Db) {
+  await seedBase(db, { mode: 'total', count: 4 });
+  const p = await addPlayers(db, ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']);
+  await symmetricGroup(db, 'ga', [p.a1!, p.a2!, p.a3!]);
+  await symmetricGroup(db, 'gb', [p.b1!, p.b2!, p.b3!]);
+  await symmetricGroup(db, 'gc', [p.c1!, p.c2!, p.c3!]);
+  return p;
+}
+
+/** Finishes a decider match 2-0 for `winner` (sets 11-5 from the winner's side). */
+async function finishMatch(db: Db, matchId: string, winner: string) {
+  const [m] = await db.select().from(matches).where(eq(matches.id, matchId));
+  await db.update(matches).set({ status: 'completed', winnerId: winner }).where(eq(matches.id, matchId));
+  const winnerIsA = m!.playerAId === winner;
+  await db.insert(games).values([1, 2].map((index) => ({
+    id: randomUUID(), matchId, index, pointsA: winnerIsA ? 11 : 5, pointsB: winnerIsA ? 5 : 11, endedAt: T,
+  })));
+}
+
+const deciderMatches = (db: Db) =>
+  db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, 'decider')));
+
+describe('BRK-003 AC1: the admin chooses the decider for a tie the criterion left level', () => {
+  it('BRK-003 AC1: the preview shows the tie with its open spot; a decider is refused when no spot is open', async () => {
+    await withApp(async ({ db, get, send }) => {
+      await seedBase(db, { mode: 'total', count: 2 }); // two winners fill the two spots: nothing is open
+      const p = await addPlayers(db, ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
+      await symmetricGroup(db, 'ga', [p.a1!, p.a2!, p.a3!]);
+      await symmetricGroup(db, 'gb', [p.b1!, p.b2!, p.b3!]);
+      const { body: before } = await get('d1/qualifiers');
+      expect(before.status).toBe('seed_draw_pending'); // the two winners are level: a seed draw, not a spot
+      expect(before.lastSpotTie).toBeNull();
+      const { res, body } = await send('POST', 'd1/tie-decider', { decider: 'play_in' });
+      expect(res.status).toBe(409);
+      expect(body.code).toBe('INVALID_STATE');
+      expect(await deciderMatches(db)).toHaveLength(0);
+    });
+  });
+
+  it('BRK-003 AC1: the preview names the open spot and the tie; choosing a decider creates its matches and the preview reports it', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await lastSpotScenario(db);
+      const { body: shown } = await get('d1/qualifiers');
+      expect(shown.status).toBe('ties_to_settle');
+      expect(shown.lastSpotTie).toMatchObject({ position: 2, spots: 1, decider: null, criterion: { status: 'still_tied' } });
+      expect(ids(shown.lastSpotTie.players).sort()).toEqual([p.a2, p.b2].sort());
+      const { res, body } = await send('POST', 'd1/tie-decider', { decider: 'play_in' });
+      expect(res.status).toBe(200);
+      expect(body.matchIds).toHaveLength(1);
+      const { body: after } = await get('d1/qualifiers');
+      expect(after.lastSpotTie.decider).toMatchObject({ kind: 'play_in', status: 'waiting', matchIds: body.matchIds });
+      expect(after.status).toBe('ties_to_settle');
+    });
+  });
+
+  it('PLT-001 AC1, AC2, AC4: an unknown decider is a 400, a replay with the same request id changes nothing, and the choice is audited', async () => {
+    await withApp(async ({ db, send }) => {
+      await lastSpotScenario(db);
+      const bad = await send('POST', 'd1/tie-decider', { decider: 'toss' });
+      expect(bad.res.status).toBe(400);
+      expect(bad.body.code).toBe('VALIDATION_ERROR');
+      const first = await send('POST', 'd1/tie-decider', { decider: 'play_in' }, 'rid-decider-1');
+      const again = await send('POST', 'd1/tie-decider', { decider: 'play_in' }, 'rid-decider-1');
+      expect(again.body).toEqual(first.body);
+      expect(await deciderMatches(db)).toHaveLength(1);
+      const audit = await db.select().from(auditEntries).where(eq(auditEntries.what, 'playoffs.tie_decider'));
+      expect(audit).toHaveLength(2); // one entry per tied player
+    });
+  });
+});
+
+describe('BRK-003 AC2: a play-in or mini round-robin is dealt as matches, and the bracket waits for it', () => {
+  it('BRK-003 AC2: a play-in is one decider match between the two tied players, not in a group', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await lastSpotScenario(db);
+      await send('POST', 'd1/tie-decider', { decider: 'play_in' });
+      const [m] = await deciderMatches(db);
+      expect(m).toMatchObject({ stage: 'decider', groupId: null, status: 'scheduled' });
+      expect([m!.playerAId, m!.playerBId].sort()).toEqual([p.a2, p.b2].sort());
+    });
+  });
+
+  it('BRK-003 AC2: a mini round-robin of three tied players is three decider matches, one per pair', async () => {
+    await withApp(async ({ db, send }) => {
+      const p = await threeWayScenario(db);
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      expect(body.matchIds).toHaveLength(3);
+      const rows = await deciderMatches(db);
+      const pairs = rows.map((m) => [m.playerAId, m.playerBId].sort().join('|')).sort();
+      expect(pairs).toEqual([[p.a2, p.b2].sort().join('|'), [p.a2, p.c2].sort().join('|'), [p.b2, p.c2].sort().join('|')].sort());
+    });
+  });
+
+  it('BRK-003 AC2: the bracket cannot be confirmed until the play-in is played; the winner takes the spot', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await lastSpotScenario(db);
+      const { body } = await send('POST', 'd1/tie-decider', { decider: 'play_in' });
+      const { body: waiting } = await get('d1/qualifiers');
+      expect(bracketCanBeConfirmed(waiting)).toBe(false);
+      await finishMatch(db, body.matchIds[0], p.b2!);
+      const { body: settled } = await get('d1/qualifiers');
+      expect(settled.status).toBe('settled');
+      expect(bracketCanBeConfirmed(settled)).toBe(true);
+      expect(ids(settled.qualifiers).sort()).toEqual([p.a1, p.b1, p.b2].sort());
+      expect(settled.lastSpotTie.decider).toMatchObject({ kind: 'play_in', status: 'settled', chosen: [p.b2] });
+    });
+  });
+
+  it('BRK-003 AC2: a mini round-robin the ranking cannot separate stays tied, and another decider can be chosen', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await threeWayScenario(db);
+      await send('POST', 'd1/tie-decider', { decider: 'mini_round_robin' });
+      // a2 beats b2, b2 beats c2, c2 beats a2: every player has one win and one loss
+      const beats: Record<string, string> = { [p.a2!]: p.b2!, [p.b2!]: p.c2!, [p.c2!]: p.a2! };
+      for (const m of await deciderMatches(db)) {
+        const winner = beats[m.playerAId!] === m.playerBId ? m.playerAId! : m.playerBId!;
+        await finishMatch(db, m.id, winner);
+      }
+      const { body: level } = await get('d1/qualifiers');
+      expect(level.lastSpotTie.decider).toMatchObject({ kind: 'mini_round_robin', status: 'still_tied' });
+      const refused = await send('POST', 'd1/tie-decider', { decider: 'play_in' });
+      expect(refused.res.status).toBe(409); // three players level: a play-in is for two
+      const { res } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      expect(res.status).toBe(200);
+      const { body: drawn } = await get('d1/qualifiers');
+      expect(drawn.status).toBe('settled');
+      expect(drawn.lastSpotTie.decider).toMatchObject({ kind: 'draw', status: 'settled' });
+    });
+  });
+});
+
+describe('BRK-003 AC3: a random draw is made with a server seed, shown with its result and audited', () => {
+  it('BRK-003 AC3: a draw takes the spot at once, its seed draws the same players again, and every tied player is audited', async () => {
+    await withApp(async ({ db, get, send }) => {
+      const p = await lastSpotScenario(db);
+      const { res, body } = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      expect(res.status).toBe(200);
+      expect(body.chosen).toHaveLength(1);
+      expect([p.a2, p.b2]).toContain(body.chosen[0]);
+      const { body: shown } = await get('d1/qualifiers');
+      expect(shown.status).toBe('settled');
+      expect(shown.lastSpotTie.decider).toMatchObject({ kind: 'draw', status: 'settled', seed: body.seed, chosen: body.chosen });
+      const again = drawTie({ players: [{ playerId: p.a2!, groupId: 'ga' }, { playerId: p.b2!, groupId: 'gb' }], spots: 1, position: 2 }, body.seed);
+      expect(again.ok && again.draw.chosen).toEqual(body.chosen);
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, 'd1'));
+      const stored = readStoredDraws(row!.tieDraw);
+      expect(stored.ok && stored.draws.map((d) => d.decider)).toEqual(['draw']);
+      const audit = await db.select().from(auditEntries).where(eq(auditEntries.what, 'playoffs.tie_decider'));
+      expect(audit.map((a) => a.playerId).sort()).toEqual([p.a2, p.b2].sort());
+    });
+  });
+
+  it('BRK-003 AC3: once the spot is settled no decider is chosen again', async () => {
+    await withApp(async ({ db, send }) => {
+      await lastSpotScenario(db);
+      await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      const again = await send('POST', 'd1/tie-decider', { decider: 'draw' });
+      expect(again.res.status).toBe(409);
+      expect(await deciderMatches(db)).toHaveLength(0);
+    });
+  });
+});

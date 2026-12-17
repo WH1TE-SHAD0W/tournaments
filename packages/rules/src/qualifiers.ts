@@ -20,6 +20,30 @@ export interface RankedGroup {
    * to each other in `ranking` (in an arbitrary order). Required, so that a tie cannot be forgotten.
    */
   readonly unresolvedTies: readonly (readonly string[])[];
+  /**
+   * Players of `ranking` who are withdrawn and take no qualifying place (BRK-002 Default): the next player
+   * moves up. A withdrawn player still counts for the size of the group and for who is last-placed (the
+   * results against the last-placed players of larger groups are left out, RUL-009 item 2), and every result
+   * played against him, walkovers included, stands. So `ranking` and `unresolvedTies` are the full ones,
+   * withdrawn players included; only the places go to the others. Must be players of `ranking`.
+   */
+  readonly withdrawn?: readonly string[];
+}
+
+/** The players of a group who can take a place, best first: the ranking without the withdrawn players. */
+export function eligibleRanking(group: Pick<RankedGroup, 'ranking' | 'withdrawn'>): readonly string[] {
+  const out = new Set(group.withdrawn ?? []);
+  return out.size === 0 ? group.ranking : group.ranking.filter((id) => !out.has(id));
+}
+
+/**
+ * The size rule of RUL-009 item 2 for one position: of the groups that have an eligible player at `position`,
+ * the size of the smallest (counted with the withdrawn players), and so who is left out in each group: the
+ * players of its full ranking from that size on. Shared with the tie criterion so that both leave out the same.
+ */
+export function leftOutAt(groups: readonly RankedGroup[], position: number): { readonly smallest: number; readonly leftOut: (g: RankedGroup) => ReadonlySet<string> } {
+  const smallest = groups.filter((g) => eligibleRanking(g).length >= position).reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
+  return { smallest, leftOut: (g) => new Set(g.ranking.slice(smallest)) };
 }
 
 /**
@@ -206,7 +230,9 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * in `groupTies` when it starts at or above the last position compared (above the last spot it decides
  * seeds) or crosses the line below which a larger group's players are left out. When `status` is
  * `ties_to_settle` the qualifiers are not final: settle `groupTies` first, run again, then settle `lastSpotTie`. A tie that is not consecutive in the ranking, or names a player outside the group, is
- * `invalid_group`. A match with a player outside the group's ranking is `invalid_group`. The result does not depend on the order
+ * `invalid_group`. A match with a player outside the group's ranking is `invalid_group`.
+ * A player in `withdrawn` takes no place and the next one moves up, but counts for the size of his group and for
+ * who is last-placed, and the results against him stand (see `RankedGroup.withdrawn`). The result does not depend on the order
  * of `groups` or of their matches.
  */
 export function qualifiers(
@@ -226,13 +252,14 @@ export function qualifiers(
       return tie.length < 2 || at[0] < 0 || at.some((v, i) => i > 0 && v !== at[i - 1] + 1);
     }),
   );
-  const outside = badTie || groups.some((g) => g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
+  const outside = badTie || groups.some((g) => (g.withdrawn ?? []).some((id) => !g.ranking.includes(id)) || g.matches.some((m) => !g.ranking.includes(m.player1Id) || !g.ranking.includes(m.player2Id)));
   if (ids.size !== groups.length || new Set(players).size !== players.length || outside) {
     return { ok: false, error: 'invalid_group' };
   }
 
   const ordered = [...groups].sort((a, b) => byText(a.groupId, b.groupId));
-  const maxSize = ordered.reduce((m, g) => Math.max(m, g.ranking.length), 0);
+  const eligible = new Map(ordered.map((g) => [g.groupId, eligibleRanking(g)]));
+  const maxSize = ordered.reduce((m, g) => Math.max(m, (eligible.get(g.groupId) as readonly string[]).length), 0);
   const total = rule.perGroup === undefined ? count : Infinity;
   const lastPosition = rule.perGroup === undefined ? maxSize : Math.min(count, maxSize);
 
@@ -241,13 +268,12 @@ export function qualifiers(
   let lastSpotTie: LastSpotTie | null = null;
 
   for (let position = 1; position <= lastPosition && lastSpotTie === null && out.length < total; position++) {
-    const here = ordered.filter((g) => g.ranking.length >= position);
-    const smallest = here.reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
-    const scored = here.map((group) => ({
-      group,
-      playerId: group.ranking[position - 1],
-      tally: tally(group.ranking[position - 1], group.matches, new Set(group.ranking.slice(smallest))),
-    }));
+    const here = ordered.filter((g) => (eligible.get(g.groupId) as readonly string[]).length >= position);
+    const { leftOut } = leftOutAt(ordered, position);
+    const scored = here.map((group) => {
+      const playerId = (eligible.get(group.groupId) as readonly string[])[position - 1];
+      return { group, playerId, tally: tally(playerId, group.matches, leftOut(group)) };
+    });
     scored.sort((a, b) => compareTallies(a.tally, b.tally) || byText(a.group.groupId, b.group.groupId));
     const blocks: (typeof scored)[] = [];
     for (const s of scored) {
@@ -273,25 +299,31 @@ export function qualifiers(
 
   // Group ties that matter. The last position compared is where the fill stopped.
   const lastCompared = Math.max(0, ...out.map((q) => q.position), lastSpotTie?.position ?? 0, rule.perGroup === undefined ? 0 : lastPosition);
-  const leftOutFrom = (position: number) =>
-    ordered.filter((g) => g.ranking.length >= position).reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
+  const leftOutFrom = (position: number) => leftOutAt(ordered, position).smallest;
   const provisional = new Set(out.map((q) => q.playerId));
   const groupTies: GroupTie[] = [];
   for (const g of ordered) {
-    for (const tie of g.unresolvedTies) {
-      const at = tie.map((id) => g.ranking.indexOf(id) + 1).sort((x, y) => x - y);
+    const elig = eligible.get(g.groupId) as readonly string[];
+    const withdrawn = new Set(g.withdrawn ?? []);
+    for (const fullTie of g.unresolvedTies) {
+      // Withdrawn players take no place: a tie is what is left of it among the others (BRK-002 Default).
+      const tie = fullTie.filter((id) => !withdrawn.has(id));
+      if (tie.length < 2) continue;
+      const at = tie.map((id) => elig.indexOf(id) + 1).sort((x, y) => x - y);
       const from = at[0];
       const to = at[at.length - 1];
+      // The left-out line is drawn in the full ranking (the withdrawn players count for the size).
+      const fullAt = fullTie.map((id) => g.ranking.indexOf(id) + 1).sort((x, y) => x - y);
       let crossesLine = false;
       for (let p = 1; p <= lastCompared; p++) {
         const smallest = leftOutFrom(p);
-        if (g.ranking.length > smallest && from <= smallest && smallest < to) crossesLine = true;
+        if (g.ranking.length > smallest && fullAt[0] <= smallest && smallest < fullAt[fullAt.length - 1]) crossesLine = true;
       }
       if (from > lastCompared && !crossesLine) continue;
       const qualified = tie.filter((id) => provisional.has(id)).length;
       groupTies.push({
         groupId: g.groupId,
-        players: [...tie].sort((x, y) => g.ranking.indexOf(x) - g.ranking.indexOf(y)),
+        players: [...tie].sort((x, y) => elig.indexOf(x) - elig.indexOf(y)),
         positionFrom: from,
         positionTo: to,
         positionsCompared: Math.max(0, Math.min(to, lastCompared) - from + 1),

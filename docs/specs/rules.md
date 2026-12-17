@@ -177,9 +177,9 @@ server is the authority; the phone uses the same functions for prompts and offli
      with the seed, and the seed and the chosen ids are what is stored. Every decider returns the same
      result, with a status: settled, order open (level players are all in or all out) or still tied.
      Default (seed order): when everyone in a tie qualifies and only the seed order between players of
-     different groups is open, the division's criterion is tried first; what it leaves level is ordered by a
-     random draw, which is the only way in practice (the criterion cannot separate players who have not met),
-     with no extra matches. Each such tie gets its own seed, made by the server, and each draw is recorded
+     different groups is open, the division's criterion is tried first (it separates nothing here: they are
+     already level on sets and points, and head-to-head does not apply because they have not met); what it
+     leaves level is ordered by a random draw, with no extra matches. Each such tie gets its own seed, made by the server, and each draw is recorded
      (`drawTie`). The admin's choice of decider stays for the last spot only. The seed is a whole number from
      0 to 2^32 - 1, and a draw never chooses more spots than there are players.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
@@ -188,6 +188,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
   2026-12-17: items 1 to 3 implemented via #374, #375 and #376; Default under items 2 and 3: the mini round-robin and the draw as described under item 4. (settled by default, 2026-12-17)
   2026-12-17: Default: when everyone in a tie qualifies and only the seed order between players of different groups is open, the division's criterion is tried first, and what it leaves level is ordered by one random draw that is recorded; no extra matches. The admin's choice of decider stays for the last spot only. (settled by default, 2026-12-17)
+  2026-12-17: Default (#353): a tie inside a group is settled first, also one above the last spot, because it decides the seeds; level players of different groups who all qualify are ordered by one recorded draw per tie, made by the server and stored in `divisions.tie_draw` (several draws, each keyed by the finishing position and the exact players and groups of the tie, so a draw is never used for a tie with other players and is never drawn again for the same tie). (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** implemented
