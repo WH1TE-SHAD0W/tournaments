@@ -45,8 +45,9 @@ full acceptance criteria.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
 
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
-- **Delivered so far:**
+- **Partially delivered (other requirements are listed in their specs and await their entries here):**
   - `REG-003` item 4: `/player` asks `GET /api/player?token=` and shows the neutral "link not valid" page for an unknown or deleted link. A stored link is forgotten only when the server answers 404 for that very token; an outage keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
+  - `REG-005` (items 1, 2, 3): The player cap and the waitlist, the approval mode with accept and refuse in the review of the waiting players on the admin players screen (`apps/server/src/modules/registration/service.ts` `acceptPlayer`, `apps/web/src/features/players/PendingReview.tsx`), and the status on the confirmation page. The admin raises the cap on its own screen, which awaits #245.
 
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
 - **Implemented:**
@@ -78,7 +79,7 @@ full acceptance criteria.
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
+The remaining application modules (`SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**

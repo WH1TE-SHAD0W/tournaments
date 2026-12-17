@@ -21,5 +21,5 @@ After every failure the list is read again, and the dialog stays open.
 - **Nie je isté, či sa hráč odhlásil.** The answer did not arrive or was not complete (also a
   busy or gateway answer). Check the list; press **Odhlásiť hráča** again: the server withdraws the
   player once, even if the first attempt was saved.
-- **Hráča sa v turnaji nenašiel.** The dialog closes; the list shows who is still in the tournament.
+- **Hráč sa v turnaji nenašiel.** The dialog closes; the list shows who is still in the tournament.
 - **Hráč nebol odhlásený. Nič sa nezmenilo.** The server refused the withdrawal; nothing changed.

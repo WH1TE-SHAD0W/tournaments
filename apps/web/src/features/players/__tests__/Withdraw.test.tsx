@@ -232,7 +232,7 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
     fireEvent.click(confirmIn());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Hráča sa v turnaji nenašiel. Zoznam sa obnovuje.')).toBeInTheDocument();
+    expect(await screen.findByText('Hráč sa v turnaji nenašiel. Zoznam sa obnovuje.')).toBeInTheDocument();
   });
 
   it('REG-007 AC1: another refusal says that nothing changed, with the code text; the dialog stays and gets the focus back', async () => {
