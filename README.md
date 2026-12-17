@@ -45,12 +45,16 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); item 3, the stored reply for a repeated request id, awaits #705.
 
+#### Admin console ([`docs/specs/admin.md`](docs/specs/admin.md))
+- **Implemented:**
+  - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The sign-in screen waits for its issue.
+
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
 
-The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`) await Wave 1+.
+The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**

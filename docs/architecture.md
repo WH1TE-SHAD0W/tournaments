@@ -66,6 +66,7 @@ Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`,
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
 | Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
+| Admin signing in | JSON only, `Origin` equal to `APP_ORIGIN`, wrong passwords counted per browser (ADM-001) | `/api/auth/*`: only sign-in, sign-out, get-session, password reset and e-mail verification; sign-up and everything else answer `404` |
 
 A new public route needs a spec requirement that asks for it.
 
