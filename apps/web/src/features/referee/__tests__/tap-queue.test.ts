@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canTap, confirmedFromMatch, displayed, initialTapState, nextSeq, reduceTap, retryDelayMs, toBestOf, type Refusal, type TapState } from '../tap-queue';
+import { canTap, canUndo, confirmedFromMatch, displayed, initialTapState, nextSeq, reduceTap, retryDelayMs, toBestOf, type Refusal, type TapState } from '../tap-queue';
 
 // Synthetic: the match is between two made-up players; the model never sees names.
 const NOW = 1_000_000;
@@ -261,5 +261,193 @@ describe('SCO-004 AC1, AC2, SCO-003 AC3: the list seeds the state only when it i
 
   it('the formats are only 3, 5 and 7; any other number is unknown', () => {
     expect([3, 5, 7, 4, 0].map(toBestOf)).toEqual([3, 5, 7, null, null]);
+  });
+});
+
+// SCO-008 AC1: Undo goes through the tap queue's sequence numbers and its single sender.
+const undoReply = (over: Partial<{ seq: number; version: number; points: [number, number]; sets: [number, number]; currentSet: number; reopened: boolean; matchWon: boolean }> = {}) => ({
+  seq: over.seq ?? 11,
+  version: over.version ?? 4,
+  currentSet: over.currentSet ?? 1,
+  points: over.points ?? ([2, 2] as [number, number]),
+  sets: over.sets ?? ([0, 0] as [number, number]),
+  server: 'A' as const,
+  setFinished: false,
+  matchWon: over.matchWon ?? false,
+  reopened: over.reopened ?? false,
+});
+const startUndo = (state: TapState, id = 'undo-1') => reduceTap(state, { type: 'undo-start', requestId: id });
+const undoRefuse = (state: TapState, code: Refusal, server: TapState['confirmed'] = null, at = NOW) =>
+  reduceTap(state, { type: 'undo-refused', requestId: 'undo-1', code, server, at });
+
+describe('SCO-008 AC1: Undo is offered only when the score is confirmed and nothing waits, is out, is held or stopped', () => {
+  it('SCO-008 AC1: undo is offered on a confirmed score; it stays on for a finished set and a won match', () => {
+    expect(canUndo(base())).toBe(true);
+    const finishedSet = base({ confirmed: { ...base().confirmed!, points: [11, 3] } });
+    expect(canUndo(finishedSet)).toBe(true);
+    const won = base({ confirmed: { ...base().confirmed!, sets: [2, 0], matchWon: true } });
+    expect(canUndo(won)).toBe(true);
+  });
+
+  it('SCO-008 AC1: no undo without a confirmed score, while a tap waits or is out, while held, or when stopped', () => {
+    expect(canUndo(initialTapState)).toBe(false);
+    expect(canUndo(tapAt(base(), 'A', 'r1'))).toBe(false);
+    expect(canUndo({ ...base(), sending: true })).toBe(false);
+    expect(canUndo({ ...base(), holdSince: NOW })).toBe(false);
+    expect(canUndo({ ...base(), stop: 'locked' })).toBe(false);
+    expect(canUndo(startUndo(base()))).toBe(false);
+  });
+
+  it('SCO-008 AC1: an undo takes the next seq and the version the screen shows; no tap is accepted while it is out', () => {
+    const state = startUndo(base());
+    expect(state.undo).toMatchObject({ requestId: 'undo-1', seq: 11, version: 4, sending: false, attempts: 0 });
+    expect(canTap(state)).toBe(false);
+    expect(tapAt(state, 'A', 'r2').queue).toEqual([]);
+  });
+
+  it('SCO-008 AC1: the sequence number of an undo follows a tap that was confirmed', () => {
+    const confirmed = reduceTap(tapAt(base(), 'A', 'r1'), { type: 'confirmed', reply: reply(11, [4, 2]) });
+    expect(startUndo(confirmed).undo?.seq).toBe(12);
+  });
+});
+
+describe('SCO-008 AC1: the reply of an applied undo replaces the confirmed state', () => {
+  it('SCO-008 AC1: an undo of one point shows the restored score, keeps the version, and says the step was taken back', () => {
+    const state = reduceTap(startUndo(base()), { type: 'undo-sent' });
+    const next = reduceTap(state, { type: 'undone', requestId: 'undo-1', reply: undoReply({ seq: 11, version: 4, points: [2, 2] }) });
+    expect(next.undo).toBeNull();
+    expect(next.confirmed).toMatchObject({ version: 4, lastTapSeq: 11, points: [2, 2], sets: [0, 0] });
+    expect(next.notice).toEqual({ kind: 'undone', dropped: 0 });
+    expect(canTap(next)).toBe(true);
+  });
+
+  it('SCO-008 AC1: an undo that reopens a confirmed set raises the version and restores the set number; the next tap uses the raised version', () => {
+    const won = base({ confirmed: { version: 6, lastTapSeq: 20, points: [0, 0], sets: [1, 0], currentSet: 2, bestOf: 3, matchWon: false } });
+    const state = reduceTap(startUndo(won), { type: 'undo-sent' });
+    const next = reduceTap(state, {
+      type: 'undone',
+      requestId: 'undo-1',
+      reply: undoReply({ seq: 21, version: 7, currentSet: 1, points: [10, 9], sets: [0, 0], reopened: true }),
+    });
+    expect(next.confirmed).toMatchObject({ version: 7, lastTapSeq: 21, currentSet: 1, sets: [0, 0], points: [10, 9] });
+    expect(nextSeq(next)).toBe(22);
+    // The tap after the undo carries the raised version: the hook sends `confirmed.version`.
+    expect(tapAt(next, 'A', 'r3').queue[0]).toMatchObject({ seq: 22 });
+    expect(next.confirmed?.version).toBe(7);
+  });
+
+  it('SCO-008 AC1: a reply that arrives after the undo was dropped by a list stop changes nothing', () => {
+    const stopped = reduceTap(startUndo(base()), { type: 'list', stop: 'not-held', seed: null, fetchedAt: NOW });
+    expect(stopped.undo).toBeNull();
+    const after = reduceTap(stopped, { type: 'undone', requestId: 'undo-1', reply: undoReply({ points: [1, 1] }) });
+    expect(after).toEqual(stopped);
+  });
+});
+
+describe('SCO-008 AC1, LIV-003 AC3: a lost undo answer keeps its request id, seq and version', () => {
+  it('LIV-003 AC3: no answer keeps the undo with its id, seq and version, and counts the attempts', () => {
+    const out = reduceTap(startUndo(base()), { type: 'undo-sent' });
+    const waiting = reduceTap(out, { type: 'undo-no-answer', requestId: 'undo-1', at: NOW, retryAfterMs: null });
+    expect(waiting.undo).toMatchObject({ requestId: 'undo-1', seq: 11, version: 4, sending: false, attempts: 1, unansweredSince: NOW });
+    const again = reduceTap(reduceTap(waiting, { type: 'undo-sent' }), { type: 'undo-no-answer', requestId: 'undo-1', at: NOW + 5000, retryAfterMs: 1000 });
+    expect(again.undo).toMatchObject({ requestId: 'undo-1', seq: 11, attempts: 2, retryAfterMs: 1000, unansweredSince: NOW });
+  });
+
+  it('LIV-003 AC3: a confirmed answer after a lost one is applied once', () => {
+    const waiting = reduceTap(reduceTap(startUndo(base()), { type: 'undo-sent' }), { type: 'undo-no-answer', requestId: 'undo-1', at: NOW, retryAfterMs: null });
+    const next = reduceTap(reduceTap(waiting, { type: 'undo-sent' }), { type: 'undone', requestId: 'undo-1', reply: undoReply({ points: [2, 2] }) });
+    expect(next.undo).toBeNull();
+    expect(next.confirmed?.points).toEqual([2, 2]);
+  });
+});
+
+describe('SCO-008 AC1, SCO-005 AC4: every refusal of an undo says what happened; the screen carries on', () => {
+  it('SCO-008 AC1: NOTHING_TO_UNDO says there is nothing to take back, takes the server state and holds until a fresh list', () => {
+    const out = reduceTap(startUndo(base()), { type: 'undo-sent' });
+    const next = undoRefuse(out, 'NOTHING_TO_UNDO', serverState(10, [0, 0]));
+    expect(next.undo).toBeNull();
+    expect(next.stop).toBeNull();
+    expect(next.notice).toEqual({ kind: 'nothing-to-undo', dropped: 0, undo: true });
+    expect(next.confirmed?.points).toEqual([0, 0]);
+    expect(next.holdSince).toBe(NOW);
+    expect(canUndo(next)).toBe(false);
+    expect(canUndo({ ...next, holdSince: null })).toBe(true);
+  });
+
+  it('SCO-008 AC1: ORDER_UNKNOWN has its own notice and keeps the screen running', () => {
+    const next = undoRefuse(reduceTap(startUndo(base()), { type: 'undo-sent' }), 'ORDER_UNKNOWN');
+    expect(next.notice).toEqual({ kind: 'order-unknown', dropped: 0, undo: true });
+    expect(next.stop).toBeNull();
+  });
+
+  it('SCO-008 AC1: STALE_VERSION and CONFLICT on an undo name the undo, and take the server state', () => {
+    const stale = undoRefuse(startUndo(base()), 'STALE_VERSION', serverState(10, [3, 2], 5));
+    expect(stale.notice).toEqual({ kind: 'undo-stale', dropped: 0, undo: true });
+    expect(stale.confirmed?.version).toBe(5);
+    const conflict = undoRefuse(startUndo(base()), 'CONFLICT', serverState(10, [3, 2]));
+    expect(conflict.notice).toEqual({ kind: 'undo-conflict', dropped: 0, undo: true });
+  });
+
+  it('SCO-008 AC1: an unknown refusal of an undo is named as failed and holds the undo', () => {
+    const next = undoRefuse(startUndo(base()), 'OTHER');
+    expect(next.notice).toEqual({ kind: 'undo-failed', dropped: 0, undo: true });
+    expect(next.holdSince).toBe(NOW);
+  });
+
+  it('SCO-008 AC1: INVALID_STATE stops the screen with its notice; MATCH_LOCKED, SESSION and NOT_FOUND stop it too', () => {
+    // An undo's INVALID_STATE has its own stop and notice: the match is no longer in play (SCO-008).
+    expect(undoRefuse(startUndo(base()), 'INVALID_STATE').stop).toBe('invalid-undo');
+    expect(undoRefuse(startUndo(base()), 'INVALID_STATE').notice).toEqual({ kind: 'undo-invalid', dropped: 0, undo: true });
+    expect(undoRefuse(startUndo(base()), 'MATCH_LOCKED').stop).toBe('locked');
+    expect(undoRefuse(startUndo(base()), 'SESSION').stop).toBe('session');
+    expect(undoRefuse(startUndo(base()), 'NOT_FOUND').stop).toBe('not-found');
+  });
+
+  it('LIV-003 AC3: a refusal after a lost answer cannot say the undo did not apply: the notice is unknown and says so', () => {
+    const waiting = reduceTap(reduceTap(startUndo(base()), { type: 'undo-sent' }), { type: 'undo-no-answer', requestId: 'undo-1', at: NOW, retryAfterMs: null });
+    const next = undoRefuse(reduceTap(waiting, { type: 'undo-sent' }), 'NOTHING_TO_UNDO');
+    expect(next.notice).toEqual({ kind: 'undo-unknown', dropped: 0, undo: true });
+    expect(JSON.stringify(next.notice)).not.toContain('nothing-to-undo');
+  });
+
+  it('LIV-003 AC3: a lock lost after a lost undo answer is flagged as unsure for the undo', () => {
+    const waiting = reduceTap(reduceTap(startUndo(base()), { type: 'undo-sent' }), { type: 'undo-no-answer', requestId: 'undo-1', at: NOW, retryAfterMs: null });
+    const next = undoRefuse(reduceTap(waiting, { type: 'undo-sent' }), 'MATCH_LOCKED');
+    expect(next.stop).toBe('locked');
+    expect(next.notice).toEqual({ kind: 'locked', dropped: 0, unsure: true, undo: true });
+  });
+
+  it('SCO-008 AC1: a list that stops the screen while an undo is out ends the undo and says it may have applied', () => {
+    const out = reduceTap(startUndo(base()), { type: 'undo-sent' });
+    const next = reduceTap(out, { type: 'list', stop: 'other-holder', seed: null, fetchedAt: NOW });
+    expect(next.undo).toBeNull();
+    expect(next.stop).toBe('other-holder');
+    expect(next.notice).toEqual({ kind: 'stopped', dropped: 0, unsure: true, undo: true });
+  });
+
+  it('SCO-008 AC1: a list that comes while an undo is out does not move the confirmed state', () => {
+    const out = startUndo(base());
+    const next = reduceTap(out, { type: 'list', stop: null, seed: { version: 9, lastTapSeq: 30, points: [9, 9], sets: [1, 1], currentSet: 2, bestOf: 3 }, fetchedAt: NOW });
+    expect(next.confirmed?.version).toBe(4);
+    expect(next.undo?.version).toBe(4);
+  });
+});
+
+// SCO-008 AC1: the notices of an undo describe the score until the next tap; an answer for another undo changes nothing.
+describe('SCO-008 AC1: a tap clears the undo notices; an answer for another request id is ignored', () => {
+  it('SCO-008 AC1: a tap after "Posledný krok bol vrátený." clears that notice; after "Nie je čo vrátiť." too; other notices stay', () => {
+    const undone = base({ notice: { kind: 'undone', dropped: 0 } });
+    expect(tapAt(undone, 'A', 'r9').notice).toBeNull();
+    const nothing = base({ notice: { kind: 'nothing-to-undo', dropped: 0, undo: true } });
+    expect(tapAt(nothing, 'A', 'r9').notice).toBeNull();
+    const stale = base({ notice: { kind: 'stale', dropped: 0 } });
+    expect(tapAt(stale, 'A', 'r9').notice).toEqual({ kind: 'stale', dropped: 0 });
+  });
+
+  it('SCO-008 AC1: an applied, no-answer or refused reply for another request id leaves the undo and the score as they were', () => {
+    const out = reduceTap(startUndo(base()), { type: 'undo-sent' });
+    expect(reduceTap(out, { type: 'undone', requestId: 'other', reply: undoReply({ points: [1, 1] }) })).toEqual(out);
+    expect(reduceTap(out, { type: 'undo-no-answer', requestId: 'other', at: NOW, retryAfterMs: null })).toEqual(out);
+    expect(reduceTap(out, { type: 'undo-refused', requestId: 'other', code: 'CONFLICT', server: null, at: NOW })).toEqual(out);
   });
 });
