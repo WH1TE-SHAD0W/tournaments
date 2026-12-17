@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
@@ -116,7 +116,11 @@ export function createRegistrationRoutes(db: Db) {
         const body = await c.req.json();
         const actorWho = 'admin@tournaments.sk';
         const requestId = c.req.header('x-request-id') || c.req.query('requestId');
-        const result = await executeBulkImport(db, body.content, actorWho, { parentConfirmed: body.parentConfirmed === true, requestId });
+        const result = await executeBulkImport(db, body.content, actorWho, {
+          parentConfirmed: body.parentConfirmed === true,
+          requestId,
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
         return c.json(result, 201);
       } catch (err) {
         if (err instanceof AppError) {

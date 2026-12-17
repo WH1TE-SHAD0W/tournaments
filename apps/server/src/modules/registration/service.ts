@@ -5,7 +5,7 @@ import type { SQL, AnyColumn } from 'drizzle-orm';
 import { searchName } from '../../lib/search.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { auditService } from '../audit/service.js';
-import { replayOrStoreInTx } from '../idempotency/service.js';
+import { createIdempotencyService, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
@@ -584,7 +584,7 @@ export async function executeBulkImport(
   db: Db,
   content: string,
   actorWho = 'admin@tournaments.sk',
-  options: ImportOptions & { requestId?: string } = {},
+  options: ImportOptions & { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
 ): Promise<ImportExecuteResult> {
   return await db.transaction(async (tx) => {
     const txDb = tx as unknown as Db;
@@ -668,9 +668,12 @@ export async function executeBulkImport(
     };
 
     if (!options.requestId) return run();
-    // The reply is stored in this transaction, after the lock, so a concurrent repeat finds it.
-    const out = await replayOrStoreInTx(txDb, options.requestId, '/api/admin/players/import/execute', async () => ({ status: 201, body: await run() }));
-    return out.body;
+    // The reply is stored in this transaction (checkAndStore, only `tx` inside, commit right after),
+    // after the lock, so a concurrent repeat finds it. Behind the route's middleware the claim is its own.
+    const service = options.idempotency?.service ?? createIdempotencyService(db);
+    const route = options.idempotency?.route ?? routeKey('POST', '/api/admin/players/import/execute');
+    const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 201, body: await run() }), txDb);
+    return out.body as ImportExecuteResult;
   });
 }
 

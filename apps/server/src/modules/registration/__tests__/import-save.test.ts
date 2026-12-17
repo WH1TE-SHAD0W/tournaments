@@ -8,6 +8,7 @@ import { user } from '../../auth/schema.js';
 import { getOrCreateTournament, updateTournamentDetails } from '../../tournament/service.js';
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
+import { ENCRYPTED_PREFIX } from '../../idempotency/crypto.js';
 import { players } from '../schema.js';
 import { addPlayerByHand, registerPlayer, editPlayer, executeBulkImport, previewBulkImport, acceptPlayer } from '../service.js';
 
@@ -157,7 +158,57 @@ describe('REG-007 AC2-3: saving an import', () => {
       expect((await db.select().from(auditEntries)).filter((e) => e.what === 'player.import')).toHaveLength(1);
       const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-import-same'));
       expect(stored.responseBody).not.toMatch(/Peter|Eva|Mal|Kr/);
+      expect(stored.responseBody.startsWith(ENCRYPTED_PREFIX)).toBe(true);
     } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-007 AC3 & PLT-001 AC2: the import route stores its reply with checkAndStore', () => {
+  it('REG-007 AC3 & PLT-001 AC2: a repeat returns the first result and adds nobody, the stored row is not readable, the same id on another route is refused', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      process.env.DATABASE_URL = connectionString;
+      await getOrCreateTournament(db);
+      const auth = createAuth(db);
+      await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
+      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
+      const cookie = signIn.headers.get('set-cookie') || '';
+      const app = createApp({ db });
+      const post = (path: string, id: string, body?: unknown) =>
+        app.request(path, {
+          method: 'POST',
+          headers: { Cookie: cookie, 'Content-Type': 'application/json', 'X-Request-Id': id },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      const importUrl = '/api/admin/players/import/execute';
+      const content = 'Peter Malý,31,M\nEva Kráľová,28,F';
+
+      const first = await post(importUrl, 'req-imp-route-1', { content });
+      expect(first.status).toBe(201);
+      const firstText = await first.text();
+      expect(JSON.parse(firstText).importedCount).toBe(2);
+
+      const repeat = await post(importUrl, 'req-imp-route-1', { content });
+      expect(repeat.status).toBe(201);
+      expect(repeat.headers.get('X-Idempotent-Replay')).toBe('true');
+      expect(await repeat.text()).toBe(firstText);
+      expect(await db.select().from(players)).toHaveLength(2);
+      expect((await db.select().from(auditEntries)).filter((e) => e.what === 'player.import')).toHaveLength(1);
+
+      const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-imp-route-1'));
+      expect(stored.responseBody.startsWith(ENCRYPTED_PREFIX)).toBe(true);
+      expect(stored.responseBody).not.toContain('importedCount');
+
+      const other = await post(`/api/admin/players/${'00000000-0000-0000-0000-000000000000'}/accept`, 'req-imp-route-1');
+      expect(other.status).toBe(409);
+      expect(await other.json()).toMatchObject({ code: 'CONFLICT' });
+      expect(await db.select().from(players)).toHaveLength(2);
+    } finally {
+      process.env.DATABASE_URL = oldDbUrl;
       await cleanup();
     }
   });
