@@ -53,7 +53,7 @@
       "title": "V kategórii je málo hráčov.",
       "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
     },
-    "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.",
+    "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.",
     "started": "Kategória už začala, úpravy nie sú možné.",
     "actions": {
       "rename": "Premenovať",
@@ -106,11 +106,11 @@
       "targetRequired": "Vyberte cieľovú kategóriu."
     },
     "error": {
-      "locked": "Skupiny sa medzitým zamkli. Zoznam sa obnovil.",
+      "locked": "Kategória sa medzitým uzavrela: skupiny sú zamknuté alebo kategória už začala. Zoznam sa obnovil.",
       "stale": "Údaje sa medzitým zmenili. Zoznam sa obnovil.",
       "retry": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
       "network": "Nie je spojenie so serverom. Skúste to znova.",
-      "ruleLocked": "Kategória sa medzitým uzavrela a pravidlá sa už nedajú upraviť. Zoznam sa obnovil.",
+      "ruleLocked": "Kategória sa medzitým uzavrela: skupiny sú zamknuté alebo kategória už začala. Pravidlá sa už nedajú upraviť. Zoznam sa obnovil.",
       "ageRange": "Najnižší vek nesmie byť vyšší ako najvyšší. Zoznam sa obnovil, skontrolujte vek."
     },
     "rule": {

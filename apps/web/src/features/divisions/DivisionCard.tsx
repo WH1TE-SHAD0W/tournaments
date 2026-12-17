@@ -358,28 +358,46 @@ function MergeForm({
 
 /**
  * DIV-001 AC2: the age range and sex rule of a division. The layout is the prototype's AgeBandEditor row (the labelled
- * "OD VEKU" and "DO VEKU" fields, the open-end text), with a sex select and a checkbox for the open end added. The values
- * the admin saw when the form opened are kept, so only the fields the admin changed are sent.
+ * "OD VEKU" and "DO VEKU" fields, the open-end text), with a sex select and a checkbox for the open end added.
+ *
+ * The form always shows what will be stored: `seen` is the server's value as this form last heard it, and it follows
+ * every refetch of the division. A field the admin has typed in keeps what was typed; a field not touched follows the
+ * server. Only the fields that differ from `seen` are sent, so a lost answer or another admin's change is not overwritten.
  */
 function RuleForm({ division, busy, onSubmit, onClose }: { division: AdminDivision; busy: boolean; onSubmit: (change: RuleChange) => void; onClose: () => void }) {
   const { t } = useTranslation('divisions');
-  const [seen] = useState<RuleValues>(() => ({ minAge: division.minAge, maxAge: division.maxAge, sexRule: division.sexRule }));
-  const [minText, setMinText] = useState(String(seen.minAge));
-  const [openEnd, setOpenEnd] = useState(isOpenEnd(seen));
-  const [maxText, setMaxText] = useState(isOpenEnd(seen) ? '' : String(seen.maxAge));
-  const [sexRule, setSexRule] = useState<RuleValues['sexRule']>(seen.sexRule);
+  const { minAge: storedMin, maxAge: storedMax, sexRule: storedSex } = division;
+  const seen = useRef<RuleValues>({ minAge: storedMin, maxAge: storedMax, sexRule: storedSex });
+  const touched = useRef({ min: false, max: false, sex: false });
+  const [minText, setMinText] = useState(String(storedMin));
+  const [openEnd, setOpenEnd] = useState(isOpenEnd({ maxAge: storedMax }));
+  const [maxText, setMaxText] = useState(isOpenEnd({ maxAge: storedMax }) ? '' : String(storedMax));
+  const [sexRule, setSexRule] = useState<RuleValues['sexRule']>(storedSex);
   const [problem, setProblem] = useState<RuleProblem | null>(null);
   const errorId = `rule-${division.id}-error`;
   const minId = `rule-${division.id}-min`;
   const maxId = `rule-${division.id}-max`;
   const sexId = `rule-${division.id}-sex`;
 
+  // The division changed (a refetch after a save, a lost answer, or another admin): untouched fields follow it.
+  useEffect(() => {
+    const previous = seen.current;
+    if (previous.minAge === storedMin && previous.maxAge === storedMax && previous.sexRule === storedSex) return;
+    seen.current = { minAge: storedMin, maxAge: storedMax, sexRule: storedSex };
+    if (!touched.current.min && previous.minAge !== storedMin) setMinText(String(storedMin));
+    if (!touched.current.max && previous.maxAge !== storedMax) {
+      setOpenEnd(isOpenEnd({ maxAge: storedMax }));
+      setMaxText(isOpenEnd({ maxAge: storedMax }) ? '' : String(storedMax));
+    }
+    if (!touched.current.sex && previous.sexRule !== storedSex) setSexRule(storedSex);
+  }, [storedMin, storedMax, storedSex]);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = checkRule({ minAge: minText, maxAge: maxText, openEnd });
     setProblem(found);
     if (found) return;
-    onSubmit(ruleChange({ minAge: Number(minText.trim()), maxAge: openEnd ? OPEN_END_AGE : Number(maxText.trim()), sexRule }, seen));
+    onSubmit(ruleChange({ minAge: Number(minText.trim()), maxAge: openEnd ? OPEN_END_AGE : Number(maxText.trim()), sexRule }, seen.current));
   };
   const invalid = problem !== null;
   const describedBy = invalid ? errorId : undefined;
@@ -390,7 +408,7 @@ function RuleForm({ division, busy, onSubmit, onClose }: { division: AdminDivisi
         <legend className="sr-only">{t('screen.rule.label', { name: division.name })}</legend>
         <label className="admin-rule-field" htmlFor={minId}>
           <span>{t('screen.rule.from')}</span>
-          <input id={minId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={minText} autoFocus onChange={(event) => setMinText(event.target.value)} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
+          <input id={minId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={minText} autoFocus onChange={(event) => { touched.current.min = true; setMinText(event.target.value); }} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
         </label>
         {openEnd ? (
           <div className="admin-rule-field">
@@ -400,16 +418,16 @@ function RuleForm({ division, busy, onSubmit, onClose }: { division: AdminDivisi
         ) : (
           <label className="admin-rule-field" htmlFor={maxId}>
             <span>{t('screen.rule.to')}</span>
-            <input id={maxId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={maxText} onChange={(event) => setMaxText(event.target.value)} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
+            <input id={maxId} type="number" inputMode="numeric" min={0} max={OPEN_END_AGE} value={maxText} onChange={(event) => { touched.current.max = true; setMaxText(event.target.value); }} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
           </label>
         )}
         <label className="admin-rule-check">
-          <input type="checkbox" checked={openEnd} onChange={(event) => { setOpenEnd(event.target.checked); setProblem(null); }} />
+          <input type="checkbox" checked={openEnd} onChange={(event) => { touched.current.max = true; setOpenEnd(event.target.checked); setProblem(null); }} />
           <span>{t('screen.rule.openEnd')}</span>
         </label>
         <label className="admin-rule-field" htmlFor={sexId}>
           <span>{t('screen.rule.sex')}</span>
-          <select id={sexId} value={sexRule} onChange={(event) => setSexRule(event.target.value as RuleValues['sexRule'])}>
+          <select id={sexId} value={sexRule} onChange={(event) => { touched.current.sex = true; setSexRule(event.target.value as RuleValues['sexRule']); }}>
             <option value="any">{t('screen.sex.any')}</option>
             <option value="male">{t('screen.sex.male')}</option>
             <option value="female">{t('screen.sex.female')}</option>

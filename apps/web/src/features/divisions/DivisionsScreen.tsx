@@ -6,7 +6,7 @@ import { CircleAlert, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
-import { RpcError, RpcNetworkError, randomRequestId } from '@/lib/rpc';
+import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, updateDivisionRule, divisionsKey, membershipKey, playersKey } from './divisions-api';
@@ -57,6 +57,9 @@ function failureOf(error: unknown): Failure {
  * division that is gone (NOT_FOUND) close the form; an age the server refuses keeps the typed values in the form.
  */
 function ruleFailureOf(error: unknown): Failure & { closeForm: boolean } {
+  // No answer (a lost connection, a timeout, a gateway error): the server may have stored the edit, so the list reloads
+  // and the form follows what is stored (RuleForm). The form stays open with what was typed, and a retry keeps its request id.
+  if (isNoAnswer(error)) return { ...failureOf(error), refresh: true, closeForm: false };
   if (error instanceof RpcError) {
     if (error.code === 'MATCH_LOCKED') return { key: 'screen.error.ruleLocked', refresh: true, closeForm: true };
     if (error.status === 404) return { code: error.code, refresh: true, closeForm: true };
