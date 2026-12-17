@@ -21,8 +21,16 @@ import type { LiveEvent } from './types.js';
  *                     { "type": "error", "code": "<code>" }     (codes in HUB_ERROR_CODES)
  *
  *   `subscribed` is sent only once the table's channel is listened on, so a client loads its data AFTER
- *   `subscribed` and misses nothing. A table that does not exist gets INVALID_TABLE; while the server has
- *   not yet connected to the database the subscribe waits (at most `readyTimeoutMs`, then UNAVAILABLE).
+ *   `subscribed` and misses nothing. A table that does not exist gets INVALID_TABLE (an answer, not a bad
+ *   message: it does not count towards the 1008 close, only towards the message rate). While the server
+ *   has not yet connected to the database the subscribe waits; each socket has ONE deadline of
+ *   `readyTimeoutMs` from its connect for all its waiting messages, after which, and at any time the
+ *   LISTEN connection is down, a subscribe is answered with UNAVAILABLE (retry with backoff).
+ *   At most `maxPendingMessages` subscribes may wait on one socket; more count as RATE_LIMITED.
+ *
+ *   A table that was deleted: its followers get `{"type":"unsubscribed","table":"<id>"}` without having
+ *   asked (the same message as the answer to their own unsubscribe) and are no longer subscribed to it.
+ *   The browser removes the table from its screen and reloads the table list.
  *
  *   resync: events may have been missed (the server's LISTEN connection was lost and came back, or the
  *   server only just connected to the database for the first time). The socket stays open and keeps its
@@ -72,8 +80,12 @@ export const HUB_LIMITS = {
   tableRefreshMs: 15_000,
   /** An unknown (well-formed) table id causes a new read at most this often. */
   unknownRefreshMinMs: 2000,
-  /** A subscribe waits this long for the first database connection. */
+  /** One deadline per socket, counted from its connect, for subscribes that wait for the database. */
   readyTimeoutMs: 10_000,
+  /** Subscribes that may wait on one socket at the same time. */
+  maxPendingMessages: 16,
+  /** Reading the table list (and the LISTEN answers) is given up after this long, then tried again. */
+  tableReadTimeoutMs: 10_000,
   /** Refused handshakes are counted and logged as one line per this interval. */
   refusedLogIntervalMs: 60_000,
 } as const;
@@ -129,7 +141,7 @@ export function toPublicEvent(raw: unknown): LiveEvent | null {
 }
 
 export interface LiveHubOptions {
-  listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled'>;
+  listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled' | 'getState'>;
   /** Ids of the real tables (one database read; the hub caches it). */
   tableIds: () => Promise<readonly string[]>;
   /**
@@ -158,6 +170,9 @@ interface Client {
   alive: boolean;
   closing: boolean;
   queue: Promise<void>;
+  pending: number;
+  /** The one deadline for waiting on the database, fixed at connect. */
+  readyDeadline: number;
   bad: number;
   windowStart: number;
   windowCount: number;
@@ -197,6 +212,16 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   let closing = false;
   const refused = { origin: 0, address: 0, connections: 0 };
 
+  /** Gives up on a promise that does not settle (a dead connection, a stuck query). */
+  function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), ms);
+      timer.unref();
+    });
+    return Promise.race([p, limit]).finally(() => clearTimeout(timer));
+  }
+
   function frameTo(c: Client, frame: string): void {
     const ws = c.ws;
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -233,7 +258,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     refreshing = (async () => {
       try {
         await null; // `refreshing` must be assigned before anything below can finish
-        const ids = new Set(await options.tableIds());
+        const ids = new Set(await withTimeout(options.tableIds(), limits.tableReadTimeoutMs));
         for (const id of ids) {
           if (!channels.has(id) && tableIdSchema.safeParse(id).success) openChannel(id);
         }
@@ -241,10 +266,16 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           if (!ids.has(id)) {
             entry.off();
             channels.delete(id);
+            // the table was deleted: tell its followers, who stop following it
+            for (const c of [...entry.sockets]) {
+              c.tables.delete(id);
+              send(c, { type: 'unsubscribed', table: id });
+            }
+            known.delete(id);
           }
         }
         // the channels count as active only once their LISTEN has been answered
-        await options.listener.settled();
+        await withTimeout(options.listener.settled(), limits.tableReadTimeoutMs);
         known = new Set(channels.keys());
         if (!ready) {
           ready = true;
@@ -261,17 +292,23 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     return refreshing;
   }
 
-  async function isKnown(id: string): Promise<boolean | 'unavailable'> {
+  async function isKnown(client: Client, id: string): Promise<boolean | 'unavailable'> {
     if (!ready) {
-      let timer: NodeJS.Timeout | undefined;
-      const timeout = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, limits.readyTimeoutMs);
-        timer.unref();
-      });
-      await Promise.race([readyPromise, timeout]);
-      clearTimeout(timer);
+      // one deadline per socket, not per message: the messages queued behind it share what is left
+      const left = client.readyDeadline - Date.now();
+      if (left > 0) {
+        let timer: NodeJS.Timeout | undefined;
+        const timeout = new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, left);
+          timer.unref();
+        });
+        await Promise.race([readyPromise, timeout]);
+        clearTimeout(timer);
+      }
       if (!ready) return 'unavailable';
     }
+    // events of a table cannot arrive while the LISTEN connection is down, so nothing is promised then
+    if (options.listener.getState().status !== 'connected') return 'unavailable';
     if (known.has(id)) return true;
     // possibly a table added since the last read; asked at most every unknownRefreshMinMs
     if (Date.now() - lastRefresh >= limits.unknownRefreshMinMs) {
@@ -346,6 +383,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     if (!id.success) return bad(client, HUB_ERROR_CODES.INVALID_TABLE);
     const tableId = id.data;
 
+    if (client.pending >= limits.maxPendingMessages) return bad(client, HUB_ERROR_CODES.RATE_LIMITED);
+    client.pending += 1;
     client.queue = client.queue
       .then(async () => {
         if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
@@ -361,16 +400,20 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
         if (client.tables.size >= limits.maxSubscriptionsPerSocket) {
           return bad(client, HUB_ERROR_CODES.TOO_MANY_SUBSCRIPTIONS);
         }
-        const exists = await isKnown(tableId);
+        const exists = await isKnown(client, tableId);
         if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
         if (exists === 'unavailable') return send(client, { type: 'error', code: HUB_ERROR_CODES.UNAVAILABLE });
-        if (!exists) return bad(client, HUB_ERROR_CODES.INVALID_TABLE);
+        // a well-formed id that is not a table is an answer, not abuse: only the message rate limits it
+        if (!exists) return send(client, { type: 'error', code: HUB_ERROR_CODES.INVALID_TABLE });
         follow(client, tableId);
         send(client, { type: 'subscribed', table: tableId });
       })
       .catch(() => {
         // never let one client's message take the server down
         logger.warn('live hub message failed', { code: 'handler_error' });
+      })
+      .finally(() => {
+        client.pending -= 1;
       });
   }
 
@@ -451,6 +494,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
           alive: true,
           closing: false,
           queue: Promise.resolve(),
+          pending: 0,
+          readyDeadline: Date.now() + limits.readyTimeoutMs,
           bad: 0,
           windowStart: Date.now(),
           windowCount: 0,

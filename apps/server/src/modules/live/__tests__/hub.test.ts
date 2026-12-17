@@ -10,6 +10,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../../../app.js';
 import { getTableChannel } from '../../../lib/events.js';
 import { createLogger } from '../../../lib/logger.js';
+import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { tables as tablesTable } from '../../tables/schema.js';
 import { tournaments } from '../../tournament/schema.js';
@@ -61,6 +62,7 @@ async function start(
     limits?: Partial<HubLimits>;
     staticDir?: string;
     startListener?: boolean;
+    listenerDelayMs?: number;
     tableIds?: () => Promise<readonly string[]>;
   } = {},
 ): Promise<Running> {
@@ -68,8 +70,8 @@ async function start(
   const logger = createLogger((line) => logs.push(line));
   const listener = createLiveListener({
     connectionString: ctx.connectionString,
-    baseDelayMs: 10,
-    maxDelayMs: 40,
+    baseDelayMs: opts.listenerDelayMs ?? 10,
+    maxDelayMs: opts.listenerDelayMs ?? 40,
     logger,
   });
   if (opts.startListener !== false) await listener.start();
@@ -492,14 +494,15 @@ describe('LIV-004: only real tables are listened on; handshakes and readiness', 
   it('LIV-004: a flood of unknown table ids causes no LISTEN and at most one table read', async () => {
     let reads = 0;
     const r = await start({
-      limits: { unknownRefreshMinMs: 60_000, maxMessagesPerWindow: 1000, maxBadMessages: 1000 },
+      limits: { unknownRefreshMinMs: 60_000, maxMessagesPerWindow: 1000, maxBadMessages: 1000, maxPendingMessages: 1000 },
       tableIds: () => {
         reads += 1;
         return listTableIds(ctx.db);
       },
     });
     await newTable();
-    await waitFor(() => r.hub.stats().known > 0 || reads > 0);
+    const total = (await listTableIds(ctx.db)).length;
+    await waitFor(() => r.hub.stats().known === total); // the first read is done
     const channels = r.listener.getState().channels;
     const readsBefore = reads;
     const flood = await Promise.all([1, 2, 3].map(() => Client.open(r.url)));
@@ -580,5 +583,99 @@ describe('LIV-004: only real tables are listened on; handshakes and readiness', 
     const c = await Client.open(r.url);
     c.send({ action: 'subscribe', table: a });
     await waitFor(() => c.messages.some((m) => m.code === 'UNAVAILABLE'));
+  });
+});
+
+describe('LIV-004: database trouble, deadlines and deleted tables', () => {
+  it('LIV-004: a table read that hangs is given up after its time limit and tried again', async () => {
+    let calls = 0;
+    const a = await newTable();
+    const r = await start({
+      limits: { tableReadTimeoutMs: 100, tableRefreshMs: 100, readyTimeoutMs: 5000 },
+      tableIds: () => {
+        calls += 1;
+        return calls === 1 ? new Promise<never>(() => undefined) : listTableIds(ctx.db);
+      },
+    });
+    const c = await Client.open(r.url);
+    await c.subscribe(a); // waits for the first read, which only works after the hung one was given up
+    expect(calls).toBeGreaterThanOrEqual(2);
+  });
+
+  it('LIV-004: the database itself ends a table read that takes too long (a lock held from another connection)', async () => {
+    const holder = new pg.Client({ connectionString: ctx.connectionString });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('LOCK TABLE tables IN ACCESS EXCLUSIVE MODE');
+      const started = Date.now();
+      await expect(listTableIds(ctx.db, 300)).rejects.toThrow();
+      expect(Date.now() - started).toBeLessThan(3000);
+    } finally {
+      await holder.query('ROLLBACK');
+      await holder.end();
+    }
+    expect(await listTableIds(ctx.db, 300)).toBeInstanceOf(Array); // and the pool works again
+  });
+
+  it('LIV-004: while the LISTEN connection is down a subscribe gets UNAVAILABLE, and works again once it is back', async () => {
+    const a = await newTable();
+    const r = await start({ listenerDelayMs: 1500 });
+    const c = await Client.open(r.url);
+    await c.subscribe(a);
+    const probe = new pg.Client({ connectionString: ctx.connectionString });
+    await probe.connect();
+    try {
+      await probe.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+         WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE 'LISTEN "table_%'`,
+      );
+    } finally {
+      await probe.end();
+    }
+    await waitFor(() => r.listener.getState().status !== 'connected');
+    const other = await newTable();
+    c.send({ action: 'subscribe', table: other });
+    await waitFor(() => c.messages.some((m) => m.code === 'UNAVAILABLE'));
+    expect(c.messages.filter((m) => m.type === 'subscribed' && m.table === other)).toHaveLength(0);
+    await waitFor(() => r.listener.getState().status === 'connected');
+    await c.subscribe(other);
+  });
+
+  it('LIV-004: waiting subscribes share one deadline per socket, and only a few may wait', async () => {
+    const r = await start({ startListener: false, limits: { readyTimeoutMs: 400, maxPendingMessages: 4 } });
+    const ids = await Promise.all([1, 2, 3, 4, 5, 6].map(() => newTable()));
+    const c = await Client.open(r.url);
+    const t0 = Date.now();
+    for (const id of ids) c.send({ action: 'subscribe', table: id });
+    await waitFor(() => c.messages.filter((m) => m.code === 'UNAVAILABLE').length === 4);
+    expect(Date.now() - t0).toBeLessThan(1000); // four waits did not take 4 x 400 ms
+    expect(c.messages.filter((m) => m.code === 'RATE_LIMITED')).toHaveLength(2);
+  });
+
+  it('LIV-004: an unknown but well-formed table id is an answer, not a bad message, so the socket stays open', async () => {
+    const r = await start({ limits: { maxBadMessages: 3, maxPendingMessages: 1000 } });
+    const c = await Client.open(r.url);
+    for (let i = 0; i < 20; i++) c.send({ action: 'subscribe', table: `no_such_table_${i}` });
+    await waitFor(() => c.messages.filter((m) => m.code === 'INVALID_TABLE').length === 20);
+    expect(c.closed).toBeNull();
+    c.send({ action: 'subscribe', table: 'not valid!' }); // malformed still counts
+    await waitFor(() => c.messages.filter((m) => m.code === 'INVALID_TABLE').length === 21);
+  });
+
+  it('LIV-004: followers of a deleted table get unsubscribed and can subscribe to nothing there any more', async () => {
+    const r = await start({ limits: { tableRefreshMs: 50 } });
+    const gone = await newTable();
+    const kept = await newTable();
+    const c = await Client.open(r.url);
+    await c.subscribe(gone);
+    await c.subscribe(kept);
+    await ctx.db.delete(tablesTable).where(eq(tablesTable.id, gone));
+    await waitFor(() => c.messages.some((m) => m.type === 'unsubscribed' && m.table === gone));
+    expect(r.hub.stats().tables).toBe(1);
+    c.send({ action: 'subscribe', table: gone });
+    await waitFor(() => c.messages.some((m) => m.code === 'INVALID_TABLE'));
+    await notify(kept, refresh(kept, 1));
+    await waitFor(() => c.events().length === 1);
   });
 });
