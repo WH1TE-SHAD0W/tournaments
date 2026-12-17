@@ -22,3 +22,4 @@ export * from './blockedHead.js';
 export * from './matchResult.js';
 export * from './tieDecider.js';
 export * from './tieRoundRobin.js';
+export * from './tieDraw.js';
