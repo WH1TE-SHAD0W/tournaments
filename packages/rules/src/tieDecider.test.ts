@@ -134,7 +134,8 @@ describe('tie criterion (RUL-010 item 4)', () => {
     const c = p('martina', 'A');
     expect(settleBlocks([[a], [b], [c]], { players: [a, b, c], spots: 2 }).status).toBe('settled');
     expect(settleBlocks([[a, b], [c]], { players: [a, b, c], spots: 2 }).status).toBe('order_open');
-    expect(settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 2 }).status).toBe('order_open'); // level players left out: their order is open
+    expect(settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 3 }).status).toBe('order_open'); // level players, all in: their order is open
+    expect(settleBlocks([[a, b], [c]], { players: [a, b, c], spots: 0 }).status).toBe('order_open'); // level players, all out
     const open = settleBlocks([[a], [b, c]], { players: [a, b, c], spots: 1 });
     expect(open.status).toBe('still_tied');
     expect(open.status === 'still_tied' && open.stillTied.spots === 0).toBe(false);
@@ -170,7 +171,7 @@ describe('play-in decider (RUL-010 items 1, 2)', () => {
 
   it('RUL-010 AC2: given the result, the winner takes the spot and the loser is out', () => {
     const r = okOf(settlePlayIn(two, match('peter', 'jana', 2)));
-    expect(r).toEqual({ ok: true, settled: [[p('peter', 'B')]], stillTied: null, eliminated: [[p('jana', 'A')]] });
+    expect(r).toEqual({ ok: true, status: 'settled', settled: [[p('peter', 'B')]], stillTied: null, eliminated: [[p('jana', 'A')]] });
   });
 
   it('RUL-010 AC2: a tie that decides only an order (both in, or both out) is settled by the play-in too', () => {
