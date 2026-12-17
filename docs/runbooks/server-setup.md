@@ -39,10 +39,6 @@ is merged, remove the row.
 
 | What you will see | Cause | Issue |
 |---|---|---|
-| Real registrations are refused, or the form shows a Turnstile error. | The image build gets no site key. `Dockerfile` and `.github/workflows/image.yml` have no build argument for `VITE_TURNSTILE_SITE_KEY`, so the web app uses Cloudflare's test key. One image carries one site key, so each stack's own key needs a per-stack build. Until #699, real keys do not reach the page on either stack. | #699 |
-| No web error reports reach Sentry. | The same missing build argument for `VITE_SENTRY_DSN`. | #699 |
-| The 11th registration from one address in 10 minutes is refused. | The code allows 10 attempts per 10 minutes per IP address. The spec PLT-004 says 600 (owner's decision, 17 December, #706). The code has not caught up. Players on one venue Wi-Fi share one address. | #707 |
-| All referees on one address share one count of five wrong PINs. | The PIN limit counts per IP address (`pin-fail:<ip>`, `apps/server/src/modules/scoring/auth.ts`). SCO-001 says per device. | #708 |
 | Server errors never reach Sentry. | `SENTRY_DSN` is checked at start and used only in the Content Security Policy. No server code sends errors yet. | #124 |
 
 ## Order of the steps
@@ -344,15 +340,12 @@ Where the keys go:
 | Key | Variable | Used |
 |---|---|---|
 | Secret key | `TURNSTILE_SECRET_KEY` | VM `.env`. The server checks each token with it. |
-| Site key | `TURNSTILE_SITE_KEY` | VM `.env`. The server only checks it. Enter the stack's own site key. |
-| Site key | `VITE_TURNSTILE_SITE_KEY` | Web **build** on GitHub. Not on the VM. Needs #699. |
+| Site key | `TURNSTILE_SITE_KEY` | VM `.env`. The server hands it to the browser at run time (`GET /api/config`), so one image serves both stacks. Enter the stack's own site key. |
 
-Enter each stack's own real site key now (step 7). The web image currently uses Cloudflare's test
-site key, so the registration page works only with the test secret until #699 is merged (see the
-known problems table).
+Enter each stack's own real site key in step 7. The page gets it at run time, so no build is needed.
 
-Staging only, until #699: Cloudflare's public test secret `1x0000000000000000000000000000000AA` pairs
-with the test site key the page uses. **Test keys accept everybody, including bots.** Never in
+Staging only, if the test pair is used: Cloudflare's public test secret `1x0000000000000000000000000000000AA`
+pairs with the test site key `1x00000000000000000000AA`. **Test keys accept everybody, including bots.** Never in
 production. Take them off staging before real registrations start. With an empty
 `TURNSTILE_SECRET_KEY` the server refuses every registration.
 
@@ -368,10 +361,9 @@ Goal: two Sentry projects, one for the server (platform **Node.js**), one for th
 1. Create the projects. Separate ones for staging and production, or one per project with an
    environment name.
 2. **Client Keys (DSN)** in each project: copy the DSN, shaped `https://<public-key>@<ingest-host>/<project-id>`.
-3. `SENTRY_DSN` (server) goes to step 7. The server accepts only an `https` address with a path.
-4. `VITE_SENTRY_DSN` (web) is read at build time. It cannot reach the image until #699 is merged.
-5. Both DSNs need the **same ingest host**. The server allows that host in its Content Security
-   Policy, so `SENTRY_DSN` must be set on the VM too.
+3. `SENTRY_DSN` goes to step 7, one value per stack. The server accepts only an `https` address with a
+   path. The web app gets it from the server at run time (`GET /api/config`); there is no build variable.
+   The server allows only that host in its Content Security Policy.
 
 Sentry is optional: an empty answer is accepted in step 7.
 
@@ -448,12 +440,12 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `REFEREE_COOKIE_SECRET` | Generated (64 hex characters). Signs referee sessions. | VM |
 | `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME` | You choose. Password 12 to 128 characters. | VM |
 | `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` | As above. | VM |
-| `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` | Step 5. | VM |
-| `SENTRY_DSN` | Step 6. | VM |
+| `TURNSTILE_SECRET_KEY` | Step 5. | VM |
+| `TURNSTILE_SITE_KEY` | Step 5 (site key). The browser gets it at run time. | VM |
+| `SENTRY_DSN` | Step 6. The browser gets it at run time. | VM |
+| `REGISTRATION_RATE_LIMIT` | Empty: 600 attempts per address per 10 minutes. Leave it empty at the venue, where all players share one address; a number only overrides it. | VM (optional) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Step 4. `SMTP_FROM` is `noreply@<domain>`; the default `noreply@tournaments.local` is refused by mail servers. | VM |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Step 3. | VM |
-| `VITE_TURNSTILE_SITE_KEY` | Step 5 (site key). | Build (GitHub); not on the VM |
-| `VITE_SENTRY_DSN` | Step 6 (web DSN). | Build (GitHub); not on the VM |
 
 Development and tooling variables (`BASE_URL`, `CI`, `GITHUB_*`, `GH_TOKEN`, the drizzle `DATABASE_URL`)
 are not for a VM.
@@ -664,8 +656,9 @@ No host filter: Free cannot use one, and the rule covers both hosts.
 
 ### What the server limits
 
-The edge rule is a flood guard only. The server limits are in the known problems table: registration
-(#707) and referee PIN (#708). Remove those rows when their issues are merged.
+The edge rule is a flood guard only. The server limits: registration per address (600 attempts per
+10 minutes by default, `REGISTRATION_RATE_LIMIT`, see the variables table) and the referee PIN per device
+(SCO-001; a shared address is never locked).
 
 ### Check
 
@@ -696,5 +689,5 @@ Tick once:
 - [ ] `dig +short NS <domain>` shows the Cloudflare name servers.
 - [ ] No secret, host name or token is in the repository, an issue or a chat.
 - [ ] The staging and production `.env` share no secret.
-- [ ] Before the event: #699, #707 and #708 are all closed, and the deployed tag contains them. Without #699 real registrations are refused. No stack uses Cloudflare's test Turnstile secret.
+- [ ] Before the event: the deployed tag contains #699, #707 and #708 (check the tag's commit). No stack uses Cloudflare's test Turnstile secret.
 - [ ] Staging only, never production: LIV-010 load test run, once the script exists.
