@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildBracket, type Bracket, type BracketMode, type BracketQualifier } from './bracket';
 import { compareModes } from './bracketCompare';
 import type { FinishedMatch } from './groupTable';
-import { rankGroup, type GroupPlayerStats } from './standings';
 import { qualifiers, type QualifiersResult, type RankedGroup } from './qualifiers';
-import { groupTieToOpenTie, playInMatch, settlePlayIn } from './tieDecider';
+import { playInMatch, settlePlayIn } from './tieDecider';
 
 const modes: BracketMode[] = ['byes', 'play_in'];
 
@@ -109,55 +108,57 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
     }
   });
 
-  describe('7 groups top 2 with a tie for the last spot', () => {
-    // Group D really has two players level for second place: D2 and D3 each beat D4, lost to D1 and
-    // did not play each other, so matches won, sets and points are all equal and head-to-head has
-    // nothing to separate them. rankGroup reports the tie; only one of the two qualifies, so the
-    // tie decides who. It is settled by the play-in match (RUL-010), then the bracket is built.
-    const groupD = (): RankedGroup => {
-      const matches = [win('D1', 'D2', 4), win('D1', 'D3', 4), win('D1', 'D4', 4), win('D2', 'D4', 4), win('D3', 'D4', 4)];
-      const stat = (playerId: string, won: number, lost: number): GroupPlayerStats => ({
-        playerId,
-        matchesWon: won,
-        matchesPlayed: won + lost,
-        setsWon: won * 3,
-        setsLost: 0,
-        pointsWon: won * 33,
-        pointsLost: won * 12 + lost * 33,
-      });
-      const ranked = rankGroup([stat('D1', 3, 0), stat('D2', 1, 1), stat('D3', 1, 1), stat('D4', 0, 3)]);
-      return { groupId: 'D', ranking: ranked.ranking, matches, unresolvedTies: ranked.tiedGroups };
-    };
-    const tied = (): RankedGroup[] => groups(7).map((g) => (g.groupId === 'D' ? groupD() : g));
+  it('RUL-011 AC6: 7 groups top 2: 14 qualifiers, bracket of 16, exact first-round pairs and the third-place match', () => {
+    const r = settled(qualifiers(groups(7), { perGroup: 2 }));
+    expect(r.qualifiers).toHaveLength(14);
+    const { bracket, clashes } = build(r, 'byes');
+    expect(bracket.size).toBe(16);
+    expect(bracket.byes).toEqual([1, 2]);
+    // seeds 5 and 12 are both from group E, so seeds 11 and 12 swap places
+    expect(pairs(bracket, 'main', 1)).toEqual([[8, 9], [4, 13], [5, 11], [7, 10], [3, 14], [6, 12]]);
+    const third = bracket.matches.find((m) => m.stage === 'third_place')!;
+    expect([third.slotA, third.slotB]).toEqual([
+      { kind: 'loser', matchKey: 'R3M1' },
+      { kind: 'loser', matchKey: 'R3M2' },
+    ]);
+    expect(bracket.groupClashes).toBe(0);
+    expect(clashes).toBe(0);
+    expect(build(r, 'play_in').clashes).toBe(0);
+  });
 
-    it('RUL-011 AC6: group D is level for second place by its own results, not by a hand-made flag', () => {
-      const d = groupD();
-      expect(d.unresolvedTies).toEqual([expect.arrayContaining(['D2', 'D3'])]);
-      expect(d.unresolvedTies[0]).toHaveLength(2);
-      expect(d.ranking[0]).toBe('D1');
-      expect(d.ranking[3]).toBe('D4');
-    });
+  describe('7 groups, top 2, with a tie for the last spot', () => {
+    // Seven finished groups of four. The winners of all groups and the runners-up of five groups
+    // are in; the runners-up of groups F and G are level on win percentage, set difference and
+    // point difference (same loser points in both groups), and one place is left, so the tie for
+    // the last spot (13th place) is settled by the play-in match (RUL-010). A tie between a
+    // pair in one finished group cannot exist here: they played each other, so head-to-head
+    // separates them. A tie between players of different groups has no such match.
+    const sevenGroups = (): RankedGroup[] =>
+      Array.from({ length: 7 }, (_, g) => group(String.fromCharCode(65 + g), 4, Math.min(g, 5) + 1));
+    const rule = { total: 13 } as const;
 
-    it('RUL-011 AC6: before the decider there are 13 qualifiers and the result says it is not final', () => {
-      const r = qualifiers(tied(), { perGroup: 2 });
+    it('RUL-011 AC6: before the decider there are 12 qualifiers and the tie names F2 and G2 for the last place', () => {
+      const r = qualifiers(sevenGroups(), rule);
       if (!r.ok || r.status !== 'ties_to_settle') throw new Error('expected ties_to_settle');
-      expect(r.qualifiers).toHaveLength(13);
-      expect(r.qualifiers.map((q) => q.playerId)).not.toContain('D2');
-      expect(r.qualifiers.map((q) => q.playerId)).not.toContain('D3');
-      expect(r.groupTies).toEqual([
-        { groupId: 'D', players: ['D2', 'D3'], positionFrom: 2, positionTo: 3, positionsCompared: 1, qualified: 1, heldBack: true },
-      ]);
+      expect(r.qualifiers).toHaveLength(12);
+      expect(r.lastSpotTie).toEqual({
+        position: 2,
+        spots: 1,
+        players: [
+          { playerId: 'F2', groupId: 'F' },
+          { playerId: 'G2', groupId: 'G' },
+        ],
+      });
     });
 
-    for (const winner of ['D2', 'D3'] as const) {
-      it(`RUL-011 AC6: the play-in match is won by ${winner}: 14 qualifiers, bracket of 16, group-mates apart in both modes`, () => {
-        const first = qualifiers(tied(), { perGroup: 2 });
-        if (!first.ok || first.status !== 'ties_to_settle') throw new Error('expected ties_to_settle');
-        const open = groupTieToOpenTie(first.groupTies[0]!);
-        expect(open.spots).toBe(1);
+    for (const winner of ['F2', 'G2'] as const) {
+      it(`RUL-011 AC6: the play-in match is won by ${winner}: 13 qualifiers, bracket of 16, group-mates apart in both modes`, () => {
+        const first = qualifiers(sevenGroups(), rule);
+        if (!first.ok || first.status !== 'ties_to_settle' || first.lastSpotTie === null) throw new Error('expected a last-spot tie');
+        const open = { players: first.lastSpotTie.players, spots: first.lastSpotTie.spots, position: first.lastSpotTie.position };
         const planned = playInMatch(open);
-        if (!planned.ok) throw new Error(planned.ok ? '' : planned.reason);
-        const loser = winner === 'D2' ? 'D3' : 'D2';
+        if (!planned.ok) throw new Error(planned.reason);
+        const loser = winner === 'F2' ? 'G2' : 'F2';
         const result = settlePlayIn(open, {
           player1Id: planned.match.player1Id,
           player2Id: planned.match.player2Id,
@@ -166,24 +167,25 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
         });
         if (!result.ok) throw new Error(result.reason);
         expect(result.status).toBe('settled');
-        expect(result.settled).toEqual([[{ playerId: winner, groupId: 'D' }]]);
-        expect(result.eliminated).toEqual([[{ playerId: loser, groupId: 'D' }]]);
+        expect(result.settled).toEqual([[{ playerId: winner, groupId: winner[0]! }]]);
+        expect(result.eliminated).toEqual([[{ playerId: loser, groupId: loser[0]! }]]);
 
-        // write the order into the group's ranking, drop the tie, run qualifiers again
-        const again = tied().map((g) => (g.groupId === 'D' ? { ...g, ranking: ['D1', winner, loser, 'D4'], unresolvedTies: [] } : g));
-        const r = settled(qualifiers(again, { perGroup: 2 }));
-        expect(r.qualifiers).toHaveLength(14);
-        expect(r.qualifiers.map((q) => q.playerId)).toContain(winner);
-        expect(r.qualifiers.map((q) => q.playerId)).not.toContain(loser);
-        expect(r.qualifiers.map((q) => q.seed)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+        // the winner takes the 13th seed
+        const qualifiersIn: BracketQualifier[] = [
+          ...toBracketInput(first),
+          { seed: 13, playerId: winner, groupId: winner[0]! },
+        ];
+        expect(qualifiersIn.map((q) => q.seed)).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+        expect(qualifiersIn.map((q) => q.playerId)).not.toContain(loser);
+        const groupOf = new Map(qualifiersIn.map((q) => [q.playerId, q.groupId!]));
 
         for (const mode of modes) {
-          const { bracket, clashes } = build(r, mode);
+          const bracket = buildBracket(qualifiersIn, mode);
           expect(bracket.groupClashes).toBe(0);
-          expect(clashes).toBe(0);
+          expect(firstMatchClashes(bracket, groupOf)).toBe(0);
           if (mode === 'byes') {
             expect(bracket.size).toBe(16);
-            expect(bracket.byes).toEqual([1, 2]);
+            expect(bracket.byes).toEqual([1, 2, 3]);
             const third = bracket.matches.find((m) => m.stage === 'third_place')!;
             expect([third.slotA, third.slotB]).toEqual([
               { kind: 'loser', matchKey: 'R3M1' },
@@ -191,13 +193,12 @@ describe('worked examples from docs/01-rules.md (RUL-011 AC6)', () => {
             ]);
           } else {
             expect(bracket.size).toBe(8);
-            expect(bracket.matches.filter((m) => m.stage === 'play_in')).toHaveLength(6);
+            expect(bracket.matches.filter((m) => m.stage === 'play_in')).toHaveLength(5);
           }
         }
-        // both modes give every player the same numbers of matches
-        const c = compareModes(toBracketInput(r));
+        const c = compareModes(qualifiersIn);
         expect(c.sameBracket).toBe(false);
-        expect(c.players.map((p) => p.counts.byes.most)).toEqual([3, 3, ...Array(12).fill(4)]);
+        expect(c.players.map((p) => p.counts.byes.most)).toEqual([3, 3, 3, ...Array(10).fill(4)]);
         expect(c.players.map((p) => p.counts.play_in)).toEqual(c.players.map((p) => p.counts.byes));
       });
     }
