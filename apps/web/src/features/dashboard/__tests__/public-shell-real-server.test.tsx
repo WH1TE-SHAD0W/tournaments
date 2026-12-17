@@ -71,7 +71,7 @@ afterAll(async () => {
   if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = oldDbUrl;
   await database.cleanup();
-});
+}, 60_000);
 
 describe('DSH-001 AC1: the public shell on the real server', () => {
   it('DSH-001 AC1: / opens the Tables tab; the header shows name, place and date of GET /api/public/tournament; the five tabs are there, no login', async () => {
