@@ -90,15 +90,16 @@ export async function applyUndo(db: Db, matchId: string, input: UndoInput, optio
       let version = m.version;
       if (reopened) {
         // 1-based index of the set that opens again; the set after it (opened by the confirm) goes away.
+        // An open set's Game row is 0:0 (its score lives in the live row), so public and export readers never count it as won.
         const index = after.sets.length + 1;
         await tx.delete(games).where(and(eq(games.matchId, matchId), eq(games.index, index + 1), isNull(games.endedAt)));
         const [row] = await tx
           .update(games)
-          .set({ endedAt: null, pointsA: after.player1CurrentPoints, pointsB: after.player2CurrentPoints, updatedAt: now })
+          .set({ endedAt: null, pointsA: 0, pointsB: 0, updatedAt: now })
           .where(and(eq(games.matchId, matchId), eq(games.index, index)))
           .returning({ id: games.id });
         if (!row) {
-          await tx.insert(games).values({ id: randomUUID(), matchId, index, pointsA: after.player1CurrentPoints, pointsB: after.player2CurrentPoints });
+          await tx.insert(games).values({ id: randomUUID(), matchId, index, pointsA: 0, pointsB: 0 });
         }
         // The version rises: a Game row changed (confirm-set.ts VERSION RULE). The guard is the second check of the version.
         const updated = await updateMatchGuarded(tx, matchId, input.version, { lockExpiry: lockExpirySql() });

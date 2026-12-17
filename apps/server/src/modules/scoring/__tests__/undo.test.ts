@@ -10,6 +10,9 @@ import { tables } from '../../tables/schema.js';
 import { tournaments } from '../../tournament/schema.js';
 import { auditEntries } from '../../audit/schema.js';
 import { games, matches } from '../schema.js';
+import { getPublicMatches } from '../../public/matches.js';
+import { matchesQuerySchema } from '../../public/queries.js';
+import { auditEntries as audit } from '../../audit/schema.js';
 import { liveMatchStates } from '../live-schema.js';
 
 /** The reply bodies this file reads: a conflict (code, match), an applied undo, a confirmed set. */
@@ -291,7 +294,7 @@ describe('SCO-008 AC1 & RUL-003 AC2: undo across sets and after the deciding set
       expect(res.status).toBe(200);
       expect((await reply(res)).undo).toMatchObject({ reopened: true, version: 3, points: [11, 0], sets: [0, 0] });
       const rows = await gameRows(f);
-      expect(rows.map((r) => [r.index, r.endedAt === null, r.pointsA])).toEqual([[1, true, 11]]);
+      expect(rows.map((r) => [r.index, r.endedAt === null, r.pointsA, r.pointsB])).toEqual([[1, true, 0, 0]]);
       expect(await live(f)).toMatchObject({ currentSet: 1, pointsA: 11, pointsB: 0 });
       // The next undo takes the last point of the reopened set, not a guessed one (its order was kept).
       const again = await undo(f, seq + 1, { version: 3 });
@@ -350,6 +353,196 @@ describe('SCO-008 AC1 & RUL-003 AC2: undo across sets and after the deciding set
       const third = await undo(f, 5);
       expect(third.status).toBe(409);
       expect((await reply(third)).code).toBe('NOTHING_TO_UNDO');
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+/** Plays set 1 (A 11:0), set 2 (B 11:0) and the deciding set to 11:5 (alternating to 5:5, then A) and confirms it. */
+async function playToWonMatch(f: Fx): Promise<{ seq: number; version: number }> {
+  let seq = 1;
+  let version = 1;
+  for (const who of ['A', 'B'] as const) {
+    seq = await points(f, version, seq, who, 11);
+    expect((await send(f, 'confirm-set', { version, seq, deviceId: 'device-1' })).status).toBe(200);
+    seq++;
+    version++;
+  }
+  for (let i = 0; i < 5; i++) {
+    seq = await points(f, version, seq, 'A', 1);
+    seq = await points(f, version, seq, 'B', 1);
+  }
+  seq = await points(f, version, seq, 'A', 6);
+  const won = await send(f, 'confirm-set', { version, seq, deviceId: 'device-1' });
+  expect((await reply(won)).confirm).toMatchObject({ matchWon: true });
+  return { seq: seq + 1, version: version + 1 };
+}
+
+async function publicWon(f: Fx): Promise<[number | null, number | null] | undefined> {
+  const page = await getPublicMatches(f.db, matchesQuerySchema.parse({}));
+  const m = page?.matches.find((x) => x.id === f.id);
+  return m ? [m.setsWonA, m.setsWonB] : undefined;
+}
+
+describe('SCO-008 AC1 & RUL-003 AC2: a reopened set after the server path', () => {
+  it('RUL-003 AC2: the reopened set shows 0:0 publicly (not won), and confirming it again writes the real score', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playAndConfirmFirstSet(f);
+      expect(await publicWon(f)).toEqual([1, 0]);
+      expect((await undo(f, seq, { version })).status).toBe(200);
+      expect(await publicWon(f)).toEqual([0, 0]);
+      const again = await send(f, 'confirm-set', { version: version + 1, seq: seq + 1, deviceId: 'device-1' });
+      expect(again.status).toBe(200);
+      const rows = await gameRows(f);
+      expect(rows.map((r) => [r.index, r.endedAt !== null, r.pointsA, r.pointsB])).toEqual([[1, true, 11, 0], [2, false, 0, 0]]);
+      expect(await publicWon(f)).toEqual([1, 0]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('RUL-003 AC2 & SCO-008 item 1: the deciding set reopened shows as not won publicly, and confirming it again writes 11:5 and wins', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playToWonMatch(f);
+      expect(await publicWon(f)).toEqual([2, 1]);
+      expect((await undo(f, seq, { version })).status).toBe(200);
+      expect(await publicWon(f)).toEqual([1, 1]);
+      expect((await gameRows(f))[2]).toMatchObject({ index: 3, pointsA: 0, pointsB: 0 });
+      const again = await send(f, 'confirm-set', { version: version + 1, seq: seq + 1, deviceId: 'device-1' });
+      expect((await reply(again)).confirm).toMatchObject({ matchWon: true, sets: [2, 1] });
+      const row = (await gameRows(f))[2];
+      expect([row.pointsA, row.pointsB, row.endedAt !== null]).toEqual([11, 5, true]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('RUL-003 AC1: the restored order of the deciding set is exact: six undos take 11:5 to 5:5, the seventh gives 5:4 (a forced score would not)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playToWonMatch(f);
+      expect((await undo(f, seq, { version })).status).toBe(200);
+      let s = seq + 1;
+      for (let i = 0; i < 6; i++) {
+        const res = await undo(f, s, { version: version + 1 });
+        expect(res.status).toBe(200);
+        s++;
+      }
+      expect(await live(f)).toMatchObject({ pointsA: 5, pointsB: 5 });
+      const last = await undo(f, s, { version: version + 1 });
+      expect((await reply(last)).undo).toMatchObject({ points: [5, 4], reopened: false });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC1: an undo renews the lock; a refusal writes no audit entry and sends no event', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t1');
+      const notes: { seq?: number }[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      const before = (await matchRow(f)).lockExpiry!;
+      expect((await tap(f, 1, 'A')).status).toBe(200);
+      expect((await undo(f, 2)).status).toBe(200);
+      expect((await matchRow(f)).lockExpiry!.getTime()).toBeGreaterThan(before.getTime());
+      const refused = await undo(f, 3);
+      expect((await reply(refused)).code).toBe('NOTHING_TO_UNDO');
+      expect((await db.select().from(audit)).filter((a) => a.what === 'undo')).toHaveLength(1);
+      // The next event on the table is the next tap, so the refused undo sent none.
+      expect((await tap(f, 3, 'B')).status).toBe(200);
+      await waitFor(() => notes.length >= 3);
+      expect(notes.map((n) => n.seq)).toEqual([notes[0].seq, (notes[0].seq ?? 0) + 1, (notes[0].seq ?? 0) + 2]);
+      expect(notes).toHaveLength(3);
+      listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-008 item 1 & LIV-001: the event after a reopen carries the sets, the set index and the server of the restored state', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playToWonMatch(f);
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t1');
+      const notes: { kind?: string; sets?: number[]; setIndex?: number; server?: string; points?: number[] }[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      const res = await undo(f, seq, { version });
+      const body = (await reply(res)).undo!;
+      await waitFor(() => notes.length >= 1);
+      expect(notes[0]).toMatchObject({ kind: 'score', sets: [1, 1], setIndex: 2, points: [11, 5] });
+      expect(notes[0].server).toBe(body.server);
+      listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC3: after a reopen a tap and an undo with the old version get STALE_VERSION', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playAndConfirmFirstSet(f);
+      expect((await undo(f, seq, { version })).status).toBe(200);
+      const t = await tap(f, seq + 1, 'B', { version });
+      expect((await reply(t)).code).toBe('STALE_VERSION');
+      const u = await undo(f, seq + 1, { version });
+      expect((await reply(u)).code).toBe('STALE_VERSION');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-006 AC2 & PLT-001 AC1: confirming again after a reopen leaves one Game row per index', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { seq, version } = await playAndConfirmFirstSet(f);
+      expect((await undo(f, seq, { version })).status).toBe(200);
+      expect((await send(f, 'confirm-set', { version: version + 1, seq: seq + 1, deviceId: 'device-1' })).status).toBe(200);
+      const indexes = (await gameRows(f)).map((r) => r.index);
+      expect(indexes).toEqual([...new Set(indexes)]);
+      expect(indexes).toEqual([1, 2]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('RUL-003 AC1: undo at deuce through the server takes back the last two points (10:10 to 10:9, then 9:9)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      let seq = 1;
+      for (let i = 0; i < 10; i++) {
+        seq = await points(f, 1, seq, 'A', 1);
+        seq = await points(f, 1, seq, 'B', 1);
+      }
+      expect(await live(f)).toMatchObject({ pointsA: 10, pointsB: 10 });
+      expect((await reply(await undo(f, seq))).undo).toMatchObject({ points: [10, 9] });
+      expect((await reply(await undo(f, seq + 1))).undo).toMatchObject({ points: [9, 9] });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC1: an invalid body is refused with 400 and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await send(f, 'undo', { version: 1, deviceId: 'device-1' });
+      expect(res.status).toBe(400);
+      expect((await reply(res)).code).toBe('VALIDATION_ERROR');
+      expect(await live(f)).toMatchObject({ lastTapSeq: 0 });
     } finally {
       await cleanup();
     }

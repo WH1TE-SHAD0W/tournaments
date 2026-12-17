@@ -50,8 +50,8 @@ interface TakeoverArgs {
  * Moves the lock of a match in play to the calling device (SCO-004 AC2, AC3, AC4).
  *
  * Locks, in this order: the match row, then its live row, both `FOR UPDATE` in one statement (the same order and
- * statement shape as `loadLiveMatch`; no queue lock, the queues do not change). A tap or confirm of the old device
- * (a tap, a confirm or an undo) that arrives while the takeover runs waits for these locks: it is applied before the takeover (and the new
+ * statement shape as `loadLiveMatch`; no queue lock, the queues do not change). A tap, confirm or undo of the old device
+ * that arrives while the takeover runs waits for these locks: it is applied before the takeover (and the new
  * referee's reply, read after the locks, already shows it) or refused after it with MATCH_LOCKED and the state.
  * Two takeovers at the same moment are serialised the same way: the second one finds another holder and a new
  * version and is refused (STALE_VERSION).
