@@ -191,7 +191,7 @@ describe('DIV-006 AC2: drawn rule, start, lock and validation', () => {
       await second.service.runDivisionDraw(second.db, 'div-a', { seed: 1 });
       await second.service.splitDivision(second.db, {
         sourceDivisionId: 'div-a',
-        newDivision: { id: 'div-n', tournamentId: 'current', name: 'div-n', minAge: 0, maxAge: 120, sexRule: 'any', groupSize: 4, qualifiersCount: 2, bracketMode: 'single_elimination', tieDecider: 'head_to_head', bestOfOverrides: '{}' },
+        newDivision: { id: 'div-n', tournamentId: 'current', name: 'div-n', minAge: 0, maxAge: 120, sexRule: 'any', groupSize: 4, qualifiersCount: 2, bracketMode: 'byes', tieDecider: 'head_to_head', bestOfOverrides: '{}' },
         playerIds: [second.ids[0]],
       });
       expect(await failure(second.service.lockDivisionGroupsAndGenerateFixtures(second.db, 'div-a'))).toMatchObject({ status: 409, code: 'INVALID_STATE' });

@@ -10,7 +10,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-001 Every mutation is a validated, idempotent, audited endpoint
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC3 shared mechanism: #185; endpoints wait for their issues
 - **Acceptance:**
   1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
      with an error code and the failing field, never the input echoed back.
@@ -63,7 +63,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half waits for #124
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -109,7 +109,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-010 Works on ordinary phones as a PWA
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** manifest and icons by #174; the service worker for the shell waits for #196
 - **Acceptance:**
   1. Every screen works on current iOS Safari and Android Chrome with no install.
   2. The app is installable to the home screen (web manifest, icons, service worker for the shell).
