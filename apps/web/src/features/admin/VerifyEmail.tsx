@@ -4,13 +4,15 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { requestVerificationEmail } from './auth-api';
 import { AuthShell } from './AuthShell';
+import { focusHeading } from './focus';
 import { rateLimitText } from './rate-limit-text';
 
 /**
- * Where the emailed verification link ends (ADM-001 item 1). No `error` and not `needed` means verified;
- * an `error` means the link is expired or invalid; `needed` comes from the sign-in refusal EMAIL_NOT_VERIFIED.
+ * Where the emailed verification link ends (ADM-001 item 1). Only our own marker `verified` (in the callback we
+ * send) without an `error` means verified. An `error` means the link is expired or invalid. Without either (for
+ * example from the sign-in refusal EMAIL_NOT_VERIFIED) the form for a new link is shown.
  */
-export function VerifyEmail({ error: linkError, needed }: { error?: string; needed?: boolean }) {
+export function VerifyEmail({ error: linkError, verified }: { error?: string; verified?: boolean }) {
   const { t } = useTranslation('admin');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -18,7 +20,7 @@ export function VerifyEmail({ error: linkError, needed }: { error?: string; need
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const sending = useRef(false);
-  const asking = Boolean(linkError) || needed === true;
+  const asking = Boolean(linkError) || verified !== true;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +45,12 @@ export function VerifyEmail({ error: linkError, needed }: { error?: string; need
         setMessage(t('verify.error.invalid'));
         setFieldError(true);
         break;
+      case 'already-verified':
+        setMessage(t('verify.error.alreadyVerified'));
+        break;
+      case 'email-mismatch':
+        setMessage(t('verify.error.mismatch'));
+        break;
       case 'rate-limited':
         setMessage(rateLimitText(t, result.retryAfterSeconds));
         break;
@@ -58,7 +66,9 @@ export function VerifyEmail({ error: linkError, needed }: { error?: string; need
     <AuthShell kicker={t('verify.kicker')} title={t('verify.title')} subtitle={t('verify.subtitle')}>
       {!asking ? (
         <div className="admin-signin-card">
-          <h2>{t('verify.doneTitle')}</h2>
+          <h2 tabIndex={-1} ref={focusHeading}>
+            {t('verify.doneTitle')}
+          </h2>
           <p className="admin-signin-notice" role="status">
             <Check aria-hidden="true" />
             {t('verify.doneText')}
@@ -69,7 +79,9 @@ export function VerifyEmail({ error: linkError, needed }: { error?: string; need
         </div>
       ) : sent ? (
         <div className="admin-signin-card">
-          <h2>{t('verify.sentTitle')}</h2>
+          <h2 tabIndex={-1} ref={focusHeading}>
+            {t('verify.sentTitle')}
+          </h2>
           <p className="admin-signin-notice" role="status">
             <Check aria-hidden="true" />
             {t('verify.sentText')}

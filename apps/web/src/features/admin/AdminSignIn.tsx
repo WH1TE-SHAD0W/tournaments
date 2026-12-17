@@ -206,7 +206,7 @@ export function AdminSignIn({
             </p>
 
             {error?.kind === 'not-verified' && (
-              <Link className="admin-signin-link" to="/admin/verify-email" search={{ needed: true }}>
+              <Link className="admin-signin-link" to="/admin/verify-email">
                 {t('signIn.verifyAgain')}
               </Link>
             )}

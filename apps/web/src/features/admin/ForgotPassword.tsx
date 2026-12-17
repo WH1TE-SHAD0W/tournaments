@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { requestPasswordReset } from './auth-api';
 import { AuthShell } from './AuthShell';
+import { focusHeading } from './focus';
 import { rateLimitText } from './rate-limit-text';
 
 /** Asks for a password reset link (ADM-001 item 1). The answer is the same for any address. */
@@ -44,6 +45,8 @@ export function ForgotPassword() {
         setError(rateLimitText(t, result.retryAfterSeconds));
         break;
       case 'server-error':
+      case 'already-verified':
+      case 'email-mismatch':
         setError(t('forgot.error.server'));
         break;
       default:
@@ -55,7 +58,9 @@ export function ForgotPassword() {
     <AuthShell kicker={t('forgot.kicker')} title={t('forgot.title')} subtitle={t('forgot.subtitle')}>
       {sent ? (
         <div className="admin-signin-card">
-          <h2>{t('forgot.sentTitle')}</h2>
+          <h2 tabIndex={-1} ref={focusHeading}>
+            {t('forgot.sentTitle')}
+          </h2>
           <p className="admin-signin-notice" role="status">
             <Check aria-hidden="true" />
             {t('forgot.sentText')}
