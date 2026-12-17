@@ -111,7 +111,7 @@ describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
     // the semi-final is replayed: p8 wins it; the final and T1 fill again
     rows = play(rows, [['R2M1', 'p8']]);
     expect(get(rows, 'R3M1')).toMatchObject({ playerA: 'p8', playerB: 'p2' });
-    // second correction: p4 wins the first-round match R1M2 against p5 again? it was p4; make it p5
+    // second correction: p5 instead of p4 wins R1M2
     const r = knockOn(rows, 'R1M2', 'p5', none);
     if (!r.ok) throw new Error('refused');
     expect(r.started.map((m) => [m.matchId, m.changes])).toEqual([

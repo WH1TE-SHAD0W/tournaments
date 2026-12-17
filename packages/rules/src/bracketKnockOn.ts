@@ -24,8 +24,11 @@
  * 2. write every `after` to its slot of the affected match (an `after` of null empties the slot);
  * 3. clear the winner of each affected match that was finished (`completed`): leaving a finished
  *    match as it is can make the final unplayable, because it would keep a result between
- *    players who are no longer in it;
+ *    players who are no longer in it. A finished match that is played again keeps its row: its
+ *    stored sets are removed and its status is set back (it is not `cancelled`);
  * 4. take the matches that were reset out of the table queues and end any live state they have.
+ * Only the admin can confirm when matches that have started or finished would be replayed; a
+ * referee's correction is refused in that case (BRK-005 item 3 Default).
  * Matches whose two players are known again become ready; `advance` then moves the new results.
  */
 

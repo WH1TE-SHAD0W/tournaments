@@ -101,11 +101,15 @@ describe('advance (BRK-005)', () => {
     expect(advance(taken, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'slot_taken' });
     const missing = rows.filter((m) => m.id !== 'T1');
     expect(advance(missing, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'missing_target' });
-    // a next match without a slot, or a slot without a match
+    // a next match without a slot, and a slot without a next match (winner and loser links)
     const noSlot = rows.map((m) => (m.id === 'R1M1' ? { ...m, nextSlot: null } : m));
     expect(advance(noSlot, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
     const noLoserSlot = rows.map((m) => (m.id === 'R1M1' ? { ...m, loserNextSlot: null } : m));
     expect(advance(noLoserSlot, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
+    const slotOnly = rows.map((m) => (m.id === 'R1M1' ? { ...m, nextMatchId: null } : m));
+    expect(advance(slotOnly, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
+    const loserSlotOnly = rows.map((m) => (m.id === 'R1M1' ? { ...m, loserNextMatchId: null } : m));
+    expect(advance(loserSlotOnly, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
   });
 
   it('BRK-005 AC1: the same result twice changes nothing, and the input is never modified', () => {
