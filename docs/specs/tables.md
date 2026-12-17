@@ -22,7 +22,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 by #285 (`dealTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
+- **Delivered by:** items 1 and 3 by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
 - **Acceptance:**
   1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says;
      each queue holds the next matches up to its depth (default 3).
@@ -32,14 +32,16 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); refill after a finished match waits for #324; items 2 to 4 wait for their issues
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
+     Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when absent or
+     invalid); lowering it removes nothing already queued.
   2. When a table finishes a match, its queue moves up and the next match is called.
   3. If the first match in a queue is blocked by a busy player, the app swaps in a ready match as
      RUL-013 says.
   4. The admin can switch to tap-to-confirm: each refill or swap waits for the admin's confirmation.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-17: settled by default: the queue depth range is 1 to 10, and lowering the depth removes nothing already queued.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted

@@ -171,7 +171,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
     }
   }, 60000);
 
-  it('RUL-012 AC3 & TAB-002 AC1: while one table finishes matches and another is slow, no player is ever queued at the same minute twice and the freed queue stays full', async () => {
+  it('RUL-012 AC3 & TAB-002 AC1: while one table finishes matches and another is slow, each newly dealt match fits beside the others and the freed queue stays full', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const divisionIds = await seed(db, [4, 4], 2);
