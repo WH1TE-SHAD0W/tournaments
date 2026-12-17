@@ -1,0 +1,257 @@
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
+
+/** A player as the fake admin answer carries it: the contact fields and the token hash included, on purpose. */
+type FakePlayer = {
+  id: string;
+  name: string;
+  age: number | null;
+  sex: string | null;
+  phone: string | null;
+  email: string | null;
+  personalTokenHash: string;
+  status: string;
+  source: string;
+  divisionId: string | null;
+};
+
+// Synthetic players (Slovak sample names, docs/05-slovak.md). The answer carries contact fields on purpose:
+// the list must not show them (ADM-003 AC1).
+const PLAYERS: FakePlayer[] = [
+  { id: 'p1', name: 'Mária Kováčová', age: 34, sex: 'F', phone: '+421 900 000 001', email: 'maria@example.test', personalTokenHash: 'hash-not-real', status: 'active', source: 'qr', divisionId: 'd1' },
+  { id: 'p2', name: 'Peter Novák', age: null, sex: null, phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'pending', source: 'admin', divisionId: null },
+  { id: 'p3', name: 'Ján Varga', age: 12, sex: 'M', phone: null, email: null, personalTokenHash: 'hash-not-real', status: 'waitlist', source: 'qr', divisionId: 'd2' },
+];
+const DIVISIONS = [
+  { id: 'd1', name: 'Muži 18–35', stage: 'groups' },
+  { id: 'd2', name: 'Deti do 18', stage: 'groups' },
+];
+
+// Lower case without diacritics: the server's unaccent search compares names this way (I18N-006).
+const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Better Auth shapes (dist/api/routes/session.mjs): get-session answers {session, user} or null.
+// The list, the add and the edit routes share one mutable copy of the players, so a refresh shows what was saved.
+async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersStatus?: number } = {}) {
+  const db: FakePlayer[] = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
+  await page.route('**/api/auth/get-session', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
+  );
+  await page.route('**/api/public/tournament', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: DIVISIONS }) }),
+  );
+  await page.route('**/api/admin/players**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body: { name: string; age: number; sex: string; phone?: string | null; email?: string | null } = request.postDataJSON();
+      const created: FakePlayer = { id: `p${db.length + 10}`, name: body.name, age: body.age, sex: body.sex, phone: body.phone ?? null, email: body.email ?? null, personalTokenHash: 'hash-not-real', status: 'active', source: 'admin', divisionId: null };
+      db.push(created);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: created, personalToken: 'test-token-not-real' }) });
+    }
+    if (request.method() === 'PATCH') {
+      const id = new URL(request.url()).pathname.split('/').pop();
+      const target = db.find((p) => p.id === id);
+      if (!target) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) });
+      Object.assign(target, request.postDataJSON());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ player: target }) });
+    }
+    if (opts.playersStatus && opts.playersStatus >= 300) {
+      return route.fulfill({ status: opts.playersStatus, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR' }) });
+    }
+    const url = new URL(request.url());
+    const q = url.searchParams.get('q');
+    const divisionId = url.searchParams.get('divisionId');
+    const list = db.filter((p) => (!divisionId || p.divisionId === divisionId) && (!q || fold(p.name).includes(fold(q))));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
+  });
+}
+
+test('ADM-003 AC1: the list shows name, age, sex, status, source and division, and never the contact fields', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  const row = page.getByRole('row', { name: /Mária Kováčová/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('34');
+  await expect(row).toContainText('Žena');
+  await expect(row).toContainText('Aktívny');
+  await expect(row).toContainText('QR kód');
+  await expect(row).toContainText('Muži 18–35');
+  const body = await page.locator('body').innerText();
+  expect(body).not.toContain('+421');
+  expect(body).not.toContain('example.test');
+  expect(body).not.toContain('hash-not-real');
+  expect(body).not.toContain('ID HRÁČA');
+});
+
+test('ADM-003 AC1: a missing age or sex shows an empty value, never 0 or null', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  const row = page.getByRole('row', { name: /Peter Novák/ });
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText('null');
+  await expect(row.getByRole('cell').nth(2)).not.toHaveText('0');
+  await expect(row.getByRole('cell').nth(3)).not.toHaveText('0');
+});
+
+test('ADM-003 AC2: a name typed without diacritics finds the player', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await expect(page.getByRole('row', { name: /Ján Varga/ })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' }).fill('kovac');
+  await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Ján Varga/ })).toHaveCount(0);
+  // The typed name stays out of the address bar.
+  expect(page.url()).not.toContain('kovac');
+  expect(page.url()).not.toContain('search');
+});
+
+test('ADM-003 AC2: a search with no hit says that no player matches', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' }).fill('Xyzzy');
+  await expect(page.getByText('Nenašli sa žiadni hráči')).toBeVisible();
+});
+
+test('ADM-003 AC2: choosing a division shows only its players', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }).selectOption('d2');
+  await expect(page.getByRole('row', { name: /Ján Varga/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toHaveCount(0);
+});
+
+test('ADM-003 AC1: a failed answer shows the error with a way to retry', async ({ page }) => {
+  await fakeServer(page, { playersStatus: 500 });
+  await page.goto('/admin/players');
+  await expect(page.getByRole('alert')).toContainText('Nastala neočakávaná chyba servera');
+  await expect(page.getByRole('button', { name: 'Skúsiť znova' })).toBeVisible();
+});
+
+test('REG-007 AC1: an admin adds a player; the list shows the new player and the focus goes back to the button', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
+  const open = page.getByRole('button', { name: 'Pridať hráča' });
+  await open.click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toBeFocused();
+  await page.getByLabel(/Meno a priezvisko/).fill('Lucia Szabová');
+  await page.getByLabel(/^Vek/).fill('29');
+  await page.getByLabel(/^Pohlavie/).selectOption('F');
+  await page.locator('form.admin-form-grid').getByRole('button', { name: 'Pridať hráča' }).click();
+  await expect(page.getByText('Hráč bol pridaný.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Lucia Szabová/ })).toBeVisible();
+  await expect(page.locator('form.admin-form-grid')).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test('REG-007 AC1: an admin edits a player; only the changed name is saved and the list shows it', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }).click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Mária Kováčová');
+  await page.getByLabel(/Meno a priezvisko/).fill('Mária Balážová');
+  await page.getByRole('button', { name: 'Uložiť zmeny' }).click();
+  await expect(page.getByText('Zmeny boli uložené.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Mária Balážová/ })).toBeVisible();
+});
+
+test('REG-007 AC1: Escape asks before a form with changes is closed', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: 'Pridať hráča' }).click();
+  await page.getByLabel(/Meno a priezvisko/).fill('Lucia');
+  await page.getByLabel(/Meno a priezvisko/).press('Escape');
+  await expect(page.getByText('Máte neuložené zmeny. Naozaj chcete formulár zavrieť?')).toBeVisible();
+  await page.getByRole('button', { name: 'Pokračovať v úprave' }).click();
+  await expect(page.locator('form.admin-form-grid')).toBeVisible();
+});
+
+test('ADM-003 AC1: the list and the form are usable at phone size: targets are 44 px and the page does not scroll sideways', async ({ page }, testInfo) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
+  const phone = testInfo.project.name === 'phone-webkit';
+  if (phone) {
+    expect((await page.getByRole('searchbox').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole('button', { name: 'Pridať hráča' }).click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toBeVisible();
+  // A player under 16 shows the parent or guardian checkbox; it and the form buttons are 44 px high on a phone.
+  await page.locator('#player-form-age').fill('12');
+  if (phone) {
+    expect((await page.locator('.admin-consent').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByRole('button', { name: 'Zrušiť' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.locator('form.admin-form-grid button[type=submit]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  // The table scrolls inside its panel; the page itself does not.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+/** The bulk move route on top of `fakeServer`: records each body and the request id, answers a move as the server does. */
+async function fakeMove(page: Page) {
+  const moves: { body: { playerIds: string[]; targetDivisionId: string }; requestId: string | null }[] = [];
+  await page.route('**/api/admin/divisions/move-players', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fallback();
+    moves.push({ body: request.postDataJSON(), requestId: request.headers()['x-request-id'] ?? null });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ movedCount: moves[moves.length - 1].body.playerIds.length }) });
+  });
+  await page.route('**/api/admin/divisions/*/groups', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  return moves;
+}
+
+test('DIV-003 AC1 and AC2: two selected players move to another division; the list shows the result and the bar is gone', async ({ page }) => {
+  await fakeServer(page);
+  const moves = await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Mária Kováčová' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  await expect(bar.getByRole('status')).toHaveText('Vybraní 2 hráči');
+  await bar.getByRole('combobox', { name: 'Presunúť vybraných hráčov do' }).selectOption({ label: 'Deti do 18' });
+  await bar.getByRole('button', { name: 'Presunúť vybraných' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Presunutí 2 hráči do kategórie Deti do 18.' })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  expect(moves).toHaveLength(1);
+  expect(moves[0].body).toEqual({ playerIds: ['p1', 'p2'], targetDivisionId: 'd2' });
+});
+
+test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the last row', async ({ page }) => {
+  await fakeServer(page);
+  await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  const table = page.getByRole('table', { name: 'Zoznam hráčov turnaja' });
+  const barBox = await bar.boundingBox();
+  const tableBox = await table.boundingBox();
+  expect(barBox && tableBox && barBox.y + barBox.height <= tableBox.y + 1).toBe(true);
+  // Clearing the only selection hides the bar again.
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).uncheck();
+  await expect(bar).toHaveCount(0);
+});
+
+test('DIV-003 AC2 and phone layout: with the bulk bar open the controls are 44 px and the page does not scroll sideways', async ({ page }) => {
+  await fakeServer(page);
+  await fakeMove(page);
+  await page.goto('/admin/players');
+  await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
+  const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
+  await expect(bar).toBeVisible();
+  // The row's box is its 44 px wrapper; the native checkbox sits inside it.
+  const controls = [
+    page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).locator('xpath=..'),
+    bar.getByRole('combobox', { name: 'Presunúť vybraných hráčov do' }),
+    bar.getByRole('button', { name: 'Presunúť vybraných' }),
+  ];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

@@ -39,13 +39,16 @@ describe('REG-003 AC1: from the form to the link on the confirmation page when t
       },
     });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
-    window.turnstile = { render: (_c, o) => { o.callback('test-turnstile-token'); return 'w'; }, reset: () => {} };
+    // The site key arrives from the server first; the widget (and its token) is drawn after it.
+    let drawn = 0;
+    window.turnstile = { render: (_c, o) => { drawn += 1; o.callback('test-turnstile-token'); return 'w'; }, reset: () => {} };
     mockRegisterPost.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ personalToken: 'tok_memory_only_1', player: { status: 'pending' } }),
     });
 
     render(<PlayerRegistration />);
+    await waitFor(() => expect(drawn).toBeGreaterThan(0));
     fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: 'Jakub Kováč' } });
     fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: '24' } });
     fireEvent.change(screen.getByLabelText(/sexLabel/), { target: { value: 'Muž' } });

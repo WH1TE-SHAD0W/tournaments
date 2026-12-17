@@ -73,8 +73,10 @@ export function createTablesRoutes(db: Db) {
   // Admin update (relabel / status) table
   app.patch(
     '/:id',
+    // The id is checked before the idempotency middleware stores the path (a NUL cannot be stored).
+    validateRequest({ param: tableIdParamSchema }),
     idempotency,
-    validateRequest({ param: tableIdParamSchema, body: updateTableSchema }),
+    validateRequest({ body: updateTableSchema }),
     async (c) => {
       const id = c.req.param('id');
       const input = updateTableSchema.parse(await readJson(c));
@@ -86,8 +88,8 @@ export function createTablesRoutes(db: Db) {
   // Admin delete table
   app.delete(
     '/:id',
-    idempotency,
     validateRequest({ param: tableIdParamSchema }),
+    idempotency,
     async (c) => {
       const id = c.req.param('id');
       await tablesService.deleteTable(db, id, actorOf(c));

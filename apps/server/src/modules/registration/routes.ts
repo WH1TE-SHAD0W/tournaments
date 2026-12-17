@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
-import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
+import { addPlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { mergePlayers, MergeRefusedError } from './merge.js';
+import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
+import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
 
 const publicCheckQuerySchema = z.object({
@@ -48,7 +50,11 @@ export function createRegistrationRoutes(db: Db) {
         const actorWho = 'admin@tournaments.sk';
         const result = await addPlayerByHand(db, body, actorWho);
         return c.json(result, 201);
-      } catch (_err) {
+      } catch (err) {
+        // AC: REGISTRATION_FULL (409) and other AppErrors reach the admin with their status, code and field.
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
@@ -79,6 +85,25 @@ export function createRegistrationRoutes(db: Db) {
         }
         return c.json({ player: updated });
       } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
+    .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
+      try {
+        const body = (await c.req.json()) as { keepId: string; removeId: string };
+        const result = await mergePlayers(db, body.keepId, body.removeId, 'admin@tournaments.sk', {
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
+        return c.json(result);
+      } catch (err) {
+        if (err instanceof MergeRefusedError) {
+          return c.json({ code: err.code, reason: err.reason, matchIds: err.matchIds }, 409);
+        }
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
@@ -131,9 +156,25 @@ export function createRegistrationRoutes(db: Db) {
     });
 }
 
+/**
+ * Only REGISTRATION_RATE_LIMIT is read here, with the same rules as in env.ts (empty is absent, so 600;
+ * 0, text and decimals are refused). The router is built at start-up, but the whole environment is not
+ * checked here: that is the start-up check's job.
+ */
+function registrationRateLimit(): number {
+  const parsed = registrationRateLimitSchema.safeParse(process.env.REGISTRATION_RATE_LIMIT);
+  if (!parsed.success) {
+    throw new EnvValidationError([{ variable: 'REGISTRATION_RATE_LIMIT', code: parsed.error.issues[0]?.code ?? 'invalid' }]);
+  }
+  return parsed.data;
+}
+
 export function createPublicRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
-  const rateLimit = createRateLimitMiddleware(db, { max: 10, windowMs: 10 * 60 * 1000 });
+  // PLT-004 AC1: per address, REGISTRATION_RATE_LIMIT attempts (default 600) per 10 minutes. A repeated
+  // request id is answered from its stored reply before the limiter, so a retry uses up nothing.
+  const rateLimit = createRateLimitMiddleware(db, { max: registrationRateLimit(), windowMs: 10 * 60 * 1000 });
+  const replayFirst = createReplayMiddleware(db);
 
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
@@ -147,7 +188,7 @@ export function createPublicRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/', rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
+    .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const parsedBody = publicRegisterBodySchema.parse(await c.req.json());
         const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;

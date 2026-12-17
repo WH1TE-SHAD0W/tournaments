@@ -1,0 +1,189 @@
+{
+  "search": {
+    "label": "Hľadať hráča podľa mena",
+    "placeholder": "Hľadať meno hráča…"
+  },
+  "filter": {
+    "label": "Filtrovať podľa kategórie",
+    "all": "Všetky kategórie"
+  },
+  "table": {
+    "caption": "Zoznam hráčov turnaja"
+  },
+  "columns": {
+    "name": "HRÁČ",
+    "age": "VEK",
+    "sex": "POHLAVIE",
+    "status": "STAV",
+    "source": "ZDROJ",
+    "division": "KATEGÓRIA",
+    "actions": "Akcie"
+  },
+  "row": {
+    "edit": "Upraviť",
+    "editLabel": "Upraviť hráča {{name}}"
+  },
+  "sex": {
+    "M": "Muž",
+    "F": "Žena",
+    "other": "Neuvedené"
+  },
+  "status": {
+    "active": "Aktívny",
+    "withdrawn": "Odhlásený",
+    "waitlist": "Na čakacej listine",
+    "pending": "Čaká na schválenie"
+  },
+  "source": {
+    "qr": "QR kód",
+    "admin": "Pridal admin"
+  },
+  "division": {
+    "loading": "Načítava sa…",
+    "failed": "Nepodarilo sa načítať",
+    "unknown": "Neznáma kategória"
+  },
+  "empty": "nie je uvedené",
+  "emptyMark": "—",
+  "footer": {
+    "shown_one": "Zobrazený {{count}} hráč",
+    "shown_few": "Zobrazení {{count}} hráči",
+    "shown_many": "Zobrazených {{count}} hráčov",
+    "shown_other": "Zobrazených {{count}} hráčov",
+    "shown": "Zobrazených {{count}} hráčov"
+  },
+  "form": {
+    "openAdd": "Pridať hráča",
+    "add": {
+      "eyebrow": "NOVÝ HRÁČ",
+      "title": "Pridať hráča",
+      "submit": "Pridať hráča",
+      "note": "Nový hráč sa pridá do spoločného žrebu bez kategórie. Ak je turnaj plný a čakacia listina je zapnutá, hráč ide na čakaciu listinu."
+    },
+    "edit": {
+      "eyebrow": "ÚPRAVA HRÁČA",
+      "title": "Upraviť hráča",
+      "submit": "Uložiť zmeny",
+      "note": "Úprava nemení kategóriu hráča."
+    },
+    "close": "Zavrieť formulár",
+    "cancel": "Zrušiť",
+    "saving": "Ukladá sa…",
+    "required": "POVINNÉ",
+    "optional": "NEPOVINNÉ",
+    "checkFields": "Skontrolujte označené polia.",
+    "name": {
+      "label": "Meno a priezvisko",
+      "placeholder": "napr. Martin Tóth"
+    },
+    "age": {
+      "label": "Vek",
+      "placeholder": "18"
+    },
+    "sex": {
+      "label": "Pohlavie",
+      "choose": "Vyberte"
+    },
+    "phone": {
+      "label": "Telefón",
+      "placeholder": "+421 900 000 000"
+    },
+    "email": {
+      "label": "E-mail",
+      "placeholder": "meno@example.test"
+    },
+    "parentConsent": {
+      "label": "Mám súhlas zákonného zástupcu (hráč pod 16 rokov)"
+    },
+    "errors": {
+      "name": "Zadajte meno a priezvisko (1 až 80 znakov).",
+      "age": "Zadajte vek od 4 do 100 rokov.",
+      "sex": "Vyberte možnosť.",
+      "phone": "Zadajte telefón so 6 až 20 znakmi (číslice, medzery, +, - a zátvorky).",
+      "email": "Zadajte platný e-mail (najviac 254 znakov).",
+      "parentConsent": "Pre hráčov do 16 rokov je potrebný súhlas zákonného zástupcu.",
+      "cannotClearAge": "Vek sa nedá vymazať. Zadajte vek od 4 do 100 rokov.",
+      "cannotClearSex": "Pohlavie sa nedá vymazať. Vyberte možnosť.",
+      "general": "Hráča sa nepodarilo uložiť. Skúste to znova."
+    },
+    "discard": {
+      "label": "Neuložené zmeny",
+      "text": "Máte neuložené zmeny. Naozaj chcete formulár zavrieť?",
+      "confirm": "Zavrieť bez uloženia",
+      "keep": "Pokračovať v úprave"
+    },
+    "conflict": {
+      "label": "Kontrola pred uložením",
+      "text": "Hráč už mohol byť uložený. Skontrolujte zoznam.",
+      "save": "Uložiť aj tak",
+      "back": "Späť do formulára"
+    }
+  },
+  "notice": {
+    "added": "Hráč bol pridaný.",
+    "edited": "Zmeny boli uložené.",
+    "waitlist": "Hráč bol pridaný na čakaciu listinu, lebo turnaj je plný.",
+    "duplicate": "Pozor: hráč s rovnakým menom a vekom už v zozname je. Hráč je uložený a označený ako možný duplikát."
+  },
+  "bulk": {
+    "region": "Hromadný presun hráčov",
+    "selectAllShown": "Vybrať všetkých zobrazených hráčov",
+    "selectPlayer": "Vybrať hráča {{name}}",
+    "selected": "Vybraných {{count}} hráčov",
+    "selected_one": "Vybraný {{count}} hráč",
+    "selected_few": "Vybraní {{count}} hráči",
+    "selected_many": "Vybraných {{count}} hráčov",
+    "selected_other": "Vybraných {{count}} hráčov",
+    "target": "Presunúť vybraných hráčov do",
+    "targetPlaceholder": "Presunúť do kategórie…",
+    "group": "Cieľová skupina",
+    "groupPlaceholder": "Vyberte skupinu…",
+    "groupNeeded": "Kategória má uzamknuté skupiny. Vyberte skupinu, do ktorej sa hráči presunú.",
+    "groupsLoading": "Načítavajú sa skupiny kategórie…",
+    "groupsFailed": "Skupiny kategórie sa nepodarilo načítať. Presun nie je možné odoslať.",
+    "submit": "Presunúť vybraných",
+    "submitting": "Presúva sa…",
+    "moved": "Presunutých {{count}} hráčov do kategórie {{division}}.",
+    "moved_one": "Presunutý {{count}} hráč do kategórie {{division}}.",
+    "moved_few": "Presunutí {{count}} hráči do kategórie {{division}}.",
+    "moved_many": "Presunutých {{count}} hráčov do kategórie {{division}}.",
+    "moved_other": "Presunutých {{count}} hráčov do kategórie {{division}}.",
+    "unevenWarning": "Skupiny majú nerovnaký počet hráčov.",
+    "noAnswer": "Odpoveď servera nedorazila, preto nie je isté, či sa presun uložil. Zoznam sa obnovuje. Presun môžete odoslať znova; server ho uloží iba raz.",
+    "refused": {
+      "matchLocked": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich už má odohraný alebo spustený zápas.",
+      "notActive": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z nich nie je aktívny, a preto sa nedá presunúť do skupiny.",
+      "targetStage": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Cieľová kategória už nie je vo fáze skupín.",
+      "targetGroup": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná skupina nie je uzamknutá, alebo je v nej už niektorý z vybraných hráčov. Vyberte inú skupinu.",
+      "gone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Aspoň jeden z vybraných hráčov už v turnaji nie je; zoznam sa obnovuje.",
+      "targetGone": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Vybraná kategória už neexistuje; zoznam sa obnovuje.",
+      "groupSize": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý. Skupina by zostala s menej ako dvoma hráčmi.",
+      "generic": "Presun sa nevykonal, nikto z vybraných hráčov nebol presunutý."
+    },
+    "hidden": "{{count}} hráčov je skrytých filtrom",
+    "hidden_one": "{{count}} hráč je skrytý filtrom",
+    "hidden_few": "{{count}} hráči sú skrytí filtrom",
+    "hidden_many": "{{count}} hráčov je skrytých filtrom",
+    "hidden_other": "{{count}} hráčov je skrytých filtrom",
+    "noGroupYet": "Hráči v tejto kategórii zatiaľ nemajú skupinu, skupiny ešte nie sú zamknuté."
+  },
+  "states": {
+    "loading": "Načítavajú sa hráči…",
+    "empty": {
+      "title": "Zatiaľ tu nie sú žiadni hráči",
+      "detail": "Hráči sa zobrazia, keď sa prihlásia cez QR kód."
+    },
+    "noMatch": {
+      "title": "Nenašli sa žiadni hráči",
+      "detail": "Skús iné meno alebo kategóriu."
+    },
+    "error": {
+      "network": "Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.",
+      "general": "Zoznam hráčov sa nepodarilo načítať. Skúste to znova.",
+      "retry": "Skúsiť znova"
+    },
+    "divisions": {
+      "error": "Kategórie sa nepodarilo načítať."
+    }
+  }
+}

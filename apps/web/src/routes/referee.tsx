@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { RefereePinScreen } from '../features/referee/pin';
+import { Outlet, createFileRoute } from '@tanstack/react-router';
 
+// The layout of the referee pages: the list at /referee, the PIN screen at /referee/pin, the match at /referee/match/<id>.
 export const Route = createFileRoute('/referee')({
-  component: RefereePinScreen,
+  component: Outlet,
 });

@@ -11,7 +11,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-001 Referees sign in with the shared PIN
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708. Status stays `accepted` until the PIN screen is checked on a phone
 - **Acceptance:**
   1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
      PIN version.
@@ -20,11 +20,28 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. After 5 wrong attempts from a device within 10 minutes, that device is refused (`429`) until the
      10 minutes from the first wrong attempt have passed. Attempts are counted in Postgres.
   4. The PIN screen asks for nothing else: no name, no account.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5.
+  5. Default: a device is told apart by its signed device cookie and by the device id the phone sends
+     in the `X-Device-Id` header; a phone that has no cookie gets one at its first wrong answer, which
+     counts for it but does not skip the line below (only a correct PIN earns that). The PIN version is
+     part of what is counted, so a PIN change gives every device fresh tries. It also takes the proven
+     cookie from every phone, so change the PIN before play starts, not during it. The shared venue address is
+     never locked: after 100 tries in 10 minutes from one address, tries without a proven device cookie wait
+     in a line, one at a time per address, each held 1.5 to 2 seconds, with at most 2 PIN checks at once in
+     the server (a gate of their own, apart from the admin sign-in). A full line (20 waiting) or 10 seconds
+     of waiting gives `503 SERVER_BUSY` with `Retry-After`, never a lock. Ten referees signing in together
+     with the right PIN are not slowed, because 100 tries come first. A log line is written at the 101st and
+     the 1000th try. Honest numbers for a client that drops both identities (one address, about 0.73 tries a second:
+     100 free tries and about 340 queued per 10 minutes): finding a 4-digit PIN takes about 2 hours on average
+     (4 at most); a 6-digit PIN about 8 days (16 at most); an 8-digit PIN about 2 years (4 at most). With
+     100 addresses working together (about 18 tries a second, because the server-wide gate caps the queued
+     ones and only 100 per address and window are free): about 5 minutes, 8 hours and 5 weeks. A 4-digit PIN is therefore no protection against a determined guesser; use 6 to 8 random
+     digits (ADM-004 still allows 4 to 8).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
+  wrong PINs never lock the shared address, only a device; item 5 settled by default.
 
 ### SCO-002 The match list shows each table's next matches first
-- **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
+- **Status:** implemented
+- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
@@ -36,10 +53,12 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
   started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
   `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
+  2026-12-17: Default: the device that holds the lock sees its own match as `own` even after the lock ran out, because its
+  next tap renews the lock (SCO-005); other devices see `expired`. Its match stays on top of the list. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen waits for #341
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; "shown wherever the match appears, including TV mode" (item 3) waits for the TV screen
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.
@@ -59,7 +78,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen waits for its web issue
 - **Acceptance:**
   1. The lock expires after 2 minutes with no tap from the locking device.
   2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
@@ -67,7 +86,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. The admin can always take over.
   4. After a takeover, the old device's next tap is refused with the current state and a message that
      another device now scores the match.
+- **Default:** (items 1 to 4) The lock runs out 2 minutes after the database's clock and every accepted action extends it. A takeover of a live lock needs `confirmed: true`; an expired one does not. The holder of a live lock cannot take over from itself; the holder of an expired lock may take it again. The takeover raises the version and keeps the undo history. A refusal carries the state without the other referee's name or device id. A referee takeover sends a `refresh` event for the match on its table, because the referee name is shown publicly. The admin takeover needs no confirmation and no typed name, keeps the match's referee name, and is audited as `admin: <email>`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §9.
+  2026-12-17: the defaults above settled by default (2026-12-17).
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
@@ -85,13 +106,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-006 The app asks to finish a set
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
   3. Cancelling keeps the set open so a mis-tap can be undone; no point can be added past a finished
      score without undo.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+  2026-12-17: Default: a confirm takes the next sequence number like a tap and raises the match version by one (the reply carries
+  it); the version rises whenever stored match data changes (a set is written or reopened, status, winner, lock holder), not for a tap
+  or the undo of a point. A set that wins the match is stored, no next set opens, and the reply says `matchWon: true`.
+  Confirming a set also ends a running timeout.
+  (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
 - **Status:** accepted
@@ -105,12 +131,15 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
 
 ### SCO-008 Undo
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** `apps/server/src/modules/scoring/undo.ts`, `apps/server/src/modules/scoring/routes.ts` (`POST /api/referee/matches/:id/undo`), `packages/rules/src/scoring.ts` (#363)
 - **Acceptance:**
   1. Undo steps back as RUL-003 says, also reopening a confirmed set.
+     Default: a reopened set gets its end stamp back and the Game row of the set the confirm opened is removed;
+     the match's version rises (a Game row changed); an undo of one point does not raise it.
   2. Every undo writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. 2026-12-17: #363 delivered both items; the reopen
+  rules of item 1 settled by default (2026-12-17).
 
 ### SCO-009 Timeout
 - **Status:** accepted
@@ -172,7 +201,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the total time and item 2 wait for the screens
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.

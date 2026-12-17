@@ -1,19 +1,23 @@
+import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, tapBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyUndo, confirmSetBodySchema, confirmSetForMatch, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
- * Referee match routes (SCO-002). Mounted behind the referee PIN session middleware by
- * `createRefereeAuthRoutes`; every route here is a read, so none needs a request id.
+ * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
+ * `createRefereeAuthRoutes`. The list is a read and needs no request id; every POST (start, tap, confirm set) carries one.
  */
 export function createRefereeMatchRoutes(db: Db) {
+  // One place for the request-id middleware on every POST. Storing the reply inside the mutation's transaction
+  // (`checkAndStore`, #362) is not a one-line switch: each route would pass its own transaction to it, so the
+  // handlers change as well. Until then the middleware stores the reply after the response.
+  const idempotent = createIdempotencyMiddleware(db);
   return new Hono()
-    // SCO-010: flag an issue (`POST /:id/flag`).
-    .route('/', createRefereeFlagRoutes(db))
     // Live data about who holds which lock must never come from a browser or proxy cache.
     .use('*', async (c, next) => {
       await next();
@@ -34,7 +38,7 @@ export function createRefereeMatchRoutes(db: Db) {
     // everything after it), then validation, then the guarded start.
     .post(
       '/:id/start',
-      createIdempotencyMiddleware(db),
+      idempotent,
       validateRequest({ body: startMatchBodySchema }),
       async (c) => {
         const input = startMatchBodySchema.parse(await c.req.json());
@@ -54,7 +58,7 @@ export function createRefereeMatchRoutes(db: Db) {
     // SCO-005 / LIV-003: one tap. Same order as the start: session, idempotency, validation, mutation.
     .post(
       '/:id/tap',
-      createIdempotencyMiddleware(db),
+      idempotent,
       validateRequest({ body: tapBodySchema }),
       async (c) => {
         const input = tapBodySchema.parse(await c.req.json());
@@ -67,5 +71,96 @@ export function createRefereeMatchRoutes(db: Db) {
           throw err;
         }
       },
-    );
+    )
+    // SCO-006 AC2: confirm a finished set. Same order and the same busy handling as the tap.
+    .post(
+      '/:id/confirm-set',
+      idempotent,
+      validateRequest({ body: confirmSetBodySchema }),
+      async (c) => {
+        const input = confirmSetBodySchema.parse(await c.req.json());
+        try {
+          const result = await confirmSetForMatch(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json({ confirm: result.value }, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-008 AC1, AC2: undo the last point, or reopen the last confirmed set. Same order and busy handling as the tap.
+    .post(
+      '/:id/undo',
+      idempotent,
+      validateRequest({ body: undoBodySchema }),
+      async (c) => {
+        const input = undoBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyUndo(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json({ undo: result.value }, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-004 AC2, AC4: move the lock to this device after the confirmation screen. Same order as the others.
+    .post(
+      '/:id/takeover',
+      idempotent,
+      validateRequest({ body: takeoverBodySchema }),
+      async (c) => {
+        const input = takeoverBodySchema.parse(await c.req.json());
+        try {
+          const result = await takeOverMatch(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json({ takeover: result.value }, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-010: a referee flags an issue on a match (`POST /:id/flag`); the flag router checks the same session.
+    .route('/', createRefereeFlagRoutes(db));
+}
+
+/**
+ * Admin takeover router (SCO-004 AC3). It is meant to be mounted only under `/api/admin` (behind the admin middleware,
+ * like `createTablesRoutes`); the handler also refuses a request without a signed-in admin, so a mount without the
+ * admin middleware still fails closed. The admin's email is the audit actor (ADM-005).
+ */
+export function createAdminMatchRoutes(db: Db) {
+  const idempotent = createIdempotencyMiddleware(db);
+  // The admin check runs before the request id is looked up, so a stored reply never goes to someone not signed in.
+  const requireAdmin = createMiddleware(async (c, next) => {
+    adminEmailOf(c);
+    await next();
+  });
+  return new Hono().post(
+    '/:id/takeover',
+    requireAdmin,
+    idempotent,
+    validateRequest({ body: adminTakeoverBodySchema }),
+    async (c) => {
+      const email = adminEmailOf(c);
+      const input = adminTakeoverBodySchema.parse(await c.req.json());
+      try {
+        const result = await takeOverMatchAsAdmin(db, c.req.param('id'), { ...input, email });
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json({ takeover: result.value }, 200);
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  );
+}
+
+function adminEmailOf(c: Context): string {
+  const email = (c.get('user' as never) as { email?: string } | undefined)?.email;
+  if (!email) throw new AppError(401, ERROR_CODES.UNAUTHORIZED);
+  return email;
 }

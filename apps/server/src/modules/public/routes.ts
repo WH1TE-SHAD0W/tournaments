@@ -1,10 +1,30 @@
 import { getPublicTournament } from './service.js';
+import { getPublicStandings } from './standings.js';
+import { getPublicMatches } from './matches.js';
 import { createPublicRouter, publicRoute } from './respond.js';
-import { publicTournamentSchema } from './schemas.js';
+import { matchesQuerySchema, standingsQuerySchema } from './queries.js';
+import { publicMatchesSchema, publicStandingsSchema, publicTournamentSchema } from './schemas.js';
+import { validateRequest } from '../../lib/validator.js';
+import { getTableSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
 import type { Db } from '../../lib/db.js';
 import type { Logger } from '../../lib/logger.js';
 
-/** Public read endpoints (PLT-002): no login, public fields only (PRV-001), never cached. Mounted at `/api/public`. */
+/**
+ * Public read endpoints (PLT-002): no login, public fields only (PRV-001), never cached. Mounted at `/api/public`.
+ * Input is validated first (`validateRequest`), then the shared wrapper builds, re-validates and sends the answer.
+ */
 export function createPublicRoutes(db: Db, logger?: Logger) {
-  return createPublicRouter().get('/tournament', publicRoute(publicTournamentSchema, () => getPublicTournament(db), logger));
+  return createPublicRouter()
+    .get('/tournament', publicRoute(publicTournamentSchema, () => getPublicTournament(db), logger))
+    .get(
+      '/standings',
+      validateRequest({ query: standingsQuerySchema }),
+      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, standingsQuerySchema.parse(c.req.query())), logger),
+    )
+    .get(
+      '/matches',
+      validateRequest({ query: matchesQuerySchema }),
+      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, matchesQuerySchema.parse(c.req.query())), logger),
+    )
+    .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger));
 }

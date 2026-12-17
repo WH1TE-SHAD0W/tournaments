@@ -1,8 +1,15 @@
+import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
+import { createDb, createPool } from './lib/db.js';
 import { loadEnv } from './lib/env.js';
+import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
+import { seedAdmins } from './modules/auth/seed.js';
+import { createLogger } from './lib/logger.js';
+import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
+import { listTableIds } from './modules/live/service.js';
 
 let env;
 try {
@@ -13,16 +20,37 @@ try {
 }
 
 announceEmailStatus();
+announcePublicConfigProblems(createLogger());
 
-const app = createApp();
+// One pool for the app, Better Auth, the admin seed and the live hub's table list (one read every 15 s).
+const db = createDb(createPool(env.DATABASE_URL));
 
-/** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
+// Create the admin accounts from ADMIN_1_* / ADMIN_2_* that do not exist yet (ADM-001 AC3).
+// The messages name a variable, never a value.
+try {
+  await seedAdmins(db);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : 'Could not create the admin accounts');
+  process.exit(1);
+}
+
+/** One dedicated LISTEN connection per instance (LIV-009 AC2); /health reports its state (PLT-005). */
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
+
+const app = createApp({ db, listener: liveListener });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
 });
+
+/** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
+const liveHub = createLiveHub({
+  listener: liveListener,
+  appOrigin: env.APP_ORIGIN,
+  tableIds: () => listTableIds(db),
+});
+attachLiveHub(server as Server, liveHub);
 
 let shuttingDown = false;
 
@@ -32,7 +60,8 @@ function shutdown(signal: NodeJS.Signals): void {
   }
   shuttingDown = true;
   console.log(`Received ${signal}, shutting down HTTP server`);
-  void liveListener.stop();
+  // close sockets with 1012 so clients reconnect to the next instance, then stop the listener
+  void liveHub.close().then(() => liveListener.stop());
   server.close((err) => {
     if (err) {
       console.error('Error while closing HTTP server', err);

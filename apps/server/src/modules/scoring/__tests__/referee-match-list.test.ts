@@ -171,7 +171,10 @@ describe('SCO-002: the referee match list', () => {
       expect(own.tables[1].matches[1]).toMatchObject({ lock: 'none', refereeName: null, score: null });
       await db.update(matches).set({ lockExpiry: new Date(Date.now() - 1000) }).where(eq(matches.id, 'm-live'));
       const expired = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
-      expect(expired.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'expired', refereeName: 'Dušan' });
+      expect(expired.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'own', refereeName: 'Dušan' });
+      // Another device sees the same lapsed lock as expired, not as its own.
+      const other = (await (await get(app, cookie, { 'x-device-id': 'device-secret-B' })).json()) as RefereeMatchList;
+      expect(other.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'expired', refereeName: 'Dušan' });
     } finally {
       await cleanup();
     }

@@ -10,7 +10,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-001 Every mutation is a validated, idempotent, audited endpoint
 - **Status:** accepted
-- **Delivered by:** AC3 shared mechanism: #185; endpoints wait for their issues
+- **Delivered by:** AC3 shared mechanism: #185; undo endpoint #363; other endpoints wait for their issues
 - **Acceptance:**
   1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
      with an error code and the failing field, never the input echoed back.
@@ -32,7 +32,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches); tables with their live state by #209 (`GET /api/public/tables/:id`); the bracket and the player by token remain; item 3 by #699 (`apps/server/src/modules/config`)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.
@@ -56,7 +56,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-004 Rate limits
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 2 for registration: #707 (`REGISTRATION_RATE_LIMIT`, default 600); item 1 for the referee PIN: #708; item 3 (the Cloudflare rule) waits for the owner's setup (#94)
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
      (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new
@@ -69,15 +69,22 @@ The conventions every module follows, and what it takes to run the app reliably 
   internet address, and about 200 people register in a short time, so the default registration limit
   goes from 10 to 600 per 10 minutes (room for three attempts each, since refused attempts count too).
   Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
+  A repeated request id is not counted once its first answer is stored: it is answered from that reply before the
+  limiter runs. A repeat sent while the first request is still running is counted.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.
   2. An external monitor outside DkIT checks the public address and `/health` and alerts a phone.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6.
+- **Default:** The `/health` migration check passes when the database has applied at least as many
+  migrations as the running image lists, so a rollback to an older image on a newer database stays
+  healthy; fewer applied than listed is `503`. The database check uses its own connection with one
+  2-second limit, so a hanging database cannot use up the app's connections.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. 2026-12-17: migration check and
+  database limit settled by default.
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted

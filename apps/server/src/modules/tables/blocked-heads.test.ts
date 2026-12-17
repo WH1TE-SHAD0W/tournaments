@@ -11,6 +11,7 @@ import { matches } from '../scoring/schema.js';
 import { auditEntries } from '../audit/schema.js';
 import { tables } from './schema.js';
 import { tablesService } from './service.js';
+import { changeQueue } from './queue-service.js';
 
 type Status = 'scheduled' | 'called' | 'in_play';
 
@@ -68,8 +69,18 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
       expect((await row(db, behind)).tableId).toBe('t1');
 
       const after = await seqOf(db);
-      expect(after.get('t1')! - before.get('t1')!).toBeGreaterThanOrEqual(2); // the queue event and the call
-      expect(after.get('t3')! - before.get('t3')!).toBeGreaterThanOrEqual(1);
+      // Exact counts: one `queue` event per table that changed and one `match` event for the call.
+      expect(after.get('t1')! - before.get('t1')!).toBe(2); // queue (the swap) + match (the new head is called)
+      expect(after.get('t3')! - before.get('t3')!).toBe(2); // queue (the blocked head arrived) + match (head3 is called)
+      expect(after.get('t2')! - before.get('t2')!).toBe(0);
+      // A second refill changes nothing: no version, no event, no audit entry.
+      const versionsAfter = [(await row(db, blocked)).version, (await row(db, ready)).version];
+      const auditCount = (await db.select().from(auditEntries)).length;
+      const again = await tablesService.dealQueues(db);
+      expect([again.swapped, again.called, again.assigned]).toEqual([[], [], []]);
+      expect(await seqOf(db)).toEqual(after);
+      expect([(await row(db, blocked)).version, (await row(db, ready)).version]).toEqual(versionsAfter);
+      expect((await db.select().from(auditEntries)).length).toBe(auditCount);
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'queue.swap_blocked_head');
       expect(audit.map((e) => e.matchId).sort()).toEqual([blocked, ready].sort());
       expect(audit.every((e) => e.who === 'admin1@example.test')).toBe(true);
@@ -139,6 +150,81 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
       // match in play), so it is a ready match and takes the blocked head's place.
       expect((await db.select().from(auditEntries)).some((e) => e.what === 'queue.swap_blocked_head' && e.matchId === ready)).toBe(false);
       expect((await row(db, ready)).version).toBe(2); // the one change was the start, made while we waited
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-004 AC2 & TAB-003 AC3: a move that would leave a blocked head at the front is refused with the reason; nothing changes and no audit entry is written', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await w.mk(0, 2, 't2', 0, 'in_play'); // player 0 is in play at t2
+      const mover = await w.mk(6, 7, 't1', 1, 'called'); // ready head of t1
+      const blocked = await w.mk(0, 1, 't1', 2); // behind it; blocked once it is the head
+      await w.mk(4, 5, 't3', 1);
+      const before = await seqOf(db);
+      const versions = [(await row(db, mover)).version, (await row(db, blocked)).version];
+
+      await expect(
+        changeQueue(db, { kind: 'move', matchId: mover, version: versions[0], toTableId: 't3', toIndex: 1 }, 'admin1@example.test'),
+      ).rejects.toMatchObject({ status: 409, reason: { code: 'player_clash' } });
+      expect((await row(db, mover)).tableId).toBe('t1');
+      expect((await row(db, blocked)).tableId).toBe('t1');
+      expect([(await row(db, mover)).version, (await row(db, blocked)).version]).toEqual(versions);
+      expect(await seqOf(db)).toEqual(before);
+      expect((await db.select().from(auditEntries)).filter((e) => e.what === 'queue.move')).toEqual([]);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-003 AC3 & TAB-004 AC1: the match the admin has just named is never the ready match of a swap, nor swapped away', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const x = await world(db);
+      await x.mk(0, 2, 't2', 0, 'in_play');
+      const blockedHead = await x.mk(0, 1, 't1', 1); // blocked head
+      await x.mk(4, 5, 't3', 1);
+      // A ready match with no table yet; the admin moves it into t3's queue behind the head of t3.
+      const named = await x.mk(8, 9, null, null);
+      const r2 = await changeQueue(db, { kind: 'move', matchId: named, version: (await row(db, named)).version, toTableId: 't3', toIndex: 1 }, 'admin1@example.test');
+      expect(r2).toMatchObject({ ok: true, value: { changed: true } });
+      expect((await row(db, named)).tableId).toBe('t3'); // kept where the admin put it
+      expect((await row(db, named)).queuePosition).toBe(2);
+      expect((await row(db, blockedHead)).tableId).toBe('t1'); // the blocked head stays
+      expect((await db.select().from(auditEntries)).filter((e) => e.what === 'queue.swap_blocked_head')).toEqual([]);
+    } finally { await cleanup(); }
+  }, 120000);
+  it('TAB-003 AC3: a match with an unknown player is left out of the swap', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await w.mk(0, 2, 't2', 0, 'in_play');
+      const blocked = await w.mk(0, 1, 't1', 1);
+      await w.mk(4, 5, 't3', 1);
+      const waiting = randomUUID(); // a playoff match whose second player is not known yet
+      const [any] = await db.select().from(matches).where(eq(matches.id, blocked));
+      await db.insert(matches).values({ id: waiting, divisionId: any.divisionId, groupId: any.groupId, stage: 'group', round: 1, playerAId: any.playerBId, playerBId: null, tableId: 't3', queuePosition: 2, status: 'scheduled', bestOf: 3 });
+      const res = await tablesService.dealQueues(db);
+      expect(res.swapped).toEqual([]);
+      expect((await row(db, waiting)).tableId).toBe('t3');
+      expect((await row(db, blocked)).tableId).toBe('t1');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-003 AC3: a match with an unknown player that heads its queue keeps its place, so the match behind it is not the head and is the ready match of the swap', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      await w.mk(0, 2, 't2', 0, 'in_play');
+      const blocked = await w.mk(0, 1, 't1', 1); // head of t1: blocked by player 0
+      const unknown = randomUUID(); // head of t3 and waiting for its second player
+      const [any] = await db.select().from(matches).where(eq(matches.id, blocked));
+      await db.insert(matches).values({ id: unknown, divisionId: any.divisionId, groupId: any.groupId, stage: 'group', round: 1, playerAId: any.playerBId, playerBId: null, tableId: 't3', queuePosition: 1, status: 'scheduled', bestOf: 3 });
+      const ready = await w.mk(8, 9, 't3', 2); // behind the unknown head: ready, and not a head
+      const res = await tablesService.dealQueues(db);
+      expect(res.swapped!.map((x) => [x.blockedMatchId, x.readyMatchId])).toEqual([[blocked, ready]]);
+      expect((await row(db, unknown)).tableId).toBe('t3'); // the unknown head is never moved away
+      expect((await row(db, unknown)).queuePosition).toBe(1);
+      expect((await row(db, ready)).tableId).toBe('t1');
+      expect((await row(db, blocked)).tableId).toBe('t3');
     } finally { await cleanup(); }
   }, 60000);
 });

@@ -89,7 +89,10 @@ export async function createMatch(
 // and the error body types stay private to this module.
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
 export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError, type StartMatchInput } from './start-match.js';
+export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type ConfirmSetResult } from './confirm-set.js';
+export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverBodySchema, type TakeoverInput, type AdminTakeoverInput, type TakeoverResult } from './takeover.js';
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
+export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {
   MatchConflictError,
@@ -160,9 +163,8 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  */
 export async function listRefereeMatches(
   db: Db,
-  options: { deviceId?: string; now?: Date } = {},
+  options: { deviceId?: string } = {},
 ): Promise<RefereeMatchList> {
-  const now = options.now ?? new Date();
   const pa = alias(players, 'player_a');
   const pb = alias(players, 'player_b');
   const rows = await db
@@ -177,7 +179,8 @@ export async function listRefereeMatches(
       updatedAt: matches.updatedAt,
       tournamentSettings: tournaments.settings,
       lockDeviceId: matches.lockDeviceId,
-      lockExpiry: matches.lockExpiry,
+      // Expired or not is decided by the database's clock, as in the takeover (SCO-004 AC1).
+      lockedNow: sql<boolean>`${matches.lockExpiry} > clock_timestamp()`,
       tableId: tables.id,
       tableLabel: tables.label,
       tableStatus: tables.status,
@@ -216,8 +219,9 @@ export async function listRefereeMatches(
     const live = r.status === 'in_play';
     let lock: RefereeLockState = 'none';
     if (live && r.lockDeviceId) {
-      if (!r.lockExpiry || r.lockExpiry.getTime() <= now.getTime()) lock = 'expired';
-      else lock = options.deviceId !== undefined && r.lockDeviceId === options.deviceId ? 'own' : 'other';
+      // The holder's own device is `own` even after the lock ran out: its next tap renews the lock (SCO-005), so its match stays on top.
+      if (options.deviceId !== undefined && r.lockDeviceId === options.deviceId) lock = 'own';
+      else lock = r.lockedNow ? 'other' : 'expired';
     }
     const match: RefereeListMatch = {
       id: r.id,

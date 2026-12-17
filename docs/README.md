@@ -8,6 +8,7 @@
 | [architecture.md](architecture.md) | Repository layout, who may call what, a tap end to end, the event shape. |
 | [data-model.md](data-model.md) | The schema as built, conventions, stored enum values. |
 | [development.md](development.md) | Running, checking, environments, event-day operations, approvals. |
+| [runbooks/](runbooks/README.md) | Step-by-step pages the owner follows by hand, such as setting up the servers, Cloudflare and secrets. |
 | [workflow.md](workflow.md) | The owner's side of issue → branch → PR → merge. |
 | [guide/](guide/README.md) | How to use each module, written as features land. |
 | [../design/v0/](../design/v0/README.md) | The owner's v0 screen designs: the source of the app's look (ADRs 0012, 0015). |

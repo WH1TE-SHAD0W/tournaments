@@ -568,7 +568,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
  * The registration lock (same key as createPlayerInPool): taken as the first statement of every
  * transaction that reads the cap or the duplicates and then inserts players. Released on commit.
  */
-async function lockRegistrations(tx: Db): Promise<void> {
+export async function lockRegistrations(tx: Db): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
 }
 
@@ -670,6 +670,8 @@ export async function executeBulkImport(
     if (!options.requestId) return run();
     // The reply is stored in this transaction (checkAndStore, only `tx` inside, commit right after),
     // after the lock, so a concurrent repeat finds it. Behind the route's middleware the claim is its own.
+    // Fallback for direct callers (tests, scripts): this service polls up to 30 seconds for a claim
+    // while the registration lock above is held, so routes MUST pass the middleware's own service.
     const service = options.idempotency?.service ?? createIdempotencyService(db);
     const route = options.idempotency?.route ?? routeKey('POST', '/api/admin/players/import/execute');
     const out = await service.checkAndStore(options.requestId, route, async () => ({ status: 201, body: await run() }), txDb);
