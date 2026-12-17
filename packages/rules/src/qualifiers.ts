@@ -246,3 +246,6 @@ export function qualifiers(
   groupTies.sort((a, b) => byText(a.groupId, b.groupId) || a.positionFrom - b.positionFrom);
   return { ok: true, qualifiers: out, ties, lastSpotTie, groupTies };
 }
+
+export { tally as crossGroupTally, compareTallies as compareCrossGroupTallies };
+export type { Tally as CrossGroupTally };
