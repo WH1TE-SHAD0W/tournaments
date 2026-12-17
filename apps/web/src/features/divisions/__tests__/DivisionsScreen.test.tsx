@@ -367,7 +367,10 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     renderScreen();
     const zeny = await region('Ženy');
     expect(within(zeny).getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeInTheDocument();
-    expect(within(zeny).queryByRole('button')).toBeNull();
+    // DIV-004 AC1: the only button left is the disabled next step (the bracket comes first); no edit action is offered.
+    for (const name of ['Premenovať', 'Upraviť pravidlá', 'Rozdeliť', 'Zlúčiť']) {
+      expect(within(zeny).queryByRole('button', { name })).toBeNull();
+    }
 
     const deti = await region('Deti');
     fireEvent.click(within(deti).getByRole('button', { name: 'Zlúčiť' }));
@@ -381,7 +384,11 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     const zeny = await region('Ženy');
     expect(within(zeny).getByText('Kategória už začala, úpravy nie sú možné.')).toBeInTheDocument();
     expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
-    expect(within(zeny).queryByRole('button')).toBeNull();
+    // DIV-004 AC1: the card now has one stage button (Zamknúť skupiny); the edit actions stay closed.
+    for (const name of ['Premenovať', 'Upraviť pravidlá', 'Rozdeliť', 'Zlúčiť']) {
+      expect(within(zeny).queryByRole('button', { name })).toBeNull();
+    }
+    expect(within(zeny).getByRole('button', { name: 'Zamknúť skupiny' })).toBeInTheDocument();
   });
 
   it('DIV-003 AC1: a MATCH_LOCKED answer shows the locked text and reloads the list', async () => {
