@@ -10,7 +10,11 @@ interface Json { json: unknown }
 interface DivisionsRoutes {
   $get: () => Promise<Response>;
   $post: (args: Json) => Promise<Response>;
-  ':id': { $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
+  ':id': {
+    $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response>;
+    start: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
+    lock: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
+  };
   split: { $post: (args: Json) => Promise<Response> };
   merge: { $post: (args: Json) => Promise<Response> };
 }
@@ -93,4 +97,34 @@ export async function mergeDivisions(sourceDivisionId: string, targetDivisionId:
     json: { sourceDivisionIds: [sourceDivisionId], targetDivisionId },
   });
   return res.json();
+}
+
+/** What `POST /start` answers (DIV-004 AC3): the started division, its groups, and the uneven-groups warning, if any. */
+export interface StartReply {
+  division: AdminDivision;
+  unevenWarning?: string;
+}
+
+/** What `POST /lock` answers (DIV-008): the locked groups and the number of matches created. */
+export interface LockReply {
+  groups: Array<{ id: string; name: string; locked: boolean }>;
+  matchesCount: number;
+}
+
+/**
+ * DIV-004 AC3: starts a division from `pool` (generates its groups, closes its registration, records the start time).
+ * The request carries no body fields; an identical unanswered request is sent again with the same request id (rpc.ts).
+ */
+export async function startDivisionStage(id: string): Promise<StartReply> {
+  const res = await divisionsRoutes[':id'].start.$post({ param: { id }, json: {} });
+  return (await res.json()) as unknown as StartReply;
+}
+
+/**
+ * DIV-008: locks the groups of a division from `started` and creates its matches. The server refuses a division
+ * that moved on or whose groups are not complete (see stage-model.ts `moveFailureOf`).
+ */
+export async function lockDivisionStage(id: string): Promise<LockReply> {
+  const res = await divisionsRoutes[':id'].lock.$post({ param: { id }, json: {} });
+  return (await res.json()) as unknown as LockReply;
 }

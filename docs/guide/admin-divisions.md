@@ -24,7 +24,6 @@ For the divisions screen (DIV-001, DIV-002, DIV-003): every division with its ag
 A division with fewer than 3 active players shows a warning. Merge it with another division.
 
 ## When the actions are closed
-Changes are possible only in a division's first stage. After its groups are generated the screen says **Kategória už
-začala, úpravy nie sú možné.**; after the lock (**Skupiny sú zamknuté.**) it cannot be renamed, split, merged or
+Changes are possible only in a division's first stage. After its groups are generated the screen says **Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Skupiny možno upravovať, kým ich nezamknete.**; after the lock (**Skupiny sú zamknuté.**) it cannot be renamed, split, merged or
 re-ruled. A merge target must still be in its first stage: the server refuses one whose groups exist. Players can still
 be moved: see [admin-players.md](admin-players.md).

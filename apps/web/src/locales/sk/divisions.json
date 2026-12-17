@@ -54,7 +54,7 @@
       "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
     },
     "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.",
-    "started": "Kategória už začala, úpravy nie sú možné.",
+    "started": "Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Skupiny možno upravovať, kým ich nezamknete.",
     "actions": {
       "rename": "Premenovať",
       "split": "Rozdeliť",
@@ -124,6 +124,66 @@
       "cancel": "Zrušiť",
       "saved": "Pravidlá kategórie boli uložené.",
       "unchanged": "Pravidlá sa nezmenili."
+    },
+    "stage": {
+      "label": "Fáza kategórie",
+      "names": {
+        "pool": "Prihlasovanie",
+        "started": "Začatá",
+        "group_stage": "Skupinová fáza",
+        "playoffs": "Play-off",
+        "completed": "Dokončená"
+      },
+      "start": "Spustiť kategóriu",
+      "lock": "Zamknúť skupiny",
+      "next": {
+        "playoffs": "Ďalší krok: play-off",
+        "completed": "Ďalší krok: dokončiť kategóriu"
+      },
+      "bracketFirst": "Najprv treba rozpis play-off. Ten zatiaľ aplikácia nemá, preto kategória do ďalšej fázy neprejde.",
+      "started": "Kategória {{name}} začala. Skupiny sú vygenerované a registrácia do nej je uzavretá.",
+      "locked_one": "Skupiny kategórie {{name}} sú zamknuté. Vytvoril sa {{count}} zápas.",
+      "locked_few": "Skupiny kategórie {{name}} sú zamknuté. Vytvorili sa {{count}} zápasy.",
+      "locked_many": "Skupiny kategórie {{name}} sú zamknuté. Vytvorilo sa {{count}} zápasov.",
+      "locked_other": "Skupiny kategórie {{name}} sú zamknuté. Vytvorilo sa {{count}} zápasov.",
+      "locked": "Skupiny kategórie {{name}} sú zamknuté. Vytvorilo sa {{count}} zápasov.",
+      "unevenWarning": "Skupiny sú nevyvážené alebo má niektorá menej ako 3 hráčov.",
+      "changedWhileOpen": "Kategória {{name}} sa medzitým presunula do fázy {{stage}}. Krok sa neodoslal; otvorte ho znova.",
+      "dialog": {
+        "startTitle": "Spustiť kategóriu {{name}}?",
+        "lockTitle": "Zamknúť skupiny kategórie {{name}}?",
+        "startConfirm": "Spustiť kategóriu",
+        "lockConfirm": "Zamknúť skupiny",
+        "cancel": "Zrušiť",
+        "close": "Zavrieť",
+        "start": {
+          "draws": "Skupiny sa vygenerujú. Hráči, ktorí už majú miesto v skupine, si ho zachovajú; ostatní sa rozdelia do skupín.",
+          "registration": "Registrácia do tejto kategórie sa uzavrie. Ostatných kategórií sa to netýka.",
+          "time": "Zapíše sa čas začatia kategórie.",
+          "stillEditable": "Skupiny sa ešte dajú upravovať: hráčov možno presúvať, vymieňať a pripínať, kým ich nezamknete.",
+          "noRename": "Názov, vek a pohlavie kategórie sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť.",
+          "format": "Formát zápasov (počet setov) tejto kategórie sa už nedá zmeniť."
+        },
+        "lock": {
+          "locks": "Skupiny sa zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.",
+          "matches": "Pre každú skupinu sa vytvoria zápasy podľa Bergerovho rozpisu.",
+          "queues": "Rady stolov sa hneď doplnia prvými zápasmi; ostatné sa zaradia postupne.",
+          "everyPlayer": "Každý aktívny hráč kategórie musí mať skupinu. Inak sa zamknutie neuskutoční."
+        },
+        "noBack": "Kategória prejde do ďalšej fázy a späť sa nevráti."
+      },
+      "error": {
+        "moved": "Kategóriu medzitým posunul iný správca. Zoznam sa obnovil a ukazuje aktuálnu fázu.",
+        "gone": "Kategória už neexistuje. Zoznam sa obnovil.",
+        "notDrawn": "Skupiny ešte nie sú vytvorené, preto sa nedajú zamknúť. Najprv kategóriu spustite.",
+        "empty": "V kategórii nie sú žiadni hráči, preto sa nedá spustiť. Najprv do nej pridajte hráčov.",
+        "playerGroup": "Nie každý aktívny hráč má skupinu, alebo je v skupine odhlásený hráč. Priraďte hráčov v obrazovke Skupiny a skúste to znova.",
+        "session": "Relácia správcu skončila. Prihláste sa znova.",
+        "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
+        "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",
+        "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny."
+      },
+      "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}."
     }
   }
 }

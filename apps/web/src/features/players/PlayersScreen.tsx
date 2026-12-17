@@ -1,4 +1,5 @@
 import './players.css';
+import '../admin/admin-dialog.css';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
