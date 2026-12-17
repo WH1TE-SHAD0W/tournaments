@@ -14,6 +14,7 @@ function fakeServer(stored: Stored, options: { patchStatus?: number; networkFail
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
+    if (url.pathname === '/api/admin/divisions') return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
     if (url.pathname !== '/api/admin/tournament') return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
     const method = (init?.method ?? 'GET').toUpperCase();
     if (method === 'GET') return json(200, stored);

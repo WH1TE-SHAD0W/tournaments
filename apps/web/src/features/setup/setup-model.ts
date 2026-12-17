@@ -115,9 +115,16 @@ export const DEFAULT_BEST_OF: BestOf = 3;
  */
 export const PLAYOFF_ROUND_COUNT = 7;
 
-/** A key of a format: the group stage, or a playoff round by its number. */
+/** A key of a format: the group stage, the preliminary round (round 0, only a bracket with a play-in), or a playoff round. */
 export type FormatKey = 'group' | number;
-export const FORMAT_KEYS: readonly FormatKey[] = ['group', ...Array.from({ length: PLAYOFF_ROUND_COUNT }, (_, index) => index + 1)];
+/** Every key the screens show, in order: the group stage, the preliminary round (0), then playoff rounds 1 to 7. */
+export const FORMAT_KEYS: readonly FormatKey[] = [
+  'group',
+  0,
+  ...Array.from({ length: PLAYOFF_ROUND_COUNT }, (_, index) => index + 1),
+];
+/** The playoff keys (round 0 included): the stage-wide keys that a division's `playoff` value also covers. */
+export const PLAYOFF_KEYS: readonly FormatKey[] = FORMAT_KEYS.filter((key) => key !== 'group');
 
 /** A division's value for one key: its own best-of, or `null` for "as the tournament". */
 export type FormatChoice = BestOf | null;

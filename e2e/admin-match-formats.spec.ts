@@ -80,5 +80,5 @@ test('DIV-010 AC2: a division keeps its other overrides, and "as the tournament"
   await page.getByRole('button', { name: 'Uložiť formát kategórie' }).click();
   await expect(page.getByText('Formát kategórie Deti je uložený.')).toBeVisible();
   expect(state.divisions[0].bestOfOverrides).toEqual({ group: 5 });
-  await expect(page.getByText('Kategória už začala skupinovú fázu')).toHaveCount(1);
+  await expect(page.getByText('Kategória už začala, preto sa jej formát zápasov nedá zmeniť.')).toHaveCount(1);
 });

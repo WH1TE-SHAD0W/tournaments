@@ -16,6 +16,7 @@ function versionedServer(stored: Stored) {
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
+    if (url.pathname === '/api/admin/divisions') return json(200, []);
     if (url.pathname !== '/api/admin/tournament') return json(404, {});
     if ((init?.method ?? 'GET').toUpperCase() === 'GET') return json(200, stored);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;

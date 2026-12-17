@@ -6,11 +6,13 @@ import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
-import { saveMatchFormats, setupKey, type SetupRecord } from './setup-api';
+import { fetchSetup, saveMatchFormats, setupKey, type SetupRecord } from './setup-api';
 import { BestOfField } from './BestOfField';
+import { useFormatKeyLabel } from './format-labels';
 import type { PinNotice } from './RefereePinPanel';
 import {
-  PLAYOFF_ROUND_COUNT,
+  PLAYOFF_KEYS,
+  changedFormatKeys,
   tournamentFormat,
   tournamentFormatPatch,
   type BestOf,
@@ -30,25 +32,36 @@ interface MatchFormatPanelProps {
   onNotice: (notice: PinNotice) => void;
 }
 
+/** The version a change is made against, and the format values the admin saw when it was pinned. */
+interface Pin {
+  version: string;
+  formats: string;
+}
+
 /**
- * The tournament's best-of for the group stage and for each playoff round (DIV-010 items 1 and 2), ported from the
- * prototype's "FORMÁT ZÁPASU · POČET SETOV" field. Only the keys the admin changed are sent, against the version the admin
- * was looking at (pinned when the first change is made). A round is never unset here: "as default" is the value 3.
+ * The tournament's best-of for the group stage, the preliminary round and each playoff round (DIV-010 items 1 and 2),
+ * ported from the prototype's "FORMÁT ZÁPASU · POČET SETOV" field. Only the keys the admin changed are sent, against the
+ * version the admin was looking at (pinned when the first change is made). A value is never unset here: "as default"
+ * is the value 3.
+ *
+ * The pin follows the record while the formats stay as the admin saw them: a save of this page's details or PIN moves
+ * the version, and that alone must not refuse the format change (the version guard is for a change of the formats).
  * Saving changes only the matches created afterwards; the screen says so.
  */
 export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingChange, onSaved, onNotice }: MatchFormatPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
+  const label = useFormatKeyLabel();
   const [typed, setTyped] = useState<Partial<Record<FormatKey, BestOf>>>({});
-  const [pinnedVersion, setPinnedVersion] = useState<string | null>(null);
+  const [pin, setPin] = useState<Pin | null>(null);
   const saved = tournamentFormat(record.settings);
+  const savedText = JSON.stringify(saved);
   const shownValue = (key: FormatKey): BestOf => typed[key] ?? saved[key];
   const busy = pending || otherBusy;
-  const rounds = Array.from({ length: PLAYOFF_ROUND_COUNT }, (_, index) => index + 1);
 
   function change(key: FormatKey, value: BestOf) {
     setTyped({ ...typed, [key]: value });
-    if (pinnedVersion === null) setPinnedVersion(record.version);
+    if (pin === null) setPin({ version: record.version, formats: savedText });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -57,11 +70,13 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
     const patch = tournamentFormatPatch(saved, typed);
     if (patch === null) {
       setTyped({});
-      setPinnedVersion(null);
+      setPin(null);
       onNotice({ tone: 'status', text: t('setup.format.unchanged') });
       return;
     }
-    const version = pinnedVersion ?? record.version;
+    // While the formats are as the admin saw them, a version change by this page's details or PIN save is not a conflict.
+    const version = pin === null || pin.formats === savedText ? record.version : pin.version;
+    const sentKeys = changedFormatKeys(saved, typed);
     onPendingChange(true);
     onNotice(null);
     try {
@@ -69,19 +84,32 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
       queryClient.setQueryData(setupKey, next);
       void queryClient.invalidateQueries({ queryKey: adminKey('tournament') });
       setTyped({});
-      setPinnedVersion(null);
+      setPin(null);
       onSaved(next);
       onNotice({ tone: 'status', text: t('setup.format.saved') });
     } catch (error) {
       if (error instanceof RpcError && error.code === 'STALE_VERSION') {
         // Another change came first: take the fresh record; the typed values stay, the next save uses its version.
         await queryClient.invalidateQueries({ queryKey: setupKey });
-        setPinnedVersion(null);
+        setPin(null);
         onNotice({ tone: 'stale', text: t('setup.format.stale') });
       } else if (error instanceof RpcNetworkError) {
-        // The answer may be lost after a save: the pinned version stays, so the retry is the same change.
-        void queryClient.invalidateQueries({ queryKey: setupKey });
-        onNotice({ tone: 'error', text: t('setup.format.unknown') });
+        // The answer may be lost after a save: read the record again and compare what was sent with what is stored.
+        const fresh: SetupRecord | null = await queryClient
+          .fetchQuery({ queryKey: setupKey, queryFn: () => adminRequest(queryClient, fetchSetup), staleTime: 0 })
+          .catch(() => null);
+        const stored = fresh ? tournamentFormat(fresh.settings) : null;
+        if (fresh && stored && sentKeys.every((key) => stored[key] === typed[key])) {
+          queryClient.setQueryData(setupKey, fresh);
+          void queryClient.invalidateQueries({ queryKey: adminKey('tournament') });
+          setTyped({});
+          setPin(null);
+          onSaved(fresh);
+          onNotice({ tone: 'status', text: t('setup.format.saved') });
+        } else {
+          // Not stored (or unknown): the pin stays, so the retry is the same change.
+          onNotice({ tone: 'error', text: t('setup.format.unknown') });
+        }
       } else {
         onNotice({ tone: 'error', text: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network') });
       }
@@ -98,19 +126,19 @@ export function MatchFormatPanel({ record, busy: otherBusy, pending, onPendingCh
         <div className="admin-form-grid">
           <BestOfField
             id="setup-format-group"
-            label={t('setup.format.group')}
+            label={label('group')}
             value={shownValue('group')}
             disabled={busy}
             onChange={(value) => value !== null && change('group', value)}
           />
-          {rounds.map((round) => (
+          {PLAYOFF_KEYS.map((key) => (
             <BestOfField
-              key={round}
-              id={`setup-format-round-${round}`}
-              label={t('setup.format.round', { round })}
-              value={shownValue(round)}
+              key={String(key)}
+              id={`setup-format-round-${key}`}
+              label={label(key)}
+              value={shownValue(key)}
               disabled={busy}
-              onChange={(value) => value !== null && change(round, value)}
+              onChange={(value) => value !== null && change(key, value)}
             />
           ))}
         </div>
