@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, or, inArray, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { createMatchScoreState, type BestOf } from '@tournaments/rules';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
@@ -8,16 +8,18 @@ import { events, type DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { tables } from '../tables/schema.js';
+import { lockTableQueues, refillTableQueues } from '../tables/service.js';
 import { deviceIdSchema } from './device-id.js';
 import { liveMatchStates } from './live-schema.js';
 import {
   MatchConflictError,
   matchVersionSchema,
-  readRefereeMatchState,
+  nextMatchVersion,
+  readRefereeMatchStateIn,
   runMatchMutation,
   updateMatchGuarded,
-  type RefereeMatchState,
 } from './match-version.js';
+import { findInPlayConflict } from './play-conflicts.js';
 import { games, matches } from './schema.js';
 
 /** The lock lasts 2 minutes without a tap from the locking device (SCO-004 AC1). */
@@ -32,6 +34,24 @@ export const startMatchBodySchema = z.object({
 });
 export type StartMatchInput = z.infer<typeof startMatchBodySchema>;
 
+/** How long a start waits for the queue lock before it gives up with a retryable error. */
+export const START_LOCK_TIMEOUT_MS = 3000;
+
+/** Thrown when the start could not get its locks in time (Postgres 55P03). Nothing was changed; the phone may retry. */
+export class MatchBusyError extends Error {
+  constructor() {
+    super('MATCH_BUSY');
+    this.name = 'MatchBusyError';
+  }
+}
+
+function isLockTimeout(err: unknown): boolean {
+  for (let e = err as { code?: string; cause?: unknown } | undefined, i = 0; e && i < 4; e = e.cause as typeof e, i++) {
+    if (e.code === '55P03') return true;
+  }
+  return false;
+}
+
 /**
  * Starts a match for a referee device (SCO-003 AC1 to AC3).
  *
@@ -42,112 +62,148 @@ export type StartMatchInput = z.infer<typeof startMatchBodySchema>;
  * player who is in play in another match (RUL-012 AC3), a finished or cancelled match, an unstarted division.
  * An already live match is 409 MATCH_ALREADY_LIVE, whatever the version (the lock is checked first, then
  * the version). Every refusal carries the current referee-safe state (match-version.ts).
+ *
+ * If the started match is not the table's `called` head, the head goes back to `scheduled` (its table is
+ * busy, so its no-show timer must not run). The started match leaves its queue place; the rest keeps its
+ * positions, and the queues are refilled in the same transaction (TAB-003 AC1).
+ *
+ * Throws `MatchBusyError` when the locks cannot be taken within `lockTimeoutMs`; nothing was changed.
  */
 export async function startMatch(
   db: Db,
   matchId: string,
   input: StartMatchInput,
-  options: { now?: Date } = {},
+  options: { now?: Date; lockTimeoutMs?: number } = {},
 ) {
-  const now = options.now ?? new Date();
-  const result = await runMatchMutation(db, async (tx) => {
-    // Lock order: 1. the start-match advisory lock (serialises every start, so the player and table
-    // checks below cannot interleave with another start), 2. the match row. Read only after both.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('start-match'))`);
-    const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
-    if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  // Unlocked read, only to find the tournament whose queue lock to take (match -> division -> tournament).
+  const [scope] = await db
+    .select({ tournamentId: divisions.tournamentId })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .where(eq(matches.id, matchId))
+    .limit(1);
+  if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? START_LOCK_TIMEOUT_MS));
 
-    if (m.status === 'in_play') throw new MatchConflictError(matchId, ERROR_CODES.MATCH_ALREADY_LIVE);
-    if (m.version !== input.version) throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
-    if (!['called', 'scheduled'].includes(m.status) || !m.tableId || !m.playerAId || !m.playerBId) {
-      throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-    }
-    if (m.bestOf !== 3 && m.bestOf !== 5 && m.bestOf !== 7) {
-      throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-    }
+  try {
+    return await runMatchMutation(db, async (tx) => {
+      await tx.execute(sql`SELECT set_config('lock_timeout', ${`${timeoutMs}ms`}, true)`);
+      // Lock order (same as modules/tables, see lockTableQueues): 1. the tournament's queue lock, taken
+      // before any table row is touched (an admin marking a table out of service takes it too, so the two
+      // cannot overwrite each other); 2. the match row. Only then read anything and decide. The queue lock
+      // also serialises all starts, so the player and table checks cannot interleave with another start.
+      await lockTableQueues(tx, scope.tournamentId);
+      const now = options.now ?? new Date();
+      const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
+      if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
 
-    const [div] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, m.divisionId)).limit(1);
-    const [tbl] = await tx.select({ status: tables.status }).from(tables).where(eq(tables.id, m.tableId)).limit(1);
-    if (!div || !['group_stage', 'playoffs'].includes(div.stage) || !tbl || tbl.status === 'out_of_service') {
-      throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-    }
+      if (m.status === 'in_play') throw new MatchConflictError(matchId, ERROR_CODES.MATCH_ALREADY_LIVE);
+      if (m.version !== input.version) throw new MatchConflictError(matchId, ERROR_CODES.STALE_VERSION);
+      if (!['called', 'scheduled'].includes(m.status) || !m.tableId || !m.playerAId || !m.playerBId) {
+        throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      }
+      if (m.bestOf !== 3 && m.bestOf !== 5 && m.bestOf !== 7) {
+        throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      }
 
-    const [busy] = await tx
-      .select({ id: matches.id })
-      .from(matches)
-      .where(
-        and(
-          eq(matches.status, 'in_play'),
-          ne(matches.id, matchId),
-          or(
-            eq(matches.tableId, m.tableId),
-            inArray(matches.playerAId, [m.playerAId, m.playerBId]),
-            inArray(matches.playerBId, [m.playerAId, m.playerBId]),
-          ),
-        ),
-      )
-      .limit(1);
-    if (busy) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      const [div] = await tx.select({ stage: divisions.stage }).from(divisions).where(eq(divisions.id, m.divisionId)).limit(1);
+      const [tbl] = await tx.select({ status: tables.status }).from(tables).where(eq(tables.id, m.tableId)).limit(1);
+      if (!div || !['group_stage', 'playoffs'].includes(div.stage) || !tbl || tbl.status === 'out_of_service') {
+        throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      }
+      if (await findInPlayConflict(tx, m)) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
 
-    // The format was stamped on the match from its division when it was created (DIV-010 AC3);
-    // the initial state (first set, 0:0, first server) comes from the rules package.
-    const initial = createMatchScoreState(m.bestOf as BestOf, input.firstServer === 'A' ? 1 : 2);
+      // The format was stamped on the match from its division when it was created (DIV-010 AC3);
+      // the initial state (first set, 0:0, first server) comes from the rules package.
+      const initial = createMatchScoreState(m.bestOf as BestOf, input.firstServer === 'A' ? 1 : 2);
 
-    // The one atomic update: lock device, expiry, status, referee name and version together.
-    const updated = await updateMatchGuarded(tx, matchId, input.version, {
-      status: 'in_play',
-      refereeName: input.refereeName,
-      lockDeviceId: input.deviceId,
-      lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS),
-    });
+      // Old scores of a restarted match go into the audit entry, then its sets are cleared.
+      const oldGames = await tx.select().from(games).where(eq(games.matchId, matchId));
+      const [oldLive] = await tx.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
+      await tx.delete(games).where(eq(games.matchId, matchId));
 
-    await tx
-      .insert(liveMatchStates)
-      .values({
-        matchId,
-        currentSet: initial.setIndex + 1,
-        pointsA: initial.player1CurrentPoints,
-        pointsB: initial.player2CurrentPoints,
-        firstServer: input.firstServer,
-        timeoutEnd: null,
-        lastTapSeq: 0,
-        undoHistory: null,
-      })
-      .onConflictDoUpdate({
-        target: liveMatchStates.matchId,
-        set: {
-          currentSet: 1, pointsA: 0, pointsB: 0, firstServer: input.firstServer,
-          timeoutEnd: null, lastTapSeq: 0, undoHistory: null, updatedAt: now,
-        },
+      // The one atomic update: lock device, expiry, status, referee name and version together.
+      const updated = await updateMatchGuarded(tx, matchId, input.version, {
+        status: 'in_play',
+        refereeName: input.refereeName,
+        lockDeviceId: input.deviceId,
+        lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS),
       });
 
-    // The server stamps the first set's start (docs/04-live-system.md "Timers").
-    const [first] = await tx.select({ id: games.id }).from(games).where(and(eq(games.matchId, matchId), eq(games.index, 1))).limit(1);
-    if (first) {
-      await tx.update(games).set({ pointsA: 0, pointsB: 0, startedAt: now, endedAt: null, updatedAt: now }).where(eq(games.id, first.id));
-    } else {
+      await tx
+        .insert(liveMatchStates)
+        .values({
+          matchId,
+          currentSet: initial.setIndex + 1,
+          pointsA: initial.player1CurrentPoints,
+          pointsB: initial.player2CurrentPoints,
+          firstServer: input.firstServer,
+          timeoutEnd: null,
+          lastTapSeq: 0,
+          undoHistory: null,
+        })
+        .onConflictDoUpdate({
+          target: liveMatchStates.matchId,
+          set: {
+            currentSet: 1, pointsA: 0, pointsB: 0, firstServer: input.firstServer,
+            timeoutEnd: null, lastTapSeq: 0, undoHistory: null, updatedAt: now,
+          },
+        });
+
+      // The server stamps the first set's start (docs/04-live-system.md "Timers").
       await tx.insert(games).values({ id: randomUUID(), matchId, index: 1, startedAt: now });
-    }
 
-    await tx.update(tables).set({ status: 'in_play' }).where(eq(tables.id, m.tableId));
+      await tx.update(tables).set({ status: 'in_play' }).where(eq(tables.id, m.tableId));
 
-    // One event on the table's channel with the next seq, in this transaction (LIV-001).
-    await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'match' });
+      // A different match than the called head: the head goes back to scheduled (its table is busy).
+      const heads = await tx
+        .select({ id: matches.id, version: matches.version })
+        .from(matches)
+        .where(and(eq(matches.tableId, m.tableId), eq(matches.status, 'called'), ne(matches.id, matchId)));
+      for (const h of heads) {
+        const [back] = await tx
+          .update(matches)
+          .set({ status: 'scheduled', version: nextMatchVersion, updatedAt: now })
+          .where(eq(matches.id, h.id))
+          .returning({ version: matches.version });
+        await auditService.record(tx as unknown as Db, {
+          who: 'system',
+          what: 'match.uncall',
+          matchId: h.id,
+          before: { status: 'called', version: h.version },
+          after: { status: 'scheduled', version: back.version },
+        });
+      }
 
-    // ADM-005 AC1: "referee" with the typed name and the device id. Admin-only; never in logs or in the reply.
-    await auditService.record(tx as unknown as Db, {
-      who: `referee: ${input.refereeName} (${input.deviceId})`,
-      what: 'match.start',
-      matchId,
-      before: { status: m.status, version: m.version },
-      after: { status: 'in_play', version: updated.version, firstServer: input.firstServer },
+      // The started match left its queue place: refill the queues now (TAB-003 AC1). The refill emits one
+      // event for each table it changed; a table it did not change gets the "match started" refresh here,
+      // so each table gets one event.
+      const refill = await refillTableQueues(tx as DbTransaction, { tournamentId: scope.tournamentId, actorWho: 'referee' });
+      if (!refill.affectedTableIds.includes(m.tableId)) {
+        await events.emit(tx as DbTransaction, m.tableId, { kind: 'refresh', what: 'match' });
+      }
+
+      // ADM-005 AC1: "referee" with the typed name and the device id. Admin-only; never in logs or in the reply.
+      await auditService.record(tx as unknown as Db, {
+        who: `referee: ${input.refereeName} (${input.deviceId})`,
+        what: 'match.start',
+        matchId,
+        before: {
+          status: m.status,
+          version: m.version,
+          games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
+          live: oldLive ? { currentSet: oldLive.currentSet, pointsA: oldLive.pointsA, pointsB: oldLive.pointsB } : null,
+        },
+        after: { status: 'in_play', version: updated.version, firstServer: input.firstServer },
+      });
+
+      // The reply holds the referee-safe state only: no referee name, no device id (the idempotency table stores it).
+      const match = await readRefereeMatchStateIn(tx as unknown as Db, matchId);
+      if (!match) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      return { match };
     });
-
-    return updated.id;
-  });
-
-  if (!result.ok) return result;
-  // The reply holds the referee-safe state only: no referee name, no device id (it is stored by the idempotency table).
-  const match = (await readRefereeMatchState(db, matchId)) as RefereeMatchState;
-  return { ok: true as const, value: { match } };
+  } catch (err) {
+    if (isLockTimeout(err)) throw new MatchBusyError();
+    throw err;
+  }
 }

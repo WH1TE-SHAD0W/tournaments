@@ -19,13 +19,17 @@ function generateDeviceId(): string {
   return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`;
 }
 
+/** Without localStorage the id lives in memory for the page's lifetime, so phones never share one text. */
+let memoryDeviceId: string | undefined;
+
 /**
  * Gets or creates a stable device ID stored in localStorage.
  * Required for referee identification and tap sequencing (LIV-003, SCO-001).
  */
 export function getDeviceId(): string {
   if (typeof globalThis.localStorage === 'undefined') {
-    return 'ssr-device-id';
+    memoryDeviceId ??= generateDeviceId();
+    return memoryDeviceId;
   }
 
   let deviceId = globalThis.localStorage.getItem(DEVICE_ID_KEY);

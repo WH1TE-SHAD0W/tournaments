@@ -3,7 +3,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, listRefereeMatches, startMatch, startMatchBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002). Mounted behind the referee PIN session middleware by
@@ -35,9 +35,19 @@ export function createRefereeMatchRoutes(db: Db) {
       validateRequest({ body: startMatchBodySchema }),
       async (c) => {
         const input = startMatchBodySchema.parse(await c.req.json());
-        const result = await startMatch(db, c.req.param('id'), input);
-        if (!result.ok) return c.json(result.body, result.status);
-        return c.json(result.value, 200);
+        try {
+          const result = await startMatch(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          // Locks not free in time: nothing changed. A 5xx is never stored by the idempotency middleware
+          // (it keeps only answers below 500), so the phone retries with the same request id.
+          if (err instanceof MatchBusyError) {
+            c.header('Retry-After', '1');
+            return c.json({ code: 'INTERNAL_ERROR' as const }, 503);
+          }
+          throw err;
+        }
       },
     );
 }

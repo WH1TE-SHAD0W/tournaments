@@ -58,4 +58,13 @@ describe('SCO-001 / LIV-003: Stable Device ID', () => {
     localStorage.setItem('tournaments:device_id', 'kept-device-id');
     expect(getDeviceId()).toBe('kept-device-id');
   });
+
+  it('SCO-003 AC2: without localStorage the id is made once and kept in memory, never a shared text', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    const first = getDeviceId();
+    expect(first).toBe('mock-device-uuid-1234');
+    expect(first).not.toBe('ssr-device-id');
+    vi.stubGlobal('crypto', { randomUUID: () => 'another-uuid' });
+    expect(getDeviceId()).toBe(first);
+  });
 });

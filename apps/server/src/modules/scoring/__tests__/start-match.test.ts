@@ -13,6 +13,9 @@ import { tournaments } from '../../tournament/schema.js';
 import { auditEntries } from '../../audit/schema.js';
 import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
+import { groups, groupMemberships } from '../../divisions/group-schema.js';
+import { tablesService } from '../../tables/service.js';
+import { findInPlayConflict } from '../service.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -288,13 +291,14 @@ describe('SCO-003: starting a match', () => {
     }
   });
 
-  it('SCO-003 AC2: the start waits for the start-match lock, held here from a second connection, and then completes', async () => {
+  it('SCO-003 AC2: the start waits for the tournament queue lock, held here from a second connection, and then completes', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('start-match'))`);
+      // The tournament's queue lock (the one modules/tables takes), not a private lock.
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
       let done = false;
       const pending = start(f, f.m.called, body()).then((r) => {
         done = true;
@@ -329,6 +333,136 @@ describe('SCO-003: starting a match', () => {
       expect(rows[0].what).toBe('match.start');
       expect(rows[0].who).toContain('device-audit-1');
       expect(rows[0].after).toMatchObject({ status: 'in_play', version: 2, firstServer: 'A' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC2: a start racing with "out of service" never overwrites it: the table stays out of service in both orders', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      // Order 1: the start commits first, the admin marks the table out of service afterwards.
+      expect((await start(f, f.m.called, body())).status).toBe(200);
+      await tablesService.updateTable(db, 't1', { status: 'out_of_service' });
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].status).toBe('out_of_service');
+
+      // Order 2: the admin's change commits while the start waits for the queue lock, held here
+      // from a second connection; the start must then see the table out of service and refuse.
+      const holder = await db.$client.connect();
+      await holder.query('BEGIN');
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      const pending = start(f, f.m['p0-other-table'], body({ deviceId: 'device-2' }));
+      for (let i = 0; i < 200; i++) {
+        const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted`);
+        if (w.rowCount) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await holder.query(`UPDATE tables SET status = 'out_of_service' WHERE id = 't3'`);
+      await holder.query('COMMIT');
+      holder.release();
+      const res = await pending;
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect((await db.select().from(tables).where(eq(tables.id, 't3')))[0].status).toBe('out_of_service');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC2: when the locks are not free in time the answer is a retryable 503, not stored, and the same request id works afterwards', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const { startMatch } = await import('../service.js');
+      const holder = await db.$client.connect();
+      await holder.query('BEGIN');
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      await expect(startMatch(db, f.m.called, body() as never, { lockTimeoutMs: 100 })).rejects.toThrow('MATCH_BUSY');
+      await holder.query('COMMIT');
+      holder.release();
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
+      expect(row).toMatchObject({ status: 'called', version: 1 });
+      expect(await db.select().from(games).where(eq(games.matchId, f.m.called))).toHaveLength(0);
+      // The route turns it into 503 + Retry-After; such an answer is below the idempotency store's threshold.
+      const ok = await start(f, f.m.called, body(), 'busy-req');
+      expect(ok.status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC3: a restart clears the old sets and keeps their scores in the audit entry; the reply state is read in the transaction', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      await db.insert(games).values([
+        { id: randomUUID(), matchId: f.m.called, index: 1, pointsA: 11, pointsB: 9, endedAt: new Date() },
+        { id: randomUUID(), matchId: f.m.called, index: 2, pointsA: 3, pointsB: 2 },
+      ]);
+      const res = await start(f, f.m.called, body());
+      expect(res.status).toBe(200);
+      const gs = await db.select().from(games).where(eq(games.matchId, f.m.called));
+      expect(gs).toHaveLength(1);
+      expect(gs[0]).toMatchObject({ index: 1, pointsA: 0, pointsB: 0, endedAt: null });
+      const [audit] = await db.select().from(auditEntries).where(eq(auditEntries.what, 'match.start'));
+      expect(audit.before).toMatchObject({ games: [{ index: 1, pointsA: 11, pointsB: 9 }, { index: 2, pointsA: 3, pointsB: 2 }] });
+      expect(((await res.json()) as { match: { games: unknown[] } }).match.games).toEqual([]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC2: starting a match other than the called head sends the head back to scheduled and keeps the queue positions', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const head = randomUUID();
+      await db.insert(matches).values({ id: head, divisionId: 'div-a', round: 1, playerAId: f.p[4], playerBId: f.p[5], tableId: 't2', status: 'called', queuePosition: 0 });
+      const res = await start(f, f.m.queued, body());
+      expect(res.status).toBe(200);
+      const [h] = await db.select().from(matches).where(eq(matches.id, head));
+      expect(h).toMatchObject({ status: 'scheduled', version: 2, queuePosition: 0 });
+      const entries = await db.select().from(auditEntries).where(eq(auditEntries.matchId, head));
+      expect(entries.map((e) => e.what)).toEqual(['match.uncall']);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC2: the queues are refilled in the same transaction and every table gets at most one event', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      await db.insert(groups).values({ id: 'grp-r', divisionId: 'div-a', name: 'Skupina A' });
+      await db.insert(groupMemberships).values([2, 3, 4, 5].map((i, pos) => ({ id: randomUUID(), groupId: 'grp-r', playerId: f.p[i], position: pos + 1 })));
+      const unqueued = randomUUID();
+      await db.insert(matches).values({ id: unqueued, divisionId: 'div-a', groupId: 'grp-r', round: 1, playerAId: f.p[2], playerBId: f.p[3], status: 'scheduled' });
+      const listener = await db.$client.connect();
+      const notes: { table: string }[] = [];
+      for (const t of ['t1', 't2', 't3']) await listener.query(`LISTEN table_${t}`);
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      expect((await start(f, f.m.called, body())).status).toBe(200);
+      await new Promise((r) => setTimeout(r, 200));
+      const [dealt] = await db.select().from(matches).where(eq(matches.id, unqueued));
+      expect(dealt.tableId).not.toBeNull();
+      for (const t of ['t1', 't2', 't3']) expect(notes.filter((n) => n.table === t).length).toBeLessThanOrEqual(1);
+      expect(notes.filter((n) => n.table === 't1')).toHaveLength(1);
+      listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-003 AC2: findInPlayConflict names a match in play on the same table or with a shared player, and nothing else', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect(await findInPlayConflict(db, { id: f.m.called, tableId: 't1', playerAId: f.p[0], playerBId: f.p[1] })).toBeNull();
+      await start(f, f.m.called, body());
+      expect(await findInPlayConflict(db, { id: f.m['p0-other-table'], tableId: 't3', playerAId: f.p[0], playerBId: f.p[4] })).toBe(f.m.called);
+      expect(await findInPlayConflict(db, { id: 'x', tableId: 't1', playerAId: f.p[4], playerBId: f.p[5] })).toBe(f.m.called);
+      expect(await findInPlayConflict(db, { id: f.m.called, tableId: 't1', playerAId: f.p[0], playerBId: f.p[1] })).toBeNull();
     } finally {
       await cleanup();
     }
