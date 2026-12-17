@@ -151,6 +151,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   6. Worked examples are tests: 5 groups top 2 (10 qualifiers, bracket of 16); 3 groups top 2
      (6 qualifiers); 7 groups top 2 with a tie for the last spot.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
+  2026-12-17: Default on item 4: fewest and most matches per player; the third-place match counts only for the fewest. (settled by default, 2026-12-17)
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
 - **Status:** implemented
