@@ -2,18 +2,31 @@
  * The knock-on effect of changing the winner of a decided bracket match (BRK-005 item 3,
  * SCO-012 item 3): which later matches change, so the admin sees them before confirming.
  *
- * Pure and read-only: it does not apply the change. It works on the same stored match rows as
- * `advance` (`MatchRow`), never on the qualifiers, and finds links by match id, not by position. It follows the links to the end. A later
- * match whose players change had its recorded result played against other players, so that
- * result is no longer valid and what it fed on (its winner and loser) is unknown too; those
- * slots are reported with `after: null` until the matches are played again. A later match whose
- * two players stay the same keeps its result and feeds the same players on.
+ * Pure and read-only: it does not apply the change, and it must be called on the rows as they
+ * are BEFORE the change (the old winner still stored). It works on the same stored match rows
+ * as `advance` (`MatchRow`), never on the qualifiers, and finds links by match id, not by
+ * position. It follows the links from the corrected match to the end and lists only the matches
+ * reachable from it; a mismatch elsewhere in the rows is not its business.
  *
- * Whether a match has started (a referee is scoring it) is not in the rows, so the caller
- * passes it in as a set of match keys. A set of keys keeps the function independent of how the
- * server stores live status, and a decided match counts as started without being listed. The
- * specs say matches not yet started are reset (BRK-005 item 3) and say nothing about those that
- * have started or are completed; the two lists are returned separately and the caller decides.
+ * A later match whose players change had its recorded result played against other players, so
+ * that result is no longer valid and what that match fed (its winner and its loser) is unknown
+ * too; those slots are reported with `after: null` until the matches are played again. A later
+ * match whose two players stay the same keeps its result and feeds the same players on.
+ *
+ * Whether a match has started (a referee is scoring it) is not in the rows, so the caller passes
+ * it in as a set of match ids (`startedIds`, required). A decided match counts as started
+ * without being listed. Matches that have not started are reset; the ones that have started or
+ * are completed are returned separately, because they are cancelled and played again only if
+ * the admin confirms (BRK-005 item 3 Default).
+ *
+ * When the admin confirms, the caller must, in one transaction:
+ * 1. set the new winner on the corrected match;
+ * 2. write every `after` to its slot of the affected match (an `after` of null empties the slot);
+ * 3. clear the winner of each affected match that was finished (`completed`): leaving a finished
+ *    match as it is can make the final unplayable, because it would keep a result between
+ *    players who are no longer in it;
+ * 4. take the matches that were reset out of the table queues and end any live state they have.
+ * Matches whose two players are known again become ready; `advance` then moves the new results.
  */
 
 import type { SlotName } from './bracket.js';
@@ -63,7 +76,7 @@ export function knockOn(
   rows: readonly MatchRow[],
   matchId: string,
   newWinnerId: string,
-  startedIds: ReadonlySet<string> = new Set(),
+  startedIds: ReadonlySet<string>,
 ): KnockOnResult {
   const byId = new Map(rows.map((m) => [m.id, m]));
   const root = byId.get(matchId);
@@ -78,6 +91,20 @@ export function knockOn(
     if (m.nextMatchId !== null && m.nextSlot !== null) feeder.set(`${m.nextMatchId}/${m.nextSlot}`, { from: m.id, as: 'winner' });
     if (m.loserNextMatchId !== null && m.loserNextSlot !== null) {
       feeder.set(`${m.loserNextMatchId}/${m.loserNextSlot}`, { from: m.id, as: 'loser' });
+    }
+  }
+
+  // Matches reachable from the corrected one through the links, in either direction of result.
+  const reachable = new Set<string>();
+  const queue = [root.id];
+  while (queue.length > 0) {
+    const m = byId.get(queue.pop()!);
+    if (!m) continue;
+    for (const next of [m.nextMatchId, m.loserNextMatchId]) {
+      if (next !== null && !reachable.has(next)) {
+        reachable.add(next);
+        queue.push(next);
+      }
     }
   }
 
@@ -109,7 +136,8 @@ export function knockOn(
     const m = byId.get(id)!;
     const slot = (name: SlotName, old: string | null): string | null => {
       const f = feeder.get(`${id}/${name}`);
-      if (!f) return old; // a seed straight from the draw
+      // a seed straight from the draw, or fed by a match the correction cannot reach
+      if (!f || (f.from !== root.id && !reachable.has(f.from))) return old;
       const o = outcomeOf(f.from);
       return f.as === 'winner' ? o.winner : o.loser;
     };
@@ -121,7 +149,7 @@ export function knockOn(
   const notStarted: AffectedMatch[] = [];
   const started: AffectedMatch[] = [];
   for (const m of rows) {
-    if (m.id === root.id) continue;
+    if (!reachable.has(m.id)) continue;
     const [a, b] = playersNow(m.id);
     const changes: SlotChange[] = [];
     if (a !== m.playerA) changes.push({ slot: 'A', before: m.playerA, after: a });

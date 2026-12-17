@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBracket, type BracketMode } from './bracket';
-import { advance, matchStatus, readyMatches, rowsFromBracket, type MatchRow } from './bracketAdvance';
+import { advance, champion, matchStatus, readyMatches, rowsFromBracket, type MatchRow } from './bracketAdvance';
 import { knockOn } from './bracketKnockOn';
 
 const qs = (n: number) =>
@@ -17,6 +17,7 @@ function play(rows: readonly MatchRow[], results: readonly (readonly [string, st
   return s;
 }
 
+const none: ReadonlySet<string> = new Set();
 const get = (rows: readonly MatchRow[], id: string) => rows.find((m) => m.id === id)!;
 
 describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
@@ -28,12 +29,12 @@ describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
     ]);
 
   it('BRK-005 AC3: the same winner has no effect', () => {
-    expect(knockOn(full(), 'R1M1', 'p1')).toEqual({ ok: true, changed: false, notStarted: [], started: [] });
+    expect(knockOn(full(), 'R1M1', 'p1', none)).toEqual({ ok: true, changed: false, notStarted: [], started: [] });
   });
 
   it('BRK-005 AC3: a new winner of a first-round match reaches the semi-final, the third-place match and the final', () => {
     const rows = full();
-    const r = knockOn(rows, 'R1M1', 'p8');
+    const r = knockOn(rows, 'R1M1', 'p8', none);
     if (!r.ok) throw new Error('refused');
     // R2M1 was decided (p1 won): that result is void, so what it fed (T1, the final) is unknown
     expect(r.started.map((m) => m.matchId)).toEqual(['R2M1']);
@@ -56,7 +57,7 @@ describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
 
   it('BRK-005 AC3: swapping a winner swaps the players in the third-place match and the final', () => {
     const rows = play(start(4), [['R1M1', 'p1']]);
-    const r = knockOn(rows, 'R1M1', 'p4');
+    const r = knockOn(rows, 'R1M1', 'p4', none);
     if (!r.ok) throw new Error('refused');
     expect(r.started).toEqual([]);
     expect(r.notStarted.map((m) => [m.matchId, m.changes])).toEqual([
@@ -68,7 +69,7 @@ describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
   it('BRK-005 AC3: a winner who had already lost the next match: that result becomes wrong too', () => {
     // p1 beats p8, p4 beats p5, and p4 beats p1 in the semi-final
     const rows = play(start(8), [['R1M1', 'p1'], ['R1M2', 'p4'], ['R2M1', 'p4']]);
-    const r = knockOn(rows, 'R1M1', 'p8');
+    const r = knockOn(rows, 'R1M1', 'p8', none);
     if (!r.ok) throw new Error('refused');
     // R2M1 had p1 v p4 and p4 won; now p8 v p4, so the result is void and R3M1 loses its slot A (p4)
     expect(r.started.map((m) => m.matchId)).toEqual(['R2M1']);
@@ -81,18 +82,71 @@ describe('knockOn (BRK-005 item 3, SCO-012 item 3)', () => {
 
   it('BRK-005 AC3: the order of the rows does not matter (links are followed by id)', () => {
     const rows = full();
-    const a = knockOn(rows, 'R1M1', 'p8');
-    const b = knockOn([...rows].reverse(), 'R1M1', 'p8');
+    const a = knockOn(rows, 'R1M1', 'p8', none);
+    const b = knockOn([...rows].reverse(), 'R1M1', 'p8', none);
     if (!a.ok || !b.ok) throw new Error('refused');
     const ids = (r: typeof a) => [...r.notStarted, ...r.started].map((m) => m.matchId).sort();
     expect(ids(b)).toEqual(ids(a));
   });
 
+  /** What the caller does on confirm (see the header of bracketKnockOn.ts). */
+  function confirm(rows: readonly MatchRow[], id: string, winner: string, started: ReadonlySet<string> = none): readonly MatchRow[] {
+    const r = knockOn(rows, id, winner, started);
+    if (!r.ok) throw new Error(r.reason);
+    const affected = new Map([...r.notStarted, ...r.started].map((m) => [m.matchId, m]));
+    return rows.map((m) => {
+      if (m.id === id) return { ...m, winnerId: winner };
+      const a = affected.get(m.id);
+      if (!a) return m;
+      let row = { ...m, winnerId: a.completed ? null : m.winnerId };
+      for (const c of a.changes) row = c.slot === 'A' ? { ...row, playerA: c.after } : { ...row, playerB: c.after };
+      return row;
+    });
+  }
+
+  it('SCO-012 AC3: a second correction after a first one was applied shows the effect of the new state', () => {
+    let rows = confirm(full(), 'R1M1', 'p8'); // first correction: p8 beat p1
+    expect(get(rows, 'R2M1')).toMatchObject({ playerA: 'p8', playerB: 'p4', winnerId: null });
+    expect(get(rows, 'R3M1')).toMatchObject({ playerA: null, playerB: 'p2' });
+    // the semi-final is replayed: p8 wins it; the final and T1 fill again
+    rows = play(rows, [['R2M1', 'p8']]);
+    expect(get(rows, 'R3M1')).toMatchObject({ playerA: 'p8', playerB: 'p2' });
+    // second correction: p4 wins the first-round match R1M2 against p5 again? it was p4; make it p5
+    const r = knockOn(rows, 'R1M2', 'p5', none);
+    if (!r.ok) throw new Error('refused');
+    expect(r.started.map((m) => [m.matchId, m.changes])).toEqual([
+      ['R2M1', [{ slot: 'B', before: 'p4', after: 'p5' }]],
+    ]);
+    expect(r.notStarted.map((m) => [m.matchId, m.changes])).toEqual([
+      ['T1', [{ slot: 'A', before: 'p4', after: null }]],
+      ['R3M1', [{ slot: 'A', before: 'p8', after: null }]],
+    ]);
+    // after confirming, the bracket can still be played to a champion
+    rows = confirm(rows, 'R1M2', 'p5');
+    rows = play(rows, [['R2M1', 'p5'], ['T1', 'p8'], ['R3M1', 'p2']]);
+    expect(champion(rows)).toBe('p2');
+  });
+
+  it('SCO-012 AC3: a mismatch in a branch the correction cannot reach is not listed', () => {
+    // damage the other half of the bracket: R3M1 slot B no longer matches the winner of R2M2
+    const rows = full().map((m) => (m.id === 'R3M1' ? { ...m, playerB: 'p3' } : m));
+    const r = knockOn(rows, 'R1M3', 'p7', none); // reaches R2M2, T1 slot B and R3M1 slot B
+    if (!r.ok) throw new Error('refused');
+    expect([...r.notStarted, ...r.started].map((m) => m.matchId).sort()).toEqual(['R2M2', 'R3M1', 'T1']);
+    const other = knockOn(rows, 'R1M1', 'p8', none); // reaches R2M1, T1 slot A and R3M1 slot A only
+    if (!other.ok) throw new Error('refused');
+    expect(other.started.map((m) => m.matchId)).toEqual(['R2M1']);
+    expect(other.notStarted.map((m) => [m.matchId, m.changes.map((c) => c.slot)])).toEqual([
+      ['T1', ['A']],
+      ['R3M1', ['A']],
+    ]);
+  });
+
   it('BRK-005 AC3: refusals are typed', () => {
     const rows = full();
-    expect(knockOn(rows, 'nope', 'p1')).toEqual({ ok: false, reason: 'unknown_match' });
-    expect(knockOn(rows, 'R3M1', 'p1')).toEqual({ ok: false, reason: 'not_decided' });
-    expect(knockOn(rows, 'R1M1', 'p4')).toEqual({ ok: false, reason: 'winner_not_in_match' });
+    expect(knockOn(rows, 'nope', 'p1', none)).toEqual({ ok: false, reason: 'unknown_match' });
+    expect(knockOn(rows, 'R3M1', 'p1', none)).toEqual({ ok: false, reason: 'not_decided' });
+    expect(knockOn(rows, 'R1M1', 'p4', none)).toEqual({ ok: false, reason: 'winner_not_in_match' });
   });
 });
 

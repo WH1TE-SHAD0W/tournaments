@@ -64,7 +64,10 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2. The semi-final losers fill the third-place match.
   3. A correction that changes a winner (SCO-012) shows the matches it affects before confirming, and
      resets those not yet started.
+     Default: later matches that have already started or finished are shown too. If the admin
+     confirms, they are cancelled and played again; if not, the correction is not made.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4, §7.
+  2026-12-17: Default on item 3: matches that have started or finished are shown too and replayed on confirm. (settled by default, 2026-12-17)
 
 ### BRK-006 Final placings
 - **Status:** accepted

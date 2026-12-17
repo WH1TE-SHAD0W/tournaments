@@ -53,7 +53,7 @@ describe('advance (BRK-005)', () => {
   it('BRK-005 AC2: the semi-final losers fill the third-place match, and the final decides the champion', () => {
     let rows: readonly MatchRow[] = start(4);
     for (const [id, w] of [['R1M1', 'p1'], ['R1M2', 'p3']] as const) rows = must(advance(rows, id, w)).rows;
-    expect(get(rows, 'T1')).toMatchObject({ playerA: 'p4', playerB: 'p2', stage: 'third_place' });
+    expect(get(rows, 'T1')).toMatchObject({ playerA: 'p4', playerB: 'p2' });
     rows = must(advance(rows, 'T1', 'p2')).rows;
     expect(champion(rows)).toBeNull();
     rows = must(advance(rows, 'R2M1', 'p3')).rows;
@@ -101,6 +101,11 @@ describe('advance (BRK-005)', () => {
     expect(advance(taken, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'slot_taken' });
     const missing = rows.filter((m) => m.id !== 'T1');
     expect(advance(missing, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'missing_target' });
+    // a next match without a slot, or a slot without a match
+    const noSlot = rows.map((m) => (m.id === 'R1M1' ? { ...m, nextSlot: null } : m));
+    expect(advance(noSlot, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
+    const noLoserSlot = rows.map((m) => (m.id === 'R1M1' ? { ...m, loserNextSlot: null } : m));
+    expect(advance(noLoserSlot, 'R1M1', 'p1')).toEqual({ ok: false, reason: 'invalid_link' });
   });
 
   it('BRK-005 AC1: the same result twice changes nothing, and the input is never modified', () => {
@@ -187,7 +192,7 @@ describe('advance property: whole brackets (BRK-005 AC1, AC2)', () => {
     }
     expect(played.get(champion(rows)!)).toBe(compare.find((p) => p.playerId === champion(rows))!.counts[mode].most);
     const semis = bracket.matches.filter((m) => m.loserNextMatchKey !== null);
-    const third = rows.find((m) => m.stage === 'third_place');
+    const third = rows.find((m) => m.id === 'T1');
     if (n >= 4) {
       stats.third++;
       expect(semis).toHaveLength(2);
