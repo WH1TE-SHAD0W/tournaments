@@ -153,7 +153,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); items 1 and 2 and the referee screen wait for their issue
+- **Default:** a flag can be raised only on a match the referee still sees (scheduled, called or in play); a match that is completed, walkover, retired or cancelled refuses it (409 on the match). A second open flag of the same kind on the same match writes nothing and returns the first. There is no rate limit: the open-flag rule caps a match at three open flags, and the route needs a referee session.
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
   2. The referee can record a retirement mid-match (RUL-014), after a confirmation.
@@ -161,7 +162,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      text. The flag stores the referee's name, and it appears in the live control room (TAB-006).
   4. Each of these writes an audit entry.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9. 2026-12-16: owner's answer to the
-  schema questions (#184): item 3 drops the optional note and stores the referee's name.
+  schema questions (#184): item 3 drops the optional note and stores the referee's name. 2026-12-17: settled by default: a flag on a match that is over is refused (see Default), since the referee's list no longer shows it. 2026-12-17: settled by default: no rate limit on flags; the open-flag rule (see Default) caps them.
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
