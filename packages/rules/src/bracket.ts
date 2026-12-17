@@ -131,8 +131,8 @@ const keyOf = (round: number, position: number): string => `R${round}M${position
  * semi-finals the semi-final losers play a third-place match. `qualifiers` need not be sorted; seeds must be 1..n.
  *
  * Group-mates are kept apart in a player's first match wherever possible (AC5): seeds stay as
- * given and only the weaker side of each first-match pair is rearranged. The number of group-mate first matches is the fewest there can be; the number
- * of players who move is not (see the tie rule in `bracketPlacement.ts`), but the result is
+ * given and only the weaker side of each first-match pair is rearranged. The number of
+ * group-mate first matches is the fewest there can be; the number of players who move is not (see the tie rule in `bracketPlacement.ts`), but the result is
  * deterministic and does not depend on the input order.
  */
 export function buildBracket(
@@ -155,13 +155,13 @@ export function buildBracket(
     size,
     groupOf: (seed) => bySeed[seed - 1]!.groupId,
   });
-  // Source for the real player placed in the draw slot named `slotSeed` (the seed that stands
-  // there in the plain seeding); only valid for slots that do not hold a play-in winner.
   const seedSourceOf = (seed: number): SlotSource => ({
     kind: 'seed',
     seed,
     playerId: bySeed[seed - 1]!.playerId,
   });
+  // Source for the real player placed in the draw slot named `slotSeed` (the seed that stands
+  // there in the plain seeding); only valid for slots that do not hold a play-in winner.
   const playerAt = (slotSeed: number): SlotSource => seedSourceOf(occupant.get(slotSeed)!);
 
   // Play-in: the lowest 2k seeds (k = n - size) pair best against worst, seed size-k+j against

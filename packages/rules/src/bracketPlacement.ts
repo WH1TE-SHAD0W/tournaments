@@ -23,8 +23,8 @@
  * distance), taking the first slot that is free of a group-mate or that its holder can give up
  * by moving on in the same way. With no group-mate pair nobody moves. The number of players who
  * move is NOT the fewest possible: a player pushed out of a slot moves to the next slot that
- * works, which can displace others (n = 8 with groups D C A B A A E F: seed 6 needs a new slot,
- * and seeds 5, 7 and 8 shift too although one swap would do). Only the number of group-mate
+ * works, which can displace others (n = 8 with groups D C A B A A E F: only seed 6 has to move,
+ * yet seeds 5, 6 and 7 all change slots although one swap of seeds 6 and 7 would do). Only the number of group-mate
  * first matches is guaranteed to be the fewest. The input order never matters (callers sort by
  * seed).
  *

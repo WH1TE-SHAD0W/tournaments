@@ -37,7 +37,7 @@ describe('compareModes (RUL-011 AC4)', () => {
     }
   });
 
-  it('RUL-011 AC4: 5 qualifiers differ between the modes, and the third-place match counts for semi-final losers', () => {
+  it('RUL-011 AC4: 5 qualifiers: the third-place match counts for semi-final losers, and both modes give the same counts', () => {
     // byes: bracket of 8, seeds 1-3 start in a semi-final (a loser plays the third-place match)
     expect(countsOf(5, 'byes')).toEqual([
       { fewest: 2, most: 2 }, { fewest: 2, most: 2 }, { fewest: 2, most: 2 },
@@ -48,6 +48,12 @@ describe('compareModes (RUL-011 AC4)', () => {
       { fewest: 2, most: 2 }, { fewest: 2, most: 2 }, { fewest: 2, most: 2 },
       { fewest: 1, most: 3 }, { fewest: 1, most: 3 },
     ]);
+  });
+
+  it('RUL-011 AC4: both modes give equal counts for every n from 0 to 64', () => {
+    for (let n = 0; n <= 64; n++) {
+      for (const p of compareModes(qs(n)).players) expect(p.counts.byes).toEqual(p.counts.play_in);
+    }
   });
 
   it('RUL-011 AC4: 2 and 3 qualifiers have no third-place match', () => {
@@ -61,7 +67,7 @@ describe('compareModes (RUL-011 AC4)', () => {
   });
 
   it('RUL-011 AC4: fewer than 2 qualifiers play nothing', () => {
-    expect(compareModes(qs(0))).toEqual({ players: [], sameInBothModes: true });
+    expect(compareModes(qs(0))).toEqual({ players: [], sameBracket: true });
     expect(compareModes(qs(1)).players[0]!.counts).toEqual({
       byes: { fewest: 0, most: 0 },
       play_in: { fewest: 0, most: 0 },
@@ -71,10 +77,10 @@ describe('compareModes (RUL-011 AC4)', () => {
   it('RUL-011 AC4: a power of two builds the same bracket in both modes', () => {
     for (const n of [2, 4, 8, 16, 64]) {
       const r = compareModes(qs(n));
-      expect(r.sameInBothModes).toBe(true);
+      expect(r.sameBracket).toBe(true);
       expect(r.players.every((p) => p.counts.byes.most === Math.log2(n) && p.counts.byes.most === p.counts.play_in.most)).toBe(true);
     }
-    for (const n of [3, 5, 6, 10, 63]) expect(compareModes(qs(n)).sameInBothModes).toBe(false);
+    for (const n of [3, 5, 6, 10, 63]) expect(compareModes(qs(n)).sameBracket).toBe(false);
   });
 
   describe('RUL-011 AC4: counts equal a separate rule', () => {

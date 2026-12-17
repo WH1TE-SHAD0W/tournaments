@@ -9,8 +9,9 @@ import { buildBracket, type Bracket, type BracketMode, type BracketQualifier } f
 /**
  * How many matches a player plays: at least `fewest` (loses the first match) and at most `most`
  * (wins until the final). The third-place match counts for a semi-final loser, so it can raise
- * `fewest` (to 2 when the first match is a semi-final) but never `most`. A bye or a play-in
- * changes both numbers. Nobody plays a match with fewer than 2 qualifiers: both are 0.
+ * `fewest` (to 2 when the first match is a semi-final) but never `most`. A bye lowers `most`
+ * by one, a play-in raises it by one, and either can move `fewest` (a first match that is a
+ * semi-final makes it 2). Nobody plays a match with fewer than 2 qualifiers: both are 0.
  */
 export interface MatchCount {
   readonly fewest: number;
@@ -26,8 +27,12 @@ export interface PlayerComparison {
 export interface ModeComparison {
   /** Players in seed order. */
   readonly players: readonly PlayerComparison[];
-  /** True when the two modes build the same bracket (the number of qualifiers is a power of two). */
-  readonly sameInBothModes: boolean;
+  /**
+   * True when the two modes build the same bracket (a power of two, and 0 or 1 qualifiers).
+   * False means only another bracket size and other round names: the counts are always equal in
+   * both modes, for every number of qualifiers; who plays whom can differ.
+   */
+  readonly sameBracket: boolean;
 }
 
 function countsIn(bracket: Bracket): Map<number, MatchCount> {
@@ -62,5 +67,5 @@ export function compareModes(qualifiers: readonly BracketQualifier[]): ModeCompa
       playerId: q.playerId,
       counts: { byes: inByes.get(q.seed) ?? none, play_in: inPlayIn.get(q.seed) ?? none },
     }));
-  return { players, sameInBothModes: byes.size === playIn.size };
+  return { players, sameBracket: byes.size === playIn.size };
 }
