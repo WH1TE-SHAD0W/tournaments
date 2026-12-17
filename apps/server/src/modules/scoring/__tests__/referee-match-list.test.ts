@@ -169,6 +169,12 @@ describe('SCO-002: the referee match list', () => {
       const own = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
       expect(own.tables[1].matches[0].lock).toBe('own');
       expect(own.tables[1].matches[1]).toMatchObject({ lock: 'none', refereeName: null, score: null });
+      // LIV-003 AC1: the holder gets the last tap sequence (its next tap is last + 1); other devices never do.
+      await db.update(liveMatchStates).set({ lastTapSeq: 7 }).where(eq(liveMatchStates.matchId, 'm-live'));
+      const seqOwn = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
+      expect(seqOwn.tables[1].matches[0].score).toMatchObject({ lastTapSeq: 7 });
+      const seqOther = (await (await get(app, cookie, { 'x-device-id': 'device-secret-B' })).json()) as RefereeMatchList;
+      expect(seqOther.tables[1].matches[0].score).toMatchObject({ lastTapSeq: null });
       await db.update(matches).set({ lockExpiry: new Date(Date.now() - 1000) }).where(eq(matches.id, 'm-live'));
       const expired = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
       expect(expired.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'own', refereeName: 'Dušan' });
