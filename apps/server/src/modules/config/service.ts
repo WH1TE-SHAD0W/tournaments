@@ -64,16 +64,15 @@ export function publicConfigProblems(env: ConfigEnv = process.env): string[] {
   }
   const dsn = clean(env.SENTRY_DSN);
   if (dsn && !publicSentryDsn(dsn)) {
-    problems.push('SENTRY_DSN is not an https address with a project path, so the web app will not report errors');
+    problems.push(
+      'SENTRY_DSN is not an https address with a project path, so the web app will not report errors',
+    );
   }
   return problems;
 }
 
 /** Say once at start, by name and without any value, what is wrong. */
-export function announcePublicConfigProblems(
-  logger: Logger,
-  env: ConfigEnv = process.env,
-): void {
+export function announcePublicConfigProblems(logger: Logger, env: ConfigEnv = process.env): void {
   for (const problem of publicConfigProblems(env)) {
     logger.error(`Public config: ${problem}`);
   }

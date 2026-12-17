@@ -20,12 +20,19 @@ const SITE_KEY = '0x4AAAAAAA-made-up-site-key';
 const DSN = 'https://abc123@o0.ingest.example.test/42';
 
 function appWith(env: Record<string, string | undefined>) {
-  return new Hono().route('/api/config', createPublicConfigRoutes(() => env));
+  return new Hono().route(
+    '/api/config',
+    createPublicConfigRoutes(() => env),
+  );
 }
 
 describe('REG-002 AC3 / PLT-006: public config for the web app (#699)', () => {
   it('REG-002 AC3: answers the site key and the web Sentry address', async () => {
-    const res = await appWith({ ...SECRETS, TURNSTILE_SITE_KEY: SITE_KEY, SENTRY_DSN: DSN }).request('/api/config');
+    const res = await appWith({
+      ...SECRETS,
+      TURNSTILE_SITE_KEY: SITE_KEY,
+      SENTRY_DSN: DSN,
+    }).request('/api/config');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ turnstileSiteKey: SITE_KEY, sentryDsn: DSN });
   });
@@ -50,14 +57,20 @@ describe('REG-002 AC3 / PLT-006: public config for the web app (#699)', () => {
   });
 
   it('PRV-001: the secret part of an old-style Sentry address is dropped', () => {
-    const config = getPublicConfig({ SENTRY_DSN: 'https://abc123:made-up-dsn-secret@o0.ingest.example.test/42' });
+    const config = getPublicConfig({
+      SENTRY_DSN: 'https://abc123:made-up-dsn-secret@o0.ingest.example.test/42',
+    });
     expect(config.sentryDsn).toBe('https://abc123@o0.ingest.example.test/42');
     expect(JSON.stringify(config)).not.toContain('made-up-dsn-secret');
   });
 
   it('PLT-006: a Sentry address that is not https, or has no project, is not handed to the browser', () => {
-    expect(getPublicConfig({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' }).sentryDsn).toBeNull();
-    expect(getPublicConfig({ SENTRY_DSN: 'https://abc@o0.ingest.example.test' }).sentryDsn).toBeNull();
+    expect(
+      getPublicConfig({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' }).sentryDsn,
+    ).toBeNull();
+    expect(
+      getPublicConfig({ SENTRY_DSN: 'https://abc@o0.ingest.example.test' }).sentryDsn,
+    ).toBeNull();
     expect(getPublicConfig({ SENTRY_DSN: 'not a url' }).sentryDsn).toBeNull();
   });
 
@@ -86,12 +99,16 @@ describe('PLT-008 AC4: start-up check of the public settings (#699)', () => {
   });
 
   it('REG-002 AC3: both set, or both absent, is fine', () => {
-    expect(publicConfigProblems({ TURNSTILE_SITE_KEY: SITE_KEY, TURNSTILE_SECRET_KEY: 'x' })).toEqual([]);
+    expect(
+      publicConfigProblems({ TURNSTILE_SITE_KEY: SITE_KEY, TURNSTILE_SECRET_KEY: 'x' }),
+    ).toEqual([]);
     expect(publicConfigProblems({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' })).toEqual([]);
   });
 
   it('PLT-006: a Sentry address the web app cannot use is named', () => {
-    expect(publicConfigProblems({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' })).toHaveLength(1);
+    expect(
+      publicConfigProblems({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' }),
+    ).toHaveLength(1);
   });
 
   it('PLT-008 AC4: the log names the variable and never prints a value', () => {
