@@ -20,6 +20,8 @@ export type QueuedMatch = KeyedMatch & { readonly matchId: string };
 
 export interface QueueTable {
   readonly tableId: string;
+  /** The table is out of service (TAB-001). Informational: `checkQueueChange` does not look at it; see the header. */
+  readonly outOfService?: boolean;
   /** The match being played now, if any; it cannot be changed. */
   readonly inPlay?: QueuedMatch;
   /** Waiting matches in order (including called ones). */
@@ -74,13 +76,9 @@ export function queueSlots(queues: readonly QueueTable[], duration: number = DEF
   return out;
 }
 
-export type ApplyResult =
-  | { readonly ok: true; readonly queues: readonly QueueTable[] }
-  | { readonly ok: false; readonly reason: QueueChangeRefusal };
-
 /** Applies a change to a copy of the queues; refuses only invalid changes (no clash check). */
-export function applyQueueChange(queues: readonly QueueTable[], change: QueueChange): ApplyResult {
-  const refuse = (reason: QueueChangeRefusal): ApplyResult => ({ ok: false, reason });
+export function applyQueueChange(queues: readonly QueueTable[], change: QueueChange): QueueChangeResult {
+  const refuse = (reason: QueueChangeRefusal): QueueChangeResult => ({ ok: false, reason });
   const find = (matchId: string) => {
     for (const t of queues) {
       if (t.inPlay?.matchId === matchId) return { table: t, index: -1, inPlay: true };
@@ -152,7 +150,7 @@ function overlapPairs(slots: readonly QueueSlot[]): Map<string, { playerKey: str
  * The rule: refuse only a player overlap that exists after the change and did not exist before it (the
  * same pair of matches). An overlap that already existed (for example because a table finished early
  * and shifted its queue) never blocks a change, whether the change leaves it, moves it or reduces it.
- * The refusal names the match the change moved (`matchId`) and the other match of the new pair.
+ * The refusal names the match of the new pair whose slot the change moved (`matchId`, the first one if both moved) and the other match.
  * The input is not mutated.
  */
 export function checkQueueChange(
@@ -163,8 +161,11 @@ export function checkQueueChange(
   const applied = applyQueueChange(queues, change);
   if (!applied.ok) return applied;
   const before = overlapPairs(queueSlots(queues, durationMinutes));
-  const moved = new Set<string>([change.matchId, ...(change.kind === 'swap' ? [change.otherMatchId] : [])]);
-  for (const [key, pair] of overlapPairs(queueSlots(applied.queues, durationMinutes))) {
+  // The matches whose slot (table or start) the change moved, including those that shift in a queue.
+  const slotBefore = new Map(queueSlots(queues, durationMinutes).map((x) => [x.match.matchId, `${x.tableId}@${x.start}`]));
+  const afterSlots = queueSlots(applied.queues, durationMinutes);
+  const moved = new Set(afterSlots.filter((x) => slotBefore.get(x.match.matchId) !== `${x.tableId}@${x.start}`).map((x) => x.match.matchId));
+  for (const [key, pair] of overlapPairs(afterSlots)) {
     if (before.has(key)) continue;
     const [matchId, clashingMatchId] = moved.has(pair.b) && !moved.has(pair.a) ? [pair.b, pair.a] : [pair.a, pair.b];
     return { ok: false, reason: { code: 'player_clash', playerKey: pair.playerKey, matchId, clashingMatchId } };

@@ -99,6 +99,17 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
     expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: TOMAS, matchId: 'g', clashingMatchId: 'h' } });
   });
 
+  it('TAB-004 AC2: when a following match shifts into a clash, matchId names the match whose slot changed', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('x', LUCIA, TOMAS), m('y', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('b', JANA, MARTINA)] },
+      { tableId: 'T3', queue: [] },
+    ];
+    // x leaves T1, so y shifts from 15 to 0 and meets b (Jana) at T2 0. Neither is the match the admin moved.
+    const r = checkQueueChange(q, { kind: 'move', matchId: 'x', toTableId: 'T3', toIndex: 0 });
+    expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'y', clashingMatchId: 'b' } });
+  });
+
   it('TAB-004 AC2: invalid changes get reason codes', () => {
     const q = world();
     q[0] = { ...q[0], inPlay: m('p', JANA, JURAJ) };
