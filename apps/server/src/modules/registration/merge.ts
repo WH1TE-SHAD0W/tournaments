@@ -1,4 +1,4 @@
-import { eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
@@ -18,11 +18,12 @@ import { findPossibleDuplicates, lockRegistrations } from './service.js';
 export type MergeRefusalReason =
   | 'PLAYER_IN_PLAY'
   | 'BOTH_IN_GROUPS'
+  | 'GROUP_LOCKED'
   | 'DIVISIONS_DIFFER'
+  | 'FINAL_PLACING_SET'
   | 'KEPT_PLAYER_NOT_ACTIVE'
   | 'MATCH_CONFLICT'
-  | 'NOT_A_DUPLICATE'
-  | 'CHANGED_MEANWHILE';
+  | 'NOT_A_DUPLICATE';
 
 export class MergeRefusedError extends AppError {
   readonly reason: MergeRefusalReason;
@@ -36,39 +37,42 @@ export class MergeRefusedError extends AppError {
   }
 }
 
+/** The answer: only what the admin screen shows (no removed id, no names). */
 export interface MergePlayersResult {
   keptId: string;
-  removedId: string;
   movedMatches: number;
   movedMembership: boolean;
 }
 
 const TOURNAMENT_ID = 'current';
 const UNPLAYED = ['scheduled', 'called'];
+/** Marker that replaces the removed player's copies in audit entries (ids and counts only are kept). */
+const REMOVED_MARKER = '{"removedByMerge":true}';
 
 /** Same key as the divisions module's group lock (`lockDivisions` in divisions/service.ts). */
-async function lockDivisionIds(tx: DbTransaction, ids: Iterable<string | null | undefined>): Promise<void> {
-  for (const id of [...new Set([...ids].filter((d): d is string => !!d))].sort()) {
+async function lockDivisionIds(tx: DbTransaction, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`division-groups:${id}`}))`);
   }
 }
 
-async function divisionIdsOf(tx: DbTransaction, keepId: string, removeId: string): Promise<string[]> {
-  const ids = new Set<string>();
-  const ps = await tx.select({ d: players.divisionId }).from(players).where(inArray(players.id, [keepId, removeId]));
-  for (const p of ps) if (p.d) ids.add(p.d);
-  const gs = await tx
-    .select({ d: groups.divisionId })
-    .from(groupMemberships)
-    .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
-    .where(inArray(groupMemberships.playerId, [keepId, removeId]));
-  for (const g of gs) ids.add(g.d);
-  const ms = await tx
-    .select({ d: matches.divisionId })
-    .from(matches)
-    .where(or(inArray(matches.playerAId, [keepId, removeId]), inArray(matches.playerBId, [keepId, removeId])));
-  for (const m of ms) ids.add(m.d);
-  return [...ids].sort();
+/** The tournament's division ids, sorted. Structural only: no player, group or match is read this way. */
+async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
+  const rows = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
+  return rows.map((d) => d.id).sort();
+}
+
+/**
+ * Recomputes REG-004's possible-duplicate flag of one record from the rows that are left (same name
+ * ignoring case and diacritics, and same age; a record without an age cannot be flagged, #725).
+ */
+async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
+  const [p] = await tx.select({ name: players.name, age: players.age, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
+  if (!p) return false;
+  const others = p.age === null ? [] : (await findPossibleDuplicates(tx, { name: p.name, age: p.age })).filter((x) => x !== id);
+  const flag = others.length > 0;
+  if (flag !== p.isDuplicate) await tx.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, id));
+  return flag;
 }
 
 /**
@@ -78,9 +82,9 @@ async function divisionIdsOf(tx: DbTransaction, keepId: string, removeId: string
  *
  * LOCK ORDER (never reversed): 1. the registration lock; 2. the division locks of EVERY division of
  * the tournament (sorted, as acceptDivisionSplit does); 3. the table-queue lock; 4. the rows (both
- * players, then their matches ordered by id). Everything is read again after the row locks; if the
- * divisions changed in between (a writer that holds no advisory lock), the merge is refused with
- * CHANGED_MEANWHILE so the admin can try again.
+ * players, then their matches ordered by id). Nothing about a player, group or match is read before
+ * the locks. The division list is the only read before them: it is read again after the locks, and
+ * the locks are taken again until that list does not change (a division created meanwhile is locked too).
  *
  * Why every division and not only the two players' own: (a) two players in the pool have no
  * division lock at all, yet movePlayersDivision and acceptDivisionSplit update player rows in their
@@ -91,10 +95,11 @@ async function divisionIdsOf(tx: DbTransaction, keepId: string, removeId: string
  * longer be between "queue lock held" and "waiting for that division's rows" at the same time.
  *
  * Nothing is guessed: it refuses (409, a reason code and the ids of the matches in the way) when
- * either player has a match in play or under a live referee lock, when both are in a group
- * (before the groups lock the duplicate can be withdrawn first, DIV-009; after it only withdrawn), when the divisions differ, when the kept player is not
- * active, or when a moved match would give the kept player a match against himself, against the same
- * opponent twice, or two matches in one round.
+ * either player has a match in play or under a live referee lock, when both are in a group (before
+ * the groups lock the duplicate can be withdrawn first, DIV-009), when either is in a locked group,
+ * when the divisions differ, when either has a final placing, when the kept player is not active
+ * (and the other has a place or matches), or when a moved match would give the kept player a match
+ * against himself, against the same opponent twice, or two matches in one round.
  */
 export async function mergePlayers(
   db: Db,
@@ -109,169 +114,179 @@ export async function mergePlayers(
     const t = tx as unknown as DbTransaction;
     await lockRegistrations(tx as unknown as Db);
     const merge = async (): Promise<MergePlayersResult> => {
+      // Locks first: every division of the tournament, then the queue lock. See the LOCK ORDER note.
+      let divisionIds = await tournamentDivisionIds(t);
+      for (;;) {
+        await lockDivisionIds(t, divisionIds);
+        const again = await tournamentDivisionIds(t);
+        if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
+        divisionIds = again;
+      }
+      await lockTableQueues(t, TOURNAMENT_ID);
 
-    // Every division lock of the tournament, sorted (as acceptDivisionSplit does), then the queue lock.
-    // See the LOCK ORDER note on mergePlayers for why this closes both deadlocks.
-    const planned = await divisionIdsOf(t, keepId, removeId);
-    const allDivisions = await t.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
-    await lockDivisionIds(t, allDivisions.map((d) => d.id));
-    await lockTableQueues(t, TOURNAMENT_ID);
+      // Rows last: both players in id order, then every match of either, in id order.
+      const both = await t.select().from(players).where(inArray(players.id, [keepId, removeId])).orderBy(players.id).for('update');
+      const keep = both.find((p) => p.id === keepId);
+      const remove = both.find((p) => p.id === removeId);
+      if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
+      if (!remove) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'removeId');
 
-    // Rows last: both players in id order, then every match of either, in id order.
-    const both = await t.select().from(players).where(inArray(players.id, [keepId, removeId])).orderBy(players.id).for('update');
-    const keep = both.find((p) => p.id === keepId);
-    const remove = both.find((p) => p.id === removeId);
-    if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
-    if (!remove) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'removeId');
+      // REG-004 AC2: two records that are not a possible duplicate (same name, ignoring case and
+      // diacritics, and same age) are merged only when the admin says so; the deletion cannot be undone.
+      const confirmedDifferent = options.confirmDifferent === true;
+      const isPossibleDuplicate =
+        keep.age !== null && (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).includes(removeId);
+      if (!isPossibleDuplicate && !confirmedDifferent) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
 
-    // REG-004 AC2: two records that are not a possible duplicate (same name, ignoring case and
-    // diacritics, and same age) are merged only when the admin says so; the deletion cannot be undone.
-    const confirmedDifferent = options.confirmDifferent === true;
-    const isPossibleDuplicate =
-      keep.age !== null && (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).includes(removeId);
-    if (!isPossibleDuplicate && !confirmedDifferent) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
+      const involved = await t
+        .select()
+        .from(matches)
+        .where(or(inArray(matches.playerAId, [keepId, removeId]), inArray(matches.playerBId, [keepId, removeId])))
+        .orderBy(matches.id)
+        .for('update');
+      const memberships = await t
+        .select({ mem: groupMemberships, grp: groups })
+        .from(groupMemberships)
+        .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+        .where(inArray(groupMemberships.playerId, [keepId, removeId]));
+      const keepMem = memberships.find((m) => m.mem.playerId === keepId);
+      const removeMem = memberships.find((m) => m.mem.playerId === removeId);
 
-    const seen = await divisionIdsOf(t, keepId, removeId);
-    if (seen.some((d) => !planned.includes(d))) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'CHANGED_MEANWHILE');
+      const involves = (m: (typeof involved)[number], id: string) => m.playerAId === id || m.playerBId === id;
+      const keepMatches = involved.filter((m) => involves(m, keepId));
+      const removeMatches = involved.filter((m) => involves(m, removeId));
 
-    const involved = await t
-      .select()
-      .from(matches)
-      .where(or(inArray(matches.playerAId, [keepId, removeId]), inArray(matches.playerBId, [keepId, removeId])))
-      .orderBy(matches.id)
-      .for('update');
-    const memberships = await t
-      .select({ mem: groupMemberships, grp: groups })
-      .from(groupMemberships)
-      .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
-      .where(inArray(groupMemberships.playerId, [keepId, removeId]));
-    const keepMem = memberships.find((m) => m.mem.playerId === keepId);
-    const removeMem = memberships.find((m) => m.mem.playerId === removeId);
+      // 1. Nobody in play, and no live referee lock (SCO-002).
+      const now = Date.now();
+      const live = involved.filter((m) => m.status === 'in_play' || (m.lockDeviceId && m.lockExpiry && m.lockExpiry.getTime() > now));
+      if (live.length > 0) throw new MergeRefusedError(ERROR_CODES.MATCH_ALREADY_LIVE, 'PLAYER_IN_PLAY', live.map((m) => m.id));
 
-    const involves = (m: (typeof involved)[number], id: string) => m.playerAId === id || m.playerBId === id;
-    const keepMatches = involved.filter((m) => involves(m, keepId));
-    const removeMatches = involved.filter((m) => involves(m, removeId));
+      // 2. Two group members cannot become one (the group would hold him twice and he would meet himself).
+      if (keepMem && removeMem) {
+        throw new MergeRefusedError(
+          ERROR_CODES.CONFLICT,
+          'BOTH_IN_GROUPS',
+          involved.filter((m) => involves(m, keepId) && involves(m, removeId)).map((m) => m.id),
+        );
+      }
+      // 3. After the groups lock a group player can only be withdrawn (DIV-009), never merged.
+      if (memberships.some((m) => m.grp.locked)) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'GROUP_LOCKED');
 
-    // 1. Nobody in play, and no live referee lock (SCO-002).
-    const now = Date.now();
-    const live = involved.filter((m) => m.status === 'in_play' || (m.lockDeviceId && m.lockExpiry && m.lockExpiry.getTime() > now));
-    if (live.length > 0) throw new MergeRefusedError(ERROR_CODES.MATCH_ALREADY_LIVE, 'PLAYER_IN_PLAY', live.map((m) => m.id));
-
-    // 2. Two group members cannot become one (the group would hold him twice and he would meet himself).
-    if (keepMem && removeMem) {
-      throw new MergeRefusedError(
-        ERROR_CODES.CONFLICT,
-        'BOTH_IN_GROUPS',
-        involved.filter((m) => involves(m, keepId) && involves(m, removeId)).map((m) => m.id),
-      );
-    }
-
-    const hasStake = !!removeMem || removeMatches.length > 0;
-    if (hasStake) {
-      if (keep.status !== 'active') throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'KEPT_PLAYER_NOT_ACTIVE');
+      // 4. Different divisions are never merged; a placing means the division is final (BRK-004).
       if (keep.divisionId && remove.divisionId && keep.divisionId !== remove.divisionId) {
         throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'DIVISIONS_DIFFER', removeMatches.map((m) => m.id));
       }
-    }
+      if (keep.finalPlacing !== null || remove.finalPlacing !== null) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'FINAL_PLACING_SET');
 
-    // 3. A moved match must not give the kept player a match against himself, against the same
-    //    opponent twice, or two matches in one round of one stage.
-    const conflicting = new Set<string>();
-    const otherOf = (m: (typeof involved)[number], id: string) => (m.playerAId === id ? m.playerBId : m.playerAId);
-    for (const rm of removeMatches) {
-      const opponent = otherOf(rm, removeId);
-      if (opponent === keepId) {
-        conflicting.add(rm.id);
-        continue;
-      }
-      for (const km of keepMatches) {
-        if (km.id === rm.id) continue;
-        const sameSlot = km.divisionId === rm.divisionId && km.stage === rm.stage;
-        const sameOpponent = opponent !== null && otherOf(km, keepId) === opponent && (km.groupId ?? null) === (rm.groupId ?? null);
-        if (sameSlot && (sameOpponent || km.round === rm.round)) {
+      const hasStake = !!removeMem || removeMatches.length > 0;
+      if (hasStake && keep.status !== 'active') throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'KEPT_PLAYER_NOT_ACTIVE');
+
+      // 5. A moved match must not give the kept player a match against himself, against the same
+      //    opponent twice, or two matches in one round of one stage.
+      const conflicting = new Set<string>();
+      const otherOf = (m: (typeof involved)[number], id: string) => (m.playerAId === id ? m.playerBId : m.playerAId);
+      for (const rm of removeMatches) {
+        const opponent = otherOf(rm, removeId);
+        if (opponent === keepId) {
           conflicting.add(rm.id);
-          conflicting.add(km.id);
+          continue;
+        }
+        for (const km of keepMatches) {
+          if (km.id === rm.id) continue;
+          const sameSlot = km.divisionId === rm.divisionId && km.stage === rm.stage;
+          const sameOpponent = opponent !== null && otherOf(km, keepId) === opponent && (km.groupId ?? null) === (rm.groupId ?? null);
+          if (sameSlot && (sameOpponent || km.round === rm.round)) {
+            conflicting.add(rm.id);
+            conflicting.add(km.id);
+          }
         }
       }
-    }
-    if (conflicting.size > 0) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'MATCH_CONFLICT', [...conflicting]);
+      if (conflicting.size > 0) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'MATCH_CONFLICT', [...conflicting]);
 
-    // ---- apply ----
-    const when = new Date();
-    if (removeMem) {
-      await t.update(groupMemberships).set({ playerId: keepId, updatedAt: when }).where(eq(groupMemberships.id, removeMem.mem.id));
-      if (!keep.divisionId) {
-        await t.update(players).set({ divisionId: removeMem.grp.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
+      // The other records this one was a possible duplicate of: their flags are recomputed after the delete.
+      const pairIds =
+        remove.age === null
+          ? []
+          : (await findPossibleDuplicates(tx as unknown as Db, { name: remove.name, age: remove.age })).filter((id) => id !== removeId && id !== keepId);
+
+      // ---- apply ----
+      const when = new Date();
+      if (removeMem) {
+        await t.update(groupMemberships).set({ playerId: keepId, updatedAt: when }).where(eq(groupMemberships.id, removeMem.mem.id));
+        if (!keep.divisionId) {
+          await t.update(players).set({ divisionId: removeMem.grp.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
+        }
+      } else if (!keep.divisionId && removeMatches.length > 0 && remove.divisionId) {
+        await t.update(players).set({ divisionId: remove.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
       }
-    } else if (!keep.divisionId && removeMatches.length > 0 && remove.divisionId) {
-      await t.update(players).set({ divisionId: remove.divisionId, divisionManual: true, updatedAt: when }).where(eq(players.id, keepId));
-    }
 
-    for (const m of removeMatches) {
+      for (const m of removeMatches) {
+        await t
+          .update(matches)
+          .set({
+            playerAId: m.playerAId === removeId ? keepId : m.playerAId,
+            playerBId: m.playerBId === removeId ? keepId : m.playerBId,
+            winnerId: m.winnerId === removeId ? keepId : m.winnerId,
+            // Not updatedAt: it starts the no-show timer of a called match (SCO-011).
+            version: nextMatchVersion,
+          })
+          .where(eq(matches.id, m.id));
+      }
+
+      // A division's tie draw holds player ids (divisions.tie_draw); the draw is dropped, not guessed again.
       await t
-        .update(matches)
+        .update(divisions)
+        .set({ tieDraw: null })
+        .where(and(eq(divisions.tournamentId, TOURNAMENT_ID), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
+
+      // Deleting the record also removes its personal-link hash: that link stops working.
+      await t.delete(players).where(eq(players.id, removeId));
+
+      const flag = await recomputeDuplicateFlag(tx as unknown as Db, keepId, when);
+      for (const id of pairIds) await recomputeDuplicateFlag(tx as unknown as Db, id, when);
+
+      // The removed record's personal data must not outlive it (PRV-004 is the full deletion, #372):
+      // audit entries about that player (or naming its id in their copies) keep who/what/when, lose
+      // their before/after copies, and the ones about it point at the kept player. Stored (encrypted)
+      // request replies that mention the removed id are opened and cleared by clearRepliesMentioning
+      // (the row stays, so the request id is not reused).
+      const pattern = `%${removeId}%`;
+      await t
+        .update(auditEntries)
         .set({
-          playerAId: m.playerAId === removeId ? keepId : m.playerAId,
-          playerBId: m.playerBId === removeId ? keepId : m.playerBId,
-          winnerId: m.winnerId === removeId ? keepId : m.winnerId,
-          // Not updatedAt: it starts the no-show timer of a called match (SCO-011).
-          version: nextMatchVersion,
+          playerId: sql`case when ${auditEntries.playerId} = ${removeId}::uuid then ${keepId}::uuid else ${auditEntries.playerId} end`,
+          before: sql`case when ${auditEntries.before} is null then null when ${auditEntries.playerId} = ${removeId}::uuid or ${auditEntries.before}::text like ${pattern} then ${REMOVED_MARKER}::jsonb else ${auditEntries.before} end`,
+          after: sql`case when ${auditEntries.after} is null then null when ${auditEntries.playerId} = ${removeId}::uuid or ${auditEntries.after}::text like ${pattern} then ${REMOVED_MARKER}::jsonb else ${auditEntries.after} end`,
         })
-        .where(eq(matches.id, m.id));
-    }
-    // Deleting the record also removes its personal-link hash: that link stops working.
-    await t.delete(players).where(eq(players.id, removeId));
+        .where(or(eq(auditEntries.playerId, removeId), sql`${auditEntries.before}::text like ${pattern}`, sql`${auditEntries.after}::text like ${pattern}`));
+      await clearRepliesMentioning(tx as unknown as Db, removeId);
 
-    // The possible-duplicate flag of the kept record is recomputed from the data that is left.
-    // REG-004 compares name and age: a record without an age (#725) cannot be flagged.
-    const stillMatching =
-      keep.age === null
-        ? []
-        : (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age })).filter((id) => id !== keepId);
-    const flag = stillMatching.length > 0;
-    if (flag !== keep.isDuplicate) {
-      await t.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, keepId));
-    }
-
-    // The removed record's personal data must not outlive it (PRV-004 is the full deletion, #372):
-    // audit entries about that player keep who/what/when but lose their before/after copies and
-    // now point at the kept player; stored (encrypted) request replies that mention the removed id are
-    // opened and cleared by clearRepliesMentioning (the row stays, so the request id is not reused).
-    await t
-      .update(auditEntries)
-      .set({
+      await auditService.record(tx as unknown as Db, {
+        who: actorWho,
+        what: 'player.merge',
         playerId: keepId,
-        before: sql`case when ${auditEntries.before} is null then null else '{"removedByMerge":true}'::jsonb end`,
-        after: sql`case when ${auditEntries.after} is null then null else '{"removedByMerge":true}'::jsonb end`,
-      })
-      .where(eq(auditEntries.playerId, removeId));
-    await clearRepliesMentioning(tx as unknown as Db, removeId);
+        // No removed id here: nothing keeps a link to the deleted record (PRV-004).
+        before: { removedMatchCount: removeMatches.length },
+        after: {
+          keptPlayerId: keepId,
+          movedMatchIds: removeMatches.map((m) => m.id).sort(),
+          movedMembership: !!removeMem,
+          isDuplicate: flag,
+          ...(confirmedDifferent && !isPossibleDuplicate ? { confirmedDifferent: true } : {}),
+        },
+      });
 
-    await auditService.record(tx as unknown as Db, {
-      who: actorWho,
-      what: 'player.merge',
-      playerId: keepId,
-      before: { removedPlayerId: removeId, removedMatchCount: removeMatches.length },
-      after: {
-        keptPlayerId: keepId,
-        movedMatchIds: removeMatches.map((m) => m.id).sort(),
-        movedMembership: !!removeMem,
-        isDuplicate: flag,
-        ...(confirmedDifferent && !isPossibleDuplicate ? { confirmedDifferent: true } : {}),
-      },
-    });
+      // Live events (same transaction): tables that show a moved match refresh it; waiting matches also
+      // refresh their queue; standings and the bracket refresh when their data moved.
+      const tablesOf = (list: typeof removeMatches) => [...new Set(list.map((m) => m.tableId).filter((x): x is string => !!x))].sort();
+      const movedTables = tablesOf(removeMatches);
+      if (movedTables.length > 0) await emitRefresh(t, movedTables, 'match');
+      const queued = tablesOf(removeMatches.filter((m) => UNPLAYED.includes(m.status)));
+      if (queued.length > 0) await emitQueueChanged(t, queued);
+      if (removeMem || removeMatches.some((m) => m.stage === 'group')) await emitStandingsChanged(t, { tournamentId: TOURNAMENT_ID });
+      if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: TOURNAMENT_ID });
 
-    // Live events (same transaction): tables that show a moved match refresh it; waiting matches also
-    // refresh their queue; standings and the bracket refresh when their data moved.
-    const tablesOf = (list: typeof removeMatches) => [...new Set(list.map((m) => m.tableId).filter((x): x is string => !!x))].sort();
-    const movedTables = tablesOf(removeMatches);
-    if (movedTables.length > 0) await emitRefresh(t, movedTables, 'match');
-    const queued = tablesOf(removeMatches.filter((m) => UNPLAYED.includes(m.status)));
-    if (queued.length > 0) await emitQueueChanged(t, queued);
-    if (removeMem || removeMatches.some((m) => m.stage === 'group')) await emitStandingsChanged(t, { tournamentId: TOURNAMENT_ID });
-    if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: TOURNAMENT_ID });
-
-    return { keptId: keepId, removedId: removeId, movedMatches: removeMatches.length, movedMembership: !!removeMem };
+      return { keptId: keepId, movedMatches: removeMatches.length, movedMembership: !!removeMem };
     };
 
     if (!options.requestId) return merge();

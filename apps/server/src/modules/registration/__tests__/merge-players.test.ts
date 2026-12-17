@@ -51,7 +51,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       const before = (await db.select().from(auditEntries)).length;
 
       const result = await mergePlayers(db, keep.player.id, dup.player.id);
-      expect(result).toEqual({ keptId: keep.player.id, removedId: dup.player.id, movedMatches: 0, movedMembership: false });
+      expect(result).toEqual({ keptId: keep.player.id, movedMatches: 0, movedMembership: false });
 
       const rows = await db.select().from(players);
       expect(rows).toHaveLength(1);
@@ -69,7 +69,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
     }
   });
 
-  it('REG-004 AC2: the removed player\'s group place and matches move to the kept player in a locked group; versions rise; live events go out', async () => {
+  it('REG-004 AC2: the removed player\'s group place and matches move to the kept player in an open group; versions rise; live events go out', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { division, mk } = await fixture(db);
@@ -77,7 +77,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       const r = await mk('Eva Kráľová', 28); // the duplicate in the group
       const c = await mk('Lucia Szabová', 29);
       const k = await mk('eva kralova', 28); // kept, in the pool
-      await addGroup(db, division.id, 'g1', [a.player.id, r.player.id, c.player.id], true);
+      await addGroup(db, division.id, 'g1', [a.player.id, r.player.id, c.player.id]);
       await addMatch(db, { id: 'm1', divisionId: division.id, groupId: 'g1', round: 1, playerAId: a.player.id, playerBId: r.player.id, tableId: 't1', queuePosition: 1 });
       await addMatch(db, { id: 'm2', divisionId: division.id, groupId: 'g1', round: 2, playerAId: r.player.id, playerBId: c.player.id, status: 'completed', winnerId: r.player.id });
       await addMatch(db, { id: 'm3', divisionId: division.id, groupId: 'g1', round: 3, playerAId: a.player.id, playerBId: c.player.id });
@@ -157,11 +157,33 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       await addMatch(db, { id: 'p2', divisionId: division.id, stage: 'playoff', round: 2, playerAId: g2.player.id, playerBId: opp.player.id });
       expect(await refuse(g1.player.id, g2.player.id)).toMatchObject({ code: 'CONFLICT', reason: 'MATCH_CONFLICT', matchIds: ['p1', 'p2'] });
 
+      // a locked group: the group player can only be withdrawn (DIV-009)
+      const h1 = await mk('Milan Kučera', 44);
+      const h2 = await mk('milan kucera', 44);
+      const h3 = await mk('Mária Kováčová', 45);
+      const h4 = await mk('Peter Novák', 46);
+      await addGroup(db, division.id, 'g3', [h1.player.id, h3.player.id, h4.player.id], true);
+      expect(await refuse(h2.player.id, h1.player.id)).toMatchObject({ code: 'CONFLICT', reason: 'GROUP_LOCKED', matchIds: [] });
+
+      // a final placing: the division is final
+      const i1 = await mk('Peter Hudák', 41);
+      const i2 = await mk('peter hudak', 41);
+      await db.update(players).set({ finalPlacing: 2 }).where(eq(players.id, i1.player.id));
+      expect(await refuse(i2.player.id, i1.player.id)).toMatchObject({ code: 'CONFLICT', reason: 'FINAL_PLACING_SET' });
+
+      // different divisions are refused even when neither record has a place or matches
+      const j1 = await mk('Ivana Lacková', 27);
+      const j2 = await mk('ivana lackova', 27);
+      await db.update(players).set({ divisionId: other.id }).where(eq(players.id, j1.player.id));
+      await db.update(players).set({ divisionId: division.id }).where(eq(players.id, j2.player.id));
+      expect(await refuse(j1.player.id, j2.player.id)).toMatchObject({ code: 'CONFLICT', reason: 'DIVISIONS_DIFFER', matchIds: [] });
+
       // nothing was changed by any refusal
-      expect(await db.select().from(players)).toHaveLength(13);
+      expect(await db.select().from(players)).toHaveLength(13 + 8);
       expect((await db.select().from(auditEntries)).filter((x) => x.what === 'player.merge')).toHaveLength(0);
       const [still] = await db.select().from(matches).where(eq(matches.id, 'p2'));
       expect(still.playerAId).toBe(g2.player.id);
+      expect((await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, 'g3'))).map((m) => m.playerId).sort()).toEqual([h1.player.id, h3.player.id, h4.player.id].sort());
     } finally {
       await cleanup();
     }
@@ -191,7 +213,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       expect(await db.select().from(players)).toHaveLength(2);
       await holder.query('COMMIT');
       await holder.end();
-      expect((await pending).removedId).toBe(dup.player.id);
+      expect((await pending).keptId).toBe(keep.player.id);
     } finally {
       await cleanup();
     }
@@ -205,7 +227,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       const r = await mk('Eva Kráľová', 28);
       const k = await mk('eva kralova', 28);
       await db.update(players).set({ age: null, sex: null }).where(eq(players.id, k.player.id));
-      await addGroup(db, division.id, 'g1', [a.player.id, r.player.id], true);
+      await addGroup(db, division.id, 'g1', [a.player.id, r.player.id]);
       await addMatch(db, { id: 'm1', divisionId: division.id, groupId: 'g1', playerAId: a.player.id, playerBId: r.player.id, status: 'completed', winnerId: a.player.id });
       await db.insert(games).values([
         { id: 'gm1-1', matchId: 'm1', index: 1, pointsA: 11, pointsB: 7 },
@@ -256,6 +278,34 @@ describe('REG-004 AC2: merging two duplicate players', () => {
     }
   });
 
+  it('REG-004 AC2: a record another duplicate was flagged for is unflagged when the merge removes the match; the tie draw and audit copies naming the removed id are cleared', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { division, mk } = await fixture(db);
+      const keep = await mk('Ján Novák', 30);
+      const removed = await mk('Jana Kováčová', 30);
+      const other = await mk('Jana Kovacova', 30); // flagged only because of the removed record
+      expect(other.player.isDuplicate).toBe(true);
+      await db.update(players).set({ divisionId: division.id }).where(eq(players.id, removed.player.id));
+      await db.update(divisions).set({ tieDraw: { playerIds: [removed.player.id, keep.player.id] } }).where(eq(divisions.id, division.id));
+      await db.insert(auditEntries).values({ who: 'admin@tournaments.sk', what: 'score_change', before: { winnerId: removed.player.id }, after: { winnerId: keep.player.id }, playerId: null });
+
+      await expect(mergePlayers(db, keep.player.id, removed.player.id)).rejects.toMatchObject({ reason: 'NOT_A_DUPLICATE' });
+      await mergePlayers(db, keep.player.id, removed.player.id, 'admin@tournaments.sk', { confirmDifferent: true });
+
+      const [o] = await db.select().from(players).where(eq(players.id, other.player.id));
+      expect(o.isDuplicate).toBe(false);
+      const [d] = await db.select().from(divisions).where(eq(divisions.id, division.id));
+      expect(d.tieDraw).toBeNull();
+      const [score] = await db.select().from(auditEntries).where(eq(auditEntries.what, 'score_change'));
+      expect(score.before).toEqual({ removedByMerge: true });
+      expect(score.after).toEqual({ winnerId: keep.player.id }); // names the kept player only
+      expect(JSON.stringify(await db.select().from(auditEntries))).not.toContain(removed.player.id);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('REG-004 AC2 & PLT-001: POST /api/admin/players/merge needs an admin, validates ids, 404 for unknown, merges once per request id with a reply that holds ids and counts only', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
@@ -287,6 +337,9 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       expect(ok.status).toBe(200);
       const text = await ok.text();
       expect(text).not.toMatch(/Nov|jan/i);
+      // the answer carries only what the admin screen needs: no removed id
+      expect(Object.keys(JSON.parse(text)).sort()).toEqual(['keptId', 'movedMatches', 'movedMembership']);
+      expect(text).not.toContain(dup.player.id);
       const replay = await post('req-m4', { keepId: keep.player.id, removeId: dup.player.id });
       expect(replay.headers.get('X-Idempotent-Replay')).toBe('true');
       expect(await replay.text()).toBe(text);

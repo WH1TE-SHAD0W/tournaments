@@ -51,12 +51,13 @@ const advisoryKey = (name: string) => `(((classid::bigint << 32) | objid::bigint
 const NOT_GRANTED = `select pid from pg_locks where locktype = 'advisory' and not granted`;
 
 describe('REG-004 AC2: a merge refused or ordered against other writers', () => {
-  it('REG-004 AC2: CHANGED_MEANWHILE: a division written without any lock while the merge waits for the rows refuses the merge and changes nothing', async () => {
+  it('REG-004 AC2: a division written without any lock while the merge waits for the rows is read after the wait: the merge refuses DIVISIONS_DIFFER and changes nothing', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
     try {
-      const { other, mk } = await fixture(db);
+      const { division, other, mk } = await fixture(db);
       const keep = await mk('Ján Novák');
       const dup = await mk('jan novak');
+      await db.update(players).set({ divisionId: division.id }).where(eq(players.id, keep.player.id));
       const writer = await connect(connectionString);
       await writer.query('BEGIN');
       await writer.query('UPDATE players SET division_id = $1 WHERE id = $2', [other.id, dup.player.id]);
@@ -64,7 +65,7 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       await waitUntil(db, `select 1 from pg_locks where locktype in ('transactionid','tuple') and not granted`);
       await writer.query('COMMIT');
       await writer.end();
-      expect(await outcome).toMatchObject({ code: 'CONFLICT', reason: 'CHANGED_MEANWHILE' });
+      expect(await outcome).toMatchObject({ code: 'CONFLICT', reason: 'DIVISIONS_DIFFER' });
       expect(await db.select().from(players)).toHaveLength(2);
     } finally {
       await cleanup();
