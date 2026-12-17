@@ -16,6 +16,7 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
 import { Route as RegisterConfirmationTokenRouteImport } from './routes/register.confirmation.$token'
@@ -55,6 +56,11 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSignInRoute = AdminSignInRouteImport.update({
+  id: '/admin_/sign-in',
+  path: '/admin/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/admin/sign-in': typeof AdminSignInRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
   '/tv': typeof TvRoute
+  '/admin/sign-in': typeof AdminSignInRoute
   '/register': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/admin_/sign-in': typeof AdminSignInRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
@@ -119,6 +128,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/admin/sign-in'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/player'
     | '/referee'
     | '/tv'
+    | '/admin/sign-in'
     | '/register'
     | '/register/confirmation/$token'
     | '/register/confirmation'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/admin_/sign-in'
     | '/register/'
     | '/register/confirmation/$token'
     | '/register/confirmation/'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   RefereeRoute: typeof RefereeRoute
   RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
+  AdminSignInRoute: typeof AdminSignInRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/sign-in': {
+      id: '/admin_/sign-in'
+      path: '/admin/sign-in'
+      fullPath: '/admin/sign-in'
+      preLoaderRoute: typeof AdminSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register/': {
       id: '/register/'
       path: '/'
@@ -256,6 +276,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeRoute: RefereeRoute,
   RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
+  AdminSignInRoute: AdminSignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

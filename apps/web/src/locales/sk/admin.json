@@ -1,5 +1,42 @@
 {
   "admin": {
     "title": "Správa turnaja"
+  },
+  "signIn": {
+    "homeLabel": "Domov turnaja Rally",
+    "brand": "Rally",
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Prihlásenie správcu",
+    "subtitle": "Prihláste sa e-mailom a heslom a spravujte turnaj.",
+    "note": "Prístup len pre správcov turnaja",
+    "heading": "Prihlásenie",
+    "description": "Zadajte e-mail a heslo správcu.",
+    "email": {
+      "label": "E-MAIL"
+    },
+    "password": {
+      "label": "HESLO"
+    },
+    "submit": "Prihlásiť sa",
+    "submitting": "Prihlasuje sa...",
+    "checking": "Overuje sa prihlásenie...",
+    "alreadyTitle": "Už ste prihlásený",
+    "alreadyText": "Môžete pokračovať do správy turnaja.",
+    "continue": "Pokračovať do správy",
+    "signOut": "Odhlásiť sa",
+    "error": {
+      "empty": "Zadajte e-mail a heslo.",
+      "invalid": "E-mail alebo heslo nesúhlasí.",
+      "notVerified": "E-mail ešte nie je overený. Overte ho odkazom v e-maile.",
+      "network": "Nie je spojenie so serverom. Skontrolujte pripojenie a skúste to znova.",
+      "rateLimited": "Príliš veľa pokusov. Skúste to neskôr.",
+      "rateLimitedMinutes_one": "Príliš veľa pokusov. Skúste to znova o {{count}} minútu.",
+      "rateLimitedMinutes_few": "Príliš veľa pokusov. Skúste to znova o {{count}} minúty.",
+      "rateLimitedMinutes_many": "Príliš veľa pokusov. Skúste to znova o {{count}} minúty.",
+      "rateLimitedMinutes_other": "Príliš veľa pokusov. Skúste to znova o {{count}} minút.",
+      "rateLimitedMinutes": "Príliš veľa pokusov. Skúste to znova o {{count}} minút.",
+      "signOut": "Odhlásenie sa nepodarilo. Skúste to znova.",
+      "general": "Prihlásenie sa nepodarilo. Skúste to znova."
+    }
   }
 }
