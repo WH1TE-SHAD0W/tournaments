@@ -140,6 +140,10 @@ describe('REG-005 AC2: the review screen accepts on the real server', () => {
   it('REG-005 AC2: a full cap refuses the accept, and after the cap is raised the same player is accepted and the table shows him active', async () => {
     await seed({ cap: CAP });
     renderScreen();
+    // The order comes from the server's ISO times: Ján registered on the 2nd, Lucia on the 3rd (REG-005 AC2).
+    await reviewItem('Ján Varga');
+    const order = Array.from(document.querySelectorAll('li.admin-review-item')).map((li) => li.querySelector('strong')?.textContent);
+    expect(order).toEqual(['Ján Varga', 'Lucia Horváthová']);
     fireEvent.click(acceptButton(await reviewItem('Ján Varga')));
     expect(await within(await reviewItem('Ján Varga')).findByRole('alert')).toHaveTextContent('Turnaj je plný, preto hráča nemožno prijať.');
     expect((await database.db.select().from(players)).find((p) => p.id === WAITLIST_ID)?.status).toBe('waitlist');

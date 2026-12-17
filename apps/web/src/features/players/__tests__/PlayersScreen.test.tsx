@@ -266,8 +266,10 @@ describe('ADM-003 AC1: the admin players list', () => {
       },
     });
     renderScreen();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nastala neočakávaná chyba servera');
-    fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
+    // The review has its own read and its own panel (REG-005 AC2): this test looks at the table's panel.
+    const panel = (await screen.findByText(/Nastala neočakávaná chyba servera/)).closest('.admin-players-error') as HTMLElement;
+    expect(panel).toHaveAttribute('role', 'alert');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Skúsiť znova' }));
     expect(await screen.findByText('Mária Kováčová')).toBeInTheDocument();
     expect(calls).toBe(2);
   });

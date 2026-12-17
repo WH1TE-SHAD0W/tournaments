@@ -54,6 +54,14 @@ export function PlayersScreen() {
   /** The withdraw confirmation and the row button that opened it (REG-007 AC1). */
   const [withdrawing, setWithdrawing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
+  /** Changes on every new action: the review clears its accepted notice then (REG-005 AC2). */
+  const [actionToken, setActionToken] = useState(0);
+
+  /** Another action on the screen: the notice and the review's accepted notice go. */
+  function clearNotices() {
+    setNotice(null);
+    setActionToken((n) => n + 1);
+  }
   /** Set by a successful move: the notice takes the focus when it is shown (DIV-003 AC2, keyboard and screen reader). */
   const focusNoticeNext = useRef(false);
 
@@ -87,6 +95,9 @@ export function PlayersScreen() {
   });
   // The review of the waiting players reads the whole list, not the search or the division filter.
   const waiting = waitingOldestFirst(everyone.data ?? []);
+  const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
+  // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
+  const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
   const rows = players.data ?? [];
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
@@ -172,7 +183,7 @@ export function PlayersScreen() {
   }, [withdrawing]);
 
   function openWithdraw(player: AdminPlayer, opener: HTMLElement) {
-    setNotice(null);
+    clearNotices();
     setWithdrawing({ player, opener });
   }
 
@@ -201,12 +212,12 @@ export function PlayersScreen() {
   }
 
   function openAdd(opener: HTMLElement) {
-    setNotice(null);
+    clearNotices();
     setForm({ mode: { kind: 'add' }, opener });
   }
 
   function openEdit(player: AdminPlayer, opener: HTMLElement) {
-    setNotice(null);
+    clearNotices();
     setForm({ mode: { kind: 'edit', player }, opener });
   }
 
@@ -236,7 +247,7 @@ export function PlayersScreen() {
   }
 
   let body: ReactNode;
-  if (players.isError) {
+  if (players.isError && players.data === undefined) {
     body = (
       <div className="admin-players-error" role="alert">
         <p>{errorText(players.error)}</p>
@@ -312,10 +323,16 @@ export function PlayersScreen() {
         </div>
         <PendingReview
           waiting={waiting}
+          everyone={everyone.data ?? []}
           loaded={everyone.data !== undefined}
-          onAcceptStart={() => setNotice(null)}
+          loadFailed={everyone.isError}
+          activeCount={activeCount}
+          actionToken={actionToken}
+          dialogOpen={withdrawing !== null}
+          onAcceptStart={clearNotices}
           onChanged={refreshAfterChange}
           onRefuse={openWithdraw}
+          onRetryLoad={() => void everyone.refetch()}
           refuseDisabled={withdrawing !== null || form !== null}
         />
         {notice && (
@@ -339,7 +356,7 @@ export function PlayersScreen() {
             hiddenCount={hiddenCount}
             divisions={divisionOptions}
             onStart={() => {
-              setNotice(null);
+              clearNotices();
               setMoving(true);
             }}
             onEnd={() => setMoving(false)}
@@ -347,7 +364,7 @@ export function PlayersScreen() {
             onRefreshList={refreshAfterChange}
           />
         )}
-        {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
+        {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawingNow ?? withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
         {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
           <div className="admin-players-error" role="alert">
@@ -356,6 +373,11 @@ export function PlayersScreen() {
               {t('states.error.retry')}
             </button>
           </div>
+        )}
+        {players.isError && players.data !== undefined && (
+          <p className="admin-form-error" role="alert">
+            {t('states.error.refresh')}
+          </p>
         )}
         {body}
         {/* The count only once an answer is shown: never "0" while the list is loading or after a failed answer. */}
