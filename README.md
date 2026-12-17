@@ -43,6 +43,8 @@ full acceptance criteria.
 - **Implemented:**
   - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The screens are in `apps/web/src/features/admin/`: sign-in at `/admin/sign-in`, forgotten password, reset and email verification, and a session guard that sends every other `/admin` path to the sign-in screen.
   - `ADM-004`: The admin sets and changes the shared referee PIN on the setup screen (4 to 8 digits, leading zeros kept; the confirmation and warning before a change). The server stores only a hash, answers whether one is set, bumps the PIN version so every referee cookie is refused, and writes an audit entry without the PIN (`apps/web/src/features/setup/RefereePinPanel.tsx`, `apps/server/src/modules/tournament/`).
+- **Partially delivered (ADM-002 item 2 only; the other items await their issues):**
+  - `ADM-002` item 2: The admin starts the tournament (Koncept to Prebieha) and completes it (Prebieha to Ukončený) on the setup screen. Each step is asked first in a dialog that names what changes and lists what is still missing (a warning only). A lost answer is sent again with the same request id; a refused step reads the record again and says so (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`; server: `apps/server/src/modules/tournament/routes.ts`, `service.ts`).
 
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
 - **Implemented:**
