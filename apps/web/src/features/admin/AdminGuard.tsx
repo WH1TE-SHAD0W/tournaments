@@ -34,7 +34,10 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   });
 
   const state = query.data;
-  if (state === 'signed-in') seenSignedIn.current = true;
+
+  useEffect(() => {
+    if (state === 'signed-in') seenSignedIn.current = true;
+  }, [state]);
 
   useEffect(() => {
     if (state !== 'signed-out') return;

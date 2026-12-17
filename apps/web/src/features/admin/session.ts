@@ -20,7 +20,7 @@ const AUTH_SCREENS = new Set(['/admin/sign-in', '/admin/forgot-password', '/admi
  */
 export function safeAdminPath(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 512) return null;
-  if (!value.startsWith('/admin') || value.includes('\\') || /[\u0000-\u001f]/.test(value)) return null;
+  if (!value.startsWith('/admin') || value.includes('\\') || [...value].some((c) => c.charCodeAt(0) < 32)) return null;
   let url: URL;
   try {
     url = new URL(value, 'http://app.invalid');
