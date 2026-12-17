@@ -13,19 +13,19 @@ import { divisions } from '../../divisions/schema.js';
 import { createLogger } from '../../../lib/logger.js';
 
 describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verification and submission check', () => {
-  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (default 10 per 10 minutes), responding with 429 and Retry-After header when exceeded', async () => {
+  it('REG-002 AC4, PLT-004 AC1, AC2 & PLT-001 AC1: POST /api/register rate limits registrations per IP (limit set to 10 through REGISTRATION_RATE_LIMIT; the default is 600), responding with 429 and Retry-After header when exceeded', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
     const { db, connectionString, cleanup } = await createTestDatabase();
+    process.env.REGISTRATION_RATE_LIMIT = '10';
     try {
       if (connectionString) {
         process.env.DATABASE_URL = connectionString;
       }
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db });
 
       // Open registration
-      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const resOpen = await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-rl' },
@@ -76,6 +76,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       expect(json429.code).toBe('RATE_LIMITED');
       expect(json429.retryAfter).toBeGreaterThan(0);
     } finally {
+      delete process.env.REGISTRATION_RATE_LIMIT;
       if (oldDbUrl === undefined) {
         delete process.env.DATABASE_URL;
       } else {
@@ -93,11 +94,10 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
         process.env.DATABASE_URL = connectionString;
       }
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db });
 
       // Open registration
-      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-cap' },
@@ -177,7 +177,6 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       }
 
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db });
 
       // 1. Initially registration is closed
@@ -226,7 +225,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       expect(submitMissingTRes.status).toBe(400);
 
       // 2. Open registration
-      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const resOpen = await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-1' },
@@ -324,10 +323,9 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
 
       const logLines: string[] = [];
       const logger = createLogger((line) => logLines.push(line));
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db, logger });
 
-      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const resOpen = await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-token-test' },
@@ -489,10 +487,9 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
         process.env.DATABASE_URL = connectionString;
       }
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = createApp({ db });
 
-      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const tournamentAdminApp = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const resOpen = await tournamentAdminApp.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-approval' },

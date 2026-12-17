@@ -51,12 +51,16 @@ vi.mock('@/lib/api', () => ({
 }));
 
 describe('REG-003 AC1: Registration, confirmation page, and personal link storage', () => {
+// Counts the widgets the form drew: the site key arrives from the server, then the widget.
+let widgetDrawn = 0;
+
   afterEach(() => {
     cleanup();
   });
 
   beforeEach(() => {
     localStorage.clear();
+    widgetDrawn = 0;
     vi.clearAllMocks();
     vi.stubGlobal(
       'fetch',
@@ -67,6 +71,7 @@ describe('REG-003 AC1: Registration, confirmation page, and personal link storag
     );
     window.turnstile = {
       render: (_container, options) => {
+        widgetDrawn += 1;
         options.callback('test-turnstile-token');
         return 'widget-1';
       },
@@ -84,6 +89,7 @@ describe('REG-003 AC1: Registration, confirmation page, and personal link storag
     });
 
     const { container } = render(<PlayerRegistration />);
+    await waitFor(() => expect(widgetDrawn).toBeGreaterThan(0));
 
     fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: 'Jakub Kováč' } });
     fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: '24' } });

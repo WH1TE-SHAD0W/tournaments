@@ -1,81 +1,140 @@
-import { eq } from 'drizzle-orm';
-import pg from 'pg';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import * as schema from '../../db/schema.js';
-import { user, account } from './schema.js';
+import { and, eq, sql } from 'drizzle-orm';
+import type { Db } from '../../lib/db.js';
 import { createLogger } from '../../lib/logger.js';
+import { account, user } from './schema.js';
+import {
+  HASHED_PASSWORD_SQL_PATTERN,
+  assertPasswordLength,
+  hashAdminPassword,
+  normalizeEmail,
+  safeDbErrorCode,
+} from './credentials.js';
 
 const logger = createLogger();
 
+interface AdminSeed {
+  slot: 1 | 2;
+  email: string;
+  password: string;
+  name: string;
+}
+
 /**
- * Seeds admin accounts defined in environment variables on server start (ADM-001 AC3).
- * Ensures admins exist with correct hashed passwords and 'admin' role.
- * Values and passwords are never logged (FAC-016 / pii-sanitizer).
+ * Reads ADMIN_1_* and ADMIN_2_* (ADM-001 AC3). An empty value counts as not set; a half-filled
+ * pair or a short password throws with the variable's name, never its value (FAC-016).
  */
-export async function seedAdmins(providedDb?: unknown): Promise<void> {
-  let db: ReturnType<typeof drizzle<typeof schema>>;
-  let pool: pg.Pool | undefined;
-
-  if (providedDb) {
-    db = providedDb as ReturnType<typeof drizzle<typeof schema>>;
-  } else {
-    const connectionString = process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments';
-    pool = new pg.Pool({ connectionString });
-    db = drizzle(pool, { schema });
+export function readAdminSeeds(env: NodeJS.ProcessEnv = process.env): AdminSeed[] {
+  const seeds: AdminSeed[] = [];
+  for (const slot of [1, 2] as const) {
+    const email = env[`ADMIN_${slot}_EMAIL`]?.trim();
+    const password = env[`ADMIN_${slot}_PASSWORD`];
+    const name = env[`ADMIN_${slot}_NAME`]?.trim() || (slot === 1 ? 'Admin One' : 'Admin Two');
+    if (!email && !password) {
+      continue;
+    }
+    if (!email) {
+      throw new Error(`ADMIN_${slot}_EMAIL must be set together with ADMIN_${slot}_PASSWORD`);
+    }
+    if (!password) {
+      throw new Error(`ADMIN_${slot}_PASSWORD must be set together with ADMIN_${slot}_EMAIL`);
+    }
+    assertPasswordLength(password, `ADMIN_${slot}_PASSWORD`);
+    seeds.push({ slot, email: normalizeEmail(email), password, name });
   }
+  return seeds;
+}
 
-  const adminEmail1 = process.env.ADMIN_1_EMAIL;
-  const adminPass1 = process.env.ADMIN_1_PASSWORD;
-  const adminName1 = process.env.ADMIN_1_NAME || 'Admin One';
-
-  const adminEmail2 = process.env.ADMIN_2_EMAIL;
-  const adminPass2 = process.env.ADMIN_2_PASSWORD;
-  const adminName2 = process.env.ADMIN_2_NAME || 'Admin Two';
-
-  const adminsToSeed = [
-    { email: adminEmail1, password: adminPass1, name: adminName1 },
-    { email: adminEmail2, password: adminPass2, name: adminName2 },
-  ];
-
+/**
+ * Creates the admin accounts from the environment that do not exist yet (ADM-001 AC3).
+ * - Password hashed with Better Auth's own function; the account counts as verified.
+ * - An existing account is never changed.
+ * - Two instances starting at once: the unique email index decides. The loser's insert waits for
+ *   the winner's transaction and then does nothing, so each account is created once. No lock is
+ *   taken before a read, because nothing is read first.
+ * - Nothing about the accounts is logged, the email address included (FAC-016).
+ * - Credential accounts that an older version stored with an unhashed password are hashed in
+ *   place (the stored value was meant to be that password), so no readable password stays.
+ */
+export async function seedAdmins(db: Db, env: NodeJS.ProcessEnv = process.env): Promise<{ created: number; rehashed: number }> {
+  const seeds = readAdminSeeds(env);
+  let failureCode: string | undefined;
   try {
-    for (const admin of adminsToSeed) {
-      if (!admin.email || !admin.password) {
-        continue;
-      }
+    return await seedAdminsUnsafe(db, seeds);
+  } catch (err) {
+    // Never log or rethrow Drizzle's text: it carries the query's values (FAC-016).
+    failureCode = safeDbErrorCode(err);
+  }
+  logger.error('Failed to create the admin accounts', { code: failureCode });
+  throw new Error(`ADMIN_SEED_FAILED (${failureCode})`);
+}
 
-      const existing = await db.select().from(user).where(eq(user.email, admin.email)).limit(1);
-      if (existing.length === 0) {
-        const now = new Date();
-        const userId = `admin-${globalThis.crypto.randomUUID()}`;
-        
-        await db.insert(user).values({
+async function seedAdminsUnsafe(db: Db, seeds: AdminSeed[]): Promise<{ created: number; rehashed: number }> {
+  let created = 0;
+
+  for (const seed of seeds) {
+    const passwordHash = await hashAdminPassword(seed.password);
+    const didCreate = await db.transaction(async (tx) => {
+      const now = new Date();
+      const userId = `admin-${globalThis.crypto.randomUUID()}`;
+      const inserted = await tx
+        .insert(user)
+        .values({
           id: userId,
-          name: admin.name,
-          email: admin.email,
+          name: seed.name,
+          email: seed.email,
           emailVerified: true,
           role: 'admin',
           createdAt: now,
           updatedAt: now,
-        });
-
-        await db.insert(account).values({
-          id: `acc-${globalThis.crypto.randomUUID()}`,
-          accountId: userId,
-          providerId: 'credential',
-          userId: userId,
-          password: admin.password,
-          createdAt: now,
-          updatedAt: now,
-        });
-
-        logger.info('Seeded admin account from environment', { email: admin.email });
+        })
+        .onConflictDoNothing({ target: user.email })
+        .returning({ id: user.id });
+      if (inserted.length === 0) {
+        return false;
       }
-    }
-  } catch (err) {
-    logger.error('Failed to seed admin account', { err: String(err) });
-  } finally {
-    if (pool) {
-      await pool.end();
+      await tx.insert(account).values({
+        id: `acc-${globalThis.crypto.randomUUID()}`,
+        accountId: userId,
+        providerId: 'credential',
+        userId,
+        password: passwordHash,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return true;
+    });
+    if (didCreate) {
+      created += 1;
     }
   }
+
+  const rehashed = await rehashUnhashedPasswords(db);
+  logger.info('Admin accounts checked at start', { created, rehashed });
+  return { created, rehashed };
+}
+
+async function rehashUnhashedPasswords(db: Db): Promise<number> {
+  const unhashed = await db
+    .select({ id: account.id, password: account.password })
+    .from(account)
+    .where(
+      and(
+        eq(account.providerId, 'credential'),
+        sql`${account.password} is not null and ${account.password} !~ ${HASHED_PASSWORD_SQL_PATTERN}`,
+      ),
+    );
+  let count = 0;
+  for (const row of unhashed) {
+    if (!row.password) {
+      continue;
+    }
+    // Conditional on the stored value still being the readable one, so a concurrent start does not hash twice.
+    const updated = await db
+      .update(account)
+      .set({ password: await hashAdminPassword(row.password), updatedAt: new Date() })
+      .where(and(eq(account.id, row.id), eq(account.password, row.password)))
+      .returning({ id: account.id });
+    count += updated.length;
+  }
+  return count;
 }

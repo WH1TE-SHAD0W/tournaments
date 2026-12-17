@@ -33,48 +33,20 @@ export function createRateLimitService(): RateLimitService {
       const now = new Date();
       const windowStartThreshold = new Date(now.getTime() - windowMs);
 
-      const res = await db.transaction(async (tx) => {
-        const existing = await tx
-          .select()
-          .from(rateLimits)
-          .where(eq(rateLimits.key, key))
-          .limit(1);
-
-        if (existing.length === 0) {
-          await tx.insert(rateLimits).values({
-            key,
-            count: 1,
-            windowStart: now,
-          });
-          return { count: 1, windowStart: now };
-        }
-
-        const record = existing[0];
-        const recordWindowStart = new Date(record.windowStart);
-
-        if (recordWindowStart < windowStartThreshold) {
-          // Window expired, reset window
-          await tx
-            .update(rateLimits)
-            .set({
-              count: 1,
-              windowStart: now,
-            })
-            .where(eq(rateLimits.key, key));
-          return { count: 1, windowStart: now };
-        }
-
-        // Within window, increment count
-        const updated = await tx
-          .update(rateLimits)
-          .set({
-            count: sql`${rateLimits.count} + 1`,
-          })
-          .where(eq(rateLimits.key, key))
-          .returning({ count: rateLimits.count });
-
-        return { count: updated[0].count, windowStart: recordWindowStart };
-      });
+      // One atomic upsert: concurrent first hits cannot collide on the primary key, and the
+      // counter increment is a single statement (the row lock is held only for its duration).
+      const upserted = await db.execute(sql`
+        INSERT INTO rate_limits (key, count, window_start)
+        VALUES (${key}, 1, ${now})
+        ON CONFLICT (key) DO UPDATE SET
+          count = CASE WHEN rate_limits.window_start < ${windowStartThreshold}
+                       THEN 1 ELSE rate_limits.count + 1 END,
+          window_start = CASE WHEN rate_limits.window_start < ${windowStartThreshold}
+                              THEN ${now} ELSE rate_limits.window_start END
+        RETURNING count, window_start
+      `);
+      const row = upserted.rows[0] as { count: number; window_start: Date | string };
+      const res = { count: Number(row.count), windowStart: new Date(row.window_start) };
 
       const allowed = res.count <= max;
       let retryAfterSeconds = 0;
@@ -129,17 +101,25 @@ export function createRateLimitService(): RateLimitService {
   };
 }
 
-export function getClientIp(c: Context): string {
-  // Cloudflare header only behind tunnel / proxy
-  const cfIp = c.req.header('cf-connecting-ip');
+/**
+ * The visitor's address from the proxy headers: Cloudflare's header (only behind the tunnel / a proxy),
+ * else the first `x-forwarded-for` entry. Shared by the rate limits and the live hub's socket caps.
+ */
+export function clientAddressFromHeaders(header: (name: string) => string | undefined): string | undefined {
+  const cfIp = header('cf-connecting-ip')?.trim();
   if (cfIp) {
     return cfIp;
   }
-  const forwarded = c.req.header('x-forwarded-for');
+  const forwarded = header('x-forwarded-for');
   if (forwarded) {
-    return forwarded.split(',')[0].trim();
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
   }
-  return '127.0.0.1';
+  return undefined;
+}
+
+export function getClientIp(c: Context): string {
+  return clientAddressFromHeaders((name) => c.req.header(name)) ?? '127.0.0.1';
 }
 
 export function createRateLimitMiddleware(db: Db, options: RateLimitOptions = {}): MiddlewareHandler {

@@ -28,10 +28,8 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
         }),
         refereePinHash: 'dummyhash',
       });
-
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
-        new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth))
+        new Hono().route('/api/tournament', createTournamentRoutes(db))
       );
 
       // GET tournament details (ADM-002 AC1)

@@ -37,7 +37,7 @@ describe('PLT-001 AC2: stored replies are encrypted, answer one route, and expir
       process.env.DATABASE_URL = t.connectionString;
       await getOrCreateTournament(t.db);
       await t.db.update(tournaments).set({ settings: JSON.stringify({ phoneEnabled: true, emailEnabled: true }) });
-      const open = new Hono().route('/api/tournament', createTournamentRoutes(t.db, async (_c, next) => next()));
+      const open = new Hono().route('/api/tournament', createTournamentRoutes(t.db));
       const opened = (await (
         await open.request('/api/tournament', {
           method: 'PATCH',

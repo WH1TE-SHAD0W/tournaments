@@ -1,0 +1,73 @@
+/* The players list and its add-and-edit form. Rules come from the prototype's app/admin/admin.css and admin-polish.css
+   (panel, panel heading, player toolbar, search, select, data table, avatar, field, buttons, footer). Sizes are larger
+   than the prototype's 6-9 px where a phone reader needs them: table text 12 px, names 13 px, inputs 16 px (no zoom on
+   iOS). The table scrolls sideways inside its own box; the page never does. */
+.admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.admin-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+.admin-panel-heading > div > span { color: var(--muted-foreground); font: 600 9px var(--font-mono); letter-spacing: .09em; }
+.admin-panel-heading h2 { margin: 4px 0 0; font-size: 16px; letter-spacing: -.03em; }
+.admin-table-footer { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; color: var(--muted-foreground); font-size: 12px; }
+
+.admin-player-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 11px; flex-wrap: wrap; }
+.admin-search { min-width: 180px; height: 46px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; background: var(--background); }
+.admin-search:focus-within { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-search svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--muted-foreground); }
+.admin-search input { width: 100%; height: 100%; border: 0; padding: 0; color: var(--foreground); background: transparent; outline: none; font-size: 16px; }
+.admin-select-wrap { position: relative; display: flex; align-items: center; }
+.admin-select-wrap select { height: 44px; appearance: none; min-width: 170px; border: 1px solid var(--border); border-radius: 4px; padding: 0 30px 0 9px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.admin-select-wrap select:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-select-wrap > svg { width: 12px; height: 12px; position: absolute; right: 9px; pointer-events: none; color: var(--muted-foreground); }
+
+.admin-table-scroll { position: relative; width: 100%; overflow-x: auto; }
+.admin-data-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.admin-data-table th { height: 34px; padding: 0 8px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .065em; }
+.admin-data-table td { height: 46px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 30%); color: var(--muted-foreground); font-size: 12px; }
+.admin-data-table td:first-child, .admin-data-table th:first-child { padding-left: 3px; }
+.admin-row-actions { text-align: right; }
+
+.admin-player-cell { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); }
+.admin-player-cell strong { font-size: 13px; font-weight: 600; }
+.admin-avatar { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--primary); background: var(--surface-2); font: 650 9px var(--font-mono); }
+.admin-status-pill { display: inline-flex; align-items: center; min-height: 22px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; color: var(--foreground); background: var(--surface-2); font-size: 11px; }
+
+.admin-primary-button, .admin-secondary-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 4px; padding: 0 11px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.admin-primary-button { border: 0; color: var(--primary-foreground); background: var(--primary-gradient); }
+.admin-primary-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+.admin-secondary-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.admin-secondary-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-primary-button svg, .admin-secondary-button svg { width: 13px; height: 13px; }
+.admin-icon-button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
+.admin-icon-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-icon-button svg { width: 15px; height: 15px; }
+
+.admin-players-status { min-height: 160px; display: flex; align-items: center; justify-content: center; }
+.admin-players-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 11px; color: var(--danger); background: var(--surface); font-size: 14px; }
+.admin-players-notice { margin: 0 0 11px; border: 1px solid var(--border); border-radius: 5px; padding: 9px 10px; color: var(--foreground); background: var(--background); font-size: 13px; line-height: 1.45; }
+
+/* The add-and-edit form, an inline panel above the table. */
+.admin-player-form { margin-bottom: 11px; }
+.admin-form-grid { display: flex; flex-direction: column; gap: 12px; }
+.admin-form-fields { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; border: 0; padding: 0; }
+.admin-form-fields:disabled { opacity: .7; }
+.admin-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.admin-field > span em { margin-left: 6px; color: var(--muted-foreground); font: 600 10px var(--font-mono); font-style: normal; letter-spacing: .06em; }
+.admin-field input, .admin-field select { min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.admin-field input:focus-visible, .admin-field select:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-field input[aria-invalid='true'], .admin-field select[aria-invalid='true'] { border-color: var(--danger); }
+.admin-field small { color: var(--danger); font-size: 12px; font-weight: 600; }
+.admin-field-wide { grid-column: 1 / -1; }
+.admin-consent { min-height: 44px; flex-direction: row; align-items: center; gap: 10px; color: var(--foreground); }
+.admin-consent input { width: 22px; height: 22px; accent-color: var(--primary); }
+.admin-form-note { margin: 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.admin-form-error { margin: 0; color: var(--danger); font-size: 14px; font-weight: 600; }
+.admin-discard { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; background: var(--background); color: var(--foreground); font-size: 13px; }
+.admin-form-actions { display: flex; justify-content: flex-end; gap: 9px; }
+
+@media (max-width: 760px) {
+  .admin-player-toolbar { flex-direction: column; align-items: stretch; }
+  .admin-search, .admin-select-wrap, .admin-select-wrap select, .admin-primary-button { width: 100%; }
+  .admin-form-fields { grid-template-columns: minmax(0, 1fr); }
+  .admin-form-actions { flex-direction: column-reverse; }
+  .admin-form-actions button { width: 100%; }
+}

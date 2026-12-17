@@ -8,14 +8,18 @@ import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
 import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createTournamentRoutes } from './modules/tournament/routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
+import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
-import { createAuth } from './modules/auth/auth.js';
+import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
+import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
+import { createAdminMatchRoutes } from './modules/scoring/routes.js';
 import { createPool, createDb, type Db } from './lib/db.js';
 import { createHealthRoutes } from './modules/health/routes.js';
 import type { HealthListener } from './modules/health/service.js';
@@ -36,6 +40,8 @@ export interface CreateAppOptions {
   db?: Db;
   /** The LISTEN connection whose state `/health` reports (PLT-005); without one `/health` answers 503. */
   listener?: HealthListener;
+  /** Better Auth settings override (tests); defaults to the environment. */
+  authSettings?: AuthSettings;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -61,23 +67,30 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
-  const authInstance = options.db ? createAuth(options.db) : undefined;
-  const adminMiddleware = authInstance ? createAdminAuthMiddleware(authInstance) : createAdminAuthMiddleware();
+  // One Better Auth on the app's own database instance (no second pool).
+  const authSettings = options.authSettings ?? readAuthSettings();
+  const authInstance = createAuth(database, authSettings);
+  const adminMiddleware = createAdminAuthMiddleware(authInstance);
 
   const adminApi = new Hono()
     .use('*', adminMiddleware)
+    .route('/tournament', createTournamentRoutes(database))
     .route('/players', createRegistrationRoutes(database))
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))
     .route('/tables', createTablesRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
+    .route('/matches', createAdminMatchRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
+    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))
+    // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
+    .route('/config', createPublicConfigRoutes())
     // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
     .route('/public', createPublicRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
@@ -87,6 +100,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .use('*', securityHeaders())
     .all('/api', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND))
     .route('/api', api)
+    // Real upgrades are answered by the live hub before Hono sees them; a plain request must not reach the SPA fallback.
+    .all('/ws', (c) => errorResponse(c, 400, ERROR_CODES.BAD_REQUEST))
     .route('/health', createHealthRoutes(database, options.listener));
 
   if (existsSync(staticDir)) {

@@ -5,9 +5,69 @@ on:
     branches: [main]
 
 jobs:
-  ci:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: No tracked .env files check
+        run: |
+          TRACKED_ENVS=$(git ls-files | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$TRACKED_ENVS" ]; then
+            echo "Error: Found tracked .env file(s) other than .env.example:"
+            echo "$TRACKED_ENVS"
+            exit 1
+          fi
+
+      - name: Schema matches migrations check
+        run: |
+          pnpm --filter server db:generate
+          git diff --exit-code apps/server/migrations
+
+      - name: i18n keys check
+        run: pnpm --filter web run check:i18n
+
+      - name: Build
+        run: pnpm build
+
+  # The server suite takes most of the time, so it is split in two. Every other
+  # package runs in one job; a new package is picked up there by itself.
+  tests:
+    name: tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: rules and web
+            command: pnpm -r --filter '!@tournaments/server' run test
+          - name: server 1/2
+            command: pnpm --filter @tournaments/server exec vitest run --shard=1/2
+          - name: server 2/2
+            command: pnpm --filter @tournaments/server exec vitest run --shard=2/2
 
     services:
       postgres:
@@ -41,36 +101,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Type check
-        run: pnpm typecheck
-
       - name: Unit tests
-        run: pnpm test
+        run: ${{ matrix.command }}
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_test
 
-      - name: No tracked .env files check
+  # One check to look at before a merge: green only when every job above passed.
+  # `always()` is needed, or a failed job would leave this one skipped, not failed.
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [checks, tests]
+    if: always()
+    steps:
+      - name: All checks and tests passed
         run: |
-          TRACKED_ENVS=$(git ls-files | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
-          if [ -n "$TRACKED_ENVS" ]; then
-            echo "Error: Found tracked .env file(s) other than .env.example:"
-            echo "$TRACKED_ENVS"
-            exit 1
-          fi
-
-      - name: Schema matches migrations check
-        run: |
-          pnpm --filter server db:generate
-          git diff --exit-code apps/server/migrations
-
-      - name: i18n keys check
-        run: pnpm --filter web run check:i18n
-
-      - name: Build
-        run: pnpm build
+          echo "checks: ${{ needs.checks.result }}, tests: ${{ needs.tests.result }}"
+          [ "${{ needs.checks.result }}" = success ] && [ "${{ needs.tests.result }}" = success ]
 
   playwright-webkit:
     runs-on: ubuntu-latest

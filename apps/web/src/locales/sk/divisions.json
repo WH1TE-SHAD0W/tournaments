@@ -1,1 +1,113 @@
-{}
+{
+  "screen": {
+    "loading": "Načítavajú sa kategórie…",
+    "loadError": {
+      "title": "Kategórie sa nepodarilo načítať",
+      "detail": "Skontrolujte pripojenie a skúste to znova."
+    },
+    "stale": "Zobrazené údaje nemusia byť aktuálne. Obnovte zoznam.",
+    "refresh": "Obnoviť",
+    "empty": {
+      "title": "Zatiaľ nie sú žiadne kategórie.",
+      "detail": "Vytvorte prvú vekovú kategóriu."
+    },
+    "summary": "{{players}} V {{divisions}}",
+    "divisionsCount_one": "{{count}} kategórii",
+    "divisionsCount_few": "{{count}} kategóriách",
+    "divisionsCount_many": "{{count}} kategóriách",
+    "divisionsCount_other": "{{count}} kategóriách",
+    "divisionsCount": "{{count}} kategóriách",
+    "playersCount_one": "{{count}} hráč",
+    "playersCount": "{{count}} hráčov",
+    "playersCount_few": "{{count}} hráči",
+    "playersCount_many": "{{count}} hráča",
+    "playersCount_other": "{{count}} hráčov",
+    "ageSex": "Vek {{min}}–{{max}} · {{sex}}",
+    "info": "Odporúčaný počet pre jednu skupinu sú 4 hráči. Kategórie, v ktorých je menej ako 3 hráči, označujeme upozornením.",
+    "create": {
+      "label": "Názov novej kategórie",
+      "placeholder": "Vytvoriť vekovú kategóriu…",
+      "minAge": "Najnižší vek",
+      "maxAge": "Najvyšší vek",
+      "sex": "Pohlavie",
+      "submit": "Vytvoriť kategóriu",
+      "created": "Kategória bola vytvorená."
+    },
+    "sex": {
+      "any": "Bez rozdielu",
+      "male": "Muži",
+      "female": "Ženy"
+    },
+    "card": {
+      "kind": "SKUPINY · BERGEROV ROZPIS · PLAY-OFF",
+      "playerCount": "HRÁČI"
+    },
+    "members": {
+      "loading": "Načítavajú sa hráči…",
+      "unavailable": "Počet hráčov nie je k dispozícii.",
+      "failed": "Hráčov sa nepodarilo načítať. Počty a upozornenia sa nezobrazia.",
+      "stale": "Počty hráčov nemusia byť aktuálne."
+    },
+    "small": {
+      "title": "V kategórii je málo hráčov.",
+      "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
+    },
+    "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť ani zlúčiť.",
+    "started": "Kategória už začala, úpravy nie sú možné.",
+    "actions": {
+      "rename": "Premenovať",
+      "split": "Rozdeliť",
+      "merge": "Zlúčiť"
+    },
+    "rename": {
+      "label": "Nový názov kategórie {{name}}",
+      "save": "Uložiť",
+      "cancel": "Zrušiť",
+      "saved": "Názov kategórie bol uložený."
+    },
+    "split": {
+      "label": "Názov novej kategórie",
+      "submit": "Rozdeliť rovnomerne",
+      "cancel": "Zrušiť",
+      "moves_one": "Presunie sa {{count}} hráč.",
+      "moves_few": "Presunú sa {{count}} hráči.",
+      "moves_many": "Presunie sa {{count}} hráčov.",
+      "moves_other": "Presunie sa {{count}} hráčov.",
+      "moves": "Presunie sa {{count}} hráčov.",
+      "hint": "{{moves}} Druhá polovica hráčov podľa mena prejde do novej kategórie a stratí miesta v skupinách. Vek a pohlavie sa skopírujú zo zdrojovej kategórie.",
+      "tooFew": "Na rozdelenie sú potrební aspoň 2 hráči.",
+      "done": "Kategória bola rozdelená."
+    },
+    "merge": {
+      "label": "Zlúčiť do kategórie",
+      "placeholder": "Zlúčiť do…",
+      "submit": "Zlúčiť hráčov",
+      "movePlayers_one": "presunie sa {{count}} hráč",
+      "movePlayers_few": "presunú sa {{count}} hráči",
+      "movePlayers_many": "presunie sa {{count}} hráčov",
+      "movePlayers_other": "presunie sa {{count}} hráčov",
+      "movePlayers": "presunie sa {{count}} hráčov",
+      "withOthers": "vrátane čakajúcich a odhlásených",
+      "confirm": "Zlúčiť {{source}} do {{target}}: {{moved}}{{others}}. Hráči stratia miesta v skupinách a kategória {{source}} sa zruší.",
+      "confirmSubmit": "Potvrdiť zlúčenie",
+      "cancel": "Zrušiť",
+      "hint": "Hráči prejdú do cieľovej kategórie a stratia miesta v skupinách. Zdrojová kategória sa zruší.",
+      "none": "Nie je žiadna iná kategória, do ktorej by sa dala zlúčiť.",
+      "done": "Kategórie boli zlúčené."
+    },
+    "validation": {
+      "nameRequired": "Zadajte názov kategórie.",
+      "duplicateName": "Zadaj jedinečný názov kategórie.",
+      "duplicateNewName": "Zadaj jedinečný názov novej kategórie.",
+      "ageInvalid": "Zadajte celé číslo od 0 do 120.",
+      "ageRange": "Najnižší vek nesmie byť vyšší ako najvyšší.",
+      "targetRequired": "Vyberte cieľovú kategóriu."
+    },
+    "error": {
+      "locked": "Skupiny sa medzitým zamkli. Zoznam sa obnovil.",
+      "stale": "Údaje sa medzitým zmenili. Zoznam sa obnovil.",
+      "retry": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
+      "network": "Nie je spojenie so serverom. Skúste to znova."
+    }
+  }
+}

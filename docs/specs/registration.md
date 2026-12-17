@@ -60,14 +60,15 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted
-- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328 (merge waits for #348, delete for #372)
+- **Delivered by:** AC1 by #312; AC2 "admin sees flagged pairs" by #328, "merge" by #348 (the screen waits; delete waits for #372)
 - **Acceptance:**
   1. A registration with the same name (compared ignoring case and diacritics) and age as an existing
      player of the tournament is accepted but flagged as a possible duplicate.
   2. The admin sees flagged pairs and can merge them (keeping one record, with the other's matches,
      if any) or delete one (PRV-004).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1. Comparison rule in item 1 settled
-  by default.
+- **Default:** (item 2, merging, #348) The admin picks the record to keep; its own data wins (name, age, sex, contact, personal link). The other record is deleted, and with it its personal link. Its group place and matches move to the kept player; a moved match gets a new version but keeps its `updatedAt`, so a called match's no-show timer (SCO-011) does not restart. Only a possible duplicate (item 1: same name ignoring case and diacritics, same age) can be merged; any other pair is refused with `NOT_A_DUPLICATE`, and a typo is fixed with the edit form first. Refused with `409` and a reason (plus the ids of the matches in the way): `PLAYER_IN_PLAY` (a match in play or under a live referee lock, `MATCH_ALREADY_LIVE`); `BOTH_IN_GROUPS`; `GROUP_LOCKED` (the removed player is in a locked group; the kept player's own locked group is left alone); `DIVISIONS_DIFFER` (only when the removed player has a place or matches); `FINAL_PLACING_SET` (the removed player has a final placing); `KEPT_PLAYER_NOT_ACTIVE` (the kept player is not active while the removed one is active or has a place or matches); `MATCH_CONFLICT` (a moved match would give the kept player a match against himself, against the same opponent twice, or two matches in one round). Audit entries about the removed player lose their copies of his data; other audit entries that name his id keep their content with that id replaced by the kept id; a tie draw that names him is dropped; stored request replies that mention him are cleared; one audit entry with ids and counts only is written. Tables that show a moved match, their queues, the standings and the bracket are refreshed with live events.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §4.1. Comparison rule in item 1 settled by default.
+  2026-12-17: merging settled by default (#348).
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
@@ -93,7 +94,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-007 The admin adds, edits, withdraws and imports players
 - **Status:** accepted
-- **Delivered by:** server side of items 2 and 3: preview #329, saving #349; the screens wait for their web issues
+- **Delivered by:** item 1 (add and edit) by #270, withdrawal waits for #290; server side of items 2 and 3: preview #329, saving #349; the import screen waits for its web issue
 - **Acceptance:**
   1. The admin can add a player by hand (source `admin`), edit any field, and withdraw a player
      (status `withdrawn`, effects in DIV-009).
@@ -110,3 +111,4 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   the same file (same name and age under the REG-004 rule) is a possible duplicate, still importable.
   2026-12-17: **Default:** saving an import (#349): all rows in one transaction, one audit entry with counts only. The player cap applies as for a player added by hand: past it rows go to the waitlist when it is enabled, otherwise they are not imported (`REGISTRATION_FULL`). Rows under 16 are invalid (`PARENT_CONFIRMATION_REQUIRED`) unless the admin confirms parent or guardian agreement for the whole import. A repeated request id imports nothing twice.
   2026-12-17: **Default:** editing a player (#753, #327): an edit never changes the division (a different `divisionId` is refused, `VALIDATION_ERROR` on field `divisionId`; moving is the move action, and the spec asks for no way back to the pool) and never activates a pending or waitlisted player (`status: active` is refused, `INVALID_STATE`; accept does that).
+  2026-12-17: **Default:** an edit that lowers a player's age below 16 needs no new parent or guardian confirmation; the desk handles it. The edit form does not ask for the checkbox (only the add form does, REG-002 AC1), and the stored answer is not changed by an edit (#270).
