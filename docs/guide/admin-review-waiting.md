@@ -21,4 +21,5 @@ Press **Neprijať**. The dialog says that the player will not join and is kept i
 - **Hráč bol medzitým odhlásený...** Someone withdrew him; the list is read again.
 - **Hráča sa v turnaji nenašiel.** He is no longer in the list; the list is read again.
 - **Odpoveď servera nedorazila...** The answer did not come, so it is not known whether he was accepted. Press **Prijať hráča** again: the server accepts him once.
+- The message stays under the list, with the player's name, until you accept or refuse him again, or until the cap has room again.
 - The list reads itself again every 30 seconds, so a new registration shows up without a reload.
