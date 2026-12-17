@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { createApp } from '../../app.js';
@@ -7,8 +7,8 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { createTournamentRoutes } from '../tournament/routes.js';
 import { tournaments } from '../tournament/schema.js';
 import { idempotencyRequests } from './schema.js';
-import { createIdempotencyMiddleware, createIdempotencyService, pruneIdempotency } from './service.js';
-import { decryptReply, ENCRYPTED_PREFIX, encryptReply } from './crypto.js';
+import { createIdempotencyMiddleware, createIdempotencyService, pruneIdempotency, startIdempotencyPruning } from './service.js';
+import { decryptReply, ENCRYPTED_PREFIX, encryptReply, replyAad } from './crypto.js';
 
 const SECRET_A = 'test-secret-not-real-aaaaaaaaaaaaaaaaaaaa';
 const SECRET_B = 'test-secret-not-real-bbbbbbbbbbbbbbbbbbbb';
@@ -127,8 +127,10 @@ describe('PLT-001 AC2: stored replies are encrypted, answer one route, and expir
 
       // The same ciphertext under another request id cannot be opened (request id is authenticated data).
       const [row] = await t.db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-secret-705'));
-      expect(decryptReply('req-other-705', row.responseBody)).toBeNull();
-      expect(decryptReply('req-secret-705', row.responseBody)).not.toBeNull();
+      expect(decryptReply(replyAad('req-other-705', row.route, row.status), row.responseBody)).toBeNull();
+      expect(decryptReply(replyAad('req-secret-705', '/other', row.status), row.responseBody)).toBeNull(); // route is authenticated
+      expect(decryptReply(replyAad('req-secret-705', row.route, 201), row.responseBody)).toBeNull(); // status too
+      expect(decryptReply(replyAad('req-secret-705', row.route, row.status), row.responseBody)).not.toBeNull();
 
       process.env.BETTER_AUTH_SECRET = SECRET_B;
       const repeat = await send('req-secret-705');
@@ -216,7 +218,7 @@ describe('PLT-001 AC2: stored replies are encrypted, answer one route, and expir
       const now = new Date('2026-12-20T12:00:00Z');
       const ago = (ms: number) => new Date(now.getTime() - ms);
       const H = 60 * 60 * 1000;
-      const base = { route: '/a', status: 200, responseBody: encryptReply('x', '{}') };
+      const base = { route: 'POST /a', status: 200, responseBody: encryptReply(replyAad('x', '/a', 200), '{}') };
       await t.db.insert(idempotencyRequests).values([
         { ...base, requestId: 'old', createdAt: ago(49 * H) },
         { ...base, requestId: 'fresh', createdAt: ago(47 * H) },
@@ -227,6 +229,165 @@ describe('PLT-001 AC2: stored replies are encrypted, answer one route, and expir
       await pruneIdempotency(t.db, now);
       const left = (await t.db.select().from(idempotencyRequests)).map((r) => r.requestId).sort();
       expect(left).toEqual(['fresh', 'running']);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: the same path with another method is another route and is not replayed', async () => {
+    const t = await createTestDatabase();
+    try {
+      let runs = 0;
+      const app = new Hono()
+        .use('*', createIdempotencyMiddleware(t.db))
+        .patch('/x', (c) => c.json({ runs: ++runs }))
+        .delete('/x', (c) => c.json({ runs: ++runs }));
+      const headers = { 'x-request-id': 'req-method-705' };
+      expect((await app.request('/x', { method: 'PATCH', headers })).status).toBe(200);
+      const other = await app.request('/x', { method: 'DELETE', headers });
+      expect(other.status).toBe(409);
+      expect(await other.json()).toEqual({ code: 'CONFLICT' });
+      expect(runs).toBe(1);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: checkAndStore behind the middleware runs the mutation once and stores its reply through the transaction', async () => {
+    const t = await createTestDatabase();
+    try {
+      let runs = 0;
+      const app = new Hono().use('*', createIdempotencyMiddleware(t.db)).post('/tx', async (c) => {
+        const service = c.get('idempotencyService' as never) as ReturnType<typeof createIdempotencyService>;
+        const result = await t.db.transaction(async (tx) =>
+          service.checkAndStore('req-commit-705', 'POST /tx', async () => ({ status: 201, body: { runs: ++runs } }), tx as never),
+        );
+        return c.json(result.body as object, result.status as 201);
+      });
+      const send = () => app.request('/tx', { method: 'POST', headers: { 'x-request-id': 'req-commit-705' } });
+      const first = await send();
+      expect(first.status).toBe(201);
+      expect(await first.json()).toEqual({ runs: 1 });
+      const repeat = await send();
+      expect(repeat.status).toBe(201);
+      expect(repeat.headers.get('X-Idempotent-Replay')).toBe('true');
+      expect(await repeat.json()).toEqual({ runs: 1 });
+      expect(runs).toBe(1);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: when the transaction behind the middleware rolls back, the claim is released and a retry runs the mutation again', async () => {
+    const t = await createTestDatabase();
+    try {
+      let runs = 0;
+      const app = new Hono().use('*', createIdempotencyMiddleware(t.db)).post('/tx', async (c) => {
+        const service = c.get('idempotencyService' as never) as ReturnType<typeof createIdempotencyService>;
+        try {
+          const result = await t.db.transaction(async (tx) => {
+            const r = await service.checkAndStore('req-rollback-705', 'POST /tx', async () => ({ status: 201, body: { runs: ++runs } }), tx as never);
+            if (runs === 1) throw new Error('rolled back');
+            return r;
+          });
+          return c.json(result.body as object, result.status as 201);
+        } catch {
+          return c.json({ code: 'INTERNAL_ERROR' }, 500);
+        }
+      });
+      const send = () => app.request('/tx', { method: 'POST', headers: { 'x-request-id': 'req-rollback-705' } });
+      expect((await send()).status).toBe(500);
+      expect(await t.db.select().from(idempotencyRequests)).toHaveLength(0);
+      const retry = await send();
+      expect(retry.status).toBe(201);
+      expect(runs).toBe(2);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: checkAndStore without the middleware: two repeats at the same time run the mutation once', async () => {
+    const t = await createTestDatabase();
+    try {
+      const service = createIdempotencyService(t.db);
+      let runs = 0;
+      const run = async () => {
+        runs += 1;
+        await new Promise((r) => setTimeout(r, 150));
+        return { status: 200, body: { runs } };
+      };
+      const [a, b, c] = await Promise.all([1, 2, 3].map(() => service.checkAndStore('req-conc-705', 'POST /c', run)));
+      expect([a.body, b.body, c.body]).toEqual([{ runs: 1 }, { runs: 1 }, { runs: 1 }]);
+      expect([a, b, c].filter((r) => r.replayed)).toHaveLength(2);
+      expect(runs).toBe(1);
+    } finally {
+      await t.cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: a reply that cannot be saved after a 2xx keeps the claim, so a repeat is told "in progress" and the mutation does not run again', async () => {
+    const t = await createTestDatabase();
+    try {
+      // Make saving fail: a trigger refuses the update that stores the reply.
+      await t.db.execute(sql`CREATE FUNCTION refuse_reply_update() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'save refused'; END; $$ LANGUAGE plpgsql`);
+      await t.db.execute(sql`CREATE TRIGGER refuse_reply BEFORE UPDATE ON idempotency_requests FOR EACH ROW EXECUTE FUNCTION refuse_reply_update()`);
+      let runs = 0;
+      const app = new Hono().use('*', createIdempotencyMiddleware(t.db, { waitMs: 300 })).post('/a', (c) => c.json({ runs: ++runs }));
+      const send = () => app.request('/a', { method: 'POST', headers: { 'x-request-id': 'req-save-705' } });
+      expect((await send()).status).toBe(200);
+      const [row] = await t.db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-save-705'));
+      expect(row.status).toBe(0); // the claim is still there
+      const repeat = await send();
+      expect(repeat.status).toBe(409);
+      expect(await repeat.json()).toEqual({ code: 'REQUEST_IN_PROGRESS' });
+      expect(repeat.headers.get('Retry-After')).toBe('1');
+      expect(runs).toBe(1);
+    } finally {
+      await t.cleanup();
+    }
+  }, 30_000);
+
+  it('PLT-001 AC2: when the first request fails with a 5xx and several wait, exactly one of them runs and the others get its answer', async () => {
+    const t = await createTestDatabase();
+    try {
+      let runs = 0;
+      const app = new Hono().use('*', createIdempotencyMiddleware(t.db)).post('/a', async (c) => {
+        runs += 1;
+        if (runs === 1) {
+          await new Promise((r) => setTimeout(r, 300));
+          return c.json({ code: 'INTERNAL_ERROR' }, 500);
+        }
+        return c.json({ runs });
+      });
+      const send = () => app.request('/a', { method: 'POST', headers: { 'x-request-id': 'req-5xx-705' } });
+      const first = send();
+      await new Promise((r) => setTimeout(r, 50));
+      const waiting = [send(), send(), send()];
+      expect((await first).status).toBe(500);
+      const answers = await Promise.all(waiting);
+      expect(answers.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(await Promise.all(answers.map((r) => r.json()))).toEqual([{ runs: 2 }, { runs: 2 }, { runs: 2 }]);
+      expect(runs).toBe(2);
+    } finally {
+      await t.cleanup();
+    }
+  }, 30_000);
+
+  it('PLT-001 AC2: old replies are also removed without traffic, by the timer', async () => {
+    const t = await createTestDatabase();
+    try {
+      const old = new Date(Date.now() - 49 * 60 * 60 * 1000);
+      await t.db.insert(idempotencyRequests).values({ requestId: 'old-timer', route: 'POST /a', status: 200, responseBody: encryptReply(replyAad('old-timer', 'POST /a', 200), '{}'), createdAt: old });
+      const timer = startIdempotencyPruning(t.db, { firstAfterMs: 20, everyMs: 60_000 });
+      try {
+        const end = Date.now() + 5000;
+        while ((await t.db.select().from(idempotencyRequests)).length > 0 && Date.now() < end) {
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        expect(await t.db.select().from(idempotencyRequests)).toHaveLength(0);
+      } finally {
+        timer.stop();
+      }
     } finally {
       await t.cleanup();
     }

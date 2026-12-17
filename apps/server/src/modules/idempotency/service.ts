@@ -1,22 +1,28 @@
-import { and, eq, lt, not, like, sql } from 'drizzle-orm';
+import { and, eq, lt, not, like } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { createLogger } from '../../lib/logger.js';
 import { idempotencyRequests } from './schema.js';
-import { ENCRYPTED_PREFIX, decryptReply, encryptReply } from './crypto.js';
+import { ENCRYPTED_PREFIX, decryptReply, encryptReply, replyAad } from './crypto.js';
 
 /** Stored replies are removed after this long (Default on PLT-001 item 2). */
 export const REPLY_RETENTION_MS = 48 * 60 * 60 * 1000;
 /** A claimed request that never stored its answer (crashed server) is released after this long. */
 const STALE_PENDING_MS = 10 * 60 * 1000;
-/** Status of a row that is claimed but whose request is still running. Nothing else uses 0. */
+/** Status of a row that is claimed while its request still runs. Never a reply: nothing else uses 0. */
 const PENDING_STATUS = 0;
-/** How long a repeat waits for the first request, and how often it looks. */
+/** How long a repeat waits for the first request, and how it backs off while it waits. */
 const WAIT_MS = 30_000;
-const POLL_MS = 100;
+const POLL_MIN_MS = 50;
+const POLL_MAX_MS = 500;
+const SAVE_ATTEMPTS = 3;
 const PRUNE_EVERY_MS = 10 * 60 * 1000;
+const PRUNE_FIRST_AFTER_MS = 1000;
 
 type StoredRow = typeof idempotencyRequests.$inferSelect;
+type Executor = Db;
 
 /** What is encrypted into `response_body`. */
 interface Envelope {
@@ -28,6 +34,18 @@ export type OpenedReply =
   | { kind: 'unreadable' }
   | { kind: 'other-route' };
 
+/** The route a reply is stored under: the method with the path, so PATCH and DELETE never replay each other. */
+export function routeKey(method: string, path: string): string {
+  return `${method.toUpperCase()} ${path}`;
+}
+
+/** Rows written before the method was stored hold the path only; they match any method on that path. */
+function sameRoute(storedRoute: string, route: string): boolean {
+  if (storedRoute === route) return true;
+  const space = route.indexOf(' ');
+  return space > 0 && !storedRoute.includes(' ') && route.slice(space + 1) === storedRoute;
+}
+
 function parseBody(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -36,44 +54,63 @@ function parseBody(text: string): unknown {
   }
 }
 
+function sealReply(requestId: string, route: string, status: number, bodyText: string): string {
+  return encryptReply(replyAad(requestId, route, status), JSON.stringify({ body: bodyText } satisfies Envelope));
+}
+
 /**
  * Opens a stored row for a repeat. The request body is not compared: a repeat with the same id
- * always gets the first answer (PLT-001 AC2/AC3), whatever it now says.
- * A row from before encryption (no prefix) is replayed as it is and encrypted in place.
+ * always gets the first answer (PLT-001 AC2/AC3), whatever it now says. A row from before
+ * encryption (no prefix) is replayed as it is and encrypted in place. Status 0 is never a reply.
  */
-export async function openStoredReply(
-  db: Db,
-  row: StoredRow,
-  route: string,
-): Promise<OpenedReply> {
-  if (row.route !== route) return { kind: 'other-route' };
+export async function openStoredReply(db: Executor, row: StoredRow, route: string): Promise<OpenedReply> {
+  if (!sameRoute(row.route, route)) return { kind: 'other-route' };
 
   if (!row.responseBody.startsWith(ENCRYPTED_PREFIX)) {
-    // Written before replies were encrypted: still answer, and encrypt it now.
     await db
       .update(idempotencyRequests)
-      .set({ responseBody: encryptReply(row.requestId, JSON.stringify({ body: row.responseBody } satisfies Envelope)) })
+      .set({ responseBody: sealReply(row.requestId, row.route, row.status, row.responseBody) })
       .where(eq(idempotencyRequests.requestId, row.requestId));
     return { kind: 'reply', status: row.status, body: parseBody(row.responseBody) };
   }
 
-  const plain = decryptReply(row.requestId, row.responseBody);
+  const plain = decryptReply(replyAad(row.requestId, row.route, row.status), row.responseBody);
   if (plain === null) return { kind: 'unreadable' };
   const envelope = JSON.parse(plain) as Envelope;
   return { kind: 'reply', status: row.status, body: parseBody(envelope.body) };
 }
 
-function sealReply(requestId: string, bodyText: string): string {
-  return encryptReply(requestId, JSON.stringify({ body: bodyText } satisfies Envelope));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+async function readRow(db: Executor, requestId: string): Promise<StoredRow | undefined> {
+  const [row] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, requestId)).limit(1);
+  return row;
 }
 
-/** Refusal for a repeat that cannot be answered with the first result. It never runs the mutation. */
-function refuse(c: Context, opened: Exclude<OpenedReply, { kind: 'reply' }>) {
-  void opened;
-  return errorResponse(c, 409, ERROR_CODES.CONFLICT);
+/** Claims the request id with a placeholder row. True when this call made the claim. */
+async function tryClaim(db: Executor, requestId: string, route: string): Promise<boolean> {
+  const claimed = await db
+    .insert(idempotencyRequests)
+    .values({ requestId, route, status: PENDING_STATUS, responseBody: '' })
+    .onConflictDoNothing()
+    .returning({ id: idempotencyRequests.requestId });
+  return claimed.length > 0;
 }
 
-let lastPrune = 0;
+async function storeReply(db: Executor, requestId: string, route: string, status: number, bodyText: string): Promise<void> {
+  await db
+    .update(idempotencyRequests)
+    .set({ status, responseBody: sealReply(requestId, route, status, bodyText), createdAt: sql`now()` })
+    .where(and(eq(idempotencyRequests.requestId, requestId), eq(idempotencyRequests.status, PENDING_STATUS)));
+}
+
+/** Thrown by `checkAndStore` when the request id cannot be answered with its first result. */
+export class IdempotencyConflictError extends AppError {
+  constructor(code: typeof ERROR_CODES.CONFLICT | typeof ERROR_CODES.REQUEST_IN_PROGRESS = ERROR_CODES.CONFLICT) {
+    super(409, code);
+    this.name = 'IdempotencyConflictError';
+  }
+}
 
 /**
  * Removes stored replies older than 48 hours, and claims whose request stopped long ago.
@@ -106,20 +143,40 @@ export async function pruneIdempotency(db: Db, now: Date = new Date()): Promise<
   for (const row of legacy) {
     await db
       .update(idempotencyRequests)
-      .set({ responseBody: sealReply(row.requestId, row.responseBody) })
+      .set({ responseBody: sealReply(row.requestId, row.route, row.status, row.responseBody) })
       .where(eq(idempotencyRequests.requestId, row.requestId));
   }
   return replies.length + stale.length;
 }
 
-/** Prunes at most every 10 minutes per process, without making the caller wait. */
-function prunePeriodically(db: Db): void {
-  const now = Date.now();
-  if (now - lastPrune < PRUNE_EVERY_MS) return;
-  lastPrune = now;
-  void pruneIdempotency(db).catch(() => {
-    // The next store tries again.
-  });
+const pruning = new WeakSet<object>();
+
+/**
+ * Prunes once shortly after start and then every 10 minutes, also when there is no traffic. The
+ * timers are unref'd, so they never keep the process alive. A failed prune logs its error code only.
+ */
+export function startIdempotencyPruning(
+  db: Db,
+  options: { everyMs?: number; firstAfterMs?: number } = {},
+): { stop(): void } {
+  const logger = createLogger();
+  const run = () => {
+    if ((db.$client as { ended?: boolean }).ended) return; // the pool is closed: shutting down
+    pruneIdempotency(db).catch((err: unknown) => {
+      const code = (err as { code?: unknown } | null)?.code;
+      logger.warn('idempotency prune failed', { code: typeof code === 'string' ? code : 'unknown' });
+    });
+  };
+  const first = setTimeout(run, options.firstAfterMs ?? PRUNE_FIRST_AFTER_MS);
+  const every = setInterval(run, options.everyMs ?? PRUNE_EVERY_MS);
+  first.unref();
+  every.unref();
+  return {
+    stop() {
+      clearTimeout(first);
+      clearInterval(every);
+    },
+  };
 }
 
 export interface IdempotencyService {
@@ -131,116 +188,98 @@ export interface IdempotencyService {
   ): Promise<{ status: number; body: unknown; replayed: boolean }>;
 }
 
-export function createIdempotencyService(db: Db): IdempotencyService {
+/**
+ * `ownClaim` is the request id the idempotency middleware has already claimed for this request:
+ * `checkAndStore` then runs the mutation and updates that placeholder instead of waiting on it.
+ */
+export function createIdempotencyService(db: Db, options: { ownClaim?: string; waitMs?: number } = {}): IdempotencyService {
   return {
     async checkAndStore(requestId, route, executeMutation, txDb = db) {
-      const existing = await txDb
-        .select()
-        .from(idempotencyRequests)
-        .where(eq(idempotencyRequests.requestId, requestId))
-        .limit(1);
-
-      if (existing.length > 0) {
-        const opened = await openStoredReply(txDb, existing[0], route);
-        if (opened.kind === 'reply') {
-          return { status: opened.status, body: opened.body, replayed: true };
+      const runAndStore = async (storedRoute: string, claimedHere: boolean) => {
+        let result: { status: number; body: unknown };
+        try {
+          result = await executeMutation();
+        } catch (err) {
+          if (claimedHere) {
+            // Not in a transaction the claim would stay; in one it is already rolled back.
+            await txDb
+              .delete(idempotencyRequests)
+              .where(and(eq(idempotencyRequests.requestId, requestId), eq(idempotencyRequests.status, PENDING_STATUS)))
+              .catch(() => undefined);
+          }
+          throw err;
         }
-        // Another route's id, or a reply that can no longer be read: never run the mutation again.
-        throw new IdempotencyConflictError();
-      }
-
-      const result = await executeMutation();
-      const responseBodyStr = typeof result.body === 'string' ? result.body : JSON.stringify(result.body);
-
-      await txDb.insert(idempotencyRequests).values({
-        requestId,
-        route,
-        status: result.status,
-        responseBody: sealReply(requestId, responseBodyStr),
-      });
-      prunePeriodically(db);
-
-      return {
-        status: result.status,
-        body: result.body,
-        replayed: false,
+        const bodyText = typeof result.body === 'string' ? result.body : JSON.stringify(result.body);
+        await storeReply(txDb, requestId, storedRoute, result.status, bodyText);
+        return { status: result.status, body: result.body, replayed: false };
       };
+
+      const deadline = Date.now() + (options.waitMs ?? WAIT_MS);
+      let delay = POLL_MIN_MS;
+      for (;;) {
+        if (await tryClaim(txDb, requestId, route)) return runAndStore(route, true);
+
+        const row = await readRow(txDb, requestId);
+        if (row && row.status === PENDING_STATUS && options.ownClaim === requestId) {
+          return runAndStore(row.route, false); // the middleware's own placeholder
+        }
+        if (row && row.status !== PENDING_STATUS) {
+          const opened = await openStoredReply(txDb, row, route);
+          if (opened.kind === 'reply') return { status: opened.status, body: opened.body, replayed: true };
+          // Another route's id, or a reply that can no longer be read: never run the mutation again.
+          throw new IdempotencyConflictError();
+        }
+        if (Date.now() >= deadline) throw new IdempotencyConflictError(ERROR_CODES.REQUEST_IN_PROGRESS);
+        await sleep(delay);
+        delay = Math.min(delay * 1.5, POLL_MAX_MS);
+      }
     },
   };
 }
 
-/** Thrown by `checkAndStore` when the request id cannot be answered with its first result. */
-export class IdempotencyConflictError extends Error {
-  constructor() {
-    super(ERROR_CODES.CONFLICT);
-    this.name = 'IdempotencyConflictError';
-  }
+function inProgress(c: Context) {
+  c.header('Retry-After', '1');
+  return errorResponse(c, 409, ERROR_CODES.REQUEST_IN_PROGRESS);
 }
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-export function createIdempotencyMiddleware(db: Db): MiddlewareHandler {
-  const service = createIdempotencyService(db);
+/** `waitMs`: how long a repeat waits for a request that is still running (default 30 s). */
+export function createIdempotencyMiddleware(db: Db, options: { waitMs?: number } = {}): MiddlewareHandler {
+  if (!pruning.has(db)) {
+    pruning.add(db);
+    startIdempotencyPruning(db);
+  }
   return async (c: Context, next) => {
     const requestId = c.req.header('x-request-id') || c.req.query('requestId');
     if (!requestId || typeof requestId !== 'string' || requestId.trim() === '') {
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR);
     }
 
-    const route = c.req.path;
+    const route = routeKey(c.req.method, c.req.path);
+
     // Claim the request id with a placeholder row instead of holding a database connection or lock
-    // while the request runs: the first request inserts it, a repeat that arrives meanwhile waits
-    // for the final answer and gets that one. (Existing columns only; status 0 means "running".)
-    const claimed = await db
-      .insert(idempotencyRequests)
-      .values({ requestId, route, status: PENDING_STATUS, responseBody: '' })
-      .onConflictDoNothing()
-      .returning({ id: idempotencyRequests.requestId });
+    // while the request runs: the first request inserts it; a repeat that arrives meanwhile waits
+    // (backing off) for the final answer and gets that one. If the first request fails and releases
+    // its claim, the waiting repeats go back to claiming and one of them runs.
+    const deadline = Date.now() + (options.waitMs ?? WAIT_MS);
+    let delay = POLL_MIN_MS;
+    for (;;) {
+      if (await tryClaim(db, requestId, route)) return runClaimed(c, next, db, requestId, route, options.waitMs);
 
-    if (claimed.length === 0) {
-      const waitUntil = Date.now() + WAIT_MS;
-      for (;;) {
-        const [row] = await db
-          .select()
-          .from(idempotencyRequests)
-          .where(eq(idempotencyRequests.requestId, requestId))
-          .limit(1);
-        if (!row) {
-          // The first request failed and released its claim: try to claim it ourselves.
-          return middlewareStartOver(c, next, db, requestId, route, service);
+      const row = await readRow(db, requestId);
+      if (row && row.status !== PENDING_STATUS) {
+        const opened = await openStoredReply(db, row, route);
+        if (opened.kind === 'reply') {
+          c.header('X-Idempotent-Replay', 'true');
+          return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
         }
-        if (row.status !== PENDING_STATUS) {
-          const opened = await openStoredReply(db, row, route);
-          if (opened.kind === 'reply') {
-            c.header('X-Idempotent-Replay', 'true');
-            return c.json(opened.body as never, opened.status as Parameters<Context['json']>[1]);
-          }
-          return refuse(c, opened);
-        }
-        if (Date.now() >= waitUntil) return errorResponse(c, 409, ERROR_CODES.CONFLICT);
-        await sleep(POLL_MS);
+        // Another route's id, or a reply that can no longer be read: never run the mutation again.
+        return errorResponse(c, 409, ERROR_CODES.CONFLICT);
       }
+      if (Date.now() >= deadline) return inProgress(c);
+      await sleep(row ? delay : POLL_MIN_MS);
+      if (row) delay = Math.min(delay * 1.5, POLL_MAX_MS);
     }
-
-    return runClaimed(c, next, db, requestId, service);
   };
-}
-
-async function middlewareStartOver(
-  c: Context,
-  next: () => Promise<void>,
-  db: Db,
-  requestId: string,
-  route: string,
-  service: IdempotencyService,
-) {
-  const claimed = await db
-    .insert(idempotencyRequests)
-    .values({ requestId, route, status: PENDING_STATUS, responseBody: '' })
-    .onConflictDoNothing()
-    .returning({ id: idempotencyRequests.requestId });
-  if (claimed.length === 0) return errorResponse(c, 409, ERROR_CODES.CONFLICT);
-  return runClaimed(c, next, db, requestId, service);
 }
 
 async function runClaimed(
@@ -248,10 +287,11 @@ async function runClaimed(
   next: () => Promise<void>,
   db: Db,
   requestId: string,
-  service: IdempotencyService,
+  route: string,
+  waitMs?: number,
 ): Promise<Response | void> {
   c.set('requestId', requestId);
-  c.set('idempotencyService', service);
+  c.set('idempotencyService', createIdempotencyService(db, { ownClaim: requestId, waitMs }));
 
   const release = () =>
     db
@@ -267,19 +307,22 @@ async function runClaimed(
   }
 
   const status = c.res.status;
-  if (status >= 200 && status < 500) {
-    try {
-      const textBody = await c.res.clone().text();
-      await db
-        .update(idempotencyRequests)
-        .set({ status, responseBody: sealReply(requestId, textBody), createdAt: sql`now()` })
-        .where(and(eq(idempotencyRequests.requestId, requestId), eq(idempotencyRequests.status, PENDING_STATUS)));
-      prunePeriodically(db);
-    } catch {
-      await release();
-    }
-  } else {
+  if (status < 200 || status >= 500) {
     // 5xx is never stored, so the same request id can be retried.
     await release();
+    return;
   }
+
+  const textBody = await c.res.clone().text();
+  for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
+    try {
+      await storeReply(db, requestId, route, status, textBody);
+      return;
+    } catch {
+      if (attempt < SAVE_ATTEMPTS) await sleep(100 * attempt);
+    }
+  }
+  // The save failed: after a 2xx the claim stays (the mutation happened; a repeat answers "in
+  // progress" until the claim is pruned, instead of running it again). A 4xx changed nothing.
+  if (status >= 400) await release();
 }
