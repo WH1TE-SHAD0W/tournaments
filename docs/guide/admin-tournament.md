@@ -21,4 +21,4 @@ venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 
 ## Limits
 - Name and venue: at most 120 characters each; neither can be empty. The date must be a real calendar day.
-- The lifecycle (draft, running, completed) and the registration window are changed elsewhere.
+- The lifecycle (draft, running, completed) is changed on the same screen; see [admin-lifecycle.md](admin-lifecycle.md). The registration window is in [admin-registration.md](admin-registration.md).

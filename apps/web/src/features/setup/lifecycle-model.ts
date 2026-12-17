@@ -10,25 +10,53 @@ export const TARGET_STATUS: Record<LifecycleKind, LifecycleStatus> = { start: 'R
 /** The status a change of this kind needs before it, as the server checks it. */
 export const SOURCE_STATUS: Record<LifecycleKind, LifecycleStatus> = { start: 'Draft', complete: 'Running' };
 
-/** The facts the screen has, each one only when it was read: `null` means not read yet, so no warning is shown for it. */
-export interface LifecycleFacts {
-  tables: TableRow[] | null;
-  refereePinSet: boolean;
-  divisions: DivisionFormatRecord[] | null;
+/** The fewest tables an event has (TAB-001; the tables panel keeps the same floor). */
+export const MIN_TABLES = 4;
+
+/** Tables still missing to reach the floor: 0 when there are enough. */
+export function missingTables(count: number): number {
+  return Math.max(0, MIN_TABLES - count);
 }
 
 /**
- * What still looks unfinished before a start (ADM-002 item 2). A warning only: the server does not block the start. A fact that
- * was not read is left out. Returns message keys in the `setup.lifecycle.missing` namespace.
+ * The facts the screen has, each one only when it was read in this check: `null` means it was not read (the read failed or
+ * has not run yet). A `null` is never shown as "nothing missing"; see `uncheckedFacts`.
  */
-export type MissingKey = 'noTables' | 'noPin' | 'noDivisionStarted';
+export interface LifecycleFacts {
+  tables: TableRow[] | null;
+  /** From the record read again in the check; `null` when that read failed. */
+  refereePinSet: boolean | null;
+  divisions: DivisionFormatRecord[] | null;
+}
 
-export function startMissing(facts: LifecycleFacts): MissingKey[] {
-  const missing: MissingKey[] = [];
-  if (facts.tables !== null && facts.tables.length === 0) missing.push('noTables');
-  if (!facts.refereePinSet) missing.push('noPin');
-  if (facts.divisions !== null && !facts.divisions.some((division) => division.stage !== 'pool')) missing.push('noDivisionStarted');
+export type Missing = { key: 'tables'; count: number } | { key: 'noPin' } | { key: 'noDivisionStarted' };
+
+/**
+ * What still looks unfinished before a start (ADM-002 item 2). A warning only: the server does not block the start. Only the facts
+ * that were read take part; `uncheckedFacts` names the ones that were not.
+ */
+export function startMissing(facts: LifecycleFacts): Missing[] {
+  const missing: Missing[] = [];
+  if (facts.tables !== null) {
+    const count = missingTables(facts.tables.length);
+    if (count > 0) missing.push({ key: 'tables', count });
+  }
+  if (facts.refereePinSet === false) missing.push({ key: 'noPin' });
+  if (facts.divisions !== null && !facts.divisions.some((division) => division.stage !== 'pool')) missing.push({ key: 'noDivisionStarted' });
   return missing;
+}
+
+/** The facts a change of this kind depends on for its warnings that were not read in this check. */
+export type UncheckedFact = 'tables' | 'divisions' | 'setup';
+
+export function uncheckedFacts(facts: LifecycleFacts, kind: LifecycleKind): UncheckedFact[] {
+  const unchecked: UncheckedFact[] = [];
+  if (kind === 'start') {
+    if (facts.tables === null) unchecked.push('tables');
+    if (facts.refereePinSet === null) unchecked.push('setup');
+  }
+  if (facts.divisions === null) unchecked.push('divisions');
+  return unchecked;
 }
 
 /**

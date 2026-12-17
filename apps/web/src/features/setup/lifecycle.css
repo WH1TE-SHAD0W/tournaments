@@ -8,7 +8,6 @@
 .admin-setup .admin-setup-overline { color: var(--muted-foreground); font: 650 10px 'Geist Mono', monospace; letter-spacing: .12em; }
 .admin-setup .admin-setup-hero h2 { margin: 4px 0 2px; color: var(--foreground); font: 700 22px 'Geist', sans-serif; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .admin-setup .admin-setup-hero p { margin: 0; color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; }
-.admin-setup .admin-setup-hero p span { color: var(--primary); padding: 0 3px; }
 .admin-setup .admin-hero-status {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--success);
   font: 650 11px 'Geist Mono', monospace; letter-spacing: .08em; white-space: nowrap;
@@ -17,10 +16,13 @@
 .admin-setup .admin-hero-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 /* On the light theme the green needs more contrast; the status keeps its text colour there. */
 .light .admin-setup .admin-hero-status, .light-mode .admin-setup .admin-hero-status { color: var(--foreground); }
-.admin-setup .lifecycle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.admin-setup .lifecycle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 14px; }
 .admin-setup .lifecycle-state .admin-secondary-button { flex: 0 0 auto; }
 
 /* The dialog's list of what is still missing: text, not colour alone. */
-.setup-confirm-notes p { margin: 0 0 6px; font-weight: 600; }
-.setup-confirm-notes ul { margin: 0; padding-left: 20px; }
-.setup-confirm-notes li { margin: 2px 0; }
+.admin-setup .admin-dialog-text .setup-confirm-notes p { margin: 0 0 6px; font-weight: 600; }
+.admin-setup .admin-dialog-text .setup-confirm-unchecked { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.admin-setup .admin-dialog-text .setup-confirm-unchecked p { margin: 0; }
+.admin-setup .admin-dialog-text .setup-confirm-checking { margin: 10px 0 0; color: var(--muted-foreground); }
+.admin-setup .admin-dialog-text .setup-confirm-notes ul { margin: 0; padding-left: 20px; list-style: disc; }
+.admin-setup .admin-dialog-text .setup-confirm-notes li { margin: 2px 0; }

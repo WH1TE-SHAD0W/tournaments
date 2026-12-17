@@ -127,7 +127,7 @@ test('ADM-002 AC2: a draft asks before it starts, the safe button has the focus,
   const dialog = page.getByRole('dialog', { name: 'Spustiť turnaj?' });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zrušiť' })).toBeFocused();
-  await expect(dialog.getByText('Ešte nie sú pridané žiadne stoly.')).toBeVisible();
+  await expect(dialog.getByText('Chýbajú 4 stoly.')).toBeVisible();
   await expect(dialog.getByText(/Rozhodcovia nemajú PIN/)).toBeVisible();
   await expect(dialog.getByText('Ešte nie je spustená žiadna kategória.')).toBeVisible();
   // Tab stays inside the dialog.
@@ -159,7 +159,7 @@ test('ADM-002 AC2: start and complete each need a confirmation; the open registr
   await page.getByRole('button', { name: 'Spustiť turnaj' }).click();
   await page.getByRole('button', { name: 'Áno, spustiť turnaj' }).click();
   await expect(page.getByText('Stav: Prebieha', { exact: true })).toBeVisible();
-  await expect(page.getByText('Turnaj je spustený. Stav: Prebieha.')).toBeVisible();
+  await expect(page.getByText('Turnaj je spustený. Stav: „Prebieha“.')).toBeVisible();
   // The code is the same after the start: the change does not touch the registration window.
   await expect(address).toHaveText(/register\?t=e2e-key-not-real-1$/);
   await expect(page.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();

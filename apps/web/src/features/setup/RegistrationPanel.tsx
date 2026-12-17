@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Maximize2, Printer, QrCode as QrIcon, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { RpcError, isNoAnswer, randomRequestId } from '@/lib/rpc';
+import { RpcError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
@@ -145,7 +145,7 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
       const text = next.kind === 'close' ? t('setup.registration.closedDone') : next.kind === 'renew' ? t('setup.registration.renewedDone') : t('setup.registration.openedDone');
       setNotice({ tone: 'status', text });
     } catch (error) {
-      if (isNoAnswer(error)) {
+      if (isUnanswered(error)) {
         // The answer may be lost after the server acted: the attempt stays, and only its own retry is offered.
         setLost(next);
         setNotice({ tone: 'error', text: t('setup.registration.unknown') });

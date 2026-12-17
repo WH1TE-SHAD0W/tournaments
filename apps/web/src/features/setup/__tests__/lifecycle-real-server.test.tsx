@@ -31,6 +31,11 @@ let oldDbUrl: string | undefined;
 const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as typeof import('@testing-library/react').screen;
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.waitFor(...a);
+/** Waits until the dialog has read the record and the confirm is on, then presses it. */
+const confirmNow = async (name: RegExp) => {
+  await waitFor(() => expect((button(name) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button(name));
+};
 const button = (name: RegExp) => screen.getByRole('button', { name });
 const notice = () => document.querySelector('.admin-notice') as HTMLElement | null;
 
@@ -146,11 +151,11 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
     const client = await renderScreen();
     expect(client).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: /^Spustiť turnaj$/ }));
-    fireEvent.click(button(/^Áno, spustiť turnaj$/));
+    await confirmNow(/^Áno, spustiť turnaj$/);
     expect(await screen.findByText('Stav: Prebieha')).toBeTruthy();
     expect(await statusInDb()).toBe('Running');
     expect(await auditSince('tournament.start')).toBe(1);
-    expect(notice()?.textContent).toBe('Turnaj je spustený. Stav: Prebieha.');
+    expect(notice()?.textContent).toBe('Turnaj je spustený. Stav: „Prebieha“.');
   });
 
   it30('ADM-002 AC2: complete moves Running to Completed, and the open registration window stays open (nothing is gated on the status)', async () => {
@@ -160,7 +165,7 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
     const client = await renderScreen();
     expect(client).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: /^Ukončiť turnaj$/ }));
-    fireEvent.click(button(/^Áno, ukončiť turnaj$/));
+    await confirmNow(/^Áno, ukončiť turnaj$/);
     expect(await screen.findByText('Stav: Ukončený')).toBeTruthy();
     expect(await statusInDb()).toBe('Completed');
     expect(await auditSince('tournament.complete')).toBe(1);
@@ -185,12 +190,12 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
     expect(first && second).toBeTruthy();
     const [startFirst, startSecond] = await screen.findAllByRole('button', { name: /^Spustiť turnaj$/ });
     fireEvent.click(startFirst);
-    fireEvent.click(button(/^Áno, spustiť turnaj$/));
+    await confirmNow(/^Áno, spustiť turnaj$/);
     await waitFor(() => expect(screen.getAllByText('Stav: Prebieha')).toHaveLength(1));
-    // The second screen was not updated: it still offers the start, and its confirmation goes to the server.
+    // The second screen was not updated: its dialog reads the record before it asks, says the tournament is started and sends nothing.
     fireEvent.click(startSecond);
-    fireEvent.click(button(/^Áno, spustiť turnaj$/));
     expect(await screen.findByText('Turnaj už spustil iný správca.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(await auditSince('tournament.start')).toBe(1);
     expect(await statusInDb()).toBe('Running');
   });

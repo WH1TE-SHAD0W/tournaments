@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useDialogBehaviour } from './dialog-behaviour';
 
 /**
@@ -18,6 +18,8 @@ export function SetupConfirmDialog({
   onCancel,
   onConfirm,
   returnTo,
+  confirmOff = false,
+  children,
 }: {
   idPrefix: string;
   title: string;
@@ -31,6 +33,10 @@ export function SetupConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
   returnTo: HTMLElement | null;
+  /** Turns the confirm button off without the busy label (a check still running); Cancel stays on. */
+  confirmOff?: boolean;
+  /** Shown under the notes: the state of the check the warnings come from. */
+  children?: ReactNode;
 }) {
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -61,12 +67,13 @@ export function SetupConfirmDialog({
               </ul>
             </div>
           )}
+          {children}
         </div>
         <div className="admin-dialog-actions">
           <button ref={cancel} type="button" className="admin-secondary-button" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
-          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy}>
+          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy || confirmOff}>
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>

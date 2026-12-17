@@ -438,8 +438,8 @@
         "Completed": "Ukončený"
       },
       "hint": {
-        "Draft": "Turnaj je v koncepte. Spustenie zapíše stav Prebieha; nič iné sa tým nemení.",
-        "Running": "Turnaj prebieha. Ukončenie zapíše stav Ukončený; nič iné sa tým nemení."
+        "Draft": "Turnaj je v koncepte. Spustenie zapíše stav „Prebieha“; nič iné sa tým nemení.",
+        "Running": "Turnaj prebieha. Ukončenie zapíše stav „Ukončený“; nič iné sa tým nemení."
       },
       "completedText": "Turnaj je ukončený. Stav sa už nedá vrátiť späť.",
       "button": {
@@ -462,25 +462,27 @@
       },
       "missingLabel": "Ešte nie je hotové:",
       "missing": {
-        "noTables": "Ešte nie sú pridané žiadne stoly.",
+        "tables_one": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stôl.",
+        "tables_few": "Podujatie musí mať aspoň 4 stoly. Chýbajú {{count}} stoly.",
+        "tables_other": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stolov.",
         "noPin": "Rozhodcovia nemajú PIN. Nastavte ho v sekcii Spoločný PIN rozhodcov.",
-        "noDivisionStarted": "Ešte nie je spustená žiadna kategória."
+        "noDivisionStarted": "Ešte nie je spustená žiadna kategória.",
+        "tables": "Podujatie musí mať aspoň 4 stoly. Chýba {{count}} stolov."
       },
       "complete": {
-        "openDivisions_one": "Ešte nie je ukončená {{count}} kategória.",
-        "openDivisions_few": "Ešte nie sú ukončené {{count}} kategórie.",
-        "openDivisions_other": "Ešte nie je ukončených {{count}} kategórií.",
-        "openDivisions": "Ešte nie je ukončených {{count}} kategórií.",
-        "openDivisions_many": "Ešte nie je ukončených {{count}} kategórií."
+        "openDivisions_one": "Ešte nie je dokončená {{count}} kategória.",
+        "openDivisions_few": "Ešte nie sú dokončené {{count}} kategórie.",
+        "openDivisions_other": "Ešte nie je dokončených {{count}} kategórií.",
+        "openDivisions": "Ešte nie je dokončených {{count}} kategórií."
       },
       "done": {
-        "start": "Turnaj je spustený. Stav: Prebieha.",
-        "complete": "Turnaj je ukončený. Stav: Ukončený."
+        "start": "Turnaj je spustený. Stav: „Prebieha“.",
+        "complete": "Turnaj je ukončený. Stav: „Ukončený“."
       },
       "refused": {
         "startAlreadyDone": "Turnaj už spustil iný správca.",
         "completeAlreadyDone": "Turnaj už ukončil iný správca.",
-        "changed": "Stav turnaja sa medzitým zmenil. Teraz je: {{status}}. Nič sa nezmenilo."
+        "changed": "Stav turnaja sa medzitým zmenil. Teraz je: {{status}}. Vaša žiadosť nič nezmenila."
       },
       "unknown": "Spojenie zlyhalo a nevieme, či sa zmena uložila. Stlačte „Skúsiť znova“: pošle sa tá istá žiadosť a uloží sa len raz.",
       "retry": "Skúsiť znova",
@@ -488,7 +490,18 @@
       "session": "Relácia skončila. Prihláste sa znova.",
       "network": "Spojenie zlyhalo. Skúste to znova.",
       "refreshFailed": "Stav sa nepodarilo obnoviť. Skontrolujte pripojenie a skúste to znova.",
-      "place": "{{date}} · {{venue}}"
+      "place": "{{date}} · {{venue}}",
+      "retried": {
+        "moved": "Zmena sa uložila. Stav sa medzitým zmenil, teraz je: {{status}}."
+      },
+      "unchecked": {
+        "tables": "Stoly sa nepodarilo overiť.",
+        "divisions": "Kategórie sa nepodarilo overiť.",
+        "setup": "Stav turnaja a PIN rozhodcov sa nepodarilo overiť."
+      },
+      "checking": "Overuje sa…",
+      "checkMayConfirm": "Turnaj môžete potvrdiť aj bez overenia.",
+      "checkRetry": "Overiť znova"
     }
   }
 }

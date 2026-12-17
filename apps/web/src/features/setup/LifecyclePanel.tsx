@@ -1,16 +1,27 @@
 import './lifecycle.css';
 
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Play, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { RpcError, isNoAnswer, randomRequestId } from '@/lib/rpc';
+import { RpcError, isUnanswered, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
-import { divisionFormatsKey, fetchDivisionFormats, fetchSetup, setupKey, type SetupRecord } from './setup-api';
-import { fetchTables, tablesKey } from './tables-api';
+import { fetchDivisionFormats, fetchSetup, setupKey, type SetupRecord } from './setup-api';
+import { fetchTables } from './tables-api';
 import { completeTournament, startTournament } from './lifecycle-api';
-import { openDivisionCount, refusedOutcome, startMissing, type LifecycleFacts, type LifecycleKind } from './lifecycle-model';
+import {
+  SOURCE_STATUS,
+  TARGET_STATUS,
+  openDivisionCount,
+  refusedOutcome,
+  startMissing,
+  uncheckedFacts,
+  type LifecycleFacts,
+  type LifecycleKind,
+  type LifecycleStatus,
+  type UncheckedFact,
+} from './lifecycle-model';
 import { formatSlovakDate } from './setup-model';
 import { SetupConfirmDialog } from './SetupConfirmDialog';
 
@@ -35,33 +46,26 @@ interface LifecyclePanelProps {
   onSaved: (saved: SetupRecord) => void;
 }
 
+/** Nothing read yet: every fact is `null`, so no warning is shown until a check has answered. */
+const NOT_READ: LifecycleFacts = { tables: null, refereePinSet: null, divisions: null };
+
+/** A status name in running text: quoted, as „Prebieha“. */
+const quoted = (name: string) => `„${name}“`;
+
 /**
- * The tournament's lifecycle (ADM-002 item 2), at the top of the setup screen: the hero with the name, date, venue and the status in
- * Slovak, and the one action that comes next (Draft: start, Running: complete). Each action is asked first, in a dialog that names what
- * changes and warns about what is still missing; a warning never blocks the action (the server decides). Nothing moves back.
+ * The tournament's lifecycle (ADM-002 item 2), at the top of the setup screen: the place (date and venue) and the status in Slovak,
+ * and the one action that comes next (Draft: start, Running: complete). Each action is asked first, in a dialog that names what
+ * changes; the dialog reads the facts for its warnings again each time it opens, and says what could not be checked. A warning never
+ * blocks the action (the server decides). Nothing moves back.
  */
 export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: LifecyclePanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
 
-  // The facts behind the warnings: the same cached answers the tables and divisions panels read, re-read when this screen opens.
-  const tablesQuery = useQuery({
-    queryKey: tablesKey,
-    queryFn: () => adminRequest(queryClient, fetchTables),
-    staleTime: 0,
-    retry: false,
-  });
-  const divisionsQuery = useQuery({
-    queryKey: divisionFormatsKey,
-    queryFn: () => adminRequest(queryClient, fetchDivisionFormats),
-    staleTime: 0,
-    retry: false,
-  });
-  const facts: LifecycleFacts = {
-    tables: tablesQuery.data ?? null,
-    refereePinSet: record.refereePinSet,
-    divisions: divisionsQuery.data ?? null,
-  };
+  const [facts, setFacts] = useState<LifecycleFacts>(NOT_READ);
+  const [checking, setChecking] = useState(false);
+  // Each check gets a number: an answer that comes after a newer check (or after a cancel) is not written.
+  const checkRun = useRef(0);
 
   const [sending, setSending] = useState<LifecycleKind | null>(null);
   const [asking, setAsking] = useState<LifecycleKind | null>(null);
@@ -71,11 +75,22 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
   // The button that opened the dialog: the dialog gives the focus back to it when it closes.
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  const stateRef = useRef<HTMLDivElement>(null);
 
   // A result takes the focus, so a keyboard or screen-reader user hears it.
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
+
+  function refusalText(kind: LifecycleKind, status: LifecycleStatus): string {
+    return refusedOutcome(kind, status) === 'alreadyDone'
+      ? t(`setup.lifecycle.refused.${kind}AlreadyDone`)
+      : t('setup.lifecycle.refused.changed', { status: quoted(t(`setup.lifecycle.status.${status}`)) });
+  }
+
+  function doneText(kind: LifecycleKind): string {
+    return t(`setup.lifecycle.done.${kind}`);
+  }
 
   // Reads the record again after a refusal, so the screen shows what the server has now (another admin may have moved it).
   async function reread(kind: LifecycleKind) {
@@ -83,18 +98,73 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
       const fresh = await adminRequest(queryClient, fetchSetup);
       queryClient.setQueryData(setupKey, fresh);
       onSaved(fresh);
-      const outcome = refusedOutcome(kind, fresh.status);
-      setNotice({
-        tone: 'error',
-        text: outcome === 'alreadyDone' ? t(`setup.lifecycle.refused.${kind}AlreadyDone`) : t('setup.lifecycle.refused.changed', { status: t(`setup.lifecycle.status.${fresh.status}`) }),
-      });
+      setNotice({ tone: 'error', text: refusalText(kind, fresh.status) });
     } catch {
       setNeedsRefresh(true);
       setNotice({ tone: 'error', text: t('setup.lifecycle.refreshFailed') });
     }
   }
 
-  async function run(attempt: Attempt) {
+  // After a retry the first answer is replayed by the server, and it may be older than the record now: the record is read again
+  // and that is what the screen shows. The replayed change itself is known to have happened.
+  async function readAfterRetry(kind: LifecycleKind) {
+    try {
+      const fresh = await adminRequest(queryClient, fetchSetup);
+      queryClient.setQueryData(setupKey, fresh);
+      onSaved(fresh);
+      setNotice(
+        fresh.status === TARGET_STATUS[kind]
+          ? { tone: 'status', text: doneText(kind) }
+          : { tone: 'error', text: t('setup.lifecycle.retried.moved', { status: quoted(t(`setup.lifecycle.status.${fresh.status}`)) }) },
+      );
+    } catch {
+      setNeedsRefresh(true);
+      setNotice({ tone: 'error', text: t('setup.lifecycle.refreshFailed') });
+    }
+  }
+
+  /**
+   * Reads what the warnings need, again, each time the dialog opens: the tables, the divisions and the tournament record. A read
+   * that fails is named in the dialog; the admin may still confirm. A record whose status is no longer the one the dialog asks
+   * about closes the dialog and says what the status is now.
+   */
+  async function checkFacts(kind: LifecycleKind) {
+    const run = ++checkRun.current;
+    setChecking(true);
+    setFacts(NOT_READ);
+    const [tables, divisions, setup] = await Promise.allSettled([
+      adminRequest(queryClient, fetchTables),
+      adminRequest(queryClient, fetchDivisionFormats),
+      adminRequest(queryClient, fetchSetup),
+    ]);
+    if (run !== checkRun.current) return;
+    const readValue = <T,>(result: PromiseSettledResult<T>): T | null => (result.status === 'fulfilled' ? result.value : null);
+    const freshSetup = readValue(setup);
+    setFacts({ tables: readValue(tables), divisions: readValue(divisions), refereePinSet: freshSetup ? freshSetup.refereePinSet : null });
+    setChecking(false);
+    if (freshSetup) {
+      queryClient.setQueryData(setupKey, freshSetup);
+      if (freshSetup.status !== SOURCE_STATUS[kind]) {
+        setAsking(null);
+        setNotice({ tone: 'error', text: refusalText(kind, freshSetup.status) });
+      }
+    }
+  }
+
+  /** What a read that failed means for the warnings: named, so the admin knows which facts are not checked. */
+  function uncheckedLine(fact: UncheckedFact): string {
+    if (fact === 'tables') return t('setup.lifecycle.unchecked.tables');
+    if (fact === 'divisions') return t('setup.lifecycle.unchecked.divisions');
+    return t('setup.lifecycle.unchecked.setup');
+  }
+
+  function ask(kind: LifecycleKind, button: HTMLElement) {
+    setOpener(button);
+    setAsking(kind);
+    void checkFacts(kind);
+  }
+
+  async function run(attempt: Attempt, retrying: boolean) {
     setAsking(null);
     setNotice(null);
     setNeedsRefresh(false);
@@ -106,13 +176,19 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
           ? await adminRequest(queryClient, () => startTournament(attempt.requestId))
           : await adminRequest(queryClient, () => completeTournament(attempt.requestId));
       setLost(null);
-      // The change report is not part of the record: the cache holds the tournament's state only.
-      const { changes: _changes, ...saved } = reply;
-      queryClient.setQueryData(setupKey, saved);
-      onSaved(saved);
-      setNotice({ tone: 'status', text: t(`setup.lifecycle.done.${attempt.kind}`) });
+      if (retrying) {
+        // A replayed answer is never written: it is the first one, and the record may have moved on since.
+        await readAfterRetry(attempt.kind);
+      } else {
+        // The change report is not part of the record: the cache holds the tournament's state only.
+        const { changes: _changes, ...saved } = reply;
+        queryClient.setQueryData(setupKey, saved);
+        void queryClient.invalidateQueries({ queryKey: setupKey });
+        onSaved(saved);
+        setNotice({ tone: 'status', text: doneText(attempt.kind) });
+      }
     } catch (error) {
-      if (isNoAnswer(error)) {
+      if (isUnanswered(error)) {
         // The answer may be lost after the server acted: the attempt stays, and only its own retry is offered.
         setLost(attempt);
         setNotice({ tone: 'error', text: t('setup.lifecycle.unknown') });
@@ -139,13 +215,16 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
 
   const notes: string[] =
     asking === 'start'
-      ? startMissing(facts).map((key) => t(`setup.lifecycle.missing.${key}`))
+      ? startMissing(facts).map((missing) =>
+          missing.key === 'tables' ? t('setup.lifecycle.missing.tables', { count: missing.count }) : t(`setup.lifecycle.missing.${missing.key}`),
+        )
       : asking === 'complete'
         ? (() => {
             const open = openDivisionCount(facts);
             return open !== null && open > 0 ? [t('setup.lifecycle.complete.openDivisions', { count: open })] : [];
           })()
         : [];
+  const unchecked = asking === null ? [] : uncheckedFacts(facts, asking);
 
   const dateText = formatSlovakDate(record.date);
 
@@ -156,9 +235,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
           <span className="admin-setup-overline">{t('setup.lifecycle.eyebrow')}</span>
           {/* The name is shown once on the console (the header and the details form): the hero shows the panel's title. */}
           <h2>{t('setup.lifecycle.title')}</h2>
-          <p>
-            {t('setup.lifecycle.place', { date: dateText, venue: record.venue })}
-          </p>
+          <p>{t('setup.lifecycle.place', { date: dateText, venue: record.venue })}</p>
         </div>
         <span className="admin-hero-status" data-status={status}>
           <i aria-hidden="true" />
@@ -166,9 +243,9 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
         </span>
       </div>
 
-      <div className="lifecycle-state">
+      <div className="lifecycle-state" ref={stateRef} tabIndex={-1}>
         {lost !== null ? (
-          <button className="admin-primary-button" type="button" disabled={busyAll} onClick={() => void run(lost)}>
+          <button className="admin-primary-button" type="button" disabled={busyAll} onClick={() => void run(lost, true)}>
             <RefreshCw aria-hidden="true" />
             {sending !== null ? t('setup.lifecycle.sending') : t('setup.lifecycle.retry')}
           </button>
@@ -179,10 +256,7 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
               className="admin-primary-button"
               type="button"
               disabled={busyAll}
-              onClick={(event) => {
-                setOpener(event.currentTarget);
-                setAsking(next);
-              }}
+              onClick={(event) => ask(next, event.currentTarget)}
             >
               <Play aria-hidden="true" />
               {t(`setup.lifecycle.button.${next}`)}
@@ -199,6 +273,8 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
               setNeedsRefresh(false);
               setNotice(null);
               void queryClient.invalidateQueries({ queryKey: setupKey });
+              // The button is gone now: the focus goes to the state it was in, not to the page's top.
+              stateRef.current?.focus();
             }}
           >
             <RefreshCw aria-hidden="true" />
@@ -222,20 +298,42 @@ export function LifecyclePanel({ record, busy, onPendingChange, onSaved }: Lifec
         <SetupConfirmDialog
           idPrefix="lifecycle-confirm"
           title={t(`setup.lifecycle.${asking}Dialog.title`)}
-          text={t(`setup.lifecycle.${asking}Dialog.text`, { from: t(`setup.lifecycle.status.${asking === 'start' ? 'Draft' : 'Running'}`), to: t(`setup.lifecycle.status.${asking === 'start' ? 'Running' : 'Completed'}`) })}
+          text={t(`setup.lifecycle.${asking}Dialog.text`, {
+            from: quoted(t(`setup.lifecycle.status.${asking === 'start' ? 'Draft' : 'Running'}`)),
+            to: quoted(t(`setup.lifecycle.status.${asking === 'start' ? 'Running' : 'Completed'}`)),
+          })}
           notes={notes}
           notesLabel={notes.length > 0 ? t('setup.lifecycle.missingLabel') : undefined}
           confirmLabel={t(`setup.lifecycle.${asking}Dialog.confirm`)}
+          confirmOff={checking}
           busyLabel={t('setup.lifecycle.dialog.busy')}
           cancelLabel={t('setup.lifecycle.dialog.cancel')}
           busy={sending !== null}
-          onCancel={() => setAsking(null)}
-          onConfirm={() => {
-            const kind = asking;
-            void run({ kind, requestId: randomRequestId() });
+          onCancel={() => {
+            checkRun.current += 1;
+            setChecking(false);
+            setAsking(null);
           }}
+          onConfirm={() => void run({ kind: asking, requestId: randomRequestId() }, false)}
           returnTo={opener}
-        />
+        >
+          {checking ? (
+            <p className="setup-confirm-checking" role="status">
+              {t('setup.lifecycle.checking')}
+            </p>
+          ) : (
+            unchecked.length > 0 && (
+              <div className="setup-confirm-unchecked">
+                <p role="alert">{unchecked.map(uncheckedLine).join(' ')}</p>
+                <p>{t('setup.lifecycle.checkMayConfirm')}</p>
+                <button className="admin-secondary-button" type="button" onClick={() => void checkFacts(asking)}>
+                  <RefreshCw aria-hidden="true" />
+                  {t('setup.lifecycle.checkRetry')}
+                </button>
+              </div>
+            )
+          )}
+        </SetupConfirmDialog>
       )}
     </section>
   );
