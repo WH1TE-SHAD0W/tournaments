@@ -16,7 +16,11 @@
 
 import { DEFAULT_MATCH_MINUTES, KeyedMatch, playerKeys, slotsOverlap } from './tableAllocation.js';
 
-export type QueuedMatch = KeyedMatch & { readonly matchId: string };
+export type QueuedMatch = KeyedMatch & {
+  readonly matchId: string;
+  /** The match has already been called to its table (used by `swapBlockedHeads`; ignored here). */
+  readonly called?: boolean;
+};
 
 export interface QueueTable {
   readonly tableId: string;
@@ -167,7 +171,10 @@ export function checkQueueChange(
   const moved = new Set(afterSlots.filter((x) => slotBefore.get(x.match.matchId) !== `${x.tableId}@${x.start}`).map((x) => x.match.matchId));
   for (const [key, pair] of overlapPairs(afterSlots)) {
     if (before.has(key)) continue;
-    const [matchId, clashingMatchId] = moved.has(pair.b) && !moved.has(pair.a) ? [pair.b, pair.a] : [pair.a, pair.b];
+    // Name the match whose slot changed; when both changed, the one the admin moved.
+    const asked = [change.matchId, ...(change.kind === 'swap' ? [change.otherMatchId] : [])];
+    const first = moved.has(pair.a) && moved.has(pair.b) ? asked.find((id) => id === pair.a || id === pair.b) ?? pair.a : moved.has(pair.b) && !moved.has(pair.a) ? pair.b : pair.a;
+    const [matchId, clashingMatchId] = first === pair.a ? [pair.a, pair.b] : [pair.b, pair.a];
     return { ok: false, reason: { code: 'player_clash', playerKey: pair.playerKey, matchId, clashingMatchId } };
   }
   return { ok: true, queues: applied.queues };

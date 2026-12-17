@@ -101,13 +101,23 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
 
   it('TAB-004 AC2: when a following match shifts into a clash, matchId names the match whose slot changed', () => {
     const q: QueueTable[] = [
-      { tableId: 'T1', queue: [m('x', LUCIA, TOMAS), m('y', JANA, PETER)] },
-      { tableId: 'T2', queue: [m('b', JANA, MARTINA)] },
+      { tableId: 'T1', queue: [m('b', JANA, MARTINA)] }, // stays at T1 0
+      { tableId: 'T2', queue: [m('x', LUCIA, TOMAS), m('y', JANA, PETER)] },
       { tableId: 'T3', queue: [] },
     ];
-    // x leaves T1, so y shifts from 15 to 0 and meets b (Jana) at T2 0. Neither is the match the admin moved.
+    // x leaves T2, so y shifts from 15 to 0 and meets b (Jana) at T1 0. b is first in table order but did not move.
     const r = checkQueueChange(q, { kind: 'move', matchId: 'x', toTableId: 'T3', toIndex: 0 });
     expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'y', clashingMatchId: 'b' } });
+  });
+
+  it('TAB-004 AC2: when both matches of a new clash moved, matchId is the match the admin moved', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('x', JANA, TOMAS), m('y', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('w', LUCIA, MARTINA)] },
+    ];
+    // x moves to T2 0, y shifts to T1 0: both moved, Jana in both. y comes first in table order.
+    const r = checkQueueChange(q, { kind: 'move', matchId: 'x', toTableId: 'T2', toIndex: 0 });
+    expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'x', clashingMatchId: 'y' } });
   });
 
   it('TAB-004 AC2: invalid changes get reason codes', () => {

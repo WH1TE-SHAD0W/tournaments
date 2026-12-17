@@ -64,7 +64,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
       { tableId: 'T2', queue: [m('h', LUCIA, JANA), m('x', PETER, MARTINA)] }, // x: Peter is in play too
     ];
     const r = swapBlockedHeads(q);
-    expect(r.tables.find((t) => t.tableId === 'T2')).toEqual({ tableId: 'T2', status: 'blocked', matchId: 'h', playerKey: JANA, busyMatchId: 'p' });
+    expect(r.tables.find((t) => t.tableId === 'T2')).toEqual({ tableId: 'T2', status: 'blocked', matchId: 'h', playerKey: JANA, busyMatchId: 'p', cause: 'in_play' });
     expect(ids(r.queues, 'T2')).toEqual(['h', 'x']);
   });
 
@@ -116,6 +116,48 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'swapped', readyMatchId: 'k3', fromTableId: 'T3' });
   });
 
+  it('RUL-013 AC1: a match in an out-of-service table is never taken, so a blocked match is not moved onto it', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
+      { tableId: 'T2', queue: [m('h', JANA, LUCIA)] },
+      { tableId: 'T3', outOfService: true, queue: [m('o1', TOMAS, ZUZANA), m('o2', MICHAL, 'w')] },
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'blocked', matchId: 'h' });
+    expect(ids(r.queues, 'T3')).toEqual(['o1', 'o2']);
+  });
+
+  it('RUL-013 AC1: two heads that start now and share a player: the lower table id keeps it, the other is swapped', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('b', JANA, LUCIA)] },
+      { tableId: 'T3', inPlay: m('p', 'q1', 'q2'), queue: [m('c', MARTINA, TOMAS)] },
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T1')?.status).toBe('ready');
+    expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'swapped', blockedMatchId: 'b', readyMatchId: 'c' });
+  });
+
+  it('RUL-013 AC2: a head that loses a shared player and has no ready match is blocked, naming the other head, not a match in play', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('b', LUCIA, JANA)] },
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T2')).toEqual({ tableId: 'T2', status: 'blocked', matchId: 'b', playerKey: JANA, busyMatchId: 'a', cause: 'head_clash' });
+    expect(ids(r.queues, 'T2')).toEqual(['b']);
+  });
+
+  it('RUL-013 AC1: a head that is already called wins the shared player over a lower table id', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [{ ...m('b', JANA, LUCIA), called: true }] },
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T2')?.status).toBe('ready');
+    expect(r.tables.find((t) => t.tableId === 'T1')).toMatchObject({ status: 'blocked', matchId: 'a', busyMatchId: 'b', cause: 'head_clash' });
+  });
+
   it('RUL-013 AC1, AC2: property: swaps never double-book heads, lose or duplicate matches, and blocked means no allowed match (seeded, brute force)', () => {
     const rng = createSeededRng(225);
     const pick = (k: number) => Math.floor(rng.next() * k);
@@ -124,7 +166,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
       const keys = Array.from({ length: 8 }, (_, i) => `p${i}`);
       const mk = (id: string) => {
         const a = pick(8);
-        return m(id, keys[a], keys[(a + 1 + pick(7)) % 8]);
+        return { ...m(id, keys[a], keys[(a + 1 + pick(7)) % 8]), called: pick(4) === 0 };
       };
       const tables: QueueTable[] = ['T1', 'T2', 'T3', 'T4'].map((tableId) => ({
         tableId,
@@ -142,54 +184,72 @@ describe('swapBlockedHeads (RUL-013)', () => {
       // Replay the outcomes in table order with a brute force.
       const busy = new Map<string, string>();
       for (const t of tables) if (t.inPlay) for (const k of playerKeys(t.inPlay)) if (!busy.has(k)) busy.set(k, t.inPlay.matchId);
-      const isBusy = (x: QueuedMatch) => playerKeys(x).some((k) => busy.has(k));
+      const inPlayBusy = (x: QueuedMatch) => playerKeys(x).some((k) => busy.has(k));
+      const startsNow = (x: QueueTable) => !x.outOfService && !x.inPlay && x.queue.length > 0;
       let state: readonly QueueTable[] = [...tables].sort((a, b) => (a.tableId < b.tableId ? -1 : 1));
+      // Expected ready heads: not blocked by play; called first, then table id; a head sharing a player with
+      // one already taken is blocked.
+      const claimed = new Map<string, string>();
+      const expectBlocked = new Map<string, 'in_play' | 'head_clash'>();
+      const headTables = state.filter(startsNow);
+      for (const t of headTables) if (inPlayBusy(t.queue[0])) expectBlocked.set(t.tableId, 'in_play');
+      for (const wantCalled of [true, false]) {
+        for (const t of headTables) {
+          const h = t.queue[0];
+          if (expectBlocked.has(t.tableId) || Boolean(h.called) !== wantCalled) continue;
+          if (playerKeys(h).some((k) => claimed.has(k))) expectBlocked.set(t.tableId, 'head_clash');
+          else for (const k of playerKeys(h)) claimed.set(k, h.matchId);
+        }
+      }
       for (const o of r.tables) {
         const t = state.find((x) => x.tableId === o.tableId) as QueueTable;
         if (o.status === 'skipped') continue;
         const head = t.queue[0];
         if (o.status === 'ready') {
           counts.ready++;
-          expect(isBusy(head)).toBe(false);
+          expect(expectBlocked.has(o.tableId)).toBe(false);
           continue;
         }
-        expect(isBusy(head)).toBe(true);
-        const headsNow = new Set(state.filter((x) => !x.outOfService && !x.inPlay && x.queue.length > 0).map((x) => x.queue[0].matchId));
+        expect(expectBlocked.has(o.tableId)).toBe(true);
+        const headsNow = new Set(state.filter(startsNow).map((x) => x.queue[0].matchId));
         const allowed = state
-          .filter((x) => x.tableId !== t.tableId)
+          .filter((x) => x.tableId !== t.tableId && !x.outOfService)
           .flatMap((x) => x.queue)
-          .filter((x) => !headsNow.has(x.matchId) && !isBusy(x))
+          .filter((x) => !headsNow.has(x.matchId) && !inPlayBusy(x) && !playerKeys(x).some((k) => claimed.has(k)))
           .filter((x) => checkQueueChange(state, { kind: 'swap', matchId: head.matchId, otherMatchId: x.matchId }).ok)
-          .filter((x) => !state.some((o) => o.tableId !== t.tableId && !o.outOfService && !o.inPlay && o.queue.length > 0 && playerKeys(o.queue[0]).some((k) => playerKeys(x).includes(k))))
           .map((x) => x.matchId);
         if (o.status === 'blocked') {
           counts.blocked++;
           expect(allowed).toEqual([]);
           expect(o.matchId).toBe(head.matchId);
-          expect(busy.get(o.playerKey)).toBe(o.busyMatchId);
+          expect(o.cause).toBe(expectBlocked.get(o.tableId));
+          if (o.cause === 'in_play') expect(busy.get(o.playerKey)).toBe(o.busyMatchId);
+          else expect(claimed.get(o.playerKey)).toBe(o.busyMatchId);
         } else {
           counts.swapped++;
           expect(allowed).toContain(o.readyMatchId);
+          const taken = state.find((x) => x.queue.some((y) => y.matchId === o.readyMatchId)) as QueueTable;
+          expect(taken.outOfService).toBeFalsy();
+          const readyMatch = taken.queue.find((y) => y.matchId === o.readyMatchId) as QueuedMatch;
           const applied = applyQueueChange(state, { kind: 'swap', matchId: o.blockedMatchId, otherMatchId: o.readyMatchId });
           expect(applied.ok).toBe(true);
           if (applied.ok) state = applied.queues;
+          for (const k of playerKeys(readyMatch)) claimed.set(k, readyMatch.matchId);
         }
       }
-      expect(ids(state, 'T1')).toEqual(ids(r.queues, 'T1'));
       expect(r.queues).toEqual(state);
 
-      // No head that starts now is blocked unless reported, and no player is in two head matches
-      // that was not already so.
-      const headsOf = (qs: readonly QueueTable[]) => qs.filter((x) => !x.outOfService && !x.inPlay && x.queue.length > 0).map((x) => x.queue[0]);
-      const clashing = (hs: QueuedMatch[]) => {
-        const s = new Set<string>();
-        for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
-          if (playerKeys(hs[i]).some((k) => playerKeys(hs[j]).includes(k))) s.add([hs[i].matchId, hs[j].matchId].sort().join('|'));
+      // No player is in two ready or swapped heads that start now, including clashes that existed before.
+      const outcomeOf = new Map(r.tables.map((o) => [o.tableId, o.status]));
+      const seen = new Set<string>();
+      for (const t of r.queues.filter(startsNow)) {
+        if (outcomeOf.get(t.tableId) === 'blocked') continue;
+        for (const k of playerKeys(t.queue[0])) {
+          expect(seen.has(k)).toBe(false);
+          expect(busy.has(k)).toBe(false);
+          seen.add(k);
         }
-        return s;
-      };
-      const beforeHeads = clashing(headsOf(tables));
-      for (const c of clashing(headsOf(r.queues))) expect(beforeHeads.has(c)).toBe(true);
+      }
     }
     expect(counts.swapped).toBeGreaterThan(30);
     expect(counts.blocked).toBeGreaterThan(30);
