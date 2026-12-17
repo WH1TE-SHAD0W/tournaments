@@ -1,16 +1,14 @@
 import { Hono } from 'hono';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSchema } from './validation.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { createIdempotencyMiddleware, createReplayMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey } from '../tournament/service.js';
-import { verifyTurnstileToken } from './turnstile.js';
-import { createRateLimitMiddleware } from '../rate-limit/service.js';
-import { idempotencyRequests } from '../idempotency/schema.js';
-import { eq } from 'drizzle-orm';
+import { verifyTurnstileToken, type TurnstileResult } from './turnstile.js';
+import { createRateLimitMiddleware, getClientIp } from '../rate-limit/service.js';
 import { loadEnv } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
 
@@ -115,7 +113,38 @@ export function createRegistrationRoutes(db: Db) {
 export interface PublicRegistrationOptions {
   /** Attempts per IP address per 10 minutes (PLT-004 AC1); defaults to REGISTRATION_RATE_LIMIT (600). */
   registrationLimit?: number;
+  /** Turnstile check (injectable for tests); defaults to the Cloudflare siteverify call. */
+  verifyTurnstile?: (token: string | undefined, remoteIp?: string) => Promise<TurnstileResult>;
 }
+
+// One request id at a time (in this process): a second request with the same id waits for the first
+// to finish and store its answer, so it cannot store a Turnstile refusal (tokens work once) before
+// the first stores its 201. The server runs as one process; with several the DB would need the lock.
+const inFlightRequestIds = new Map<string, Promise<void>>();
+
+const serialiseByRequestId: MiddlewareHandler = async (c, next) => {
+  const requestId = c.req.header('x-request-id') || c.req.query('requestId');
+  if (!requestId || requestId.trim() === '') {
+    await next();
+    return;
+  }
+  const previous = inFlightRequestIds.get(requestId) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => mine);
+  inFlightRequestIds.set(requestId, tail);
+  await previous;
+  try {
+    await next();
+  } finally {
+    release();
+    if (inFlightRequestIds.get(requestId) === tail) {
+      inFlightRequestIds.delete(requestId);
+    }
+  }
+};
 
 export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrationOptions = {}) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -127,21 +156,8 @@ export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrati
   // connection uses up nothing. Only ids that already have a stored answer skip the limiter; every
   // new id is counted, so fresh ids cannot be used to flood. A 429 never reaches the idempotency
   // middleware (the limiter answers first), so it is not stored and a retry after waiting works.
-  const replayFirst: MiddlewareHandler = async (c, next) => {
-    const requestId = c.req.header('x-request-id') || c.req.query('requestId');
-    if (requestId && requestId.trim() !== '') {
-      const [stored] = await db
-        .select()
-        .from(idempotencyRequests)
-        .where(eq(idempotencyRequests.requestId, requestId))
-        .limit(1);
-      if (stored) {
-        c.header('X-Idempotent-Replay', 'true');
-        return c.json(JSON.parse(stored.responseBody), stored.status as Parameters<Context['json']>[1]);
-      }
-    }
-    await next();
-  };
+  const replayFirst = createReplayMiddleware(db);
+  const verifyTurnstile = options.verifyTurnstile ?? verifyTurnstileToken;
 
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
@@ -153,14 +169,18 @@ export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrati
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
+    .post('/', serialiseByRequestId, replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const parsedBody = publicRegisterBodySchema.parse(await c.req.json());
         const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;
 
-        const remoteIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip');
-        const turnstileValid = await verifyTurnstileToken(cfTurnstileToken, remoteIp);
-        if (!turnstileValid) {
+        const turnstile = await verifyTurnstile(cfTurnstileToken, getClientIp(c));
+        if (turnstile === 'unavailable') {
+          // 5xx is never stored by the idempotency middleware, so the phone can retry with the same id.
+          c.header('Retry-After', '5');
+          return c.json({ code: 'TURNSTILE_UNAVAILABLE' }, 503);
+        }
+        if (turnstile !== 'valid') {
           return errorResponse(c, 403, ERROR_CODES.TURNSTILE_FAILED);
         }
 

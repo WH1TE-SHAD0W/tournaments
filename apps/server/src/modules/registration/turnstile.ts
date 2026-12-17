@@ -2,21 +2,30 @@ import { loadEnv } from '../../lib/env.js';
 
 const TURNSTILE_TIMEOUT_MS = 5000;
 
-export async function verifyTurnstileToken(token: string | undefined, remoteIp?: string): Promise<boolean> {
+/** `valid`, `invalid` (a real refusal) or `unavailable` (Cloudflare unreachable, slow or erroring). */
+export type TurnstileResult = 'valid' | 'invalid' | 'unavailable';
+
+export type TurnstileFetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
+
+export async function verifyTurnstileToken(
+  token: string | undefined,
+  remoteIp?: string,
+  fetchImpl: TurnstileFetch = fetch,
+): Promise<TurnstileResult> {
   if (!token) {
-    return false;
+    return 'invalid';
   }
 
   const env = loadEnv();
   if (!env.TURNSTILE_SECRET_KEY) {
     if (env.NODE_ENV === 'test') {
-      return token === 'test-valid-turnstile-token' || token === 'valid-token';
+      return token === 'test-valid-turnstile-token' || token === 'valid-token' ? 'valid' : 'invalid';
     }
-    return false;
+    return 'invalid';
   }
 
   if (env.NODE_ENV === 'test' && (token === 'test-valid-turnstile-token' || token === 'valid-token')) {
-    return true;
+    return 'valid';
   }
 
   try {
@@ -27,7 +36,7 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
       formData.append('remoteip', remoteIp);
     }
 
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    const response = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       body: formData,
       headers: {
@@ -38,12 +47,12 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
     });
 
     if (!response.ok) {
-      return false;
+      return 'unavailable';
     }
 
     const outcome = (await response.json()) as { success: boolean };
-    return Boolean(outcome.success);
+    return outcome.success ? 'valid' : 'invalid';
   } catch {
-    return false;
+    return 'unavailable';
   }
 }

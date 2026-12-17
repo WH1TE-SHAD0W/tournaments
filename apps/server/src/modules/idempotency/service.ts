@@ -102,3 +102,25 @@ export function createIdempotencyMiddleware(db: Db): MiddlewareHandler {
     }
   };
 }
+
+/**
+ * Answers a repeated request id before anything else runs (so it uses up no rate limit). Only the
+ * stored answer of the SAME route is replayed; an id first used on another route gets 409 CONFLICT
+ * and no stored data. A new id falls through.
+ */
+export function createReplayMiddleware(db: Db): MiddlewareHandler {
+  return async (c: Context, next) => {
+    const requestId = c.req.header('x-request-id') || c.req.query('requestId');
+    if (requestId && requestId.trim() !== '') {
+      const [stored] = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, requestId)).limit(1);
+      if (stored) {
+        if (stored.route !== c.req.path) {
+          return errorResponse(c, 409, ERROR_CODES.CONFLICT);
+        }
+        c.header('X-Idempotent-Replay', 'true');
+        return c.json(JSON.parse(stored.responseBody), stored.status as Parameters<Context['json']>[1]);
+      }
+    }
+    await next();
+  };
+}

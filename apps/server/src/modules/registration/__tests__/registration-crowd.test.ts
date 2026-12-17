@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
+import { createPublicRegistrationRoutes } from '../routes.js';
+import { verifyTurnstileToken } from '../turnstile.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { createTournamentRoutes } from '../../tournament/routes.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
@@ -51,6 +53,19 @@ describe('PLT-004 AC1 & REG-004: a crowd registering from one IP address', () =>
       expect(new Set(people.map((p) => `${p.name}|${p.age}`)).size).toBe(200);
 
       const results: Array<{ person: (typeof people)[number]; status: number; ms: number; body: { player?: { id: string }; personalToken?: string } }> = [];
+      // Public reads (the form's key check, the nearest public read that exists) run all the while.
+      let registering = true;
+      const reads: number[] = [];
+      const readerStatuses: number[] = [];
+      const reader = (async () => {
+        while (registering) {
+          const t0 = performance.now();
+          const res = await app.request(`/api/register?t=${key}`);
+          reads.push(performance.now() - t0);
+          readerStatuses.push(res.status);
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      })();
       const started = performance.now();
       for (let i = 0; i < people.length; i += 20) {
         const batch = people.slice(i, i + 20);
@@ -64,6 +79,11 @@ describe('PLT-004 AC1 & REG-004: a crowd registering from one IP address', () =>
         results.push(...settled);
       }
       const total = performance.now() - started;
+      registering = false;
+      await reader;
+      expect(reads.length).toBeGreaterThan(5);
+      expect(readerStatuses.every((st) => st === 200)).toBe(true);
+      process.stderr.write(`READS n=${reads.length} slowest=${Math.round(Math.max(...reads))}ms\n`);
       const slowest = Math.max(...results.map((r) => r.ms));
       process.stderr.write(`CROWD total=${Math.round(total)}ms slowest=${Math.round(slowest)}ms\n`);
 
@@ -163,6 +183,116 @@ describe('PLT-004 AC1 & REG-004: a crowd registering from one IP address', () =>
       const rows = await db.select().from(players);
       expect(rows.filter((p) => p.status === 'active')).toHaveLength(3);
       expect(rows.filter((p) => p.status === 'waitlist')).toHaveLength(9);
+    } finally {
+      if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+
+  it('PLT-004 AC1 & PLT-001 AC2: an id first used on an admin route replays nothing on /register (409 CONFLICT, no data)', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      process.env.DATABASE_URL = connectionString;
+      const key = await openRegistration(db);
+      const app = createApp({ db });
+      await db.insert(idempotencyRequests).values({
+        requestId: 'req-admin-id',
+        route: '/api/admin/players',
+        status: 201,
+        responseBody: JSON.stringify({ player: { name: 'Jozef Horváth', email: 'jozef@example.test' }, personalToken: 'test-token-not-real' }),
+      });
+      const res = await submit(app, key, 'req-admin-id', 'Mária Kováčová', 31);
+      expect(res.status).toBe(409);
+      const text = await res.text();
+      expect(text).not.toMatch(/Jozef|example|test-token/);
+      expect(await db.select().from(players)).toHaveLength(0);
+    } finally {
+      if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+
+  it('REG-002 AC3: Turnstile unreachable gives 503 (not stored, same id works on retry); a real refusal gives 403 TURNSTILE_FAILED', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      process.env.DATABASE_URL = connectionString;
+      const key = await openRegistration(db);
+      let answer: 'valid' | 'invalid' | 'unavailable' = 'unavailable';
+      const app = new Hono().route('/api/register', createPublicRegistrationRoutes(db, { verifyTurnstile: async () => answer }));
+      const send = (id: string) =>
+        app.request('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-request-id': id, 'cf-connecting-ip': '198.51.100.8' },
+          body: JSON.stringify({ name: 'Jozef Horváth', age: 30, sex: 'M', t: key, cfTurnstileToken: 'token-not-real' }),
+        });
+      const down = await send('req-ts-1');
+      expect(down.status).toBe(503);
+      expect(await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-ts-1'))).toHaveLength(0);
+      answer = 'valid';
+      expect((await send('req-ts-1')).status).toBe(201);
+
+      answer = 'invalid';
+      const refused = await send('req-ts-2');
+      expect(refused.status).toBe(403);
+      expect(((await refused.json()) as { code: string }).code).toBe('TURNSTILE_FAILED');
+    } finally {
+      if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = oldDbUrl;
+      await cleanup();
+    }
+  });
+
+  it('REG-002 AC3: verifyTurnstileToken tells unreachable, slow or erroring (unavailable) from a refusal (invalid)', async () => {
+    process.env.TURNSTILE_SECRET_KEY = 'test-secret-not-real';
+    try {
+      const reply = (ok: boolean, success: boolean) => async () => ({ ok, json: async () => ({ success }) });
+      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(true, true))).toBe('valid');
+      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(true, false))).toBe('invalid');
+      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(false, false))).toBe('unavailable');
+      expect(await verifyTurnstileToken('token-not-real', undefined, async () => { throw new Error('network down'); })).toBe('unavailable');
+      expect(await verifyTurnstileToken('', undefined, reply(true, true))).toBe('invalid');
+    } finally {
+      delete process.env.TURNSTILE_SECRET_KEY;
+    }
+  });
+
+  it('PLT-001 AC2 & REG-002 AC3: the same request id twice at once: one player, both get the first answer, Turnstile asked once; the client address comes from getClientIp', async () => {
+    const oldDbUrl = process.env.DATABASE_URL;
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    try {
+      process.env.DATABASE_URL = connectionString;
+      const key = await openRegistration(db);
+      let calls = 0;
+      const seenIps: Array<string | undefined> = [];
+      const app = new Hono().route(
+        '/api/register',
+        createPublicRegistrationRoutes(db, {
+          verifyTurnstile: async (_token, ip) => {
+            calls++;
+            seenIps.push(ip);
+            await new Promise((r) => setTimeout(r, 150));
+            return calls === 1 ? 'valid' : 'invalid'; // a token works once
+          },
+        }),
+      );
+      const send = () =>
+        app.request('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-twice', 'cf-connecting-ip': '198.51.100.9', 'x-forwarded-for': '203.0.113.50' },
+          body: JSON.stringify({ name: 'Jozef Horváth', age: 30, sex: 'M', t: key, cfTurnstileToken: 'token-not-real' }),
+        });
+      const [a, b] = await Promise.all([send(), send()]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      expect(await a.text()).toBe(await b.text());
+      expect(calls).toBe(1);
+      expect(seenIps).toEqual(['198.51.100.9']);
+      expect(await db.select().from(players)).toHaveLength(1);
+      const [counter] = await db.select().from(rateLimits).where(eq(rateLimits.key, 'ratelimit:198.51.100.9'));
+      expect(counter.count).toBe(1);
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = oldDbUrl;
