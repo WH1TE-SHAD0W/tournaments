@@ -144,9 +144,15 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       controller.abort();
     }, timeoutMs);
 
+    // The timer runs until the whole body has been read: a server that sends the head and then stalls
+    // must not leave the caller waiting for ever. The body is read here, once, and handed on as a new
+    // Response; if it fails, the attempt counts as unanswered and keeps its id.
     let response: Response;
     try {
-      response = await fetch(input, { ...init, headers, signal: controller.signal });
+      const received = await fetch(input, { ...init, headers, signal: controller.signal });
+      const noBody = received.status === 204 || received.status === 205 || received.status === 304;
+      const body = noBody ? null : await received.arrayBuffer();
+      response = new Response(body, { status: received.status, statusText: received.statusText, headers: received.headers });
     } catch {
       if (outer?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
@@ -158,13 +164,6 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
     }
 
     if (fingerprint !== undefined && !NO_ANSWER_STATUSES.has(response.status)) {
-      // The server may have done the work even if the answer is cut off: read the whole body first
-      // and keep the id if that fails, so that the repeat is recognised.
-      try {
-        await response.clone().arrayBuffer();
-      } catch {
-        throw new RpcNetworkError(false);
-      }
       unanswered.delete(fingerprint);
     }
 
