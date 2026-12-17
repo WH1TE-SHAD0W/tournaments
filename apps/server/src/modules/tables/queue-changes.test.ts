@@ -104,7 +104,9 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(sw.status).toBe(200);
       expect(await queueOf(db, 't1')).toEqual([[a3, 1], [a1, 2], [b1, 3]]);
       expect(await queueOf(db, 't2')).toEqual([[a2, 1]]);
-      expect((await db.select().from(auditEntries)).filter((e) => e.what === 'queue.swap')).toHaveLength(1);
+      // One entry per named match, so the audit filter by match finds a swap from either side.
+      const swaps = (await db.select().from(auditEntries)).filter((e) => e.what === 'queue.swap');
+      expect(swaps.map((e) => e.matchId).sort()).toEqual([a2, b1].sort());
     } finally { await cleanup(); }
   }, 60000);
 
@@ -154,31 +156,119 @@ describe('TAB-004: the admin rearranges queues', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-004 AC1: a match in play cannot be moved; a called match that is moved becomes scheduled, one that only shifts keeps its call and updated_at', async () => {
+  it('TAB-004 AC1: a match in play cannot be moved', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
       const playing = await w.mk(0, 1, 't1', null, 'in_play');
-      const called = await w.mk(2, 3, 't1', 1, 'called');
-      const next = await w.mk(4, 5, 't1', 2);
-      const other = await w.mk(6, 7, 't2', 1, 'called');
-      const app = appFor(db);
-      const bad = await post(app, { kind: 'move', matchId: playing, version: 1, toTableId: 't2', toIndex: 0 });
+      const bad = await post(appFor(db), { kind: 'move', matchId: playing, version: 1, toTableId: 't2', toIndex: 0 });
       expect(bad.status).toBe(409);
       expect(bad.body.reason).toEqual({ code: 'match_in_play', matchId: playing });
+    } finally { await cleanup(); }
+  }, 60000);
 
-      const calledBefore = (await db.select().from(matches).where(eq(matches.id, other)))[0];
-      // Insert a scheduled match ahead of t2's called match: the called match only shifts.
-      expect((await post(app, { kind: 'move', matchId: next, version: 1, toTableId: 't2', toIndex: 0 })).status).toBe(200);
-      const shifted = (await db.select().from(matches).where(eq(matches.id, other)))[0];
-      expect(shifted.status).toBe('called');
-      expect(shifted.queuePosition).toBe(2);
-      expect(shifted.updatedAt.getTime()).toBe(calledBefore.updatedAt.getTime());
-      expect(shifted.version).toBe(calledBefore.version + 1);
+  it('TAB-004 AC1: a called match keeps its call only as the first of its queue; moved there it restarts its timer, pushed back it becomes scheduled', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const head = await w.mk(0, 1, 't1', 1, 'called');
+      const x = await w.mk(2, 3, 't1', 2); const y = await w.mk(4, 5, 't1', 3);
+      const app = appFor(db);
+      const row = async (id: string) => (await db.select().from(matches).where(eq(matches.id, id)))[0];
+      const headBefore = await row(head);
 
-      // Moving the called match itself drops its call.
-      expect((await post(app, { kind: 'move', matchId: called, version: 1, toTableId: 't2', toIndex: 2 })).status).toBe(200);
-      expect((await db.select().from(matches).where(eq(matches.id, called)))[0].status).toBe('scheduled');
+      // A reorder behind the called head leaves it untouched: same call, version and updated_at.
+      expect((await post(app, { kind: 'reorder', matchId: y, version: 1, toIndex: 1 })).status).toBe(200);
+      const same = await row(head);
+      expect([same.status, same.version, same.updatedAt.getTime()]).toEqual(['called', headBefore.version, headBefore.updatedAt.getTime()]);
+
+      // Pushed behind a match inserted at the front: no longer the current match, so scheduled again.
+      expect((await post(app, { kind: 'reorder', matchId: x, version: await version(db, x), toIndex: 0 })).status).toBe(200);
+      const pushed = await row(head);
+      expect(pushed.status).toBe('scheduled');
+      expect(pushed.updatedAt.getTime()).toBe(headBefore.updatedAt.getTime());
+
+      // A called match moved to the first place of another queue stays called and restarts its timer.
+      const calledMoved = await w.mk(6, 7, 't1', 4, 'called');
+      const before = await row(calledMoved);
+      await new Promise((r) => setTimeout(r, 20));
+      expect((await post(app, { kind: 'move', matchId: calledMoved, version: before.version, toTableId: 't2', toIndex: 0 })).status).toBe(200);
+      const after = await row(calledMoved);
+      expect(after.status).toBe('called');
+      expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+
+      // Moved behind another match, it becomes scheduled.
+      const other = await w.mk(8, 9, 't3', 1);
+      const calledBack = await w.mk(10, 11, 't3', 2, 'called');
+      expect(other).toBeTruthy();
+      expect((await post(app, { kind: 'move', matchId: calledBack, version: 1, toTableId: 't2', toIndex: 1 })).status).toBe(200);
+      expect((await row(calledBack)).status).toBe('scheduled');
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-004 AC1: only queues the change altered are rewritten; gaps in other queues stay, and a reorder to the same place changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      // t1 started its head, so its queue runs 2, 3; t2 is the same; t3 is uninvolved.
+      const a2 = await w.mk(0, 1, 't1', 2); const a3 = await w.mk(2, 3, 't1', 3);
+      const b2 = await w.mk(4, 5, 't2', 2); const b3 = await w.mk(6, 7, 't2', 3);
+      const c2 = await w.mk(8, 9, 't3', 2); const c3 = await w.mk(10, 11, 't3', 3);
+      const app = appFor(db);
+      const before = await seq(db);
+
+      const noop = await post(app, { kind: 'reorder', matchId: a2, version: 1, toIndex: 0 });
+      expect(noop.status).toBe(200);
+      expect(noop.body).toEqual({ changed: false, affectedTableIds: [], matches: [] });
+      expect(await seq(db)).toEqual(before);
+      expect(await version(db, a2)).toBe(1);
+
+      // Move t1's last match to the front of t2: t1 keeps counting from 2, t2 too; t3 is untouched.
+      expect((await post(app, { kind: 'move', matchId: a3, version: 1, toTableId: 't2', toIndex: 0 })).status).toBe(200);
+      expect(await queueOf(db, 't1')).toEqual([[a2, 2]]);
+      expect(await queueOf(db, 't2')).toEqual([[a3, 2], [b2, 3], [b3, 4]]);
+      expect(await queueOf(db, 't3')).toEqual([[c2, 2], [c3, 3]]);
+      expect(await version(db, a2)).toBe(1); // t1's remaining head did not move
+      expect(await version(db, c2)).toBe(1);
+      const after = await seq(db);
+      expect(after.get('t3')).toBe(before.get('t3'));
+      expect(after.get('t1')).toBe(before.get('t1')! + 1);
+      expect(after.get('t2')).toBe(before.get('t2')! + 1);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-004 AC1: two admins changing the same match at once: one succeeds, the other gets a stale-version 409 and nothing is lost', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const a1 = await w.mk(0, 1, 't1', 1); await w.mk(2, 3, 't1', 2);
+      await w.mk(4, 5, 't2', 1);
+      const app = appFor(db);
+      const results = await Promise.all([
+        post(app, { kind: 'move', matchId: a1, version: 1, toTableId: 't2', toIndex: 0 }),
+        post(app, { kind: 'move', matchId: a1, version: 1, toTableId: 't3', toIndex: 0 }),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(results.find((r) => r.status === 409)!.body.code).toBe('STALE_VERSION');
+      const m = (await db.select().from(matches).where(eq(matches.id, a1)))[0];
+      expect(m.version).toBe(2);
+      expect(['t2', 't3']).toContain(m.tableId);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-004 AC1: an id with a NUL character gets 400, and a match with an unknown player is refused', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const app = appFor(db);
+      const nul = await post(app, { kind: 'move', matchId: 'a b', version: 1, toTableId: 't1', toIndex: 0 });
+      expect(nul.status).toBe(400);
+      expect(nul.body).toEqual({ code: 'VALIDATION_ERROR', field: 'matchId' });
+      const id = randomUUID();
+      await db.insert(matches).values({ id, divisionId: w.divId, groupId: w.groupId, stage: 'playoff', round: 1, playerAId: w.pids[0], playerBId: null, tableId: 't1', queuePosition: 1, status: 'scheduled', bestOf: 3 });
+      const unknown = await post(app, { kind: 'move', matchId: id, version: 1, toTableId: 't2', toIndex: 0 });
+      expect(unknown.status).toBe(409);
+      expect(unknown.body).toEqual({ code: 'INVALID_STATE', field: 'matchId' });
     } finally { await cleanup(); }
   }, 60000);
 

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { matchVersionSchema } from '../scoring/service.js';
 
+/** An id from the client: not empty, not absurdly long, and never a NUL character (Postgres rejects it). */
+const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
+
 export const createTableSchema = z.object({
   id: z.string().min(1),
   tournamentId: z.string().min(1).default('current'),
@@ -22,22 +25,22 @@ const toIndexSchema = z.number().int().min(0).max(1000);
 export const queueChangeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('move'),
-    matchId: z.string().min(1),
+    matchId: idSchema,
     version: matchVersionSchema,
-    toTableId: z.string().min(1),
+    toTableId: idSchema,
     toIndex: toIndexSchema,
   }),
   z.object({
     kind: z.literal('reorder'),
-    matchId: z.string().min(1),
+    matchId: idSchema,
     version: matchVersionSchema,
     toIndex: toIndexSchema,
   }),
   z.object({
     kind: z.literal('swap'),
-    matchId: z.string().min(1),
+    matchId: idSchema,
     version: matchVersionSchema,
-    otherMatchId: z.string().min(1),
+    otherMatchId: idSchema,
     otherVersion: matchVersionSchema,
   }),
 ]);

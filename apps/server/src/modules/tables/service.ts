@@ -19,6 +19,8 @@ export interface DealTableQueuesOptions {
   tournamentId?: string;
   queueDepth?: number;
   actorWho?: string;
+  /** Set to false when the caller sends the queue events itself (one batch for all tables). Default true. */
+  announce?: boolean;
 }
 
 export interface DealTableQueuesResult {
@@ -193,7 +195,7 @@ export async function refillTableQueues(
   if (assigned.length === 0) return empty;
 
   const affectedTableIds = [...new Set(assigned.map((a) => a.tableId))].sort();
-  await emitQueueChanged(tx, affectedTableIds);
+  if (options.announce !== false) await emitQueueChanged(tx, affectedTableIds);
   for (const a of assigned) {
     await auditService.record(tx as unknown as Db, {
       who: options.actorWho ?? 'system',

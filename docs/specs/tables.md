@@ -51,15 +51,17 @@ shared across divisions; the admin can rearrange anything at any time.
      matches, at any time.
      Default: a manual move may make a queue longer than its depth; the depth limits only automatic
      dealing, which adds nothing until the queue is below its depth again. A match with no table yet
-     can be moved into a queue. A match in play cannot be moved. A called match that is moved or
-     swapped becomes `scheduled` again and its call is dropped; the match behind it is not called by
-     the change. A move or swap onto an out-of-service table is refused.
+     can be moved into a queue. A match in play cannot be moved. A called match keeps its call only
+     as the first match of its queue (a moved one restarts its no-show timer, SCO-011 item 1); one
+     that lands or is pushed behind another match becomes `scheduled` again, because only a table's
+     current match is called (TAB-005 item 1). The change does not call a new first match. A move or
+     swap onto an out-of-service table is refused.
   2. A change that would put a player in two matches at once is refused with the reason.
   3. Every queue change writes an audit entry and sends an event on each affected table's channel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
   item 3.
   2026-12-17: Default: only an overlap the change itself creates is refused; one that already existed does not block it. (settled by default, 2026-12-17)
-  2026-12-17: Default: manual moves may exceed the queue depth; a moved or swapped called match becomes `scheduled` again; a move or swap onto an out-of-service table is refused. (settled by default, 2026-12-17)
+  2026-12-17: Default: manual moves may exceed the queue depth; a called match stays called only as the first match of its queue and otherwise becomes `scheduled` again; a move or swap onto an out-of-service table is refused. (settled by default, 2026-12-17)
 
 ### TAB-005 Players are called
 - **Status:** accepted

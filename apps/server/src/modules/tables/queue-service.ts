@@ -82,14 +82,15 @@ function refusal(reason: QueueChangeRefusal): AppError {
  * `checkQueueChange` in packages/rules; this reads the queues, calls it and writes the result.
  *
  * Order of work in one transaction: queue lock first, then reads; every named match's version is
- * checked (`updateMatchGuarded`); the changed queues are renumbered 1..n (matches that only shift
+ * checked (`updateMatchGuarded`); the changed queues are renumbered (matches that only shift
  * get their version raised, but keep `updated_at`, which starts a called match's no-show timer);
  * a source queue that fell below its depth is refilled; one `queue` event goes to every affected
  * table, including those the refill touched; one audit entry names the match.
  *
  * Defaults (see docs/specs/tables.md TAB-004): a manual move may make a queue longer than its depth
- * (depth limits only automatic dealing); a called match that is moved or swapped becomes `scheduled`
- * again, because it is no longer its table's current match, and its call is dropped.
+ * (depth limits only automatic dealing); a called match keeps its call only as the first match of its
+ * queue (a moved one then restarts its no-show timer, SCO-011 AC1), otherwise it becomes `scheduled`.
+ * The change never calls the new head: that is #300.
  */
 export async function changeQueue(
   db: Db,
@@ -136,6 +137,13 @@ async function applyChange(
     if (m.version !== n.version) throw new MatchConflictError(m.id, ERROR_CODES.STALE_VERSION);
     if (m.status === 'in_play') throw new QueueChangeRefusedError({ code: 'match_in_play', matchId: m.id });
     if (m.status !== 'scheduled' && m.status !== 'called') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'matchId');
+  }
+  // Both players must be known: a match still waiting for a player cannot be placed or checked.
+  for (const n of named) {
+    const m = byId.get(n.id) as Match;
+    if (!m.playerAId || !m.playerBId) {
+      throw new AppError(409, ERROR_CODES.INVALID_STATE, n.id === input.matchId ? 'matchId' : 'otherMatchId');
+    }
   }
   const first = byId.get(input.matchId) as Match;
   const second = input.kind === 'swap' ? (byId.get(input.otherMatchId) as Match) : undefined;
@@ -184,83 +192,88 @@ async function applyChange(
   const checked = checkQueueChange(queues, change);
   if (!checked.ok) throw refusal(checked.reason);
 
-  // Which real queues changed, and what every match in them gets (positions renumbered 1..n).
-  const target = new Map<string, { tableId: string; queuePosition: number }>();
+  // Which real queues changed. A queue is rewritten only when the change altered its order or its
+  // contents; its positions then run on from the queue's lowest existing position (or after the match in
+  // play), so a queue that started at 2 keeps counting from 2 and an untouched queue is never rewritten.
+  const target = new Map<string, { tableId: string; queuePosition: number; index: number }>();
   const affected: string[] = [];
   for (const after of checked.queues) {
     if (after.tableId === UNQUEUED_TABLE) continue;
-    const beforeIds = (queues.find((q) => q.tableId === after.tableId) as QueueTable).queue.map((m) => m.matchId);
+    const before = queues.find((q) => q.tableId === after.tableId) as QueueTable;
+    const beforeIds = before.queue.map((m) => m.matchId);
     const afterIds = after.queue.map((m) => m.matchId);
-    const sameOrder = beforeIds.length === afterIds.length && beforeIds.every((id, i) => id === afterIds[i]);
-    const renumbered = afterIds.every((id, i) => byId.get(id)?.queuePosition === i + 1 && byId.get(id)?.tableId === after.tableId);
-    if (sameOrder && renumbered) continue;
+    if (beforeIds.length === afterIds.length && beforeIds.every((id, i) => id === afterIds[i])) continue;
     affected.push(after.tableId);
-    afterIds.forEach((id, i) => target.set(id, { tableId: after.tableId, queuePosition: i + 1 }));
+    const existing = beforeIds.map((id) => (byId.get(id) as Match).queuePosition).filter((p): p is number => p !== null);
+    const inPlayPos = before.inPlay ? (byId.get(before.inPlay.matchId) as Match).queuePosition : null;
+    const start = existing.length > 0 ? Math.min(...existing) : (inPlayPos ?? 0) + 1;
+    afterIds.forEach((id, i) => target.set(id, { tableId: after.tableId, queuePosition: start + i, index: i }));
   }
+  if (affected.length === 0) return { changed: false, affectedTableIds: [], matches: [] };
+
+  // A called match keeps its call only as the first match of its queue (TAB-005 AC1: only a table's
+  // current match is called); one moved or pushed behind another becomes `scheduled` again.
+  const statusAfter = (m: Match, index: number): Match['status'] => (m.status === 'called' && index > 0 ? 'scheduled' : m.status);
 
   const written: QueueChangeResult['matches'] = [];
   const namedIds = new Set(named.map((n) => n.id));
-  if (affected.length === 0) {
-    return { changed: false, affectedTableIds: [], matches: [] };
-  }
+  const record = (row: Match) =>
+    written.push({ id: row.id, tableId: row.tableId, queuePosition: row.queuePosition, status: row.status, version: row.version });
 
-  // Positions have no unique index, so updating one row at a time cannot trip over a swap.
+  // Positions have no unique index, so updating one row at a time cannot trip over a swap. A named
+  // match restarts a called match's no-show timer (updated_at) when it moves, as SCO-011 AC1 says.
   for (const n of named) {
     const m = byId.get(n.id) as Match;
-    const t = target.get(n.id);
-    const changes = t
-      ? { tableId: t.tableId, queuePosition: t.queuePosition, ...(m.status === 'called' ? { status: 'scheduled' as const } : {}) }
-      : {};
-    const row = await updateMatchGuarded(tx, n.id, n.version, changes);
-    written.push({ id: row.id, tableId: row.tableId, queuePosition: row.queuePosition, status: row.status, version: row.version });
+    const t = target.get(n.id) as { tableId: string; queuePosition: number; index: number };
+    record(await updateMatchGuarded(tx, n.id, n.version, { tableId: t.tableId, queuePosition: t.queuePosition, status: statusAfter(m, t.index) }));
   }
   for (const [id, t] of target) {
     if (namedIds.has(id)) continue;
     const m = byId.get(id) as Match;
-    if (m.tableId === t.tableId && m.queuePosition === t.queuePosition) continue;
+    const status = statusAfter(m, t.index);
+    if (m.tableId === t.tableId && m.queuePosition === t.queuePosition && m.status === status) continue;
     // Shifted only: raise the version, keep updated_at (a called match's no-show timer runs from it).
+    // Guarded by version and status, so a match that changed under us (started, scored) is a 409.
     const [row] = await tx
       .update(matches)
-      .set({ queuePosition: t.queuePosition, version: nextMatchVersion })
-      .where(eq(matches.id, id))
+      .set({ queuePosition: t.queuePosition, status, version: nextMatchVersion })
+      .where(and(eq(matches.id, id), eq(matches.version, m.version), eq(matches.status, m.status)))
       .returning();
-    written.push({ id: row.id, tableId: row.tableId, queuePosition: row.queuePosition, status: row.status, version: row.version });
+    if (!row) throw new MatchConflictError(id, ERROR_CODES.STALE_VERSION);
+    record(row);
   }
 
   // A source queue below its depth takes the next match; the moved match already has its table, so it
   // is never dealt again, and nothing already queued is removed or reordered.
-  const refill = await refillTableQueues(tx, { tournamentId, actorWho });
+  const refill = await refillTableQueues(tx, { tournamentId, actorWho, announce: false });
   for (const a of refill.assigned) {
     const [row] = await tx.select().from(matches).where(eq(matches.id, a.matchId)).limit(1);
-    written.push({ id: row.id, tableId: row.tableId, queuePosition: row.queuePosition, status: row.status, version: row.version });
+    record(row);
   }
 
-  // The refill already announced its own tables; announce the rest, so each table gets one event.
-  const alreadyAnnounced = new Set(refill.affectedTableIds);
-  const toAnnounce = affected.filter((id) => !alreadyAnnounced.has(id));
-  if (toAnnounce.length > 0) await emitQueueChanged(tx, toAnnounce);
+  // One sorted batch: every table the change or the refill touched gets exactly one event.
+  const affectedTableIds = [...new Set([...affected, ...refill.affectedTableIds])].sort();
+  await emitQueueChanged(tx, affectedTableIds);
 
-  const before = (id: string) => {
-    const m = byId.get(id) as Match;
-    return { tableId: m.tableId, queuePosition: m.queuePosition, status: m.status };
-  };
-  const after = (id: string) => {
-    const w = written.find((x) => x.id === id) as QueueChangeResult['matches'][number];
-    return { tableId: w.tableId, queuePosition: w.queuePosition, status: w.status };
-  };
-  await auditService.record(tx as unknown as Db, {
-    who: actorWho,
-    what: `queue.${input.kind}`,
-    matchId: input.matchId,
-    before: { [input.matchId]: before(input.matchId), ...(second ? { [second.id]: before(second.id) } : {}) },
-    after: { [input.matchId]: after(input.matchId), ...(second ? { [second.id]: after(second.id) } : {}) },
-  });
+  // One audit entry per named match, so the log filter by match finds a swap from either side.
+  for (const n of named) {
+    const m = byId.get(n.id) as Match;
+    const w = written.find((x) => x.id === n.id) as QueueChangeResult['matches'][number];
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: `queue.${input.kind}`,
+      matchId: n.id,
+      before: { tableId: m.tableId, queuePosition: m.queuePosition, status: m.status },
+      after: {
+        tableId: w.tableId,
+        queuePosition: w.queuePosition,
+        status: w.status,
+        ...(input.kind === 'swap' ? { swappedWith: n.id === input.matchId ? input.otherMatchId : input.matchId } : {}),
+      },
+    });
+  }
 
-  return {
-    changed: true,
-    affectedTableIds: [...new Set([...affected, ...refill.affectedTableIds])].sort(),
-    matches: written,
-  };
+  return { changed: true, affectedTableIds, matches: written };
 }
 
 export const queueChangeService = { changeQueue };
