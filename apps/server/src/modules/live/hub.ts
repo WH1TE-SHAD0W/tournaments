@@ -315,15 +315,19 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       if (!ready) return 'unavailable';
     }
     // events of a table cannot arrive while the LISTEN connection is down, so nothing is promised then
-    if (options.listener.getState().status !== 'connected') return 'unavailable';
+    const listenerUp = () => options.listener.getState().status === 'connected';
+    if (!listenerUp()) return 'unavailable';
     if (known.has(id)) return true;
     // a read in flight started before this request and may predate the table: wait for it, then look again
     if (refreshing) await refreshing;
+    // the LISTEN connection may have gone away during any await: then nothing is promised
+    if (!listenerUp()) return 'unavailable';
     if (known.has(id)) return true;
     // the table may be new: a read is allowed at most every unknownRefreshMinMs; until one has been made
     // that started after this request, nothing can be said about the id, so the client is told to retry
     if (refreshing || Date.now() - lastRefresh < limits.unknownRefreshMinMs) return 'unavailable';
     if (!(await refresh())) return 'unavailable';
+    if (!listenerUp()) return 'unavailable';
     return known.has(id);
   }
 
