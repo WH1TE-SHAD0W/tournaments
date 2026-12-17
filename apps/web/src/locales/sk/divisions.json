@@ -248,7 +248,7 @@
       "notFound": "Hráč alebo kategória už neexistuje. Skontrolujte návrh a potvrďte ho znova.",
       "withdrawn": "Hráč bol medzitým odhlásený, takže sa nezaradí. Skontrolujte návrh a potvrďte ho znova.",
       "session": "Relácia skončila. Prihláste sa znova a potom návrh potvrďte.",
-      "noAnswer": "Odpoveď nepríde, takže nie je isté, či sa návrh uložil. Ak sa nezmenil, potvrďte ho znova."
+      "noAnswer": "Odpoveď neprišla, takže nie je isté, či sa návrh uložil. Ak sa nezmenil, potvrďte ho znova."
     },
     "accepted": "Zaradených {{count}} hráčov.",
     "skipped": "{{count}} ručne presunutých hráčov ostalo nezmenených.",

@@ -334,7 +334,7 @@ describe('DIV-002 AC2-3: every refusal has its own Slovak text with the next ste
     renderScreen();
     const dialog = await openReview();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
-    expect(await within(dialog).findByText(/Odpoveď nepríde/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Odpoveď neprišla/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
     await waitFor(() => expect(acceptCalls(state)).toHaveLength(2));
     const [first, second] = acceptCalls(state);
@@ -420,7 +420,7 @@ describe('DIV-002 AC2-3: a lost answer and a failed reload say only what is know
     renderScreen();
     const dialog = await openReview();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
-    expect(await within(dialog).findByText(/Odpoveď nepríde.*Zoznam sa znovu načítal\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Odpoveď neprišla.*Zoznam sa znovu načítal\./)).toBeInTheDocument();
     expect(state.players.every((p) => p.divisionId === null)).toBe(true);
   });
 
