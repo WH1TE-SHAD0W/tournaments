@@ -17,7 +17,7 @@ export function useRefereeMatches() {
   const connection = useLiveConnection();
   const query = useQuery({
     ...refereeMatchesOptions(),
-    // The fallback timer runs only while the socket is down (every 3 s); live updates come through lib/live.
+    // Live updates come through lib/live. The fallback timer is 60 s while the socket is up and 3 s while it is down.
     refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
   });
   const tableIds = useMemo(() => query.data?.tables.map((tb) => tb.id) ?? [], [query.data]);

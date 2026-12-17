@@ -12,8 +12,9 @@ export const LIVE_JITTER_MS = 1_000;
 
 /**
  * Keeps the referee's list live through lib/live (SCO-002). It follows the tables the list shows, and the list is
- * refetched when a followed table's cached state changes (a score event, or a refresh that lib/live writes into
- * the entry) and after every (re)connection. Only the public functions of lib/live are used.
+ * refetched when a followed table's cached state changes (a score event, or a `match` or `queue` refresh: lib/live
+ * reloads the table from its snapshot and writes the entry) and after every (re)connection. Only the public
+ * functions of lib/live are used.
  */
 export function useRefereeListLive(tableIds: readonly string[]): void {
   const queryClient = useQueryClient();

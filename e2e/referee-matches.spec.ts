@@ -28,7 +28,7 @@ test('SCO-002 AC2: the list is grouped by table, a live match shows the referee 
   await page.goto('/referee');
   await expect(page.getByRole('region', { name: /Stôl 1/ })).toBeVisible();
   await expect(page.getByText(/Rozhodca: Dušan/)).toBeVisible();
-  await expect(page.getByText('PREBIEHA', { exact: true })).toBeVisible();
+  await expect(page.locator('.ref-table-queue-label', { hasText: 'PREBIEHA' }).first()).toBeVisible();
   await noOverflow(page);
 });
 

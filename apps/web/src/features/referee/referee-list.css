@@ -115,3 +115,5 @@
 /* 44 px targets for the header links (SCO-002 item 1, the review of #322). */
 .ref-public-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
 .ref-header .brand { min-height: 44px; }
+/* The sheet close button is 46 px square: a 44 px box lays out as 43.99 px at some sizes (SCO-003 item 4). */
+.ref-sheet-close { width: 46px; height: 46px; }

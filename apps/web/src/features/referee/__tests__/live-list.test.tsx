@@ -4,7 +4,9 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RefereeMatchList } from '../MatchList';
 import { LiveProvider } from '@/lib/live/provider';
-import { FakeSocket, score } from '@/lib/live/test-support';
+import { FakeSocket, refresh, score } from '@/lib/live/test-support';
+import { snapshotLoader } from '@/lib/live/snapshot-loader';
+import type { LiveTableLoader } from '@/lib/live/client';
 import { makeLiveClient } from './live-client';
 
 const mockNavigate = vi.fn();
@@ -35,9 +37,9 @@ describe('SCO-002: the referee list follows lib/live', () => {
   });
   afterEach(() => cleanup());
 
-  function renderLive() {
+  function renderLive(loadTable?: LiveTableLoader) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const live = makeLiveClient(client);
+    const live = makeLiveClient(client, loadTable);
     render(
       <QueryClientProvider client={client}>
         <LiveProvider client={live.client}><RefereeMatchList /></LiveProvider>
@@ -66,4 +68,31 @@ describe('SCO-002: the referee list follows lib/live', () => {
     FakeSocket.all[FakeSocket.all.length - 1].open();
     await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
   });
+
+  it('SCO-002 AC3: a match event reloads the table from its snapshot and the list shows the new match within a few seconds, not on the timer', async () => {
+    // The app's loader (snapshotLoader) with a fake RPC client: it answers the snapshot route with the sequence number.
+    let snapshotSeq = 0;
+    const snapshotGet = vi.fn(async () => ({ json: async () => ({ seq: snapshotSeq, current: null }) }));
+    const rpc = { api: { public: { tables: { ':id': { $get: snapshotGet } } } } } as unknown as Parameters<typeof snapshotLoader>[0];
+    let changed = false;
+    mockGet.mockImplementation(async () => reply(changed
+      ? [{ id: 't1', label: '1', status: 'in_play', matches: [match({ id: 'm2', playerA: { id: 'c', name: 'Peter Novák' } })] }]
+      : [{ id: 't1', label: '1', status: 'in_play', matches: [match()] }]));
+    renderLive(snapshotLoader(rpc));
+    await screen.findByText(/Jozef Horváth/);
+    await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0));
+    const socket = FakeSocket.all[FakeSocket.all.length - 1];
+    socket.open();
+    socket.ack('t1');
+    await waitFor(() => expect(snapshotGet).toHaveBeenCalled());
+    // The loaded snapshot writes the table's entry, which asks for a list refetch; let that one happen first.
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(1), { timeout: 8000 });
+    const before = mockGet.mock.calls.length;
+    changed = true;
+    snapshotSeq = 1;
+    socket.event(refresh('t1', 1, 'match'));
+    await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(before), { timeout: 8000 });
+    expect(await screen.findByText(/Peter Novák/, {}, { timeout: 8000 })).toBeTruthy();
+    expect(snapshotGet.mock.calls.length).toBeGreaterThan(1);
+  }, 20_000);
 });

@@ -44,8 +44,7 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
   });
 
   it('SCO-002 AC1: after a PIN change the list goes to the PIN page once (replacing the entry), and the correct PIN lands on the list again', async () => {
-    // First visit: the session is gone (401). After the PIN is entered the list answers normally.
-    mockGet.mockRejectedValueOnce(new RpcError(401, 'UNAUTHORIZED'));
+    // The list is open with data; the PIN is changed, so its next fetch answers 401; the correct PIN is entered after.
     mockGet.mockResolvedValue({ json: async () => list });
 
     const rootRoute = createRootRoute({ component: Outlet });
@@ -55,6 +54,8 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
       routeTree: rootRoute.addChildren([listRoute, pinRoute]),
       history: createMemoryHistory({ initialEntries: ['/referee'] }),
     });
+    const visits: string[] = [];
+    router.subscribe('onResolved', (e) => { visits.push(e.toLocation.pathname); });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const live = makeLiveClient(queryClient);
     render(
@@ -64,8 +65,11 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
         </LiveProvider>
       </QueryClientProvider>,
     );
+    await screen.findByText(/Jozef Horváth/);
 
-    // 401: the PIN page, and the list's failed answer is not kept.
+    // The PIN changed: the next answer is 401, so the list sends the referee to the PIN page.
+    mockGet.mockRejectedValueOnce(new RpcError(401, 'UNAUTHORIZED'));
+    await queryClient.invalidateQueries({ queryKey: ['referee', 'matches'] });
     await waitFor(() => expect(router.state.location.pathname).toBe('/referee/pin'));
     expect(queryClient.getQueryData(['referee', 'matches'])).toBeUndefined();
 
@@ -76,9 +80,9 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/referee/signin', expect.objectContaining({ method: 'POST' }));
     await screen.findByText(/Jozef Horváth/);
 
-    // It stays on the list: no second trip to the PIN page.
+    // It stays on the list: no second trip to the PIN page. The visits are the list, the PIN page, the list.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(router.state.location.pathname).toBe('/referee');
-    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(visits).toEqual(['/referee', '/referee/pin', '/referee']);
   });
 });
