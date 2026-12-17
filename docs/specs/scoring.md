@@ -59,7 +59,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps); item 3 (the admin takeover) and the confirmation screen wait for their issues
 - **Acceptance:**
   1. The lock expires after 2 minutes with no tap from the locking device.
   2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
@@ -68,6 +68,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   4. After a takeover, the old device's next tap is refused with the current state and a message that
      another device now scores the match.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §9.
+  2026-12-17: the lock runs out 2 minutes after the database's clock, extended by every accepted action; a takeover of a live lock needs `confirmed: true`, an expired one does not; the takeover raises the version and keeps the undo history; a refusal carries the state without the other referee's name or device id (settled by default, 2026-12-17).
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted

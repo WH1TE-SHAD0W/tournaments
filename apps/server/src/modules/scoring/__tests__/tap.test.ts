@@ -152,6 +152,22 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
     }
   });
 
+  it('LIV-003 AC4 & SCO-004: a tap from another device is refused with the state also when the lock has expired (it must take over), and nothing changes', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { lockExpiry: new Date(Date.now() - 5000) });
+      const res = await tap(f, tapBody({ deviceId: 'device-2' }));
+      expect(res.status).toBe(409);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ code: 'MATCH_LOCKED', match: { id: f.id, locked: false, live: { lastTapSeq: 0 } } });
+      expect(text).not.toMatch(/device-1|device-2|Dušan/);
+      expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('LIV-003 AC4 & SCO-004: the holding device keeps the lock alive with each tap; its own expired lock is renewed', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
