@@ -82,6 +82,8 @@ export const movePlayersSchema = z.object({
   playerIds: z.array(z.string().uuid()).min(1).optional(),
   playerId: z.string().uuid().optional(),
   targetDivisionId: z.string().min(1),
+  /** Needed when the target division's groups are locked. */
+  targetGroupId: z.string().min(1).optional(),
 }).refine((data) => data.playerIds || data.playerId, {
   message: 'Either playerIds or playerId must be provided',
 });

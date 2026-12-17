@@ -35,7 +35,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #283 (items 1 and 3 not claimed here)
 - **Acceptance:**
   1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
      while that division's groups are not locked.
@@ -94,7 +94,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-008 Locking the groups generates the fixtures
 - **Status:** accepted
-- **Delivered by:** item 2 by #285 (items 1 and 3 not claimed here)
+- **Delivered by:** items 2 by #285 and 3 by #283 (item 1 not claimed here)
 - **Acceptance:**
   1. Locking a division's groups numbers each group's players by draw or seed position and creates
      its matches in Berger order (RUL-004), status `scheduled`, stage `group`, with the round.
