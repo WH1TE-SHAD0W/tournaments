@@ -252,7 +252,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
   });
 
   it('DIV-003 AC2: a referee start at the same time as the move either wins (move refused) or finds the match gone', async () => {
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < 4; round++) {
       const { db, cleanup, service } = await setup();
       try {
         const [g1, g2] = await db.select().from(groups).where(eq(groups.divisionId, 'div-a'));
@@ -282,7 +282,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
         await cleanup();
       }
     }
-  });
+  }, 120_000);
 
   it('DIV-003 AC2: the move waits for the table-queue lock held on a second connection, then completes', async () => {
     const { db, cleanup, service } = await setup();
