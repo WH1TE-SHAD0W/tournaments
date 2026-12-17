@@ -348,7 +348,10 @@ describe('LIV-004: bad messages and limits', () => {
     const r = await start({ limits: { maxMessagesPerWindow: 3, maxBadMessages: 100 } });
     const c = await Client.open(r.url);
     for (let i = 0; i < 5; i++) c.send({ action: 'unsubscribe', table: 'x' });
-    await waitFor(() => errors(c).length === 2); // three were answered, two were over the window
+    // three were answered (unsubscribed), two were over the window (errors); the order between them is not fixed
+    await waitFor(
+      () => errors(c).length === 2 && c.messages.filter((m) => m.type === 'unsubscribed').length === 3,
+    );
     expect(errors(c).map((m) => m.code)).toEqual(['RATE_LIMITED', 'RATE_LIMITED']);
     expect(c.messages.filter((m) => m.type === 'unsubscribed')).toHaveLength(3);
   });
