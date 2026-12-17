@@ -20,7 +20,14 @@ The conventions every module follows, and what it takes to run the app reliably 
      state.
   4. Every mutation writes an audit entry (ADM-005).
   5. The SPA calls the API through Hono's typed RPC client.
-- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+- **Default:** (item 2) A stored reply is encrypted at rest, answers only the method and path that
+  stored it, and is removed 48 hours after it was stored. A repeat that arrives while the first
+  request still runs waits up to 30 seconds and then gets the first answer; after that, or when a
+  request has not stored an answer within 10 minutes, it gets `409 REQUEST_IN_PROGRESS`. A repeat
+  whose reply can no longer be read, or that uses another route, gets `409 CONFLICT`, and the
+  mutation never runs again.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 2's storage
+  and expiry settled by default (#705).
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
