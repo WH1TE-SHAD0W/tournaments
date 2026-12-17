@@ -1,18 +1,36 @@
 import './sign-in.css';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { ArrowRight, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AuthShell } from './AuthShell';
 import { busyText, rateLimitText } from './rate-limit-text';
+import { queryClient } from '@/queryClient';
+import { safeAdminPath, SESSION_KEY } from './session';
 import { hasSession, signInWithEmail, signOut, type SignInResult } from './auth-api';
 
 type ErrorState = Exclude<SignInResult, { kind: 'ok' }> | { kind: 'empty' } | { kind: 'sign-out' };
 
 /** Admin sign-in with email and password (ADM-001 item 1). */
-export function AdminSignIn() {
+export function AdminSignIn({
+  passwordChanged = false,
+  sessionEnded = false,
+  next,
+}: {
+  passwordChanged?: boolean;
+  sessionEnded?: boolean;
+  /** Page to return to after signing in; checked again here, only `/admin` paths pass. */
+  next?: string;
+}) {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
+  const router = useRouter();
+  const target = safeAdminPath(next) ?? '/admin';
+  const goToTarget = () => {
+    if (target === '/admin') void navigate({ to: '/admin' });
+    else router.history.push(target);
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<ErrorState | null>(null);
@@ -46,7 +64,9 @@ export function AdminSignIn() {
     setPending(false);
     if (result.kind === 'ok') {
       setPassword('');
-      void navigate({ to: '/admin' });
+      // Drop any leftover guard answer so the console starts from a fresh check.
+      queryClient.removeQueries({ queryKey: SESSION_KEY });
+      goToTarget();
       return;
     }
     if (result.kind === 'invalid') {
@@ -93,25 +113,12 @@ export function AdminSignIn() {
   const invalid = error !== null && (error.kind === 'empty' || error.kind === 'invalid');
 
   return (
-    <main className="admin-signin">
-      <header className="admin-signin-header">
-        <Link className="admin-signin-brand" to="/" aria-label={t('signIn.homeLabel')}>
-          <span className="admin-signin-mark" aria-hidden="true" />
-          <span>{t('signIn.brand')}</span>
-        </Link>
-      </header>
-
-      <section className="admin-signin-layout">
-        <div className="admin-signin-aside">
-          <div className="admin-signin-kicker">{t('signIn.kicker')}</div>
-          <h1>{t('signIn.title')}</h1>
-          <p>{t('signIn.subtitle')}</p>
-          <div className="admin-signin-note">
-            <ShieldCheck aria-hidden="true" />
-            <span>{t('signIn.note')}</span>
-          </div>
-        </div>
-
+    <AuthShell
+      kicker={t('signIn.kicker')}
+      title={t('signIn.title')}
+      subtitle={t('signIn.subtitle')}
+      note={t('signIn.note')}
+    >
         {session === 'checking' ? (
           <div className="admin-signin-card" role="status">
             <p className="admin-signin-lead">{t('signIn.checking')}</p>
@@ -120,9 +127,16 @@ export function AdminSignIn() {
           <div className="admin-signin-card">
             <h2>{t('signIn.alreadyTitle')}</h2>
             <p className="admin-signin-lead">{t('signIn.alreadyText')}</p>
-            <Link className="admin-signin-submit" to="/admin">
+            <a
+              className="admin-signin-submit"
+              href={target}
+              onClick={(e) => {
+                e.preventDefault();
+                goToTarget();
+              }}
+            >
               {t('signIn.continue')} <ArrowRight aria-hidden="true" />
-            </Link>
+            </a>
             <button
               type="button"
               className="admin-signin-secondary"
@@ -139,6 +153,17 @@ export function AdminSignIn() {
           <form className="admin-signin-card" onSubmit={(e) => void handleSubmit(e)} noValidate>
             <h2>{t('signIn.heading')}</h2>
             <p className="admin-signin-lead">{t('signIn.description')}</p>
+            {sessionEnded && (
+              <p className="admin-signin-notice admin-signin-notice-plain" role="status">
+                {t('signIn.sessionEnded')}
+              </p>
+            )}
+            {passwordChanged && (
+              <p className="admin-signin-notice" role="status">
+                <Check aria-hidden="true" />
+                {t('signIn.passwordChanged')}
+              </p>
+            )}
 
             <label className="admin-signin-label" htmlFor="admin-email">
               {t('signIn.email.label')}
@@ -184,12 +209,20 @@ export function AdminSignIn() {
               {error ? errorText(error) : ''}
             </p>
 
+            {error?.kind === 'not-verified' && (
+              <Link className="admin-signin-link" to="/admin/verify-email">
+                {t('signIn.verifyAgain')}
+              </Link>
+            )}
+
             <button className="admin-signin-submit" type="submit" disabled={pending}>
               {pending ? t('signIn.submitting') : t('signIn.submit')} <ArrowRight aria-hidden="true" />
             </button>
+            <Link className="admin-signin-link" to="/admin/forgot-password">
+              {t('signIn.forgot')}
+            </Link>
           </form>
         )}
-      </section>
-    </main>
+    </AuthShell>
   );
 }

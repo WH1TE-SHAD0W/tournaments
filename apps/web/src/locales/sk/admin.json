@@ -48,6 +48,162 @@
       "busySeconds_many": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekundy.",
       "busySeconds_other": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekúnd.",
       "busySeconds": "Server je práve zaneprázdnený. Skúste to znova o {{count}} sekúnd."
+    },
+    "forgot": "Zabudli ste heslo?",
+    "passwordChanged": "Heslo je zmenené. Prihláste sa novým heslom.",
+    "verifyAgain": "Poslať overovací odkaz znova",
+    "sessionEnded": "Vaše prihlásenie vypršalo. Prihláste sa znova."
+  },
+  "forgot": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Obnovenie hesla",
+    "subtitle": "Pošleme vám odkaz na nastavenie nového hesla.",
+    "heading": "Zabudnuté heslo",
+    "description": "Zadajte e-mail správcu.",
+    "submit": "Poslať odkaz",
+    "submitting": "Odosiela sa...",
+    "sentTitle": "Skontrolujte e-mail",
+    "sentText": "Ak e-mail patrí k účtu, pošleme naň odkaz na obnovenie hesla. Odkaz platí hodinu.",
+    "back": "Späť na prihlásenie",
+    "error": {
+      "empty": "Zadajte e-mail.",
+      "invalid": "Zadajte platný e-mail.",
+      "server": "Odkaz sa nepodarilo odoslať. Skúste to neskôr."
+    }
+  },
+  "reset": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Nové heslo",
+    "subtitle": "Nastavte si nové heslo pre prístup do správy.",
+    "heading": "Nastavenie hesla",
+    "description": "Zvoľte nové heslo. Najmenej {{min}} znakov.",
+    "password": {
+      "label": "NOVÉ HESLO"
+    },
+    "repeat": {
+      "label": "NOVÉ HESLO ZNOVA"
+    },
+    "submit": "Nastaviť heslo",
+    "submitting": "Ukladá sa...",
+    "badLinkTitle": "Odkaz nie je platný",
+    "badLinkText": "Odkaz je neplatný, vypršal alebo už bol použitý. Vyžiadajte si nový.",
+    "askAgain": "Poslať nový odkaz",
+    "error": {
+      "tooShort_one": "Heslo musí mať aspoň {{count}} znak.",
+      "tooShort_few": "Heslo musí mať aspoň {{count}} znaky.",
+      "tooShort_many": "Heslo musí mať aspoň {{count}} znaku.",
+      "tooShort_other": "Heslo musí mať aspoň {{count}} znakov.",
+      "tooShort": "Heslo musí mať aspoň {{count}} znakov.",
+      "tooLong_one": "Heslo môže mať najviac {{count}} znak.",
+      "tooLong_few": "Heslo môže mať najviac {{count}} znaky.",
+      "tooLong_many": "Heslo môže mať najviac {{count}} znaku.",
+      "tooLong_other": "Heslo môže mať najviac {{count}} znakov.",
+      "tooLong": "Heslo môže mať najviac {{count}} znakov.",
+      "mismatch": "Heslá sa nezhodujú.",
+      "general": "Heslo sa nepodarilo nastaviť. Skúste to znova.",
+      "network": "Nie je spojenie so serverom. Heslo sa mohlo už zmeniť: skúste sa prihlásiť. Ak to nejde, vyžiadajte si nový odkaz."
+    }
+  },
+  "verify": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Overenie e-mailu",
+    "subtitle": "Overený e-mail je podmienkou prihlásenia.",
+    "doneTitle": "E-mail je overený",
+    "doneText": "Teraz sa môžete prihlásiť.",
+    "signIn": "Prihlásiť sa",
+    "badTitle": "Odkaz nie je platný",
+    "badText": "Odkaz na overenie e-mailu je neplatný alebo vypršal. Vyžiadajte si nový.",
+    "neededTitle": "Nový odkaz na overenie",
+    "submit": "Poslať odkaz",
+    "submitting": "Odosiela sa...",
+    "sentTitle": "Skontrolujte e-mail",
+    "sentText": "Ak e-mail patrí k účtu, pošleme naň nový odkaz na overenie.",
+    "error": {
+      "empty": "Zadajte e-mail.",
+      "invalid": "Zadajte platný e-mail.",
+      "server": "Odkaz sa nepodarilo odoslať. Skúste to neskôr.",
+      "alreadyVerified": "E-mail je už overený. Môžete sa prihlásiť.",
+      "mismatch": "Tento e-mail nepatrí k prihlásenému účtu."
+    },
+    "neededText": "Pošleme vám nový odkaz na overenie."
+  },
+  "guard": {
+    "checking": "Overuje sa prihlásenie...",
+    "unreachableTitle": "Server neodpovedá",
+    "unreachableText": "Prihlásenie sa nepodarilo overiť. Skontrolujte pripojenie a skúste to znova.",
+    "retry": "Skúsiť znova",
+    "retrying": "Skúša sa...",
+    "kicker": "SPRÁVA TURNAJA",
+    "checkingTitle": "Overenie prihlásenia",
+    "unreachableHint": "Skontrolujte pripojenie. Kontrola sa zopakuje aj sama.",
+    "checkingSubtitle": "Správa je dostupná po overení prihlásenia."
+  },
+  "console": {
+    "context": "SPRÁVA TURNAJA",
+    "role": "SPRÁVCA",
+    "currentTournament": "AKTUÁLNY TURNAJ",
+    "navLabel": "Časti správy turnaja",
+    "refereeLink": "Konzola rozhodcu",
+    "signOut": "Odhlásiť sa",
+    "placeholder": {
+      "title": "Zatiaľ tu nič nie je",
+      "detail": "Táto časť správy sa ešte pripravuje."
+    },
+    "sections": {
+      "setup": {
+        "label": "Nastavenie",
+        "eyebrow": "OVLÁDANIE PODUJATIA",
+        "title": "Nastavenie turnaja",
+        "description": "Uprav údaje turnaja a priprav podujatie pred prvým zápasom."
+      },
+      "divisions": {
+        "label": "Kategórie",
+        "eyebrow": "ŠTRUKTÚRA ŽREBU",
+        "title": "Vekové kategórie",
+        "description": "Vytváraj kategórie, vyvažuj skupiny a spravuj hráčov."
+      },
+      "players": {
+        "label": "Hráči",
+        "eyebrow": "ZOZNAM HRÁČOV",
+        "title": "Hráči",
+        "description": "Vyhľadaj prihlášky a uprav kategóriu hráča."
+      },
+      "groups": {
+        "label": "Skupiny",
+        "eyebrow": "SKUPINOVÁ FÁZA",
+        "title": "Náhľad skupín",
+        "description": "Rozdeľ hráčov do skupín a priprav spravodlivý rozpis."
+      },
+      "bracket": {
+        "label": "Pavúk",
+        "eyebrow": "PLAY-OFF",
+        "title": "Náhľad pavúka",
+        "description": "Skontroluj postupujúcich a vymeň ich nasadenie v pavúku."
+      },
+      "control": {
+        "label": "Živá réžia",
+        "eyebrow": "TURNAJOVÁ HALA",
+        "title": "Živá réžia",
+        "description": "Sleduj stoly, automaticky rozdeľ zápasy a uprav priradenia."
+      },
+      "issues": {
+        "label": "Hlásenia",
+        "eyebrow": "ROZHODCOVSKÝ PULT",
+        "title": "Hlásenia rozhodcov",
+        "description": "Skontroluj nahlásené problémy a uzavri vyriešené prípady."
+      },
+      "audit": {
+        "label": "Záznam zmien",
+        "eyebrow": "HISTÓRIA AKTIVÍT",
+        "title": "Záznam zmien",
+        "description": "Prehľad zmien vykonaných v správe turnaja."
+      },
+      "export": {
+        "label": "Export",
+        "eyebrow": "EXPORT",
+        "title": "Export údajov",
+        "description": "Stiahni CSV súbory z aktuálnych údajov turnaja."
+      }
     }
   }
 }

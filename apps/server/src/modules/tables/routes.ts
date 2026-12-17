@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { createTableSchema, queueChangeSchema, updateTableSchema } from './validation.js';
+import { createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -74,7 +74,7 @@ export function createTablesRoutes(db: Db) {
   app.patch(
     '/:id',
     idempotency,
-    validateRequest({ body: updateTableSchema }),
+    validateRequest({ param: tableIdParamSchema, body: updateTableSchema }),
     async (c) => {
       const id = c.req.param('id');
       const input = updateTableSchema.parse(await readJson(c));
@@ -87,6 +87,7 @@ export function createTablesRoutes(db: Db) {
   app.delete(
     '/:id',
     idempotency,
+    validateRequest({ param: tableIdParamSchema }),
     async (c) => {
       const id = c.req.param('id');
       await tablesService.deleteTable(db, id, actorOf(c));

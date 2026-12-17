@@ -66,6 +66,9 @@ export function createHarness() {
     get app() {
       return app;
     },
+    get db() {
+      return db;
+    },
     async start() {
       process.env.APP_ORIGIN = ORIGIN;
       ({ db, cleanup } = await createTestDatabase());

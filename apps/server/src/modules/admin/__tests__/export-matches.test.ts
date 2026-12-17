@@ -165,7 +165,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
     }
   });
 
-  it('ADM-007 AC1 / RUL-014 AC2: a retirement keeps the unfinished set in the points but never counts it as won, whatever its endedAt', async () => {
+  it('ADM-007 AC1 / RUL-014 AC2: a retirement keeps the unfinished set in the points and counts it for the player who led, as the standings do, whatever its endedAt', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const cookie = await signIn(db, 'admin@example.test', 'admin');
@@ -178,9 +178,32 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
         set(m[1]!, 1, 11, 6), set(m[1]!, 2, 4, 7, null),
       ]);
       const lines = await fetchLines(db, cookie);
-      expect(lines[1]).toContain(';1;0;"(11:6, 4:7)";"Vzdanie";"Ján Mrkvička";');
-      expect(lines[2]).toContain(';1;0;"(11:6, 4:7)";"Vzdanie";"Ján Mrkvička";');
+      expect(lines[1]).toContain(';1;1;"(11:6, 4:7)";"Vzdanie";"Ján Mrkvička";');
+      expect(lines[2]).toContain(';1;1;"(11:6, 4:7)";"Vzdanie";"Ján Mrkvička";');
       expect(lines[1]).not.toContain('prebieha');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('ADM-007 AC1 / RUL-014 AC1 AC2: the sets come from the rules: a retirement set led by the winner counts for them, a stored 11-0 walkover counts the sets needed', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const { jan, zofia } = await seedBase(db);
+      const base = { divisionId: 'div-m', groupId: 'grp-a', playerAId: jan.id, playerBId: zofia.id };
+      const m = [randomUUID(), randomUUID()];
+      await db.insert(matches).values([
+        { ...base, id: m[0]!, round: 1, status: 'retired' as const, winnerId: jan.id },
+        { ...base, id: m[1]!, round: 2, status: 'walkover' as const, bestOf: 5, winnerId: zofia.id },
+      ]);
+      await db.insert(games).values([
+        set(m[0]!, 1, 11, 6), set(m[0]!, 2, 9, 3),
+        set(m[1]!, 1, 0, 11), set(m[1]!, 2, 0, 11), set(m[1]!, 3, 0, 11),
+      ]);
+      const lines = await fetchLines(db, cookie);
+      expect(lines[1]).toContain(';2;0;"(11:6, 9:3)";"Vzdanie";"Ján Mrkvička";');
+      expect(lines[2]).toContain(';0;3;"(0:11, 0:11, 0:11)";"Kontumácia";"Žofia Kováčová";');
     } finally {
       await cleanup();
     }

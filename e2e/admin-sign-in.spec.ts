@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
 
 const EMAIL = 'sprava@example.test';
 const PASSWORD = 'test-password-not-real';
@@ -60,7 +63,7 @@ test('ADM-001 AC1: signs in by keyboard and lands on the admin page', async ({ p
   await expect(page.getByLabel('HESLO')).toBeFocused();
   await page.keyboard.type(PASSWORD);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/setup$/);
   expect(page.url()).not.toContain(PASSWORD);
 });
 

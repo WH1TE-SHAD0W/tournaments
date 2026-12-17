@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../lib/test-db.js';
 import { createIdempotencyMiddleware, createIdempotencyService } from './service.js';
+import { idempotencyRequests } from './schema.js';
 import { Hono } from 'hono';
 
 describe('PLT-001 AC2: Idempotency middleware and service', () => {
@@ -13,6 +14,19 @@ describe('PLT-001 AC2: Idempotency middleware and service', () => {
       expect(res.status).toBe(400);
       const body = (await res.json()) as { code?: string };
       expect(body.code).toBe('VALIDATION_ERROR');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: should refuse NUL request ids before writing a claim', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const app = new Hono().use('/mutation/*', createIdempotencyMiddleware(db)).post('/mutation/test', (c) => c.json({ ok: true }));
+
+      const res = await app.request('/mutation/test?requestId=req%00id', { method: 'POST' });
+      expect(res.status).toBe(400);
+      expect(await db.select().from(idempotencyRequests)).toHaveLength(0);
     } finally {
       await cleanup();
     }
