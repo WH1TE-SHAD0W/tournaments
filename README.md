@@ -36,12 +36,16 @@ full acceptance criteria.
   - `I18N-005`: Names sort in Slovak order via PostgreSQL ICU `sk_sk_icu` collation and `Intl.Collator('sk')` (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
   - `I18N-006`: Name search ignores diacritics and case via PostgreSQL `unaccent` extension (`apps/server/migrations/0000_overrated_scrambler.sql`, `apps/server/src/lib/i18n-db.test.ts`).
 
+#### Admin console ([`docs/specs/admin.md`](docs/specs/admin.md))
+- **Implemented:**
+  - `ADM-001`: Admins sign in with email and password under `/api/auth` (no public sign-up). The server creates the accounts from `ADMIN_1_*` and `ADMIN_2_*` in `.env` when it starts, and `pnpm --filter server admin:create` adds or resets one by hand (`apps/server/src/modules/auth/`). The sign-in screen waits for its issue.
+
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
 
-The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`) await Wave 1+.
+The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, and `ADM` beyond `ADM-001`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
