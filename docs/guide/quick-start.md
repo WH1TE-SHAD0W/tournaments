@@ -79,7 +79,7 @@ Admins sign in with email and password; there is no public sign-up. The server c
 
 Both admins should sign in once before the event on every device they will use: a browser that has signed in before skips the waiting line that slows down repeated wrong passwords from one address.
 
-Sign-in is `POST /api/auth/sign-in/email` with a JSON body `{ "email", "password" }`; the sign-in screen is a separate issue.
+Sign-in is `POST /api/auth/sign-in/email` with a JSON body `{ "email", "password" }`; the screen for it is at `/admin/sign-in` (see [Admin sign-in](admin-sign-in.md)).
 
 ---
 

@@ -21,6 +21,7 @@
     "submitting": "Prihlasuje sa...",
     "checking": "Overuje sa prihlásenie...",
     "alreadyTitle": "Už ste prihlásený",
+    "alreadyAs": "Prihlásený ako {{user}}.",
     "alreadyText": "Môžete pokračovať do správy turnaja.",
     "continue": "Pokračovať do správy",
     "signOut": "Odhlásiť sa",

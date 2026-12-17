@@ -168,4 +168,12 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(css).toMatch(/\.admin-sidebar \{[^}]*overflow-y: auto/);
     expect(css).toMatch(/\.light \.admin-navigation a\.admin-nav-active[^{]*\{ color: var\(--foreground\)/);
   });
+
+  it('ADM-001 AC2: whose session is open stays visible in the header on phones', () => {
+    const css = readFileSync(resolve(__dirname, '../console/console.css'), 'utf8');
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).not.toMatch(/\.admin-user[^{]*\{[^}]*display: none/);
+    expect(phone).not.toMatch(/\.admin-user[^{]*,[^{]*\{[^}]*display: none/);
+    expect(phone).toMatch(/\.admin-user \{ max-width: 120px/);
+  });
 });
