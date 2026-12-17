@@ -17,7 +17,14 @@ const adminRoutes = routes.filter((r) => r.fullPath === '/admin' || r.fullPath.s
 describe('ADM-001 AC2: every /admin path is behind the session guard', () => {
   it('ADM-001 AC2: every /admin path lies under the guarded /admin layout, except the four named sign-in screens', () => {
     expect(adminRoutes.length).toBeGreaterThanOrEqual(6);
-    const outside = adminRoutes.filter((r) => r.id !== '/admin' && r.parentRoute?.id !== '/admin' && !OPEN_SCREENS.includes(r.id));
+    // Walks up all parents, so a route nested deeper is judged too.
+    const underGuard = (r: (typeof routes)[number]): boolean => {
+      for (let p = r.parentRoute as (typeof routes)[number] | undefined; p; p = p.parentRoute as (typeof routes)[number] | undefined) {
+        if (p.id === '/admin') return true;
+      }
+      return false;
+    };
+    const outside = adminRoutes.filter((r) => r.id !== '/admin' && !underGuard(r) && !OPEN_SCREENS.includes(r.id));
     expect(outside.map((r) => r.id)).toEqual([]);
     expect(adminRoutes.filter((r) => OPEN_SCREENS.includes(r.id)).map((r) => r.id).sort()).toEqual([...OPEN_SCREENS].sort());
   });

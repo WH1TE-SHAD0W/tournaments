@@ -13,7 +13,8 @@ import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
-import { createAuth } from './modules/auth/auth.js';
+import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
+import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createPool, createDb, type Db } from './lib/db.js';
@@ -32,6 +33,8 @@ export interface CreateAppOptions {
   logger?: Logger;
   /** Database instance override (for tests/DI). */
   db?: Db;
+  /** Better Auth settings override (tests); defaults to the environment. */
+  authSettings?: AuthSettings;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -57,8 +60,10 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
-  const authInstance = options.db ? createAuth(options.db) : undefined;
-  const adminMiddleware = authInstance ? createAdminAuthMiddleware(authInstance) : createAdminAuthMiddleware();
+  // One Better Auth on the app's own database instance (no second pool).
+  const authSettings = options.authSettings ?? readAuthSettings();
+  const authInstance = createAuth(database, authSettings);
+  const adminMiddleware = createAdminAuthMiddleware(authInstance);
 
   const adminApi = new Hono()
     .use('*', adminMiddleware)
@@ -71,6 +76,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const api = new Hono()
+    .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))

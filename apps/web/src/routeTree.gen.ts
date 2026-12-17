@@ -32,7 +32,7 @@ import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
 import { Route as AdminVerifyEmailRouteImport } from './routes/admin_.verify-email'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
-import { Route as RegisterConfirmationTokenRouteImport } from './routes/register.confirmation.$token'
+import { Route as RegisterConfirmationSplatRouteImport } from './routes/register.confirmation.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -150,10 +150,10 @@ const RegisterConfirmationIndexRoute =
     path: '/confirmation/',
     getParentRoute: () => RegisterRoute,
   } as any)
-const RegisterConfirmationTokenRoute =
-  RegisterConfirmationTokenRouteImport.update({
-    id: '/confirmation/$token',
-    path: '/confirmation/$token',
+const RegisterConfirmationSplatRoute =
+  RegisterConfirmationSplatRouteImport.update({
+    id: '/confirmation/$',
+    path: '/confirmation/$',
     getParentRoute: () => RegisterRoute,
   } as any)
 
@@ -180,7 +180,7 @@ export interface FileRoutesByFullPath {
   '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/admin/': typeof AdminIndexRoute
   '/register/': typeof RegisterIndexRoute
-  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRoutesByTo {
@@ -204,7 +204,7 @@ export interface FileRoutesByTo {
   '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/admin': typeof AdminIndexRoute
   '/register': typeof RegisterIndexRoute
-  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRoutesById {
@@ -231,7 +231,7 @@ export interface FileRoutesById {
   '/admin_/verify-email': typeof AdminVerifyEmailRoute
   '/admin/': typeof AdminIndexRoute
   '/register/': typeof RegisterIndexRoute
-  '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
+  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
 export interface FileRouteTypes {
@@ -259,7 +259,7 @@ export interface FileRouteTypes {
     | '/admin/verify-email'
     | '/admin/'
     | '/register/'
-    | '/register/confirmation/$token'
+    | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -283,7 +283,7 @@ export interface FileRouteTypes {
     | '/admin/verify-email'
     | '/admin'
     | '/register'
-    | '/register/confirmation/$token'
+    | '/register/confirmation/$'
     | '/register/confirmation'
   id:
     | '__root__'
@@ -309,7 +309,7 @@ export interface FileRouteTypes {
     | '/admin_/verify-email'
     | '/admin/'
     | '/register/'
-    | '/register/confirmation/$token'
+    | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesById: FileRoutesById
 }
@@ -490,11 +490,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterConfirmationIndexRouteImport
       parentRoute: typeof RegisterRoute
     }
-    '/register/confirmation/$token': {
-      id: '/register/confirmation/$token'
-      path: '/confirmation/$token'
-      fullPath: '/register/confirmation/$token'
-      preLoaderRoute: typeof RegisterConfirmationTokenRouteImport
+    '/register/confirmation/$': {
+      id: '/register/confirmation/$'
+      path: '/confirmation/$'
+      fullPath: '/register/confirmation/$'
+      preLoaderRoute: typeof RegisterConfirmationSplatRouteImport
       parentRoute: typeof RegisterRoute
     }
   }
@@ -530,13 +530,13 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface RegisterRouteChildren {
   RegisterIndexRoute: typeof RegisterIndexRoute
-  RegisterConfirmationTokenRoute: typeof RegisterConfirmationTokenRoute
+  RegisterConfirmationSplatRoute: typeof RegisterConfirmationSplatRoute
   RegisterConfirmationIndexRoute: typeof RegisterConfirmationIndexRoute
 }
 
 const RegisterRouteChildren: RegisterRouteChildren = {
   RegisterIndexRoute: RegisterIndexRoute,
-  RegisterConfirmationTokenRoute: RegisterConfirmationTokenRoute,
+  RegisterConfirmationSplatRoute: RegisterConfirmationSplatRoute,
   RegisterConfirmationIndexRoute: RegisterConfirmationIndexRoute,
 }
 

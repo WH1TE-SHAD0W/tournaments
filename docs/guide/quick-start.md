@@ -69,6 +69,18 @@ pnpm db:down
 
 ---
 
+## Admin account (sign-in)
+
+Admins sign in with email and password; there is no public sign-up. The server creates the accounts from `.env` when it starts, if they do not exist yet:
+
+1. Set `ADMIN_1_EMAIL` and `ADMIN_1_PASSWORD` (at least 12 and at most 128 characters), and the same for `ADMIN_2_*` if you want a second admin. Put the password in single quotes if it contains `$` or `#`.
+2. Start the server (`pnpm dev`). Changing a password in `.env` later changes nothing, because an existing account is never touched; use the command below instead.
+3. To add an admin or reset one's password by hand (it also ends that user's sessions), run `pnpm --filter server admin:create` and answer the three questions.
+
+Sign-in is `POST /api/auth/sign-in/email` with a JSON body `{ "email", "password" }`; the sign-in screen is a separate issue.
+
+---
+
 ## Step 5: Start Development Servers
 
 Start both the backend server and frontend web app concurrently:
