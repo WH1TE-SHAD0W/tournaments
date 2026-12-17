@@ -121,13 +121,15 @@ describe('DIV-008 AC1: the schedule of a locked group against the real server', 
       const members = [...board[0]!.members].sort((a, b) => a.position - b.position);
       expect(members).toHaveLength(count);
 
+      // Each pair keeps the side A and side B that bergerRounds gives it (the pair is not sorted).
       const expected = bergerRounds(count).flatMap((round, index) =>
         round
           .filter(([a, b]) => a <= count && b <= count)
-          .map(([a, b]) => `${index + 1}|${[members[a - 1]!.playerId, members[b - 1]!.playerId].sort().join('|')}`),
+          .map(([a, b]) => `${index + 1}|${members[a - 1]!.playerId}|${members[b - 1]!.playerId}`),
       );
-      const actual = fixtures.map((f) => `${f.round}|${[f.playerA!.id, f.playerB!.id].sort().join('|')}`);
+      const actual = fixtures.map((f) => `${f.round}|${f.playerA!.id}|${f.playerB!.id}`);
       expect([...actual].sort()).toEqual([...expected].sort());
+      expect(fixtures.every((f) => f.stage === 'group')).toBe(true);
       expect(fixtures).toHaveLength((count * (count - 1)) / 2);
       expect(fixtures.every((f) => f.status === 'scheduled')).toBe(true);
       expect(scheduleModel.roundsOf(fixtures)).toEqual(bergerRounds(count).map((_, i) => i + 1));

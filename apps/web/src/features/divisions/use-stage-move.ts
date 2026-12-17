@@ -74,7 +74,12 @@ export function useStageMove({
         closeStageDialogFor(input.divisionId);
         notify({ tone: 'error', text: stageFailureText(info) }, input.divisionId);
       }
-      if (info.refresh) await queryClient.invalidateQueries({ queryKey: divisionsKey });
+      if (info.refresh) {
+        // A lost answer or another admin's lock (409 MATCH_LOCKED) may have locked the groups: the groups board and its
+        // schedule are read again too, so it does not stay unlocked with move and swap active (DIV-008 AC1).
+        await queryClient.invalidateQueries({ queryKey: divisionsKey });
+        void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+      }
     },
   });
 

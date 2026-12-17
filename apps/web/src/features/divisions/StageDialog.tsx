@@ -39,7 +39,8 @@ export function StageDialog({
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const Icon = move === 'start' ? Play : Lock;
-  // The group sizes are read for a lock only; the read is never answered from a cache older than this opening.
+  // The group sizes are read for a lock only. A cached answer is not shown as current: the summary and Confirm wait for the
+  // read made after this opening, and a failed read leaves no summary (the error and retry show instead).
   const sizes = useQuery({
     queryKey: adminKey('groups', divisionId),
     queryFn: () => fetchGroups(queryClient, divisionId),
@@ -48,8 +49,9 @@ export function StageDialog({
     retry: false,
     select: (groups) => groups.map((group) => ({ name: group.name, players: group.members.length })),
   });
-  const summary = sizes.data ? lockSizeSummary(sizes.data) : null;
+  const summary = sizes.isSuccess && sizes.isFetchedAfterMount ? lockSizeSummary(sizes.data) : null;
   const confirmReady = move === 'start' || summary !== null;
+  const loadingSizes = move === 'lock' && summary === null && !sizes.isError;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
     'start.draws': t('screen.stage.dialog.start.draws'),
@@ -143,7 +145,7 @@ export function StageDialog({
             <li key={line}>{lineText[line]}</li>
           ))}
         </ul>
-        {move === 'lock' && sizes.isPending && (
+        {loadingSizes && (
           <p className="admin-field-hint" role="status">
             {t('screen.stage.dialog.lock.loading')}
           </p>

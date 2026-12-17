@@ -27,6 +27,10 @@ interface StageState {
   holdStart?: Promise<unknown>;
   /** The groups of the division with their player counts (DIV-008 AC1: the lock confirmation reads them). */
   groups?: Array<{ name: string; players: number }>;
+  /** The next group-size read waits for this (a slow read of a second opening). */
+  holdGroups?: Promise<unknown>;
+  /** Every group-size read fails with a 500 (a failed read). */
+  failGroups?: boolean;
 }
 
 const division = (id: string, name: string, stage: string): FakeDivision => ({ id, name, minAge: 18, maxAge: 35, sexRule: 'any', stage });
@@ -48,6 +52,8 @@ function fakeServer(state: StageState) {
 
     const groupsRead = /^\/api\/admin\/divisions\/([^/]+)\/groups$/.exec(url.pathname);
     if (method === 'GET' && groupsRead) {
+      if (state.holdGroups) await state.holdGroups;
+      if (state.failGroups) return reply(500, { code: 'INTERNAL_ERROR' });
       const sizes = state.groups ?? [{ name: 'Skupina 1', players: 4 }];
       return reply(200, sizes.map((g, i) => ({ id: `g-${i}`, name: g.name, locked: false, pinned: false, members: Array.from({ length: g.players }, (_, j) => ({ playerId: `p-${i}-${j}`, name: `Hráč ${j + 1}`, position: j + 1, pinned: false, preAssigned: false })) })));
     }
@@ -373,5 +379,57 @@ describe('DIV-004 AC4: a late answer does not close another division\'s dialog',
     release();
     await screen.findByText(/Kategória Deti začala/);
     expect(screen.getByRole('dialog')).toHaveTextContent('Spustiť kategóriu Ženy?');
+  });
+});
+
+describe('DIV-008 AC1: a group size from an earlier opening is not shown as the current one', () => {
+  /** Opens the lock of Deti from its card and returns the dialog. */
+  async function openLock() {
+    const deti = await region('Deti');
+    fireEvent.click(within(deti).getByRole('button', { name: 'Zamknúť skupiny' }));
+    return screen.findByRole('dialog');
+  }
+
+  /** Fills the query cache with the sizes of one opening, then closes the dialog without a move. */
+  async function fillCacheAndClose() {
+    const dialog = await openLock();
+    await lockConfirm();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zrušiť' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+
+  it('DIV-008 AC1: while the read of this opening is on its way, the cached counts are not shown and Confirm stays off', async () => {
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'started')], calls: [], listReads: 0, groups: [{ name: 'Skupina 1', players: 4 }] };
+    fakeServer(state);
+    renderScreen();
+    await fillCacheAndClose();
+    state.groups = [{ name: 'Skupina 1', players: 5 }];
+    let release: () => void = () => undefined;
+    state.holdGroups = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const dialog = await openLock();
+    expect(within(dialog).queryByText('V skupinách sú 4 hráči.')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Načítavam skupiny, aby sa ukázala ich veľkosť…')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeDisabled();
+    state.holdGroups = undefined;
+    release();
+    expect(await within(dialog).findByText('V skupinách je 5 hráčov.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('V skupinách sú 4 hráči.')).not.toBeInTheDocument();
+    await lockConfirm();
+  });
+
+  it('DIV-008 AC1: when the read of this opening fails, the cached counts are not shown, the error and the retry are', async () => {
+    const state: StageState = { divisions: [division('d-deti', 'Deti', 'started')], calls: [], listReads: 0, groups: [{ name: 'Skupina 1', players: 4 }] };
+    fakeServer(state);
+    renderScreen();
+    await fillCacheAndClose();
+    state.failGroups = true;
+    const dialog = await openLock();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Skupiny sa nepodarilo načítať');
+    expect(within(dialog).queryByText('V skupinách sú 4 hráči.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Skúsiť znova' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeDisabled();
+    expect(state.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 });

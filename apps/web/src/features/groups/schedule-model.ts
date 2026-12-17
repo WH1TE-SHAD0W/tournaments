@@ -1,29 +1,19 @@
-/** One fixture of a group as the public standings read answers it (`GET /api/public/standings`, public fields only). */
-export interface ScheduleFixture {
-  id: string;
-  round: number;
-  status: 'scheduled' | 'called' | 'in_play' | 'completed' | 'walkover' | 'retired' | 'cancelled';
-  called: boolean;
-  playerA: { id: string; name: string } | null;
-  playerB: { id: string; name: string } | null;
-  tableLabel: string | null;
-}
+import type { StandingsReply } from './api';
 
-/** A locked group with its fixtures. Only locked groups are in the read: before the lock there is no schedule. */
-export interface GroupSchedule {
-  id: string;
-  name: string;
-  fixtures: ScheduleFixture[];
-}
+/** A locked group with its group-stage fixtures (DIV-008 AC1). Only locked groups have fixtures: before the lock there are none. */
+export type GroupSchedule = StandingsReply['divisions'][number]['groups'][number];
+/** One fixture of a group, as the RPC answers it. */
+export type ScheduleFixture = GroupSchedule['fixtures'][number];
 
-/** The part of the public standings read this screen uses. */
-export interface StandingsReply {
-  divisions: Array<{ id: string; groups: GroupSchedule[] }>;
-}
-
-/** The locked groups of one division, or an empty list when the read has no such division. */
+/**
+ * The locked groups of one division, or an empty list when the read has no such division. Only the group-stage matches
+ * stay in the schedule (DIV-008 AC1: the Berger matches are `stage` `group`); a playoff or decider match is not a group fixture.
+ */
 export function scheduleOf(reply: StandingsReply, divisionId: string): GroupSchedule[] {
-  return reply.divisions.find((division) => division.id === divisionId)?.groups ?? [];
+  return (reply.divisions.find((division) => division.id === divisionId)?.groups ?? []).map((group) => ({
+    ...group,
+    fixtures: group.fixtures.filter((fixture) => fixture.stage === 'group'),
+  }));
 }
 
 /** The rounds of a group, ascending. The round is the server's field; the fixtures keep the server's order within a round. */
@@ -37,11 +27,11 @@ export function fixturesOfRound(fixtures: readonly ScheduleFixture[], round: num
 }
 
 /**
- * The player who rests in a round of an odd group (Berger gives every player one bye, RUL-004): the members of the group
- * that no fixture of that round names. An even group has no resting player, so it gives none.
+ * The members of a group that no fixture of the round names: in a Berger round of an odd group that is the one player
+ * with a bye (RUL-004). A group that is even (or a locked group that lost a player) names whoever has no fixture in the
+ * round, so an even group with a full round names nobody.
  */
 export function restingNames(members: ReadonlyArray<{ playerId: string; name: string }>, fixtures: readonly ScheduleFixture[], round: number): string[] {
-  if (members.length % 2 === 0) return [];
   const playing = new Set(
     fixturesOfRound(fixtures, round).flatMap((fixture) => [fixture.playerA?.id, fixture.playerB?.id]).filter((id): id is string => id !== undefined),
   );

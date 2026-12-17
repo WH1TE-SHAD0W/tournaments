@@ -166,7 +166,7 @@
         },
         "lock": {
           "locks": "Skupiny sa zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.",
-          "matches": "Pre každú skupinu sa vytvoria zápasy podľa Bergerovho rozpisu.",
+          "matches": "Pre každú skupinu s aspoň dvoma hráčmi sa vytvoria zápasy podľa Bergerovho rozpisu.",
           "queues": "Rady stolov sa hneď doplnia prvými zápasmi; ostatné sa zaradia postupne.",
           "everyPlayer": "Každý aktívny hráč kategórie musí mať skupinu. Inak sa zamknutie neuskutoční.",
           "groupsCount_one": "Zamkne sa {{count}} skupina.",

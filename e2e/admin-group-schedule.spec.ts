@@ -80,6 +80,7 @@ async function fakeServer(page: Page, state: { divisions: Division[]; groups: Gr
               pairs.map(([a, b]) => ({
                 id: `m-${index + 1}-${a}-${b}`,
                 round: index + 1,
+                stage: 'group',
                 status: 'scheduled',
                 called: false,
                 playerA: { id: list[a]!.playerId, name: list[a]!.name },
@@ -170,6 +171,9 @@ test('DIV-008 AC1: after the lock each group shows its fixtures by round, the re
   await expect(panel.locator('article')).toHaveCount(3);
   await expect(panel.locator('article').first()).toContainText('Jozef Horváth');
   await expect(panel.locator('article').first()).toContainText('proti');
+  // At phone width the status, the names and the table of a fixture stack: no two of them share a line.
+  const parts = await panel.locator('article').first().evaluate((el) => [...el.children].map((child) => child.getBoundingClientRect()));
+  for (let i = 1; i < parts.length; i++) expect(parts[i]!.top, testInfo.project.name).toBeGreaterThanOrEqual(parts[i - 1]!.bottom - 1);
   for (const control of await panel.locator('select, button').all()) {
     expect((await control.boundingBox())!.height, testInfo.project.name).toBeGreaterThanOrEqual(44);
   }

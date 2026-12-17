@@ -396,6 +396,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
   const fixture = (id: string, round: number, a: [string, string] | null, b: [string, string] | null) => ({
     id,
     round,
+    stage: 'group',
     status: 'scheduled',
     called: false,
     playerA: a ? { id: a[0], name: a[1] } : null,
@@ -456,7 +457,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
   });
 
-  it('DIV-008 AC1: confirming the lock sends it, then reads the groups, the division list and the schedule again', async () => {
+  it('DIV-008 AC1: confirming the lock sends it, then reads the groups, the division list and the open schedule again', async () => {
     fakeServer(fake);
     fake.mutate = (method, url) => {
       if (method === 'POST' && url === '/api/admin/divisions/div-a/lock') {
@@ -469,6 +470,9 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     };
     renderScreen();
     await screen.findByRole('region', { name: 'Skupina 1' });
+    // The schedule is open before the lock: it must be read again after it, and then list the new fixtures.
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    expect(await screen.findByText(/Rozpis tejto skupiny ešte nie je/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
@@ -477,6 +481,8 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     expect(fake.calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/admin/divisions/div-a/lock']);
     expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    const panel = screen.getByRole('region', { name: 'Rozpis skupinových zápasov' });
+    expect(await within(panel).findByRole('region', { name: '1. kolo' })).toBeInTheDocument();
   });
 
   it('DIV-008 AC1: before the lock the schedule says so and shows no invented fixture', async () => {
@@ -516,5 +522,91 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
     fireEvent.change(await screen.findByLabelText('Skupina'), { target: { value: 'g-2' } });
     expect(await screen.findByText('V tejto skupine nebudú žiadne zápasy: má menej ako dvoch hráčov.')).toBeInTheDocument();
+  });
+
+  // The server applied the lock; the answer to the admin did not arrive (or another admin locked first). The board must show
+  // the locked groups: without the groups read that follows a failed lock, it would keep move and swap active.
+  const applyLock = () => {
+    fake.groups = locked(fake.groups);
+    fake.divisions = [{ id: 'div-a', name: 'Muži', stage: 'group_stage' }];
+  };
+  const confirmLock = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' }));
+  };
+
+  it('DIV-008 AC1: a lost answer to the lock that the server applied shows the groups locked, with no move or lock left open', async () => {
+    fakeServer(fake);
+    fake.mutate = (method, url) => {
+      if (method === 'POST' && url === '/api/admin/divisions/div-a/lock') {
+        applyLock();
+        throw new TypeError('Failed to fetch');
+      }
+      return null;
+    };
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    await confirmLock();
+    await waitFor(() => expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument());
+    expect(within(card('Skupina 1')).getAllByTestId('group-member')[0]).toHaveAttribute('draggable', 'false');
+    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+  });
+
+  it('DIV-008 AC1: another admin locked the groups first (409 MATCH_LOCKED): the board shows them locked and reads them again', async () => {
+    fakeServer(fake);
+    fake.mutate = (method, url) => {
+      if (method === 'POST' && url === '/api/admin/divisions/div-a/lock') {
+        applyLock();
+        return reply(409, { code: 'MATCH_LOCKED' });
+      }
+      return null;
+    };
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    await confirmLock();
+    await waitFor(() => expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    expect(fake.calls.filter((c) => c.method === 'GET' && c.url.endsWith('/groups')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('DIV-008 AC1: the lock dialog opens also when the division has no groups to show', async () => {
+    fake.groupsByDivision = { 'div-a': [] };
+    fakeServer(fake);
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Zamknúť skupiny' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Zamknúť skupiny kategórie Muži?' })).toBeInTheDocument();
+  });
+
+  it('DIV-008 AC1: a group that has a schedule is not shown as not locked, and a board that disagrees with it is read again', async () => {
+    fake.standings = schedule();
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    expect(await screen.findByRole('region', { name: '1. kolo' })).toBeInTheDocument();
+    expect(screen.queryByText(/Rozpis tejto skupiny ešte nie je/)).not.toBeInTheDocument();
+    await waitFor(() => expect(fake.calls.filter((c) => c.method === 'GET' && c.url.endsWith('/groups')).length).toBeGreaterThanOrEqual(2));
+  });
+
+  it('DIV-008 AC1: Obnoviť reads the groups and the division list again', async () => {
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    const divisionReads = () => fake.calls.filter((c) => c.method === 'GET' && c.url === '/api/admin/divisions').length;
+    const initial = divisionReads();
+    fireEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
+    await waitFor(() => expect(divisionReads()).toBeGreaterThan(initial));
+  });
+
+  it('DIV-008 AC1: closing the schedule with X gives the focus back to the Bergerov rozpis button', async () => {
+    fakeServer(fake);
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Zavrieť rozpis' }));
+    expect(screen.getByRole('button', { name: 'Bergerov rozpis' })).toHaveFocus();
   });
 });
