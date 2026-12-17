@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm';
 import { serve } from '@hono/node-server';
 import { createApp } from '../../../app.js';
 import { createDb, createPool, type Db } from '../../../lib/db.js';
-import { emit } from '../../../lib/events.js';
 import { createLogger } from '../../../lib/logger.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { tables } from '../../tables/schema.js';
@@ -15,6 +14,7 @@ import { divisions } from '../../divisions/schema.js';
 import { players } from '../../registration/schema.js';
 import { matches } from '../../scoring/schema.js';
 import { liveMatchStates } from '../../scoring/live-schema.js';
+import { applyTap } from '../../scoring/tap.js';
 import { listTableIds } from '../service.js';
 import { attachLiveHub, createLiveHub, type LiveHub } from '../hub.js';
 import { createLiveListener, type LiveListener } from '../listener.js';
@@ -75,7 +75,7 @@ async function startInstance(): Promise<Instance> {
 interface Msg {
   type?: string;
   table?: string;
-  event?: { seq: number; table: string; points?: [number, number] };
+  event?: { seq: number; table: string; points?: [number, number]; setIndex?: number; server?: 'A' | 'B' };
 }
 
 class Screen {
@@ -129,18 +129,17 @@ async function makeLiveTable(db: Db): Promise<{ table: string; match: string }> 
   ]);
   await db.insert(matches).values({
     id: match, divisionId: division, round: 1, playerAId: playerA, playerBId: playerB, tableId: table,
-    queuePosition: 1, status: 'in_play', bestOf: 3,
+    queuePosition: 1, status: 'in_play', bestOf: 3, lockDeviceId: DEVICE, lockExpiry: new Date(Date.now() + 60_000),
   });
   await db.insert(liveMatchStates).values({ matchId: match, currentSet: 1, pointsA: 0, pointsB: 0, firstServer: 'A' });
   return { table, match };
 }
 
-/** A point scored: the live state and the table's sequence number change in one transaction, with the score event. */
-async function point(db: Db, table: string, match: string, pointsA: number, pointsB: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.update(liveMatchStates).set({ pointsA, pointsB }).where(eq(liveMatchStates.matchId, match));
-    await emit(tx, table, { kind: 'score', match, sets: [0, 0], points: [pointsA, pointsB], server: 'A', setIndex: 1, timeoutEndsAt: null });
-  });
+const DEVICE = 'device-test-1';
+
+/** A point for player A through the real tap path (`applyTap`): live state, sequence and score event in one transaction. */
+async function point(db: Db, match: string, seq: number): Promise<void> {
+  await applyTap(db, match, { version: 1, seq, player: 'A', deviceId: DEVICE });
 }
 
 async function tableSeq(db: Db, table: string): Promise<number> {
@@ -153,11 +152,11 @@ describe('LIV-005 AC1: a screen that connects while points are scored ends with 
     const inst = await startInstance();
     const { table, match } = await makeLiveTable(inst.db);
     // three points before the screen comes, then more while it connects, subscribes and loads
-    for (let i = 1; i <= 3; i++) await point(inst.db, table, match, i, 0);
+    for (let i = 1; i <= 3; i++) await point(inst.db, match, i);
 
     const scoring = (async () => {
       for (let i = 4; i <= 9; i++) {
-        await point(inst.db, table, match, i, 0);
+        await point(inst.db, match, i);
         await new Promise((r) => setTimeout(r, 2));
       }
     })();
@@ -175,9 +174,14 @@ describe('LIV-005 AC1: a screen that connects while points are scored ends with 
     expect(snapshot.seq).toBeLessThanOrEqual(finalSeq);
     expect(snapshot.current?.points).toEqual([snapshot.seq, 0]);
 
-    // the event that carries the snapshot's sequence number (when the screen had it) shows the same points
+    // the event that carries the snapshot's sequence number (when the screen had it) shows the same state as the snapshot
     const atSnapshot = screen.events().find((e) => e.seq === snapshot.seq);
-    if (atSnapshot) expect(atSnapshot.points).toEqual(snapshot.current?.points);
+    if (atSnapshot) {
+      expect(atSnapshot.points).toEqual(snapshot.current?.points);
+      expect(atSnapshot.setIndex).toBe(snapshot.current?.setIndex);
+      expect(atSnapshot.server).toBe(snapshot.current?.server);
+    }
+    expect(snapshot.current?.setIndex).toBe(0); // set 1 is index 0, as the tap path stores it
 
     // the screen applies only what is newer than its snapshot, in order, and nothing is missing
     let seq = snapshot.seq;

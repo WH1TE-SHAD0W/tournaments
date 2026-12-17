@@ -225,6 +225,33 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
     }
   });
 
+  it('LIV-005 AC1: a read that never settles is not waited for after 5 s; a late answer does not replace the newer entry', async () => {
+    type Snap = { seq: number; current: null; id: string; label: string; status: 'free'; queue: never[] };
+    const pending: Array<(value: Snap) => void> = [];
+    const snap = (seq: number): Snap => ({ id: 'table-1', label: '1', status: 'free', seq, current: null, queue: [] });
+    let clock = 0;
+    const read = () => new Promise<Snap>((resolve) => pending.push(resolve));
+    const reader = createSnapshotReader({} as never, { now: () => clock, read: read as never, keepMs: 1000, unfinishedMs: 5000 });
+
+    const first = reader('table-1');
+    expect(pending).toHaveLength(1);
+    clock = 4_999;
+    expect(reader('table-1')).toBe(first); // still shared, not yet 5 s old
+    expect(pending).toHaveLength(1);
+
+    clock = 5_000;
+    const second = reader('table-1'); // the first never settled: a new read starts
+    expect(second).not.toBe(first);
+    expect(pending).toHaveLength(2);
+    pending[1]!(snap(9));
+    expect((await second)?.seq).toBe(9);
+
+    pending[0]!(snap(1)); // the old read settles late: it does not replace the newer entry
+    await first;
+    expect((await reader('table-1'))?.seq).toBe(9);
+    expect(pending).toHaveLength(2);
+  });
+
   it('LIV-005 AC1: an unknown table and a failed read are not kept', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

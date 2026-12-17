@@ -126,6 +126,8 @@ export async function readTableSnapshot(
 
 /** How long a table's answer is reused (LIV-005 Default): never older than this when it is handed out. */
 export const SNAPSHOT_KEEP_MS = 1000;
+/** A read still unfinished after this long is not waited for: a new read starts (one stuck read blocks no viewer for ever). */
+export const SNAPSHOT_UNFINISHED_MS = 5000;
 
 type Entry = { startedAt: number; result: Promise<PublicTableSnapshot | null>; done: boolean };
 
@@ -140,16 +142,21 @@ type Entry = { startedAt: number; result: Promise<PublicTableSnapshot | null>; d
  */
 export function createSnapshotReader(
   db: Db,
-  options: { keepMs?: number; now?: () => number; read?: typeof readTableSnapshot } = {},
+  options: { keepMs?: number; unfinishedMs?: number; now?: () => number; read?: typeof readTableSnapshot } = {},
 ) {
   const keepMs = options.keepMs ?? SNAPSHOT_KEEP_MS;
+  const unfinishedMs = options.unfinishedMs ?? SNAPSHOT_UNFINISHED_MS;
   const now = options.now ?? Date.now;
   const read = options.read ?? readTableSnapshot;
   const entries = new Map<string, Entry>();
 
   return function get(tableId: string): Promise<PublicTableSnapshot | null> {
     const existing = entries.get(tableId);
-    if (existing && (!existing.done || now() - existing.startedAt < keepMs)) return existing.result;
+    if (existing) {
+      const age = now() - existing.startedAt;
+      // a finished read is kept for `keepMs`; an unfinished one is shared for `SNAPSHOT_UNFINISHED_MS` at most
+      if (existing.done ? age < keepMs : age < unfinishedMs) return existing.result;
+    }
     const entry: Entry = { startedAt: now(), done: false, result: undefined as unknown as Promise<PublicTableSnapshot | null> };
     entry.result = read(db, tableId).then(
       (snapshot) => {
