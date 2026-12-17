@@ -137,6 +137,130 @@ describe('DSH-004 AC1 / PLT-002: public standings and fixtures', () => {
   });
 });
 
+describe('DSH-004 AC1 / RUL-007 / RUL-008: standings details', () => {
+  const NAMES = ['Žofia Kováčová', 'Eva Hudáková', 'Zuzana Kráľová', 'Ján Mrkvička'];
+
+  it('DSH-004 AC1: positions 1, 2, 2, 4 when two players are tied and another is below them', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, NAMES);
+      const [a, b, c, d] = NAMES.map((n) => id.get(n)!);
+      await addGroup(db, 'g-a', 'd-m', 'Skupina A', [d!, c!, b!, a!]);
+      const win = (w: string, l: string) => addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: w, b: l, winner: w, sets: [[11, 5], [11, 5]] });
+      // a beats everyone; b and c each beat d and never met; d loses to all three
+      await win(a!, b!); await win(a!, c!); await win(a!, d!); await win(b!, d!); await win(c!, d!);
+      const { body } = await get(db, '/api/public/standings');
+      const rows = body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0].standings as Array<{ name: string; position: number; tied: boolean }>;
+      expect(rows.map((r) => [r.position, r.tied])).toEqual([[1, false], [2, true], [2, true], [4, false]]);
+      expect(rows[0]!.name).toBe('Žofia Kováčová');
+      expect(rows[3]!.name).toBe('Ján Mrkvička');
+      expect([rows[1]!.name, rows[2]!.name]).toEqual(['Eva Hudáková', 'Zuzana Kráľová']); // by name, only for a stable listing
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-004 AC1 / RUL-008: players level on wins, sets and points are settled by their head-to-head match, not by name or order', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, NAMES);
+      const [a, b, c, d] = NAMES.map((n) => id.get(n)!); // a = Žofia, b = Eva, c = Zuzana, d = Ján
+      await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!, d!]);
+      const win = (w: string, l: string) => addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: w, b: l, winner: w, sets: [[11, 5], [11, 5]] });
+      // a and b both end with 2 wins, c and d with 1; a beat b, d beat c
+      await win(a!, b!); await win(a!, d!); await win(c!, a!); await win(b!, c!); await win(b!, d!); await win(d!, c!);
+      const { body } = await get(db, '/api/public/standings');
+      const rows = body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0].standings as Array<{ name: string; position: number; tied: boolean }>;
+      expect(rows.map((r) => r.name)).toEqual(['Žofia Kováčová', 'Eva Hudáková', 'Ján Mrkvička', 'Zuzana Kráľová']);
+      expect(rows.map((r) => [r.position, r.tied])).toEqual([[1, false], [2, false], [3, false], [4, false]]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-004 AC1 / RUL-008 AC2: the tiebreak order in the settings changes the ranking', async () => {
+    const order = async (settings: string) => {
+      const { db, cleanup } = await createTestDatabase();
+      try {
+        await seedBase(db, settings);
+        const names = ['Ján Mrkvička', 'Žofia Kováčová', 'Eva Hudáková'];
+        const id = await addPlayers(db, names);
+        const [a, b, c] = names.map((n) => id.get(n)!);
+        await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a!, b!, c!]);
+        // a beats b 2-1, b beats c 2-0, c beats a 2-0 (heavy): one win each; set difference b > c > a, point difference c > b > a
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, winner: a!, sets: [[11, 9], [9, 11], [11, 9]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: b!, b: c!, winner: b!, sets: [[11, 9], [11, 9]] });
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: c!, b: a!, winner: c!, sets: [[11, 0], [11, 0]] });
+        const { body } = await get(db, '/api/public/standings');
+        return (body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0].standings as Array<{ name: string }>).map((r) => r.name);
+      } finally {
+        await cleanup();
+      }
+    };
+    expect(await order('{}')).toEqual(['Žofia Kováčová', 'Eva Hudáková', 'Ján Mrkvička']);
+    expect(await order(JSON.stringify({ tiebreakOrder: ['point_diff', 'matches_won', 'set_diff', 'head_to_head'] }))).toEqual(['Eva Hudáková', 'Žofia Kováčová', 'Ján Mrkvička']);
+  });
+
+  it('DSH-004 AC1: missing, broken or invalid settings fall back to the defaults (2 and 1 points)', async () => {
+    for (const settings of ['{}', 'not json', '[]', JSON.stringify({ standingsPoints: { winPoints: -5 }, tiebreakOrder: ['nonsense'] })]) {
+      const { db, cleanup } = await createTestDatabase();
+      try {
+        await seedBase(db, settings);
+        const id = await addPlayers(db, ['Ján Mrkvička', 'Žofia Kováčová']);
+        const [a, b] = [id.get('Ján Mrkvička')!, id.get('Žofia Kováčová')!];
+        await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a, b]);
+        await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a, b, winner: a, sets: [[11, 5], [11, 5]] });
+        const { res, body } = await get(db, '/api/public/standings');
+        expect(res.status, settings).toBe(200);
+        const rows = body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0].standings as Array<{ name: string; points: number }>;
+        expect(rows.map((r) => [r.name, r.points]), settings).toEqual([['Ján Mrkvička', 2], ['Žofia Kováčová', 1]]);
+      } finally {
+        await cleanup();
+      }
+    }
+  });
+
+  it('DSH-004 AC1 / RUL-014 AC2: a retirement in an unfinished set counts that set for the player who led', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, ['Ján Mrkvička', 'Žofia Kováčová']);
+      const [a, b] = [id.get('Ján Mrkvička')!, id.get('Žofia Kováčová')!];
+      await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a, b]);
+      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a, b, status: 'retired', winner: a, sets: [[11, 6], [4, 7]] });
+      const { body } = await get(db, '/api/public/standings');
+      const group = body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0];
+      expect(group.fixtures[0]).toMatchObject({ status: 'retired', setsWonA: 1, setsWonB: 1 });
+      expect(group.standings.find((r: { name: string }) => r.name === 'Ján Mrkvička')).toMatchObject({ setsFor: 1, setsAgainst: 1, pointsFor: 15, pointsAgainst: 13 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-004 AC1: decider matches are listed after the group matches and do not count in the table', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, ['Ján Mrkvička', 'Žofia Kováčová']);
+      const [a, b] = [id.get('Ján Mrkvička')!, id.get('Žofia Kováčová')!];
+      await addGroup(db, 'g-a', 'd-m', 'Skupina A', [a, b]);
+      const decider = randomUUID();
+      await db.insert(matches).values({ id: decider, divisionId: 'd-m', groupId: 'g-a', stage: 'decider', round: 1, playerAId: b, playerBId: a, status: 'completed', winnerId: b });
+      await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', round: 5, a, b, winner: a, sets: [[11, 5], [11, 5]] });
+      const { body } = await get(db, '/api/public/standings');
+      const group = body.divisions.find((x: { id: string }) => x.id === 'd-m').groups[0];
+      expect(group.fixtures.map((f: { stage: string }) => f.stage)).toEqual(['group', 'decider']);
+      expect(group.standings.find((r: { name: string }) => r.name === 'Ján Mrkvička')).toMatchObject({ played: 1, won: 1 });
+      const list = await get(db, '/api/public/matches');
+      expect(list.body.matches.map((f: { stage: string }) => f.stage)).toEqual(['group', 'decider']);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
 describe('DSH-003 / I18N-006 / PLT-002: public matches list', () => {
   async function seedMatches(db: Db) {
     await seedBase(db);
@@ -197,6 +321,24 @@ describe('DSH-003 / I18N-006 / PLT-002: public matches list', () => {
       expect(await ids('Test_N')).toEqual([m.pct]); // literal underscore, not "any one character"
       expect(await ids('\\')).toEqual([]);
       expect(escapeLike('a%b_c\\d')).toBe('a\\%b\\_c\\\\d');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-003 AC2 / I18N-006: a name that starts with an accented letter is found without the accent, in any case', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const id = await addPlayers(db, ['Šimon Horváth', 'Ľubica Nováková', 'Čeněk Kováč', 'Peter Novák']);
+      const p = (n: string) => id.get(n)!;
+      const m1 = await addMatch(db, { divisionId: 'd-m', a: p('Šimon Horváth'), b: p('Peter Novák'), status: 'scheduled' });
+      const m2 = await addMatch(db, { divisionId: 'd-m', a: p('Ľubica Nováková'), b: p('Peter Novák'), status: 'scheduled', round: 2 });
+      const m3 = await addMatch(db, { divisionId: 'd-m', a: p('Čeněk Kováč'), b: p('Peter Novák'), status: 'scheduled', round: 3 });
+      const ids = async (q: string) => ((await get(db, `/api/public/matches?q=${encodeURIComponent(q)}`)).body.matches as Array<{ id: string }>).map((x) => x.id).sort();
+      for (const q of ['simon', 'SIMON', 'šimon', 'ŠIMON', 'Simon']) expect(await ids(q), q).toEqual([m1]);
+      for (const q of ['lubica', 'ľubica', 'LUBICA']) expect(await ids(q), q).toEqual([m2]);
+      for (const q of ['cenek', 'Čeněk', 'cenek kovac']) expect(await ids(q), q).toEqual([m3]);
     } finally {
       await cleanup();
     }
