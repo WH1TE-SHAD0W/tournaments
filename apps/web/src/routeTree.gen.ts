@@ -16,6 +16,8 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-password'
+import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
@@ -56,6 +58,16 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
+  id: '/admin_/forgot-password',
+  path: '/admin/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
+  id: '/admin_/reset-password',
+  path: '/admin/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminSignInRoute = AdminSignInRouteImport.update({
   id: '/admin_/sign-in',
   path: '/admin/sign-in',
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/admin/forgot-password': typeof AdminForgotPasswordRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
@@ -99,6 +113,8 @@ export interface FileRoutesByTo {
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRoute
   '/tv': typeof TvRoute
+  '/admin/forgot-password': typeof AdminForgotPasswordRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/register': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
@@ -113,6 +129,8 @@ export interface FileRoutesById {
   '/referee': typeof RefereeRoute
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/admin_/forgot-password': typeof AdminForgotPasswordRoute
+  '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/admin_/sign-in': typeof AdminSignInRoute
   '/register/': typeof RegisterIndexRoute
   '/register/confirmation/$token': typeof RegisterConfirmationTokenRoute
@@ -128,6 +146,8 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/admin/forgot-password'
+    | '/admin/reset-password'
     | '/admin/sign-in'
     | '/register/'
     | '/register/confirmation/$token'
@@ -140,6 +160,8 @@ export interface FileRouteTypes {
     | '/player'
     | '/referee'
     | '/tv'
+    | '/admin/forgot-password'
+    | '/admin/reset-password'
     | '/admin/sign-in'
     | '/register'
     | '/register/confirmation/$token'
@@ -153,6 +175,8 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/admin_/forgot-password'
+    | '/admin_/reset-password'
     | '/admin_/sign-in'
     | '/register/'
     | '/register/confirmation/$token'
@@ -167,6 +191,8 @@ export interface RootRouteChildren {
   RefereeRoute: typeof RefereeRoute
   RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
+  AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
+  AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSignInRoute: typeof AdminSignInRoute
 }
 
@@ -219,6 +245,20 @@ declare module '@tanstack/react-router' {
       path: '/tv'
       fullPath: '/tv'
       preLoaderRoute: typeof TvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/forgot-password': {
+      id: '/admin_/forgot-password'
+      path: '/admin/forgot-password'
+      fullPath: '/admin/forgot-password'
+      preLoaderRoute: typeof AdminForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/reset-password': {
+      id: '/admin_/reset-password'
+      path: '/admin/reset-password'
+      fullPath: '/admin/reset-password'
+      preLoaderRoute: typeof AdminResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/sign-in': {
@@ -276,6 +316,8 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeRoute: RefereeRoute,
   RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
+  AdminForgotPasswordRoute: AdminForgotPasswordRoute,
+  AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSignInRoute: AdminSignInRoute,
 }
 export const routeTree = rootRouteImport

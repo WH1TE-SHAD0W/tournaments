@@ -37,6 +37,56 @@
       "rateLimitedMinutes": "Príliš veľa pokusov. Skúste to znova o {{count}} minút.",
       "signOut": "Odhlásenie sa nepodarilo. Skúste to znova.",
       "general": "Prihlásenie sa nepodarilo. Skúste to znova."
+    },
+    "forgot": "Zabudli ste heslo?",
+    "passwordChanged": "Heslo je zmenené. Prihláste sa novým heslom."
+  },
+  "forgot": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Obnovenie hesla",
+    "subtitle": "Pošleme vám odkaz na nastavenie nového hesla.",
+    "heading": "Zabudnuté heslo",
+    "description": "Zadajte e-mail správcu.",
+    "submit": "Poslať odkaz",
+    "submitting": "Odosiela sa...",
+    "sentTitle": "Skontrolujte e-mail",
+    "sentText": "Ak e-mail patrí k účtu, pošleme naň odkaz na obnovenie hesla. Odkaz platí hodinu.",
+    "back": "Späť na prihlásenie",
+    "error": {
+      "empty": "Zadajte e-mail.",
+      "invalid": "Zadajte platný e-mail."
+    }
+  },
+  "reset": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Nové heslo",
+    "subtitle": "Nastavte si nové heslo pre prístup do správy.",
+    "heading": "Nastavenie hesla",
+    "description": "Zvoľte nové heslo. Najmenej {{min}} znakov.",
+    "password": {
+      "label": "NOVÉ HESLO"
+    },
+    "repeat": {
+      "label": "NOVÉ HESLO ZNOVA"
+    },
+    "submit": "Nastaviť heslo",
+    "submitting": "Ukladá sa...",
+    "badLinkTitle": "Odkaz nie je platný",
+    "badLinkText": "Odkaz je neplatný, vypršal alebo už bol použitý. Vyžiadajte si nový.",
+    "askAgain": "Poslať nový odkaz",
+    "error": {
+      "tooShort_one": "Heslo musí mať aspoň {{count}} znak.",
+      "tooShort_few": "Heslo musí mať aspoň {{count}} znaky.",
+      "tooShort_many": "Heslo musí mať aspoň {{count}} znaku.",
+      "tooShort_other": "Heslo musí mať aspoň {{count}} znakov.",
+      "tooShort": "Heslo musí mať aspoň {{count}} znakov.",
+      "tooLong_one": "Heslo môže mať najviac {{count}} znak.",
+      "tooLong_few": "Heslo môže mať najviac {{count}} znaky.",
+      "tooLong_many": "Heslo môže mať najviac {{count}} znaku.",
+      "tooLong_other": "Heslo môže mať najviac {{count}} znakov.",
+      "tooLong": "Heslo môže mať najviac {{count}} znakov.",
+      "mismatch": "Heslá sa nezhodujú.",
+      "general": "Heslo sa nepodarilo nastaviť. Skúste to znova."
     }
   }
 }
