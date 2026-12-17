@@ -83,8 +83,10 @@ A new public route needs a spec requirement that asks for it.
 `{action:"subscribe"|"unsubscribe", table}` and pushes `{type:"event", event}` for every event of a
 subscribed table in order, plus `{type:"subscribed"|"unsubscribed"}` acknowledgements and
 `{type:"error", code}` (`BAD_MESSAGE`, `MESSAGE_TOO_LARGE`, `UNKNOWN_ACTION`, `INVALID_TABLE`,
-`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`; a subscribe's error frame names its `table`. A malformed
-id is a bad message: `INVALID_TABLE` with no `table` field, counted towards the 1008 close).
+`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`; error frames name the `table` when the id was read and well formed (`INVALID_TABLE`, `UNAVAILABLE`,
+`TOO_MANY_SUBSCRIPTIONS`, and a `RATE_LIMITED` from the queue); errors raised before the id is read name no table
+(`BAD_MESSAGE`, `UNKNOWN_ACTION`, `MESSAGE_TOO_LARGE`, a `RATE_LIMITED` from the message window). A malformed
+id is a bad message: `INVALID_TABLE` with no `table`, counted towards the 1008 close.)
 `subscribed` comes only once the table's channel is listened on, so a client loads its data after it.
 `INVALID_TABLE` is given only after a table read that started after the request succeeded; while that read is
 throttled (at most one per 2 s) or failed, the answer is `UNAVAILABLE` and the client retries.
