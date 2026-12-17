@@ -30,7 +30,6 @@ request.
 | `<user>`, `<password>`, `<db>` | Parts of `DATABASE_URL`: the three values of step 7's table. |
 | `<public-key>`, `<project-id>`, `<ingest-host>` | Parts of a Sentry DSN (step 6). |
 | `<reason>` | The reason the deploy script prints after `DEPLOY FAILED:`. |
-| `<ip>` | An IP address in the referee PIN key (known problems table). |
 
 ## Known problems on `main`
 
@@ -353,17 +352,17 @@ production. Take them off staging before real registrations start. With an empty
 
 ## Step 6. The Sentry projects and DSNs (#72)
 
-Goal: two Sentry projects, one for the server (platform **Node.js**), one for the web app (platform
-**React**). A DSN is the address errors are sent to.
+Goal: one Sentry project (platform **Node.js**) that the server and the web app both report to, with one
+DSN. A DSN is the address errors are sent to.
 
 *All of step 6 is not tried yet.*
 
-1. Create the projects. Separate ones for staging and production, or one per project with an
-   environment name.
-2. **Client Keys (DSN)** in each project: copy the DSN, shaped `https://<public-key>@<ingest-host>/<project-id>`.
-3. `SENTRY_DSN` goes to step 7, one value per stack. The server accepts only an `https` address with a
-   path. The web app gets it from the server at run time (`GET /api/config`); there is no build variable.
-   The server allows only that host in its Content Security Policy.
+1. Create the project: one for each stack (staging, production), or one project with an environment name.
+2. **Client Keys (DSN)** in that project: copy the DSN, shaped `https://<public-key>@<ingest-host>/<project-id>`.
+3. `SENTRY_DSN` goes to step 7, one value per stack, and the same value serves the server and the browser.
+   The server accepts only an `https` address with a path. The browser gets it from the server at run time
+   (`GET /api/config`); there is no build variable. The server allows only that host in its Content Security
+   Policy.
 
 Sentry is optional: an empty answer is accepted in step 7.
 
