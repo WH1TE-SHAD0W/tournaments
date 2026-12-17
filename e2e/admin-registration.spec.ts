@@ -36,6 +36,10 @@ async function fakeAdmin(page: Page, state: State) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } }) });
   });
   await page.route('**/api/admin/tables', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  // ADM-002 item 2: the start and complete answers. These specs never press them, so a refusal is the answer if they are asked.
+  await page.route('**/api/admin/tournament/*', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'INVALID_STATE', field: 'status' }) }),
+  );
   await page.route(/\/api\/admin\/tournament\/?$/, async (route) => {
     const req = route.request();
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) });
