@@ -8,7 +8,7 @@ import { z } from 'zod';
  * never in server code. In dev and tests they are read from the web sources; in production
  * `scripts/copy-locales.mjs` copies them to `dist/locales/<language>/exports.json` after tsc.
  */
-const stageKeys = ['group', 'playoff'] as const;
+const stageKeys = ['group', 'playoff', 'decider'] as const;
 const statusKeys = ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] as const;
 const headerKeys = [
   'division', 'stage', 'group', 'round', 'playerA', 'playerB', 'setsWonA', 'setsWonB', 'points', 'status', 'winner', 'table',
