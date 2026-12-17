@@ -141,16 +141,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 server side by #323 (tournament setting `noShowMinutes` in `apps/server/src/modules/tournament/validation.ts`; `calledAt` and `noShowAt` in the referee match list); item 2 waits for the referee screen
 - **Acceptance:**
   1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
      the last change to the match, so changing a called match (moving it to another table, for
      example) restarts it.
+     Default: the setting is a whole number of minutes from 1 to 60 (10 when absent or invalid); the
+     server sends the call time and the time the timer runs out with each called match.
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
   `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
   of time to find the player"). 2026-12-16: owner's answer to the schema questions (#300): no separate
-  call time is stored; item 1 counts from the match's last change.
+  call time is stored; item 1 counts from the match's last change. 2026-12-17: settled by default: the timer range is 1 to 60 minutes.
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted

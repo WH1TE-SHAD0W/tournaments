@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { adminRequest } from '../admin/admin-api';
+import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { RpcError, RpcNetworkError, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
@@ -108,6 +108,8 @@ export function DivisionsScreen() {
     setNotice({ tone: 'status', text });
     setOpen(null);
     await invalidateDivisions();
+    // The groups board shows the divisions' groups, so it is marked stale too (it never shows an old division).
+    void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
     if (movedPlayers) void queryClient.invalidateQueries({ queryKey: playersKey });
   };
 

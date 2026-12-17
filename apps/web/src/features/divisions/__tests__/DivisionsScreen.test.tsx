@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { DivisionsScreen } from '../DivisionsScreen';
 import { playersKey } from '../../players/players-api';
+import { adminKey } from '../../admin/admin-api';
 
 // Synthetic data only: division names from the admin prototype, player ids made up for this test.
 interface FakeDivision { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string }
@@ -322,6 +323,22 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
     fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
     await waitFor(() => expect(client.getQueryState(listKey)?.isInvalidated).toBe(true));
+  });
+
+  it('DIV-003 AC1: a merge marks the groups board cache (adminKey groups) as stale, so the board never shows an old division', async () => {
+    const state = setup();
+    fakeServer(state);
+    const client = renderScreen();
+    // The key the groups board caches each division's groups under (features/groups/GroupsScreen.tsx).
+    const boardKey = adminKey('groups', 'd-zeny');
+    client.setQueryData(boardKey, []);
+    const zeny = await region('Ženy');
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť' }));
+    fireEvent.change(within(zeny).getByRole('combobox', { name: 'Zlúčiť do kategórie' }), { target: { value: 'd-muzi' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Zlúčiť hráčov' }));
+    await waitFor(() => expect(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' })).toBeEnabled());
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Potvrdiť zlúčenie' }));
+    await waitFor(() => expect(client.getQueryState(boardKey)?.isInvalidated).toBe(true));
   });
 
   it('DIV-003 AC1: a merge invalidates the admin players queries as well as the divisions', async () => {

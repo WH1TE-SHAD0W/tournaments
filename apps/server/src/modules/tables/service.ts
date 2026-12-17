@@ -13,8 +13,8 @@ import type { DbTransaction } from '../../lib/events.js';
 import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { bergerRounds, masterMatchOrder, allocateMatchesToTables } from '@tournaments/rules';
-import type { GroupFixtures, TableState, MatchPair, KeyedMatch, PlayerBusyWindow } from '@tournaments/rules';
+import { bergerRounds, masterMatchOrder, allocateMatchesToTables, swapBlockedHeads } from '@tournaments/rules';
+import type { QueuedMatch, QueueTable, GroupFixtures, TableState, MatchPair, KeyedMatch, PlayerBusyWindow } from '@tournaments/rules';
 
 const ASSUMED_MATCH_MINUTES = 15;
 
@@ -24,6 +24,8 @@ export interface DealTableQueuesOptions {
   actorWho?: string;
   /** Set to false when the caller sends the queue events itself (one batch for all tables). Default true. */
   announce?: boolean;
+  /** Matches an admin has just placed: a swap never takes them as the ready match nor moves them away. */
+  keepMatchIds?: readonly string[];
 }
 
 export interface DealTableQueuesResult {
@@ -31,6 +33,28 @@ export interface DealTableQueuesResult {
   affectedTableIds: string[];
   /** Matches called to their table because they became its current match (TAB-005 AC1). */
   called?: CalledMatch[];
+  /** Blocked heads swapped for a ready match (TAB-003 AC3). */
+  swapped?: SwappedHead[];
+  /** Heads that are blocked and have no ready match to swap with, and were not called either. */
+  blocked?: BlockedHead[];
+}
+
+export interface SwappedHead {
+  /** The blocked head, now back in the queue where the ready match was. */
+  blockedMatchId: string;
+  /** The ready match, now at the head of `tableId`. */
+  readyMatchId: string;
+  tableId: string;
+  fromTableId: string;
+}
+
+export interface BlockedHead {
+  tableId: string;
+  matchId: string;
+  /** The player (id) who is busy, and the match that keeps them busy. */
+  playerId: string;
+  busyMatchId: string;
+  cause: 'in_play' | 'head_clash';
 }
 
 export interface CalledMatch {
@@ -63,12 +87,146 @@ export async function refillTableQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions = {},
 ): Promise<DealTableQueuesResult> {
-  const dealt = await dealIntoQueues(tx, options);
+  // Both steps stay silent; the refill sends ONE `queue` event per table that was dealt into or swapped.
+  const dealt = await dealIntoQueues(tx, { ...options, announce: false });
+  // A head that is blocked by a busy player is swapped for a ready match (TAB-003 AC3); the new head is
+  // then called below.
+  const swap = await swapBlockedQueueHeads(tx, { tournamentId: options.tournamentId, actorWho: options.actorWho, announce: false, keepMatchIds: options.keepMatchIds });
+  const queueTableIds = [...new Set([...dealt.affectedTableIds, ...swap.affectedTableIds])].sort();
+  if (options.announce !== false && queueTableIds.length > 0) await emitQueueChanged(tx, queueTableIds);
   // Whatever the deal did, a table may now have a first match that nobody has called: a queue just got
   // its first match, a player became free for another table's first match. Look at every table; each
   // table where a call is made gets a `match` event (a dealt table also got its `queue` event).
   const { called } = await callCurrentMatches(tx, { tournamentId: options.tournamentId, actorWho: options.actorWho });
-  return { ...dealt, called };
+  const calledIds = new Set(called.map((c) => c.matchId));
+  return {
+    ...dealt,
+    affectedTableIds: queueTableIds,
+    called,
+    swapped: swap.swapped,
+    blocked: swap.blocked.filter((b) => !calledIds.has(b.matchId)),
+  };
+}
+
+function toQueuedMatch(m: Match, called: boolean): QueuedMatch {
+  return {
+    matchId: m.id,
+    divisionId: m.divisionId,
+    groupId: m.groupId ?? '',
+    roundIndex: m.round,
+    matchIndex: 0,
+    player1: 0,
+    player2: 0,
+    player1Key: m.playerAId ?? `${m.id}:a`,
+    player2Key: m.playerBId ?? `${m.id}:b`,
+    called,
+  };
+}
+
+/**
+ * Swaps every blocked queue head for a ready match from another queue, as RUL-013 says (TAB-003 AC3),
+ * through `swapBlockedHeads` in `packages/rules`. A head is blocked when one of its players is in play
+ * at another table or is in the head the rules keep for another table. A head with no ready match to
+ * swap with is reported in `blocked` and its queue is left as it is.
+ *
+ * It takes the queue lock first, then reads. Each match that moved (the blocked head and the ready
+ * match) takes the other's table and queue position, becomes `scheduled` (a call belongs to a table,
+ * so the old one is withdrawn; `refillTableQueues` calls the new heads afterwards), and its version
+ * goes up; the update is guarded by version and status, so a match that changed meanwhile is skipped
+ * with its partner. One audit entry `queue.swap_blocked_head` per moved match, with the match id.
+ * Unless `announce` is false, one `queue` event goes to every table whose queue changed (both tables
+ * of a swap, one event each).
+ */
+export async function swapBlockedQueueHeads(
+  tx: DbTransaction,
+  options: { tournamentId?: string; actorWho?: string; announce?: boolean; keepMatchIds?: readonly string[] } = {},
+): Promise<{ swapped: SwappedHead[]; blocked: BlockedHead[]; affectedTableIds: string[] }> {
+  const tournamentId = options.tournamentId ?? 'current';
+  await lockTableQueues(tx, tournamentId);
+  const none = { swapped: [], blocked: [], affectedTableIds: [] };
+
+  const tableRows = (await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId))).sort((a, b) => a.id.localeCompare(b.id));
+  if (tableRows.length < 2) return none;
+  const active = await tx
+    .select()
+    .from(matches)
+    .where(and(inArray(matches.tableId, tableRows.map((t) => t.id)), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
+  // A match with an unknown player (a playoff match waiting for its opponent) stays in its queue, so it still
+  // holds its place as the head; its keys are placeholders (`toQueuedMatch`), so it never clashes. It is kept:
+  // never taken as the ready match of a swap, and never swapped away.
+  const unknownPlayer = active.filter((m) => m.status !== 'in_play' && (m.playerAId === null || m.playerBId === null)).map((m) => m.id);
+  const byId = new Map(active.map((m) => [m.id, m]));
+
+  const originalPositions = new Map<string, Array<number | null>>();
+  const queues: QueueTable[] = tableRows.map((t) => {
+    const here = active.filter((m) => m.tableId === t.id);
+    const inPlay = here.find((m) => m.status === 'in_play');
+    const waiting = here
+      .filter((m) => m.status !== 'in_play')
+      .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id));
+    originalPositions.set(t.id, waiting.map((m) => m.queuePosition));
+    return {
+      tableId: t.id,
+      outOfService: t.status === 'out_of_service',
+      ...(inPlay ? { inPlay: toQueuedMatch(inPlay, false) } : {}),
+      queue: waiting.map((m) => toQueuedMatch(m, m.status === 'called')),
+    };
+  });
+
+  const result = swapBlockedHeads(queues, undefined, new Set([...(options.keepMatchIds ?? []), ...unknownPlayer]));
+  const swapped: SwappedHead[] = [];
+  const blocked: BlockedHead[] = [];
+  for (const o of result.tables) {
+    if (o.status === 'swapped') swapped.push({ blockedMatchId: o.blockedMatchId, readyMatchId: o.readyMatchId, tableId: o.tableId, fromTableId: o.fromTableId });
+    if (o.status === 'blocked') blocked.push({ tableId: o.tableId, matchId: o.matchId, playerId: o.playerKey, busyMatchId: o.busyMatchId, cause: o.cause });
+  }
+  if (swapped.length === 0) return { swapped, blocked, affectedTableIds: [] };
+
+  // The matches whose table or place changed, each taking the queue position of the slot it now holds.
+  const moves: Array<{ match: Match; tableId: string; queuePosition: number | null }> = [];
+  for (const q of result.queues) {
+    const slots = originalPositions.get(q.tableId) ?? [];
+    q.queue.forEach((qm, i) => {
+      const m = byId.get(qm.matchId) as Match;
+      if (m.tableId !== q.tableId || m.queuePosition !== slots[i]) moves.push({ match: m, tableId: q.tableId, queuePosition: slots[i] ?? null });
+    });
+  }
+
+  const actorWho = options.actorWho ?? 'system';
+  const affected = new Set<string>();
+  // Row-lock every moved match and check it is as read (the queue lock is already held, so this is the
+  // order lock, then row locks). If any of them changed meanwhile, nothing is swapped: a half swap would
+  // put two matches in one place.
+  const fresh = await tx.select().from(matches).where(inArray(matches.id, moves.map((x) => x.match.id))).for('update');
+  const unchanged = fresh.length === moves.length && fresh.every((f) => {
+    const m = byId.get(f.id) as Match;
+    return f.version === m.version && (f.status === 'scheduled' || f.status === 'called');
+  });
+  if (!unchanged) return { swapped: [], blocked, affectedTableIds: [] };
+
+  const done = new Set<string>();
+  // Each moved match is written once, whatever number of swaps it took part in.
+  for (const x of moves) {
+    const [row] = await tx
+      .update(matches)
+      .set({ tableId: x.tableId, queuePosition: x.queuePosition, status: 'scheduled', version: sql`${matches.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(matches.id, x.match.id), eq(matches.version, x.match.version), inArray(matches.status, ['scheduled', 'called'])))
+      .returning({ id: matches.id });
+    if (!row) continue; // changed meanwhile: left where it is
+    done.add(x.match.id);
+    affected.add(x.tableId);
+    affected.add(x.match.tableId as string);
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'queue.swap_blocked_head',
+      matchId: x.match.id,
+      before: { tableId: x.match.tableId, queuePosition: x.match.queuePosition, status: x.match.status },
+      after: { tableId: x.tableId, queuePosition: x.queuePosition, status: 'scheduled' },
+    });
+  }
+  const affectedTableIds = [...affected].sort();
+  if (affectedTableIds.length > 0 && options.announce !== false) await emitQueueChanged(tx, affectedTableIds);
+  return { swapped: swapped.filter((x) => done.has(x.blockedMatchId) && done.has(x.readyMatchId)), blocked, affectedTableIds };
 }
 
 /**
@@ -76,15 +234,16 @@ export async function refillTableQueues(
  * `queuePosition`) of an in-service table with nothing in play gets status `called`; its `updated_at`
  * is the call time and starts the no-show timer (SCO-011 AC1). Every path that can make a match the
  * current one calls this inside its transaction: a deal after a group lock, a refill, a queue change
- * (#302), the end of a match (#324), a swapped head (#343). It takes the queue lock first.
+ * (#302), the end of a match (#324), a swapped head (`swapBlockedQueueHeads`). It takes the queue lock first.
  *
  * - A head that is already called is left alone, so its timer is not restarted; a table with a match in
  *   play is not called again; out-of-service tables call nobody.
  * - A head whose player is in play at another table, or in any match that is already called, is not
- *   called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Two new heads that share
- *   a player: the one at the table that comes first in the label order is called (numbers sort as
- *   numbers; tables whose labels compare equal, such as "Stôl 2" and "Stôl 02", go by table id). A head
- *   whose rival was not called is not blocked by it: only called matches claim a player.
+ *   called: it is blocked, and swapping it for a ready match is done by `swapBlockedQueueHeads` (RUL-013,
+ *   TAB-003 AC3). Two new heads that share
+ *   a player: the one at the table with the lower table id is called, the same order as
+ *   `swapBlockedHeads` (RUL-013 item 3), so a swap and a call never disagree. A head whose rival was not
+ *   called is not blocked by it: only called matches claim a player.
  * - A call that changes nothing writes nothing. Each call is audited with the match id.
  * - `tableIds` limits the call to those tables. Unless `announce` is false, one `match` refresh event
  *   goes to each table where a call was made.
@@ -118,21 +277,20 @@ export async function callCurrentMatches(
       .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))[0];
 
   // New heads to call: scheduled, both players known, none busy, at an in-service table with nothing in play.
-  const collator = new Intl.Collator('sk', { numeric: true });
   const scope = options.tableIds ? new Set(options.tableIds) : null;
   const candidates = tableRows
     .filter((t) => t.status !== 'out_of_service' && !playing.has(t.id) && (!scope || scope.has(t.id)))
     .map((t) => ({ table: t, head: headOf(t.id) }))
     .filter((c): c is { table: (typeof tableRows)[number]; head: Match } => !!c.head && c.head.status === 'scheduled' && !!c.head.playerAId && !!c.head.playerBId)
     .filter((c) => !busy.has(c.head.playerAId as string) && !busy.has(c.head.playerBId as string))
-    .sort((a, b) => collator.compare(a.table.label, b.table.label) || a.table.id.localeCompare(b.table.id));
+    .sort((a, b) => (a.table.id < b.table.id ? -1 : a.table.id > b.table.id ? 1 : 0)); // by table id, as `swapBlockedHeads` does (RUL-013)
 
   const called: CalledMatch[] = [];
   const claimed = new Set<string>();
   for (let i = 0; i < candidates.length; i++) {
     const { table: t, head } = candidates[i];
     const players = [head.playerAId as string, head.playerBId as string];
-    if (players.some((p) => claimed.has(p))) continue; // an earlier table in the label order has this player
+    if (players.some((p) => claimed.has(p))) continue; // a table with a lower id has this player
     // Guarded by version and status: a match that changed under us (started, scored) is skipped.
     const [row] = await tx
       .update(matches)
@@ -155,6 +313,92 @@ export async function callCurrentMatches(
     await emitRefresh(tx, [...new Set(called.map((c) => c.tableId))].sort(), 'match');
   }
   return { called };
+}
+
+const FINISHED_STATUSES = ['completed', 'walkover', 'retired', 'cancelled'] as const;
+
+export interface EndOfMatchResult {
+  /** The table the match was played at; null when it had none (nothing else happens then). */
+  tableId: string | null;
+  /** True when the table went from `in_play` to `free`. An out-of-service table stays out of service. */
+  freed: boolean;
+  called: CalledMatch[];
+  affectedTableIds: string[];
+}
+
+/**
+ * The end of a match at a table (TAB-003 AC2): frees the table, calls the next match and refills the
+ * queues. Finish, walkover and retirement call this in their own transaction AFTER they have set the
+ * match's final status (`completed`, `walkover`, `retired` or `cancelled`); a match that is not
+ * finished is refused with 409 INVALID_STATE.
+ *
+ * Lock order: this takes the queue lock first (`lockTableQueues`), then reads the match and the table.
+ * The caller (finish, walkover, retirement) must take the same lock BEFORE it locks the live match
+ * (`loadLiveMatch` in scoring/live-guard.ts) or updates the match row, or it can deadlock with a refill
+ * in another transaction. A caller that has already updated the match row must not call this without
+ * that lock taken first.
+ *
+ * - The table becomes `free` only from `in_play`, and only when no other match is in play there. A table
+ *   that is `out_of_service` stays out of service (TAB-001 item 2), so it calls nobody and gets nothing.
+ * - Events, in this transaction: one `table` event if the status changed, then what the refill sends
+ *   (a `queue` event per table that received matches or a swap, a `match` event per table that called
+ *   one). The caller sends its own `match` event for the finished match; this function does not send it.
+ * - Safe to repeat: a second call finds the table free and changes nothing. One audit entry
+ *   `table.free_after_match` with the match id when the table was freed.
+ */
+export async function endMatchAtTable(
+  tx: DbTransaction,
+  matchId: string,
+  options: { actorWho?: string } = {},
+): Promise<EndOfMatchResult> {
+  // Unlocked read, only to find the tournament whose queue lock to take (match -> division -> tournament).
+  const [scope] = await tx
+    .select({ tournamentId: divisions.tournamentId })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .where(eq(matches.id, matchId))
+    .limit(1);
+  if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  await lockTableQueues(tx, scope.tournamentId);
+
+  const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+  if (!match) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  if (!(FINISHED_STATUSES as readonly string[]).includes(match.status)) {
+    throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+  }
+  const actorWho = options.actorWho ?? 'system';
+  if (!match.tableId) return { tableId: null, freed: false, called: [], affectedTableIds: [] };
+
+  let freed = false;
+  const [table] = await tx.select().from(tables).where(eq(tables.id, match.tableId)).limit(1);
+  if (table && table.status === 'in_play') {
+    const stillPlaying = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(and(eq(matches.tableId, table.id), eq(matches.status, 'in_play')))
+      .limit(1);
+    if (stillPlaying.length === 0) {
+      const [updated] = await tx
+        .update(tables)
+        .set({ status: 'free' })
+        .where(and(eq(tables.id, table.id), eq(tables.status, 'in_play')))
+        .returning({ id: tables.id });
+      if (updated) {
+        freed = true;
+        await auditService.record(tx as unknown as Db, {
+          who: actorWho,
+          what: 'table.free_after_match',
+          matchId,
+          before: { status: 'in_play', tableId: table.id },
+          after: { status: 'free', tableId: table.id },
+        });
+        await emitTableStatusChanged(tx, table.id);
+      }
+    }
+  }
+
+  const refill = await refillTableQueues(tx, { tournamentId: scope.tournamentId, actorWho });
+  return { tableId: match.tableId, freed, called: refill.called ?? [], affectedTableIds: refill.affectedTableIds };
 }
 
 async function dealIntoQueues(
@@ -351,6 +595,12 @@ export const tablesService = {
   refillTableQueues,
   callCurrentMatches,
   lockTableQueues,
+  endMatchAtTable,
+  swapBlockedQueueHeads,
+
+  async endMatch(db: Db, matchId: string, options: { actorWho?: string } = {}): Promise<EndOfMatchResult> {
+    return await db.transaction((tx) => endMatchAtTable(tx, matchId, options));
+  },
 
   async callCurrent(db: Db, options: Parameters<typeof callCurrentMatches>[1] = {}): Promise<{ called: CalledMatch[] }> {
     return await db.transaction((tx) => callCurrentMatches(tx, options));

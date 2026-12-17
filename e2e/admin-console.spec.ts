@@ -23,7 +23,7 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  // The divisions screen (admin-divisions.spec.ts) reads these two; an empty tournament answers them.
+  // The divisions screen and the groups board both read the division list; an empty tournament answers it with none.
   await page.route('**/api/admin/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 }
 
@@ -53,9 +53,8 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
     await expect(page).toHaveURL(new RegExp(`/admin/${id}$`));
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-    // The players and divisions lists have their own screens (features/players, features/divisions);
-    // the other sections still show the placeholder.
-    if (id === 'divisions') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie.')).toBeVisible();
+    // The divisions, groups and players lists have their own screens; the other sections still show the placeholder.
+    if (id === 'divisions' || id === 'groups') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
 });
