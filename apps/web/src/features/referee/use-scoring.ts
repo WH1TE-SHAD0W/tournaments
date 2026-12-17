@@ -150,17 +150,17 @@ export function useScoring(matchId: string) {
           if (!alive.current) return;
           const at = Date.now();
           if (outcome.kind === "applied") {
-            dispatch({ type: "undone", reply: outcome.reply });
+            dispatch({ type: "undone", requestId: undoRequestId, reply: outcome.reply });
           } else if (outcome.kind === "no-answer") {
-            dispatch({ type: "undo-no-answer", at, retryAfterMs: outcome.retryAfterMs });
+            dispatch({ type: "undo-no-answer", requestId: undoRequestId, at, retryAfterMs: outcome.retryAfterMs });
           } else {
-            dispatch({ type: "undo-refused", code: outcome.code, server: outcome.server, at });
+            dispatch({ type: "undo-refused", requestId: undoRequestId, code: outcome.code, server: outcome.server, at });
             if (outcome.code !== "SESSION") void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
           }
         })
         .catch(() => {
           clearTimeout(timeout);
-          if (alive.current) dispatch({ type: "undo-no-answer", at: Date.now(), retryAfterMs: null });
+          if (alive.current) dispatch({ type: "undo-no-answer", requestId: undoRequestId, at: Date.now(), retryAfterMs: null });
         });
     }, delay);
     return () => clearTimeout(timer);

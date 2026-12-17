@@ -22,6 +22,7 @@ export type BestOf = 3 | 5 | 7;
 
 /** Why no tap can be made on this screen at all. */
 export type Stop =
+  | 'invalid-undo' // an undo answered INVALID_STATE: the match is no longer in play (SCO-008)
   | 'not-started' // called or queued: the match has not started (SCO-003)
   | 'other-holder' // another phone holds a live lock (SCO-004)
   | 'expired-holder' // a lock held by another phone ran out; taking it over is not on this screen yet
@@ -70,6 +71,7 @@ export type Notice = { unsure?: true; undo?: true } & (
   | { kind: 'undo-conflict'; dropped: 0 } // CONFLICT on an undo: its sequence number was taken; nothing applied
   | { kind: 'undo-failed'; dropped: 0 } // any other refusal of an undo
   | { kind: 'undo-unknown'; dropped: 0 } // an undo whose answer was lost before: the screen cannot say what happened
+  | { kind: 'undo-invalid'; dropped: 0 } // INVALID_STATE on an undo: the match is no longer in play (SCO-008)
 );
 
 /** An undo on its way to the server: its own request id and seq, the version the screen was showing, and its retries. */
@@ -165,9 +167,9 @@ export type TapAction =
   | { type: 'dismiss' }
   | { type: 'undo-start'; requestId: string }
   | { type: 'undo-sent' }
-  | { type: 'undone'; reply: UndoReply }
-  | { type: 'undo-no-answer'; at: number; retryAfterMs: number | null }
-  | { type: 'undo-refused'; code: Refusal; server: Confirmed | null; at: number };
+  | { type: 'undone'; requestId: string; reply: UndoReply }
+  | { type: 'undo-no-answer'; requestId: string; at: number; retryAfterMs: number | null }
+  | { type: 'undo-refused'; requestId: string; code: Refusal; server: Confirmed | null; at: number };
 
 /** The retry delay for the head after `attempts` answers that did not come: 0, 0.5 s, 1 s, 2 s, 4 s, then 8 s. */
 export function retryDelayMs(attempts: number): number {
@@ -311,7 +313,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       }
       // A lock another phone took over, or a state the server calls invalid, stays stopped: a list that still
       // shows this phone as holder does not restart the panels by itself.
-      const sticky = state.stop === 'locked' || state.stop === 'invalid';
+      const sticky = state.stop === 'locked' || state.stop === 'invalid' || state.stop === 'invalid-undo';
       const stop = sticky && action.stop === null ? state.stop : action.stop;
       // A session that ended always has a notice: its button is the way to the PIN page.
       const notice = stop === 'session' && state.stop !== 'session' ? { kind: 'session' as const, dropped: 0 } : state.notice;
@@ -320,7 +322,13 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
 
     case 'tap': {
       if (!canTap(state)) return state;
-      return { ...state, queue: [...state.queue, { requestId: action.requestId, seq: nextSeq(state), side: action.side }] };
+      // A tap is a new point: the notice of an undo (what was taken back, or that nothing was) no longer describes the score.
+      const undoNotice = state.notice?.kind === 'undone' || state.notice?.kind === 'nothing-to-undo';
+      return {
+        ...state,
+        notice: undoNotice ? null : state.notice,
+        queue: [...state.queue, { requestId: action.requestId, seq: nextSeq(state), side: action.side }],
+      };
     }
 
     case 'sent':
@@ -433,7 +441,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     case 'undone': {
       // An answer that comes after the undo was dropped (the list ended the screen) is not shown: the notice of that
       // stop already says what happened, and the list is the place for the server's state.
-      if (state.undo === null) return state;
+      if (state.undo === null || state.undo.requestId !== action.requestId) return state;
       const { reply } = action;
       return {
         ...state,
@@ -452,7 +460,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     }
 
     case 'undo-no-answer': {
-      if (state.undo === null) return state;
+      if (state.undo === null || state.undo.requestId !== action.requestId) return state;
       const undo = state.undo;
       return {
         ...state,
@@ -467,7 +475,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     }
 
     case 'undo-refused': {
-      if (state.undo === null) return state;
+      if (state.undo === null || state.undo.requestId !== action.requestId) return state;
       const ambiguous = state.undo.attempts > 0;
       // The same care as a tap: an answer lost before may have applied the undo, so the screen cannot say what happened.
       const unsureUndo = ambiguous ? { unsure: true as const, undo: true as const } : { undo: true as const };
@@ -484,8 +492,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
             ...base,
             confirmed: action.server ?? state.confirmed,
             queue: [],
-            stop: 'invalid',
-            notice: { kind: 'invalid', dropped: 0, ...unsureUndo },
+            stop: 'invalid-undo',
+            notice: { kind: 'undo-invalid', dropped: 0, ...unsureUndo },
           };
         default:
           break;

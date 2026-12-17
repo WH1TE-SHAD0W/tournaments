@@ -9,6 +9,7 @@ import { useScoring } from "./use-scoring";
 import type { Notice, Stop } from "./tap-queue";
 
 const STOP_KEY = {
+  "invalid-undo": "score.undo_invalid",
   "not-started": "score.not_started",
   "other-holder": "score.other_holder",
   "expired-holder": "score.expired_holder",
@@ -32,6 +33,7 @@ const NOTICE_KEY = {
   undone: "score.undo_done",
   "nothing-to-undo": "score.undo_nothing",
   "order-unknown": "score.undo_order_unknown",
+  "undo-invalid": "score.undo_invalid",
   "undo-stale": "score.undo_stale",
   "undo-conflict": "score.undo_conflict",
   "undo-failed": "score.undo_failed",
@@ -135,7 +137,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
-              {s.deskHint && <p className="ref-score-stop" role="alert">{t("score.call_desk")}</p>}
+              {s.deskHint && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
 
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
@@ -165,6 +167,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
         {s.blocker.status === "blocked" && (
           <LeaveDialog
+            tapWaiting={pendingCount > 0}
             undoWaiting={undoWaiting}
             onStay={() => s.blocker.reset?.()}
             onLeave={() => s.blocker.proceed?.()}
@@ -179,7 +182,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
  * The leave question (SCO-005 item 4, SCO-008): Escape keeps the screen, Tab stays inside the dialog, and focus goes
  * back to what had it when the dialog opened. Its buttons are the only ones reached while it is open.
  */
-function LeaveDialog({ undoWaiting, onStay, onLeave }: { undoWaiting: boolean; onStay: () => void; onLeave: () => void }) {
+function LeaveDialog({ tapWaiting, undoWaiting, onStay, onLeave }: { tapWaiting: boolean; undoWaiting: boolean; onStay: () => void; onLeave: () => void }) {
   const { t } = useTranslation("referee");
   const sheet = useRef<HTMLElement>(null);
   // What had the focus before the dialog opened: read on the first render, before the Stay button takes it.
@@ -226,7 +229,7 @@ function LeaveDialog({ undoWaiting, onStay, onLeave }: { undoWaiting: boolean; o
           <h2 id="ref-leave-title">{t("score.leave_title")}</h2>
         </div>
         <div className="ref-sheet-content">
-          <p>{t("score.leave_text")}</p>
+          {tapWaiting && <p>{t("score.leave_text")}</p>}
           {undoWaiting && <p>{t("score.leave_undo")}</p>}
           <button type="button" autoFocus className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
           <button type="button" className="ref-sheet-text-button" onClick={onLeave}>{t("score.leave")}</button>

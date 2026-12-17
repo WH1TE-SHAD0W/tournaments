@@ -279,14 +279,12 @@ test('SCO-005 AC4: a finished set takes no more taps and says confirming the set
   await noOverflow(page);
 });
 
-test('SCO-008 AC1: Undo takes back the last point; the screen says so, the server counts one less, and Undo is a 44 px target', async ({ page }) => {
+test('SCO-008 AC1: Undo takes back the last point; the screen says so and the server counts one less', async ({ page }) => {
   const server = await stubScoring(page);
   await page.goto('/referee/match/m1');
   await panel(page).click();
   await panel(page).click();
   await expect(panel(page)).toHaveAccessibleName(/body 2/);
-  const box = await undoButton(page).boundingBox();
-  expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
   await undoButton(page).click();
   await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName(/body 1/);
@@ -322,6 +320,34 @@ test('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same r
   await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => server.points).toEqual([0, 0]);
   expect(server.undos).toBe(2);
+});
+
+test('SCO-008 AC1: Undo is a 44 px target at phone size', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 900, 'the TV project checks the layout at TV size');
+  await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  const box = await undoButton(page).boundingBox();
+  expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box!.width * 100) / 100).toBeGreaterThanOrEqual(44);
+});
+
+test('SCO-008 AC1, SCO-005 AC4: with an undo waiting, "Späť na zápasy" asks first and the question names the undo', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect.poll(() => server.points).toEqual([1, 0]);
+  server.faults.push({ kind: 'hold', release: released });
+  await undoButton(page).click();
+  await expect(page.getByText(/Čaká sa na odpoveď servera na vrátenie kroku/)).toBeVisible();
+  await page.getByRole('link', { name: /Späť na zápasy/ }).click();
+  await expect(page.getByText('Odísť z obrazovky?')).toBeVisible();
+  await expect(page.getByText('Vrátenie posledného kroku ešte nepotvrdil server.')).toBeVisible();
+  await page.getByRole('button', { name: 'Zostať' }).click();
+  await expect(page).toHaveURL(/\/referee\/match\/m1$/);
+  release();
+  await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible();
 });
 
 test('SCO-008 AC1: Undo at the start says there is nothing to take back, and the screen carries on', async ({ page }) => {

@@ -122,6 +122,8 @@
     "undo_failed": "Krok sa nepodarilo vrátiť. Skóre je podľa servera. Počkaj, kým sa obnoví, potom skús znova.",
     "undo_unknown": "Nevieme, či sa posledný krok vrátil. Skontroluj skóre.",
     "undo_unsure": "Pri poslednom vrátení nevieme, či prebehlo. Skontroluj skóre.",
+    "undo_invalid": "Krok sa nedal vrátiť, zápas sa už nehrá.",
+    "undo_call_desk": "Server neodpovedá. Zavolaj k pultu; vrátenie posledného kroku sa skúša ďalej.",
     "leave_undo": "Vrátenie posledného kroku ešte nepotvrdil server.",
     "notice_ok": "Rozumiem",
     "sets_sep": "—",

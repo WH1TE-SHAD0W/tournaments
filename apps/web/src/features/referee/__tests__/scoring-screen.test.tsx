@@ -373,6 +373,18 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(requestId(fetchMock.mock.calls[0])).toBe(requestId(fetchMock.mock.calls[1]));
     expect(undoBody(fetchMock.mock.calls[1]).seq).toBe(6);
+    // The retry carries the version the screen was showing, not a newer one.
+    expect(undoBody(fetchMock.mock.calls[1]).version).toBe(undoBody(fetchMock.mock.calls[0]).version);
+  });
+
+  it('SCO-008 AC1: a tap after "Posledný krok bol vrátený." clears that notice, so the score is not described twice', async () => {
+    fetchMock.mockResolvedValueOnce(undoOk(6, [2, 2])).mockReturnValueOnce(new Promise(() => undefined));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.undo_done')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
+    await waitFor(() => expect(screen.queryByText('score.undo_done')).toBeNull());
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/referee/matches/m1/tap');
   });
 
   it('SCO-008 AC1: an undo that reopens a confirmed set shows the set again with the raised version; the next tap carries that version', async () => {
@@ -394,7 +406,7 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
     ['STALE_VERSION', 'score.undo_stale', true],
     ['CONFLICT', 'score.undo_conflict', true],
     ['OTHER', 'score.undo_failed', true],
-    ['INVALID_STATE', 'score.invalid', false],
+    ['INVALID_STATE', 'score.undo_invalid', false],
     ['MATCH_LOCKED', 'score.locked', false],
   ])('SCO-008 AC1: a %s answer on Undo is said in its own words; the screen %s', async (code, text, carriesOn) => {
     fetchMock.mockResolvedValueOnce(answer(409, { code, match: refusedMatch }));
@@ -471,6 +483,8 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
     view.rerender(tree());
     expect(await screen.findByText('score.leave_title')).toBeTruthy();
     expect(screen.getByText('score.leave_undo')).toBeTruthy();
+    // No tap waits: the tap line of the question is not shown.
+    expect(screen.queryByText('score.leave_text')).toBeNull();
   });
 });
 
@@ -518,5 +532,22 @@ describe('SCO-005 AC4: the leave question closes with Escape, keeps Tab inside a
     expect(screen.queryByText('score.leave_title')).toBeNull();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+});
+
+describe('LIV-003 AC3, SCO-008 AC1: the 30 s hint for an undo asks to call the desk, and the undo is sent again', () => {
+  it('SCO-008 AC1: after 30 s without an answer to Undo the screen asks to call the desk (undo text), and keeps sending the same request', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchMock.mockRejectedValue(new TypeError('network'));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+    expect(screen.getByText('score.undo_call_desk')).toBeTruthy();
+    expect(screen.queryByText('score.call_desk')).toBeNull();
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+    expect(new Set(fetchMock.mock.calls.map((c) => requestId(c))).size).toBe(1);
+    expect(new Set(fetchMock.mock.calls.map((c) => undoBody(c).seq)).size).toBe(1);
   });
 });
