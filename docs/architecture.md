@@ -66,6 +66,7 @@ Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`,
 | Player | token hash match | `GET /api/player?token=` (REG-003) |
 | Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
 | Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
+| Admin signing in | JSON only, `Origin` equal to `APP_ORIGIN`, wrong passwords counted per browser (ADM-001) | `/api/auth/*`: only sign-in, sign-out, get-session, password reset and e-mail verification; sign-up and everything else answer `404` |
 
 A new public route needs a spec requirement that asks for it.
 
@@ -82,11 +83,18 @@ A new public route needs a spec requirement that asks for it.
 `{action:"subscribe"|"unsubscribe", table}` and pushes `{type:"event", event}` for every event of a
 subscribed table in order, plus `{type:"subscribed"|"unsubscribed"}` acknowledgements and
 `{type:"error", code}` (`BAD_MESSAGE`, `MESSAGE_TOO_LARGE`, `UNKNOWN_ACTION`, `INVALID_TABLE`,
-`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`). `subscribed` comes only once the table's channel is listened on, so a client loads its data after it. After the server's LISTEN connection was lost and came back it
-sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps its
-subscriptions. Close 1012 means the server restarts (reconnect and resubscribe); a client that was too slow is
-cut off and sees 1006, which is treated like 1012; 1008 means too many bad messages (wait minutes). Limits and the full protocol are in `modules/live/hub.ts`. Nothing is
-kept beyond the open sockets, so two instances behave the same.
+`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`, `UNAVAILABLE`; the frame names its `table` when the id was well formed).
+`subscribed` comes only once the table's channel is listened on, so a client loads its data after it.
+`INVALID_TABLE` is given only after a table read that started after the request succeeded; while that read is
+throttled (at most one per 2 s) or failed, the answer is `UNAVAILABLE` and the client retries.
+Up to 60 messages (subscribe and unsubscribe alike) may queue on one socket; more are refused with `RATE_LIMITED`.
+When a table is deleted, its followers get `{type:"unsubscribed", table}` and stop following it.
+After the server's LISTEN connection was lost and came back, and after the first database connection of a
+starting server, it sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps
+its subscriptions. Close 1012 means the server restarts (reconnect and resubscribe); a client that was too slow is
+cut off and sees 1006, which is treated like 1012; 1008 means too many bad messages (wait minutes). Limits and the
+full protocol are in `modules/live/hub.ts`. The hub reads the table list through the app's shared pool, once every
+15 s and on demand as described above. Nothing is kept beyond the open sockets, so two instances behave the same.
 
 ## Event shape (LIV-002)
 ```ts

@@ -83,6 +83,11 @@ const portSchema = z
   })
   .pipe(z.number().int().min(1).max(65535));
 
+/** Minimum length of an admin password from the environment (ADM-001 AC3); also Better Auth's limit. */
+export const ADMIN_PASSWORD_MIN_LENGTH = 12;
+/** Better Auth refuses longer passwords; a longer value would never sign in, so it stops the start. */
+export const ADMIN_PASSWORD_MAX_LENGTH = 128;
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
@@ -100,6 +105,12 @@ export const envSchema = z.object({
   SMTP_PASS: optionalSetting(z.string().trim().min(1)),
   SMTP_FROM: optionalSetting(z.string().trim().min(1)),
   SENTRY_DSN: optionalSetting(z.string().trim().min(1).refine(isSentryDsn)),
+  ADMIN_1_EMAIL: optionalSetting(z.string().trim().email()),
+  ADMIN_1_PASSWORD: optionalSetting(z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH)),
+  ADMIN_1_NAME: optionalSetting(z.string().trim()),
+  ADMIN_2_EMAIL: optionalSetting(z.string().trim().email()),
+  ADMIN_2_PASSWORD: optionalSetting(z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH)),
+  ADMIN_2_NAME: optionalSetting(z.string().trim()),
 }).superRefine((env, ctx) => {
   // In production the signing secrets are required: there is no built-in fallback (SCO-001, PLT-008 AC4).
   if (env.NODE_ENV === 'production') {

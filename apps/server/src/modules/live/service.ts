@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { events, type DbExecutor } from '../../lib/events.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { tables } from '../tables/schema.js';
@@ -162,8 +162,14 @@ export const liveService = {
   emitRefresh,
 };
 
+/** The database ends a table read that takes longer than this (a driver-side limit, not just a client timer). */
+export const TABLE_READ_TIMEOUT_MS = 5000;
+
 /** Ids of every table, for the hub's list of real channels (LIV-004). One cheap query, never per socket. */
-export async function listTableIds(db: DbExecutor): Promise<string[]> {
-  const rows = await db.select({ id: tables.id }).from(tables).orderBy(asc(tables.id));
-  return rows.map((r) => r.id);
+export async function listTableIds(db: DbExecutor, timeoutMs = TABLE_READ_TIMEOUT_MS): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`);
+    const rows = await tx.select({ id: tables.id }).from(tables).orderBy(asc(tables.id));
+    return rows.map((r) => r.id);
+  });
 }

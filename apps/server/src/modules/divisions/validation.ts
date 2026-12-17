@@ -122,6 +122,9 @@ export type PinGroupInput = z.infer<typeof pinGroupSchema>;
 
 export const lockGroupsSchema = z.object({});
 
+/** The division id in the path of a division read (DIV-007 groups board). */
+export const divisionIdParamSchema = z.object({ id: z.string().min(1) });
+
 export const acceptSplitAssignmentSchema = z.object({
   playerId: z.string().uuid(),
   divisionId: z.string().min(1).nullable(),

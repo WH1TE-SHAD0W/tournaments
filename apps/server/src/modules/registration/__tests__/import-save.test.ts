@@ -141,6 +141,30 @@ describe('REG-007 AC2-3: saving an import', () => {
     }
   });
 
+  it('REG-007 AC3 & PLT-001 AC2: an import that fails inside its transaction saves nobody and keeps no reply; the same request id sent again saves everyone once', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const content = 'Peter Malý,31,M\nEva Kráľová,28,F';
+      await db.execute(`create function fail_import_audit() returns trigger language plpgsql as $$ begin raise exception 'audit failed'; end $$` as never);
+      await db.execute(`create trigger fail_import_audit before insert on audit_entries for each row when (new.what = 'player.import') execute function fail_import_audit()` as never);
+
+      await expect(executeBulkImport(db, content, 'admin@tournaments.sk', { requestId: 'req-import-fails' })).rejects.toThrow();
+      expect(await db.select().from(players)).toHaveLength(0);
+      expect(await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-import-fails'))).toHaveLength(0);
+
+      await db.execute(`drop trigger fail_import_audit on audit_entries` as never);
+      const ok = await executeBulkImport(db, content, 'admin@tournaments.sk', { requestId: 'req-import-fails' });
+      expect(ok.importedCount).toBe(2);
+      expect(await db.select().from(players)).toHaveLength(2);
+      const again = await executeBulkImport(db, content, 'admin@tournaments.sk', { requestId: 'req-import-fails' });
+      expect(again).toEqual(ok);
+      expect(await db.select().from(players)).toHaveLength(2);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('REG-007 AC3 & PLT-001 AC2: a repeated request id (also two at once) imports once; the stored answer holds counts only', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -208,7 +232,8 @@ describe('REG-007 AC3 & PLT-001 AC2: the import route stores its reply with chec
       expect(await other.json()).toMatchObject({ code: 'CONFLICT' });
       expect(await db.select().from(players)).toHaveLength(2);
     } finally {
-      process.env.DATABASE_URL = oldDbUrl;
+      if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = oldDbUrl;
       await cleanup();
     }
   });

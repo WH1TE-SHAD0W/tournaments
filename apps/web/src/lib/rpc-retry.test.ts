@@ -70,3 +70,34 @@ describe('REG-002 AC4: one person must not become two after a lost answer', () =
     expect(wrapper.pendingAttempts()).toBe(0);
   });
 });
+
+describe('REG-002 AC4: a stalled answer body ends with the timeout', () => {
+  it('REG-002 AC4: the timer runs until the body is read, so a body that never ends gives a timed-out error and keeps the id', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+        // The head arrives, the body never does; aborting the request cuts the stream.
+        const body = new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError')));
+          },
+        });
+        return new Response(body, { status: 201 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const wrapper = createTypedApiClient('http://localhost:3000', { timeoutMs: 1000, generateRequestId: () => 'req-uuid-1' });
+      const api = wrapper.client.api as unknown as PostApi;
+      const outcome = api.test.$post({ json: { name: 'Jakub Kováč' } }).then(
+        () => 'resolved',
+        (err: unknown) => err,
+      );
+      await vi.advanceTimersByTimeAsync(1500);
+      const err = await outcome;
+      expect(err).toBeInstanceOf(RpcNetworkError);
+      expect((err as RpcNetworkError).timedOut).toBe(true);
+      expect(wrapper.pendingAttempts()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
