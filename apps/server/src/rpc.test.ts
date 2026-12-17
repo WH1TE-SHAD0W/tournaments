@@ -26,12 +26,42 @@ describe('RPC AppType export (PLT-001)', () => {
   });
 
   it('PLT-001 AC5: SPA client imports AppType as type-only without runtime server imports', () => {
-    const apiClientPath = fileURLToPath(new URL('../../web/src/lib/api.ts', import.meta.url));
-    const source = readFileSync(apiClientPath, 'utf8');
+    const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+    const rpcSource = read('../../web/src/lib/rpc.ts');
+    const apiSource = read('../../web/src/lib/api.ts');
+    // The one pure module of the server that the SPA may import at runtime (error codes and AppError).
+    const allowedRuntime = '@tournaments/server/lib/errors';
 
-    expect(source).toMatch(
-      /import\s+type\s+\{\s*AppType\s*\}\s+from\s+['"]@tournaments\/server\/rpc['"]/,
-    );
-    expect(source).not.toMatch(/import\s+(?!type\b)[^;]*@tournaments\/server/);
+    // AppType is imported type-only, in the file that uses it.
+    expect(rpcSource).toMatch(/import\s+type\s+\{\s*AppType\s*\}\s+from\s+['"]@tournaments\/server\/rpc['"]/);
+
+    // Every module specifier a source loads or re-exports: `import x from`, `import 'x'`, `import('x')`,
+    // `export ... from 'x'`. Type-only imports and exports are left out, they are erased at build time.
+    const runtimeSpecifiers = (source: string) => {
+      const found: string[] = [];
+      const patterns = [
+        /\bimport\s+(?!type\b)[^;'"()]*?from\s*['"]([^'"]+)['"]/g,
+        /\bimport\s*['"]([^'"]+)['"]/g,
+        /\bimport\s*\(\s*['"]([^'"]+)['"]/g,
+        /\bexport\s+(?!type\b)[^;'"]*?from\s*['"]([^'"]+)['"]/g,
+      ];
+      for (const pattern of patterns) for (const m of source.matchAll(pattern)) found.push(m[1]);
+      return found;
+    };
+
+    // The matcher itself sees every form (a matcher that misses one would pass anything).
+    expect(
+      runtimeSpecifiers(`import a from 'x1';\nimport 'x2';\nconst m = await import('x3');\nexport { b } from 'x4';\nexport * from 'x5';\nimport type { T } from 'y1';\nexport type { U } from 'y2';`),
+    ).toEqual(['x1', 'x2', 'x3', 'x4', 'x5']);
+
+    // Neither file has a runtime import from the server, except the named pure module.
+    for (const source of [rpcSource, apiSource]) {
+      const fromServer = runtimeSpecifiers(source).filter((from) => from.startsWith('@tournaments/server'));
+      expect(fromServer.filter((from) => from !== allowedRuntime)).toEqual([]);
+    }
+
+    // That module may load only zod at runtime (hono appears as types only): an allow-list.
+    const errorsSource = read('./lib/errors.ts');
+    expect(runtimeSpecifiers(errorsSource).filter((from) => from !== 'zod')).toEqual([]);
   });
 });

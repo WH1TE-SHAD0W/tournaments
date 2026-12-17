@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RegistrationConfirmation } from '@/features/registration/RegistrationConfirmation';
-import { getStoredPersonalToken } from '@/lib/personal-link';
+import { getHandedOverRegistrationStatus } from '@/lib/registration-handover';
+import { getHandedOverPersonalToken, getStoredPersonalToken } from '@/lib/personal-link';
 
 export const Route = createFileRoute('/register/confirmation/')({
   component: StoredConfirmationPageRoute,
@@ -9,13 +10,15 @@ export const Route = createFileRoute('/register/confirmation/')({
 
 function StoredConfirmationPageRoute() {
   const { t } = useTranslation('confirmation');
-  const token = getStoredPersonalToken() ?? undefined;
+  // The token of the registration just made comes first; the stored one only serves a reload.
+  const token = getHandedOverPersonalToken() ?? getStoredPersonalToken() ?? undefined;
   const player = {
     id: token,
     name: t('defaultPlayerName'),
     division: t('defaultDivision'),
     group: t('defaultGroup'),
     token,
+    status: getHandedOverRegistrationStatus(),
   };
 
   return <RegistrationConfirmation player={player} />;

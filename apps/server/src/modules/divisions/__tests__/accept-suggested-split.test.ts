@@ -231,11 +231,11 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       expect(movedDb.divisionId).toBe(customDivId);
       expect(movedDb.divisionManual).toBe(true);
 
-      // Default divisions have text ids (`current-women`), so a player edit must accept them too
-      const defaultDivEditRes = await app.request(`/api/admin/players/${pEditedViaPlayerApiId}`, {
-        method: 'PATCH',
+      // Default divisions have text ids (`current-women`), so a move must accept them too (an edit no longer moves, #753)
+      const defaultDivEditRes = await app.request('/api/divisions/move-players', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-player-default-div' },
-        body: JSON.stringify({ divisionId: `${tournamentId}-women` }),
+        body: JSON.stringify({ playerId: pEditedViaPlayerApiId, targetDivisionId: `${tournamentId}-women` }),
       });
       expect(defaultDivEditRes.status).toBe(200);
       const [defaultDivDb] = await db
@@ -245,11 +245,11 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       expect(defaultDivDb.divisionId).toBe(`${tournamentId}-women`);
       expect(defaultDivDb.divisionManual).toBe(true);
 
-      // Manual edit via PATCH /api/admin/players/:id -> stored as divisionManual=true
-      const playerEditRes = await app.request(`/api/admin/players/${pEditedViaPlayerApiId}`, {
-        method: 'PATCH',
+      // Manual move via POST /api/divisions/move-players -> stored as divisionManual=true
+      const playerEditRes = await app.request('/api/divisions/move-players', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-player-div-edit' },
-        body: JSON.stringify({ divisionId: customDivId }),
+        body: JSON.stringify({ playerId: pEditedViaPlayerApiId, targetDivisionId: customDivId }),
       });
       expect(playerEditRes.status).toBe(200);
       const [editedViaApiDb] = await db
@@ -340,19 +340,21 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       expect(editedUnchanged.divisionId).toBe(customDivId);
       expect(editedUnchanged.divisionManual).toBe(true);
 
-      // Returning a manually moved player to the pool (divisionId: null) clears divisionManual=false
+      // An edit can no longer change the division (#753): returning to the pool through PATCH is refused,
+      // and the spec asks for no way back to the pool, so the player stays where the move put him.
       const returnPoolRes = await app.request(`/api/admin/players/${pEditedViaPlayerApiId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-return-pool' },
         body: JSON.stringify({ divisionId: null }),
       });
-      expect(returnPoolRes.status).toBe(200);
+      expect(returnPoolRes.status).toBe(400);
+      expect(await returnPoolRes.json()).toEqual({ code: 'VALIDATION_ERROR', field: 'divisionId' });
       const [returnedPoolDb] = await db
         .select()
         .from(players)
         .where(eq(players.id, pEditedViaPlayerApiId));
-      expect(returnedPoolDb.divisionId).toBeNull();
-      expect(returnedPoolDb.divisionManual).toBe(false);
+      expect(returnedPoolDb.divisionId).toBe(customDivId);
+      expect(returnedPoolDb.divisionManual).toBe(true);
     } finally {
       await cleanup();
     }
