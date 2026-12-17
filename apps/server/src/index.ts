@@ -14,11 +14,11 @@ try {
 
 announceEmailStatus();
 
-const app = createApp();
-
 /** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
 void liveListener.start();
+
+const app = createApp({ listener: liveListener });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);

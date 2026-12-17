@@ -64,7 +64,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 (`GET /health`: database answers, migrations applied, LISTEN connection up): #256; item 2 waits for its issue
 - **Acceptance:**
   1. `GET /health` answers `200` when the server can query Postgres and its `LISTEN` connection is up,
      `503` otherwise, with no personal data.

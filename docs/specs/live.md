@@ -58,7 +58,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`): #209; the screen's use of it and items 2 and 3 wait for their issues
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
