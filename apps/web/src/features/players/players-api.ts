@@ -23,6 +23,8 @@ export interface AdminPlayer {
   divisionId: string | null;
   phone: string | null;
   email: string | null;
+  /** When the player registered (`players.created_at`, ISO text): the waitlist and review order (REG-005 AC2). */
+  createdAt: string | null;
 }
 
 export interface AdminDivisionOption {
@@ -77,6 +79,8 @@ interface PlayerAnswer {
   divisionId: string | null;
   phone: string | null;
   email: string | null;
+  /** The server's Date, sent as text; typed loosely here because the typed client reads it as JSON. */
+  createdAt?: unknown;
 }
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
@@ -90,6 +94,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     divisionId: player.divisionId,
     phone: player.phone,
     email: player.email,
+    createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
   };
 }
 
@@ -133,6 +138,19 @@ export async function withdrawPlayer(id: string): Promise<AdminPlayer> {
   const answer = await res.json();
   if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
   return toAdminPlayer(answer.player);
+}
+
+/**
+ * Accepts a pending or waitlisted player into the pool (REG-005 AC2). The answer carries only the id and the status:
+ * the screen reads the lists again for the player's data. An already active player is answered as a success with
+ * `status: active` (the server changes nothing). No body: the request id is a function of the address, so the same
+ * player's accept repeated after a lost answer keeps its id and the server saves it once.
+ */
+export async function acceptPlayer(id: string): Promise<{ id: string; status: PlayerStatus }> {
+  const res = await api.api.admin.players[':id'].accept.$post({ param: { id } });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return { id: answer.player.id, status: answer.player.status as PlayerStatus };
 }
 
 /**

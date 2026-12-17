@@ -1,1 +1,9 @@
-{}
+{
+  "notValidTitle": "Odkaz nie je platný",
+  "notValidText": "Tento osobný odkaz nie je platný. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.",
+  "needLinkTitle": "Potrebujete osobný odkaz",
+  "needLinkText": "Stránka hráča sa otvára z osobného odkazu, ktorý dostanete pri registrácii. Ak ešte nie ste zaregistrovaní, naskenujte QR kód turnaja na mieste. Inak sa spýtajte organizátorov.",
+  "unavailableTitle": "Stránku sa nepodarilo načítať",
+  "unavailableText": "Skúste to znova o chvíľu. Ak to nepomôže, skontrolujte pripojenie.",
+  "retryBtn": "Skúsiť znova"
+}

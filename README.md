@@ -47,6 +47,9 @@ full acceptance criteria.
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
 - **Implemented:**
   - `REG-001`: The admin opens and closes registration on the setup screen: a new key for each opening, the QR code and the full address to print or project, copy, and a full-screen view. A closed window and an old key are refused (`apps/web/src/features/setup/RegistrationPanel.tsx`, `registration-api.ts`; server: `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/registration/routes.ts`).
+- **Partially delivered (other requirements are listed in their specs and await their entries here):**
+  - `REG-003` item 4: `/player` asks `GET /api/player?token=` and shows the neutral "link not valid" page for an unknown or deleted link. A stored link is forgotten only when the server answers 404 with the code NOT_FOUND for that very token; any other failure keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
+  - `REG-005` (items 1, 2, 3): The player cap and the waitlist, the approval mode with accept and refuse in the review of the waiting players on the admin players screen (`apps/server/src/modules/registration/service.ts` `acceptPlayer`, `apps/web/src/features/players/PendingReview.tsx`), and the status on the confirmation page. The admin raises the cap on its own screen, which awaits #245.
 
 #### Divisions and groups ([`docs/specs/divisions.md`](docs/specs/divisions.md))
 - **Implemented:**
@@ -70,6 +73,7 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368, with Undo from #387) is built; confirming sets and matches and who serves are not on it yet.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
+  - `SCO-010` (item 1, server part): `POST /api/referee/matches/:id/walkover` records a walkover for either player on a match that has not started: status `walkover`, the flagged default (sets needed, no points), the table freed and its queue moved on, one audit entry (`apps/server/src/modules/scoring/walkover.ts`); the confirmation and the referee screen await their web issue, a retirement is item 2, and playoff progression is not part of it yet.
   - `SCO-007` (item 2, server part): `POST /api/referee/matches/:id/finish` finishes a match that its confirmed sets have won: the winner and status `completed`, the table freed and its queue moved up, the live row removed, one audit entry, and the match and standings events in one transaction (`apps/server/src/modules/scoring/finish-match.ts`); the popup and the return to the list await their web issue. Playoff progression is not part of it yet.
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
@@ -78,7 +82,7 @@ full acceptance criteria.
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`REG` beyond `REG-001`, `SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
+The remaining application modules (`SCO` beyond the items listed, `LIV`, `TAB`, `BRK`, `DSH`, `PRV`, `DIV` beyond `DIV-001` and `DIV-010`, and `ADM` beyond `ADM-001` and `ADM-004`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**

@@ -350,7 +350,7 @@ test('DIV-001 AC2: a division that has started offers no rule edit and says it h
   await fakeAdmin(page, freshFake());
   await page.goto('/admin/divisions');
   const started = page.getByRole('region', { name: 'Začiatočníci', exact: true });
-  await expect(started.getByText('Kategória už začala, úpravy nie sú možné.')).toBeVisible();
+  await expect(started.getByText('Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť')).toBeVisible();
   await expect(started.getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
 });
 
