@@ -1,6 +1,8 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
+import { createLogger } from './lib/logger.js';
+import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
 
 let env;
@@ -10,6 +12,8 @@ try {
   console.error(err instanceof Error ? err.message : 'Invalid server environment configuration');
   process.exit(1);
 }
+
+announcePublicConfigProblems(createLogger());
 
 const app = createApp();
 
