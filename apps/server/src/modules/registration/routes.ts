@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -8,6 +9,9 @@ import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
+import { idempotencyRequests } from '../idempotency/schema.js';
+import { eq } from 'drizzle-orm';
+import { loadEnv } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
 
 const publicCheckQuerySchema = z.object({
@@ -108,9 +112,36 @@ export function createRegistrationRoutes(db: Db) {
     });
 }
 
-export function createPublicRegistrationRoutes(db: Db) {
+export interface PublicRegistrationOptions {
+  /** Attempts per IP address per 10 minutes (PLT-004 AC1); defaults to REGISTRATION_RATE_LIMIT (600). */
+  registrationLimit?: number;
+}
+
+export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrationOptions = {}) {
   const idempotency = createIdempotencyMiddleware(db);
-  const rateLimit = createRateLimitMiddleware(db, { max: 10, windowMs: 10 * 60 * 1000 });
+  const rateLimit = createRateLimitMiddleware(db, {
+    max: options.registrationLimit ?? loadEnv().REGISTRATION_RATE_LIMIT,
+    windowMs: 10 * 60 * 1000,
+  });
+  // A repeated request id replays the first answer before the limiter runs, so a retry from a weak
+  // connection uses up nothing. Only ids that already have a stored answer skip the limiter; every
+  // new id is counted, so fresh ids cannot be used to flood. A 429 never reaches the idempotency
+  // middleware (the limiter answers first), so it is not stored and a retry after waiting works.
+  const replayFirst: MiddlewareHandler = async (c, next) => {
+    const requestId = c.req.header('x-request-id') || c.req.query('requestId');
+    if (requestId && requestId.trim() !== '') {
+      const [stored] = await db
+        .select()
+        .from(idempotencyRequests)
+        .where(eq(idempotencyRequests.requestId, requestId))
+        .limit(1);
+      if (stored) {
+        c.header('X-Idempotent-Replay', 'true');
+        return c.json(JSON.parse(stored.responseBody), stored.status as Parameters<Context['json']>[1]);
+      }
+    }
+    await next();
+  };
 
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
@@ -122,7 +153,7 @@ export function createPublicRegistrationRoutes(db: Db) {
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
-    .post('/', rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
+    .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const parsedBody = publicRegisterBodySchema.parse(await c.req.json());
         const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;

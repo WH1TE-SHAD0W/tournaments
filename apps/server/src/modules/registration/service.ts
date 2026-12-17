@@ -181,6 +181,11 @@ async function createPlayerInPool(
   options: CreatePlayerOptions,
 ) {
   return await db.transaction(async (tx) => {
+    // Lock first, then read: this registration lock is taken before the player-cap count and the
+    // duplicate check below, so two concurrent registrations can neither overshoot the cap nor both
+    // miss each other as duplicates. Transaction-scoped: released on commit or rollback.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
+
     // Check player cap, waitlist, and approval mode (REG-005 AC1, AC2)
     const tournament = await getOrCreateTournament(tx as unknown as Db);
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
@@ -212,9 +217,6 @@ async function createPlayerInPool(
     const personalTokenHash = hashPersonalToken(rawToken);
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
-    // The transaction-scoped advisory lock serialises registrations so that two concurrent
-    // identical ones cannot both miss each other; it is released on commit/rollback.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('players.duplicate-check'))`);
     const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age });
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({

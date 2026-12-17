@@ -43,7 +43,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-004 Rate limits
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 and 2 for registration: #707 (the referee PIN limit waits for SCO-001's issue; item 3 waits for #94)
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
      (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new

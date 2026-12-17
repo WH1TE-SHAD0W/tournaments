@@ -1,5 +1,7 @@
 import { loadEnv } from '../../lib/env.js';
 
+const TURNSTILE_TIMEOUT_MS = 5000;
+
 export async function verifyTurnstileToken(token: string | undefined, remoteIp?: string): Promise<boolean> {
   if (!token) {
     return false;
@@ -31,6 +33,8 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
+      // A slow Cloudflare answer must not hang the request (and the phone) for long.
+      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
     });
 
     if (!response.ok) {
