@@ -43,4 +43,45 @@ describe('PLT-009 AC1: Postgres test helper', () => {
       await adminClient.end();
     }
   });
+
+  it('PLT-009 AC1: repeated open and cleanup with several connections raises no unhandled error and leaves no connection behind', async () => {
+    const unhandled: unknown[] = [];
+    const onError = (err: unknown) => unhandled.push(err);
+    process.on('uncaughtException', onError);
+    process.on('unhandledRejection', onError);
+    try {
+      for (let round = 0; round < 5; round += 1) {
+        const testDb = await createTestDatabase();
+        const stillOpen = new Set<object>();
+        testDb.pool.on('connect', (client) => {
+          stillOpen.add(client);
+          client.once('end', () => stillOpen.delete(client));
+        });
+        // Hold several connections at once so pool.end() has many to close.
+        await Promise.all(
+          Array.from({ length: 8 }, () => testDb.pool.query('SELECT pg_sleep(0.02)')),
+        );
+        await testDb.cleanup();
+        // cleanup() resolves only after every pool connection has really closed.
+        expect(stillOpen.size).toBe(0);
+
+        const adminClient = new Client({
+          connectionString: process.env.DATABASE_URL || 'postgres://tournaments:tournaments@localhost:5432/tournaments',
+        });
+        await adminClient.connect();
+        try {
+          const left = await adminClient.query('SELECT 1 FROM pg_database WHERE datname = $1', [testDb.dbName]);
+          expect(left.rows.length).toBe(0);
+        } finally {
+          await adminClient.end();
+        }
+        // Give a late 57P01 (terminating connection) time to surface as an unhandled error.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      process.off('uncaughtException', onError);
+      process.off('unhandledRejection', onError);
+    }
+    expect(unhandled).toEqual([]);
+  }, 30_000);
 });
