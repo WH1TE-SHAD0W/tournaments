@@ -29,6 +29,7 @@ export function useDialogFocus(
     // (Safari does not), so the page itself (the body) is no opener.
     const active = document.activeElement;
     const opener = active instanceof HTMLElement && active !== document.body ? active : null;
+    const own = sheet.current;
     const start = sheet.current?.querySelector<HTMLElement>("[data-dialog-start]:not([disabled])") ?? focusables(sheet.current)[0];
     start?.focus();
 
@@ -50,6 +51,9 @@ export function useDialogFocus(
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      // Another dialog is open now (the leave question): it keeps the focus, this one does not pull it behind.
+      const others = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')).filter((d) => d !== own);
+      if (others.length > 0) return;
       const usable = opener !== null && opener.isConnected && !(opener as HTMLButtonElement).disabled;
       const target = usable ? opener : (back.current?.() ?? null);
       target?.focus();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
-import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ScoringScreen } from '../ScoringScreen';
 import { LiveProvider } from '@/lib/live/provider';
@@ -34,15 +34,20 @@ const match = (over: Record<string, unknown> = {}) => ({
   score: { currentSet: 1, pointsA: 10, pointsB: 9, setsA: 0, setsB: 0, lastTapSeq: 20 }, ...over,
 });
 
+/** Re-renders the screen with the current mock state of the leave question (the router's blocker is a mock here). */
+let rerenderScreen: () => void = () => undefined;
 function renderScreen(m: Record<string, unknown> | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mockGet.mockResolvedValue({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: m ? [m] : [] }], rest: [] }) });
   const live = makeLiveClient(client);
-  return render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <LiveProvider client={live.client}><ScoringScreen matchId="m1" /></LiveProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree());
+  rerenderScreen = () => view.rerender(tree());
+  return view;
 }
 
 const answer = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => body });
@@ -73,12 +78,17 @@ beforeEach(() => {
   mockGet.mockReset();
   mockNavigate.mockReset();
   mockBlocker.status = 'idle';
+  // Like the router's blocker: Zostať (reset) closes the leave question.
+  mockBlocker.reset = vi.fn(() => {
+    mockBlocker.status = 'idle';
+  });
   vi.stubGlobal('fetch', fetchMock);
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('SCO-006 AC1: the question opens by itself as soon as the confirmed score is a finished set', () => {
@@ -271,7 +281,7 @@ describe('SCO-006 AC2: every refusal says what happened, with its own text, and 
     expect(screen.getByRole('button', { name: 'score.confirm_open' })).toBeTruthy();
   });
 
-  it('SCO-006 AC2: INVALID_STATE and a 401 each have their own text', async () => {
+  it('SCO-006 AC2: INVALID_STATE says the set cannot be stored now, with its own text', async () => {
     fetchMock.mockResolvedValueOnce(finishingTap()).mockResolvedValueOnce(answer(409, { code: 'INVALID_STATE' }));
     await finishTheSet();
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
@@ -320,5 +330,79 @@ describe('SCO-006 AC2: every refusal says what happened, with its own text, and 
     fireEvent.click(confirmButton());
     expect(await screen.findByText('score.leave_confirm')).toBeTruthy();
     await act(async () => answerConfirm(confirmOk()));
+  });
+});
+
+describe('LIV-003 AC3, SCO-006 AC2: the 30 s hint for a confirm is inside the question, where the referee looks', () => {
+  it('SCO-006 AC2: after 30 s without an answer to Confirm the dialog itself says to call the desk, and the question stays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchMock.mockResolvedValueOnce(finishingTap()).mockRejectedValue(new TypeError('network'));
+    await finishTheSet();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    fireEvent.click(confirmButton());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert').textContent).toContain('score.confirm_call_desk');
+    expect(confirmButton().disabled).toBe(true);
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+  });
+});
+
+describe('SCO-005 AC4, SCO-006 AC1: the finish question and the leave question are never both open', () => {
+  it('SCO-006 AC1, SCO-005 AC4: a finishing answer that arrives after the referee pressed back: only the leave question is open, focus and Tab stay in it, Escape answers only it', async () => {
+    let answerTap: (v: unknown) => void = () => undefined;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerTap = resolve)));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    mockBlocker.status = 'blocked';
+    await act(async () => answerTap(finishingTap()));
+    const dialogs = screen.getAllByRole('dialog');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0].textContent).toContain('score.leave_title');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'score.stay' }));
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(dialogs[0].contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(mockBlocker.reset).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('score.confirm_title')).toBeNull();
+    // After Zostať the question opens again for the finished set.
+    rerenderScreen();
+    expect(screen.getByRole('dialog').textContent).toContain('score.confirm_title');
+  });
+
+  it('SCO-006 AC1, SCO-005 AC4: the referee presses back while the finish question is open: the leave question replaces it, focus stays in it, Escape answers only it', async () => {
+    fetchMock.mockResolvedValueOnce(finishingTap());
+    await finishTheSet();
+    expect(document.activeElement).toBe(cancelButton());
+    mockBlocker.status = 'blocked';
+    rerenderScreen();
+    const dialogs = screen.getAllByRole('dialog');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0].textContent).toContain('score.leave_title');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'score.stay' }));
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(dialogs[0].contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(mockBlocker.reset).toHaveBeenCalledTimes(1);
+    rerenderScreen();
+    expect(screen.getByRole('dialog').textContent).toContain('score.confirm_title');
+  });
+});
+
+describe('SCO-006 AC2: a stored won set leaves no set marked as the current one', () => {
+  it('SCO-006 AC2: after the deciding set is stored no set chip is the current one', async () => {
+    fetchMock
+      .mockResolvedValueOnce(finishingTap())
+      .mockResolvedValueOnce(confirmOk({ sets: [2, 0], matchWon: true, next: null }));
+    await finishTheSet();
+    await waitFor(() => expect(confirmButton().disabled).toBe(false));
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText('score.match_won')).toBeTruthy();
+    expect(document.querySelectorAll('.game-current')).toHaveLength(0);
   });
 });

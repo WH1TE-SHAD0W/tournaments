@@ -20,6 +20,7 @@ export function FinishSetDialog({
   names,
   points,
   waiting,
+  deskHint,
   onConfirm,
   onCancel,
   fallbackFocus,
@@ -28,6 +29,8 @@ export function FinishSetDialog({
   names: [string, string];
   points: [number, number];
   waiting: boolean;
+  /** No answer for 30 s while the confirm waits: the dialog says to call the desk, inside the dialog so it is seen. */
+  deskHint: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   fallbackFocus: () => HTMLElement | null;
@@ -46,18 +49,19 @@ export function FinishSetDialog({
 
   return (
     <div className="ref-sheet-backdrop">
-      <section ref={sheet} className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-finish-set-title" aria-describedby="ref-finish-set-text">
+      <section ref={sheet} className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-finish-set-title" aria-describedby="ref-finish-set-text ref-finish-set-score">
         <div className="ref-sheet-heading">
           <h2 id="ref-finish-set-title">{t("score.confirm_title")}</h2>
         </div>
         <div className="ref-sheet-content">
           <p id="ref-finish-set-text">{t("score.confirm_text", { set })}</p>
-          <div className="ref-finish-score">
+          <div className="ref-finish-score" id="ref-finish-set-score">
             <span>{names[0]}</span>
-            <strong>{t("score.confirm_score", { a: points[0], b: points[1] })}</strong>
+            <strong className="ref-finish-score-points">{t("score.confirm_score", { a: points[0], b: points[1] })}</strong>
             <span>{names[1]}</span>
           </div>
           {waiting && <p className="ref-score-pending" role="status">{t("score.confirm_waiting")}</p>}
+          {waiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.confirm_call_desk")}</p>}
           <button type="button" className="ref-primary-button" disabled={waiting || !armed} onClick={onConfirm}>
             {t("score.confirm_set")} <Check />
           </button>

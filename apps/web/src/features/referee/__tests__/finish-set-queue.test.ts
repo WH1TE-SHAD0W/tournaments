@@ -238,6 +238,23 @@ describe('SCO-006 AC2: a refused or lost confirm says what happened, and never c
     expect(s.notice).toMatchObject({ kind: 'session', confirm: true });
   });
 
+  it('SCO-004 AC4: MATCH_LOCKED takes the server state and still stops the panels, even when that state shows the set stored', () => {
+    const stored = confirmedAt({ version: 5, lastTapSeq: 21, points: [0, 0], sets: [1, 0], currentSet: 2 });
+    const s = confirmRefuse(confirmStart(base()), 'MATCH_LOCKED', stored);
+    expect(s.stop).toBe('locked');
+    expect(s.confirm).toBeNull();
+    expect(s.confirmed).toEqual(stored);
+    expect(s.notice).toEqual({ kind: 'locked', dropped: 0, confirm: true });
+  });
+
+  it('SCO-006 AC2: INVALID_STATE with a state that shows the set stored does not say the set was stored', () => {
+    const stored = confirmedAt({ version: 5, lastTapSeq: 21, points: [0, 0], sets: [1, 0], currentSet: 2 });
+    const s = confirmRefuse(confirmStart(base()), 'INVALID_STATE', stored);
+    expect(s.notice).toEqual({ kind: 'confirm-invalid', dropped: 0, confirm: true });
+    expect(s.stop).toBeNull();
+    expect(s.confirmed).toEqual(stored);
+  });
+
   it('SCO-006 AC2: a list that stops the screen while the confirm waits ends it; the notice says it may have been stored when the answer was lost', () => {
     const lost = reduceTap(reduceTap(confirmStart(base()), { type: 'confirm-sent' }), { type: 'confirm-no-answer', requestId: 'confirm-1', at: NOW, retryAfterMs: null });
     const s = reduceTap(lost, { type: 'list', stop: 'not-held', seed: null, fetchedAt: NOW + 1 });

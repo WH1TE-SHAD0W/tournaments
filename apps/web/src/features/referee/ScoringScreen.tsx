@@ -7,7 +7,7 @@ import { RefereeShell } from "./RefereeShell";
 import "./referee-scoring.css";
 import { FinishSetDialog } from "./FinishSetDialog";
 import { useScoring } from "./use-scoring";
-import { isSetToConfirm, type Notice, type Stop } from "./tap-queue";
+import { isSetToConfirm, isStoredWon, type Notice, type Stop } from "./tap-queue";
 import { useDialogFocus } from "./use-dialog-focus";
 
 const STOP_KEY = {
@@ -69,6 +69,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const undoRef = useRef<HTMLButtonElement>(null);
   // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
   const setToConfirm = isSetToConfirm(state);
+  // A stored won match: no set is the current one any more.
+  const wonStored = confirmed !== null && isStoredWon(confirmed);
 
   return (
     <RefereeShell offline={s.offline}>
@@ -106,7 +108,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               <div className="ref-game-summary">
                 <span>{t("score.set_line", { set: confirmed.currentSet })}</span>
                 {Array.from({ length: confirmed.bestOf ?? 0 }, (_, i) => (
-                  <span key={i} className={`ref-game-chip ${i < totalSets ? "game-done" : i === totalSets ? "game-current" : ""}`}>
+                  <span key={i} className={`ref-game-chip ${i < totalSets ? "game-done" : i === totalSets && !wonStored ? "game-current" : ""}`}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                 ))}
@@ -155,7 +157,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
-              {s.deskHint && <p className="ref-score-stop" role="alert">{t(s.confirmWaiting ? "score.confirm_call_desk" : undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
+              {s.deskHint && !s.confirmWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
 
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
@@ -184,12 +186,14 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
         {!panelsShown && state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
-        {s.promptOpen && confirmed && match && (
+        {/* Never under the leave question: while the referee is asked to stay or leave, only that question is open. */}
+        {s.promptOpen && s.blocker.status !== "blocked" && confirmed && match && (
           <FinishSetDialog
             set={confirmed.currentSet}
             names={[match.playerA.name, match.playerB.name]}
             points={[confirmed.points[0], confirmed.points[1]]}
             waiting={s.confirmWaiting}
+            deskHint={s.deskHint}
             onConfirm={s.confirmSet}
             onCancel={s.cancelPrompt}
             fallbackFocus={() => undoRef.current}
@@ -201,6 +205,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
             tapWaiting={pendingCount > 0}
             undoWaiting={undoWaiting}
             confirmWaiting={s.confirmWaiting}
+            deskHint={s.deskHint}
             onStay={() => s.blocker.reset?.()}
             onLeave={() => s.blocker.proceed?.()}
           />
@@ -218,12 +223,14 @@ function LeaveDialog({
   tapWaiting,
   undoWaiting,
   confirmWaiting,
+  deskHint,
   onStay,
   onLeave,
 }: {
   tapWaiting: boolean;
   undoWaiting: boolean;
   confirmWaiting: boolean;
+  deskHint: boolean;
   onStay: () => void;
   onLeave: () => void;
 }) {
@@ -241,6 +248,7 @@ function LeaveDialog({
           {tapWaiting && <p>{t("score.leave_text")}</p>}
           {undoWaiting && <p>{t("score.leave_undo")}</p>}
           {confirmWaiting && <p>{t("score.leave_confirm")}</p>}
+          {confirmWaiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.confirm_call_desk")}</p>}
           <button type="button" data-dialog-start className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
           <button type="button" className="ref-sheet-text-button" onClick={onLeave}>{t("score.leave")}</button>
         </div>

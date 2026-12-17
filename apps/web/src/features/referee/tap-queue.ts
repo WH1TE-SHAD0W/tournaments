@@ -661,13 +661,16 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       const unsure = ambiguous ? { unsure: true as const } : {};
       const before = state.confirmed;
       const base = { ...state, confirm: null };
-      // The server's state shows the set stored: that is proof, whatever the answer was (a lost answer, a repeat).
-      if (action.server !== null && before !== null && setStoredSince(action.server, before)) {
+      // Only a stale version or a conflict can be a set that the server already stored (its seq was taken by it): then
+      // the server's state is the proof. Any other refusal says what it says, whatever the state shows.
+      const provesStored = action.code === 'CONFLICT' || action.code === 'STALE_VERSION';
+      if (provesStored && action.server !== null && before !== null && setStoredSince(action.server, before)) {
         return { ...base, confirmed: action.server, notice: { kind: 'set-confirmed', dropped: 0, confirm: true } };
       }
       switch (action.code) {
         case 'MATCH_LOCKED':
-          return { ...base, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: 0, confirm: true, ...unsure } };
+          // The other phone took the match over: the server's state is shown, and the panels stop.
+          return { ...base, confirmed: action.server ?? before, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: 0, confirm: true, ...unsure } };
         case 'SESSION':
           return { ...base, queue: [], stop: 'session', notice: { kind: 'session', dropped: 0, confirm: true, ...unsure } };
         case 'NOT_FOUND':
