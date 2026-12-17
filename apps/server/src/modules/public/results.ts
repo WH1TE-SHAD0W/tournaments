@@ -1,4 +1,5 @@
-import { isSetFinished, playerMatchResult, walkoverResult, type FinishedMatch } from '@tournaments/rules';
+import { walkoverResult, type FinishedMatch } from '@tournaments/rules';
+import { setsWonBySide } from '../../lib/match-sets.js';
 
 export interface GameRow {
   matchId: string;
@@ -51,24 +52,9 @@ export function toFinishedMatch(match: MatchRow, games: readonly GameRow[]): Fin
   };
 }
 
-/** Sets won by A and B: from the rules for a counted match, otherwise the finished sets (a live match), null when nothing is known. */
+/** Sets won by A and B, counted by the one shared helper (lib/match-sets.ts, DSH-003, RUL-014): a deleted player does not blank the other side. */
 export function setsWon(match: MatchRow, games: readonly GameRow[]): { a: number | null; b: number | null } {
-  const finished = toFinishedMatch(match, games);
-  if (finished) {
-    const a = playerMatchResult(finished, finished.player1Id);
-    const b = playerMatchResult(finished, finished.player2Id);
-    return { a: a ? a.setsFor : null, b: b ? b.setsFor : null };
-  }
-  if (match.status === 'cancelled' || match.status === 'scheduled' || match.status === 'called') return { a: null, b: null };
-  if (FINAL.has(match.status)) return { a: null, b: null }; // final but a player or the winner is gone
-  let a = 0;
-  let b = 0;
-  for (const g of games) {
-    if (!isSetFinished(g.pointsA, g.pointsB)) continue;
-    if (g.pointsA > g.pointsB) a++;
-    else b++;
-  }
-  return { a, b };
+  return setsWonBySide(match, games.map((g) => ({ pointsA: g.pointsA, pointsB: g.pointsB })));
 }
 
 /** Points to show per set: a flagged walkover has none (RUL-014 AC3), so its 0:0 sets are not listed. */
