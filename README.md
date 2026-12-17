@@ -25,6 +25,11 @@ full acceptance criteria.
 
 ### Application modules
 
+#### Rules ([`docs/specs/rules.md`](docs/specs/rules.md))
+- **Partially delivered (other requirements are listed in their specs and await their entries here):**
+  - `RUL-012`: Matches are dealt from the Berger order into per-table queues (`packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts`).
+  - `RUL-013`: A blocked queue head is swapped for a ready match, or the queue is reported blocked (`packages/rules/src/blockedHead.ts`, `packages/rules/src/queueChange.ts`).
+
 #### Slovak language ([`docs/specs/i18n.md`](docs/specs/i18n.md))
 - **Partially delivered (remaining items await their issues):**
   - `I18N-001` (item 1): `i18next` configured with Slovak (`sk`) as the default language and typed feature namespaces in `apps/web/src/locales/sk/` (`apps/web/src/lib/i18n.ts`, `apps/web/src/types/i18next.d.ts`).
@@ -36,7 +41,7 @@ full acceptance criteria.
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
 
-The remaining application modules (`RUL`, `REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`) await Wave 1+.
+The remaining application modules (`REG`, `DIV`, `SCO`, `LIV`, `TAB`, `BRK`, `DSH`, `ADM`, `PRV`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**

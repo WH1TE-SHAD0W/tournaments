@@ -94,7 +94,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     ]);
   });
 
-  it('RUL-013 AC1: several blocked heads never use a match twice', () => {
+  it('RUL-013 AC3: several blocked heads never use a match twice', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [m('only', TOMAS, ZUZANA)] },
       { tableId: 'T2', queue: [m('h2', JANA, LUCIA)] },
@@ -105,7 +105,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(r.tables.find((t) => t.tableId === 'T3')).toMatchObject({ status: 'blocked', matchId: 'h3' });
   });
 
-  it('RUL-013 AC1: ties go to the lowest table id then the earliest position', () => {
+  it('RUL-013 AC3: ties go to the lowest table id then the earliest position', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
       { tableId: 'T2', queue: [m('h', JANA, LUCIA)] },
@@ -116,7 +116,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'swapped', readyMatchId: 'k3', fromTableId: 'T3' });
   });
 
-  it('RUL-013 AC1: a match in an out-of-service table is never taken, so a blocked match is not moved onto it', () => {
+  it('RUL-013 AC3: a match in an out-of-service table is never taken, so a blocked match is not moved onto it', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
       { tableId: 'T2', queue: [m('h', JANA, LUCIA)] },
@@ -127,7 +127,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(ids(r.queues, 'T3')).toEqual(['o1', 'o2']);
   });
 
-  it('RUL-013 AC1: two heads that start now and share a player: the lower table id keeps it, the other is swapped', () => {
+  it('RUL-013 AC3: two heads that start now and share a player: the lower table id keeps it, the other is swapped', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', queue: [m('a', JANA, PETER)] },
       { tableId: 'T2', queue: [m('b', JANA, LUCIA)] },
@@ -138,7 +138,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'swapped', blockedMatchId: 'b', readyMatchId: 'c' });
   });
 
-  it('RUL-013 AC2: a head that loses a shared player and has no ready match is blocked, naming the other head, not a match in play', () => {
+  it('RUL-013 AC3: a head that loses a shared player and has no ready match is blocked, naming the other head, not a match in play', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', queue: [m('a', JANA, PETER)] },
       { tableId: 'T2', queue: [m('b', LUCIA, JANA)] },
@@ -148,7 +148,7 @@ describe('swapBlockedHeads (RUL-013)', () => {
     expect(ids(r.queues, 'T2')).toEqual(['b']);
   });
 
-  it('RUL-013 AC1: a head that is already called wins the shared player over a lower table id', () => {
+  it('RUL-013 AC3: a head that is already called wins the shared player over a lower table id', () => {
     const q: QueueTable[] = [
       { tableId: 'T1', queue: [m('a', JANA, PETER)] },
       { tableId: 'T2', queue: [{ ...m('b', JANA, LUCIA), called: true }] },
@@ -156,6 +156,30 @@ describe('swapBlockedHeads (RUL-013)', () => {
     const r = swapBlockedHeads(q);
     expect(r.tables.find((t) => t.tableId === 'T2')?.status).toBe('ready');
     expect(r.tables.find((t) => t.tableId === 'T1')).toMatchObject({ status: 'blocked', matchId: 'a', busyMatchId: 'b', cause: 'head_clash' });
+  });
+
+  it('RUL-013 AC3: a called head blocked by a match in play claims nobody, so another head keeps its player', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
+      { tableId: 'T2', queue: [{ ...m('c', JANA, MARTINA), called: true }] }, // blocked: Jana in play
+      { tableId: 'T3', queue: [m('d', MARTINA, TOMAS)] }, // shares Martina with c, which claims nobody
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T3')?.status).toBe('ready');
+    expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'blocked', cause: 'in_play' });
+  });
+
+  it('RUL-013 AC1: a swap clears the called flag on both matches it moves', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', inPlay: m('p', JANA, PETER), queue: [] },
+      { tableId: 'T2', queue: [{ ...m('h', JANA, LUCIA), called: true }] },
+      { tableId: 'T3', inPlay: m('p3', 'q1', 'q2'), queue: [{ ...m('r', TOMAS, ZUZANA), called: true }] },
+    ];
+    const r = swapBlockedHeads(q);
+    expect(r.tables.find((t) => t.tableId === 'T2')).toMatchObject({ status: 'swapped', readyMatchId: 'r' });
+    const flat = r.queues.flatMap((t) => t.queue);
+    expect(flat.find((x) => x.matchId === 'h')?.called).toBe(false);
+    expect(flat.find((x) => x.matchId === 'r')?.called).toBe(false);
   });
 
   it('RUL-013 AC1, AC2: property: swaps never double-book heads, lose or duplicate matches, and blocked means no allowed match (seeded, brute force)', () => {
@@ -233,7 +257,9 @@ describe('swapBlockedHeads (RUL-013)', () => {
           const readyMatch = taken.queue.find((y) => y.matchId === o.readyMatchId) as QueuedMatch;
           const applied = applyQueueChange(state, { kind: 'swap', matchId: o.blockedMatchId, otherMatchId: o.readyMatchId });
           expect(applied.ok).toBe(true);
-          if (applied.ok) state = applied.queues;
+          if (applied.ok) {
+            state = applied.queues.map((x) => ({ ...x, queue: x.queue.map((y) => (y.matchId === o.blockedMatchId || y.matchId === o.readyMatchId ? { ...y, called: false } : y)) }));
+          }
           for (const k of playerKeys(readyMatch)) claimed.set(k, readyMatch.matchId);
         }
       }

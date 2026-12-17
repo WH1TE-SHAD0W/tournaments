@@ -9,6 +9,9 @@
  * head of a called match wins (`QueuedMatch.called`), otherwise the lower `tableId`; the other counts as
  * blocked (`cause: 'head_clash'`). Players are identified by `playerKeys`.
  *
+ * A swap clears `called` on both matches it moves: a call belongs to a table, so a moved match must not
+ * keep a call for another table. Withdrawing the call itself (and telling the player) is up to #343.
+ *
  * Only the head of a table that can start now is judged: in service, no match in play, non-empty queue.
  * A table that is out of service, empty or has a match in play is skipped (its head starts later).
  */
@@ -132,7 +135,7 @@ export function swapBlockedHeads(
       const change = { kind: 'swap', matchId: head.matchId, otherMatchId: c.match.matchId } as const;
       const applied = applyQueueChange(current, change);
       if (!applied.ok || !checkQueueChange(current, change, durationMinutes).ok) continue;
-      current = applied.queues;
+      current = applied.queues.map((t) => ({ ...t, queue: t.queue.map((x) => (x.matchId === head.matchId || x.matchId === c.match.matchId ? { ...x, called: false } : x)) }));
       for (const x of playerKeys(c.match)) claimed.set(x, c.match.matchId);
       outcomes.push({ tableId: table, status: 'swapped', blockedMatchId: head.matchId, readyMatchId: c.match.matchId, fromTableId: c.tableId });
       done = true;

@@ -154,7 +154,7 @@ function overlapPairs(slots: readonly QueueSlot[]): Map<string, { playerKey: str
  * The rule: refuse only a player overlap that exists after the change and did not exist before it (the
  * same pair of matches). An overlap that already existed (for example because a table finished early
  * and shifted its queue) never blocks a change, whether the change leaves it, moves it or reduces it.
- * The refusal names the match of the new pair whose slot the change moved (`matchId`, the first one if both moved) and the other match.
+ * The refusal names the match of the new pair whose slot the change moved (`matchId`; when both moved, the one the admin moved) and the other match.
  * The input is not mutated.
  */
 export function checkQueueChange(
