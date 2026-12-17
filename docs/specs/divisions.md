@@ -114,8 +114,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5.
 
 ### DIV-010 Match format per stage and round
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`)
 - **Acceptance:**
   1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
      round; the default is best of 3.
