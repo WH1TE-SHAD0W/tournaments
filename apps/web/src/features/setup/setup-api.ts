@@ -29,8 +29,10 @@ export async function saveSetup(changes: Partial<SetupDetails>, expectedVersion:
 }
 
 /**
- * Sets or changes the shared referee PIN (ADM-004). It is sent once, in the body, and never kept by this module:
- * the caller holds it only until the answer comes back. `expectedVersion` is the version the admin was looking at.
+ * Sets or changes the shared referee PIN (ADM-004). The PIN goes in the request body only; it never reaches the query
+ * cache, the URL or storage. The caller keeps it in memory until the answer is read. After a lost answer the request
+ * layer (rpc.ts) keeps the same body for the retry, so the PIN stays in tab memory until that retry is answered.
+ * `expectedVersion` is the version the admin was looking at.
  */
 export async function saveRefereePin(pin: string, expectedVersion: string): Promise<SetupRecord> {
   const res = await api.api.admin.tournament.$patch({ json: { refereePin: pin, expectedVersion } });

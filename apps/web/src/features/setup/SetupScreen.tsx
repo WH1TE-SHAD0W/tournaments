@@ -226,15 +226,16 @@ export function SetupScreen() {
           </form>
         </section>
       )}
-      {form && baseRecord && (
+      {form && record && (
         <RefereePinPanel
-          record={baseRecord}
+          record={record}
           detailsBusy={saving}
           pending={pinPending}
           onPendingChange={setPinPending}
           onSaved={(saved) => {
-            // The PIN moved the version, not the details: the typed details stay, now against the new version.
-            setBase((previous) => (previous ? saved : null));
+            // The PIN moved the version. The details base moves to it only when the details are the same: otherwise the
+            // next details save keeps the old version, is refused, and never overwrites a change the admin has not seen.
+            setBase((previous) => (previous && isSameDetails(previous, saved) ? saved : previous));
           }}
           onNotice={setNotice}
         />

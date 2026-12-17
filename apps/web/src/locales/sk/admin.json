@@ -260,7 +260,7 @@
       "savedFirst": "PIN je uložený. Rozhodcovia sa ním môžu prihlásiť.",
       "savedChanged": "PIN je zmenený. Všetci rozhodcovia boli odhlásení a prihlásia sa novým PIN-om.",
       "stale": "Údaje medzitým zmenil iný správca. PIN sa neuložil. Skontrolujte ho a uložte znova.",
-      "unknown": "Spojenie zlyhalo a nevieme, či sa PIN uložil. Skontrolujte stav a uložte ho znova, ak treba.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa PIN uložil. Uložte PIN znova. Ak už bol nastavený, rozhodcovia sa možno budú musieť prihlásiť znova.",
       "validation": {
         "pinLength": "PIN musí mať 4 až 8 číslic."
       }

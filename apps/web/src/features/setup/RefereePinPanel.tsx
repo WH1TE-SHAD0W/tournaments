@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Eye, EyeOff, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,55 +13,97 @@ import { checkRefereePin, generateRefereePin, sanitizeRefereePin, type PinProble
 export type PinNotice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
 
 interface RefereePinPanelProps {
-  /** The record the admin is looking at: its version is the one the change is made against. */
+  /** The live record from the query cache (not the details form's base): its version and PIN status are the current ones. */
   record: SetupRecord;
   /** True while the details form is saving; the two forms share one tournament version, so they wait for each other. */
   detailsBusy: boolean;
   /** True while this panel is saving; the page uses it to hold the details form back. */
   pending: boolean;
   onPendingChange: (pending: boolean) => void;
-  /** A saved record (its version is new); the page takes it as the base and keeps whatever the admin typed in the details. */
+  /** A saved record (its version is new); the page takes it as the details base only when the details are unchanged. */
   onSaved: (saved: SetupRecord) => void;
   onNotice: (notice: PinNotice) => void;
 }
 
+/** Where the focus goes after a cancel or a refused or lost save: the save button, or nowhere (a result notice takes it). */
+type Restore = 'save' | null;
+
 /**
  * The shared referee PIN (ADM-004 item 1), ported from the prototype's "SPOLOČNÝ PIN ROZHODCOV" field. The server keeps
  * only a hash, so the field starts empty and the screen says only whether a PIN is set. The typed PIN lives in this
- * component's state and is sent once; it is never put in the query cache, the URL or storage. After a save the field
- * is emptied; after a refused or lost save it keeps the typed PIN so the admin can send it again.
+ * component's state and is sent in the request body only.
+ *
+ * The version is pinned when the admin starts typing (or generates a PIN): a background refetch then cannot let this
+ * save replace a PIN another admin saved in between. A refused save (409) releases the pin once the fresh record has
+ * arrived, so the next try uses the new version. A lost answer keeps the pin, so the retry is the same request.
  *
  * A change signs every referee out (SCO-001 item 2), so the screen warns first and asks for a confirmation when a PIN is
- * already set.
+ * already set. The focus moves to the question when it opens and comes back to the form when it closes or a save ends.
  */
 export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, onNotice }: RefereePinPanelProps) {
   const { t } = useTranslation('admin');
   const queryClient = useQueryClient();
   const [pin, setPin] = useState('');
+  const [pinnedVersion, setPinnedVersion] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const [problem, setProblem] = useState<PinProblem | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef<Restore>(null);
   const pinSet = record.refereePinSet === true;
   const busy = pending || detailsBusy;
 
+  // Focus: the question takes it when it opens; otherwise a step's end puts it back on the form.
+  useEffect(() => {
+    if (confirming) {
+      confirmRef.current?.focus();
+      return;
+    }
+    const target = restoreFocus.current;
+    if (target === null || busy) return;
+    const element = saveRef.current;
+    if (element && !element.disabled) {
+      restoreFocus.current = null;
+      element.focus();
+    }
+  }, [confirming, busy]);
+
+  /** Typing pins the version the admin is looking at; clearing the field releases it. */
+  function typed(value: string) {
+    const next = sanitizeRefereePin(value);
+    setPin(next);
+    setProblem(null);
+    if (next === '') setPinnedVersion(null);
+    else if (pinnedVersion === null) setPinnedVersion(record.version);
+  }
+
   async function send() {
-    const version = record.version;
+    const version = pinnedVersion ?? record.version;
     const sentPin = pin;
     const wasSet = pinSet;
     setConfirming(false);
+    restoreFocus.current = 'save';
     onPendingChange(true);
     onNotice(null);
     try {
       const saved = await adminRequest(queryClient, () => saveRefereePin(sentPin, version));
       queryClient.setQueryData(setupKey, saved);
       setPin('');
+      setPinnedVersion(null);
+      // The result notice takes the focus (the screen's rule for every result), so the focus never falls to the body.
+      restoreFocus.current = null;
       onSaved(saved);
       onNotice({ tone: 'status', text: t(wasSet ? 'setup.pin.savedChanged' : 'setup.pin.savedFirst') });
     } catch (error) {
       if (error instanceof RpcError && error.code === 'STALE_VERSION') {
-        void queryClient.invalidateQueries({ queryKey: setupKey });
+        // Another change came first: take the fresh record, then let the next try use its version.
+        await queryClient.invalidateQueries({ queryKey: setupKey });
+        setPinnedVersion(null);
         onNotice({ tone: 'stale', text: t('setup.pin.stale') });
       } else if (error instanceof RpcNetworkError) {
+        // The answer may be lost after a save: the pin stays, so the retry is the same request.
         void queryClient.invalidateQueries({ queryKey: setupKey });
         onNotice({ tone: 'error', text: t('setup.pin.unknown') });
       } else {
@@ -78,15 +120,19 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     const found = checkRefereePin(pin);
     setProblem(found);
     if (found) {
-      document.getElementById('setup-pin')?.focus();
+      fieldRef.current?.focus();
       return;
     }
     if (pinSet) {
       setConfirming(true);
-      document.getElementById('setup-pin-confirm')?.focus();
       return;
     }
     void send();
+  }
+
+  function cancel() {
+    restoreFocus.current = 'save';
+    setConfirming(false);
   }
 
   const describedBy = [problem ? 'setup-pin-error' : null, 'setup-pin-hint'].filter(Boolean).join(' ');
@@ -104,19 +150,17 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
           <label className="admin-field admin-field-wide">
             {t('setup.pin.field')}
             <input
+              ref={fieldRef}
               id="setup-pin"
               name="refereePin"
               type={shown ? 'text' : 'password'}
               inputMode="numeric"
-              autoComplete="off"
+              autoComplete="one-time-code"
               autoCapitalize="off"
               spellCheck={false}
               value={pin}
               disabled={busy || confirming}
-              onChange={(event) => {
-                setPin(sanitizeRefereePin(event.target.value));
-                setProblem(null);
-              }}
+              onChange={(event) => typed(event.target.value)}
               aria-invalid={problem ? true : undefined}
               aria-describedby={describedBy}
             />
@@ -142,8 +186,9 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             type="button"
             disabled={busy || confirming}
             onClick={() => {
-              setPin(generateRefereePin());
-              setProblem(null);
+              // A generated PIN is shown, so the admin sees what to pass on before saving.
+              setShown(true);
+              typed(generateRefereePin());
             }}
           >
             <RefreshCw aria-hidden="true" />
@@ -157,16 +202,26 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
         )}
         {confirming ? (
           <div className="admin-notice admin-notice-warning" role="group" aria-label={t('setup.pin.confirmText')}>
-            <p>{t('setup.pin.confirmText')}</p>
-            <button id="setup-pin-confirm" className="admin-primary-button" type="button" disabled={busy} onClick={() => void send()}>
+            <p id="setup-pin-question" role="alert">
+              {t('setup.pin.confirmText')}
+            </p>
+            <button
+              ref={confirmRef}
+              id="setup-pin-confirm"
+              className="admin-primary-button"
+              type="button"
+              disabled={busy}
+              aria-describedby="setup-pin-question"
+              onClick={() => void send()}
+            >
               {t('setup.pin.confirmChange')}
             </button>
-            <button className="admin-secondary-button" type="button" onClick={() => setConfirming(false)}>
+            <button className="admin-secondary-button" type="button" onClick={cancel}>
               {t('setup.pin.cancel')}
             </button>
           </div>
         ) : (
-          <button className="admin-primary-button" type="submit" disabled={busy}>
+          <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
             {pending ? t('setup.pin.saving') : t('setup.pin.save')}
             <Check aria-hidden="true" />
           </button>
