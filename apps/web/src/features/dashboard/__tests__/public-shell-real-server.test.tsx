@@ -7,6 +7,9 @@ import type { createTestDatabase as CreateTestDatabase } from '../../../../../se
 // Postgres database: the header shows what GET /api/public/tournament says. Only the browser (jsdom) is
 // set up by hand, because the server's modules need plain node (as in register-real-server.test.tsx).
 
+/** The jsdom globals this file borrows; removed again in afterAll. */
+const JSDOM_GLOBALS = ['window', 'self', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'];
+
 type Database = Awaited<ReturnType<typeof CreateTestDatabase>>;
 let database: Database;
 let app: ReturnType<typeof CreateApp>;
@@ -37,7 +40,7 @@ beforeAll(async () => {
   const jsdomName: string = 'jsdom';
   const { JSDOM } = (await import(jsdomName)) as { JSDOM: new (html: string, options: object) => { window: Record<string, unknown> } };
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
-  for (const name of ['window', 'self', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+  for (const name of JSDOM_GLOBALS) {
     Object.defineProperty(globalThis, name, { value: dom.window[name], configurable: true, writable: true });
   }
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -62,6 +65,9 @@ afterEach(() => rtl.cleanup());
 
 afterAll(async () => {
   vi.unstubAllGlobals();
+  // The workers are shared between files (isolate: false): give back the globals this file took from jsdom.
+  for (const name of JSDOM_GLOBALS) delete (globalThis as Record<string, unknown>)[name];
+  delete (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT;
   if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = oldDbUrl;
   await database.cleanup();
