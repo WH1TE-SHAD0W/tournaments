@@ -315,6 +315,36 @@ async function dealIntoQueues(
   return { assigned, affectedTableIds };
 }
 
+/**
+ * Gives a table's waiting matches (scheduled or called) back to the pool: no table, no position, status
+ * `scheduled` (a called match loses its call). A match in play stays. Run under the queue lock; a match
+ * that changed under us (started, scored) is skipped. Audited per match, with the match id.
+ */
+async function releaseTableQueue(tx: DbTransaction, tableId: string, actorWho: string): Promise<string[]> {
+  const waiting = await tx
+    .select()
+    .from(matches)
+    .where(and(eq(matches.tableId, tableId), inArray(matches.status, ['scheduled', 'called'])));
+  const released: string[] = [];
+  for (const m of waiting) {
+    const [row] = await tx
+      .update(matches)
+      .set({ tableId: null, queuePosition: null, status: 'scheduled', version: sql`${matches.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(matches.id, m.id), eq(matches.version, m.version), eq(matches.status, m.status)))
+      .returning({ id: matches.id });
+    if (!row) continue;
+    released.push(m.id);
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'table.release_match',
+      matchId: m.id,
+      before: { tableId, queuePosition: m.queuePosition, status: m.status },
+      after: { tableId: null, queuePosition: null, status: 'scheduled' },
+    });
+  }
+  return released;
+}
+
 export const tablesService = {
   refillTableQueues,
   callCurrentMatches,
@@ -368,27 +398,18 @@ export const tablesService = {
 
   async updateTable(db: Db, id: string, input: UpdateTableInput, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
-      const [found] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
+      // Lock order: the queue lock comes first, then everything is read. The one read before the lock
+      // only learns the table's tournament id, which never changes; the table itself is read again below.
+      const [found] = await tx.select({ tournamentId: tables.tournamentId }).from(tables).where(eq(tables.id, id)).limit(1);
       if (!found) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
 
-      // Take the queue lock before the first table-row write (see lockTableQueues), then read the
-      // table again: it may have changed or been deleted while we waited for the lock.
+      // The table may have changed or been deleted while we waited for the lock.
       await lockTableQueues(tx, found.tournamentId);
       const [before] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!before) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
-      }
-
-      // Until #301 re-deals a table's queue, a table with queued matches cannot be taken out of service.
-      if (input.status === 'out_of_service' && before.status !== 'out_of_service') {
-        const queued = await tx
-          .select({ id: matches.id })
-          .from(matches)
-          .where(and(eq(matches.tableId, id), inArray(matches.status, ['scheduled', 'called'])))
-          .limit(1);
-        if (queued.length > 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
       }
 
       const updateData: Record<string, unknown> = {};
@@ -413,6 +434,17 @@ export const tablesService = {
       // A table back in service has room in its queue (TAB-003 AC1).
       if (before.status === 'out_of_service' && updated.status !== 'out_of_service') {
         await refillTableQueues(tx, { tournamentId: updated.tournamentId, actorWho });
+      }
+
+      // A table taken out of service gives its waiting matches back to the pool, which deals them
+      // again to the other tables (TAB-001 AC3); a match in play there stays and finishes.
+      if (before.status !== 'out_of_service' && updated.status === 'out_of_service') {
+        const released = await releaseTableQueue(tx, id, actorWho);
+        const refill = await refillTableQueues(tx, { tournamentId: updated.tournamentId, actorWho, announce: false });
+        // One `queue` event on every table whose queue changed: this one (if it had waiting matches)
+        // and the tables that took the matches.
+        const changed = [...new Set([...(released.length > 0 ? [id] : []), ...refill.affectedTableIds])].sort();
+        if (changed.length > 0) await emitQueueChanged(tx, changed);
       }
 
       const [after] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
