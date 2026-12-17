@@ -87,8 +87,10 @@ export const envSchema = z.object({
   PORT: portSchema,
   DATABASE_URL: z.string().trim().min(1).refine(isPostgresUrl),
   APP_ORIGIN: optionalSetting(z.string().trim().min(1).refine(isHttpOrigin)),
-  BETTER_AUTH_SECRET: optionalSetting(z.string().min(32)),
-  REFEREE_COOKIE_SECRET: optionalSetting(z.string().min(32)),
+  // Not treated as absent when empty: an empty signing secret must stop the server,
+  // not fall back to a built-in one.
+  BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  REFEREE_COOKIE_SECRET: z.string().min(32).optional(),
   TURNSTILE_SITE_KEY: optionalSetting(z.string().trim().min(1)),
   TURNSTILE_SECRET_KEY: optionalSetting(z.string().trim().min(1)),
   SMTP_HOST: optionalSetting(z.string().trim().min(1)),

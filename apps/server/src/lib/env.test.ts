@@ -191,12 +191,13 @@ describe('server environment configuration', () => {
     assert.equal(env.SENTRY_DSN, undefined);
   });
 
-  it('PLT-008 AC2: every optional setting without a default, left empty or blank, counts as absent', () => {
+  // Exception on purpose: BETTER_AUTH_SECRET and REFEREE_COOKIE_SECRET are not covered here.
+  // An empty signing secret must stop the server, because the code would otherwise sign
+  // with a built-in (public) text. See the next test.
+  it('PLT-008 AC2: every other optional setting without a default, left empty or blank, counts as absent', () => {
     const env = parseEnv({
       DATABASE_URL: composeEnv.DATABASE_URL,
       APP_ORIGIN: '',
-      BETTER_AUTH_SECRET: '',
-      REFEREE_COOKIE_SECRET: '  ',
       TURNSTILE_SITE_KEY: '',
       TURNSTILE_SECRET_KEY: ' ',
       SMTP_HOST: '',
@@ -208,8 +209,6 @@ describe('server environment configuration', () => {
     });
     for (const key of [
       'APP_ORIGIN',
-      'BETTER_AUTH_SECRET',
-      'REFEREE_COOKIE_SECRET',
       'TURNSTILE_SITE_KEY',
       'TURNSTILE_SECRET_KEY',
       'SMTP_HOST',
@@ -247,5 +246,33 @@ describe('server environment configuration', () => {
         return true;
       },
     );
+  });
+
+  it('PLT-008 AC4: an empty or too short BETTER_AUTH_SECRET or REFEREE_COOKIE_SECRET still stops the server and names the variable', () => {
+    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
+      for (const bad of ['', '   ', 'too-short-test-value']) {
+        assert.throws(
+          () => parseEnv({ ...composeEnv, [name]: bad }),
+          (err: unknown) => {
+            assert.ok(err instanceof EnvValidationError);
+            assert.match(err.message, new RegExp(`\\b${name}\\b`));
+            assert.equal(err.message.includes('too-short-test-value'), false);
+            return true;
+          },
+        );
+      }
+    }
+  });
+
+  it('PLT-008 AC2: without TURNSTILE_SECRET_KEY in production the captcha check refuses, it never skips', async () => {
+    const saved = { ...process.env };
+    try {
+      Object.assign(process.env, composeEnv, { NODE_ENV: 'production' });
+      const { verifyTurnstileToken } = await import('../modules/registration/turnstile.js');
+      assert.equal(await verifyTurnstileToken('test-token-not-real'), false);
+    } finally {
+      for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+      Object.assign(process.env, saved);
+    }
   });
 });
