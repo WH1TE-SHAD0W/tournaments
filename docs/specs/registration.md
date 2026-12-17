@@ -11,7 +11,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-001 Registration opens and closes with a window key
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 3, the closed page of the form: #309; the other items wait for their issues
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
      the tournament, and shows a QR code and short URL for `/register?t=<key>` to print or project.
@@ -23,8 +23,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (a new key per window keeps a leaked link from reopening registration).
 
 ### REG-002 The registration form collects only what is needed
-- **Status:** implemented
-- **Delivered by:** #144, #713
+- **Status:** accepted
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 4's try-later page: #309; item 2 (names and results are kept, how to ask for deletion) waits for #307
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -38,10 +38,13 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   6. When the age entered is under 16 (the age of digital consent in Slovakia), the form shows a
      required checkbox confirming that a parent or guardian is registering the player; a submission
      without it is refused with the field named.
+- **Default:** phone and email are used only to contact the player about the tournament, are visible to
+  the admin only and are removed after the event (PRV-003). Limits: phone 6 to 20 characters (digits,
+  spaces, `+`, `-` and brackets), email at most 254 characters; a blank value counts as absent.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.3. Item 5 limits settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
-  2026-12-17: **Default:** the optional contact fields are off unless the admin turns them on; a phone is 6 to 20
-  characters (digits, spaces, +, -, brackets), an email up to 254; a field that is off is refused with its name (#713).
+  2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
+  admin turns them on, and a field that is off is refused with its name.
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented
@@ -69,7 +72,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-005 Player cap, waitlist and approval mode
 - **Status:** implemented
-- **Delivered by:** #144, #327
+- **Delivered by:** #144; item 1's "registration full" page: #309; item 2's accepting: #327; item 3, the status on the confirmation page: #332
 - **Acceptance:**
   1. The admin can set a player cap; with a waitlist enabled, registrations past the cap get status
      `waitlist`, otherwise they are refused with a "registration full" message.

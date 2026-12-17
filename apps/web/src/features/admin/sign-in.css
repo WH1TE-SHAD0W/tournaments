@@ -1,0 +1,45 @@
+/* Composed from the prototype's referee PIN screen (ref-pin-layout, ref-pin-card, ref-primary-button): same shell, card, inputs and theme variables. */
+.admin-signin { min-height: 100dvh; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); }
+.admin-signin-header { width: min(1160px, calc(100% - 28px)); min-height: 57px; display: flex; align-items: center; margin-inline: auto; border-bottom: 1px solid var(--border); }
+.admin-signin-brand { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); text-decoration: none; font-size: 16px; font-weight: 700; letter-spacing: -.03em; }
+.admin-signin-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; background: var(--primary-gradient); }
+.admin-signin-layout { width: min(980px, calc(100% - 28px)); flex: 1; display: grid; grid-template-columns: 1fr; align-items: center; gap: 24px; margin: 0 auto; padding: 24px 0 32px; }
+.admin-signin-kicker { color: var(--muted-foreground); font: 650 11px var(--font-mono); letter-spacing: .12em; }
+.admin-signin-aside h1 { margin: 12px 0 0; font-size: clamp(40px, 11vw, 53px); font-weight: 760; letter-spacing: -.075em; line-height: 1; }
+.admin-signin-aside > p { max-width: 365px; margin: 12px 0 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
+.admin-signin-note { display: none; align-items: center; gap: 8px; margin-top: 20px; color: var(--muted-foreground); font-size: 12px; }
+.admin-signin-note svg { width: 15px; height: 15px; color: var(--success); }
+.admin-signin-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; padding: 20px 16px; background: var(--surface); box-shadow: 0 24px 70px #0002; }
+.admin-signin-card h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.04em; }
+.admin-signin-lead { margin: 0 0 20px; color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
+.admin-signin-label { margin-top: 14px; color: var(--foreground); font: 650 12px var(--font-mono); letter-spacing: .045em; }
+.admin-signin-input { width: 100%; min-height: 48px; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 0 14px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.admin-signin-input:focus-visible { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-signin-input[aria-invalid="true"] { border-color: var(--danger); }
+.admin-signin-error { min-height: 20px; margin: 10px 0 0; color: var(--danger); font-size: 14px; line-height: 1.5; }
+.admin-signin-submit { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 10px; border: 0; border-radius: 6px; padding: 0 14px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 14px; font-weight: 750; text-decoration: none; }
+.admin-signin-submit:hover:not(:disabled) { filter: brightness(1.07); }
+.admin-signin-submit:disabled { cursor: not-allowed; opacity: .6; }
+.admin-signin-submit:focus-visible, .admin-signin-secondary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.admin-signin-submit svg { width: 15px; height: 15px; }
+.admin-signin-secondary { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--background); font-size: 14px; font-weight: 650; }
+.admin-signin-secondary:disabled { cursor: not-allowed; opacity: .6; }
+/* On the light theme the orange needs dark text to reach 4.5:1; the dark theme keeps the theme's own primary-foreground. */
+.light .admin-signin-submit, .light-mode .admin-signin-submit { color: var(--foreground); }
+@media (min-width: 621px) {
+  .admin-signin-header { width: min(1160px, calc(100% - 40px)); min-height: 65px; }
+  .admin-signin-layout { width: min(980px, calc(100% - 40px)); padding: 48px 0; }
+  .admin-signin-card { padding: clamp(22px, 4vw, 34px); }
+  .admin-signin-note { display: flex; }
+}
+@media (min-width: 901px) {
+  .admin-signin-layout { grid-template-columns: 1fr .82fr; gap: clamp(40px, 8vw, 115px); }
+  .admin-signin-aside h1 { font-size: clamp(48px, 6.5vw, 72px); }
+}
+.admin-signin-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; border: 1px solid var(--success); border-radius: 6px; padding: 10px 12px; color: var(--foreground); background: var(--background); font-size: 14px; line-height: 1.5; }
+.admin-signin-notice svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 3px; color: var(--success); }
+.admin-signin-link { min-height: 44px; display: flex; align-items: center; justify-content: center; margin-top: 6px; color: var(--muted-foreground); font-size: 14px; text-decoration: underline; }
+.admin-signin-link:hover { color: var(--foreground); }
+.admin-signin-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+a.admin-signin-secondary { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.admin-signin-notice-plain { border-color: var(--border); }
