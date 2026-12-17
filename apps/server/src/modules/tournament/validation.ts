@@ -24,9 +24,23 @@ export const registrationSettingsSchema = z.object({
   playerCap: z.number().int().positive().optional().nullable(),
   waitlistEnabled: z.boolean().optional(),
   approvalMode: z.boolean().optional(),
-  phoneRequired: z.boolean().optional(),
-  emailRequired: z.boolean().optional(),
+  phoneEnabled: z.boolean().optional(),
+  emailEnabled: z.boolean().optional(),
 });
+
+/** REG-002 AC1: which optional contact fields the registration form shows; both off unless stored as true. */
+export function resolveContactFields(settingsJson: string | null | undefined): { phone: boolean; email: boolean } {
+  try {
+    const parsed: unknown = JSON.parse(settingsJson ?? '{}');
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      return { phone: record.phoneEnabled === true, email: record.emailEnabled === true };
+    }
+  } catch {
+    // fall through to both off
+  }
+  return { phone: false, email: false };
+}
 
 export const matchFormatsSchema = z.object({
   group: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(3),
