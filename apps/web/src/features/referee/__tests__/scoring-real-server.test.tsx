@@ -31,10 +31,11 @@ let getDeviceId: () => string;
 let eq: typeof import('../../../../../server/node_modules/drizzle-orm').eq;
 let matchesTable: typeof import('../../../../../server/src/modules/scoring/schema').matches;
 let liveTable: typeof import('../../../../../server/src/modules/scoring/live-schema').liveMatchStates;
+let gamesTable: typeof import('../../../../../server/src/modules/scoring/schema').games;
 let cookie = '';
 let oldDbUrl: string | undefined;
 let faults: Fault[] = [];
-let tapCalls: { matchId: string; requestId: string; seq: number; action: 'tap' | 'undo' }[] = [];
+let tapCalls: { matchId: string; requestId: string; seq: number; action: 'tap' | 'undo' | 'confirm' }[] = [];
 let playerIds: [string, string] = ['', ''];
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -103,6 +104,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const { tables } = await import('../../../../../server/src/modules/tables/schema');
     const scoring = await import('../../../../../server/src/modules/scoring/schema');
     matchesTable = scoring.matches;
+    gamesTable = scoring.games;
     liveTable = (await import('../../../../../server/src/modules/scoring/live-schema')).liveMatchStates;
     database = await createTestDatabase();
     process.env.DATABASE_URL = database.connectionString;
@@ -148,10 +150,10 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
       if (cookie) headers.set('cookie', cookie);
       const method = init?.method ?? request?.method ?? 'GET';
-      const tap = /\/matches\/([^/]+)\/(tap|undo)$/.exec(url);
+      const tap = /\/matches\/([^/]+)\/(tap|undo|confirm-set)$/.exec(url);
       if (tap && method === 'POST') {
         const body = JSON.parse(String(init?.body ?? '{}')) as { seq: number };
-        tapCalls.push({ matchId: tap[1], requestId: headers.get('X-Request-ID') ?? '', seq: body.seq, action: tap[2] as 'tap' | 'undo' });
+        tapCalls.push({ matchId: tap[1], requestId: headers.get('X-Request-ID') ?? '', seq: body.seq, action: tap[2] === 'confirm-set' ? 'confirm' : (tap[2] as 'tap' | 'undo') });
         const fault = faults.shift() ?? 'pass';
         if (fault === 'lose-before-apply') throw new TypeError('network lost');
         const response = await app.request(url, { ...init, method, headers });
@@ -316,6 +318,83 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     expect(await screen_.findByText('score.undo_nothing', {}, { timeout: 10_000 })).toBeTruthy();
     expect(await liveOf(matchId)).toMatchObject({ pointsA: 0, pointsB: 0, lastTapSeq: 0 });
   }, 30_000);
+
+  it('SCO-006 AC1, AC2, SCO-005 AC2: a finished set asks by itself; Confirm stores it on the real server and opens set 2 at 0:0 with the raised version', async () => {
+    const matchId = await createLiveMatch();
+    const versionBefore = await versionOf(matchId);
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
+    expect(await screen_.findByRole('dialog', {}, { timeout: 15_000 })).toBeTruthy();
+    const confirm = screen_.getByRole('button', { name: 'score.confirm_set' }) as HTMLButtonElement;
+    await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen_.queryByRole('dialog')).toBeNull();
+    expect(await liveOf(matchId)).toMatchObject({ currentSet: 2, pointsA: 0, pointsB: 0, lastTapSeq: 12 });
+    const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
+    expect(games.find((g) => g.index === 1)).toMatchObject({ pointsA: 11, pointsB: 0 });
+    expect(games.find((g) => g.index === 1)?.endedAt).not.toBeNull();
+    expect(await versionOf(matchId)).toBe(versionBefore + 1);
+    expect(tapCalls.filter((c) => c.matchId === matchId && c.action === 'confirm')).toHaveLength(1);
+  }, 40_000);
+
+  it('SCO-006 AC2, SCO-007 AC1: the set that wins the match is stored, opens no next set and the screen says the match is won', async () => {
+    const matchId = await createLiveMatch();
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    for (let set = 0; set < 2; set += 1) {
+      await rtl.waitFor(() => expect(panel.disabled).toBe(false));
+      for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
+      const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
+      await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
+      fireEvent.click(confirm);
+      // The dialog closes when the server has stored the set; the match-won line can show before that, from the point.
+      await rtl.waitFor(() => expect(screen_.queryByRole('dialog')).toBeNull(), { timeout: 15_000 });
+      await screen_.findByText(set === 0 ? 'score.set_line{"set":2}' : 'score.match_won', {}, { timeout: 15_000 });
+    }
+    const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
+    expect(games.map((g) => g.index).sort()).toEqual([1, 2]);
+    expect(await liveOf(matchId)).toMatchObject({ currentSet: 2, pointsA: 11, pointsB: 0 });
+  }, 60_000);
+
+  it('SCO-008 AC1, SCO-006 AC1: undo after a confirmed set reopens it on the real server, and the question asks the set again', async () => {
+    const matchId = await createLiveMatch();
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
+    const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
+    await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    fireEvent.click(await screen_.findByRole('button', { name: 'score.undo' }));
+    expect(await screen_.findByRole('dialog', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen_.getByText('score.confirm_text{"set":1}')).toBeTruthy();
+    expect(await liveOf(matchId)).toMatchObject({ currentSet: 1, pointsA: 11, pointsB: 0 });
+    const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
+    expect(games.find((g) => g.index === 1)?.endedAt).toBeNull();
+    expect(games.find((g) => g.index === 2)).toBeUndefined();
+  }, 40_000);
+
+  it('LIV-003 AC3, SCO-006 AC2: a lost confirm answer that the server applied is sent again with the same id; the set is stored once and the screen shows set 2', async () => {
+    const matchId = await createLiveMatch();
+    const versionBefore = await versionOf(matchId);
+    faults = [...Array.from({ length: 11 }, () => 'pass' as Fault), 'apply-then-lose'];
+    const screen_ = mountScreen(matchId);
+    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
+    const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
+    await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    expect(await screen_.findByText('score.set_line{"set":2}', {}, { timeout: 15_000 })).toBeTruthy();
+    const sent = tapCalls.filter((c) => c.matchId === matchId && c.action === 'confirm');
+    expect(sent).toHaveLength(2);
+    expect(sent[0].requestId).toBe(sent[1].requestId);
+    expect(sent[0].seq).toBe(sent[1].seq);
+    const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
+    expect(games.filter((g) => g.index === 1)).toHaveLength(1);
+    expect(await versionOf(matchId)).toBe(versionBefore + 1);
+  }, 40_000);
 });
 
 /** Waits until the screen has sent `count` taps for the match (the fake transport records each request). */

@@ -173,7 +173,7 @@
     "dialog": {
       "title": "Odhlásiť hráča {{name}}?",
       "unlocked": "Ak skupiny kategórie ešte nie sú zamknuté, hráč sa odstráni zo skupiny aj z kategórie.",
-      "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zostávajúce zápasy sa týmto krokom nemenia a kontumácia sa zatiaľ neudeľuje.",
+      "locked": "Ak sú skupiny kategórie zamknuté, hráč v skupine a v kategórii zostane. Jeho zápasy, ktoré sa ešte nezačali, vyhrajú súperi kontumačne. Rozohraný zápas sa nemení, dokončí ho rozhodca.",
       "stays": "Hráč zostane v zozname so stavom Odhlásený.",
       "irreversible": "Späť sa to na tejto obrazovke vrátiť nedá.",
       "cancel": "Zrušiť",

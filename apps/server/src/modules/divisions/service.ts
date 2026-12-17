@@ -807,6 +807,12 @@ export function createDivisionsService(): DivisionsService {
         for (const item of targetItems) {
           const player = playerById.get(item.playerId)!;
 
+          // DIV-002 AC2, REG-006 AC3: a target that is not open (started, grouped or drawn) is refused whatever `manual`
+          // says. Nothing is written before the loop ends, so a refusal stores nothing (the transaction is rolled back).
+          if (item.divisionId !== null && !openDivisionIds.has(item.divisionId)) {
+            throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'assignments');
+          }
+
           // DIV-002 AC3: A manual move is never overwritten by a later suggestion
           if (player.divisionManual) {
             skippedManual.push(item.playerId);
@@ -819,18 +825,15 @@ export function createDivisionsService(): DivisionsService {
           }
 
           const suggestedDivId = suggestionResult.assignments.get(item.playerId);
+          // An explicit `manual` is honoured (a second admin accepting the same rows sends false and stays automatic);
+          // the comparison with the suggestion is only the fallback for an item without the flag.
           let isManual: boolean;
           if (item.divisionId === null) {
             isManual = false;
-          } else if (item.manual === true) {
-            isManual = true;
+          } else if (item.manual === true || item.manual === false) {
+            isManual = item.manual;
           } else {
             isManual = suggestedDivId !== item.divisionId;
-          }
-
-          // Automatic (non-manual) assignment cannot target a started or grouped division (REG-006 AC3)
-          if (!isManual && item.divisionId !== null && !openDivisionIds.has(item.divisionId)) {
-            throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'assignments');
           }
 
           if (isManual && item.divisionId !== null) {

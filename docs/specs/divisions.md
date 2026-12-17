@@ -25,7 +25,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** implemented
-- **Delivered by:** #113
+- **Delivered by:** #113 (suggestion), #289 (review screen)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
@@ -38,7 +38,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving waits for #289), while the groups are not locked; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen still refuse create, rename, split and merge, and the bulk move works until the lock
+- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen still refuse create, rename, split and merge, and the bulk move works until the lock
 - **Acceptance:**
   1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
      while that division's groups are not locked.

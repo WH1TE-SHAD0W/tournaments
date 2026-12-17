@@ -41,8 +41,8 @@ Tap a player's panel to add one point to that player. Each tap is sent in order 
 - If no answer comes for 30 seconds, the screen asks you to call the desk. The point is still sent again
   in the meantime, and it counts once.
 - If the referee session ended, the screen says so; tap "Rozumiem" and you are sent to the PIN page.
-- When a set is finished by the scoring rules or the match is won, no more points are added. The
-  screen says so. Confirming the set and finishing the match are not on this screen yet.
+- When a set is finished by the scoring rules, no more points are added. The question to confirm the set
+  opens by itself (see below).
 
 **Undo** (the **Späť** button under the panels) takes back the last point. It is on when the score is
 confirmed and no point is waiting. It stays on after a set is finished or the match is won, so a wrong last
@@ -55,5 +55,20 @@ Leaving the screen with points or an undo still waiting asks first: "Odísť z o
 points do not count; "Zostať" keeps you on the screen. Reloading or closing the page asks the browser's own
 question. After a reload, the score is the server's: check it before you carry on.
 
-**Not on this screen yet:** the set and match confirmations, timers,
+**Finishing a set.** When a set is finished, the question "Potvrdiť ukončenie setu" opens by itself, once the
+server has the last point. It shows the set number, both names and the points. The question never opens
+for a point that is still waiting.
+
+- **Potvrdiť ukončenie setu** stores the set and opens the next one at 0:0. While the server answers, the
+  panels and Undo are off and the question says it waits. If the answer does not arrive, the same
+  confirmation is sent again and the set is stored once.
+- **Pokračovať v hre** closes the question and keeps the set open: no point is added past the finished
+  score, and Undo still works. The button **Potvrdiť ukončenie setu** under the score opens the question again.
+  It does not open by itself again for the same score.
+- The question starts on **Pokračovať v hre**, so a quick tap does not confirm by accident. Confirm is off for
+  a moment after the question opens.
+- If the server refuses the confirmation, the screen says why and the set stays open. When the set that wins
+  the match is confirmed, the screen says the match is won.
+
+**Not on this screen yet:** finishing the match (the match confirmation), timers,
 the timeout, walkovers and retirements, taking over a match from another phone, and who serves.

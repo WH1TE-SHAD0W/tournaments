@@ -6,6 +6,7 @@ when the first user-facing requirement of that module is implemented (FAC-005). 
 
 Pages:
 - `admin-divisions.md`: the divisions screen: create, rename, age range and sex rule, split, merge, the small-division warning.
+- `admin-division-split.md`: the suggested split of the pool: the card, the review, accepting or ignoring it (DIV-002 AC1-4).
 - `admin-division-stages.md`: moving a division through its stages: start and lock, with their confirmations (DIV-004 AC1-2).
 - `admin-tournament.md`: the setup screen: the tournament's name, venue and date (ADM-002 AC1), and the referee PIN (ADM-004).
 - `admin-tables.md`: the tables panel on the setup screen: labels, adding and removing, the 4 to 10 limit (TAB-001 item 1).

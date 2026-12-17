@@ -6,19 +6,23 @@ import { randomRequestId } from "@/lib/rpc";
 import { refereeMatchesKey, type RefereeMatch } from "./matches-query";
 import { useRefereeMatches } from "./use-referee-matches";
 import {
+  canConfirm,
   canTap,
   canUndo,
   displayed,
+  finishPromptOpen,
   initialTapState,
   reduceTap,
   retryDelayMs,
   toBestOf,
+  type ConfirmReply,
   type ListSeed,
   type Side,
   type Stop,
   type TapState,
+  type UndoReply,
 } from "./tap-queue";
-import { sendTap, sendUndo } from "./tap-send";
+import { sendConfirm, sendTap, sendUndo, type ConfirmOutcome, type UndoOutcome } from "./tap-send";
 
 /** How long one tap may wait for its answer before it counts as lost and is sent again (same id, same seq). */
 export const SEND_TIMEOUT_MS = 8_000;
@@ -51,9 +55,10 @@ export function seedOf(match: RefereeMatch): ListSeed | null {
 }
 
 /**
- * The scoring screen's state and its one sender (SCO-005, LIV-003). The reducer decides; this hook sends the head of
- * the queue, one request at a time, and feeds the answers back. Nothing is shown from the list until a list fetched
- * after this screen mounted has arrived: a cached list can be older than the last start or the last tap.
+ * The scoring screen's state and its one sender (SCO-005, SCO-006, SCO-008, LIV-003). The reducer decides; this hook
+ * sends the head of the queue, or the one undo or confirm that is out, one request at a time, and feeds the answers
+ * back. Nothing is shown from the list until a list fetched after this screen mounted has arrived: a cached list can
+ * be older than the last start or the last tap.
  */
 export function useScoring(matchId: string) {
   const navigate = useNavigate();
@@ -94,12 +99,22 @@ export function useScoring(matchId: string) {
     dispatch({ type: "list", stop: stopOf(match), seed: seedOf(match), fetchedAt: dataUpdatedAt });
   }, [ended, fresh, match, dataUpdatedAt]);
 
-  // One sender: a tap and an undo are never out at the same time (the reducer keeps them apart).
+  // The one side request that is out or waiting: an undo or the confirm of a finished set. Never both at once (the reducer).
+  const sideKind: "undo" | "confirm" | null = state.undo !== null ? "undo" : state.confirm !== null ? "confirm" : null;
+  const side = state.undo ?? state.confirm;
+  const sideRequestId = side?.requestId;
+  const sideSeq = side?.seq;
+  const sideVersion = side?.version;
+  const sideSending = side?.sending ?? false;
+  const sideAttempts = side?.attempts ?? 0;
+  const sideRetryAfterMs = side?.retryAfterMs ?? null;
+
+  // One sender: a tap, an undo and a confirm are never out at the same time (the reducer keeps them apart).
   const head = state.queue[0];
   const version = state.confirmed?.version;
-  const { attempts, sending, stop, retryAfterMs, undo } = state;
+  const { attempts, sending, stop, retryAfterMs } = state;
   useEffect(() => {
-    if (!head || sending || stop !== null || version === undefined || undo !== null) return;
+    if (!head || sending || stop !== null || version === undefined || sideKind !== null) return;
     const delay = Math.max(retryDelayMs(attempts), retryAfterMs ?? 0);
     const timer = setTimeout(() => {
       if (!alive.current) return;
@@ -126,55 +141,71 @@ export function useScoring(matchId: string) {
       });
     }, delay);
     return () => clearTimeout(timer);
-  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, undo]);
+  }, [head, version, attempts, sending, stop, retryAfterMs, matchId, queryClient, sideKind]);
 
-  // The undo's own sender: the same request id, seq and version on every retry (SCO-008, LIV-003 AC3).
-  const undoRequestId = undo?.requestId;
-  const undoSeq = undo?.seq;
-  const undoVersion = undo?.version;
-  const undoSending = undo?.sending ?? false;
-  const undoAttempts = undo?.attempts ?? 0;
-  const undoRetryAfterMs = undo?.retryAfterMs ?? null;
+  // The side request's own sender: the same request id, seq and version on every retry (SCO-008, SCO-006, LIV-003 AC3).
+  // An undo is answered with `undone`, a confirm with `set-confirmed`; the refusals and the lost answers are the same.
   useEffect(() => {
-    if (undoRequestId === undefined || undoSeq === undefined || undoVersion === undefined) return;
-    if (undoSending || stop !== null) return;
-    const delay = Math.max(retryDelayMs(undoAttempts), undoRetryAfterMs ?? 0);
+    if (sideKind === null || sideRequestId === undefined || sideSeq === undefined || sideVersion === undefined) return;
+    if (sideSending || stop !== null) return;
+    const delay = Math.max(retryDelayMs(sideAttempts), sideRetryAfterMs ?? 0);
     const timer = setTimeout(() => {
       if (!alive.current) return;
-      dispatch({ type: "undo-sent" });
+      dispatch({ type: sideKind === "undo" ? "undo-sent" : "confirm-sent" });
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-      void sendUndo(matchId, { requestId: undoRequestId, seq: undoSeq, version: undoVersion }, { deviceId: getDeviceId(), signal: controller.signal })
+      const input = { deviceId: getDeviceId(), signal: controller.signal };
+      const target = { requestId: sideRequestId, seq: sideSeq, version: sideVersion };
+      const request: Promise<UndoOutcome | ConfirmOutcome> =
+        sideKind === "undo" ? sendUndo(matchId, target, input) : sendConfirm(matchId, target, input);
+      void request
         .then((outcome) => {
           clearTimeout(timeout);
           if (!alive.current) return;
           const at = Date.now();
-          if (outcome.kind === "applied") {
-            dispatch({ type: "undone", requestId: undoRequestId, reply: outcome.reply });
-          } else if (outcome.kind === "no-answer") {
-            dispatch({ type: "undo-no-answer", requestId: undoRequestId, at, retryAfterMs: outcome.retryAfterMs });
-          } else {
-            dispatch({ type: "undo-refused", requestId: undoRequestId, code: outcome.code, server: outcome.server, at });
+          if (outcome.kind === "no-answer") {
+            dispatch(
+              sideKind === "undo"
+                ? { type: "undo-no-answer", requestId: sideRequestId, at, retryAfterMs: outcome.retryAfterMs }
+                : { type: "confirm-no-answer", requestId: sideRequestId, at, retryAfterMs: outcome.retryAfterMs },
+            );
+          } else if (outcome.kind === "refused") {
+            dispatch(
+              sideKind === "undo"
+                ? { type: "undo-refused", requestId: sideRequestId, code: outcome.code, server: outcome.server, at }
+                : { type: "confirm-refused", requestId: sideRequestId, code: outcome.code, server: outcome.server, at },
+            );
             if (outcome.code !== "SESSION") void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
+          } else if (sideKind === "undo") {
+            dispatch({ type: "undone", requestId: sideRequestId, reply: outcome.reply as UndoReply });
+          } else {
+            dispatch({ type: "set-confirmed", requestId: sideRequestId, reply: outcome.reply as ConfirmReply });
+            // The list is refreshed too: the next set's score is the server's, and the list keeps it for a reload.
+            void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
           }
         })
         .catch(() => {
           clearTimeout(timeout);
-          if (alive.current) dispatch({ type: "undo-no-answer", requestId: undoRequestId, at: Date.now(), retryAfterMs: null });
+          if (!alive.current) return;
+          dispatch(
+            sideKind === "undo"
+              ? { type: "undo-no-answer", requestId: sideRequestId, at: Date.now(), retryAfterMs: null }
+              : { type: "confirm-no-answer", requestId: sideRequestId, at: Date.now(), retryAfterMs: null },
+          );
         });
     }, delay);
     return () => clearTimeout(timer);
-  }, [undoRequestId, undoSeq, undoVersion, undoSending, undoAttempts, undoRetryAfterMs, stop, matchId, queryClient]);
+  }, [sideKind, sideRequestId, sideSeq, sideVersion, sideSending, sideAttempts, sideRetryAfterMs, stop, matchId, queryClient]);
 
-  const unansweredSince = state.unansweredSince ?? state.undo?.unansweredSince ?? null;
+  const unansweredSince = state.unansweredSince ?? state.undo?.unansweredSince ?? state.confirm?.unansweredSince ?? null;
   useEffect(() => {
     if (unansweredSince === null) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, unansweredSince + DESK_HINT_MS - Date.now()) + 50);
     return () => clearTimeout(timer);
   }, [unansweredSince]);
 
-  // Waiting points and a waiting undo are not silently lost: leaving the screen in the app asks first, and reloading asks too.
-  const waiting = state.queue.length > 0 || state.undo !== null;
+  // Waiting points and a waiting undo or confirm are not silently lost: leaving the screen in the app asks first, and reloading asks too.
+  const waiting = state.queue.length > 0 || state.undo !== null || state.confirm !== null;
   const blocker = useBlocker({
     shouldBlockFn: () => true,
     disabled: !waiting,
@@ -184,6 +215,9 @@ export function useScoring(matchId: string) {
 
   const tap = useCallback((side: Side) => dispatch({ type: "tap", side, requestId: randomRequestId() }), []);
   const undoLast = useCallback(() => dispatch({ type: "undo-start", requestId: randomRequestId() }), []);
+  const confirmSet = useCallback(() => dispatch({ type: "confirm-start", requestId: randomRequestId() }), []);
+  const cancelPrompt = useCallback(() => dispatch({ type: "prompt-cancel" }), []);
+  const openPrompt = useCallback(() => dispatch({ type: "prompt-open" }), []);
   const leaveToPin = useCallback(() => {
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
     void navigate({ to: "/referee/pin", replace: true });
@@ -197,6 +231,8 @@ export function useScoring(matchId: string) {
   }, [state.notice, leaveToPin]);
   const retry = useCallback(() => void query.refetch(), [query]);
 
+  const promptOpen = finishPromptOpen(state);
+  const sideWaiting = sideKind !== null;
   return {
     loaded: fresh,
     failed,
@@ -212,6 +248,16 @@ export function useScoring(matchId: string) {
     canUndo: canUndo(state),
     undoWaiting: state.undo !== null,
     undoLast,
+    /** The question that finishes the set is open (SCO-006 AC1). */
+    promptOpen,
+    /** The visible button may open the question for the finished score (not while it is open or a request waits). */
+    canOpenPrompt: !promptOpen && canConfirm(state),
+    /** The confirm of the set is out or waiting for its answer: the question says it waits. */
+    confirmWaiting: state.confirm !== null,
+    sideWaiting,
+    confirmSet,
+    cancelPrompt,
+    openPrompt,
     dismiss,
     retry,
     blocker,

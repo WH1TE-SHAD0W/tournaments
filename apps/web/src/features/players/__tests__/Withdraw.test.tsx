@@ -253,7 +253,7 @@ describe('REG-007 AC1: the admin withdraws a player with a confirmation (#290)',
     renderScreen();
     fireEvent.click(await withdrawButtonOf('Mária Kováčová'));
     const text = within(dialogEl()).getByText(/Ak skupiny kategórie ešte nie sú zamknuté/).parentElement!;
-    expect(text).toHaveTextContent('kontumácia sa zatiaľ neudeľuje');
+    expect(text).toHaveTextContent('vyhrajú súperi kontumačne');
     expect(text).toHaveTextContent('Späť sa to na tejto obrazovke vrátiť nedá.');
   });
 });

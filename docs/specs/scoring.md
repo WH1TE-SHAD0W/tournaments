@@ -105,8 +105,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
 
 ### SCO-006 The app asks to finish a set
-- **Status:** accepted
-- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
+- **Status:** implemented
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); the question and its refusals (items 1 to 3) on the scoring screen: #388 (`apps/web/src/features/referee/FinishSetDialog.tsx`, `ScoringScreen.tsx`, `tap-queue.ts`); item 3's refusal of a point past a finished score is #340
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
