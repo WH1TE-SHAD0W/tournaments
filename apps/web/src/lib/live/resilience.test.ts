@@ -339,12 +339,25 @@ describe('LIV-004 and LIV-005: small cases', () => {
     expect(client.tableStatus('t1')).toBe('stale');
     const { ws } = await connected(['t1', 'bad'], false);
     ws.ack('t1');
-    ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS' });
+    ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS', table: 'bad' });
     await tick();
     expect(client.tableStatus('t1')).toBe('current');
     expect(client.tableStatus('bad')).toBe('stale');
     ws.serverClose(1006);
     expect(client.tableStatus('t1')).toBe('stale');
+  });
+
+  it('LIV-004 AC2: an answer that is an error to a liveness check keeps the socket and the tables', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick(LIVE_LIMITS.heartbeatMs);
+    expect(ws.subscribes().filter((t) => t === 't1')).toHaveLength(2);
+    ws.receive({ type: 'error', code: 'UNAVAILABLE', table: 't1' });
+    await tick(LIVE_LIMITS.answerDeadlineMs + 1_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(client.followedTables()).toEqual(['t1']);
+    expect(client.getConnection().connected).toBe(true);
   });
 
   it('LIV-004 AC2: table ids of 58 characters or more are never sent, 57 are', async () => {

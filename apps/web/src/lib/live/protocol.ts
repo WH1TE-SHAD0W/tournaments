@@ -31,7 +31,27 @@ export type ServerMessage =
   | { type: 'unsubscribed'; table: string }
   | { type: 'event'; event: LiveEvent }
   | { type: 'resync' }
-  | { type: 'error'; code: string };
+  | { type: 'error'; code: HubErrorCode; table?: string };
+
+/** The error codes of the hub (`HUB_ERROR_CODES` in `apps/server/src/modules/live/hub.ts`). */
+export type HubErrorCode =
+  | 'BAD_MESSAGE'
+  | 'MESSAGE_TOO_LARGE'
+  | 'UNKNOWN_ACTION'
+  | 'INVALID_TABLE'
+  | 'TOO_MANY_SUBSCRIPTIONS'
+  | 'RATE_LIMITED'
+  | 'UNAVAILABLE';
+
+const HUB_ERROR_CODE_LIST: readonly string[] = [
+  'BAD_MESSAGE',
+  'MESSAGE_TOO_LARGE',
+  'UNKNOWN_ACTION',
+  'INVALID_TABLE',
+  'TOO_MANY_SUBSCRIPTIONS',
+  'RATE_LIMITED',
+  'UNAVAILABLE',
+];
 
 const REFRESH_WHAT = ['match', 'queue', 'table', 'standings', 'bracket', 'stage'] as const;
 
@@ -92,8 +112,12 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
     }
     case 'resync':
       return { type: 'resync' };
-    case 'error':
-      return isStr(json.code) ? { type: 'error', code: json.code } : null;
+    case 'error': {
+      // the frame names its table only when the id was well formed (the hub's rule)
+      if (!isStr(json.code) || !HUB_ERROR_CODE_LIST.includes(json.code)) return null;
+      const code = json.code as HubErrorCode;
+      return isStr(json.table) ? { type: 'error', code, table: json.table } : { type: 'error', code };
+    }
     default:
       return null;
   }

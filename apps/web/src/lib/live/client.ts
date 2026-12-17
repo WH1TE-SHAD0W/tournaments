@@ -220,6 +220,9 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const unknownRetries = new Map<string, number>();
   const unknownTimers = new Set<ReturnType<typeof setTimeout>>();
   let unknownBudget: number = L.unknownTableBudget;
+  /** Tables the server answered UNAVAILABLE or RATE_LIMITED: not asked again before this time. */
+  const retryAt = new Map<string, number>();
+  const retryCount = new Map<string, number>();
 
   let socket: LiveSocket | null = null;
   let disposed = false;
@@ -255,7 +258,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const desired = (): string[] => {
     const out: string[] = [];
     for (const [id, n] of counters) {
-      if (n > 0 && TABLE_ID_PATTERN.test(id) && !refused.has(id)) out.push(id);
+      if (n > 0 && TABLE_ID_PATTERN.test(id) && !refused.has(id) && !retryAt.has(id)) out.push(id);
     }
     return out.slice(0, L.maxTables);
   };
@@ -292,6 +295,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     inflight = [];
     sentAt = [];
     refused.clear();
+    retryAt.clear();
+    retryCount.clear();
     unknownRetries.clear();
     unknownBudget = L.unknownTableBudget;
     for (const t of unknownTimers) clearTimeout(t);
@@ -532,6 +537,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     switch (msg.type) {
       case 'subscribed': {
         answered('subscribe', msg.table);
+        retryCount.delete(msg.table);
         const s = states.get(msg.table);
         // Only the answer to the last subscribe of a table counts: after a quick leave and return the
         // first answer comes from before the unsubscribe and says nothing about the second.
@@ -541,9 +547,17 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         notifyTables();
         return;
       }
-      case 'unsubscribed':
-        answered('unsubscribe', msg.table);
+      case 'unsubscribed': {
+        if (answered('unsubscribe', msg.table)) return;
+        // Not an answer to our unsubscribe: the table was deleted and its followers were told. Stop following
+        // it; the list of tables is read again (a deleted table does not come back on this socket).
+        const s = states.get(msg.table);
+        if (s) dropTable(msg.table, s);
+        refused.add(msg.table);
+        invalidate([liveKeys.tables()]);
+        notifyTables();
         return;
+      }
       case 'event':
         onEvent(msg.event);
         return;
@@ -551,31 +565,80 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         scheduleResync();
         return;
       case 'error': {
-        // The server answers every message with exactly one frame, in order, so an error belongs to
-        // the oldest message still unanswered.
-        const m = inflight.shift();
-        if (m?.timer) clearTimeout(m.timer);
-        if (msg.code === 'UNAVAILABLE') {
-          // the server has no database yet: the same as a failed connection
+        // The answer belongs to the oldest message for the table it names (a frame without a table is not
+        // matched to any message: the hub only sends those for bad input, which this client never sends).
+        if (msg.table === undefined) {
           failSocket();
           return;
         }
-        if (m?.action === 'subscribe') {
-          refused.add(m.table);
-          const s = states.get(m.table);
-          if (s) {
-            if (s.reloadTimer) clearTimeout(s.reloadTimer);
-            if (s.loadTimer) clearTimeout(s.loadTimer);
-            s.abort?.abort();
+        const m = takeInflight(msg.table);
+        if (m?.timer) clearTimeout(m.timer);
+        if (m?.probe) {
+          // the answer to a liveness check: the socket is alive, whatever the answer says
+          refreshSharedOnce();
+          notifyTables();
+          return;
+        }
+        if (m?.action === 'subscribe' && !later(msg.table)) {
+          switch (msg.code) {
+            case 'UNAVAILABLE':
+            case 'RATE_LIMITED':
+              // the database or the hub's queue is busy: this table only, after a growing delay
+              dropTable(msg.table, states.get(msg.table));
+              retryLater(msg.table);
+              break;
+            case 'INVALID_TABLE':
+              dropTable(msg.table, states.get(msg.table));
+              refused.add(msg.table);
+              retryUnknownTable(msg.table);
+              break;
+            default:
+              // TOO_MANY_SUBSCRIPTIONS and the rest: not asked for again on this socket
+              dropTable(msg.table, states.get(msg.table));
+              refused.add(msg.table);
           }
-          states.delete(m.table);
-          if (msg.code === 'INVALID_TABLE') retryUnknownTable(m.table);
         }
         refreshSharedOnce();
         notifyTables();
         return;
       }
     }
+  }
+
+  /** The oldest message for a table, taken out of the list: its answer is the one that came. */
+  function takeInflight(table: string): Message | undefined {
+    const i = inflight.findIndex((m) => m.table === table);
+    if (i < 0) return undefined;
+    return inflight.splice(i, 1)[0];
+  }
+
+  /** Another message for the table is still waiting: its answer, not this one, decides. */
+  function later(table: string): boolean {
+    return [...inflight, ...outbox].some((m) => m.table === table);
+  }
+
+  /** Stops following a table on this socket: its timers go, its loads are aborted. */
+  function dropTable(table: string, s: TableState | undefined): void {
+    if (s) {
+      if (s.reloadTimer) clearTimeout(s.reloadTimer);
+      if (s.loadTimer) clearTimeout(s.loadTimer);
+      s.abort?.abort();
+    }
+    states.delete(table);
+  }
+
+  /** A table the server could not answer for now: asked again after a growing random delay. */
+  function retryLater(table: string): void {
+    const n = (retryCount.get(table) ?? 0) + 1;
+    retryCount.set(table, n);
+    const delay = retryDelay(n);
+    retryAt.set(table, now() + delay);
+    const timer = setTimeout(() => {
+      unknownTimers.delete(timer);
+      retryAt.delete(table);
+      reconcile();
+    }, delay);
+    unknownTimers.add(timer);
   }
 
   /**
@@ -621,7 +684,12 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
 
   function apply(table: string, s: TableState, ev: LiveEvent): void {
     if (s.seq !== null) {
-      if (ev.seq <= s.seq) return; // already seen or older than the loaded state
+      if (ev.seq <= s.seq) {
+        // Already in the loaded state, so the table's entry is current. The snapshot does not cover the
+        // standings, the bracket or the table list, though: what this event names may still be old there.
+        if (ev.kind === 'refresh') invalidate(refreshTargets(ev).invalidate);
+        return;
+      }
       if (ev.seq > s.seq + 1) {
         // an event was missed: reload the table and everything that may have changed (LIV-005 item 2)
         invalidate(SHARED_KEYS);
@@ -756,21 +824,14 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     notifyTables();
   }
 
-  /** Applies what came in while the table loaded: newer events in order, and what older ones named. */
+  /** Applies what came in while the table loaded, in order; `apply` keeps what the snapshot already covers. */
   function drain(table: string, s: TableState): void {
     const pending = s.buffer.sort((a, b) => a.seq - b.seq);
     s.buffer = [];
-    const stale = new Map<string, QueryKey>();
     for (const ev of pending) {
       if (s.phase !== 'live' || states.get(table) !== s) return;
-      // The snapshot covers the table, not the standings, the bracket or the table list: what an event
-      // that the snapshot already includes named is still old on the screens.
-      if (ev.kind === 'refresh' && s.seq !== null && ev.seq <= s.seq) {
-        for (const key of refreshTargets(ev).invalidate) stale.set(JSON.stringify(key), key);
-      }
       apply(table, s, ev);
     }
-    invalidate([...stale.values()]);
   }
 
   const stopVisibility = visibility.subscribe(() => {

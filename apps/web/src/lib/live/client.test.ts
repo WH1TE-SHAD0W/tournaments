@@ -300,7 +300,7 @@ describe('LIV-004: what the server refuses, and the limits', () => {
     make();
     const { ws } = await connected(['t1', 'bad']);
     ws.ack('t1');
-    ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS' }); // answer to the second subscribe
+    ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS', table: 'bad' }); // answer to the second subscribe
     await tick();
     const h2 = client.watch(['bad', 't1']);
     await tick(20_000);
@@ -312,9 +312,10 @@ describe('LIV-004: what the server refuses, and the limits', () => {
   it('LIV-004 AC2: an unknown table (INVALID_TABLE) reloads the table list and is asked for again a few times, not forever', async () => {
     make();
     const { ws } = await connected(['t1', 'new-table']);
+    ws.ack('t1');
     qc.setQueryData(liveKeys.tables(), []);
     for (let i = 0; i < 6; i++) {
-      ws.receive({ type: 'error', code: 'INVALID_TABLE' });
+      ws.receive({ type: 'error', code: 'INVALID_TABLE', table: 'new-table' });
       await tick(LIVE_LIMITS.unknownTableRetryMinMs + LIVE_LIMITS.unknownTableRetrySpreadMs);
     }
     expect(qc.getQueryState(liveKeys.tables())?.isInvalidated).toBe(true);
@@ -324,16 +325,59 @@ describe('LIV-004: what the server refuses, and the limits', () => {
     expect(ws.subscribes().filter((t) => t === 'new-table')).toHaveLength(1 + LIVE_LIMITS.unknownTableRetries);
   });
 
-  it('LIV-004 AC2: UNAVAILABLE from the server is a failed connection: the socket is dropped and retried after the random delay', async () => {
+  it('LIV-004 AC2: UNAVAILABLE names its table: only that table is asked again, after a growing delay; the socket stays', async () => {
+    make();
+    const { ws } = await connected(['t1', 't2']);
+    ws.ack('t1');
+    rnd = 0.5;
+    ws.receive({ type: 'error', code: 'UNAVAILABLE', table: 't2' });
+    await tick();
+    expect(client.getConnection().connected).toBe(true);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(client.followedTables()).toEqual(['t1']);
+    expect(client.tableStatus('t2')).toBe('stale');
+    // first retry: loadRetryMinMs + half the spread at rnd 0.5
+    await tick(LIVE_LIMITS.loadRetryMinMs + LIVE_LIMITS.loadRetrySpreadMs / 2 - 1);
+    expect(ws.subscribes().filter((t) => t === 't2')).toHaveLength(1);
+    await tick(1);
+    expect(ws.subscribes().filter((t) => t === 't2')).toHaveLength(2);
+    ws.ack('t2');
+    await tick();
+    expect(client.followedTables()).toEqual(['t1', 't2']);
+  });
+
+  it('LIV-004 AC2: RATE_LIMITED for one table (the hub queue is full) is retried for that table, never refused', async () => {
     make();
     const { ws } = await connected(['t1']);
-    rnd = 0.5;
-    ws.receive({ type: 'error', code: 'UNAVAILABLE' });
+    ws.receive({ type: 'error', code: 'RATE_LIMITED', table: 't1' });
+    await tick(10_000);
+    expect(ws.subscribes().filter((t) => t === 't1').length).toBeGreaterThanOrEqual(2);
+    ws.ack('t1');
+    await tick();
+    expect(client.followedTables()).toEqual(['t1']);
+  });
+
+  it('LIV-004 AC2: an error frame that names no table ends the socket and a new one is opened after the random delay', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.receive({ type: 'error', code: 'RATE_LIMITED' });
     expect(ws.closedByClient).toBe(1000);
     expect(client.getConnection().connected).toBe(false);
-    expect(FakeSocket.all).toHaveLength(1);
     await tick(LIVE_LIMITS.reconnectFirstWindowMs);
     expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('LIV-004 AC2: a table the hub deleted (unsubscribed without our asking) is no longer followed and is not asked again on that socket', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    qc.setQueryData(liveKeys.tables(), []);
+    ws.receive({ type: 'unsubscribed', table: 't1' });
+    await tick(120_000);
+    expect(client.followedTables()).toEqual([]);
+    expect(ws.subscribes()).toEqual(['t1']);
+    expect(client.tableStatus('t1')).toBe('stale');
+    expect(qc.getQueryState(liveKeys.tables())?.isInvalidated).toBe(true);
   });
 
   it('LIV-004 AC2: an id the server cannot accept is never sent', async () => {
