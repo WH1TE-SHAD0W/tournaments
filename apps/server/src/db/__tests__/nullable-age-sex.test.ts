@@ -44,13 +44,11 @@ describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (m
       const jan = list.filter((p) => p.name === 'Ján Mrkvička');
       expect(jan.map((p) => [p.age, p.sex])).toEqual([[null, null], [null, null]]);
 
-      // an empty age is never "the same age": no pair, no match
+      // an empty age or an empty sex is never "the same age" or "the same sex": no pair, no match (REG-004 AC1)
       const pairs = await listDuplicatePairs(db);
-      expect(pairs).toHaveLength(1);
-      expect(pairs[0]!.a.name).toBe('Žofia Kováčová');
-      expect([pairs[0]!.a.sex, pairs[0]!.b.sex].sort()).toEqual(['F', null]);
-      expect(pairs[0]!.a.age).toBe(30);
-      expect(await findPossibleDuplicates(db, { name: 'Ján Mrkvička', age: 30 })).toEqual([]);
+      expect(pairs).toHaveLength(0);
+      expect(await findPossibleDuplicates(db, { name: 'Ján Mrkvička', age: 30, sex: 'M' })).toEqual([]);
+      expect(await findPossibleDuplicates(db, { name: 'Žofia Kováčová', age: 30, sex: null })).toEqual([]);
     } finally {
       await cleanup();
     }
