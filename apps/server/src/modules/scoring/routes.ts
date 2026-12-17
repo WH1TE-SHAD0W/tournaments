@@ -3,7 +3,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, applyTap, listRefereeMatches, MatchBusyError, startMatch, startMatchBodySchema, tapBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002). Mounted behind the referee PIN session middleware by
@@ -42,6 +42,26 @@ export function createRefereeMatchRoutes(db: Db) {
         } catch (err) {
           // Locks not free in time: nothing changed. A 5xx is never stored by the idempotency middleware
           // (it keeps only answers below 500), so the phone retries with the same request id.
+          if (err instanceof MatchBusyError) {
+            c.header('Retry-After', '1');
+            return c.json({ code: 'INTERNAL_ERROR' as const }, 503);
+          }
+          throw err;
+        }
+      },
+    )
+    // SCO-005 / LIV-003: one tap. Same order as the start: session, idempotency, validation, mutation.
+    .post(
+      '/:id/tap',
+      createIdempotencyMiddleware(db),
+      validateRequest({ body: tapBodySchema }),
+      async (c) => {
+        const input = tapBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyTap(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json({ tap: result.value }, 200);
+        } catch (err) {
           if (err instanceof MatchBusyError) {
             c.header('Retry-After', '1');
             return c.json({ code: 'INTERNAL_ERROR' as const }, 503);
