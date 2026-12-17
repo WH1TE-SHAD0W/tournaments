@@ -12,6 +12,7 @@ import {
   storePersonalLink,
   useStoredPersonalLink,
 } from "@/lib/personal-link";
+import type { RegistrationStatus } from "@/lib/registration-handover";
 
 type PlayerInfo = {
   id?: string;
@@ -20,6 +21,8 @@ type PlayerInfo = {
   division?: string;
   group?: string;
   token?: string;
+  // REG-005 AC3: the status the server gave at registration; absent after a reload.
+  status?: RegistrationStatus | null;
 };
 
 export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
@@ -60,6 +63,11 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
     }
   };
 
+  // The line says what the status was when the player registered; the admin can change it later, so it never
+  // claims to be the current one. With no status known (after a reload) the page makes no claim either.
+  const status = player.status ?? null;
+  const variant = status ?? "unknown";
+
   const firstName = player.name ? player.name.split(" ")[0] : t("defaultPlayerName");
 
   return (
@@ -82,13 +90,22 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <span className="confirmation-check w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl">
             <Check className="w-6 h-6" />
           </span>
-          <p className="player-eyebrow text-xs font-semibold text-muted-foreground tracking-wider uppercase">{t("eyebrow")}</p>
+          <p className="player-eyebrow text-xs font-semibold text-muted-foreground tracking-wider uppercase">{t(`eyebrow_${variant}`)}</p>
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
             {t("welcomePrefix")}<br />
             <span className="text-primary">{firstName}{t("periodSuffix")}</span>
           </h1>
-          <p className="confirmation-copy text-muted-foreground text-sm leading-relaxed">{t("confirmationCopy")}</p>
+          <p className="confirmation-copy text-muted-foreground text-sm leading-relaxed">{t(`confirmationCopy_${variant}`)}</p>
           
+          {status && (
+            <div className="registration-status flex items-center gap-3 p-3 rounded-xl border bg-card/50" role="status">
+              <div>
+                <span className="text-[10px] text-muted-foreground font-semibold block">{t("statusLabel")}</span>
+                <strong className="text-sm font-bold">{t(`status_${status}`)}</strong>
+              </div>
+            </div>
+          )}
+
           <div className="confirmation-assignment flex items-center gap-4 p-4 rounded-xl border bg-card/50">
             <div>
               <span className="text-[10px] text-muted-foreground font-semibold block">{t("divisionLabel")}</span>
