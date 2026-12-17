@@ -18,6 +18,16 @@ repository, into an issue or into a pull request.
 | `<deploy-user>` | The Linux user that runs Docker on a VM. |
 | `<old-nameserver>` | A name server of the old DNS provider. |
 
+## Needed before
+
+| You want | Needs |
+|---|---|
+| The first start of a stack | #673, #690, #691 |
+| An admin can sign in | #697 (its emails also need #698) |
+| Real registrations | #699 |
+| Web error reports | PR #672 and #699 |
+| Does not block the first start | #692 (before the event), #700 (until then use a full commit SHA and a longer secret), #256 |
+
 ## Known problems that block a first start
 
 These are in the code on `main` today. Until they are fixed, a stack will not run end to end. The
@@ -43,7 +53,7 @@ Step 2  Prepare the two VMs           #71    can run at the same time as step 1
 Step 3  Tunnels and DNS records       #82    needs step 1; gives the tunnel token
 Step 4  SMTP mailbox                  #83    needs step 1
 Step 5  Turnstile keys                #84    needs step 1
-Step 6  Sentry projects               #72    can wait until wave 6, but do it before the freeze
+Step 6  Sentry projects               #72    needed before the first start until #691 is merged
 Step 7  Write the .env files          #204   needs steps 2 to 6
 Step 8  Start the stack and check it  #204
 Step 9  Edge rate limits              #94    needs step 3
@@ -84,8 +94,20 @@ spam.
    priority, TTL. Take a screenshot too. Keep these files outside the repository.
    *Not tried yet. The menus of the old provider are not described here.*
 2. Lower the TTL of the MX, SPF, DKIM and DMARC records to the smallest value the provider allows.
-   Do this at least one day before the move. A low TTL makes a rollback fast.
-3. From any computer with `dig` (a DNS lookup tool), save what the world sees now. Replace
+   Do this at least one day before the move. A low TTL makes a correction fast.
+   Keep the old DNS zone and the account at the old provider active until the move is proven (end
+   of step 1.5). Do not cancel them earlier.
+3. If DNSSEC is on for `<domain>`, turn it off at the registrar now, at least one day before the
+   move. Resolvers remember the DS record (the DNSSEC link at the registry) for its TTL. Wait that
+   long. Then check:
+
+```
+dig +short DS <domain>
+```
+
+   You should see no output. Do not go to step 1.4 while a DS record is shown. A zone that moves
+   with DNSSEC still on can become unreachable for validating resolvers. *Not tried yet.*
+4. From any computer with `dig` (a DNS lookup tool), save what the world sees now. Replace
    `<selector>` with the DKIM selector in your records. If you do not know it, look at the DKIM record
    name in the old DNS page.
 
@@ -104,7 +126,7 @@ exist today. Write that down, so you do not look for it later.
 If it fails: `dig` is not installed. On Windows use `nslookup -type=MX <domain>` and
 `nslookup -type=TXT <domain>`.
 
-4. Send a test mail from an outside address to every mailbox on `<domain>`, and from each mailbox to
+5. Send a test mail from an outside address to every mailbox on `<domain>`, and from each mailbox to
    an outside address. Open the received message and look at "show original" or "view headers".
    Write down `spf=pass` and `dkim=pass` if they are there.
 
@@ -138,8 +160,7 @@ still holds the original until you change the name servers, so you can copy from
 
 1. In the Cloudflare **DNS Records** or **Overview** page, read the two name servers Cloudflare gave
    you.
-2. At the registrar of `<domain>`, turn **off** DNSSEC first if it is on. Cloudflare's guide says to
-   do this before the change.
+2. Check that DNSSEC is off and that `dig +short DS <domain>` prints nothing (step 1.1, point 3).
 3. Replace the name servers with the two from Cloudflare. Type them exactly.
 4. Wait. Cloudflare says it can take up to 24 hours. The domain shows **Active** on the **Domains**
    page, and Cloudflare sends an email.
@@ -166,7 +187,8 @@ diff before-dkim.txt after-dkim.txt
 diff before-dmarc.txt after-dmarc.txt
 ```
 
-You should see no output. The order of MX lines can differ. That is fine. A different value is not.
+You should see no output. The order of MX lines can differ, and so can the order of several TXT
+values. That is fine. A different value is not.
 
 Also ask the old name server directly, to be sure the old and the new answers agree:
 
@@ -179,14 +201,20 @@ Then send the test mails of step 1.1 again, in both directions. Look for `spf=pa
 
 ### 1.6 Go back
 
-If mail breaks and you cannot fix a record quickly:
+If mail breaks:
 
-1. At the registrar, put the old name servers back. Remove the Cloudflare ones.
-2. Wait for the low TTL (step 1.1, point 2). Mail is back when `dig +short NS <domain>` shows the old
-   name servers.
-3. Turn DNSSEC on again only if it was on before.
+1. First try the quick repair. Correct or add the wrong record in Cloudflare. This takes effect as
+   fast as the record's TTL.
+2. Only if that is not possible, put the old name servers back at the registrar and remove the
+   Cloudflare ones. This is slower. It depends on the TTL of the name server records at the registry,
+   and you cannot lower that TTL. It can take up to a day. Mail is back when
+   `dig +short NS <domain>` shows the old name servers. This is why the old zone and account must
+   stay active until the move is proven.
+3. Turn DNSSEC on again only if it was on before, and only after the name servers are stable.
 
-Mail sent during the switch can be delayed, not lost. Sending servers retry for several days.
+Mail sent while a record is wrong can be delayed, but it can also bounce for good. Sending servers
+retry for some days, but one wrong MX record can make some of them give up at once. Do the move
+outside busy hours and check mail at once.
 
 When mail works and the domain is stable, set the TTLs back to a normal value.
 
@@ -234,10 +262,12 @@ Actions pushes it, and the tag is the full 40-character commit SHA (`.github/wor
 Only you know whether the package is public. Check on GitHub: the repository page, **Packages**, the
 package, **Package settings**. Choose one:
 
-- Make the package **Public**. Then the VM needs no login. This is the simplest way.
+- Make the package **Public**. Then the VM needs no login. This is the simplest way, and we
+  recommend it.
 - Or keep it private and log in on each VM with a GitHub token that has only the `read:packages`
   scope: `docker login ghcr.io -u <github-user>`. Docker asks for the token. Do not put the token on
-  the command line, and do not store it in the repository.
+  the command line, and do not store it in the repository. Docker normally stores the token on the
+  VM without encryption, in `~/.docker/config.json`. That is why a public package is better.
 
 Check: `docker pull ghcr.io/wh1te-shad0w/tournaments:<tag>`. You should see "Status: Downloaded
 newer image" or "Image is up to date". If you see "denied" or "unauthorized", the package is private
@@ -261,19 +291,21 @@ To deploy a newer version of the Compose files later: `git -C /srv/tournaments/r
 
 ### 2.4 Who may read the `.env`
 
-Only `<deploy-user>` may read it. Create the empty file with the right rights *before* you put any
-secret in it:
+Only `<deploy-user>` may read it. Log in as `<deploy-user>` first. Create the empty file with the
+right rights *before* you put any secret in it. This command refuses to touch a file that already
+exists, because `install` would empty it:
 
 ```
 cd /srv/tournaments
-install -m 600 /dev/null .env
+[ -e .env ] && echo "already exists, stop" || install -m 600 /dev/null .env
 ls -l .env
 ```
 
 You should see `-rw-------` and `<deploy-user>` as the owner. Nobody else can read it. Check later
 with `stat -c '%a %U' /srv/tournaments/.env`. The answer must be `600 <deploy-user>`.
 
-Do not copy the file to a chat, an email or an issue. Do not print it with `cat` in a shared
+Keep a copy of the secrets in a password manager, because nothing else holds them. Do not copy the
+file to a chat, an email or an issue. Do not print it with `cat` in a shared
 terminal.
 
 ### 2.5 No inbound ports
@@ -360,7 +392,7 @@ its menus.*
    user name and password. Use the **submission port 587**, which starts without encryption and
    upgrades with STARTTLS. The code gives Nodemailer only host, port and login
    (`apps/server/src/lib/mailer.ts` lines 17 to 24) and does not set `secure`. Port 465 (encryption
-   from the first byte) may therefore not work. Not tried.
+   from the first byte) is not set up in the code, so use 587. We did not test 465.
 3. Check that the VM can reach the server (after step 2):
 
 ```
@@ -396,6 +428,9 @@ Official guide: <https://developers.cloudflare.com/turnstile/get-started/widget-
 6. Select **Create**. Copy the **site key** (public) and the **secret key** (private).
 7. Repeat for `<production-host>`.
 
+There are two widgets but one image, so one site key cannot serve both hosts. How the site key per
+host reaches the build is part of #699.
+
 Where the values go:
 
 | Key | Variable | Where it is used |
@@ -423,8 +458,9 @@ registrations start. With an empty
 ## Step 6. The Sentry projects and DSNs (#72)
 
 Goal: two free Sentry projects, one for the server and one for the web app (PLT-006). A DSN is the
-address that errors are sent to. *Not tried yet.* This can wait until wave 6, but do it before the
-freeze on 27 December.
+address that errors are sent to. *Not tried yet.* Until #691 is merged, the server stops when `SENTRY_DSN` is
+empty or absent, so the DSN must be filled in before the first start. After #691 it can wait, but do
+it before the freeze on 27 December.
 
 1. Log in to Sentry. Create a project for the server (platform **Node.js**), and a second project
    for the web app (platform **React**). Use separate projects for staging and production, or use
@@ -456,11 +492,23 @@ lines 38 to 48). A DSN in the usual form passes.
 Needs steps 2 to 6. Do the file on each VM separately. Never use the same secrets on staging and
 production. Never write a secret on the command line of a shared machine: use an editor.
 
-1. Start from the example. Read it, do not run it as is:
+1. Start from the example. Only for a **new** empty file (step 2.4), fill it from the example and
+   keep mode 600. Do not run this on a file that already holds secrets, because it overwrites them:
 
 ```
-cat /srv/tournaments/repo/compose/.env.example
+cd /srv/tournaments
+if [ -s .env ]; then echo "not empty, stop"; else cat repo/compose/.env.example > .env; fi
+stat -c '%a %U' .env
 ```
+
+   The `>` writes into the existing file, so the mode 600 stays. The example holds placeholders such
+   as `changeme`. Replace every one of them. The example lacks these variables that the code reads:
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ADMIN_1_EMAIL`,
+   `ADMIN_1_PASSWORD`, `ADMIN_1_NAME`, `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` and (at
+   build time) `VITE_TURNSTILE_SITE_KEY`. Add the ones you need as new lines. Compose passes the
+   SMTP and ADMIN values to the app only after #698 and #697.
+   A value that contains `$`, `#` or a quote must be in single quotes, for example
+   `SMTP_PASS='ab#cd$ef'`. Otherwise Compose changes it.
 
 2. Generate each secret with the command in the table below. Run the command, copy the output into
    the editor, and close the terminal when you finish. The commands print to the screen and are not
@@ -472,17 +520,17 @@ nano /srv/tournaments/.env
 ```
 
 4. Check the rights again: `stat -c '%a %U' /srv/tournaments/.env` shows `600 <deploy-user>`.
-5. Check that Compose accepts the file. This reads the files and prints the result, so **do not run
-   it where others can see the screen** (it prints the secrets):
+5. Check that Compose accepts the file:
 
 ```
 cd /srv/tournaments
 docker compose --env-file .env -f repo/compose/staging.yml config --quiet && echo OK
 ```
 
-You should see `OK`. If a required value is missing, Compose stops and says which one, for example
-`POSTGRES_PASSWORD must be set in .env` (the messages are in the Compose files). Use `config
---quiet` only. Without `--quiet` it prints every secret.
+You should see `OK`. `--quiet` prints nothing else, so no secret appears on the screen. If a
+required value is missing, Compose stops and says which one, for example
+`POSTGRES_PASSWORD must be set in .env` (the messages are in the Compose files). Never run the same
+command without `--quiet`: it prints every secret.
 
 6. The `.env` must **not** contain `VITE_` values. Those are used when the image is built, on GitHub,
    not on the VM (see below).
@@ -509,9 +557,9 @@ Compose does not pass has no effect on the VM.
 | `DATABASE_URL` | How the app and `migrate` reach Postgres. | `postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/<POSTGRES_DB>`. The host is `postgres`, the Compose service name. The user, password and database must equal the three values above. | Required. | Server | Yes (app and migrate) |
 | `BETTER_AUTH_SECRET` | Signs admin sessions and, today, also the referee cookie. | `openssl rand -hex 32` (64 characters). The server needs at least 32 (`env.ts` line 77). | Required by Compose. | Server | Yes |
 | `REFEREE_COOKIE_SECRET` | Meant to sign the referee cookie. | `openssl rand -hex 32`. At least 32 characters (`env.ts` line 78). | Required by Compose, but the code ignores it (#692). | Server | Yes |
-| `TURNSTILE_SECRET_KEY` | Turnstile secret, step 5. | From the Turnstile widget. | Required for real registration. | Server | Yes |
-| `TURNSTILE_SITE_KEY` | Turnstile site key. | From the widget. | The server only checks it; nothing reads it. Keep it equal to the build value. | Server | Yes |
-| `SENTRY_DSN` | Where the server sends errors, step 6. | From the server Sentry project. | Optional. Must be empty or absent; today an empty value stops the server (#691). | Server | Yes |
+| `TURNSTILE_SECRET_KEY` | Turnstile secret, step 5. | From the Turnstile widget. | Required for real registration. Until #691 is merged, neither empty nor absent works: fill it in. | Server | Yes |
+| `TURNSTILE_SITE_KEY` | Turnstile site key. | From the widget. | The server only checks it; nothing reads it. Keep it equal to the build value. Until #691 is merged, neither empty nor absent works: fill it in. | Server | Yes |
+| `SENTRY_DSN` | Where the server sends errors, step 6. | From the server Sentry project. | Optional after #691. Until #691 is merged, neither empty nor absent works: fill in a valid DSN. | Server | Yes |
 | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel token, step 3. | From the tunnel page. A secret. | Required. | Server (Compose) | Yes (both `cloudflared`) |
 | `SMTP_HOST` | Outgoing mail server. | From your mail provider, step 4. | Optional. Without it, no mail is sent. | Server | **No** (#698) |
 | `SMTP_PORT` | Its port. | `587`, step 4. | Optional, needs `SMTP_HOST`. | Server | **No** |
@@ -556,9 +604,9 @@ values changed.
 
 | Secret | How to change | What breaks |
 |---|---|---|
-| `BETTER_AUTH_SECRET` | New `openssl rand -hex 32`, edit `.env`, `up -d`. | Every admin is signed out and every referee must enter the PIN again (the referee cookie uses this secret today, #692). Passwords and data are not affected. |
+| `BETTER_AUTH_SECRET` | New `openssl rand -hex 32`, edit `.env`, `up -d`. | Every admin is signed out and every referee must enter the PIN again (the referee cookie uses this secret until #692 is merged). Do it outside event hours. Passwords and data are not affected. |
 | `REFEREE_COOKIE_SECRET` | Same. | Nothing today (#692). After that issue is fixed: every referee must enter the PIN again. |
-| `POSTGRES_PASSWORD` | Changing `.env` alone does **not** change the database. Postgres reads this value only when it creates the data volume the first time. Change the password inside the database: run `docker compose --env-file .env -f repo/compose/staging.yml exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>`, then type `\password <POSTGRES_USER>` and enter the new password. Then edit `POSTGRES_PASSWORD` and `DATABASE_URL` in `.env`, and run `up -d`. | If you edit `.env` first, the app cannot log in to the database. Do both, in this order. *Not tried yet.* |
+| `POSTGRES_PASSWORD` | Changing `.env` alone does **not** change the database. Postgres reads this value only when it creates the data volume the first time. Change the password inside the database: run `docker compose --env-file .env -f repo/compose/staging.yml exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>`, then type `\password <POSTGRES_USER>` and enter the new password. Then edit `POSTGRES_PASSWORD` and `DATABASE_URL` in `.env`, and run `up -d`. | The site is interrupted for a moment while `app` restarts. If you edit `.env` first, the app cannot log in to the database. Do both, in this order. Way back: run `\password` again with the old password, put the old values back in `.env` and run `up -d`. Keep the old password until the site works. *Not tried yet.* |
 | `CLOUDFLARE_TUNNEL_TOKEN` | In Cloudflare open the tunnel and refresh the token (look for **Refresh token** or similar). Put the new token in `.env`, `up -d`. | Until the new token is in place, the site is down. Do it outside event hours. *Not tried yet.* |
 | `TURNSTILE_SECRET_KEY` | In the widget, rotate the secret (look for **Rotate secret key**). Edit `.env`, `up -d`. | Registration is refused until both match. Do it outside event hours. |
 | SMTP password | Change at the mail provider, edit `.env`, `up -d`. | No mail until both match. |
@@ -612,8 +660,8 @@ dc exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "select extname fro
 ```
 
 You should see one row `unaccent` and one row `sk_sk_icu`. The stacks use the `postgres:16-alpine`
-image, but development uses `postgres:16`. Whether the Alpine image has the ICU collation that
-migration `0000` creates has not been checked. If `sk_sk_icu` is missing, tell us. *Not tried yet.*
+image. CI runs the migrations on that image, and the Slovak sort order was tried on it and is right.
+If `sk_sk_icu` is missing, tell us. This exact command on a VM is not tried yet.
 
 4. Check the app from inside the VM (the same test as the container health check):
 
@@ -637,9 +685,8 @@ section 6). If you see `502` or `1033`, the tunnel is not connected or the Servi
 
 7. There is no `/health` route yet (#256). Do not use that path for a check.
 8. Check that public sign-up is refused. Admin sign-in does not work until #697 is merged. After
-   that, creating an account through the public sign-up address must be refused. Try to create a test
-   account there with a synthetic address such as `test@example.test`. You should see a refusal and
-   no new account. If an account is created, stop and tell us. *Not tried yet.*
+   that, creating an account through the public sign-up address must be refused. The exact check
+   (the address and the command) follows here when #697 settles the path. *Not tried yet.*
 
 Roll back or deploy a new version: change `IMAGE_TAG` in `.env`, then run `dc up -d`. See
 `docs/development.md`, "Deployment and Rollback".
@@ -693,7 +740,9 @@ seconds**, counted by IP (Cloudflare's limits page:
 2. **Rule name:** `tournaments-edge`.
 3. **Expression** (use **Edit expression**):
    `(starts_with(http.request.uri.path, "/api/")) or (starts_with(http.request.uri.path, "/register"))`
-   and, if you want it only for staging, add `and http.host eq "<staging-host>"`.
+   The Free plan allows only the fields Path and Verified Bot in the expression. So do not add a
+   host filter. One rule covers staging and production on the same domain. It is not specific to
+   one host.
 4. **With the same characteristics:** **IP**.
 5. **When rate exceeds:** **3000** requests per **10 seconds**.
 6. **Then take action:** **Block**. **Duration:** **10 seconds** (the only value on Free).
@@ -703,18 +752,29 @@ If you have a Pro plan (two rules), you can split them:
 
 | Rule | Expression | Limit |
 |---|---|---|
-| Registration | path equals `/api/register` | 300 per 10 seconds per IP (the 280 above, rounded up) |
-| Everything else | path starts with `/api/` | 3000 per 10 seconds per IP |
+| Registration | `(http.request.uri.path eq "/api/register" or starts_with(http.request.uri.path, "/register")) and http.host eq "<staging-host>"` | 300 per 10 seconds per IP (the 280 above, rounded up) |
+| Everything else | `starts_with(http.request.uri.path, "/api/") and http.host eq "<staging-host>"` | 3000 per 10 seconds per IP |
+
+Use `((A) or (B)) and http.host eq "<host>"` when one rule must cover two paths. Make one set of
+rules for each host. The rule for `/api/` also matches `/api/register`, so a request counts against
+both rules.
 
 This rule is a safety net against floods from one address. It is not a fine control. The fine
-controls are in the server: a registration limit per IP and a limit on failed referee PIN tries per
-IP (PLT-004 item 1).
+controls are in the server:
 
-**Open point for the owner:** the server also limits registration per IP address
-(`apps/server/src/modules/registration/routes.ts` line 113). Players on the venue Wi-Fi share one IP
-address, so the server limit may refuse some of them. The edge rule does not change that. Players who
-register from home or on mobile data are not affected. The spec sets this limit (PLT-004 item 1), so
-this page does not change it. It needs your decision before the event.
+- Registration: 10 attempts per 10 minutes per IP address (PLT-004 item 1). Every `POST
+  /api/register` counts, failed ones too, because the limit runs before the form is checked
+  (`apps/server/src/modules/registration/routes.ts` lines 113 and 125).
+- Referee PIN: 5 wrong PINs per 10 minutes per **IP address**. The code counts by IP address, not by
+  device (`apps/server/src/modules/scoring/auth.ts` lines 138 to 144 and 162 on `origin/main`: the key
+  is `pin-fail:` plus the client IP). SCO-001 item 3 says per device. This is a difference between
+  the spec and the code. At the venue, all referees on one Wi-Fi address share one count of 5.
+
+**Open point for the owner:** about 70 players on the venue Wi-Fi share one IP address, but the
+server allows only 10 registration attempts per 10 minutes from one address. The rest are refused.
+The edge rule does not change that. Players who register from home or on mobile data are not
+affected. The spec sets this limit, so this page does not change it. It needs your decision before
+the event.
 
 ### Check the rule
 
