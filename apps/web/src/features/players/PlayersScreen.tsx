@@ -1,15 +1,16 @@
 import './players.css';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
+import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
-import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, type PlayersFilter } from './players-api';
+import { divisionOptionsKey, fetchDivisionOptions, fetchPlayers, playersKey, playersListPrefix, type AdminPlayer, type PlayersFilter } from './players-api';
 
 /** Pause after the last keystroke before the search is sent (ADM-003 AC2). */
 const SEARCH_DELAY_MS = 300;
@@ -24,11 +25,16 @@ function useDebounced<T>(value: T, delay: number): T {
   return settled;
 }
 
+/** The open form and the element that opened it, which gets the focus back when the form closes. */
+interface OpenForm {
+  mode: PlayerFormMode;
+  opener: HTMLElement | null;
+}
+
 /**
- * The admin players list (ADM-003 AC1 and AC2), in the prototype's `PlayersView` layout: toolbar, table, footer
- * with the count. Every player with name, age, sex, status, source and division; a name search that ignores
- * diacritics (answered by the server) and a division filter. The search text and the filter stay in component
- * state: they never go into the address bar or the logs.
+ * The admin players list (ADM-003 AC1 and AC2, REG-007 AC1 add and edit), in the prototype's `PlayersView` layout:
+ * toolbar, the add-and-edit form when open, table, footer with the count. The search text and the filter stay in
+ * component state: they never go into the address bar or the logs.
  */
 export function PlayersScreen() {
   const { t } = useTranslation('players');
@@ -36,6 +42,9 @@ export function PlayersScreen() {
   const [search, setSearch] = useState('');
   const [divisionId, setDivisionId] = useState('');
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
+  const [form, setForm] = useState<OpenForm | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const restoreFocusTo = useRef<HTMLElement | null>(null);
 
   const filter: PlayersFilter = {
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
@@ -58,11 +67,44 @@ export function PlayersScreen() {
 
   const rows = players.data ?? [];
   const divisionOptions = divisions.data ?? [];
-  const lookup: DivisionLookup = divisions.isError
-    ? { state: 'failed' }
-    : divisions.data
-      ? { state: 'ready', names: new Map(divisionOptions.map((division) => [division.id, division.name])) }
+  // Known names stay while a refresh fails: a loaded answer wins over the error state.
+  const lookup: DivisionLookup = divisions.data
+    ? { state: 'ready', names: new Map(divisionOptions.map((division) => [division.id, division.name])) }
+    : divisions.isError
+      ? { state: 'failed' }
       : { state: 'loading' };
+
+  // Focus goes back to the opener once the form has closed (REG-007 AC1, keyboard users).
+  useEffect(() => {
+    if (form === null && restoreFocusTo.current) {
+      restoreFocusTo.current.focus();
+      restoreFocusTo.current = null;
+    }
+  }, [form]);
+
+  function openAdd(opener: HTMLElement) {
+    setNotice(null);
+    setForm({ mode: { kind: 'add' }, opener });
+  }
+
+  function openEdit(player: AdminPlayer, opener: HTMLElement) {
+    setNotice(null);
+    setForm({ mode: { kind: 'edit', player }, opener });
+  }
+
+  function closeForm() {
+    restoreFocusTo.current = form?.opener ?? null;
+    setForm(null);
+  }
+
+  function saved(result: SaveResult) {
+    // The list is refreshed after every save; a new player enters the pool without a division, and an edit never
+    // moves a player, so the division options (names only) do not change.
+    void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
+    const text = result.kind === 'added' ? t('notice.added') : t('notice.edited');
+    setNotice(result.kind === 'added' && result.isDuplicate ? `${text} ${t('notice.duplicate')}` : text);
+    closeForm();
+  }
 
   function errorText(error: unknown): string {
     if (error instanceof RpcNetworkError) return t('states.error.network');
@@ -93,7 +135,7 @@ export function PlayersScreen() {
       <EmptyState title={t('states.empty.title')} detail={t('states.empty.detail')} />
     );
   } else {
-    body = <PlayersTable players={rows} divisions={lookup} />;
+    body = <PlayersTable players={rows} divisions={lookup} onEdit={(player, opener) => openEdit(player, opener)} />;
   }
 
   return (
@@ -128,7 +170,17 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
+          <button type="button" className="admin-primary-button" onClick={(event) => openAdd(event.currentTarget)} disabled={form !== null}>
+            <Plus aria-hidden="true" />
+            {t('form.openAdd')}
+          </button>
         </div>
+        {notice && (
+          <p className="admin-players-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {form && <PlayerForm key={form.mode.kind === 'edit' ? form.mode.player.id : 'add'} mode={form.mode} onClose={closeForm} onSaved={saved} />}
         {divisions.isError && (
           <div className="admin-players-error" role="alert">
             <p>{t('states.divisions.error')}</p>

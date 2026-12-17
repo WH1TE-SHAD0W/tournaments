@@ -19,23 +19,37 @@ const DIVISIONS = [
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Better Auth shapes (dist/api/routes/session.mjs): get-session answers {session, user} or null.
+// The list, the add and the edit routes share one mutable copy of the players, so a refresh shows what was saved.
 async function fakeServer(page: Page, opts: { players?: typeof PLAYERS; playersStatus?: number } = {}) {
+  const db = (opts.players ?? PLAYERS).map((p) => ({ ...p }));
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: DIVISIONS }) }),
   );
-  await page.route('**/api/admin/players**', (route) => {
+  await page.route('**/api/admin/players**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      const created = { id: `p${db.length + 10}`, ...body, phone: body.phone ?? null, email: body.email ?? null, status: 'active', source: 'admin', divisionId: null, personalTokenHash: 'hash-not-real', isDuplicate: false };
+      db.push(created as (typeof db)[number]);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: created, personalToken: 'test-token-not-real' }) });
+    }
+    if (request.method() === 'PATCH') {
+      const id = new URL(request.url()).pathname.split('/').pop();
+      const target = db.find((p) => p.id === id);
+      if (!target) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'NOT_FOUND' }) });
+      Object.assign(target, request.postDataJSON());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ player: target }) });
+    }
     if (opts.playersStatus && opts.playersStatus >= 300) {
       return route.fulfill({ status: opts.playersStatus, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR' }) });
     }
-    const url = new URL(route.request().url());
+    const url = new URL(request.url());
     const q = url.searchParams.get('q');
     const divisionId = url.searchParams.get('divisionId');
-    const list = (opts.players ?? PLAYERS).filter(
-      (p) => (!divisionId || p.divisionId === divisionId) && (!q || fold(p.name).includes(fold(q))),
-    );
+    const list = db.filter((p) => (!divisionId || p.divisionId === divisionId) && (!q || fold(p.name).includes(fold(q))));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
   });
 }
@@ -101,7 +115,46 @@ test('ADM-003 AC1: a failed answer shows the error with a way to retry', async (
   await expect(page.getByRole('button', { name: 'Skúsiť znova' })).toBeVisible();
 });
 
-test('ADM-003 AC1: the list is usable at phone size: targets are 44 px and the page does not scroll sideways', async ({ page }, testInfo) => {
+test('REG-007 AC1: an admin adds a player; the list shows the new player and the focus goes back to the button', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
+  const open = page.getByRole('button', { name: 'Pridať hráča' });
+  await open.click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toBeFocused();
+  await page.getByLabel(/Meno a priezvisko/).fill('Lucia Szabová');
+  await page.getByLabel(/^Vek/).fill('29');
+  await page.getByLabel(/^Pohlavie/).selectOption('F');
+  await page.locator('form.admin-form-grid').getByRole('button', { name: 'Pridať hráča' }).click();
+  await expect(page.getByText('Hráč bol pridaný.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Lucia Szabová/ })).toBeVisible();
+  await expect(page.locator('form.admin-form-grid')).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test('REG-007 AC1: an admin edits a player; only the changed name is saved and the list shows it', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }).click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Mária Kováčová');
+  await page.getByLabel(/Meno a priezvisko/).fill('Mária Balážová');
+  await page.getByRole('button', { name: 'Uložiť zmeny' }).click();
+  await expect(page.getByText('Zmeny boli uložené.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Mária Balážová/ })).toBeVisible();
+});
+
+test('REG-007 AC1: Escape asks before a form with changes is closed', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/admin/players');
+  await page.getByRole('button', { name: 'Pridať hráča' }).click();
+  await page.getByLabel(/Meno a priezvisko/).fill('Lucia');
+  await page.getByLabel(/Meno a priezvisko/).press('Escape');
+  await expect(page.getByText('Máte neuložené zmeny. Naozaj chcete formulár zavrieť?')).toBeVisible();
+  await page.getByRole('button', { name: 'Pokračovať v úprave' }).click();
+  await expect(page.locator('form.admin-form-grid')).toBeVisible();
+});
+
+test('ADM-003 AC1: the list and the form are usable at phone size: targets are 44 px and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
   await page.goto('/admin/players');
   await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
@@ -110,6 +163,8 @@ test('ADM-003 AC1: the list is usable at phone size: targets are 44 px and the p
     expect((await page.getByRole('searchbox').boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await page.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
+  await page.getByRole('button', { name: 'Pridať hráča' }).click();
+  await expect(page.getByLabel(/Meno a priezvisko/)).toBeVisible();
   // The table scrolls inside its panel; the page itself does not.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
