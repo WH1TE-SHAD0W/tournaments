@@ -5,8 +5,6 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { getClientIp } from '../rate-limit/service.js';
-import { DEVICE_ID_HEADER, deviceIdSchema } from '../scoring/device-id.js';
 import { listOpenFlags, raiseFlagBodySchema, raiseFlag, resolveFlag } from './service.js';
 
 const flagIdParamSchema = z.object({ id: z.string().uuid() });
@@ -26,10 +24,8 @@ async function readJson(c: Context): Promise<unknown> {
 export function createRefereeFlagRoutes(db: Db) {
   return new Hono().post('/:id/flag', createIdempotencyMiddleware(db), validateRequest({ body: raiseFlagBodySchema }), async (c) => {
     const input = raiseFlagBodySchema.parse(await readJson(c));
-    const device = deviceIdSchema.safeParse(c.req.header(DEVICE_ID_HEADER));
-    const phoneKey = device.success ? `d:${device.data}` : `ip:${getClientIp(c)}`;
     c.header('Cache-Control', 'no-store');
-    return c.json(await raiseFlag(db, c.req.param('id'), input, phoneKey), 201);
+    return c.json(await raiseFlag(db, c.req.param('id'), input), 201);
   });
 }
 

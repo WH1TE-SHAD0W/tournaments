@@ -51,11 +51,12 @@ async function world(db: Db) {
   const signin = await app.request('/api/referee/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
   const referee = signin.headers.get('set-cookie')!.split(';')[0];
   const admin = await signInAdmin(db, `admin${++n}@example.test`);
-  const flag = async (matchId: string, body: unknown, headers: Record<string, string> = {}, reqId = `r-${++n}`) => {
+  // The device id travels in the body (as for tap and undo); `x-device-id` in `headers` picks the phone.
+  const flag = async (matchId: string, body: object, headers: Record<string, string> = {}, reqId = `r-${++n}`) => {
     const res = await app.request(`/api/referee/matches/${matchId}/flag`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: referee, 'x-request-id': reqId, ...headers },
-      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', cookie: referee, 'x-request-id': reqId },
+      body: JSON.stringify({ deviceId: headers['x-device-id'] ?? 'phone-test', ...body }),
     });
     return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown>, headers: res.headers };
   };
@@ -63,7 +64,7 @@ async function world(db: Db) {
     const res = await app.request(`/api/admin/flags${path}`, { method, headers: { cookie, 'x-request-id': reqId } });
     return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown>, headers: res.headers };
   };
-  return { app, mk, flag, adminCall, admin };
+  return { app, mk, flag, adminCall, admin, referee };
 }
 
 const seq = async (db: Db, id: string) => (await db.select().from(tables).where(eq(tables.id, id)))[0].eventSeq;
@@ -85,8 +86,9 @@ describe('SCO-010 AC3 & AC4: a referee flags an issue', () => {
       expect([row.kind, row.refereeName, row.tableId, row.matchId, row.resolvedAt]).toEqual(['injury', REFEREE, 't1', m, null]);
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'flag.raise');
       expect(audit).toHaveLength(1);
-      expect([audit[0].who, audit[0].matchId]).toEqual(['referee', m]);
-      expect(JSON.stringify(audit)).not.toContain('Kollár');
+      // ADM-005: who is "referee" with the typed name and the device id, as for start, tap, undo and confirm.
+      expect([audit[0].who, audit[0].matchId]).toEqual([`referee: ${REFEREE} (phone-test)`, m]);
+      expect(JSON.stringify(audit[0].after)).not.toContain('Kollár');
       expect(await seq(db, 't1')).toBe(before + 1);
     } finally { await cleanup(); }
   }, 60000);
@@ -158,13 +160,40 @@ describe('SCO-010 AC3 & AC4: a referee flags an issue', () => {
       const w = await world(db);
       const m = await w.mk('t1', 'in_play');
       await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 't1'));
+      // endMatch takes a match that is already finished (main), so the race starts from completed: the flag is
+      // refused (409, the match is over) whichever runs first, and the end still goes through.
       await db.update(matches).set({ status: 'completed' }).where(eq(matches.id, m));
       const [a, b] = await Promise.all([
         w.flag(m, { kind: 'injury', refereeName: REFEREE }),
         tablesService.endMatch(db, m),
       ]);
-      expect(a.status).toBe(201);
+      expect(a.status).toBe(409);
       expect(b.freed).toBe(true);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('SCO-010 AC3: a flag on a match that is over (completed, walkover, retired, cancelled) is refused with 409 on matchId; the device id must be sent', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      for (const status of ['completed', 'walkover', 'retired', 'cancelled'] as const) {
+        const m = await w.mk('t1');
+        await db.update(matches).set({ status }).where(eq(matches.id, m));
+        expect(await w.flag(m, { kind: 'injury', refereeName: REFEREE }), status).toMatchObject({ status: 409, body: { code: 'INVALID_STATE', field: 'matchId' } });
+      }
+      for (const status of ['scheduled', 'called', 'in_play'] as const) {
+        const m = await w.mk('t1');
+        await db.update(matches).set({ status }).where(eq(matches.id, m));
+        expect((await w.flag(m, { kind: 'injury', refereeName: REFEREE })).status, status).toBe(201);
+      }
+      const m = await w.mk('t1');
+      const noDevice = await w.app.request(`/api/referee/matches/${m}/flag`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: w.referee, 'x-request-id': 'r-nodev' },
+        body: JSON.stringify({ kind: 'injury', refereeName: REFEREE }),
+      });
+      expect(noDevice.status).toBe(400);
+      expect(await db.select().from(issueFlags).where(eq(issueFlags.matchId, m))).toHaveLength(0);
     } finally { await cleanup(); }
   }, 60000);
 });
@@ -195,6 +224,30 @@ describe('TAB-006 AC2: the admin lists and resolves flags', () => {
       expect((await w.adminCall('GET', '', '')).status).toBe(401);
       expect((await w.adminCall('POST', `/${flags[1].id}/resolve`, '')).status).toBe(401);
       expect((await db.select().from(issueFlags).where(eq(issueFlags.id, flags[1].id as string)))[0].resolvedAt).toBeNull();
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-006 AC2: the list gives the match in a usable form (division and both player names), and a flag whose match was deleted still lists, with no match', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m1 = await w.mk('t1', 'called', 0, 1);
+      const m2 = await w.mk('t2', 'called', 2, 3);
+      await w.flag(m1, { kind: 'injury', refereeName: REFEREE });
+      await w.flag(m2, { kind: 'dispute', refereeName: REFEREE });
+      let flags = (await w.adminCall('GET', '')).body.flags as Array<Record<string, unknown>>;
+      expect(flags[0].match).toEqual({ stage: 'group', round: 1, status: 'called', divisionName: 'Muži', playerA: 'Jozef Horváth', playerB: 'Mária Kováčová' });
+      expect(flags[1].match).toMatchObject({ playerA: 'Peter Novák', playerB: 'Lucia Szabová' });
+
+      // The match row goes (its flags keep their table and name; the foreign key sets matchId to null).
+      await db.delete(matches).where(eq(matches.id, m2));
+      const after = await w.adminCall('GET', '');
+      expect(after.status).toBe(200);
+      flags = after.body.flags as Array<Record<string, unknown>>;
+      expect(flags.map((f) => [f.matchId, f.match, f.tableLabel, f.refereeName])).toEqual([
+        [m1, expect.objectContaining({ playerA: 'Jozef Horváth' }), 'Stôl 1', REFEREE],
+        [null, null, 'Stôl 2', REFEREE],
+      ]);
     } finally { await cleanup(); }
   }, 60000);
 
