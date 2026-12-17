@@ -90,6 +90,19 @@ export function loadPublicConfig(
   return inFlight;
 }
 
+/**
+ * Ask the server again (the retry button): a kept answer is dropped first, so a "not set up" answer
+ * is asked for once more and a changed setting is seen.
+ */
+export function reloadPublicConfig(
+  fetchConfig: FetchConfig = defaultFetchConfig,
+  timeoutMs: number = PUBLIC_CONFIG_TIMEOUT_MS,
+): Promise<PublicConfigState> {
+  loaded = null;
+  inFlight = null;
+  return loadPublicConfig(fetchConfig, timeoutMs);
+}
+
 /** Forget everything loaded (tests). */
 export function resetPublicConfig(): void {
   loaded = null;

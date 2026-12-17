@@ -61,8 +61,20 @@ function installTurnstile() {
 }
 let issue: (token: string) => void = () => {};
 
-function renderForm() {
-  const view = render(<PlayerRegistration />);
+function setup(tokens: string[]) {
+  tokensToIssue = [...tokens];
+  installTurnstile();
+  const realRender = window.turnstile!.render;
+  window.turnstile!.render = (container, options) => {
+    sitekeysSeen.push(options.sitekey);
+    issue = options.callback;
+    return realRender(container, options);
+  };
+}
+
+function renderForm(options: { production?: boolean } = {}) {
+  // The build flag cannot be stubbed here, so a production build is chosen by the prop the form takes.
+  const view = render(<PlayerRegistration isDevelopment={!options.production} />);
   // Capture the callback the form gave to the widget so that reset() can deliver a new token.
   const original = window.turnstile!.render;
   void original;
@@ -70,6 +82,8 @@ function renderForm() {
 }
 
 async function fillAndSubmit(name: string, age: string, sex: string) {
+  // The site key arrives from the server first; the widget (and its token) comes after it.
+  await waitFor(() => expect(sitekeysSeen.length).toBeGreaterThan(0));
   fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: name } });
   fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: age } });
   fireEvent.change(screen.getByLabelText(/sexLabel/), { target: { value: sex } });
@@ -169,16 +183,6 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     sitekeysSeen = [];
   });
 
-  function setup(tokens: string[]) {
-    tokensToIssue = [...tokens];
-    installTurnstile();
-    const realRender = window.turnstile!.render;
-    window.turnstile!.render = (container, options) => {
-      sitekeysSeen.push(options.sitekey);
-      issue = options.callback;
-      return realRender(container, options);
-    };
-  }
 
   it('PLT-002 AC3: the form takes its Turnstile site key from the real server, and the answer holds only the two settings', async () => {
     process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-from-server';
@@ -191,12 +195,13 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-from-server']));
     await fillAndSubmit('Eva Baláková', '30', 'Žena');
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    // The later tests count their own rows: this test's player is removed again.
+    await database.db.delete(players);
   }, 30_000);
 
   it('PLT-002 AC3: a production build without a key never uses the test key; it says so and tries again on request', async () => {
-    vi.stubEnv('DEV', false);
     setup(['valid-token']);
-    renderForm();
+    renderForm({ production: true });
     await waitFor(() => expect(screen.getByText('notSetUpText')).toBeTruthy());
     expect(sitekeysSeen).toEqual([]);
     expect((document.querySelector('.registration-submit') as HTMLButtonElement).disabled).toBe(true);
@@ -210,11 +215,10 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
   }, 30_000);
 
   it('PLT-002 AC3: when the request for the settings fails, the form says registration is not ready; then it works', async () => {
-    vi.stubEnv('DEV', false);
     process.env.TURNSTILE_SITE_KEY = 'made-up-site-key-after-retry';
     failConfig = 1;
     setup(['valid-token']);
-    renderForm();
+    renderForm({ production: true });
     await waitFor(() => expect(screen.getByText('notReadyText')).toBeTruthy());
     expect(sitekeysSeen).toEqual([]);
     expect((document.querySelector('.registration-submit') as HTMLButtonElement).disabled).toBe(true);
@@ -224,6 +228,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(configCalls).toBe(2);
     await fillAndSubmit('Ján Novák', '41', 'Muž');
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await database.db.delete(players);
   }, 30_000);
 
   it('REG-002 AC4: registers one player through the form and stores the personal link', async () => {
@@ -362,6 +367,8 @@ describe('REG-002 AC4: lost connection', () => {
     const seen: string[] = [];
     let calls = 0;
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      // The settings at start come from the real route; the answers to the form's questions are stubbed here.
+      if (String(input).includes('/api/config')) return app.request(String(input), init);
       if (!String(input).includes('/api/register')) return new Response('{}', { status: 404 });
       // The form's question about the optional fields (a GET) is not an attempt to register.
       if (init?.method !== 'POST') return new Response(JSON.stringify({ open: true, valid: true, fields: { phone: false, email: false } }), { status: 200 });
@@ -373,8 +380,7 @@ describe('REG-002 AC4: lost connection', () => {
         headers: { 'Content-Type': 'application/json' },
       });
     });
-    tokensToIssue = ['valid-token'];
-    installTurnstile();
+    setup(['valid-token']);
     renderForm();
     await fillAndSubmit('Zuzana Mrázová', '28', 'Žena');
     await waitFor(() => expect(screen.getByText('errors.connectionError')).toBeTruthy());
@@ -387,5 +393,5 @@ describe('REG-002 AC4: lost connection', () => {
     expect(seen[0]).toBe(seen[1]);
     cleanup();
     vi.unstubAllGlobals();
-  });
+  }, 30_000);
 });

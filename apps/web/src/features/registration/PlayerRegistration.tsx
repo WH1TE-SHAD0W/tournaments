@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { RpcError } from "@/lib/rpc";
 import { handOverPersonalToken, storePersonalLink } from "@/lib/personal-link";
 import { handOverRegistrationStatus } from "@/lib/registration-handover";
-import { loadPublicConfig, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
+import { loadPublicConfig, reloadPublicConfig, turnstileKeyFor, type TurnstileKey } from "@/lib/public-config";
 
 declare global {
   interface Window {
@@ -50,7 +50,7 @@ async function loadFormState(registrationKey: string): Promise<FormState | null>
   }
 }
 
-export function PlayerRegistration() {
+export function PlayerRegistration({ isDevelopment = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true }: { isDevelopment?: boolean } = {}) {
   const navigate = useNavigate();
   const { t } = useTranslation("registration");
   const [name, setName] = useState("");
@@ -78,13 +78,16 @@ export function PlayerRegistration() {
   // The Turnstile site key comes from the server at run time (#699). A production build never uses Cloudflare's test key:
   // without a key the form says that registration is not ready and offers to try again (the server still decides).
   const [keyState, setKeyState] = useState<TurnstileKey | { status: "loading" }>({ status: "loading" });
-  const loadKey = useCallback(() => {
-    setKeyState({ status: "loading" });
-    const isDevelopment = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true;
-    void loadPublicConfig().then((state) => setKeyState(turnstileKeyFor(state, isDevelopment)));
-  }, []);
+  const loadKey = useCallback(
+    (again: boolean) => {
+      setKeyState({ status: "loading" });
+      const load = again ? reloadPublicConfig : loadPublicConfig;
+      void load().then((state) => setKeyState(turnstileKeyFor(state, isDevelopment)));
+    },
+    [isDevelopment],
+  );
   useEffect(() => {
-    loadKey();
+    loadKey(false);
   }, [loadKey]);
   const siteKey = keyState.status === "key" ? keyState.siteKey : null;
 
@@ -504,7 +507,7 @@ export function PlayerRegistration() {
               ) : (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
                   <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
-                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={loadKey}>{t("tryAgainBtn")}</button>
+                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={() => loadKey(true)}>{t("tryAgainBtn")}</button>
                 </div>
               )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
