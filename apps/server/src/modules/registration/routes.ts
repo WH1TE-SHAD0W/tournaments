@@ -7,7 +7,7 @@ import { addPlayerSchema, editPlayerSchema, importPreviewSchema, playerIdParamSc
 import { createIdempotencyMiddleware, createReplayMiddleware } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
-import { verifyTurnstileToken, type TurnstileResult } from './turnstile.js';
+import { checkTurnstileToken, type TurnstileResult } from './turnstile.js';
 import { createRateLimitMiddleware, getClientIp } from '../rate-limit/service.js';
 import { loadEnv } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
@@ -157,7 +157,7 @@ export function createPublicRegistrationRoutes(db: Db, options: PublicRegistrati
   // new id is counted, so fresh ids cannot be used to flood. A 429 never reaches the idempotency
   // middleware (the limiter answers first), so it is not stored and a retry after waiting works.
   const replayFirst = createReplayMiddleware(db);
-  const verifyTurnstile = options.verifyTurnstile ?? verifyTurnstileToken;
+  const verifyTurnstile = options.verifyTurnstile ?? checkTurnstileToken;
 
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {

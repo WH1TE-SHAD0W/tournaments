@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
 import { createPublicRegistrationRoutes } from '../routes.js';
-import { verifyTurnstileToken } from '../turnstile.js';
+import { checkTurnstileToken } from '../turnstile.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { createTournamentRoutes } from '../../tournament/routes.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
@@ -246,15 +246,15 @@ describe('PLT-004 AC1 & REG-004: a crowd registering from one IP address', () =>
     }
   });
 
-  it('REG-002 AC3: verifyTurnstileToken tells unreachable, slow or erroring (unavailable) from a refusal (invalid)', async () => {
+  it('REG-002 AC3: checkTurnstileToken tells unreachable, slow or erroring (unavailable) from a refusal (invalid)', async () => {
     process.env.TURNSTILE_SECRET_KEY = 'test-secret-not-real';
     try {
       const reply = (ok: boolean, success: boolean) => async () => ({ ok, json: async () => ({ success }) });
-      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(true, true))).toBe('valid');
-      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(true, false))).toBe('invalid');
-      expect(await verifyTurnstileToken('token-not-real', '198.51.100.1', reply(false, false))).toBe('unavailable');
-      expect(await verifyTurnstileToken('token-not-real', undefined, async () => { throw new Error('network down'); })).toBe('unavailable');
-      expect(await verifyTurnstileToken('', undefined, reply(true, true))).toBe('invalid');
+      expect(await checkTurnstileToken('token-not-real', '198.51.100.1', reply(true, true))).toBe('valid');
+      expect(await checkTurnstileToken('token-not-real', '198.51.100.1', reply(true, false))).toBe('invalid');
+      expect(await checkTurnstileToken('token-not-real', '198.51.100.1', reply(false, false))).toBe('unavailable');
+      expect(await checkTurnstileToken('token-not-real', undefined, async () => { throw new Error('network down'); })).toBe('unavailable');
+      expect(await checkTurnstileToken('', undefined, reply(true, true))).toBe('invalid');
     } finally {
       delete process.env.TURNSTILE_SECRET_KEY;
     }

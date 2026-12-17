@@ -7,7 +7,7 @@ export type TurnstileResult = 'valid' | 'invalid' | 'unavailable';
 
 export type TurnstileFetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
 
-export async function verifyTurnstileToken(
+export async function checkTurnstileToken(
   token: string | undefined,
   remoteIp?: string,
   fetchImpl: TurnstileFetch = fetch,
@@ -55,4 +55,9 @@ export async function verifyTurnstileToken(
   } catch {
     return 'unavailable';
   }
+}
+
+/** True only for a valid token (a refusal and an unreachable service are both false). */
+export async function verifyTurnstileToken(token: string | undefined, remoteIp?: string): Promise<boolean> {
+  return (await checkTurnstileToken(token, remoteIp)) === 'valid';
 }
