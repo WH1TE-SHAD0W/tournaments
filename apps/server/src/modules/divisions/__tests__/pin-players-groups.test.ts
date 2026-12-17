@@ -198,6 +198,7 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
       expect(await code(service.placePlayerInGroup(db, 'nope', { playerId: ids[0], groupId: groupA.id }))).toMatchObject({ status: 404 });
 
       await db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, ids[7]));
+      await db.delete(groupMemberships).where(eq(groupMemberships.playerId, ids[7]));
       expect(await code(service.placePlayerInGroup(db, 'div-a', { playerId: ids[7], groupId: groupA.id }))).toMatchObject({ status: 400, field: 'playerId' });
 
       await service.lockDivisionGroupsAndGenerateFixtures(db, 'div-a');
@@ -232,7 +233,7 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
   it('DIV-006 AC2: every change writes an audit entry with the player id, and a repeated request id changes nothing', async () => {
     const { db, cleanup, ids } = await setup(8);
     try {
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next())));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
       const post = (path: string, rid: string, body: unknown) =>
         app.request(`/api/divisions/div-a/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-request-id': rid }, body: JSON.stringify(body) });
 
@@ -374,7 +375,13 @@ describe('DIV-006 AC2: pre-assign and pin players and groups', () => {
       const locked = await membershipsOf(db, 'div-a');
       const expectedMatches = locked.sizes.reduce((n, k) => n + (k * (k - 1)) / 2, 0);
       const { matches } = await import('../../scoring/schema.js');
-      expect((await db.select().from(matches)).length).toBe(expectedMatches);
+      const matchRows = await db.select().from(matches);
+      expect(matchRows.length).toBe(expectedMatches);
+      for (const m of matchRows) {
+        // Both players of every match sit in the match's own group in the final layout.
+        expect(locked.byPlayer.get(m.playerAId!)!.groupId).toBe(m.groupId);
+        expect(locked.byPlayer.get(m.playerBId!)!.groupId).toBe(m.groupId);
+      }
       expect(locked.gs.every((g) => g.locked)).toBe(true);
     } finally {
       await cleanup();

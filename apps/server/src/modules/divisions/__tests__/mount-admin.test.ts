@@ -33,12 +33,31 @@ describe('DIV-006 AC2: divisions router is mounted under the admin API', () => {
       const adminCookie = await signIn(db, 'admin@example.test', 'admin');
       expect(refereeCookie).not.toBe('');
 
+      // Every route of the divisions router.
       const calls: Array<{ method: string; path: string; body?: unknown }> = [
         { method: 'GET', path: '/api/admin/divisions' },
+        { method: 'POST', path: '/api/admin/divisions', body: {} },
+        { method: 'PATCH', path: '/api/admin/divisions/div-a', body: {} },
+        { method: 'DELETE', path: '/api/admin/divisions/div-a' },
+        { method: 'POST', path: '/api/admin/divisions/merge', body: {} },
+        { method: 'POST', path: '/api/admin/divisions/move-players', body: {} },
+        { method: 'POST', path: '/api/admin/divisions/split', body: {} },
+        { method: 'GET', path: '/api/admin/divisions/suggestion' },
+        { method: 'POST', path: '/api/admin/divisions/suggestion/accept', body: {} },
+        { method: 'GET', path: '/api/admin/divisions/div-a/group-sizes' },
+        { method: 'POST', path: '/api/admin/divisions/div-a/draw', body: {} },
+        { method: 'POST', path: '/api/admin/divisions/div-a/lock', body: {} },
+        { method: 'POST', path: '/api/admin/divisions/div-a/start', body: {} },
+        { method: 'PATCH', path: '/api/admin/divisions/div-a/stage', body: { stage: 'started' } },
+        { method: 'POST', path: '/api/admin/divisions/swap', body: {} },
+        { method: 'POST', path: '/api/admin/divisions/move', body: {} },
         { method: 'POST', path: '/api/admin/divisions/div-a/place-player', body: { playerId, groupNumber: 1 } },
         { method: 'POST', path: '/api/admin/divisions/div-a/pin-player', body: { playerId, pinned: true } },
         { method: 'POST', path: '/api/admin/divisions/div-a/pin-group', body: { groupId: 'x', pinned: true } },
       ];
+      const placeIndex = calls.findIndex((c) => c.path.endsWith('/place-player'));
+      const pinIndex = calls.findIndex((c) => c.path.endsWith('/pin-player'));
+      const pinGroupIndex = calls.findIndex((c) => c.path.endsWith('/pin-group'));
       const send = (c: (typeof calls)[number], cookie: string | undefined, rid: string) =>
         app.request(c.path, {
           method: c.method,
@@ -54,12 +73,12 @@ describe('DIV-006 AC2: divisions router is mounted under the admin API', () => {
       expect((await app.request('/api/divisions')).status).toBe(404);
 
       expect((await send(calls[0], adminCookie, 'rid-a0')).status).toBe(200);
-      expect((await send(calls[1], adminCookie, 'rid-a1')).status).toBe(200);
+      expect((await send(calls[placeIndex], adminCookie, 'rid-a1')).status).toBe(200);
       const { auditEntries } = await import('../../audit/schema.js');
       expect((await db.select().from(auditEntries)).find((a) => a.what === 'division.place_player')?.who).toBe('admin@example.test');
-      expect((await send(calls[2], adminCookie, 'rid-a2')).status).toBe(200);
+      expect((await send(calls[pinIndex], adminCookie, 'rid-a2')).status).toBe(200);
       // Unknown group: the endpoint is reached and refuses with a code, not 401.
-      expect((await send(calls[3], adminCookie, 'rid-a3')).status).toBe(404);
+      expect((await send(calls[pinGroupIndex], adminCookie, 'rid-a3')).status).toBe(404);
     } finally {
       await cleanup();
     }

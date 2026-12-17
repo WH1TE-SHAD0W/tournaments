@@ -60,8 +60,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const adminApi = new Hono()
     .use('*', adminMiddleware)
     .route('/players', createRegistrationRoutes(database))
-    // The admin middleware above already guards every route here, so the router's own auth hook is a pass-through (auth runs once).
-    .route('/divisions', createDivisionsRoutes(database, (_c, next) => next()))
+    // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
+    .route('/divisions', createDivisionsRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));

@@ -1,4 +1,4 @@
-import type { Context, Next } from 'hono';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { createDivisionsService } from './service.js';
@@ -15,12 +15,16 @@ function actorOf(c: Context): string {
   return user?.email || 'admin@tournaments.sk';
 }
 
-export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
+/**
+ * Divisions router. It is mounted only under `/api/admin` (app.ts), whose admin middleware guards every
+ * route here, including the reads; the router has no auth layer of its own.
+ */
+export function createDivisionsRoutes(db: Db) {
   const service = createDivisionsService();
   const idempotency = createIdempotencyMiddleware(db);
   const app = new Hono();
 
-  // Public list divisions
+  // List divisions (admin only: the router is mounted under /api/admin)
   app.get('/', async (c) => {
     const tournamentId = c.req.query('tournamentId') || 'current';
     const list = await service.listDivisions(db, tournamentId);
@@ -47,11 +51,10 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin create division
   app.post(
     '/',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: createDivisionSchema }),
     async (c) => {
-      const input = await c.req.json();
+      const input = createDivisionSchema.parse(await c.req.json());
       const created = await service.createDivision(db, input, actorOf(c));
       return c.json({
         id: created.id,
@@ -74,15 +77,11 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin update (rename / reshape) division
   app.patch(
     '/:id',
-    adminAuthMiddleware,
     idempotency,
+    validateRequest({ body: updateDivisionSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const rawJson = await c.req.json();
-      const parsed = updateDivisionSchema.safeParse(rawJson);
-      if (!parsed.success) {
-        throw parsed.error;
-      }
+      const parsed = { data: updateDivisionSchema.parse(await c.req.json()) };
       const updated = await service.updateDivision(db, id, parsed.data, actorOf(c));
       return c.json({
         id: updated.id,
@@ -105,7 +104,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin delete division
   app.delete(
     '/:id',
-    adminAuthMiddleware,
     idempotency,
     async (c) => {
       const id = c.req.param('id');
@@ -117,7 +115,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin merge divisions (DIV-003)
   app.post(
     '/merge',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: mergeDivisionsSchema }),
     async (c) => {
@@ -144,7 +141,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin move players between divisions (DIV-003)
   app.post(
     '/move-players',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: movePlayersSchema }),
     async (c) => {
@@ -157,7 +153,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin split division (DIV-003)
   app.post(
     '/split',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: splitDivisionSchema }),
     async (c) => {
@@ -184,7 +179,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin get division suggestions (DIV-002)
   app.get(
     '/suggestion',
-    adminAuthMiddleware,
     async (c) => {
       const tournamentId = c.req.query('tournamentId') || 'current';
       const includeAssigned = c.req.query('includeAssigned') === 'true';
@@ -196,7 +190,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin accept or edit the suggested division split (DIV-002 AC2-3, PLT-001)
   app.post(
     '/suggestion/accept',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: acceptSplitSchema }),
     async (c) => {
@@ -210,7 +203,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin get division group sizes and small division options (DIV-005)
   app.get(
     '/:id/group-sizes',
-    adminAuthMiddleware,
     async (c) => {
       const id = c.req.param('id') || '';
       const result = await service.getDivisionGroupSizes(db, id);
@@ -221,7 +213,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin run or re-run group draw (DIV-006)
   app.post(
     '/:id/draw',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: runDrawSchema }),
     async (c) => {
@@ -235,7 +226,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin place a player in a group on purpose (DIV-006 AC2)
   app.post(
     '/:id/place-player',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: placePlayerSchema }),
     async (c) => {
@@ -247,7 +237,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin pin or unpin a player (DIV-006 AC2)
   app.post(
     '/:id/pin-player',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: pinPlayerSchema }),
     async (c) => {
@@ -259,7 +248,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin pin or unpin a whole group (DIV-006 AC2)
   app.post(
     '/:id/pin-group',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: pinGroupSchema }),
     async (c) => {
@@ -271,7 +259,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin lock groups and generate Berger fixtures (DIV-008)
   app.post(
     '/:id/lock',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: lockGroupsSchema }),
     async (c) => {
@@ -284,7 +271,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin start a division: generates groups, closes division registration, records start time (DIV-004 AC3, REG-006 AC2-3)
   app.post(
     '/:id/start',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: startDivisionSchema }),
     async (c) => {
@@ -311,6 +297,7 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
         },
         groups: result.groups,
         memberships: result.memberships,
+        unevenWarning: result.unevenWarning,
         lockedSummary: result.lockedSummary,
       });
     }
@@ -318,7 +305,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
 
   app.patch(
     '/:id/stage',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: updateDivisionStageSchema }),
     async (c) => {
@@ -350,7 +336,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin swap players between groups (DIV-007)
   app.post(
     '/swap',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: swapPlayersSchema }),
     async (c) => {
@@ -363,7 +348,6 @@ export function createDivisionsRoutes(db: Db, adminAuthMiddleware: (c: Context, 
   // Admin move player between groups (DIV-007)
   app.post(
     '/move',
-    adminAuthMiddleware,
     idempotency,
     validateRequest({ body: movePlayerSchema }),
     async (c) => {
