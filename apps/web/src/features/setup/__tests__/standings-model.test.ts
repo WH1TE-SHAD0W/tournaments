@@ -49,9 +49,18 @@ describe('RUL-008: the order of the ranking criteria', () => {
     expect(standingsOf({}).tiebreakOrder).toEqual([...order]);
   });
 
-  it('RUL-008 AC2: a stored order that is not the four criteria once each is not used; the default is', () => {
+  it('RUL-008 AC2: a stored order that names only some criteria is shown in its stored order, the missing ones after it, and a save writes all four', () => {
+    const partial = standingsOf({ tiebreakOrder: ['set_diff', 'head_to_head'] });
+    expect(partial.tiebreakOrder).toEqual(['set_diff', 'head_to_head', 'matches_won', 'point_diff']);
+    expect(partial.orderPartial).toBe(true);
+    expect(standingsPatch(partial, toStandingsForm(partial))).toEqual({ tiebreakOrder: [...partial.tiebreakOrder] });
+    expect(standingsOf({ tiebreakOrder: [...order] }).orderPartial).toBe(false);
+  });
+
+  it('RUL-008 AC2: a stored order with an unknown or repeated criterion is not a valid order; the default is shown', () => {
     expect(standingsOf({ tiebreakOrder: ['set_diff', 'set_diff', 'point_diff', 'head_to_head'] }).tiebreakOrder).toEqual([...order]);
     expect(standingsOf({ tiebreakOrder: ['admin_decision'] }).tiebreakOrder).toEqual([...order]);
+    expect(standingsOf({ tiebreakOrder: ['admin_decision'] }).orderPartial).toBe(false);
   });
 
   it('RUL-008 AC2: a moved criterion swaps with its neighbour; a move past either end changes nothing', () => {

@@ -209,7 +209,7 @@ describe('REG-005: the registration settings panel on the setup screen', () => {
     expect(cap().value).toBe('80');
   });
 
-  it('ADM-002 AC2: a lost answer keeps the attempt: the retry sends the same request id and the change is applied once', async () => {
+  it('PLT-001 AC2: a lost answer keeps the attempt: the retry sends the same request id and the change is applied once', async () => {
     const server = fakeServer(storedNow({ playerCap: 40 }), { loseNext: true });
     renderPanel();
     await waitFor(() => expect(cap().value).toBe('40'));
@@ -224,7 +224,7 @@ describe('REG-005: the registration settings panel on the setup screen', () => {
     expect(server.stored.settings.playerCap).toBe(90);
   });
 
-  it('ADM-002 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
+  it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
     const server = fakeServer(storedNow({ playerCap: 40 }), { answerNext: { status: 522, code: 'INTERNAL_ERROR' } });
     renderPanel();
     await waitFor(() => expect(cap().value).toBe('40'));

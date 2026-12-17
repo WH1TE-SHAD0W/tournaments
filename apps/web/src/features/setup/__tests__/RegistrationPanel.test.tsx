@@ -176,7 +176,7 @@ describe('REG-001: the registration window panel', () => {
     expect(qrImage().length).toBeGreaterThan(0);
   });
 
-  it('ADM-002 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id and then opens', async () => {
+  it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id and then opens', async () => {
     const state = closedState();
     const { patches, refuseNext } = fakeServer(state);
     renderPanel(state);

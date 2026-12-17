@@ -347,7 +347,7 @@
       "saved": "Nastavenie registrácie je uložené.",
       "unchanged": "Nastavenie registrácie sa nezmenilo.",
       "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
-      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova.",
       "validation": {
         "capInvalid": "Limit musí byť kladné celé číslo, alebo nechajte pole prázdne."
       }
@@ -376,7 +376,7 @@
       "saved": "Body a poradie sú uložené.",
       "unchanged": "Body a poradie sa nezmenili.",
       "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
-      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova.",
       "validation": {
         "pointsInvalid": "Body musia byť celé čísla 0 alebo viac.",
         "orderInvalid": "Každé kritérium poradia musí byť zaradené práve raz."

@@ -13,6 +13,8 @@ export interface StandingsSettings {
   playedLossPoints: number;
   walkoverLossPoints: number;
   tiebreakOrder: RankingCriterion[];
+  /** True when the stored order named only some criteria: the screen shows all four, and the next save writes all four. */
+  orderPartial: boolean;
 }
 
 /** The typed points are text; the order is the list as the admin arranged it. */
@@ -30,6 +32,7 @@ export const DEFAULT_STANDINGS: StandingsSettings = {
   playedLossPoints: 1,
   walkoverLossPoints: 0,
   tiebreakOrder: [...RANKING_CRITERIA],
+  orderPartial: false,
 };
 
 const isCriterion = (value: unknown): value is RankingCriterion => (RANKING_CRITERIA as readonly unknown[]).includes(value);
@@ -39,16 +42,23 @@ export function standingsOf(settings: unknown): StandingsSettings {
   const record = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
   const points = record.standingsPoints && typeof record.standingsPoints === 'object' ? (record.standingsPoints as Record<string, unknown>) : {};
   const whole = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
+  // The server takes any list of the criteria (RUL-008 AC2), and ranks by the list it holds. A list that names only some of
+  // them keeps its stored order, with the missing criteria after it, so the screen shows the order in use. A list with an
+  // unknown or repeated value is not a valid order: the default is shown.
   const order = Array.isArray(record.tiebreakOrder) ? record.tiebreakOrder : null;
+  const valid = order !== null && order.every(isCriterion) && new Set(order).size === order.length;
+  const stored = valid ? (order as RankingCriterion[]) : null;
   const tiebreakOrder =
-    order !== null && order.length === RANKING_CRITERIA.length && order.every(isCriterion) && new Set(order).size === order.length
-      ? (order as RankingCriterion[])
-      : [...DEFAULT_STANDINGS.tiebreakOrder];
+    stored === null
+      ? [...DEFAULT_STANDINGS.tiebreakOrder]
+      : [...stored, ...RANKING_CRITERIA.filter((criterion) => !stored.includes(criterion))];
+  const orderPartial = stored !== null && stored.length < RANKING_CRITERIA.length;
   return {
     winPoints: whole(points.winPoints, DEFAULT_STANDINGS.winPoints),
     playedLossPoints: whole(points.playedLossPoints, DEFAULT_STANDINGS.playedLossPoints),
     walkoverLossPoints: whole(points.walkoverLossPoints, DEFAULT_STANDINGS.walkoverLossPoints),
     tiebreakOrder,
+    orderPartial,
   };
 }
 
@@ -102,6 +112,9 @@ export function standingsPatch(saved: StandingsSettings, form: StandingsForm): R
   if (walkoverLossPoints !== saved.walkoverLossPoints) points.walkoverLossPoints = walkoverLossPoints;
   const patch: Record<string, unknown> = {};
   if (Object.keys(points).length > 0) patch.standingsPoints = points;
-  if (form.tiebreakOrder.some((criterion, index) => criterion !== saved.tiebreakOrder[index])) patch.tiebreakOrder = [...form.tiebreakOrder];
+  // A partial stored order is sent whole on the next save, even if the admin changed nothing else.
+  if (saved.orderPartial || form.tiebreakOrder.some((criterion, index) => criterion !== saved.tiebreakOrder[index])) {
+    patch.tiebreakOrder = [...form.tiebreakOrder];
+  }
   return Object.keys(patch).length === 0 ? null : patch;
 }

@@ -191,7 +191,7 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     expect(orderItems()[1]).toMatch(/Rozdiel bodov/);
   });
 
-  it('RUL-007 AC2: a lost answer keeps the attempt: the retry sends the same request id and the change is applied once', async () => {
+  it('PLT-001 AC2: a lost answer keeps the attempt: the retry sends the same request id and the change is applied once', async () => {
     const server = fakeServer(storedNow(), { loseNext: true });
     renderPanel();
     await waitFor(() => expect(field(/^Výhra$/).value).toBe('2'));
@@ -206,7 +206,7 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     expect(server.stored.settings.standingsPoints).toMatchObject({ winPoints: 3 });
   });
 
-  it('RUL-008 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
+  it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
     const server = fakeServer(storedNow(), { answerNext: { status: 524, code: 'INTERNAL_ERROR' } });
     renderPanel();
     await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
