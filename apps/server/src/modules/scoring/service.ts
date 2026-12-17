@@ -181,9 +181,23 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  * Order: tables by label (numeric aware: "9" before "10"); in a table in play, called, then the queue by
  * position; `rest` (a called or live match with no table) by division name, round, id.
  */
+/**
+ * The referee's list as ONE snapshot (repeatable read, read only): the rows and the finished sets of the live matches
+ * agree with each other, as `readRefereeMatchState` does for one match.
+ */
 export async function listRefereeMatches(
   db: Db,
   options: { deviceId?: string } = {},
+): Promise<RefereeMatchList> {
+  return db.transaction((tx) => listRefereeMatchesIn(tx as unknown as Db, options), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+}
+
+async function listRefereeMatchesIn(
+  db: Db,
+  options: { deviceId?: string },
 ): Promise<RefereeMatchList> {
   const pa = alias(players, 'player_a');
   const pb = alias(players, 'player_b');
