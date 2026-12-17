@@ -88,8 +88,14 @@ export class MatchConflictError extends AppError {
 
 /** Read the referee-safe current state of a match, or `null` when it does not exist. */
 export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: string): Promise<RefereeMatchState | null> {
-  const [m] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
-  if (!m) return null;
+  // The lock state is decided by the database's clock, the same one the takeover and the lock expiry use (SCO-004 AC1).
+  const [row] = await db
+    .select({ m: matches, lockedNow: sql<boolean>`${matches.lockExpiry} > clock_timestamp()` })
+    .from(matches)
+    .where(eq(matches.id, matchId))
+    .limit(1);
+  if (!row) return null;
+  const m = row.m;
   const [live] = await db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, matchId)).limit(1);
   const finished = await db
     .select()
@@ -108,7 +114,7 @@ export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: s
     playerAId: m.playerAId,
     playerBId: m.playerBId,
     winnerId: m.winnerId,
-    locked: m.lockExpiry !== null && m.lockExpiry.getTime() > Date.now(),
+    locked: row.lockedNow === true,
     live: live
       ? {
           currentSet: live.currentSet,

@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -113,8 +114,14 @@ export function createRefereeMatchRoutes(db: Db) {
  */
 export function createAdminMatchRoutes(db: Db) {
   const idempotent = createIdempotencyMiddleware(db);
+  // The admin check runs before the request id is looked up, so a stored reply never goes to someone not signed in.
+  const requireAdmin = createMiddleware(async (c, next) => {
+    adminEmailOf(c);
+    await next();
+  });
   return new Hono().post(
     '/:id/takeover',
+    requireAdmin,
     idempotent,
     validateRequest({ body: adminTakeoverBodySchema }),
     async (c) => {

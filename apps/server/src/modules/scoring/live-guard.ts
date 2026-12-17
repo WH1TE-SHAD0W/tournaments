@@ -5,7 +5,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import { MatchConflictError } from './match-version.js';
 import { games } from './schema.js';
 import { parseUndoHistory } from './undo-history.js';
-import { MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './start-match.js';
+import { MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
 
 export interface LiveMatchRow {
   status: string;

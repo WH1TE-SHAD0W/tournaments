@@ -12,7 +12,7 @@ import { setHistoryOf } from './undo-history.js';
 import { liveMatchStates } from './live-schema.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, updateMatchGuarded } from './match-version.js';
 import { games } from './schema.js';
-import { MatchBusyError } from './start-match.js';
+import { MatchBusyError } from './lock-constants.js';
 
 /** Body of `POST /matches/:id/confirm-set` (SCO-006 AC2). The request id travels in the `x-request-id` header. */
 export const confirmSetBodySchema = z.object({

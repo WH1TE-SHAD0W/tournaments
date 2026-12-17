@@ -13,7 +13,7 @@ import { ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { deviceIdSchema } from './device-id.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
-import { MatchBusyError } from './start-match.js';
+import { MatchBusyError } from './lock-constants.js';
 import { isLockTimeout, loadLiveMatch, lockExpirySql } from './live-guard.js';
 import { setHistoryOf } from './undo-history.js';
 

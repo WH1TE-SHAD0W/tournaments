@@ -222,7 +222,7 @@ describe('SCO-004: taking over a locked match', () => {
       expect(k.status).toBe(200);
       expect(await k.json()).toMatchObject({ takeover: { match: { live: { pointsA: 1, lastTapSeq: 1 } } } });
       expect(await live(f)).toMatchObject({ pointsA: 1, lastTapSeq: 1 });
-      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(1);
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(2);
     } finally {
       await cleanup();
     }
@@ -244,7 +244,7 @@ describe('SCO-004: taking over a locked match', () => {
       expect(t.status).toBe(409);
       expect(await t.json()).toMatchObject({ code: 'MATCH_LOCKED', match: { version: 2, live: { pointsA: 0, lastTapSeq: 0 } } });
       expect(await live(f)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
-      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(0);
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(1);
     } finally {
       await cleanup();
     }
@@ -352,6 +352,100 @@ describe('SCO-004 AC3: the admin can always take over', () => {
       const f = await setup(db);
       const res = await adminTakeover(f, { version: 1, deviceId: '' });
       expect(res.status).toBe(400);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-004 review fixes: own expiry, refresh event, repeats, races, unknown match', () => {
+  it('SCO-004 AC1: the holder of an expired lock may take it again (its phone was idle), without confirmation', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { lockExpiry: new Date(Date.now() - 1000) });
+      const res = await takeover(f, takeBody({ deviceId: 'device-1', confirmed: false }));
+      expect(res.status).toBe(200);
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 2 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC2 & LIV-002 AC2: a referee takeover sends one refresh event for the match on the table in the same transaction', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await takeover(f, takeBody())).status).toBe(200);
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC2: a repeated takeover with the same request id returns the first answer and moves the lock once', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const rid = randomUUID();
+      const first = await post(f, 'takeover', takeBody(), rid);
+      const second = await post(f, 'takeover', takeBody({ deviceId: 'device-3' }), rid);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(await second.json()).toEqual(await first.json());
+      expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-2', version: 2 });
+      expect((await db.select().from(auditEntries)).filter((a) => a.what === 'match.takeover')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC4 & LIV-003 AC4: after the takeover the old device cannot confirm a set; it is refused with MATCH_LOCKED and the state', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { pointsA: 11, pointsB: 4, lastTapSeq: 0 });
+      expect((await takeover(f, takeBody())).status).toBe(200);
+      const res = await post(f, 'confirm-set', { version: 1, seq: 1, deviceId: 'device-1' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'MATCH_LOCKED', match: { version: 2, live: { pointsA: 11, pointsB: 4 } } });
+      expect((await db.select().from(games).where(eq(games.matchId, f.id)))[0].endedAt).toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC2 & SCO-006 AC2: a takeover racing a set confirmation: exactly one wins, the other is refused with the state', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, {}, { pointsA: 11, pointsB: 4, lastTapSeq: 0 });
+      const [take, confirm] = await Promise.all([
+        takeover(f, takeBody()),
+        post(f, 'confirm-set', { version: 1, seq: 1, deviceId: 'device-1' }),
+      ]);
+      expect([take.status, confirm.status].sort()).toEqual([200, 409]);
+      const loser = take.status === 409 ? take : confirm;
+      const body = (await loser.json()) as { code: string; match: { version: number } };
+      expect(['MATCH_LOCKED', 'STALE_VERSION']).toContain(body.code);
+      expect(body.match.version).toBe(2);
+      expect((await matchRow(f)).version).toBe(2);
+      const game = (await db.select().from(games).where(eq(games.matchId, f.id)))[0];
+      expect(game.endedAt !== null).toBe(confirm.status === 200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-001 AC1 & SCO-004 AC2: a takeover of a match that does not exist is 404 NOT_FOUND and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await f.app.request(`/api/referee/matches/${randomUUID()}/takeover`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: f.cookie, 'x-request-id': randomUUID() },
+        body: JSON.stringify(takeBody()),
+      });
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ code: 'NOT_FOUND' });
       expect(await matchRow(f)).toMatchObject({ lockDeviceId: 'device-1', version: 1 });
     } finally {
       await cleanup();

@@ -2,12 +2,12 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import type { DbTransaction } from '../../lib/events.js';
+import { events, type DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout, lockExpirySql } from './live-guard.js';
 import { MatchConflictError, matchVersionSchema, readRefereeMatchStateIn, runMatchMutation, updateMatchGuarded, type RefereeMatchState } from './match-version.js';
-import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './start-match.js';
+import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
 
 /**
  * Body of `POST /matches/:id/takeover` (SCO-004 AC2). The request id travels in the `x-request-id` header.
@@ -62,8 +62,10 @@ interface TakeoverArgs {
  * An admin needs neither the confirmation nor an expired lock. Then one guarded update moves the lock (device,
  * expiry 2 minutes from the database's time; a referee also sets the typed name) and raises the version, so the old
  * device's next tap, with the old device id, is refused. The undo history stays in the live row, so the new holder
- * can undo the last point. One audit entry with both device ids; names only in `who`. No live event: the lock holder
- * and the referee name are in no public view and the score did not change.
+ * can undo the last point. One audit entry with both device ids; names only in `who`.
+ * A referee takeover changes the referee name that public screens show (SCO-003 AC3, DSH-007 AC2, LIV-002 AC2), so it
+ * also sends a `refresh` event (`what: 'match'`) on the table's channel in the same transaction. An admin takeover
+ * changes no name and sends none; the score never changes, so no score event either.
  */
 async function takeOver(db: Db, matchId: string, args: TakeoverArgs, options: { lockTimeoutMs?: number }) {
   try {
@@ -83,7 +85,8 @@ async function takeOver(db: Db, matchId: string, args: TakeoverArgs, options: { 
         throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       }
       if (m.status !== 'in_play' || !m.table_id) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
-      if (m.lock_device_id === args.deviceId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      // The holder cannot take over from itself while its lock is live. An expired lock of its own is simply renewed by a tap.
+      if (m.lock_device_id === args.deviceId && !m.lock_expired) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       if (args.actor.kind === 'referee' && !m.lock_expired && !args.actor.confirmed) {
         throw new MatchConflictError(matchId, ERROR_CODES.MATCH_LOCKED);
       }
@@ -102,13 +105,15 @@ async function takeOver(db: Db, matchId: string, args: TakeoverArgs, options: { 
         what: 'match.takeover',
         matchId,
         before: { version: m.version, lockDeviceId: m.lock_device_id, lockExpired: m.lock_expired },
-        after: {
-          version: updated.version,
-          lockDeviceId: args.deviceId,
-          by: args.actor.kind,
-          confirmed: args.actor.kind === 'referee' ? args.actor.confirmed : true,
-        },
+        after: args.actor.kind === 'referee'
+          ? { version: updated.version, lockDeviceId: args.deviceId, by: 'referee', confirmed: args.actor.confirmed }
+          : { version: updated.version, lockDeviceId: args.deviceId, by: 'admin' },
       });
+
+      if (args.actor.kind === 'referee') {
+        // The referee name is on the public screens: tell the table's channel (same transaction, LIV-002 AC2).
+        await events.emit(tx as DbTransaction, m.table_id, { kind: 'refresh', what: 'match' });
+      }
 
       const match = await readRefereeMatchStateIn(tx as DbTransaction, matchId);
       return { version: updated.version, match: match! };
