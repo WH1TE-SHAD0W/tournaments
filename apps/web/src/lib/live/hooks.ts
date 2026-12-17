@@ -6,6 +6,7 @@ import {
   type LiveClient,
   type LiveConnectionState,
   type LiveTableLoader,
+  type LiveTableStatus,
 } from './client';
 import { liveKeys } from './keys';
 import type { LiveTableEntry } from './protocol';
@@ -14,6 +15,10 @@ import type { LiveTableEntry } from './protocol';
  * React side of the shared socket. A screen calls `useLiveTables(ids)` (the tables it shows) or
  * `useLiveAllTables(ids)` (TV, Groups, Playoffs: every table, given the list it knows) and reads the
  * data with ordinary queries under `liveKeys`. `useLiveTable(id)` does both for one table.
+ * `useLiveConnection()` says whether the socket is open and since when; the polling while it is down is
+ * #318 and the offline badge is #360, both built on that and on `useLiveTableStatus(id)` (is this
+ * table's data current). The tab being hidden (#294) and the seen events and gaps (#295) are handled
+ * inside the client.
  */
 
 let defaultClient: LiveClient | null = null;
@@ -28,7 +33,7 @@ export function configureLiveClient(options: { loadTable?: LiveTableLoader }): v
 export function getLiveClient(): LiveClient {
   defaultClient ??= createLiveClient({
     queryClient: appQueryClient,
-    loadTable: (id) => defaultLoader?.(id) ?? null,
+    loadTable: (id, signal) => defaultLoader?.(id, signal) ?? null,
   });
   return defaultClient;
 }
@@ -79,6 +84,16 @@ export function useLiveTable(tableId: string): LiveTableEntry | undefined {
     queryFn: skipToken, // filled by the live client, never fetched by the query itself
     staleTime: Infinity,
   }).data;
+}
+
+/** `'current'` while the socket is open and the table's data is up to date, else `'stale'` (also a refused table). */
+export function useLiveTableStatus(tableId: string): LiveTableStatus {
+  const client = useLiveClient();
+  return useSyncExternalStore(
+    client.subscribeTables,
+    () => client.tableStatus(tableId),
+    () => 'stale',
+  );
 }
 
 /** Connected or not, and since when; polling (#294) and the offline badge (#295) read this. */

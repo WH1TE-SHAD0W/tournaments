@@ -99,8 +99,11 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
   }
 }
 
-/** The server accepts only these ids (hub `tableIdSchema`); anything else is never sent. */
-export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/**
+ * The server accepts these ids (hub `tableIdSchema`, up to 64); the channel is named `table_<id>` and a
+ * Postgres identifier holds 63 characters, so at most 57 are sent. Anything else is never sent.
+ */
+export const TABLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,57}$/;
 
 /** The score part of a table's entry, as carried by a score event. */
 export interface LiveScore {

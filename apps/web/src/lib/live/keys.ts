@@ -47,5 +47,5 @@ export function refreshTargets(event: Pick<LiveRefreshEvent, 'what'>): RefreshTa
   }
 }
 
-/** After a gap or a resync anything may have been missed: everything that belongs to a table. */
-export const ALL_REFRESH: RefreshTargets = refreshTargets({ what: 'stage' });
+/** What a gap, a resync or a new connection may have left old: the keys that are not one table's entry. */
+export const SHARED_KEYS: readonly QueryKey[] = [liveKeys.tables(), liveKeys.standings(), liveKeys.bracket()];

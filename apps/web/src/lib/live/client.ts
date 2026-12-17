@@ -1,5 +1,5 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { ALL_REFRESH, liveKeys, refreshTargets, type RefreshTargets } from './keys';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { liveKeys, refreshTargets, SHARED_KEYS } from './keys';
 import {
   parseServerMessage,
   scoreOf,
@@ -13,18 +13,26 @@ import {
  * shared by every component. A component calls `watch(tableIds)` and later `release()`; a counter per
  * table decides what the socket follows. Events write into the TanStack Query cache (`keys.ts`).
  *
- * Rules the code keeps (review of the server side):
+ * Rules the code keeps:
  * - Reconnect after a random delay, spread over several seconds at first and growing to about 30 s;
  *   the growth is reset only by a connection that stayed up for a while. 1006 is treated like 1012 and
  *   1013 (a refused handshake is reported as 1006 too); after 1008 wait minutes.
- * - Table data is loaded only after the server's `subscribed`; events that are not newer than the loaded
- *   state are dropped; a gap in `seq` reloads the table; `resync` reloads every table shown, after a
- *   random delay.
+ * - Table data is loaded only after the server's `subscribed` (the last one, if the table was left and
+ *   followed again); events that are not newer than the loaded state are dropped, but what a refresh
+ *   event names (standings, bracket, table list) is invalidated even then, because the snapshot covers
+ *   only the table. A gap in `seq` reloads the table; `resync` reloads every table shown, after a random
+ *   delay. A snapshot older than an event seen is loaded again after a second.
+ * - After every (re)connection the standings, the bracket and the table list are invalidated once,
+ *   when the tables are subscribed: the screen's first fetch may be older than the subscription.
+ * - A socket that looks open but is dead is found: about every 30 s (and at once on `online`) a
+ *   `subscribe` for a followed table is sent again; every message must be answered within 15 s or the
+ *   socket is treated as failed. A load has a deadline too and gets an abort signal. A load that
+ *   fails is tried again for as long as the table is followed, with a growing delay.
  * - The socket is closed while the tab is hidden and while nothing is watched.
  * - At most 32 tables and 50 messages per 10 s per socket (the server allows 60); a table the server
  *   refuses is not asked for again on that socket, except an unknown one (INVALID_TABLE: a new table
  *   needs up to 15 s to be known), which is asked for a few more times. UNAVAILABLE (no database yet)
- *   is treated like a failed connection. A snapshot older than an event seen is loaded again after 1 s.
+ *   is treated like a failed connection.
  */
 
 export const LIVE_LIMITS = {
@@ -43,19 +51,36 @@ export const LIVE_LIMITS = {
   policyWaitMaxMs: 300_000,
   /** `resync`: every phone reloads at a random moment in this window. */
   resyncSpreadMs: 3_000,
-  /** Reload of one table: retries after a failure, and the least time between two reloads. */
+  /** Reload of a table after an event or a gap: a random delay up to this, and at least this far apart. */
+  reloadJitterMs: 500,
+  minReloadGapMs: 1_000,
+  /** A load that fails: tried again after this plus a random part that doubles each time, to the cap. */
   loadRetryMinMs: 2_000,
   loadRetrySpreadMs: 4_000,
-  loadRetries: 3,
-  minReloadGapMs: 1_000,
+  loadRetryMaxMs: 60_000,
+  /** A load gets this long before it is aborted and counted as failed. */
+  loadDeadlineMs: 15_000,
+  /** Events kept while a table loads; more than this and the table is reloaded instead. */
+  maxBufferedEvents: 200,
+  /** A snapshot older than an event seen is asked for again, at most this many times in a row. */
+  staleRetries: 5,
   /** A table unknown to the server (brand new): ask again this many times, this far apart. */
   unknownTableRetries: 3,
   unknownTableRetryMinMs: 5_000,
   unknownTableRetrySpreadMs: 5_000,
+  /** In all, per socket (the server counts unknown ids as bad messages). */
+  unknownTableBudget: 10,
+  /** Check that the socket is alive: about this often; an answer must come within `answerDeadlineMs`. */
+  heartbeatMs: 30_000,
+  /** The server may wait 10 s for its database before it answers `UNAVAILABLE`. */
+  answerDeadlineMs: 15_000,
 } as const;
 
-/** Loads a table's state; returns null when no snapshot is available (then only events fill the entry). */
-export type LiveTableLoader = (tableId: string) => Promise<LiveTableEntry> | null;
+/**
+ * Loads a table's state (the snapshot route, #209); the signal aborts a load that takes too long.
+ * Returns null when no snapshot is available (then only events fill the entry).
+ */
+export type LiveTableLoader = (tableId: string, signal: AbortSignal) => Promise<LiveTableEntry> | null;
 
 export interface LiveSocket {
   readonly readyState: number;
@@ -72,6 +97,11 @@ export interface VisibilitySource {
   subscribe(listener: () => void): () => void;
 }
 
+/** Tells when the browser says the network is back (the `online` event). */
+export interface OnlineSource {
+  subscribe(listener: () => void): () => void;
+}
+
 export interface LiveClientOptions {
   queryClient: QueryClient;
   /** Loads the current state of a table (the snapshot route, #209). Without it only events fill the entry. */
@@ -80,11 +110,12 @@ export interface LiveClientOptions {
   url?: string | (() => string);
   createSocket?: (url: string) => LiveSocket;
   visibility?: VisibilitySource;
+  online?: OnlineSource;
   random?: () => number;
   now?: () => number;
 }
 
-/** What the connection is doing; polling (LIV-006) and the offline badge build on this. */
+/** What the connection is doing; polling (#318) and the offline badge (#360) build on this. */
 export interface LiveConnectionState {
   /** The socket is open. */
   connected: boolean;
@@ -93,6 +124,9 @@ export interface LiveConnectionState {
   /** A socket is wanted: something is watched and the tab is visible. False means idle, not broken. */
   wanted: boolean;
 }
+
+/** `current`: connected and the table's data is up to date. `stale`: anything else (also a refused table). */
+export type LiveTableStatus = 'current' | 'stale';
 
 export interface LiveWatch {
   /** Replaces the table ids this handle follows (a table added to the list is followed from now on). */
@@ -107,18 +141,37 @@ interface TableState {
   phase: Phase;
   /** Sequence number of the newest state held; null until known. */
   seq: number | null;
+  /** The highest sequence number any event of this table has shown. */
+  seen: number;
   buffer: LiveEvent[];
   generation: number;
   reloadTimer: ReturnType<typeof setTimeout> | null;
+  loadTimer: ReturnType<typeof setTimeout> | null;
+  abort: AbortController | null;
   reloadAgain: boolean;
   lastLoadAt: number;
   failures: number;
+  staleTries: number;
+}
+
+type Action = 'subscribe' | 'unsubscribe';
+interface Message {
+  action: Action;
+  table: string;
+  /** Sent only to see whether the socket still answers. */
+  probe: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 export interface LiveClient {
   watch(tableIds: readonly string[]): LiveWatch;
   getConnection(): LiveConnectionState;
   subscribeConnection(listener: () => void): () => void;
+  /** Whether a table's data is up to date; changes are announced through `subscribeTables`. */
+  tableStatus(tableId: string): LiveTableStatus;
+  subscribeTables(listener: () => void): () => void;
+  /** Reloads a followed table's state under the same sequence rules as an event would (for polling, #318). */
+  reloadTable(tableId: string): void;
   /** Tables the socket follows now (for tests and diagnostics). */
   followedTables(): string[];
   dispose(): void;
@@ -132,8 +185,17 @@ function defaultUrl(): string {
 const documentVisibility: VisibilitySource = {
   isVisible: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
   subscribe(listener) {
+    if (typeof document === 'undefined') return () => undefined;
     document.addEventListener('visibilitychange', listener);
     return () => document.removeEventListener('visibilitychange', listener);
+  },
+};
+
+const windowOnline: OnlineSource = {
+  subscribe(listener) {
+    if (typeof window === 'undefined') return () => undefined;
+    window.addEventListener('online', listener);
+    return () => window.removeEventListener('online', listener);
   },
 };
 
@@ -142,19 +204,22 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
   const visibility = options.visibility ?? documentVisibility;
+  const online = options.online ?? windowOnline;
   const createSocket =
-    options.createSocket ??
-    ((url: string) => new WebSocket(url) as unknown as LiveSocket);
+    options.createSocket ?? ((url: string) => new WebSocket(url) as unknown as LiveSocket);
   const L = LIVE_LIMITS;
 
   /** Per table: how many handles follow it (insertion order = order of asking). */
   const counters = new Map<string, number>();
   const handles = new Set<{ ids: Set<string> }>();
+  /** Tables that lost their last follower; their cache entry goes when the follower did not come back. */
+  const leaving = new Set<string>();
   const states = new Map<string, TableState>();
   /** Tables the server refused on the current socket. */
   const refused = new Set<string>();
   const unknownRetries = new Map<string, number>();
   const unknownTimers = new Set<ReturnType<typeof setTimeout>>();
+  let unknownBudget: number = L.unknownTableBudget;
 
   let socket: LiveSocket | null = null;
   let disposed = false;
@@ -165,18 +230,26 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   let stableTimer: ReturnType<typeof setTimeout> | null = null;
   let resyncTimer: ReturnType<typeof setTimeout> | null = null;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
-  let outbox: Array<{ action: 'subscribe' | 'unsubscribe'; table: string }> = [];
-  let inflight: Array<{ action: 'subscribe' | 'unsubscribe'; table: string }> = [];
+  let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+  let probeCursor = 0;
+  let sharedRefreshed = false;
+  let outbox: Message[] = [];
+  let inflight: Message[] = [];
   let sentAt: number[] = [];
 
   let connection: LiveConnectionState = { connected: false, since: now(), wanted: false };
   const listeners = new Set<() => void>();
+  const tableListeners = new Set<() => void>();
+  function notifyTables(): void {
+    for (const l of [...tableListeners]) l();
+  }
   function setConnection(patch: Partial<LiveConnectionState>): void {
     const next = { ...connection, ...patch };
     if (next.connected === connection.connected && next.wanted === connection.wanted) return;
     if (next.connected !== connection.connected) next.since = now();
     connection = next;
     for (const l of [...listeners]) l();
+    notifyTables();
   }
 
   const desired = (): string[] => {
@@ -187,6 +260,10 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     return out.slice(0, L.maxTables);
   };
   const anyWatched = (): boolean => [...counters.values()].some((n) => n > 0);
+
+  function invalidate(keys: readonly QueryKey[]): void {
+    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
+  }
 
   function scheduleReconcile(): void {
     if (reconcileQueued || disposed) return;
@@ -204,39 +281,61 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   }
 
   function dropSocketState(): void {
-    for (const s of states.values()) if (s.reloadTimer) clearTimeout(s.reloadTimer);
+    for (const s of states.values()) {
+      if (s.reloadTimer) clearTimeout(s.reloadTimer);
+      if (s.loadTimer) clearTimeout(s.loadTimer);
+      s.abort?.abort();
+    }
     states.clear();
+    for (const m of [...inflight, ...outbox]) if (m.timer) clearTimeout(m.timer);
     outbox = [];
     inflight = [];
     sentAt = [];
     refused.clear();
     unknownRetries.clear();
+    unknownBudget = L.unknownTableBudget;
     for (const t of unknownTimers) clearTimeout(t);
     unknownTimers.clear();
+    sharedRefreshed = false;
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = null;
     if (stableTimer) clearTimeout(stableTimer);
     stableTimer = null;
     if (resyncTimer) clearTimeout(resyncTimer);
     resyncTimer = null;
+    if (heartbeatTimer) clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+
+  function detach(ws: LiveSocket, reason: string): void {
+    ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
+    try {
+      ws.close(1000, reason);
+    } catch {
+      // already closed
+    }
   }
 
   function closeSocket(): void {
     const ws = socket;
     socket = null;
-    if (ws) {
-      ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
-      try {
-        ws.close(1000, 'idle');
-      } catch {
-        // already closed
-      }
-    }
+    if (ws) detach(ws, 'idle');
     dropSocketState();
+  }
+
+  /** The followers of a table that left in the meantime are gone for good: its cache entry goes too. */
+  function releaseLeft(): void {
+    for (const id of leaving) {
+      if ((counters.get(id) ?? 0) > 0) continue;
+      queryClient.removeQueries({ queryKey: liveKeys.table(id), exact: true });
+      queryClient.setQueryDefaults(liveKeys.table(id), {});
+    }
+    leaving.clear();
   }
 
   function reconcile(): void {
     if (disposed) return;
+    releaseLeft();
     const want = anyWatched() && visibility.isVisible();
     if (!want) {
       clearTimers();
@@ -269,6 +368,28 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     return L.reconnectMinMs + random() * (window - L.reconnectMinMs);
   }
 
+  function scheduleHeartbeat(): void {
+    if (heartbeatTimer) clearTimeout(heartbeatTimer);
+    heartbeatTimer = setTimeout(
+      () => {
+        heartbeatTimer = null;
+        probe();
+        if (socket) scheduleHeartbeat();
+      },
+      L.heartbeatMs * (0.9 + 0.2 * random()),
+    );
+  }
+
+  /** Asks again for a followed table (the hub answers `subscribed`); a missing answer fails the socket. */
+  function probe(): void {
+    const ws = socket;
+    if (!ws || ws.readyState !== OPEN) return;
+    const followed = [...states].filter(([, s]) => s.phase !== 'subscribing').map(([id]) => id);
+    if (followed.length === 0) return;
+    const table = followed[probeCursor++ % followed.length]!;
+    enqueue('subscribe', table, true);
+  }
+
   function connect(): void {
     const url = typeof options.url === 'function' ? options.url() : (options.url ?? defaultUrl());
     let ws: LiveSocket;
@@ -285,6 +406,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       stableTimer = setTimeout(() => {
         attempt = 0;
       }, L.stableAfterMs);
+      scheduleHeartbeat();
       syncSubscriptions();
     };
     ws.onmessage = (ev) => {
@@ -311,10 +433,21 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     };
   }
 
+  /** Drops the socket as if the connection had failed and tries again after the growing random delay. */
+  function failSocket(): void {
+    const ws = socket;
+    if (!ws) return;
+    socket = null;
+    detach(ws, 'failed');
+    dropSocketState();
+    setConnection({ connected: false });
+    scheduleReconnect(backoff());
+  }
+
   // ---- outgoing messages, under the server's rate limit ----
 
-  function enqueue(action: 'subscribe' | 'unsubscribe', table: string): void {
-    outbox.push({ action, table });
+  function enqueue(action: Action, table: string, isProbe = false): void {
+    outbox.push({ action, table, probe: isProbe, timer: null });
     flush();
   }
 
@@ -332,6 +465,10 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       sentAt.push(t);
       inflight.push(m);
       ws.send(JSON.stringify({ action: m.action, table: m.table }));
+      // every message is answered (also an error): an answer that does not come means a dead socket
+      m.timer = setTimeout(() => {
+        if (socket === ws && inflight.includes(m)) failSocket();
+      }, L.answerDeadlineMs);
     }
     if (outbox.length > 0) {
       flushTimer = setTimeout(flush, Math.max(1, sentAt[0]! + L.messageWindowMs - t));
@@ -344,6 +481,8 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     for (const [id, s] of [...states]) {
       if (wantSet.has(id)) continue;
       if (s.reloadTimer) clearTimeout(s.reloadTimer);
+      if (s.loadTimer) clearTimeout(s.loadTimer);
+      s.abort?.abort();
       states.delete(id);
       enqueue('unsubscribe', id);
     }
@@ -352,31 +491,58 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       states.set(id, {
         phase: 'subscribing',
         seq: null,
+        seen: -1,
         buffer: [],
         generation: 0,
         reloadTimer: null,
+        loadTimer: null,
+        abort: null,
         reloadAgain: false,
         lastLoadAt: 0,
         failures: 0,
+        staleTries: 0,
       });
       enqueue('subscribe', id);
     }
+    notifyTables();
   }
 
   // ---- incoming ----
+
+  /** Takes the oldest unanswered message of this kind out of the list (and stops its deadline). */
+  function answered(action: Action, table: string): Message | undefined {
+    const i = inflight.findIndex((m) => m.action === action && m.table === table);
+    if (i < 0) return undefined;
+    const [m] = inflight.splice(i, 1);
+    if (m!.timer) clearTimeout(m!.timer);
+    return m;
+  }
+
+  /** Once the subscriptions of this connection are answered: what the screens fetched earlier is old. */
+  function refreshSharedOnce(): void {
+    if (sharedRefreshed || states.size === 0) return;
+    if ([...inflight, ...outbox].some((m) => m.action === 'subscribe' && !m.probe)) return;
+    sharedRefreshed = true;
+    invalidate(SHARED_KEYS);
+  }
 
   function onFrame(data: unknown): void {
     const msg = parseServerMessage(data);
     if (!msg) return;
     switch (msg.type) {
       case 'subscribed': {
+        answered('subscribe', msg.table);
         const s = states.get(msg.table);
-        inflight = removeFirst(inflight, 'subscribe', msg.table);
-        if (s && s.phase === 'subscribing') void load(msg.table, s);
+        // Only the answer to the last subscribe of a table counts: after a quick leave and return the
+        // first answer comes from before the unsubscribe and says nothing about the second.
+        const later = [...inflight, ...outbox].some((m) => m.table === msg.table);
+        if (s && s.phase === 'subscribing' && !later) void load(msg.table, s);
+        refreshSharedOnce();
+        notifyTables();
         return;
       }
       case 'unsubscribed':
-        inflight = removeFirst(inflight, 'unsubscribe', msg.table);
+        answered('unsubscribe', msg.table);
         return;
       case 'event':
         onEvent(msg.event);
@@ -388,6 +554,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         // The server answers every message with exactly one frame, in order, so an error belongs to
         // the oldest message still unanswered.
         const m = inflight.shift();
+        if (m?.timer) clearTimeout(m.timer);
         if (msg.code === 'UNAVAILABLE') {
           // the server has no database yet: the same as a failed connection
           failSocket();
@@ -396,10 +563,16 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         if (m?.action === 'subscribe') {
           refused.add(m.table);
           const s = states.get(m.table);
-          if (s?.reloadTimer) clearTimeout(s.reloadTimer);
+          if (s) {
+            if (s.reloadTimer) clearTimeout(s.reloadTimer);
+            if (s.loadTimer) clearTimeout(s.loadTimer);
+            s.abort?.abort();
+          }
           states.delete(m.table);
           if (msg.code === 'INVALID_TABLE') retryUnknownTable(m.table);
         }
+        refreshSharedOnce();
+        notifyTables();
         return;
       }
     }
@@ -407,13 +580,15 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
 
   /**
    * A table created a moment ago can be unknown to the server for up to 15 s: reload the list of tables
-   * and ask again a few times, a few seconds apart, then leave it until the next connection.
+   * and ask again a few times, a few seconds apart, then leave it until the next connection. The server
+   * counts every unknown id as a bad message, so a socket asks only so many times in all.
    */
   function retryUnknownTable(table: string): void {
-    void queryClient.invalidateQueries({ queryKey: liveKeys.tables() });
+    invalidate([liveKeys.tables()]);
     const n = (unknownRetries.get(table) ?? 0) + 1;
     unknownRetries.set(table, n);
-    if (n > L.unknownTableRetries) return;
+    if (n > L.unknownTableRetries || unknownBudget <= 0) return;
+    unknownBudget -= 1;
     const timer = setTimeout(() => {
       unknownTimers.delete(timer);
       refused.delete(table);
@@ -422,74 +597,68 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     unknownTimers.add(timer);
   }
 
-  /** Drops the socket as if the connection had failed and tries again after the growing random delay. */
-  function failSocket(): void {
-    const ws = socket;
-    if (!ws) return;
-    socket = null;
-    ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
-    try {
-      ws.close(1000, 'unavailable');
-    } catch {
-      // already closed
-    }
-    dropSocketState();
-    setConnection({ connected: false });
-    scheduleReconnect(backoff());
-  }
-
-  function removeFirst(list: typeof inflight, action: string, table: string): typeof inflight {
-    const i = list.findIndex((m) => m.action === action && m.table === table);
-    return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)];
-  }
-
   function onEvent(ev: LiveEvent): void {
     const s = states.get(ev.table);
+    if (!s) return;
+    s.seen = Math.max(s.seen, ev.seq);
     // Before `subscribed` the load has not started, so the load will be newer than this event.
-    if (!s || s.phase === 'subscribing') return;
+    if (s.phase === 'subscribing') return;
     if (s.phase === 'loading') {
-      s.buffer.push(ev);
+      if (s.buffer.length >= L.maxBufferedEvents) {
+        // too many to keep: forget them, the next load (and the shared keys) catch up
+        s.buffer = [];
+        s.reloadAgain = true;
+        invalidate(SHARED_KEYS);
+      } else {
+        s.buffer.push(ev);
+      }
+      notifyTables();
       return;
     }
     apply(ev.table, s, ev);
+    notifyTables();
   }
 
   function apply(table: string, s: TableState, ev: LiveEvent): void {
     if (s.seq !== null) {
       if (ev.seq <= s.seq) return; // already seen or older than the loaded state
       if (ev.seq > s.seq + 1) {
-        // an event was missed: reload the table (LIV-005 item 2)
-        reload(table, s, ALL_REFRESH);
+        // an event was missed: reload the table and everything that may have changed (LIV-005 item 2)
+        invalidate(SHARED_KEYS);
+        reload(table, s);
         return;
       }
     }
-    s.seq = ev.seq;
     if (ev.kind === 'score') {
-      queryClient.setQueryData<LiveTableEntry>(liveKeys.table(table), (prev) => ({
-        ...prev,
+      const prev = queryClient.getQueryData<LiveTableEntry>(liveKeys.table(table));
+      if (options.loadTable && prev?.score && prev.score.match !== ev.match) {
+        // another match than the entry holds: its players and more are not in the event, load it
+        reload(table, s);
+        return;
+      }
+      s.seq = ev.seq;
+      queryClient.setQueryData<LiveTableEntry>(liveKeys.table(table), (old) => ({
+        ...old,
         seq: ev.seq,
         score: scoreOf(ev),
       }));
       return;
     }
-    runRefresh(table, s, refreshTargets(ev));
+    s.seq = ev.seq;
+    const targets = refreshTargets(ev);
+    invalidate(targets.invalidate);
+    if (targets.reloadTable) reload(table, s);
   }
 
-  function runRefresh(table: string, s: TableState, targets: RefreshTargets): void {
-    for (const key of targets.invalidate) void queryClient.invalidateQueries({ queryKey: key });
-    if (targets.reloadTable) reload(table, s, null);
-  }
-
-  /** Reloads a table now, or soon if one reload ran a moment ago; several asks make one reload. */
-  function reload(table: string, s: TableState, also: RefreshTargets | null): void {
-    if (also) for (const key of also.invalidate) void queryClient.invalidateQueries({ queryKey: key });
+  /** Reloads a table soon: after a random moment, and not within a second of the last load. Asks merge. */
+  function reload(table: string, s: TableState, jitter = true): void {
     if (s.phase === 'loading') {
       s.reloadAgain = true;
       return;
     }
     if (s.reloadTimer) return;
-    const sinceLast = now() - s.lastLoadAt;
-    const delay = Math.max(L.minReloadGapMs - sinceLast, 0);
+    const gap = L.minReloadGapMs - (now() - s.lastLoadAt);
+    const delay = Math.max(gap, jitter ? random() * L.reloadJitterMs : 0, 0);
     if (delay <= 0) {
       void load(table, s);
       return;
@@ -504,11 +673,18 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     if (resyncTimer) return;
     resyncTimer = setTimeout(() => {
       resyncTimer = null;
+      // each shared key once, however many tables are shown
+      invalidate(SHARED_KEYS);
       for (const [table, s] of states) {
         if (s.phase === 'subscribing') continue;
-        reload(table, s, ALL_REFRESH);
+        reload(table, s, false);
       }
     }, random() * L.resyncSpreadMs);
+  }
+
+  function retryDelay(failures: number): number {
+    const spread = L.loadRetrySpreadMs * 2 ** Math.min(failures - 1, 10);
+    return Math.min(L.loadRetryMaxMs, L.loadRetryMinMs + random() * spread);
   }
 
   async function load(table: string, s: TableState): Promise<void> {
@@ -517,36 +693,43 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     s.buffer = [];
     const generation = ++s.generation;
     s.lastLoadAt = now();
+    s.abort?.abort();
+    const abort = new AbortController();
+    s.abort = abort;
+    notifyTables();
     let entry: LiveTableEntry | null = null;
     let request: Promise<LiveTableEntry> | null;
     try {
-      request = options.loadTable?.(table) ?? null;
+      request = options.loadTable?.(table, abort.signal) ?? null;
     } catch {
       request = Promise.reject(new Error('load failed'));
     }
     if (request) {
       try {
-        entry = await request;
+        entry = await Promise.race([
+          request,
+          new Promise<never>((_, reject) => {
+            s.loadTimer = setTimeout(() => {
+              abort.abort();
+              reject(new Error('load timed out'));
+            }, L.loadDeadlineMs);
+          }),
+        ]);
       } catch {
         if (states.get(table) !== s || s.generation !== generation) return;
+        if (s.loadTimer) clearTimeout(s.loadTimer);
+        s.loadTimer = null;
+        // Never give up while the table is followed: events wait in the buffer (capped), the delay grows.
         s.failures += 1;
-        if (s.failures <= L.loadRetries) {
-          s.reloadTimer = setTimeout(
-            () => {
-              s.reloadTimer = null;
-              if (states.get(table) === s) void load(table, s);
-            },
-            L.loadRetryMinMs + random() * L.loadRetrySpreadMs,
-          );
-          s.phase = 'loading';
-          return;
-        }
-        // Give up for now: events are accepted from here on (polling, LIV-006, covers the rest).
-        s.seq = null;
-        s.phase = 'live';
-        drain(table, s);
+        s.reloadTimer = setTimeout(() => {
+          s.reloadTimer = null;
+          if (states.get(table) === s) void load(table, s);
+        }, retryDelay(s.failures));
+        notifyTables();
         return;
       }
+      if (s.loadTimer) clearTimeout(s.loadTimer);
+      s.loadTimer = null;
     }
     if (states.get(table) !== s || s.generation !== generation) return;
     s.failures = 0;
@@ -561,21 +744,47 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     }
     s.phase = 'live';
     drain(table, s);
-    if (s.reloadAgain) reload(table, s, null);
+    if (states.get(table) !== s) return;
+    if (s.seq !== null && s.seen > s.seq && s.staleTries < L.staleRetries) {
+      // the snapshot is older than an event seen (the server may keep snapshots for a moment): ask again
+      s.staleTries += 1;
+      reload(table, s, false);
+    } else if (s.seq === null || s.seen <= s.seq) {
+      s.staleTries = 0;
+    }
+    if (s.reloadAgain) reload(table, s);
+    notifyTables();
   }
 
+  /** Applies what came in while the table loaded: newer events in order, and what older ones named. */
   function drain(table: string, s: TableState): void {
     const pending = s.buffer.sort((a, b) => a.seq - b.seq);
     s.buffer = [];
+    const stale = new Map<string, QueryKey>();
     for (const ev of pending) {
       if (s.phase !== 'live' || states.get(table) !== s) return;
+      // The snapshot covers the table, not the standings, the bracket or the table list: what an event
+      // that the snapshot already includes named is still old on the screens.
+      if (ev.kind === 'refresh' && s.seq !== null && ev.seq <= s.seq) {
+        for (const key of refreshTargets(ev).invalidate) stale.set(JSON.stringify(key), key);
+      }
       apply(table, s, ev);
     }
+    invalidate([...stale.values()]);
   }
 
   const stopVisibility = visibility.subscribe(() => {
     // Back in view: connect at once (phones come back at different moments); a 1008 wait stays.
     reconcile();
+  });
+
+  const stopOnline = online.subscribe(() => {
+    if (socket?.readyState === OPEN) {
+      probe();
+    } else if (!socket && reconnectTimer && blockedUntil <= now() && anyWatched() && visibility.isVisible()) {
+      // the network is back: do not wait out the rest of a long delay (a little spread, all phones do it)
+      scheduleReconnect(random() * 1000);
+    }
   });
 
   return {
@@ -587,10 +796,18 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
         for (const id of handle.ids) {
           if (next.has(id)) continue;
           const n = (counters.get(id) ?? 1) - 1;
-          if (n <= 0) counters.delete(id);
-          else counters.set(id, n);
+          if (n <= 0) {
+            counters.delete(id);
+            leaving.add(id);
+          } else counters.set(id, n);
         }
-        for (const id of next) if (!handle.ids.has(id)) counters.set(id, (counters.get(id) ?? 0) + 1);
+        for (const id of next) {
+          if (handle.ids.has(id)) continue;
+          const n = counters.get(id) ?? 0;
+          // a followed table's entry must not be collected after five minutes without a reader
+          if (n === 0) queryClient.setQueryDefaults(liveKeys.table(id), { gcTime: Infinity });
+          counters.set(id, n + 1);
+        }
         handle.ids = next;
         scheduleReconcile();
       };
@@ -608,15 +825,30 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    tableStatus(tableId) {
+      const s = states.get(tableId);
+      if (!connection.connected || !s || s.phase !== 'live') return 'stale';
+      return s.seq !== null && s.seen > s.seq ? 'stale' : 'current';
+    },
+    subscribeTables(listener) {
+      tableListeners.add(listener);
+      return () => tableListeners.delete(listener);
+    },
+    reloadTable(tableId) {
+      const s = states.get(tableId);
+      if (s && s.phase !== 'subscribing') reload(tableId, s);
+    },
     followedTables: () => [...states.keys()],
     dispose() {
       disposed = true;
       stopVisibility();
+      stopOnline();
       clearTimers();
       closeSocket();
       counters.clear();
       handles.clear();
       listeners.clear();
+      tableListeners.clear();
     },
   };
 }

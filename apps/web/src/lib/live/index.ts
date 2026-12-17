@@ -8,6 +8,7 @@ export {
   useLiveClient,
   useLiveConnection,
   useLiveTable,
+  useLiveTableStatus,
   useLiveTables,
 } from './hooks';
 export { LiveProvider } from './provider';

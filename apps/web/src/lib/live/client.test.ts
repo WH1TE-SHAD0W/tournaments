@@ -303,7 +303,7 @@ describe('LIV-004: what the server refuses, and the limits', () => {
     ws.receive({ type: 'error', code: 'TOO_MANY_SUBSCRIPTIONS' }); // answer to the second subscribe
     await tick();
     const h2 = client.watch(['bad', 't1']);
-    await tick(120_000);
+    await tick(20_000);
     expect(ws.subscribes()).toEqual(['t1', 'bad']);
     expect(client.followedTables()).toEqual(['t1']);
     h2.release();
@@ -407,7 +407,10 @@ describe('LIV-004: reconnecting', () => {
     expect(FakeSocket.all).toHaveLength(5);
     // one that stays up long enough: the next delay is short again
     last().open();
-    await tick(LIVE_LIMITS.stableAfterMs + 1);
+    last().ack('t1');
+    await tick(LIVE_LIMITS.stableAfterMs - 5_000);
+    last().ack('t1'); // the heartbeat's question, if it came
+    await tick(5_001);
     last().serverClose(1006);
     await tick(6_100);
     expect(FakeSocket.all).toHaveLength(6);
