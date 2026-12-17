@@ -69,7 +69,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   internet address, and about 200 people register in a short time, so the default registration limit
   goes from 10 to 600 per 10 minutes (room for three attempts each, since refused attempts count too).
   Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
-  A repeated request id is not counted: it is answered from its first reply before the limiter runs.
+  A repeated request id is not counted once its first answer is stored: it is answered from that reply before the
+  limiter runs. A repeat sent while the first request is still running is counted.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted
