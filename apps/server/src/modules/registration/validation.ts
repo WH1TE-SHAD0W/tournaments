@@ -32,6 +32,7 @@ export const editPlayerSchema = z.object({
 
 export const importPreviewSchema = z.object({
   content: z.string().min(1, 'Content is required').max(100_000, 'Content is too large'),
+  parentConfirmed: z.boolean().optional(),
 });
 
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;

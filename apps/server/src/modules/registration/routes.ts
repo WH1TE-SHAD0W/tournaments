@@ -84,7 +84,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();
-        const rows = await previewBulkImport(db, body.content);
+        const rows = await previewBulkImport(db, body.content, { parentConfirmed: body.parentConfirmed === true });
         return c.json({ rows });
       } catch (err) {
         if (err instanceof AppError) {
@@ -97,7 +97,8 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const body = await c.req.json();
         const actorWho = 'admin@tournaments.sk';
-        const result = await executeBulkImport(db, body.content, actorWho);
+        const requestId = c.req.header('x-request-id') || c.req.query('requestId');
+        const result = await executeBulkImport(db, body.content, actorWho, { parentConfirmed: body.parentConfirmed === true, requestId });
         return c.json(result, 201);
       } catch (err) {
         if (err instanceof AppError) {
