@@ -10,8 +10,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 ## Requirements
 
 ### REG-001 Registration opens and closes with a window key
-- **Status:** accepted
-- **Delivered by:** item 3, the closed page of the form: #309; the other items wait for their issues
+- **Status:** implemented
+- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`)
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
      the tournament, and shows a QR code and short URL for `/register?t=<key>` to print or project.
