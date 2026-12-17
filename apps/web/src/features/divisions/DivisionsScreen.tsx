@@ -9,7 +9,9 @@ import { EmptyState } from '../admin/shared';
 import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, updateDivisionRule, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { StageDialog } from './StageDialog';
+import { createDivision, fetchDivisions, fetchMembership, lockDivisionStage, mergeDivisions, renameDivision, splitDivision, startDivisionStage, updateDivisionRule, divisionsKey, membershipKey, playersKey, type LockReply, type StartReply } from './divisions-api';
+import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import {
   checkDivisionForm,
   isDivisionClosed,
@@ -86,6 +88,14 @@ function attemptId(slot: { current: Attempt | null }, fingerprint: string): stri
 
 const LIST_ID = 'divisions-list';
 
+/** The stage confirmation that is open: which division, the move, and the stage the admin saw when it opened. */
+interface StageDialogState {
+  divisionId: string;
+  move: SentMove;
+  seenStage: Stage;
+}
+
+
 /**
  * The admin divisions screen (DIV-003 AC1): create, rename, split and merge divisions while their groups are not
  * locked. Moving players between divisions is not here (it waits for #271 and #289).
@@ -114,6 +124,12 @@ export function DivisionsScreen() {
   const returnFocusTo = useRef<string | null>(null);
   const createAttempt = useRef<Attempt | null>(null);
   const splitAttempt = useRef<Attempt | null>(null);
+
+  // The stage confirmation, and the text of a lost answer shown in it. The stage move keeps its own busy state per card:
+  // one division moving never blocks the others (DIV-004 AC4), so it is not part of `busy` below.
+  const [stageDialog, setStageDialog] = useState<StageDialogState | null>(null);
+  const [stageFailure, setStageFailure] = useState<string | null>(null);
+  const stageReturnTo = useRef<string | null>(null);
 
   const [newName, setNewName] = useState('');
   const [newMin, setNewMin] = useState('0');
@@ -190,6 +206,48 @@ export function DivisionsScreen() {
   });
   const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending || ruleMutation.isPending;
 
+  // One mutation for both moves (DIV-004 AC1-2). A success reloads the list, the groups and the players, since a start
+  // places players and a lock creates matches. A refused or lost move is reported in the page or in the dialog.
+  const stageMutation = useMutation({
+    mutationFn: (input: { divisionId: string; move: SentMove }) =>
+      adminRequest<StartReply | LockReply>(queryClient, () => (input.move === 'start' ? startDivisionStage(input.divisionId) : lockDivisionStage(input.divisionId))),
+    onSuccess: async (reply, input) => {
+      setStageDialog(null);
+      setStageFailure(null);
+      const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
+      const matches: number = 'matchesCount' in reply ? reply.matchesCount : 0;
+      const done = input.move === 'start' ? t('screen.stage.started') : t('screen.stage.locked', { count: matches });
+      setNotice({ tone: 'status', text: uneven ? `${done} ${t('screen.stage.unevenWarning')}` : done });
+      await invalidateDivisions();
+      void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
+      void queryClient.invalidateQueries({ queryKey: playersKey });
+    },
+    onError: async (error, input) => {
+      const info = moveFailureOf(input.move, error);
+      if (info.keepDialog) {
+        // No answer: the dialog stays with the same move, which is sent again with the same request id (rpc.ts).
+        setStageFailure(t('screen.stage.error.noAnswer'));
+      } else {
+        setStageDialog(null);
+        setStageFailure(null);
+        setNotice({ tone: 'error', text: stageFailureText(info) });
+      }
+      if (info.refresh) await invalidateDivisions();
+    },
+  });
+
+  /** The page text of a refused stage move (DIV-004 AC2 refusals). An unknown code shows its translation or the generic text. */
+  const stageFailureText = (info: MoveFailureInfo): string =>
+    info.failure === 'other' ? translateErrorCode(info.code ?? 'INTERNAL_ERROR') : t(`screen.stage.error.${info.failure}`);
+
+  // Focus goes back to the stage button once the dialog has closed and the move is over (or to the list if it is gone).
+  useEffect(() => {
+    if (stageDialog !== null || stageMutation.isPending || stageReturnTo.current === null) return;
+    const element = document.getElementById(stageReturnTo.current) as HTMLButtonElement | null;
+    (element && !element.disabled ? element : document.getElementById(LIST_ID))?.focus();
+    stageReturnTo.current = null;
+  }, [stageDialog, stageMutation.isPending]);
+
   // Focus goes back once the form has closed and no request is running: to the opener, or to the list when the
   // opener has gone (a merge removes its source).
   useEffect(() => {
@@ -214,6 +272,36 @@ export function DivisionsScreen() {
   const anySettling = divisions.some((division) => settlingNow(division.id));
   const countKnown = (id: string) => membersLoaded && !settlingNow(id);
   const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
+
+
+  function openStage(divisionId: string, triggerId: string) {
+    const division = divisions.find((item) => item.id === divisionId);
+    const move = division ? nextStageMove(division.stage) : null;
+    if (!division || !move || move.kind === 'bracket') return;
+    setNotice(null);
+    setStageFailure(null);
+    stageReturnTo.current = triggerId;
+    setStageDialog({ divisionId, move: move.kind, seenStage: division.stage });
+  }
+
+  function confirmStage() {
+    if (!stageDialog) return;
+    const current = divisions.find((division) => division.id === stageDialog.divisionId);
+    // The effect above closes the dialog for a changed stage; this check keeps the old move from being sent in the meantime.
+    if (!current || current.stage !== stageDialog.seenStage) return;
+    setNotice(null);
+    setStageFailure(null);
+    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move });
+  }
+
+  const stageDivision = stageDialog ? divisions.find((division) => division.id === stageDialog.divisionId) : undefined;
+  // DIV-004: the stage the admin saw is the one the move is sent for. A division that moved (or is gone) while the dialog
+  // was open closes it with a text, and the old move is never sent. Adjusted during render, not in an effect (as MergeForm).
+  if (stageDialog && (stageDivision === undefined || stageDivision.stage !== stageDialog.seenStage)) {
+    setStageDialog(null);
+    setStageFailure(null);
+    setNotice({ tone: 'error', text: stageDivision ? t('screen.stage.changedWhileOpen', { stage: t(`screen.stage.names.${stageDivision.stage}`) }) : t('screen.stage.error.gone') });
+  }
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -393,6 +481,8 @@ export function DivisionsScreen() {
                   setNotice(null);
                   mergeMutation.mutate({ source: division.id, target: targetId });
                 }}
+                stageBusy={stageMutation.isPending && stageMutation.variables?.divisionId === division.id}
+                onOpenStage={(triggerId) => openStage(division.id, triggerId)}
                 onRule={(change) => {
                   setNotice(null);
                   // Nothing differs from what the admin saw: no request, the form just closes.
@@ -407,6 +497,21 @@ export function DivisionsScreen() {
             );
           })}
         </div>
+      )}
+
+      {stageDialog && stageDivision && (
+        <StageDialog
+          name={stageDivision.name}
+          move={stageDialog.move}
+          failure={stageFailure}
+          busy={stageMutation.isPending}
+          onCancel={() => {
+            if (stageMutation.isPending) return;
+            setStageDialog(null);
+            setStageFailure(null);
+          }}
+          onConfirm={confirmStage}
+        />
       )}
 
       <div className="admin-info-strip">
