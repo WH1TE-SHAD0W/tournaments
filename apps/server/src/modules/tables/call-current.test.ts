@@ -132,13 +132,13 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1 & RUL-013: a head whose player is in play at another table is not called; of two heads that share a player the first in label order is called', async () => {
+  it('TAB-005 AC1 & RUL-013: a head whose player is in play at another table is not called; of two heads that share a player the lower table id is called', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 4);
       await w.mk(0, 1, 't1', 1, 'in_play');
       const blocked = await w.mk(1, 2, 't2', 1); // player 1 is playing at t1
-      const first = await w.mk(3, 4, 't3', 1); // players 3 and 4 also head t4: t3 comes first in the label order
+      const first = await w.mk(3, 4, 't3', 1); // players 3 and 4 also head t4: t3 has the lower id
       const second = await w.mk(4, 5, 't4', 1);
       await tablesService.callCurrent(db);
       expect((await row(db, blocked)).status).toBe('scheduled');
@@ -223,26 +223,26 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1: of two new first matches that share a player the table first in label order is called, not the one with the lower id; equal labels go by table id', async () => {
+  it('TAB-005 AC1 & RUL-013 item 3: of two new first matches that share a player the table with the lower id is called, whatever the labels; the swap names the other table blocked', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 0);
       await db.insert(tables).values([
-        { id: 'aa-first-by-id', tournamentId: 'current', label: 'Stôl 10' },
-        { id: 'zz-last-by-id', tournamentId: 'current', label: 'Stôl 2' },
+        { id: 'a', tournamentId: 'current', label: 'Stôl 2' },
+        { id: 'b', tournamentId: 'current', label: 'Stôl 1' }, // first in label order, second by id
       ]);
-      const ten = await w.mk(0, 1, 'aa-first-by-id', 1); // shares player 1 with the match at table 2
-      const two = await w.mk(1, 2, 'zz-last-by-id', 1);
-      await tablesService.callCurrent(db);
-      expect((await row(db, two)).status).toBe('called');
-      expect((await row(db, ten)).status).toBe('scheduled');
-
-      // Labels that compare equal ("Stôl 2" and "Stôl 02") go by table id, so one head is still called.
-      await db.update(matches).set({ status: 'scheduled' }).where(eq(matches.id, two));
-      await db.update(tables).set({ label: 'Stôl 02' }).where(eq(tables.id, 'aa-first-by-id'));
-      await tablesService.callCurrent(db);
-      expect((await row(db, ten)).status).toBe('called');
-      expect((await row(db, two)).status).toBe('scheduled');
+      const headA = await w.mk(1, 2, 'a', 1);
+      const headB = await w.mk(2, 3, 'b', 1); // shares player 2 with the head of a
+      await w.mk(8, 9, 'b', 2); // behind b: not a candidate for b itself
+      const result = await tablesService.dealQueues(db);
+      expect((await row(db, headA)).status).toBe('called');
+      expect((await row(db, headB)).status).toBe('scheduled');
+      expect(result.blocked?.map((x) => [x.tableId, x.matchId])).toEqual([['b', headB]]);
+      // A second refill changes nothing.
+      const seq = await seqOf(db);
+      const again = await tablesService.dealQueues(db);
+      expect(again.called).toEqual([]);
+      expect(await seqOf(db)).toEqual(seq);
     } finally { await cleanup(); }
   }, 60000);
 
