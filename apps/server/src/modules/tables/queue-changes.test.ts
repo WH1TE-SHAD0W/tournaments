@@ -82,8 +82,8 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(after.get('t2')).toBe(before.get('t2')! + 1);
       expect(after.get('t3')).toBe(before.get('t3'));
       expect(await version(db, a1)).toBe(2);
-      expect(await version(db, a2)).toBe(2); // shifted up: version raised
-      expect(await version(db, b1)).toBe(1); // untouched
+      expect(await version(db, a2)).toBe(3); // shifted up (version raised) and called as t1's new head
+      expect(await version(db, b1)).toBe(2); // t2's head, called by the change
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'queue.move');
       expect(audit).toHaveLength(1);
       expect(audit[0].matchId).toBe(a1);
@@ -228,7 +228,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(await queueOf(db, 't1')).toEqual([[a2, 2]]);
       expect(await queueOf(db, 't2')).toEqual([[a3, 2], [b2, 3], [b3, 4]]);
       expect(await queueOf(db, 't3')).toEqual([[c2, 2], [c3, 3]]);
-      expect(await version(db, a2)).toBe(1); // t1's remaining head did not move
+      expect(await version(db, a2)).toBe(2); // t1's remaining head did not move; it was called
       expect(await version(db, c2)).toBe(1);
       const after = await seq(db);
       expect(after.get('t3')).toBe(before.get('t3'));
@@ -251,7 +251,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
       expect(results.find((r) => r.status === 409)!.body.code).toBe('STALE_VERSION');
       const m = (await db.select().from(matches).where(eq(matches.id, a1)))[0];
-      expect(m.version).toBe(2);
+      expect(m.version).toBe(3); // moved, then called as the head of its new table
       expect(['t2', 't3']).toContain(m.tableId);
     } finally { await cleanup(); }
   }, 60000);
@@ -293,7 +293,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       const again = await post(app, { kind: 'move', matchId: a1, version: 1, toTableId: 't2', toIndex: 0 }, 'same-request');
       expect(first.status).toBe(200);
       expect(again).toEqual(first);
-      expect(await version(db, a1)).toBe(2);
+      expect(await version(db, a1)).toBe(3); // moved, then called as the head of t2
       expect((await db.select().from(auditEntries)).filter((e) => e.what === 'queue.move')).toHaveLength(1);
     } finally { await cleanup(); }
   }, 60000);

@@ -15,7 +15,7 @@ import {
   type MatchMutationResult,
 } from '../scoring/service.js';
 import { tables } from './schema.js';
-import { lockTableQueues, refillTableQueues } from './service.js';
+import { callCurrentMatches, lockTableQueues, refillTableQueues } from './service.js';
 import type { QueueChangeInput } from './validation.js';
 
 /** What a refused change tells the admin: codes and opaque ids only, never prose or names (TAB-004 AC2). */
@@ -249,6 +249,13 @@ async function applyChange(
   for (const a of refill.assigned) {
     const [row] = await tx.select().from(matches).where(eq(matches.id, a.matchId)).limit(1);
     record(row);
+  }
+
+  // A queue whose first match changed has a new current match: call it (announced by the batch below).
+  await callCurrentMatches(tx, { tournamentId, tableIds: affected, actorWho, announce: false });
+  for (const w of written) {
+    const [row] = await tx.select().from(matches).where(eq(matches.id, w.id)).limit(1);
+    if (row) Object.assign(w, { status: row.status, version: row.version });
   }
 
   // One sorted batch: every table the change or the refill touched gets exactly one event.

@@ -252,7 +252,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
         () => tablesService.updateTable(db, 'tbl-2', { status: 'free' }),
       );
       expect(result.status).toBe('fulfilled');
-      expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).filter((m) => m.status === 'scheduled')).toHaveLength(3);
+      expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).filter((m) => m.status === 'scheduled' || m.status === 'called')).toHaveLength(3);
     } finally {
       await cleanup();
     }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { eq, and, isNotNull } from 'drizzle-orm';
+import { eq, and, inArray, isNotNull } from 'drizzle-orm';
 import { createTestDatabase } from '../../lib/test-db.js';
 import type { Db } from '../../lib/db.js';
 import { tournaments } from '../tournament/schema.js';
@@ -180,7 +180,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
 
       // Slots shift as heads finish, so only the matches dealt by each call are checked against the others.
       const assertDealtFit = async (matchIds: string[]) => {
-        const rows = (await db.select().from(matches).where(isNotNull(matches.tableId))).filter((m) => m.status === 'scheduled');
+        const rows = (await db.select().from(matches).where(isNotNull(matches.tableId))).filter((m) => m.status === 'scheduled' || m.status === 'called');
         const slotOf = (m: (typeof rows)[number]) =>
           rows.filter((o) => o.tableId === m.tableId && (o.queuePosition ?? 0) < (m.queuePosition ?? 0)).length;
         for (const id of matchIds) {
@@ -195,12 +195,12 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
       await assertDealtFit((await queued(db)).map((m) => m.id));
 
       for (let i = 0; i < 3; i++) {
-        const head = (await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), eq(matches.status, 'scheduled'))))
+        const head = (await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), inArray(matches.status, ['scheduled', 'called']))))
           .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0];
         await db.update(matches).set({ status: 'completed' }).where(eq(matches.id, head.id));
         const dealt = await tablesService.dealQueues(db);
         await assertDealtFit(dealt.assigned.map((x) => x.matchId));
-        const t1 = await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), eq(matches.status, 'scheduled')));
+        const t1 = await db.select().from(matches).where(and(eq(matches.tableId, 'tbl-1'), inArray(matches.status, ['scheduled', 'called'])));
         expect(t1).toHaveLength(3);
       }
     } finally {
