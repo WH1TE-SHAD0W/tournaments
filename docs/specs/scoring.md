@@ -120,8 +120,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
-- **Status:** accepted
-- **Delivered by:** item 2 by #383 (`POST /api/referee/matches/:id/finish`, `apps/server/src/modules/scoring/finish-match.ts`); item 3 by #408 (the return to the list with its notice, `ScoringScreen.tsx`, `use-scoring.ts`, `MatchList.tsx`); item 1 in part by #408 (the question shows the sets and the points of the deciding set; the points of the earlier sets are not on any referee read route yet, so they wait for a server change)
+- **Status:** implemented
+- **Delivered by:** item 2 by #383 (`POST /api/referee/matches/:id/finish`, `apps/server/src/modules/scoring/finish-match.ts`); item 3 by #408 (the return to the list with its notice, `ScoringScreen.tsx`, `use-scoring.ts`, `MatchList.tsx`); item 1 by #408 (the question shows the sets and every set's points, the deciding one included: the referee list carries the finished sets as `score.games` in `apps/server/src/modules/scoring/service.ts`, `FinishMatchDialog.tsx`, `tap-queue.ts`)
 - **Acceptance:**
   1. When a player has won the sets needed (2 of 3, 3 of 5, 4 of 7), a popup summarises the result in
      sets and points.

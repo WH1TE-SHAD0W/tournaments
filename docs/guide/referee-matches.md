@@ -71,8 +71,8 @@ for a point that is still waiting.
   the match is confirmed, the screen says the match is won.
 
 **Finishing a match.** When the sets are won (2 of 3, 3 of 5, 4 of 7), the deciding set is confirmed first, then
-the question **Potvrdiť výsledok zápasu** opens by itself. It shows both names, the sets won and the points of the
-deciding set.
+the question **Potvrdiť výsledok zápasu** opens by itself. It shows both names, the sets won and the points
+of every set, the deciding one included.
 
 - **Potvrdiť výsledok** stores the result and takes the match off the list: the screen goes back to the list and
   says the match is finished and its result is stored. While the answer is missing, the question says it waits and
