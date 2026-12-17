@@ -102,7 +102,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-007 Standings points
 - **Status:** implemented
-- **Delivered by:** #223
+- **Delivered by:** #223; the points settings on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
 - **Acceptance:**
   1. A win gives 2 points, a played loss 1, a walkover loss 0.
   2. The three values are settings of the tournament; changing them recomputes the standings.
@@ -112,7 +112,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-008 Group ranking order
 - **Status:** implemented
-- **Delivered by:** #224
+- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
 - **Acceptance:**
   1. Players are ranked by matches won, then set difference, then point difference, then
      head-to-head, then the admin's decision or a coin draw.
