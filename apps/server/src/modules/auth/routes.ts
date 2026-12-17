@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { createDeviceLimiter, type DeviceLimiterOptions } from '../../lib/device-limit.js';
+import { createDeviceLimiter } from '../../lib/device-limit.js';
 import type { Db } from '../../lib/db.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
@@ -41,8 +41,6 @@ export interface AuthRoutesOptions {
   /** The app's public origin; a request from another Origin is refused. */
   appOrigin?: string;
   logger?: Logger;
-  /** Overrides for the sign-in limiter; for tests of the queue. */
-  limits?: Partial<DeviceLimiterOptions>;
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | undefined> {
@@ -94,7 +92,6 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
     logger,
     max: LOGIN_FAILURES_MAX,
     windowMs: LOGIN_FAILURES_WINDOW_MS,
-    ...options.limits,
   });
 
   // An APP_ORIGIN with a trailing slash must still match the browser's Origin, which never has one.
