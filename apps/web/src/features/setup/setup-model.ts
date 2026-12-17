@@ -1,0 +1,60 @@
+/**
+ * The tournament details form (ADM-002 AC1): name, venue and date. Pure functions, so the screen and the tests
+ * share one set of rules. The limits mirror the server (`updateTournamentSchema`); the server stays the check.
+ */
+
+/** The three values the form saves. The date is the calendar day as YYYY-MM-DD (the stored form). */
+export interface SetupDetails {
+  name: string;
+  venue: string;
+  date: string;
+}
+
+/** The limit for the name and the venue, in characters (the server's MAX_NAME_LENGTH). */
+export const MAX_TEXT_LENGTH = 120;
+
+export type SetupProblem = 'nameRequired' | 'nameTooLong' | 'venueRequired' | 'venueTooLong' | 'dateRequired' | 'dateInvalid';
+
+/** A calendar day as YYYY-MM-DD that exists (no 30 February). */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+/** The first problem with the form, in the order of the fields; `null` when the form can be saved. */
+export function checkSetupForm(form: SetupDetails): SetupProblem | null {
+  const name = form.name.trim();
+  const venue = form.venue.trim();
+  if (name === '') return 'nameRequired';
+  if (name.length > MAX_TEXT_LENGTH) return 'nameTooLong';
+  if (venue === '') return 'venueRequired';
+  if (venue.length > MAX_TEXT_LENGTH) return 'venueTooLong';
+  if (form.date === '') return 'dateRequired';
+  if (!isCalendarDate(form.date)) return 'dateInvalid';
+  return null;
+}
+
+/** The values as they are saved: the text trimmed, the date unchanged. */
+export function trimmedDetails(form: SetupDetails): SetupDetails {
+  return { name: form.name.trim(), venue: form.venue.trim(), date: form.date };
+}
+
+/** True when the two sets of details are the same once trimmed (an unchanged save sends nothing). */
+export function isSameDetails(a: SetupDetails, b: SetupDetails): boolean {
+  const left = trimmedDetails(a);
+  const right = trimmedDetails(b);
+  return left.name === right.name && left.venue === right.venue && left.date === right.date;
+}
+
+/**
+ * The date in Slovak words (sk-SK, e.g. "29. decembra 2026"). It is built in UTC, so the calendar day shown is the
+ * day that was saved, whatever the time zone of the device.
+ */
+export function formatSlovakDate(isoDate: string): string {
+  if (!isCalendarDate(isoDate)) return '';
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('sk-SK', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
+}

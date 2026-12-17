@@ -1,0 +1,40 @@
+/* Ported from the prototype's SetupView panel (admin-console.tsx: admin-panel, admin-form-grid, admin-field,
+   admin-primary-button). Scoped under .admin-setup. Every control is at least 44 px high and every input is 16 px,
+   so a phone does not zoom in on focus. */
+.admin-setup { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.admin-setup .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.admin-setup .admin-panel-heading span { color: var(--primary); font: 600 10px 'Geist Mono', monospace; letter-spacing: .08em; }
+.admin-setup .admin-panel-heading h2 { margin: 4px 0 0; color: var(--foreground); font: 700 20px 'Geist', sans-serif; }
+.admin-setup-form { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.admin-setup .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-setup .admin-field-wide { grid-column: 1 / -1; }
+.admin-setup .admin-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
+.admin-setup .admin-field input {
+  min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 10px;
+  color: var(--foreground); background: var(--background); font: 500 16px 'Geist', sans-serif;
+}
+.admin-setup .admin-field input:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-setup .admin-field input:disabled { opacity: .6; }
+.admin-setup .admin-field input[aria-invalid='true'] { border-color: var(--danger); }
+.admin-setup .admin-field-hint { color: var(--muted-foreground); font: 500 13px 'Geist', sans-serif; letter-spacing: 0; }
+.admin-setup .admin-field-error { margin: 0; color: var(--danger); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-primary-button,
+.admin-setup .admin-secondary-button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px;
+  padding: 0 14px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 14px; font-weight: 700; white-space: nowrap;
+}
+.admin-setup .admin-primary-button { align-self: flex-start; }
+.admin-setup .admin-primary-button svg,
+.admin-setup .admin-secondary-button svg { width: 14px; height: 14px; }
+.admin-setup .admin-primary-button:disabled { cursor: not-allowed; opacity: .45; }
+.admin-setup .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+.admin-setup .admin-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-notice:focus { outline: 2px solid color-mix(in srgb, var(--primary), transparent 60%); outline-offset: 2px; }
+.admin-setup .admin-notice-error { border-color: var(--danger); color: var(--danger); }
+.admin-setup .admin-notice-stale { border-color: var(--warning); }
+.admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
+
+@media (max-width: 600px) {
+  .admin-setup .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
