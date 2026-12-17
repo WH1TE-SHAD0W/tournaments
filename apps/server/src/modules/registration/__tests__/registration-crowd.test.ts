@@ -15,8 +15,7 @@ const LAST = ['Horváth', 'Kováčová', 'Novák', 'Szabová', 'Tóth', 'Baláž
 
 async function openRegistration(db: Awaited<ReturnType<typeof createTestDatabase>>['db']) {
   await getOrCreateTournament(db);
-  const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-  const admin = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+  const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
   const res = await admin.request('/api/tournament', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-crowd' },

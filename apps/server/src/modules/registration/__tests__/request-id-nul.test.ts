@@ -11,8 +11,7 @@ describe('PLT-001 AC2: a request id with a NUL byte is refused before the databa
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const opened = await admin.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-nul' },
