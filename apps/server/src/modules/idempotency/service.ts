@@ -198,6 +198,9 @@ export function startIdempotencyPruning(
  * could deadlock on it), and let the transaction commit right after `checkAndStore` returns, with
  * nothing slow in between. Behind the middleware `checkAndStore` refuses to run without `tx`.
  *
+ * A route that wants to FAIL must throw (the transaction then rolls back). A returned 5xx only
+ * releases the claim: the transaction still commits whatever the mutation wrote.
+ *
  * The middleware has already claimed the request id (a placeholder row, status 0). Because the
  * service knows that claim is the caller's own, it runs the mutation and updates the placeholder
  * through `tx`: the writes and the stored reply commit, or roll back, together. After a rollback
