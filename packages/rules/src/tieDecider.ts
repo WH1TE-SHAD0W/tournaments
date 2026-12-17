@@ -6,7 +6,7 @@
 
 import type { FinishedMatch } from './groupTable.js';
 import { playerMatchResult } from './matchResult.js';
-import { crossGroupTally, type GroupTie, type RankedGroup, type TiedPlayer } from './qualifiers.js';
+import { crossGroupTally, leftOutAt, type GroupTie, type RankedGroup, type TiedPlayer } from './qualifiers.js';
 import { byTiedPlayer, checkTie, refuse, settleBlocks } from './tieShared.js';
 
 /** The division's tie-break criterion (`tie_decider` of the division): head-to-head is the default. */
@@ -161,10 +161,8 @@ export function applyTieCriterion(
     return settleBlocks(toBlocks([...rows].sort(cmp), cmp), tie);
   }
 
-  const smallest =
-    tie.position === undefined
-      ? Infinity
-      : groups.filter((g) => g.ranking.length >= (tie.position as number)).reduce((m, g) => Math.min(m, g.ranking.length), Infinity);
+  // The same size rule as the qualifiers (withdrawn players count for the size, only eligible ones for a place).
+  const smallest = tie.position === undefined ? Infinity : leftOutAt(groups, tie.position).smallest;
   const rows = members.map(({ player, group }) => {
     const g = group as RankedGroup;
     const t = crossGroupTally(player.playerId, g.matches, new Set(g.ranking.slice(smallest)));

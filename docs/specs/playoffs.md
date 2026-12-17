@@ -22,17 +22,23 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 (the screens) waits for its issue
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
+     Default: a player who is withdrawn before the bracket is confirmed takes no qualifying place; the next
+     player in the same ranking moves up (within the group for "per group", in the cross-group comparison
+     for a total). A withdrawn player still counts for the size of the group and for who is last-placed (RUL-009
+     item 2), and every result played against him, walkovers included, stands (DIV-009 item 2). After the
+     confirmation the bracket decides: the place stands and the opponent advances by walkover.
   2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
      the admin preview.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
+  2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1 and dealing the matches into the table queues (item 2) wait for their issues
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1).

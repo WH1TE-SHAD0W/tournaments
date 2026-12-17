@@ -15,6 +15,7 @@ import { createAuditRoutes } from './modules/audit/routes.js';
 import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
+import { createPlayoffsRoutes } from './modules/playoffs/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
 import { createPlayerPageRoutes } from './modules/public/player-routes.js';
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
@@ -83,6 +84,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/divisions', createDivisionsRoutes(database))
     .route('/tables', createTablesRoutes(database))
     .route('/flags', createIssueFlagAdminRoutes(database))
+    .route('/playoffs', createPlayoffsRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
     .route('/matches', createAdminMatchRoutes(database))

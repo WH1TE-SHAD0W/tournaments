@@ -545,3 +545,82 @@ describe('qualifiers (RUL-009)', () => {
     expect(heldCases).toBeGreaterThan(10);
   });
 });
+
+describe('qualifiers: a withdrawn player takes no place (BRK-002 Default)', () => {
+  /** Group `A` of three where A1 is withdrawn: A1 won both matches, so the results against him stand. */
+  const withdrawnA = (): RankedGroup => ({
+    groupId: 'A',
+    ranking: ['A1', 'A2', 'A3'],
+    withdrawn: ['A1'],
+    matches: [win('A1', 'A2'), win('A1', 'A3'), win('A2', 'A3')],
+    unresolvedTies: [],
+  });
+
+  it('BRK-002 Default: per group, the next player in the same ranking moves up and the results against the withdrawn player stand', () => {
+    const r = ok(qualifiers([withdrawnA(), group('B', 3)], { perGroup: 1 }));
+    expect(ids(r)).toEqual(['B1', 'A2']);
+    expect(r.qualifiers.find((q) => q.playerId === 'A2')).toMatchObject({ groupId: 'A', position: 1 });
+    expect(ids(ok(qualifiers([withdrawnA(), group('B', 3)], { perGroup: 2 })))).toEqual(['B1', 'A2', 'B2', 'A3']);
+  });
+
+  it('BRK-002 Default: for a division total the comparison is among the players who can advance, results against the withdrawn player counted', () => {
+    // A2 won against A3 only and lost to the withdrawn A1 (that loss stands): 50%. B1 is 100%.
+    const r = ok(qualifiers([withdrawnA(), group('B', 3)], { total: 2 }));
+    expect(ids(r)).toEqual(['B1', 'A2']);
+    expect(r.status).toBe('settled');
+    expect(ids(ok(qualifiers([group('A', 3), group('B', 3)], { total: 2 })))).toContain('A1'); // without the withdrawal A1 goes through
+  });
+
+  it('BRK-002 Default / RUL-009 AC2: a withdrawn last-placed player still counts for the size of the group: A1 goes through before and after B4 withdraws', () => {
+    // A has 3 players, B has 4. A1 wins 11-2 11-2 twice (sets +4, points +36). B1 wins three times 11-5 11-5
+    // (sets +6, points +36): without B4's results B1 has sets +4 and points +24, so A1 is first.
+    const b: RankedGroup = {
+      groupId: 'B', ranking: ['B1', 'B2', 'B3', 'B4'],
+      matches: [win('B1', 'B2'), win('B1', 'B3'), win('B1', 'B4'), win('B2', 'B3'), win('B2', 'B4'), win('B3', 'B4')],
+      unresolvedTies: [],
+    };
+    const am: RankedGroup = { groupId: 'A', ranking: ['A1', 'A2', 'A3'], unresolvedTies: [], matches: [win('A1', 'A2', 2), win('A1', 'A3', 2), win('A2', 'A3')] };
+    expect(ids(ok(qualifiers([am, b], { total: 1 })))).toEqual(['A1']);
+    expect(ids(ok(qualifiers([am, { ...b, withdrawn: ['B4'] }], { total: 1 })))).toEqual(['A1']);
+  });
+
+  it('BRK-002 Default / RUL-009 AC2: two groups of 3 with one withdrawal: nothing is left out, the results against the withdrawn player count', () => {
+    // A1 wins 11-6 11-6 and 11-1 11-1 (sets +4, points +30). B1 wins 11-6 11-6 twice, the second against the
+    // withdrawn last-placed B3 (sets +4, points +20). With sizes 3 and 3 nothing is left out, so A1 is first;
+    // counting B as a group of 2 would leave out A1's win against A3 (+10 < +20) and put B1 first.
+    const sets = (lp: number) => win('X', 'Y', lp);
+    const a: RankedGroup = { groupId: 'A', ranking: ['A1', 'A2', 'A3'], matches: [{ ...sets(6), player1Id: 'A1', player2Id: 'A2', winnerId: 'A1' }, { ...sets(1), player1Id: 'A1', player2Id: 'A3', winnerId: 'A1' }, win('A2', 'A3')], unresolvedTies: [] };
+    const b: RankedGroup = { groupId: 'B', ranking: ['B1', 'B2', 'B3'], withdrawn: ['B3'], matches: [{ ...sets(6), player1Id: 'B1', player2Id: 'B2', winnerId: 'B1' }, { ...sets(6), player1Id: 'B1', player2Id: 'B3', winnerId: 'B1' }, win('B2', 'B3')], unresolvedTies: [] };
+    expect(ids(ok(qualifiers([a, b], { total: 1 })))).toEqual(['A1']);
+  });
+
+  it('BRK-002 Default: a withdrawal can create a tie between players of different groups and can remove one inside a group', () => {
+    // A1 withdrew before playing; A2 beat A3 3-0 (5). B1 beat B2 and B3 3-0 (5). A has three players (A1 counts),
+    // B has three: nothing is left out, so B1 has 2 wins in 2 and A2 1 in 1: both 100%, but B1 leads on sets.
+    // Give B1 one match only to make them level.
+    const a: RankedGroup = { groupId: 'A', ranking: ['A1', 'A2', 'A3'], withdrawn: ['A1'], matches: [win('A2', 'A3')], unresolvedTies: [] };
+    const b: RankedGroup = { groupId: 'B', ranking: ['B1', 'B2', 'B3'], matches: [win('B1', 'B2')], unresolvedTies: [] };
+    const created = ok(qualifiers([a, b], { perGroup: 1 }));
+    expect(created.status).toBe('seed_ties');
+    expect(ids(created).sort()).toEqual(['A2', 'B1']);
+    // a tie [A1, A2] inside the group: A1 withdrawn, so no tie is left among the others
+    const tied: RankedGroup = { ...a, matches: [], unresolvedTies: [['A1', 'A2']] };
+    expect(ok(qualifiers([tied, b], { perGroup: 1 })).groupTies).toEqual([]);
+    // the same tie without the withdrawal is reported
+    expect(ok(qualifiers([{ ...tied, withdrawn: [] }, b], { perGroup: 1 })).groupTies).toHaveLength(1);
+  });
+
+  it('BRK-002 Default: a group in which everyone is withdrawn sends nobody, and the others are unaffected', () => {
+    const gone: RankedGroup = { groupId: 'C', ranking: ['C1', 'C2'], withdrawn: ['C1', 'C2'], matches: [win('C1', 'C2')], unresolvedTies: [] };
+    const per = ok(qualifiers([gone, group('B', 3), group('D', 3)], { perGroup: 2 }));
+    expect(ids(per).every((id) => !id.startsWith('C'))).toBe(true);
+    expect(per.qualifiers).toHaveLength(4);
+    const total = ok(qualifiers([gone, group('B', 3), group('D', 3, 'round-robin', 2)], { total: 6 }));
+    expect(total.qualifiers).toHaveLength(6);
+    expect(ids(total).every((id) => !id.startsWith('C'))).toBe(true);
+  });
+
+  it('input check: a withdrawn player who is not in the ranking is invalid_group', () => {
+    expect(qualifiers([{ ...withdrawnA(), withdrawn: ['A1', 'X9'] }], { perGroup: 1 })).toEqual({ ok: false, error: 'invalid_group' });
+  });
+});

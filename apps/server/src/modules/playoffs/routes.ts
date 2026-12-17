@@ -1,0 +1,64 @@
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import type { Db } from '../../lib/db.js';
+import { validateRequest } from '../../lib/validator.js';
+import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
+import { chooseTieDecider, drawSeedTies, getQualifiers, setQualifiersRule } from './service.js';
+
+/** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
+function actorOf(c: Context): string {
+  const user = c.get('user' as never) as { email?: string } | undefined;
+  return user?.email || 'admin@tournaments.sk';
+}
+
+/**
+ * Playoffs router, mounted only under `/api/admin` (app.ts), whose admin middleware guards every route
+ * here, reads included. Answers carry names (admin only), never age, sex or contact details.
+ */
+export function createPlayoffsRoutes(db: Db) {
+  const idempotency = createIdempotencyMiddleware(db);
+  const app = new Hono();
+
+  // BRK-002 AC1: qualifiers in seed order, cut line and open ties; provisional until the group stage ends.
+  app.get('/:divisionId/qualifiers', validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await getQualifiers(db, c.req.param('divisionId') || '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-002 AC1, PLT-001: how many advance (per group or a total for the division).
+  app.put(
+    '/:divisionId/qualifiers-rule',
+    idempotency,
+    validateRequest({ param: divisionParamSchema, body: qualifiersRuleSchema }),
+    async (c) => {
+      const input = qualifiersRuleSchema.parse(await c.req.json());
+      const result = await setQualifiersRule(db, c.req.param('divisionId') || '', input, actorOf(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json(result);
+    },
+  );
+
+  // RUL-010 Default (seed order): record the draw for level players of different groups, once per tie.
+  app.post('/:divisionId/seed-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await drawSeedTies(db, c.req.param('divisionId') || '', actorOf(c));
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-003 AC1, PLT-001: the admin's decider for a tie the criterion left level (play-in, mini round-robin or draw).
+  app.post(
+    '/:divisionId/tie-decider',
+    idempotency,
+    validateRequest({ param: divisionParamSchema, body: tieDeciderSchema }),
+    async (c) => {
+      const input = tieDeciderSchema.parse(await c.req.json());
+      const result = await chooseTieDecider(db, c.req.param('divisionId') || '', input, actorOf(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json(result);
+    },
+  );
+
+  return app;
+}
