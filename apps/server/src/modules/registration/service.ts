@@ -373,8 +373,8 @@ export function mapImportSex(value: string): 'M' | 'F' | 'other' | null {
   return IMPORT_SEXES.get(foldImportToken(value)) ?? null;
 }
 
-/** Splits one line on comma, semicolon or tab, honouring double-quoted fields ("" is a quote). */
-function splitImportLine(line: string): string[] {
+/** Splits a line on one delimiter. A quote is special only at the start of a cell ("" inside is a quote). */
+function splitImportLineOn(line: string, delimiter: string): string[] {
   const cells: string[] = [];
   let cur = '';
   let inQuotes = false;
@@ -391,9 +391,9 @@ function splitImportLine(line: string): string[] {
       } else {
         cur += ch;
       }
-    } else if (ch === '"') {
+    } else if (ch === '"' && cur === '') {
       inQuotes = true;
-    } else if (ch === ',' || ch === ';' || ch === '\t') {
+    } else if (ch === delimiter) {
       cells.push(cur.trim());
       cur = '';
     } else {
@@ -402,6 +402,18 @@ function splitImportLine(line: string): string[] {
   }
   cells.push(cur.trim());
   return cells;
+}
+
+/**
+ * Splits one line into cells. The delimiter is the first of tab, semicolon, comma that occurs
+ * outside quotes, so "Novák, Ján;30;M" and an Excel tab paste keep their commas.
+ */
+function splitImportLine(line: string): string[] {
+  for (const delimiter of ['\t', ';']) {
+    const cells = splitImportLineOn(line, delimiter);
+    if (cells.length > 1) return cells;
+  }
+  return splitImportLineOn(line, ',');
 }
 
 interface ParsedImportRow {
@@ -443,7 +455,7 @@ function parseImportContent(content: string): ParsedImportRow[] {
 
     let invalidReason: ImportRowReason | undefined;
     if (cells.length < 3) invalidReason = 'MISSING_FIELDS';
-    else if (name.length < 1 || name.length > 80) invalidReason = 'NAME_INVALID';
+    else if (name.length < 1 || name.length > 80 || name.includes('\u0000')) invalidReason = 'NAME_INVALID';
     else if (age === null || age < 4 || age > 100) invalidReason = 'AGE_INVALID';
     else if (sex === null) invalidReason = 'SEX_INVALID';
 

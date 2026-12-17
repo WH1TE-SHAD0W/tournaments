@@ -8,7 +8,7 @@ import { getOrCreateTournament } from '../../tournament/service.js';
 import { auditEntries } from '../../audit/schema.js';
 import { idempotencyRequests } from '../../idempotency/schema.js';
 import { players } from '../schema.js';
-import { addPlayerByHand, previewBulkImport, mapImportSex, MAX_IMPORT_ROWS } from '../service.js';
+import { addPlayerByHand, previewBulkImport, executeBulkImport, mapImportSex, MAX_IMPORT_ROWS } from '../service.js';
 
 type Row = {
   rowNumber: number;
@@ -174,6 +174,85 @@ describe('REG-007 AC2: bulk import preview', () => {
         [4, 'other', 'valid', undefined],
         [5, 'chlap', 'invalid', 'SEX_INVALID'],
       ]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2: a semicolon or tab outside quotes wins over commas; quotes count only at the start of a cell; an unclosed quote is invalid', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const rows = await previewBulkImport(
+        db,
+        [
+          'Novák, Ján;30;M', // 1 semicolon, comma kept in name
+          'Kováč, Peter\t31\tM', // 2 tab (Excel paste)
+          'Jozef "Joži" Malý,32,M', // 3 mid-cell quote kept as typed
+          '"Hudák ""Ben"" Ľubomír",33,M', // 4 quoted cell with escaped quotes
+          '"Nezatvorený,34,M', // 5 unclosed quote swallows the rest of the line
+          'Priezvisko, Meno,35,M', // 6 unquoted "Priezvisko, Meno" in a comma file
+          'Meno Vekoslav,36,M', // 7 name that looks like a header, as first row below
+        ].join('\n'),
+      );
+      expect(rows.map((r) => [r.rowNumber, r.status, r.reason])).toEqual([
+        [1, 'valid', undefined],
+        [2, 'valid', undefined],
+        [3, 'valid', undefined],
+        [4, 'valid', undefined],
+        [5, 'invalid', 'MISSING_FIELDS'],
+        [6, 'invalid', 'AGE_INVALID'],
+        [7, 'valid', undefined],
+      ]);
+      expect(rows[0].name).toBe('Novák, Ján');
+      expect(rows[1].name).toBe('Kováč, Peter');
+      expect(rows[2].name).toBe('Jozef "Joži" Malý');
+      expect(rows[3].name).toBe('Hudák "Ben" Ľubomír');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2: a first player whose name looks like a header is not swallowed as one', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const rows = await previewBulkImport(db, 'Meno Vek,30,M\nAge Novák,31,M');
+      expect(rows.map((r) => [r.rowNumber, r.status])).toEqual([[1, 'valid'], [2, 'valid']]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2: a NUL character in a name marks the row NAME_INVALID instead of failing the preview', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const rows = await previewBulkImport(db, 'Ján\u0000 Novák,30,M\nPeter Malý,30,M');
+      expect(rows.map((r) => [r.rowNumber, r.status, r.reason])).toEqual([
+        [1, 'invalid', 'NAME_INVALID'],
+        [2, 'valid', undefined],
+      ]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-007 AC2 & AC3: execute stores Slovak sex as its code, flags an in-file duplicate, and skips invalid rows', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await getOrCreateTournament(db);
+      const result = await executeBulkImport(
+        db,
+        ['Meno;Vek;Pohlavie', 'Eva Kráľová;28;žena', 'eva kralova;28;Ž', 'Ján Novák;30;muž', 'Zlý;30;chlap'].join('\n'),
+      );
+      expect(result.importedCount).toBe(3);
+      expect(result.errors).toEqual([{ rowNumber: 5, reason: 'SEX_INVALID' }]);
+      const rows = await db.select().from(players);
+      const byName = (n: string) => rows.find((p) => p.name === n)!;
+      expect(byName('Eva Kráľová')).toMatchObject({ sex: 'F', isDuplicate: false, source: 'admin' });
+      expect(byName('eva kralova')).toMatchObject({ sex: 'F', isDuplicate: true });
+      expect(byName('Ján Novák')).toMatchObject({ sex: 'M', isDuplicate: false });
     } finally {
       await cleanup();
     }
