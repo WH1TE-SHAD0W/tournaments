@@ -112,7 +112,7 @@
     "signIn": "Prihlásiť sa",
     "badTitle": "Odkaz nie je platný",
     "badText": "Odkaz na overenie e-mailu je neplatný alebo vypršal. Vyžiadajte si nový.",
-    "neededTitle": "E-mail ešte nie je overený",
+    "neededTitle": "Nový odkaz na overenie",
     "submit": "Poslať odkaz",
     "submitting": "Odosiela sa...",
     "sentTitle": "Skontrolujte e-mail",

@@ -13,6 +13,10 @@ const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
  * Where the emailed verification link ends: GET /api/auth/verify-email redirects here, with no query on success
  * or ?error=<CODE> (TOKEN_EXPIRED, INVALID_TOKEN, USER_NOT_FOUND) on failure (dist/api/routes/email-verification.mjs).
  */
+/*
+ * The page is also opened without a marker (typed in, or from the sign-in refusal EMAIL_NOT_VERIFIED), so it must not
+ * claim that the address is unverified: its heading is neutral.
+ */
 export const VERIFY_PAGE_PATH = '/admin/verify-email';
 /** Our own marker in the callback: only a link that ended here without an error is a verified email. */
 const VERIFY_CALLBACK = `${VERIFY_PAGE_PATH}?verified=true`;

@@ -34,6 +34,9 @@ describe('ADM-001 AC1: email verification landing', () => {
     render(<VerifyEmail />);
     expect(screen.queryByText('E-mail je overený')).toBeNull();
     expect(screen.getByRole('button', { name: /Poslať odkaz/ })).toBeInTheDocument();
+    // Opened directly, the page cannot know the address is unverified: the heading is neutral.
+    expect(screen.queryByText(/ešte nie je overený/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Nový odkaz na overenie' })).toBeInTheDocument();
   });
 
   it('ADM-001 AC1: an error wins over the marker', () => {
