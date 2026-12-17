@@ -82,17 +82,20 @@ export function PlayerRegistration({
   // The Turnstile site key comes from the server at run time (#699). A production build never uses Cloudflare's test key:
   // without a key the form says that registration is not ready and offers to try again (the server still decides).
   const [keyState, setKeyState] = useState<TurnstileKey | { status: "loading" }>({ status: "loading" });
-  const loadKey = useCallback(
+  const askForKey = useCallback(
     (again: boolean) => {
-      setKeyState({ status: "loading" });
       const load = again ? reloadPublicConfig : loadPublicConfig;
       void load().then((state) => setKeyState(turnstileKeyFor(state, testSiteKey)));
     },
     [testSiteKey],
   );
   useEffect(() => {
-    loadKey(false);
-  }, [loadKey]);
+    askForKey(false);
+  }, [askForKey]);
+  const retryKey = () => {
+    setKeyState({ status: "loading" });
+    askForKey(true);
+  };
   const siteKey = keyState.status === "key" ? keyState.siteKey : null;
 
   useEffect(() => {
@@ -511,7 +514,7 @@ export function PlayerRegistration({
               ) : (
                 <div className="registration-not-ready flex flex-col items-center gap-2 text-center" role="alert">
                   <span className="text-sm text-destructive">{t(keyState.status === "unavailable" ? "notReadyText" : "notSetUpText")}</span>
-                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={() => loadKey(true)}>{t("tryAgainBtn")}</button>
+                  <button type="button" className="registration-not-ready-retry text-sm underline" onClick={retryKey}>{t("tryAgainBtn")}</button>
                 </div>
               )}
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center" role="alert">{errors.turnstile}</span>}
