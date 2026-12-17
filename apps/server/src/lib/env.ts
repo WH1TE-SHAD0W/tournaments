@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 function isPostgresUrl(value: string): boolean {
@@ -110,6 +111,22 @@ export const envSchema = z.object({
   ADMIN_2_EMAIL: optionalSetting(z.string().trim().email()),
   ADMIN_2_PASSWORD: optionalSetting(z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH)),
   ADMIN_2_NAME: optionalSetting(z.string().trim()),
+}).superRefine((env, ctx) => {
+  // In production the signing secrets are required: there is no built-in fallback (SCO-001, PLT-008 AC4).
+  if (env.NODE_ENV === 'production') {
+    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
+      if (env[name] === undefined) {
+        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
+      }
+    }
+  }
+  // The two secrets must differ, so that one cookie type cannot stand in for the other.
+  if (
+    env.BETTER_AUTH_SECRET !== undefined &&
+    env.BETTER_AUTH_SECRET === env.REFEREE_COOKIE_SECRET
+  ) {
+    ctx.addIssue({ code: 'custom', path: ['REFEREE_COOKIE_SECRET'], message: 'must differ' });
+  }
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -156,4 +173,28 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerEnv {
 
 export function loadEnv(): ServerEnv {
   return parseEnv(process.env);
+}
+
+let developmentRefereeSecret: string | undefined;
+
+/**
+ * The secret that signs referee session cookies (SCO-001). Read from
+ * `REFEREE_COOKIE_SECRET` when called, never at import time. There is no
+ * built-in value: in production a missing or short secret throws an error that
+ * names the variable; in development and tests, when it is not set, a random
+ * secret is made once per process (sessions then end on restart).
+ */
+export function getRefereeCookieSecret(rawEnv: NodeJS.ProcessEnv = process.env): string {
+  const value = rawEnv.REFEREE_COOKIE_SECRET;
+  if (value !== undefined && value.trim() !== '') {
+    if (value.length < 32) {
+      throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'too_small' }]);
+    }
+    return value;
+  }
+  if (rawEnv.NODE_ENV === 'production') {
+    throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'custom' }]);
+  }
+  developmentRefereeSecret ??= randomBytes(32).toString('hex');
+  return developmentRefereeSecret;
 }
