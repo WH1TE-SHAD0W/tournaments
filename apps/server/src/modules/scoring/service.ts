@@ -1,6 +1,7 @@
 import type { Db } from '../../lib/db.js';
 import { divisions } from '../divisions/schema.js';
 import { tournaments } from '../tournament/schema.js';
+import { resolveNoShowMinutes } from '../tournament/validation.js';
 import { games, matches, type NewMatch } from './schema.js';
 import { liveMatchStates } from './live-schema.js';
 import { groups } from '../divisions/group-schema.js';
@@ -89,6 +90,7 @@ export async function createMatch(
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
 export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError, type StartMatchInput } from './start-match.js';
 export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type ConfirmSetResult } from './confirm-set.js';
+export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverBodySchema, type TakeoverInput, type AdminTakeoverInput, type TakeoverResult } from './takeover.js';
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
 export { findInPlayConflict } from './play-conflicts.js';
 export {
@@ -124,6 +126,12 @@ export interface RefereeListMatch {
   refereeName: string | null;
   /** `none` unless the match is live; `expired` = the lock ran out, anyone may take it over. */
   lock: RefereeLockState;
+  /**
+   * Called matches only: when the match was called (its last change, as an ISO time) and when the no-show
+   * timer runs out (SCO-011); the phone prompts for a walkover from then on. Null for other matches.
+   */
+  calledAt: string | null;
+  noShowAt: string | null;
   /** Score of a live match: the current set's points and the sets already won; null before the first tap row exists. */
   score: { currentSet: number; pointsA: number; pointsB: number; setsA: number; setsB: number } | null;
 }
@@ -154,9 +162,8 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  */
 export async function listRefereeMatches(
   db: Db,
-  options: { deviceId?: string; now?: Date } = {},
+  options: { deviceId?: string } = {},
 ): Promise<RefereeMatchList> {
-  const now = options.now ?? new Date();
   const pa = alias(players, 'player_a');
   const pb = alias(players, 'player_b');
   const rows = await db
@@ -168,8 +175,11 @@ export async function listRefereeMatches(
       round: matches.round,
       queuePosition: matches.queuePosition,
       refereeName: matches.refereeName,
+      updatedAt: matches.updatedAt,
+      tournamentSettings: tournaments.settings,
       lockDeviceId: matches.lockDeviceId,
-      lockExpiry: matches.lockExpiry,
+      // Expired or not is decided by the database's clock, as in the takeover (SCO-004 AC1).
+      lockedNow: sql<boolean>`${matches.lockExpiry} > clock_timestamp()`,
       tableId: tables.id,
       tableLabel: tables.label,
       tableStatus: tables.status,
@@ -187,6 +197,7 @@ export async function listRefereeMatches(
     })
     .from(matches)
     .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .innerJoin(tournaments, eq(tournaments.id, divisions.tournamentId))
     .innerJoin(pa, eq(pa.id, matches.playerAId))
     .innerJoin(pb, eq(pb.id, matches.playerBId))
     .leftJoin(tables, eq(tables.id, matches.tableId))
@@ -207,7 +218,7 @@ export async function listRefereeMatches(
     const live = r.status === 'in_play';
     let lock: RefereeLockState = 'none';
     if (live && r.lockDeviceId) {
-      if (!r.lockExpiry || r.lockExpiry.getTime() <= now.getTime()) lock = 'expired';
+      if (!r.lockedNow) lock = 'expired';
       else lock = options.deviceId !== undefined && r.lockDeviceId === options.deviceId ? 'own' : 'other';
     }
     const match: RefereeListMatch = {
@@ -223,6 +234,8 @@ export async function listRefereeMatches(
       playerB: { id: r.playerBId, name: r.playerBName },
       refereeName: live ? r.refereeName : null,
       lock,
+      calledAt: r.status === 'called' ? r.updatedAt.toISOString() : null,
+      noShowAt: r.status === 'called' ? new Date(r.updatedAt.getTime() + resolveNoShowMinutes(r.tournamentSettings) * 60_000).toISOString() : null,
       score:
         live && r.currentSet !== null
           ? { currentSet: r.currentSet, pointsA: r.pointsA ?? 0, pointsB: r.pointsB ?? 0, setsA: r.setsA, setsB: r.setsB }

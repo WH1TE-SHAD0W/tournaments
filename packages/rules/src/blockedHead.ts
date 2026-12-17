@@ -10,7 +10,8 @@
  * blocked (`cause: 'head_clash'`). Players are identified by `playerKeys`.
  *
  * A swap clears `called` on both matches it moves: a call belongs to a table, so a moved match must not
- * keep a call for another table. Withdrawing the call itself (and telling the player) is up to #343.
+ * keep a call for another table. The server withdraws the call in the same transaction (`swapBlockedQueueHeads`,
+ * TAB-003 AC3); this function only reports the new state.
  *
  * Only the head of a table that can start now is judged: in service, no match in play, non-empty queue.
  * A table that is out of service, empty or has a match in play is skipped (its head starts later).
@@ -64,12 +65,15 @@ export interface SwapBlockedHeadsResult {
  *   the swap), then `tableId`, then queue position.
  * - A candidate is allowed only if `checkQueueChange` accepts the swap; the claim on players held by
  *   ready heads keeps two heads from sharing a player, so a swap never creates a new double-booking. If every ready match would, the queue is reported blocked.
+ * - `keep` lists matches an admin has just placed: they are never taken as the ready match, and a
+ *   blocked head in `keep` is reported blocked and left where it is, so a swap cannot undo that change.
  * - Greedy by `tableId`: a later table can be reported blocked because an earlier one took the only
  *   candidate. Exact matching is not attempted; with a few tables per event it is not worth the weight.
  */
 export function swapBlockedHeads(
   queues: readonly QueueTable[],
   durationMinutes: number = DEFAULT_MATCH_MINUTES,
+  keep: ReadonlySet<string> = new Set(),
 ): SwapBlockedHeadsResult {
   const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   let current: readonly QueueTable[] = [...queues].sort((a, b) => byId(a.tableId, b.tableId));
@@ -126,12 +130,12 @@ export function swapBlockedHeads(
     const free = (x: QueuedMatch) => playerKeys(x).every((k) => !busy.has(k) && !claimed.has(k));
     const candidates = queueSlots(current, durationMinutes)
       .map((s) => ({ s, owner: current.find((x) => x.tableId === s.tableId) as QueueTable }))
-      .filter(({ s, owner }) => owner.tableId !== table && !owner.outOfService && owner.queue.includes(s.match) && !heads.has(s.match.matchId) && free(s.match))
+      .filter(({ s, owner }) => owner.tableId !== table && !owner.outOfService && owner.queue.includes(s.match) && !heads.has(s.match.matchId) && !keep.has(s.match.matchId) && free(s.match))
       .map(({ s, owner }) => ({ match: s.match, tableId: owner.tableId, start: s.start, index: owner.queue.indexOf(s.match) }))
       .sort((a, b) => a.start - b.start || byId(a.tableId, b.tableId) || a.index - b.index);
 
     let done = false;
-    for (const c of candidates) {
+    for (const c of keep.has(head.matchId) ? [] : candidates) {
       const change = { kind: 'swap', matchId: head.matchId, otherMatchId: c.match.matchId } as const;
       const applied = applyQueueChange(current, change);
       if (!applied.ok || !checkQueueChange(current, change, durationMinutes).ok) continue;

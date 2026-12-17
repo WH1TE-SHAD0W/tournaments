@@ -10,7 +10,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-001 Admins sign in with email and password
 - **Status:** implemented
-- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/routes.ts`, `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149)
+- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/credentials.ts`, `apps/server/src/modules/auth/create-admin.ts`, `apps/server/src/modules/auth/routes.ts` (mounted under `/api/auth` in `apps/server/src/app.ts`, started from `apps/server/src/index.ts`), `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149, #697); screens: `apps/web/src/features/admin/` and `apps/web/src/routes/admin*.tsx` (#173 sign-in, #194 password reset and email verification, #195 session guard)
 - **Acceptance:**
   1. Admins sign in with Better Auth (email + password), with email verification and password reset
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
@@ -19,14 +19,16 @@ Everything needed to set up, run and close the event, for two admin accounts.
   3. There is no public sign-up: the admin accounts (email and initial password) are defined in the
      `.env` on each VM, and the server creates any of them that does not exist yet when it starts.
      The values are never logged and never committed (FAC-016).
+  4. Default: passwords are 12 to 128 characters. A wrong password is limited per browser, not per address: a browser that signed in before (a signed device cookie) is refused for the rest of 5 minutes after 10 wrong tries, and only that browser; a browser without the cookie is never locked: after 10 failures from its address such tries wait in a line, one at a time (1.5 to 2 seconds each), and a full line or 10 seconds of waiting gives "server busy" (`503`, `SERVER_BUSY`, `Retry-After`) and never a lock; the next try may work. Reset and verification mails: 3 per account and hour, the same answer every time. Sessions last 7 days.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
   (two accounts do not need a sign-up page). 2026-12-14: owner's answer to `context.md` §8 item 10
   (#51): the admin accounts are defined in the `.env`; item 3 changed. Paid sign-in for other users
-  is a later phase (Stripe subscriptions, phase 7), not part of this requirement.
+  is a later phase (Stripe subscriptions, phase 7), not part of this requirement. 2026-12-17: the numbers in the Default line settled by default (#697);
+  nobody is locked out through the shared venue address (owner's decision on #708).
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers, registration settings and item 2 wait for their issues
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
@@ -38,7 +40,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-003 Players list
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #246 (items 1 and 2); item 3 waits for its issues
 - **Acceptance:**
   1. The admin sees all players with name, age, sex, status, source and division, sorted with Slovak
      collation (I18N-005).
@@ -58,7 +60,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-005 Audit log
 - **Status:** accepted
-- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); items 1 and 3 remain
+- **Delivered by:** #192 (item 2: the list endpoint `GET /api/admin/audit`); #237 and #315 (item 3: no secret or hash in the audit log); item 1 remains
 - **Acceptance:**
   1. Every admin action, takeover, undo, score change and queue change writes an entry: who (admin
      email, or "referee" with the name typed on the match and the device id), what, before, after,

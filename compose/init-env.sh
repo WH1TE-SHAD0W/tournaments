@@ -198,9 +198,11 @@ ask APP_ORIGIN 'Public address of this stack, like https://<host> (no / at the e
 ask CLOUDFLARE_TUNNEL_TOKEN 'Cloudflare Tunnel token for this stack:' 1 1 any
 ask TURNSTILE_SITE_KEY 'Turnstile site key (public):' 0 0 any
 ask TURNSTILE_SECRET_KEY 'Turnstile secret key:' 1 0 any
-ask SENTRY_DSN 'Sentry address (DSN) of the server project, https:' 0 0 is_https_dsn
+ask SENTRY_DSN 'Sentry address (DSN) of the one project for the server and the browser, https:' 0 0 is_https_dsn
 ask SMTP_HOST 'SMTP host for admin emails:' 0 0 any
 SMTP_PORT=''
+# Registration attempts per address per 10 minutes; empty means the default (600). Not asked.
+REGISTRATION_RATE_LIMIT=''
 SMTP_USER=''
 SMTP_PASS=''
 SMTP_FROM=''
@@ -251,6 +253,7 @@ CONTENT=$(
   line TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
   line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
   line SENTRY_DSN "$SENTRY_DSN"
+  line REGISTRATION_RATE_LIMIT "$REGISTRATION_RATE_LIMIT"
   line SMTP_HOST "$SMTP_HOST"
   line SMTP_PORT "$SMTP_PORT"
   line SMTP_USER "$SMTP_USER"

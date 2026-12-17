@@ -1,0 +1,87 @@
+import { api } from '@/lib/api';
+import type { AdminDivision, PlayerMembership } from './divisions-model';
+
+/**
+ * The divisions router is mounted under the admin API, but 'createDivisionsRoutes' is not chained, so the
+ * server type does not carry its routes. These calls are typed here by hand; they still go through the one
+ * typed client ('@/lib/api'), so the request id header and the error mapping apply.
+ */
+interface Json { json: unknown }
+interface DivisionsRoutes {
+  $get: () => Promise<Response>;
+  $post: (args: Json) => Promise<Response>;
+  ':id': { $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
+  split: { $post: (args: Json) => Promise<Response> };
+  merge: { $post: (args: Json) => Promise<Response> };
+}
+const divisionsRoutes = (api.api.admin as unknown as { divisions: DivisionsRoutes }).divisions;
+
+/** Cache keys: they start with `admin`, so a sign-out drops them with the rest (see admin-api.ts). */
+export const divisionsKey = ['admin', 'divisions'] as const;
+export const membershipKey = ['admin', 'divisions', 'membership'] as const;
+/** The admin players list (owned by the players screen); a split or merge moves players, so it is refreshed too. */
+export const playersKey = ['admin', 'players'] as const;
+
+/** Lists the divisions of the current tournament (DIV-001). */
+export async function fetchDivisions(): Promise<AdminDivision[]> {
+  const res = await divisionsRoutes.$get();
+  return (await res.json()) as unknown as AdminDivision[];
+}
+
+/** Lists the players with the fields that place them in a division; contact details are not kept here. */
+export async function fetchMembership(): Promise<PlayerMembership[]> {
+  const res = await api.api.admin.players.$get({ query: {} });
+  const body = (await res.json()) as unknown as { players: Array<{ id: string; divisionId: string | null; status: string }> };
+  return body.players.map((player) => ({ id: player.id, divisionId: player.divisionId, status: player.status }));
+}
+
+/**
+ * DIV-003 AC1: creates a division. The id comes from the caller and is kept across retries of the same input
+ * (see `attemptId` in DivisionsScreen.tsx), so a lost answer cannot make a second division.
+ */
+export async function createDivision(id: string, input: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }) {
+  const res = await divisionsRoutes.$post({ json: { id, ...input } });
+  return res.json();
+}
+
+/** DIV-003 AC1: renames a division that has not locked its groups. */
+export async function renameDivision(id: string, name: string) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: { name } });
+  return res.json();
+}
+
+/**
+ * DIV-003 AC1: splits a division. The new division takes the given players and the rule of its source;
+ * the server refuses a source whose groups are locked.
+ */
+export async function splitDivision(id: string, input: {
+  sourceDivisionId: string;
+  newName: string;
+  minAge: number;
+  maxAge: number;
+  sexRule: AdminDivision['sexRule'];
+  playerIds: string[];
+}) {
+  const res = await divisionsRoutes.split.$post({
+    json: {
+      sourceDivisionId: input.sourceDivisionId,
+      newDivision: {
+        id,
+        name: input.newName,
+        minAge: input.minAge,
+        maxAge: input.maxAge,
+        sexRule: input.sexRule,
+      },
+      playerIds: input.playerIds,
+    },
+  });
+  return res.json();
+}
+
+/** DIV-003 AC1: merges the source divisions into the target; their players move and the sources are removed. */
+export async function mergeDivisions(sourceDivisionId: string, targetDivisionId: string) {
+  const res = await divisionsRoutes.merge.$post({
+    json: { sourceDivisionIds: [sourceDivisionId], targetDivisionId },
+  });
+  return res.json();
+}

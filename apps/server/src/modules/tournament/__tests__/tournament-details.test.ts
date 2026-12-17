@@ -40,8 +40,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Invalid PIN (too short)
       const resInvalidShort = await app.request('/api/tournament', {
@@ -81,9 +80,11 @@ describe('ADM-002: Tournament details read and update', () => {
       // 4. Verify audit entries do not contain the PIN
       const auditLogModule = await import('../../audit/schema.js');
       const auditEntries = await db.select().from(auditLogModule.auditEntries);
-      // Check all audit entries for any occurrence of '1234' or '98765432'
+      // Check all audit entries for any occurrence of '1234' or '98765432' (the PIN changes above wrote entries)
+      expect(auditEntries.length).toBeGreaterThan(0);
       for (const entry of auditEntries) {
-        const str = JSON.stringify(entry);
+        // only the audited content: the random id and the timestamp can contain '1234' by chance
+        const str = JSON.stringify({ who: entry.who, what: entry.what, before: entry.before, after: entry.after });
         expect(str.includes('1234')).toBe(false);
         expect(str.includes('98765432')).toBe(false);
       }
@@ -96,8 +97,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Open registration window -> generates new random key, returns raw key once, sets registrationOpen = true
       const resOpen1 = await app.request('/api/tournament', {
@@ -185,9 +185,7 @@ describe('ADM-002: Tournament details read and update', () => {
     try {
       const tournament = await getOrCreateTournament(db);
       expect(tournament.status).toBe('Draft');
-
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Forward-only rejection: Try completing while in Draft (skipping Running) -> 400
       const resSkipComplete = await app.request('/api/tournament/complete', {
@@ -261,8 +259,7 @@ describe('ADM-002: Tournament details read and update', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const app = new Hono().route('/api/tournament', createTournamentRoutes(db));
 
       // 1. Invalid settings input (e.g. negative player cap) -> 400 VALIDATION_ERROR
       const resInvalid = await app.request('/api/tournament', {

@@ -21,10 +21,9 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
         new Hono()
-          .route('/api/tournament', createTournamentRoutes(db, mockAdminAuth))
+          .route('/api/tournament', createTournamentRoutes(db))
       );
 
       // PATCH tournament settings with valid match formats (DIV-010 AC1)

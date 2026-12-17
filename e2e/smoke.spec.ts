@@ -21,6 +21,11 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
       : { width: 1920, height: 1080 };
   expect(page.viewportSize()).toEqual(expectedViewport);
 
+  // The app asks for its public config at start-up; there is no server behind this page.
+  await page.route('**/api/config', (route) =>
+    route.fulfill({ json: { turnstileSiteKey: null, sentryDsn: null } }),
+  );
+
   const response = await page.goto('/');
   expect(response?.ok()).toBe(true);
 

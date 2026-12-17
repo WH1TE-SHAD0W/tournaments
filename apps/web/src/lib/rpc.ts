@@ -55,6 +55,12 @@ const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * nothing about whether the server did the work, and a 429 is never stored by the server.
  */
 const NO_ANSWER_STATUSES = new Set([429, 502, 503, 504]);
+
+/** True when no answer to the request is known (connection lost, timeout, or a gateway or rate-limit answer): it may be sent again with the same id. */
+export function isNoAnswer(error: unknown): boolean {
+  if (error instanceof RpcNetworkError) return true;
+  return error instanceof RpcError && NO_ANSWER_STATUSES.has(error.status);
+}
 const MAX_PENDING = 20;
 
 /**

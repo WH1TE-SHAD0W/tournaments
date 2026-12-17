@@ -52,8 +52,7 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
       if (connectionString) process.env.DATABASE_URL = connectionString;
       await getOrCreateTournament(db);
       const app = createApp({ db });
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const open = await admin.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-dup' },
@@ -122,8 +121,7 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
       if (connectionString) process.env.DATABASE_URL = connectionString;
       await getOrCreateTournament(db);
       const app = createApp({ db });
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db, mockAdminAuth));
+      const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
       const open = await admin.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-replay' },

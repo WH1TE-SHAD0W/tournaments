@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "@tanstack/react-router"
 import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { getDeviceId } from "../../lib/device"
 
 export function RefereePinScreen() {
   const { t } = useTranslation("referee")
@@ -26,7 +27,7 @@ export function RefereePinScreen() {
     try {
       const res = await fetch("/api/referee/signin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Device-Id": getDeviceId() },
         body: JSON.stringify({ pin }),
       })
 
