@@ -9,9 +9,10 @@ import { buildBracket, type Bracket, type BracketMode, type BracketQualifier } f
 /**
  * How many matches a player plays: at least `fewest` (loses the first match) and at most `most`
  * (wins until the final). The third-place match counts for a semi-final loser, so it can raise
- * `fewest` (to 2 when the first match is a semi-final) but never `most`. `most` is the number of
- * rounds of the main bracket, less one for a seed with a bye, plus one for a player in the
- * play-in (10 qualifiers: seeds 1 to 6 at most 3, seeds 7 to 10 at most 4, in both modes). Nobody plays a match with fewer than 2 qualifiers: both are 0.
+ * `fewest` (to 2 when the first match is a semi-final with a third-place match) but never
+ * `most`. `most` is the number of rounds of the main bracket, less one for a seed with a bye, plus one for a player in the
+ * play-in (10 qualifiers: seeds 1 to 6 at most 3, seeds 7 to 10 at most 4, in both modes).
+ * Nobody plays a match with fewer than 2 qualifiers: both are 0.
  */
 export interface MatchCount {
   readonly fewest: number;

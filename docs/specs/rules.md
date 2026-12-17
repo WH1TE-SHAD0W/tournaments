@@ -142,11 +142,11 @@ server is the authority; the phone uses the same functions for prompts and offli
   4. For a given set of qualifiers, the function returns how many matches each player would play
      under each mode, so the admin can compare before confirming.
      Default: the result gives each player a fewest and a most. Fewest is the matches played after
-     losing the first one: 1, or 2 when the first match is a semi-final, because the loser plays
-     the third-place match. Most is the matches played by winning up to the final; the final
+     losing the first one: 1, or 2 when the first match is a semi-final and there is a third-place
+     match (4 or more qualifiers), because the loser then plays it. Most is the matches played by winning up to the final; the final
      counts and the third-place match never adds to it. With 10 qualifiers, seeds 1 to 6 play at
      most 3 and seeds 7 to 10 at most 4. Both modes give the same numbers for every number of
-     qualifiers; they differ in the bracket size and in who plays whom.
+     qualifiers; they can differ in the bracket size and in who plays whom.
   5. Cross-group seeding keeps players from the same group apart in round 1 wherever that is possible.
   6. Worked examples are tests: 5 groups top 2 (10 qualifiers, bracket of 16); 3 groups top 2
      (6 qualifiers); 7 groups top 2 with a tie for the last spot.
