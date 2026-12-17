@@ -11,7 +11,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-001 Default divisions with editable rules
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`), with men 65+ starting at 66 as the server has it; item 3 not claimed
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
