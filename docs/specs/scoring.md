@@ -24,7 +24,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
+- **Delivered by:** server side of items 1 to 3: #298; the screen, items 1 to 3: #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
@@ -39,7 +39,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen waits for #341
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; "shown wherever the match appears, including TV mode" (item 3) waits for the TV screen
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.

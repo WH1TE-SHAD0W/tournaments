@@ -41,7 +41,8 @@ export function RefereeMatchList() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const query = useQuery(refereeMatchesOptions());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The match whose start sheet is open, as it was when tapped: the sheet stays even if the list moves on under it.
+  const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
 
   // No session (the PIN was changed, the cookie expired): back to the PIN; signing in lands on this list again.
   const ended = query.error instanceof RpcError && query.error.status === 401;
@@ -52,7 +53,7 @@ export function RefereeMatchList() {
   const data = query.data;
   const all = data ? [...data.tables.flatMap((tb) => tb.matches), ...data.rest] : [];
   const own = all.filter((m) => m.status === "in_play" && m.lock === "own");
-  const selected = selectedId ? all.find((m) => m.id === selectedId) ?? null : null;
+  const selected = selectedMatch;
   const selectedTable = selected && data ? data.tables.find((tb) => tb.matches.some((m) => m.id === selected.id))?.label ?? null : null;
   const offline = query.isError && !ended;
 
@@ -74,7 +75,7 @@ export function RefereeMatchList() {
 
   const start = async (input: { refereeName: string; firstServer: "A" | "B" }): Promise<string | null> => {
     // The newest version in the list, so a repeated tap sends the same request (and the same request id).
-    const current = selectedId ? all.find((m) => m.id === selectedId) : undefined;
+    const current = selectedMatch ? all.find((m) => m.id === selectedMatch.id) ?? selectedMatch : undefined;
     if (!current) return t("start.error_not_found");
     rememberRefereeName(input.refereeName);
     try {
@@ -91,7 +92,7 @@ export function RefereeMatchList() {
       return refusalText(err);
     }
     await queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-    setSelectedId(null);
+    setSelectedMatch(null);
     void navigate({ to: "/referee/match/$id", params: { id: current.id } });
     return null;
   };
@@ -114,7 +115,7 @@ export function RefereeMatchList() {
     return live ? (
       <li key={m.id}><button type="button" className="ref-match-row ref-match-row-live" disabled>{body}</button></li>
     ) : (
-      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => setSelectedId(m.id)}>{body}</button></li>
+      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => setSelectedMatch(m)}>{body}</button></li>
     );
   };
 
@@ -170,8 +171,8 @@ export function RefereeMatchList() {
         )}
       </section>
 
-      {selected && selected.status !== "in_play" && (
-        <StartSheet match={selected} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedId(null)} />
+      {selected && (
+        <StartSheet match={selected} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
       )}
     </RefereeShell>
   );
