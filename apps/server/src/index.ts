@@ -1,7 +1,9 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
+import { createDb, createPool } from './lib/db.js';
 import { loadEnv } from './lib/env.js';
 import { announceEmailStatus } from './lib/mailer.js';
+import { seedAdmins } from './modules/auth/seed.js';
 import { createLiveListener } from './modules/live/listener.js';
 
 let env;
@@ -14,7 +16,19 @@ try {
 
 announceEmailStatus();
 
-const app = createApp();
+// One pool for the app, Better Auth and the admin seed.
+const db = createDb(createPool(env.DATABASE_URL));
+
+// Create the admin accounts from ADMIN_1_* / ADMIN_2_* that do not exist yet (ADM-001 AC3).
+// The messages name a variable, never a value.
+try {
+  await seedAdmins(db);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : 'Could not create the admin accounts');
+  process.exit(1);
+}
+
+const app = createApp({ db });
 
 /** One dedicated LISTEN connection per instance (LIV-009 AC2); #255/#256 receive it through CreateAppOptions. */
 const liveListener = createLiveListener({ connectionString: env.DATABASE_URL });
