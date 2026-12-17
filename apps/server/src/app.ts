@@ -68,7 +68,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const adminApi = new Hono()
     .use('*', adminMiddleware)
-    .route('/tournament', createTournamentRoutes(database, adminMiddleware))
+    .route('/tournament', createTournamentRoutes(database))
     .route('/players', createRegistrationRoutes(database))
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
     .route('/divisions', createDivisionsRoutes(database))

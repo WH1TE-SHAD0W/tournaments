@@ -92,8 +92,20 @@ export const tournamentSettingsSchema = registrationSettingsSchema.extend({
 export const tournamentSettingsPatchSchema = z
   .object({
     ...registrationSettingsSchema.shape,
-    matchFormats: matchFormatsSchema.optional(),
-    standingsPoints: standingsPointsSchema.optional(),
+    // Nested keys without defaults: only the fields a change names are set (the service merges them into the stored values).
+    matchFormats: z
+      .object({
+        group: z.union([z.literal(3), z.literal(5), z.literal(7)]).optional(),
+        playoffRounds: z.record(z.string(), z.union([z.literal(3), z.literal(5), z.literal(7)])).optional(),
+      })
+      .optional(),
+    standingsPoints: z
+      .object({
+        winPoints: z.number().int().min(0).optional(),
+        playedLossPoints: z.number().int().min(0).optional(),
+        walkoverLossPoints: z.number().int().min(0).optional(),
+      })
+      .optional(),
     tiebreakOrder: z.array(rankingCriterionEnum).optional(),
     queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
     noShowMinutes: noShowMinutesSchema.optional(),
@@ -117,13 +129,16 @@ const settingsPatch = z.union([
   }),
 ]);
 
-/** A calendar date written as YYYY-MM-DD (the stored form). */
+/** The earliest year a tournament date may have: an event date before it is a typing error. */
+export const MIN_TOURNAMENT_YEAR = 2000;
+
+/** A calendar date written as YYYY-MM-DD (the stored form), from MIN_TOURNAMENT_YEAR on. */
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
     const d = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value && Number(value.slice(0, 4)) >= MIN_TOURNAMENT_YEAR;
   });
 
 export const MAX_NAME_LENGTH = 120;

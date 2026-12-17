@@ -64,6 +64,24 @@ export class StaleTournamentError extends AppError {
   }
 }
 
+/**
+ * Merges a settings change into the stored settings. Top level: a named key replaces its value. The two nested
+ * settings (standings points, match formats) merge one level deeper, so a change of one field keeps its siblings
+ * (`{standingsPoints:{winPoints:3}}` keeps the loss points), and a missing nested value starts from its default.
+ */
+export function mergeSettingsPatch(existing: Record<string, unknown>, change: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...existing, ...change };
+  if (change.standingsPoints !== undefined && typeof change.standingsPoints === 'object' && change.standingsPoints !== null) {
+    const base = { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0, ...(existing.standingsPoints as object | undefined) };
+    merged.standingsPoints = { ...base, ...(change.standingsPoints as object) };
+  }
+  if (change.matchFormats !== undefined && typeof change.matchFormats === 'object' && change.matchFormats !== null) {
+    const base = { group: 3, playoffRounds: {}, ...(existing.matchFormats as object | undefined) };
+    merged.matchFormats = { ...base, ...(change.matchFormats as object) };
+  }
+  return merged;
+}
+
 export interface TournamentInput {
   name?: string;
   date?: string;
@@ -127,7 +145,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       // Text and object are the same thing here: the named keys replace their stored values, the others stay.
       const change = typeof input.settings === 'string' ? (JSON.parse(input.settings) as Record<string, unknown>) : input.settings;
       const existingSettings = beforeState.settings ? (JSON.parse(beforeState.settings) as Record<string, unknown>) : {};
-      updateData.settings = JSON.stringify({ ...existingSettings, ...change });
+      updateData.settings = JSON.stringify(mergeSettingsPatch(existingSettings, change));
     }
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
 
@@ -190,7 +208,9 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
 
 export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    await getOrCreateTournament(tx as unknown as Db);
+    // The row is locked before the status is read: two admins starting at once cannot both move it (ADM-002 AC2).
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
     if (beforeState.status !== 'Draft') {
       throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
     }
@@ -218,7 +238,9 @@ export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk')
 
 export async function completeTournament(db: Db, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    await getOrCreateTournament(tx as unknown as Db);
+    // The row is locked before the status is read: two admins completing at once cannot both move it (ADM-002 AC2).
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
     if (beforeState.status !== 'Running') {
       throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
     }

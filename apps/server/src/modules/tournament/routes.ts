@@ -1,4 +1,4 @@
-import type { Context, Next } from 'hono';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import {
@@ -41,17 +41,17 @@ function view(row: typeof tournaments.$inferSelect) {
  * Tournament router (ADM-002, ADM-004). It carries the admin check on EVERY route, reads included (the settings are
  * not public: the public details are `/api/public/tournament`), and is mounted only under `/api/admin` (app.ts).
  */
-export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context, next: Next) => Promise<Response | void>) {
+export function createTournamentRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
 
   const app = new Hono()
     // Admin read of the details and settings
-    .get('/', adminAuthMiddleware, async (c) => {
+    .get('/', async (c) => {
       return c.json(view(await getOrCreateTournament(db)));
     })
 
     // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)
-    .patch('/', adminAuthMiddleware, idempotency, validateRequest({ body: updateTournamentSchema }), async (c) => {
+    .patch('/', idempotency, validateRequest({ body: updateTournamentSchema }), async (c) => {
       // The validated body, not the raw one: only the listed keys, settings as an object.
       const input = updateTournamentSchema.parse(await c.req.json());
       try {
@@ -72,13 +72,13 @@ export function createTournamentRoutes(db: Db, adminAuthMiddleware: (c: Context,
     })
 
     // Start tournament (Draft -> Running)
-    .post('/start', adminAuthMiddleware, idempotency, async (c) => {
+    .post('/start', idempotency, async (c) => {
       const updated = await startTournament(db, actorOf(c));
       return c.json({ ...view(updated), changes: updated.changes });
     })
 
     // Complete tournament (Running -> Completed)
-    .post('/complete', adminAuthMiddleware, idempotency, async (c) => {
+    .post('/complete', idempotency, async (c) => {
       const updated = await completeTournament(db, actorOf(c));
       return c.json({ ...view(updated), changes: updated.changes });
     });
