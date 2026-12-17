@@ -1,0 +1,103 @@
+/* Ported from the prototype's app/admin/admin.css and admin-polish.css (toolbar, division cards, stat cards, panel,
+   inline forms). Scoped under .admin-divisions so no other admin screen picks these up. Every control is at least
+   44 px high (the prototype's 32 to 38 px controls are raised to the touch target). */
+.admin-divisions { display: flex; flex-direction: column; gap: 12px; }
+.admin-divisions .admin-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.admin-divisions .admin-create-division { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.admin-divisions .admin-create-fields { display: flex; flex: 1 1 520px; flex-wrap: wrap; gap: 8px; }
+.admin-divisions .admin-create-fields .admin-field { flex: 1 1 130px; }
+.admin-divisions .admin-create-fields .admin-field:first-child { flex: 2 1 220px; }
+.admin-divisions .admin-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font: 600 10px 'Geist Mono', monospace; letter-spacing: .04em; }
+.admin-divisions .admin-field input,
+.admin-divisions .admin-field select,
+.admin-divisions .admin-inline-edit input,
+.admin-divisions .admin-action-inline input,
+.admin-divisions .admin-action-inline select {
+  min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px;
+  color: var(--foreground); background: var(--background); font: 500 14px 'Geist', sans-serif;
+}
+.admin-divisions .admin-field input:focus,
+.admin-divisions .admin-field select:focus,
+.admin-divisions .admin-inline-edit input:focus,
+.admin-divisions .admin-action-inline input:focus,
+.admin-divisions .admin-action-inline select:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.admin-divisions [aria-invalid='true'] { border-color: var(--danger); }
+.admin-divisions .admin-primary-button,
+.admin-divisions .admin-small-primary,
+.admin-divisions .admin-secondary-button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px;
+  padding: 0 14px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.admin-divisions .admin-primary-button svg,
+.admin-divisions .admin-small-primary svg,
+.admin-divisions .admin-secondary-button svg { width: 14px; height: 14px; }
+.admin-divisions .admin-primary-button:disabled,
+.admin-divisions .admin-small-primary:disabled { cursor: not-allowed; opacity: .45; }
+.admin-divisions .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+.admin-divisions .admin-secondary-button:hover { border-color: var(--primary); color: var(--primary); }
+.admin-divisions .admin-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.admin-divisions .admin-stat-card { min-height: 84px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 10px; background: var(--surface); }
+.admin-divisions .admin-stat-card header { display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .06em; }
+.admin-divisions .admin-stat-card header svg { width: 14px; height: 14px; }
+.admin-divisions .admin-stat-card > strong { margin-top: 6px; font: 720 26px 'Geist Mono', monospace; letter-spacing: -.06em; }
+.admin-divisions .admin-stat-card small { margin-top: 2px; color: var(--muted-foreground); font-size: 11px; }
+.admin-divisions .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--surface); }
+.admin-divisions .admin-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.admin-divisions .admin-panel-heading > div > span { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .09em; }
+.admin-divisions .admin-panel-heading h2 { margin: 4px 0 0; font-size: 18px; letter-spacing: -.03em; }
+.admin-divisions .admin-division-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin-divisions .admin-division-card { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 12px; background: var(--background); }
+.admin-divisions .admin-division-card.division-small { border-color: color-mix(in srgb, var(--warning), transparent 52%); }
+.admin-divisions .admin-division-card-main { display: flex; align-items: center; gap: 10px; }
+.admin-divisions .admin-division-badge { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--primary), transparent 70%); border-radius: 6px; color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 94%); font: 700 14px 'Geist Mono', monospace; }
+.admin-divisions .admin-division-copy { min-width: 0; flex: 1; }
+.admin-divisions .admin-division-kind { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .08em; }
+.admin-divisions .admin-division-copy h3 { margin: 3px 0 1px; font-size: 16px; }
+.admin-divisions .admin-division-caption { display: block; color: var(--muted-foreground); font-size: 11px; }
+.admin-divisions .admin-division-player-count { display: flex; flex-direction: column; align-items: end; gap: 2px; }
+.admin-divisions .admin-division-player-count strong { font: 700 22px 'Geist Mono', monospace; }
+.admin-divisions .admin-division-player-count span { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .08em; }
+.admin-divisions .admin-small-warning { display: flex; gap: 8px; margin-top: 10px; border: 1px solid color-mix(in srgb, var(--warning), transparent 65%); border-radius: 4px; padding: 9px; color: var(--muted-foreground); background: color-mix(in srgb, var(--warning), transparent 96%); font-size: 12px; line-height: 1.4; }
+.admin-divisions .admin-small-warning svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 2px; color: var(--warning); }
+.admin-divisions .admin-small-warning strong { color: var(--warning); }
+.admin-divisions .admin-division-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.admin-divisions .admin-division-locked { margin: 10px 0 0; border-top: 1px solid var(--border); padding-top: 10px; color: var(--muted-foreground); font-size: 12px; }
+.admin-divisions .admin-action-button,
+.admin-divisions .admin-icon-button {
+  min-height: 44px; min-width: 44px; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: 4px; padding: 0 10px; color: var(--foreground); background: var(--background); font-size: 13px; font-weight: 600;
+}
+.admin-divisions .admin-action-button:hover,
+.admin-divisions .admin-icon-button:hover { border-color: var(--primary); color: var(--primary); }
+.admin-divisions .admin-action-button:disabled { cursor: not-allowed; opacity: .6; }
+.admin-divisions .admin-action-button svg,
+.admin-divisions .admin-icon-button svg { width: 14px; height: 14px; }
+.admin-divisions .admin-text-button { min-height: 44px; border: 0; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 13px; }
+.admin-divisions .admin-action-inline { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-divisions .admin-action-inline input,
+.admin-divisions .admin-action-inline select { flex: 1 1 160px; }
+.admin-divisions .admin-inline-edit { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-divisions .admin-inline-edit input { flex: 1 1 160px; }
+.admin-divisions .admin-field-hint { width: 100%; margin: 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.4; }
+.admin-divisions .admin-field-error { width: 100%; margin: 0; color: var(--danger); font-size: 13px; }
+.admin-divisions .admin-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--foreground); background: var(--surface); font-size: 14px; }
+.admin-divisions .admin-notice-error { border-color: color-mix(in srgb, var(--danger), transparent 55%); color: var(--danger); }
+.admin-divisions .admin-notice-stale { border-color: color-mix(in srgb, var(--warning), transparent 55%); }
+.admin-divisions .admin-loading { margin: 0; padding: 24px 0; color: var(--muted-foreground); font-size: 14px; text-align: center; }
+.admin-divisions .admin-load-error { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.admin-divisions .admin-info-strip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
+.admin-divisions .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
+
+@media (max-width: 1050px) {
+  .admin-divisions .admin-division-list { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .admin-divisions .admin-stat-row { grid-template-columns: 1fr; gap: 6px; }
+  .admin-divisions .admin-stat-card { min-height: 0; }
+  .admin-divisions .admin-stat-card > strong { font-size: 22px; }
+  .admin-divisions .admin-create-fields .admin-field { flex: 1 1 calc(50% - 8px); }
+  .admin-divisions .admin-create-fields .admin-field:first-child { flex: 1 1 100%; }
+  .admin-divisions .admin-create-division .admin-primary-button { width: 100%; }
+  .admin-divisions .admin-division-list { gap: 8px; }
+  .admin-divisions .admin-division-card { padding: 10px; }
+}
