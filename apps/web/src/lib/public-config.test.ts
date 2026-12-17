@@ -1,75 +1,132 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TURNSTILE_TEST_SITE_KEY,
   loadPublicConfig,
   resetPublicConfig,
-  turnstileSiteKeyFor,
+  sentryDsnFor,
+  turnstileKeyFor,
+  type FetchConfig,
 } from './public-config';
 
 function answer(body: unknown, ok = true) {
-  return vi.fn().mockResolvedValue({ ok, json: () => Promise.resolve(body) });
+  return vi.fn<FetchConfig>().mockResolvedValue({ ok, json: () => Promise.resolve(body) });
 }
+
+const READY_EMPTY = { status: 'ready', config: { turnstileSiteKey: null, sentryDsn: null } };
 
 describe('REG-002 AC3 / PLT-006: public config in the browser (#699)', () => {
   beforeEach(() => {
     resetPublicConfig();
   });
-
-  it('REG-002 AC3: loads the site key and the Sentry address from /api/config', async () => {
-    const fetchFn = answer({
-      turnstileSiteKey: 'made-up-site-key',
-      sentryDsn: 'https://k@o0.ingest.example.test/1',
-    });
-    await expect(loadPublicConfig(fetchFn)).resolves.toEqual({
-      turnstileSiteKey: 'made-up-site-key',
-      sentryDsn: 'https://k@o0.ingest.example.test/1',
-    });
-    expect(fetchFn).toHaveBeenCalledWith('/api/config');
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('REG-002 AC3: asks the server only once per page', async () => {
-    const fetchFn = answer({ turnstileSiteKey: 'made-up-site-key', sentryDsn: null });
-    const [a, b] = await Promise.all([loadPublicConfig(fetchFn), loadPublicConfig(fetchFn)]);
-    await loadPublicConfig(fetchFn);
+  it('REG-002 AC3: loads the site key and the Sentry address from the server', async () => {
+    const fetchConfig = answer({
+      turnstileSiteKey: 'made-up-site-key',
+      sentryDsn: 'https://k@o0.ingest.example.test/1',
+    });
+    await expect(loadPublicConfig(fetchConfig)).resolves.toEqual({
+      status: 'ready',
+      config: {
+        turnstileSiteKey: 'made-up-site-key',
+        sentryDsn: 'https://k@o0.ingest.example.test/1',
+      },
+    });
+  });
+
+  it('REG-002 AC3: asks the server once per page, also for calls made while the request runs', async () => {
+    const fetchConfig = answer({ turnstileSiteKey: 'made-up-site-key', sentryDsn: null });
+    const [a, b] = await Promise.all([
+      loadPublicConfig(fetchConfig),
+      loadPublicConfig(fetchConfig),
+    ]);
+    await loadPublicConfig(fetchConfig);
     expect(a).toBe(b);
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchConfig).toHaveBeenCalledTimes(1);
   });
 
-  it('REG-002 AC3: ignores anything but the two known text fields', async () => {
-    const fetchFn = answer({ turnstileSiteKey: 42, sentryDsn: '', other: 'x' });
-    await expect(loadPublicConfig(fetchFn)).resolves.toEqual({
-      turnstileSiteKey: null,
-      sentryDsn: null,
-    });
-  });
-
-  it('REG-002 AC3: gives empty settings when the server fails, and tries again next time', async () => {
-    const failing = vi.fn().mockRejectedValue(new Error('offline'));
-    await expect(loadPublicConfig(failing)).resolves.toEqual({
-      turnstileSiteKey: null,
-      sentryDsn: null,
-    });
-    const notOk = answer({}, false);
+  it('REG-002 AC3: "not set up" is an answer: ready, with null values', async () => {
+    await expect(
+      loadPublicConfig(answer({ turnstileSiteKey: null, sentryDsn: null })),
+    ).resolves.toEqual(READY_EMPTY);
     resetPublicConfig();
-    await expect(loadPublicConfig(notOk)).resolves.toEqual({
-      turnstileSiteKey: null,
-      sentryDsn: null,
+    await expect(
+      loadPublicConfig(answer({ turnstileSiteKey: 42, sentryDsn: '', other: 'x' })),
+    ).resolves.toEqual(READY_EMPTY);
+  });
+
+  it('REG-002 AC3: "could not load" is its own state, for an error answer, a bad body and a lost connection', async () => {
+    await expect(loadPublicConfig(answer({}, false))).resolves.toEqual({ status: 'unavailable' });
+    resetPublicConfig();
+    await expect(loadPublicConfig(answer(null))).resolves.toEqual({ status: 'unavailable' });
+    resetPublicConfig();
+    await expect(
+      loadPublicConfig(vi.fn().mockRejectedValue(new Error('offline'))),
+    ).resolves.toEqual({
+      status: 'unavailable',
     });
+  });
+
+  it('REG-002 AC3: a failed request is not kept: the next call asks again', async () => {
+    await loadPublicConfig(vi.fn().mockRejectedValue(new Error('offline')));
     const working = answer({ turnstileSiteKey: 'made-up-site-key', sentryDsn: null });
-    await expect(loadPublicConfig(working)).resolves.toMatchObject({
-      turnstileSiteKey: 'made-up-site-key',
-    });
+    await expect(loadPublicConfig(working)).resolves.toMatchObject({ status: 'ready' });
+    expect(working).toHaveBeenCalledTimes(1);
+  });
+
+  it('REG-002 AC3: gives up after 5 seconds, aborts the request and does not keep it', async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    const hanging: FetchConfig = (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          aborted = true;
+          reject(new Error('aborted'));
+        });
+      });
+    const pending = loadPublicConfig(hanging);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toEqual({ status: 'unavailable' });
+    expect(aborted).toBe(true);
+    const working = answer({ turnstileSiteKey: 'made-up-site-key', sentryDsn: null });
+    await expect(loadPublicConfig(working)).resolves.toMatchObject({ status: 'ready' });
   });
 
   it('REG-002 AC3: a production build never uses the Cloudflare test key', () => {
-    const none = { turnstileSiteKey: null, sentryDsn: null };
-    expect(turnstileSiteKeyFor(none, false)).toBeNull();
-    expect(turnstileSiteKeyFor(none, true)).toBe(TURNSTILE_TEST_SITE_KEY);
+    expect(turnstileKeyFor(READY_EMPTY as never, false)).toEqual({ status: 'not-set-up' });
+    expect(turnstileKeyFor({ status: 'unavailable' }, false)).toEqual({ status: 'unavailable' });
+  });
+
+  it('REG-002 AC3: development uses the test key when the server has none', () => {
+    expect(turnstileKeyFor(READY_EMPTY as never, true)).toEqual({
+      status: 'key',
+      siteKey: TURNSTILE_TEST_SITE_KEY,
+    });
+    expect(turnstileKeyFor({ status: 'unavailable' }, true)).toEqual({
+      status: 'key',
+      siteKey: TURNSTILE_TEST_SITE_KEY,
+    });
   });
 
   it('REG-002 AC3: a key from the server wins in both builds', () => {
-    const config = { turnstileSiteKey: 'made-up-site-key', sentryDsn: null };
-    expect(turnstileSiteKeyFor(config, false)).toBe('made-up-site-key');
-    expect(turnstileSiteKeyFor(config, true)).toBe('made-up-site-key');
+    const state = {
+      status: 'ready',
+      config: { turnstileSiteKey: 'made-up-site-key', sentryDsn: null },
+    } as const;
+    expect(turnstileKeyFor(state, false)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
+    expect(turnstileKeyFor(state, true)).toEqual({ status: 'key', siteKey: 'made-up-site-key' });
+  });
+
+  it('PLT-006: the Sentry address is read only from a ready state', () => {
+    const dsn = 'https://k@o0.ingest.example.test/1';
+    expect(
+      sentryDsnFor({ status: 'ready', config: { turnstileSiteKey: null, sentryDsn: dsn } }),
+    ).toBe(dsn);
+    expect(sentryDsnFor({ status: 'unavailable' })).toBeNull();
+    expect(sentryDsnFor(READY_EMPTY as never)).toBeNull();
   });
 });

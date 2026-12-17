@@ -9,66 +9,111 @@ export interface PublicConfig {
   sentryDsn: string | null;
 }
 
+/**
+ * Two different things can be wrong, and the screens must tell them apart:
+ * - `ready` with a null value: the server answered and that setting is not set up;
+ * - `unavailable`: no usable answer arrived (offline, timeout, error). Trying again may help.
+ */
+export type PublicConfigState =
+  { status: 'ready'; config: PublicConfig } | { status: 'unavailable' };
+
+/** What the registration form does with the site key. */
+export type TurnstileKey =
+  { status: 'key'; siteKey: string } | { status: 'not-set-up' } | { status: 'unavailable' };
+
 /** Cloudflare's published test key: it accepts everybody. Development only. */
 export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
 
-const EMPTY_CONFIG: PublicConfig = { turnstileSiteKey: null, sentryDsn: null };
+/** Give up waiting after this long, so a hanging request never blocks the page. */
+export const PUBLIC_CONFIG_TIMEOUT_MS = 5000;
 
-type FetchLike = (input: string) => Promise<Pick<Response, 'ok' | 'json'>>;
+/** Fetch the raw answer. Replaced by the typed client when `/api/config` is mounted. */
+export type FetchConfig = (
+  signal: AbortSignal,
+) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
-let cached: Promise<PublicConfig> | null = null;
+const defaultFetchConfig: FetchConfig = (signal) => fetch('/api/config', { signal });
+
+let loaded: PublicConfigState | null = null;
+let inFlight: Promise<PublicConfigState> | null = null;
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-async function fetchPublicConfig(fetchFn: FetchLike): Promise<PublicConfig | null> {
+async function request(fetchConfig: FetchConfig, timeoutMs: number): Promise<PublicConfigState> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchFn('/api/config');
+    const res = await fetchConfig(controller.signal);
     if (!res.ok) {
-      return null;
+      return { status: 'unavailable' };
     }
     const body = (await res.json()) as Record<string, unknown> | null;
     if (!body || typeof body !== 'object') {
-      return null;
+      return { status: 'unavailable' };
     }
-    return { turnstileSiteKey: text(body.turnstileSiteKey), sentryDsn: text(body.sentryDsn) };
+    return {
+      status: 'ready',
+      config: { turnstileSiteKey: text(body.turnstileSiteKey), sentryDsn: text(body.sentryDsn) },
+    };
   } catch {
-    return null;
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 /**
- * Load the settings once per page. A failed load is not kept, so the next call
- * tries again; callers get empty settings meanwhile (no key, no reporting).
+ * Load the settings once per page. An answer is kept; a failed, timed out or
+ * hanging request is not, so the next call asks again. Calls made while a
+ * request runs share it.
  */
-export function loadPublicConfig(fetchFn: FetchLike = (url) => fetch(url)): Promise<PublicConfig> {
-  if (!cached) {
-    const pending = fetchPublicConfig(fetchFn).then((config) => {
-      if (!config) {
-        cached = null;
-        return EMPTY_CONFIG;
+export function loadPublicConfig(
+  fetchConfig: FetchConfig = defaultFetchConfig,
+  timeoutMs: number = PUBLIC_CONFIG_TIMEOUT_MS,
+): Promise<PublicConfigState> {
+  if (loaded) {
+    return Promise.resolve(loaded);
+  }
+  if (!inFlight) {
+    inFlight = request(fetchConfig, timeoutMs).then((state) => {
+      inFlight = null;
+      if (state.status === 'ready') {
+        loaded = state;
       }
-      return config;
+      return state;
     });
-    cached = pending;
   }
-  return cached;
+  return inFlight;
 }
 
-/** Forget the loaded settings (tests). */
+/** Forget everything loaded (tests). */
 export function resetPublicConfig(): void {
-  cached = null;
+  loaded = null;
+  inFlight = null;
 }
 
 /**
- * The site key the registration form shows. A production build never falls back
- * to Cloudflare's test key: with no key it returns null and the form shows its
- * existing Turnstile error state. In development the test key is used.
+ * The key for the registration form. A production build never falls back to
+ * Cloudflare's test key: with no key it says `not-set-up` and the form shows its
+ * error state. In development the test key is used when none is set.
  */
-export function turnstileSiteKeyFor(config: PublicConfig, isDevelopment: boolean): string | null {
-  if (config.turnstileSiteKey) {
-    return config.turnstileSiteKey;
+export function turnstileKeyFor(state: PublicConfigState, isDevelopment: boolean): TurnstileKey {
+  if (state.status === 'unavailable') {
+    return isDevelopment
+      ? { status: 'key', siteKey: TURNSTILE_TEST_SITE_KEY }
+      : { status: 'unavailable' };
   }
-  return isDevelopment ? TURNSTILE_TEST_SITE_KEY : null;
+  if (state.config.turnstileSiteKey) {
+    return { status: 'key', siteKey: state.config.turnstileSiteKey };
+  }
+  return isDevelopment
+    ? { status: 'key', siteKey: TURNSTILE_TEST_SITE_KEY }
+    : { status: 'not-set-up' };
+}
+
+/** The address Sentry reports to, or null (not set up, or not loaded). */
+export function sentryDsnFor(state: PublicConfigState): string | null {
+  return state.status === 'ready' ? state.config.sentryDsn : null;
 }
