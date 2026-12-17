@@ -10,7 +10,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-001 Admins sign in with email and password
 - **Status:** implemented
-- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/routes.ts`, `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149)
+- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/credentials.ts`, `apps/server/src/modules/auth/create-admin.ts`, `apps/server/src/modules/auth/routes.ts` (mounted under `/api/auth` in `apps/server/src/app.ts`, started from `apps/server/src/index.ts`), `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149, #697)
 - **Acceptance:**
   1. Admins sign in with Better Auth (email + password), with email verification and password reset
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
