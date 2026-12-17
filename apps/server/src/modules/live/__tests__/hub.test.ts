@@ -11,6 +11,10 @@ import { createApp } from '../../../app.js';
 import { getTableChannel } from '../../../lib/events.js';
 import { createLogger } from '../../../lib/logger.js';
 import { createTestDatabase } from '../../../lib/test-db.js';
+import { tables as tablesTable } from '../../tables/schema.js';
+import { tournaments } from '../../tournament/schema.js';
+import { listTableIds } from '../service.js';
+import net from 'node:net';
 import { attachLiveHub, createLiveHub, type HubLimits, type LiveHub } from '../hub.js';
 import { createLiveListener, type LiveListener } from '../listener.js';
 
@@ -52,7 +56,13 @@ afterEach(async () => {
 });
 
 async function start(
-  opts: { appOrigin?: string; limits?: Partial<HubLimits>; staticDir?: string } = {},
+  opts: {
+    appOrigin?: string;
+    limits?: Partial<HubLimits>;
+    staticDir?: string;
+    startListener?: boolean;
+    tableIds?: () => Promise<readonly string[]>;
+  } = {},
 ): Promise<Running> {
   const logs: string[] = [];
   const logger = createLogger((line) => logs.push(line));
@@ -62,8 +72,15 @@ async function start(
     maxDelayMs: 40,
     logger,
   });
-  await listener.start();
-  const hub = createLiveHub({ listener, appOrigin: opts.appOrigin, limits: opts.limits, logger });
+  if (opts.startListener !== false) await listener.start();
+  const hub = createLiveHub({
+    listener,
+    appOrigin: opts.appOrigin,
+    // tests add tables right before subscribing, so an unknown id re-reads the list at once by default
+    limits: { unknownRefreshMinMs: 0, ...opts.limits },
+    logger,
+    tableIds: opts.tableIds ?? (() => listTableIds(ctx.db)),
+  });
   const app = createApp({ db: ctx.db, staticDir: opts.staticDir, logger });
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }) as Server;
   attachLiveHub(server, hub);
@@ -122,7 +139,17 @@ async function waitFor(cond: () => boolean | Promise<boolean>, ms = 8000): Promi
 
 const tag = `hub${Date.now().toString(36)}`;
 let counter = 0;
-const newTable = () => `${tag}_t${counter++}`;
+/** A real table row (the hub only listens to real tables). */
+async function newTable(): Promise<string> {
+  await ctx.db
+    .insert(tournaments)
+    .values({ name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
+    .onConflictDoNothing();
+  const [t] = await ctx.db.select({ id: tournaments.id }).from(tournaments);
+  const id = `${tag}_t${counter++}`;
+  await ctx.db.insert(tablesTable).values({ id, tournamentId: t!.id, label: String(counter) });
+  return id;
+}
 
 function refresh(table: string, seq: number, extra: Record<string, unknown> = {}) {
   return { kind: 'refresh', table, seq, what: 'queue', ...extra };
@@ -149,8 +176,8 @@ function rawStatus(r: Running, headers: Record<string, string>, path = '/ws'): P
 describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
   it('LIV-004 AC1: forwards events of a subscribed table, in order, and nothing else', async () => {
     const r = await start();
-    const a = newTable();
-    const b = newTable();
+    const a = await newTable();
+    const b = await newTable();
     const c = await Client.open(r.url);
     await c.subscribe(a);
     for (let i = 1; i <= 20; i++) await notify(a, refresh(a, i));
@@ -162,15 +189,14 @@ describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
 
   it('LIV-004 AC1: unsubscribe stops the events and frees the channel', async () => {
     const r = await start();
-    const a = newTable();
+    const a = await newTable();
     const c = await Client.open(r.url);
     await c.subscribe(a);
     await notify(a, refresh(a, 1));
     await waitFor(() => c.events().length === 1);
     c.send({ action: 'unsubscribe', table: a });
     await waitFor(() => c.messages.some((m) => m.type === 'unsubscribed'));
-    expect(r.hub.stats().tables).toBe(0);
-    expect(r.listener.getState().channels).toBe(0);
+    expect(r.hub.stats().tables).toBe(0); // nobody follows it; the channel itself stays (real tables are listened on permanently)
     await notify(a, refresh(a, 2));
     await new Promise((res) => setTimeout(res, 150));
     expect(c.events()).toHaveLength(1);
@@ -178,7 +204,7 @@ describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
 
   it('LIV-004 AC3: one socket follows several tables; two sockets get the same event', async () => {
     const r = await start();
-    const [a, b] = [newTable(), newTable()];
+    const [a, b] = [await newTable(), await newTable()];
     const tv = await Client.open(r.url);
     const phone = await Client.open(r.url);
     await tv.subscribe(a);
@@ -194,11 +220,12 @@ describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
     expect(r.hub.stats().tables).toBe(2); // the TV still follows both
     tv.ws.close();
     await waitFor(() => r.hub.stats().tables === 0);
+    expect(r.hub.stats().known).toBeGreaterThanOrEqual(2);
   });
 
   it('LIV-004 AC1: a score event arrives with every field of its type', async () => {
     const r = await start();
-    const a = newTable();
+    const a = await newTable();
     const c = await Client.open(r.url);
     await c.subscribe(a);
     const score = {
@@ -221,12 +248,15 @@ describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
 describe('LIV-004: public and read-only, no personal data', () => {
   it('LIV-004: only the fields of the event types leave the server; foreign tables and junk are dropped', async () => {
     const r = await start();
-    const a = newTable();
+    const a = await newTable();
     const c = await Client.open(r.url);
     await c.subscribe(a);
     await notify(a, refresh(a, 1, { name: 'Jana Nováková', token: 'test-token-not-real', email: 'jana@example.test' }));
     await notify(a, { kind: 'refresh', table: 'other', seq: 2, what: 'queue' }); // wrong table for the channel
     await notify(a, { kind: 'chat', table: a, seq: 3 }); // unknown kind
+    const score = { kind: 'score', table: a, seq: 5, sets: [0, 0], points: [0, 0], server: 'A', setIndex: 0 };
+    await notify(a, { ...score, match: 'Jana Nováková', timeoutEndsAt: null }); // a match id is an id, not a name
+    await notify(a, { ...score, match: 'm1', timeoutEndsAt: 'Jana Nováková' }); // a date, not text
     await notify(a, refresh(a, 4));
     await waitFor(() => c.events().length === 2);
     expect(c.events()[0]).toEqual(refresh(a, 1));
@@ -237,7 +267,7 @@ describe('LIV-004: public and read-only, no personal data', () => {
   it('LIV-004: a client cannot send anything but subscribe and unsubscribe, and logs hold no ids or text', async () => {
     const r = await start();
     const c = await Client.open(r.url);
-    const secretTable = `${newTable()}`;
+    const secretTable = `${tag}_secret`;
     c.send({ action: 'emit', table: secretTable, event: refresh(secretTable, 1) });
     await waitFor(() => c.messages.some((m) => m.code === 'UNKNOWN_ACTION'));
     c.send({ action: 'subscribe', table: 'Jana Nováková' });
@@ -269,7 +299,7 @@ describe('LIV-004: public and read-only, no personal data', () => {
 describe('LIV-004: bad messages and limits', () => {
   it('LIV-004: bad messages get an error code and the server keeps working; repeated ones close the socket', async () => {
     const r = await start({ limits: { maxBadMessages: 4 } });
-    const a = newTable();
+    const a = await newTable();
     const c = await Client.open(r.url);
     c.send('not json');
     c.send(JSON.stringify([1, 2]));
@@ -280,8 +310,11 @@ describe('LIV-004: bad messages and limits', () => {
     const other = await Client.open(r.url);
     await other.subscribe(a);
     c.send({ action: 'subscribe', table: 'bad id!' });
+    c.send({ action: 'subscribe', table: 'bad id 2!' }); // after the 4th bad one: ignored, no answer
+    c.send({ action: 'subscribe', table: 'bad id 3!' });
     await waitFor(() => c.closed !== null);
     expect(c.closed!.code).toBe(1008);
+    expect(c.messages.filter((m) => m.type === 'error')).toHaveLength(4);
     await notify(a, refresh(a, 1));
     await waitFor(() => other.events().length === 1);
   });
@@ -297,8 +330,8 @@ describe('LIV-004: bad messages and limits', () => {
   it('LIV-004: subscriptions per socket are limited; the TV can follow 10 tables', async () => {
     const r = await start({ limits: { maxSubscriptionsPerSocket: 12 } });
     const c = await Client.open(r.url);
-    for (let i = 0; i < 12; i++) await c.subscribe(newTable());
-    c.send({ action: 'subscribe', table: newTable() });
+    for (let i = 0; i < 12; i++) await c.subscribe(await newTable());
+    c.send({ action: 'subscribe', table: await newTable() });
     await waitFor(() => c.messages.some((m) => m.code === 'TOO_MANY_SUBSCRIPTIONS'));
     expect(c.closed).toBeNull();
   });
@@ -327,7 +360,7 @@ describe('LIV-004: bad messages and limits', () => {
 
   it('LIV-004: a venue of 260 sockets behind one address is never refused, and one event reaches all quickly', async () => {
     const r = await start();
-    const a = newTable();
+    const a = await newTable();
     // opened in batches of 20: 260 handshakes in one burst lose about 10% on the Windows dev machine
     // even against a bare `ws` server (client or OS side, not the hub); the hub's caps are not involved
     const all: Client[] = [];
@@ -354,6 +387,22 @@ describe('LIV-004: Origin check', () => {
     expect(await rawStatus(r, {})).toBe(101); // non-browser client
   });
 
+  it('LIV-004: APP_ORIGIN with a trailing slash still matches the browser Origin', async () => {
+    const r = await start({ appOrigin: 'https://rally.example.test/' });
+    expect(await rawStatus(r, { Origin: 'https://rally.example.test' })).toBe(101);
+    expect(await rawStatus(r, { Origin: 'https://evil.example.test' })).toBe(403);
+  });
+
+  it('LIV-004: refused handshakes are counted and logged as one line, not one per request', async () => {
+    const r = await start({ appOrigin: 'https://rally.example.test' });
+    for (let i = 0; i < 10; i++) await rawStatus(r, { Origin: 'https://evil.example.test' });
+    expect(r.logs.filter((l) => l.includes('refused'))).toHaveLength(0);
+    await r.hub.close();
+    const lines = r.logs.filter((l) => l.includes('refused'));
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!).origin).toBe(10);
+  });
+
   it('LIV-004: without APP_ORIGIN only the same host is accepted', async () => {
     const r = await start();
     const host = new URL(r.url.replace('ws:', 'http:')).host;
@@ -366,12 +415,12 @@ describe('LIV-004: Origin check', () => {
 describe('LIV-004: slow and dead clients', () => {
   it('LIV-004: a client that does not read is cut off once its buffer passes the cap', async () => {
     const r = await start({ limits: { maxBufferedBytes: 32 * 1024 } });
-    const a = newTable();
+    const a = await newTable();
     const slow = new WsClient(r.url);
     sockets.push(slow);
     await new Promise<void>((resolve) => slow.on('open', () => resolve()));
     slow.send(JSON.stringify({ action: 'subscribe', table: a }));
-    await waitFor(() => r.listener.getState().channels === 1);
+    await waitFor(() => r.hub.stats().tables === 1);
     // stop reading: the kernel buffers fill and the hub's own buffer grows
     (slow as unknown as { _socket: { pause(): void } })._socket.pause();
     const channel = getTableChannel(a);
@@ -402,23 +451,25 @@ describe('LIV-004: slow and dead clients', () => {
 describe('LIV-004: listener reconnect and shutdown', () => {
   it('LIV-004: after the LISTEN connection was lost and came back, every client gets resync and events flow again', async () => {
     const r = await start();
-    const a = newTable();
+    const a = await newTable();
     const c = await Client.open(r.url);
     const idle = await Client.open(r.url);
     await c.subscribe(a);
+    const resyncs = (x: Client) => x.messages.filter((m) => m.type === 'resync').length;
+    const [before, beforeIdle] = [resyncs(c), resyncs(idle)]; // the first read may already have sent one
     const probe = new pg.Client({ connectionString: ctx.connectionString });
     await probe.connect();
     try {
       const { rows } = await probe.query<{ pid: number }>(
         `SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE $1`,
-        [`LISTEN "${getTableChannel(a)}%`],
+        [`LISTEN "table_%`],
       );
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) await probe.query('SELECT pg_terminate_backend($1)', [row.pid]);
     } finally {
       await probe.end();
     }
-    await waitFor(() => c.messages.some((m) => m.type === 'resync') && idle.messages.some((m) => m.type === 'resync'));
+    await waitFor(() => resyncs(c) > before && resyncs(idle) > beforeIdle);
     expect(c.closed).toBeNull();
     await notify(a, refresh(a, 9));
     await waitFor(() => c.events().length === 1);
@@ -428,11 +479,106 @@ describe('LIV-004: listener reconnect and shutdown', () => {
   it('LIV-004: shutdown closes every socket with 1012 so clients reconnect', async () => {
     const r = await start();
     const clients = await Promise.all([1, 2, 3].map(() => Client.open(r.url)));
-    await clients[0]!.subscribe(newTable());
+    await clients[0]!.subscribe(await newTable());
     await r.hub.close();
     await waitFor(() => clients.every((c) => c.closed !== null));
     expect(clients.map((c) => c.closed!.code)).toEqual([1012, 1012, 1012]);
     expect(r.hub.stats().connections).toBe(0);
     expect(await rawStatus(r, {})).toBe(503);
+  });
+});
+
+describe('LIV-004: only real tables are listened on; handshakes and readiness', () => {
+  it('LIV-004: a flood of unknown table ids causes no LISTEN and at most one table read', async () => {
+    let reads = 0;
+    const r = await start({
+      limits: { unknownRefreshMinMs: 60_000, maxMessagesPerWindow: 1000, maxBadMessages: 1000 },
+      tableIds: () => {
+        reads += 1;
+        return listTableIds(ctx.db);
+      },
+    });
+    await newTable();
+    await waitFor(() => r.hub.stats().known > 0 || reads > 0);
+    const channels = r.listener.getState().channels;
+    const readsBefore = reads;
+    const flood = await Promise.all([1, 2, 3].map(() => Client.open(r.url)));
+    for (const c of flood) for (let i = 0; i < 100; i++) c.send({ action: 'subscribe', table: `unknown_${i}` });
+    await waitFor(() => flood.every((c) => c.messages.filter((m) => m.code === 'INVALID_TABLE').length === 100));
+    expect(r.listener.getState().channels).toBe(channels);
+    expect(reads - readsBefore).toBeLessThanOrEqual(1);
+    expect(r.hub.stats().tables).toBe(0);
+  });
+
+  it('LIV-004: a table added during the event is picked up by the periodic read, without anyone asking', async () => {
+    const r = await start({ limits: { unknownRefreshMinMs: 60_000, tableRefreshMs: 40 } });
+    const c = await Client.open(r.url);
+    const added = await newTable();
+    const total = (await listTableIds(ctx.db)).length;
+    // the periodic read finds it; subscribing then works although asking never re-reads (60 s minimum)
+    await waitFor(() => r.hub.stats().known === total);
+    await c.subscribe(added);
+    await notify(added, refresh(added, 1));
+    await waitFor(() => c.events().length === 1);
+  });
+
+  it('LIV-004: a socket is counted only for a completed handshake, so bad handshakes never lock an address out', async () => {
+    const r = await start({ limits: { maxConnectionsPerAddress: 3 } });
+    const port = new URL(r.url.replace('ws:', 'http:')).port;
+    for (let i = 0; i < 10; i++) {
+      await new Promise<void>((resolve) => {
+        const s = net.connect(Number(port), '127.0.0.1', () => {
+          // no Sec-WebSocket-Key: the handshake is invalid
+          s.write('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+        });
+        s.on('data', () => s.destroy());
+        s.on('close', () => resolve());
+        s.on('error', () => undefined);
+      });
+      // and a client that connects and vanishes before the handshake finishes
+      await new Promise<void>((resolve) => {
+        const s = net.connect(Number(port), '127.0.0.1', () => {
+          s.write('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n');
+          s.destroy();
+        });
+        s.on('close', () => resolve());
+        s.on('error', () => undefined);
+      });
+    }
+    expect(await rawStatus(r, {})).toBe(101);
+    expect(r.hub.stats().connections).toBe(1);
+  });
+
+  it('LIV-004: a socket that joins before the first database connection waits for subscribed, then gets resync and events', async () => {
+    const r = await start({ startListener: false });
+    const a = await newTable();
+    const c = await Client.open(r.url);
+    c.send({ action: 'subscribe', table: a });
+    await new Promise((res) => setTimeout(res, 200));
+    expect(c.messages).toEqual([]); // not subscribed: nothing could be delivered yet
+    await r.listener.start();
+    await waitFor(() => c.messages.some((m) => m.type === 'subscribed'));
+    expect(c.messages.some((m) => m.type === 'resync')).toBe(true);
+    await notify(a, refresh(a, 1));
+    await waitFor(() => c.events().length === 1);
+  });
+
+  it('LIV-004: subscribed means the channel is listened on: an event sent right after it is never missed', async () => {
+    const r = await start();
+    const tablesAdded = await Promise.all(Array.from({ length: 6 }, () => newTable()));
+    const c = await Client.open(r.url);
+    for (const t of tablesAdded) {
+      await c.subscribe(t);
+      await notify(t, refresh(t, 1));
+    }
+    await waitFor(() => c.events().length === tablesAdded.length);
+  });
+
+  it('LIV-004: a subscribe while the database cannot be reached ends with UNAVAILABLE, not a hang', async () => {
+    const r = await start({ startListener: false, limits: { readyTimeoutMs: 100 } });
+    const a = await newTable();
+    const c = await Client.open(r.url);
+    c.send({ action: 'subscribe', table: a });
+    await waitFor(() => c.messages.some((m) => m.code === 'UNAVAILABLE'));
   });
 });

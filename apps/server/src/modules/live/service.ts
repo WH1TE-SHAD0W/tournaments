@@ -161,3 +161,9 @@ export const liveService = {
   emitBracketChanged,
   emitRefresh,
 };
+
+/** Ids of every table, for the hub's list of real channels (LIV-004). One cheap query, never per socket. */
+export async function listTableIds(db: DbExecutor): Promise<string[]> {
+  const rows = await db.select({ id: tables.id }).from(tables).orderBy(asc(tables.id));
+  return rows.map((r) => r.id);
+}

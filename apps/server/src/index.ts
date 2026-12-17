@@ -4,6 +4,8 @@ import { loadEnv } from './lib/env.js';
 import { attachLiveHub, createLiveHub } from './modules/live/hub.js';
 import { announceEmailStatus } from './lib/mailer.js';
 import { createLiveListener } from './modules/live/listener.js';
+import { listTableIds } from './modules/live/service.js';
+import { createDb, createPool } from './lib/db.js';
 import type { Server } from 'node:http';
 
 let env;
@@ -27,7 +29,12 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 });
 
 /** Public read-only WebSocket fan-out on /ws (LIV-004); Origin is checked against APP_ORIGIN. */
-const liveHub = createLiveHub({ listener: liveListener, appOrigin: env.APP_ORIGIN });
+const liveDb = createDb(createPool(env.DATABASE_URL));
+const liveHub = createLiveHub({
+  listener: liveListener,
+  appOrigin: env.APP_ORIGIN,
+  tableIds: () => listTableIds(liveDb),
+});
 attachLiveHub(server as Server, liveHub);
 
 let shuttingDown = false;

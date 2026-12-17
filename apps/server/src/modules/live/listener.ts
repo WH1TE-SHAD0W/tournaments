@@ -44,6 +44,8 @@ export interface LiveListener {
    */
   onReconnect(handler: () => void): () => void;
   getState(): ListenerState;
+  /** Resolves once connected and every LISTEN issued so far has been answered (the channels are active). */
+  settled(): Promise<void>;
   /** Resolves when the listener is connected (rejects if closed first). */
   whenConnected(): Promise<void>;
   stop(): Promise<void>;
@@ -189,13 +191,17 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
     setConnected();
   }
 
+  const pendingListens = new Set<Promise<unknown>>();
+
   function listenNow(channel: string): void {
     if (client && status === 'connected') {
       const c = client;
-      c.query(`LISTEN ${quoteIdentifier(channel)}`).catch((err) => {
+      const p = c.query(`LISTEN ${quoteIdentifier(channel)}`).catch((err) => {
         logger.warn('live listener LISTEN failed', { code: errorCode(err), channel });
         dropClient(c);
       });
+      pendingListens.add(p);
+      void p.finally(() => pendingListens.delete(p));
     }
   }
 
@@ -233,6 +239,10 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
       return () => {
         reconnectHandlers.delete(handler);
       };
+    },
+    async settled() {
+      await this.whenConnected();
+      while (pendingListens.size > 0) await Promise.all([...pendingListens]);
     },
     getState() {
       return { status, attempts, channels: handlers.size, lastConnectedAt };
