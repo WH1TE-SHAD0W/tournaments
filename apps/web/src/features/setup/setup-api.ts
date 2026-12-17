@@ -11,6 +11,8 @@ export interface SetupRecord extends SetupDetails {
   status: 'Draft' | 'Running' | 'Completed';
   /** ADM-004: whether a referee PIN is set. The server never sends the PIN or its hash. */
   refereePinSet: boolean;
+  /** REG-001: whether the registration window is open. The server never sends the key with a read. */
+  registrationOpen?: boolean;
   /** The stored settings as the admin reads them; `matchFormats` holds the DIV-010 best-of values. */
   settings: Record<string, unknown>;
   version: string;

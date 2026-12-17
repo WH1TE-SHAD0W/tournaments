@@ -1,0 +1,107 @@
+{
+  "eyebrow": "HISTÓRIA ZMIEN",
+  "title": "Nedávna aktivita",
+  "count_one": "{{count}} záznam",
+  "count_few": "{{count}} záznamy",
+  "count_many": "{{count}} záznamov",
+  "count_other": "{{count}} záznamov",
+  "filter": {
+    "match": {
+      "label": "Filtrovať podľa zápasu",
+      "all": "Všetky zápasy"
+    },
+    "player": {
+      "label": "Filtrovať podľa hráča",
+      "all": "Všetci hráči"
+    },
+    "kind": {
+      "label": "Filtrovať podľa druhu zmeny",
+      "all": "Všetky druhy zmien"
+    },
+    "clear": "Zrušiť filtre",
+    "failed": "Nepodarilo sa načítať"
+  },
+  "row": {
+    "match": "Zápas: {{label}}",
+    "player": "Hráč: {{name}}"
+  },
+  "kind": {
+    "division_create": "Vytvorená kategória",
+    "division_update": "Úprava kategórie",
+    "division_merge": "Spojenie kategórií",
+    "division_split": "Rozdelenie kategórie",
+    "division_delete": "Zmazaná kategória",
+    "division_accept_split": "Prijaté rozdelenie hráčov",
+    "division_update_stage": "Zmena fázy kategórie",
+    "division_start": "Kategória spustená",
+    "division_draw": "Žrebovanie skupín",
+    "division_move_player": "Presun hráča do kategórie",
+    "division_bulk_move_players": "Presun viacerých hráčov",
+    "division_move_player_after_lock": "Presun hráča po uzamknutí skupín",
+    "division_place_player": "Zaradenie hráča do skupiny",
+    "division_swap_players": "Výmena hráčov v skupinách",
+    "division_pin_player": "Pripnutie hráča",
+    "division_unpin_player": "Odpojenie hráča",
+    "division_pin_group": "Pripnutie skupiny",
+    "division_unpin_group": "Odpojenie skupiny",
+    "division_lock_groups": "Uzamknutie skupín",
+    "flag_raise": "Hlásenie rozhodcu",
+    "flag_resolve": "Hlásenie vyriešené",
+    "match_start": "Zápas začal",
+    "match_call": "Zápas zavolaný k stolu",
+    "match_uncall": "Zrušené zavolanie zápasu",
+    "match_finish": "Zápas ukončený",
+    "match_takeover": "Správca prevzal zápas",
+    "match_walkover": "Kontumácia zápasu",
+    "set_finish": "Set ukončený",
+    "undo": "Späť",
+    "player_register": "Registrácia hráča",
+    "player_add_admin": "Hráč pridaný správcom",
+    "player_edit": "Úprava hráča",
+    "player_import": "Import hráčov",
+    "player_accept": "Hráč prijatý do turnaja",
+    "player_merge": "Zlúčenie hráčov",
+    "player_withdraw": "Hráč odhlásený",
+    "queue_move": "Zápas presunutý vo fronte",
+    "queue_reorder": "Zmena poradia vo fronte",
+    "queue_swap": "Výmena zápasov vo fronte",
+    "queue_swap_blocked_head": "Výmena pri čakajúcom zápase",
+    "table_create": "Stôl pridaný",
+    "table_update": "Úprava stola",
+    "table_delete": "Stôl zmazaný",
+    "table_free_after_match": "Stôl uvoľnený po zápase",
+    "table_release_match": "Zápas uvoľnený zo stola",
+    "table_deal_queues": "Rozdelenie zápasov do frontov",
+    "tournament_update": "Úprava turnaja",
+    "tournament_referee_pin_change": "Zmena PIN rozhodcov",
+    "tournament_start": "Turnaj spustený",
+    "tournament_complete": "Turnaj ukončený",
+    "other": "Iná zmena"
+  },
+  "states": {
+    "loading": "Načítava sa záznam…",
+    "error": {
+      "title": "Záznam sa nepodarilo načítať.",
+      "detail": "Skús to znova.",
+      "retry": "Skúsiť znova"
+    },
+    "stale": "Záznam sa nepodarilo obnoviť. Zobrazuje sa posledný načítaný stav.",
+    "empty": {
+      "title": "Zatiaľ žiadne zmeny",
+      "detail": "Keď sa v turnaji niečo zmení, zmena sa zobrazí tu."
+    },
+    "noMatch": {
+      "title": "Žiadne záznamy pre tieto filtre",
+      "detail": "Skús zrušiť filtre."
+    }
+  },
+  "pager": {
+    "label": "Strany záznamu",
+    "page": "Strana {{page}} z {{pages}}",
+    "previous": "Novšie",
+    "next": "Staršie"
+  },
+  "info": "Záznam zachytáva zmeny v turnaji, kto ich urobil a kedy. Tokeny, PIN ani registračný kľúč sa do neho nikdy nezapisujú.",
+  "list": "Zoznam zmien",
+  "count": "{{count}} záznamov"
+}

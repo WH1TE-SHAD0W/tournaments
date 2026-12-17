@@ -108,16 +108,23 @@ jobs:
 
   # One check to look at before a merge: green only when every job above passed.
   # `always()` is needed, or a failed job would leave this one skipped, not failed.
+  # playwright-webkit runs on pull requests only, so `skipped` is accepted for it;
+  # `failure` and `cancelled` are not.
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [checks, tests]
+    needs: [checks, tests, playwright-webkit]
     if: always()
+    env:
+      CHECKS: ${{ needs.checks.result }}
+      TESTS: ${{ needs.tests.result }}
+      PLAYWRIGHT_WEBKIT: ${{ needs.playwright-webkit.result }}
     steps:
       - name: All checks and tests passed
         run: |
-          echo "checks: ${{ needs.checks.result }}, tests: ${{ needs.tests.result }}"
-          [ "${{ needs.checks.result }}" = success ] && [ "${{ needs.tests.result }}" = success ]
+          echo "checks: $CHECKS, tests: $TESTS, playwright-webkit: $PLAYWRIGHT_WEBKIT"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ] || exit 1
+          case "$PLAYWRIGHT_WEBKIT" in success | skipped) ;; *) exit 1 ;; esac
 
   playwright-webkit:
     runs-on: ubuntu-latest
