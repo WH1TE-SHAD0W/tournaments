@@ -106,7 +106,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-009 Withdrawals before and after the lock
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 (server #291, screen #290); item 2 waits for #292
 - **Acceptance:**
   1. A player withdrawn before groups lock is taken out of their group and division.
   2. After groups lock, a withdrawn player's remaining matches become walkovers to the opponents
