@@ -122,20 +122,24 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
   2. The referee can record a retirement mid-match (RUL-014), after a confirmation.
-  3. The referee can flag an issue to the admin: injury, dispute or a table problem, with an optional
-     short note; it appears in the live control room (TAB-006).
+  3. The referee can flag an issue to the admin: injury, dispute or a table problem. There is no free
+     text. The flag stores the referee's name, and it appears in the live control room (TAB-006).
   4. Each of these writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9. 2026-12-16: owner's answer to the
+  schema questions (#184): item 3 drops the optional note and stores the referee's name.
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. When a match is called, a no-show timer starts (default 10 minutes, configurable).
+  1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
+     the last change to the match, so changing a called match (moving it to another table, for
+     example) restarts it.
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
   `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
-  of time to find the player").
+  of time to find the player"). 2026-12-16: owner's answer to the schema questions (#300): no separate
+  call time is stored; item 1 counts from the match's last change.
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted

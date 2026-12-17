@@ -1,7 +1,7 @@
 # design/v0 — the screen designs (owner-owned, read-only for agents)
 
-Every screen of the app is designed by the owner in v0 (ADR 0012). Agents port these designs into
-`apps/web/src/`; they never edit this folder and never design anything that is not here.
+These are the owner's v0 designs (ADR 0012). Agents port them into `apps/web/src/` and never edit this
+folder. A screen or state that is not here is composed from the parts that are (ADR 0015).
 
 **The spec is the source of truth; the prototype is the look.** `docs/specs/` decides what a screen
 does and shows. Where the prototype differs, the port follows the spec, and that is correct, not a

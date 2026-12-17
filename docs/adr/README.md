@@ -16,6 +16,7 @@ supersede it with a new record.
 | [0009](0009-player-data-is-deleted-on-request.md) | Player data is kept for the history, deleted on request; age and sex removed after the event | Accepted |
 | [0010](0010-drizzle-sql-migrations-none-after-the-freeze.md) | Drizzle with SQL migrations; never edit an applied one; none after the freeze | Accepted |
 | [0011](0011-server-split-by-module-rules-stay-pure.md) | Server code split by module; routes call services; rules stay in packages/rules | Proposed |
-| [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted |
+| [0012](0012-screens-are-designed-in-v0.md) | Screens are designed in v0 by the owner; agents port them and never create them | Accepted, partly superseded by 0015 |
 | [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `factory/`, generated configs per coding tool | Accepted |
 | [0014](0014-roadmap-refresh-writes-status-to-main.md) | The roadmap refresh workflow writes only its generated status markers directly to `main` | Accepted |
+| [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted |

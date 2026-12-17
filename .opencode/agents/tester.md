@@ -94,8 +94,8 @@ report the **exact** test result. You prove the acceptance criteria are met — 
 - Screens: **Playwright** in WebKit at phone (390×844) and TV (1920×1080) size, in `e2e/`. Check
   the port against its v0 design (`design/v0/` (see its screen map), screenshots if present): elements, order
   and text present; report differences, never "fix" the design. A difference that a cited
-  requirement forces is correct, not a failure: the spec is the source of truth. Never write under
-  `design/`.
+  requirement forces is correct, not a failure: the spec is the source of truth. A screen with no
+  v0 design (ADR 0015) is tested against its requirements only. Never write under `design/`.
 - Run with `pnpm test -- --run` (`--run` keeps Vitest out of watch mode), `pnpm e2e`, and
   `pnpm typecheck`.
 

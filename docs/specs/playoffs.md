@@ -34,12 +34,13 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. When RUL-009 reports a tie for the last spot, the preview shows it and the admin chooses the
-     decider (RUL-010).
+  1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
+     (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1).
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
   3. A random draw is shown with its result and written to the audit log.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
+  owner's change to RUL-010 (#186).
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted

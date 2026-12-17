@@ -125,15 +125,21 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **Status:** accepted
 - **Delivered by:** waits for its issue
 - **Acceptance:**
-  1. The admin chooses the decider: a play-in match (2 players), a mini round-robin (3 or more, with
-     Berger fixtures and the group ranking order) or a random draw.
+  1. When the criterion in item 4 leaves players tied, the admin chooses the decider: a play-in match
+     (2 players), a mini round-robin (3 or more, with Berger fixtures and the group ranking order) or
+     a random draw.
   2. A play-in or mini round-robin produces matches to schedule; its result settles the spot.
   3. A random draw with the same seed gives the same result.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+  4. The division's tie-break criterion is tried first: head-to-head (default), set difference or
+     point difference. Head-to-head applies only when the tied players have all played each other; the
+     differences are counted as in RUL-009 item 2. Players it does not separate stay tied.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: owner's answer to the
+  schema questions (#186): the division keeps its criterion, tried first (item 4), and the admin picks
+  the decider only for players still tied (item 1). How item 4 counts is settled by default.
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
 - **Status:** accepted
-- **Delivered by:** AC1 and AC2 by #336, #355; AC3 by #354; AC5 by #356; the rest waits for its issues
+- **Delivered by:** AC1 and AC2 by #336, #355; AC3 by #354; AC4 by #378; AC5 by #356; AC6 waits for its issue
 - **Acceptance:**
   1. Single elimination with a third-place match between the semi-final losers.
   2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.
@@ -141,10 +147,18 @@ server is the authority; the phone uses the same functions for prompts and offli
      full power of two.
   4. For a given set of qualifiers, the function returns how many matches each player would play
      under each mode, so the admin can compare before confirming.
+     Default: the result gives each player a fewest and a most. Fewest is the matches played after
+     losing the first one: 1, or 2 when the first match is a semi-final and there is a third-place
+     match (4 or more qualifiers), because the loser then plays it. Most is the matches played by
+     winning up to the final; the final
+     counts and the third-place match never adds to it. With 10 qualifiers, seeds 1 to 6 play at
+     most 3 and seeds 7 to 10 at most 4. Both modes give the same numbers for every number of
+     qualifiers; they can differ in the bracket size and in who plays whom.
   5. Cross-group seeding keeps players from the same group apart in round 1 wherever that is possible.
   6. Worked examples are tests: 5 groups top 2 (10 qualifiers, bracket of 16); 3 groups top 2
      (6 qualifiers); 7 groups top 2 with a tie for the last spot.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
+  2026-12-17: Default on item 4: fewest and most matches per player; the third-place match counts only for the fewest. (settled by default, 2026-12-17)
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
 - **Status:** implemented
