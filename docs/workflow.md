@@ -43,8 +43,8 @@ on staging, then production (ADR 0004)
 - Cites requirement IDs from `docs/specs/` that are `accepted` and have no **Open:** line (or names
   the one acceptance item it leaves out because of it). The acceptance criteria live in the spec
   (ADR 0002).
-- For a screen: its v0 design is in `design/v0/` (see its screen map) (ADR 0012); otherwise the issue is
-  **design pending**.
+- For a screen: its v0 design is in `design/v0/` (see its screen map) (ADR 0012). A screen without
+  one is composed from the prototype's parts (ADR 0015); it does not wait.
 - Names anything explicitly **out of scope**.
 - Leaves no open design choice. If one exists, decide it in the issue first, or say "propose
   options in the PR".

@@ -118,8 +118,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       // POST create division
       const createRes = await app.request('/api/divisions', {
@@ -177,8 +176,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       // Create initial division
       await app.request('/api/divisions', {
@@ -315,8 +313,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as string },
       ]).returning({ id: players.id, name: players.name });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       const res = await app.request('/api/divisions/suggestion', {
         headers: {
@@ -428,8 +425,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         divisionId: divSourceId,
       }).returning({ id: players.id });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       // Try merge with locked division -> 409
       const lockedMergeRes = await app.request('/api/divisions/merge', {
@@ -565,8 +561,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       const service = createDivisionsService();
       // Create division in pool stage
@@ -604,6 +599,15 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(startBody.division.startTime).not.toBeNull();
       expect(startBody.lockedSummary.registrationClosed).toBe(true);
       expect(startBody.lockedSummary.startTimeRecorded).toBe(true);
+
+      // group_stage needs locked groups (DIV-008 AC1: only the lock moves the groups out of the draw)
+      const unlockedStage = await app.request(`/api/divisions/${divId}/stage`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-stage-1b' },
+        body: JSON.stringify({ stage: 'group_stage' }),
+      });
+      expect(unlockedStage.status).toBe(409);
+      await db.insert(groups).values({ id: randomUUID(), divisionId: divId, name: 'Skupina A', locked: true });
 
       // Move division to group_stage
       const groupRes = await app.request(`/api/divisions/${divId}/stage`, {
@@ -667,8 +671,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       const divId = randomUUID();
       const service = createDivisionsService();
@@ -745,8 +748,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
-      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth)));
+      const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
 
       const divId = randomUUID();
       const service = createDivisionsService();
@@ -845,7 +847,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
 
       const service = createDivisionsService();
       const app = new Hono();
-      app.route('/api/divisions', createDivisionsRoutes(db, async (_c, next) => next()));
+      app.route('/api/divisions', createDivisionsRoutes(db));
       registerErrorHandlers(app);
 
       const divId = randomUUID();

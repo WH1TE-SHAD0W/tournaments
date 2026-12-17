@@ -110,10 +110,9 @@ describe('DIV-010 & PLT-001: Match formats per stage/round and division override
         refereePinHash: 'dummyhash',
       });
 
-      const mockAdminAuth = async (_c: unknown, next: () => Promise<Response | void>) => next();
       const app = registerErrorHandlers(
         new Hono()
-          .route('/api/divisions', createDivisionsRoutes(db, mockAdminAuth))
+          .route('/api/divisions', createDivisionsRoutes(db))
       );
 
       // Create division with bestOfOverrides (DIV-010 AC2)

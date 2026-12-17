@@ -22,7 +22,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 by #285 (`dealTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
+- **Delivered by:** items 1 and 3 by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
 - **Acceptance:**
   1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says;
      each queue holds the next matches up to its depth (default 3).
@@ -32,25 +32,36 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); refill after a finished match waits for #324; items 2 to 4 wait for their issues
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
+     Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
+     or the stored value is invalid); lowering it removes nothing already queued.
   2. When a table finishes a match, its queue moves up and the next match is called.
   3. If the first match in a queue is blocked by a busy player, the app swaps in a ready match as
      RUL-013 says.
   4. The admin can switch to tap-to-confirm: each refill or swap waits for the admin's confirmation.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-17: settled by default: the queue depth range is 1 to 10, and lowering the depth removes nothing already queued.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the app mount and the drag UI wait for their issues
 - **Acceptance:**
   1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
      matches, at any time.
+     Default: a manual move may make a queue longer than its depth; the depth limits only automatic
+     dealing, which adds nothing until the queue is below its depth again. A match with no table yet
+     can be moved into a queue. A match in play cannot be moved. A called match keeps its call only
+     as the first match of its queue (a moved one restarts its no-show timer, SCO-011 item 1); one
+     that lands or is pushed behind another match becomes `scheduled` again, because only a table's
+     current match is called (TAB-005 item 1). The change does not call a new first match. A move or
+     swap onto an out-of-service table is refused.
   2. A change that would put a player in two matches at once is refused with the reason.
   3. Every queue change writes an audit entry and sends an event on each affected table's channel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
   item 3.
+  2026-12-17: Default: only an overlap the change itself creates is refused; one that already existed does not block it. (settled by default, 2026-12-17)
+  2026-12-17: Default: manual moves may exceed the queue depth; a called match stays called only as the first match of its queue and otherwise becomes `scheduled` again; a move or swap onto an out-of-service table is refused. (settled by default, 2026-12-17)
 
 ### TAB-005 Players are called
 - **Status:** accepted

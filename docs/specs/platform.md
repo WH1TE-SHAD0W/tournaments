@@ -63,7 +63,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-006 Error reporting without personal data
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half waits for #124
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies

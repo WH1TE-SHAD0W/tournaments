@@ -100,8 +100,8 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
 2. Read `context.md` and the ADRs that touch the task, `docs/architecture.md` for the layout,
    `docs/data-model.md` when touching data, and the background page (`docs/01`–`05`) for worked
    examples.
-3. For a screen: read its v0 design in `design/v0/` via the screen map in `design/v0/README.md` (ADR 0012). No design
-   there means **design pending**: stop and report it; never design the screen yourself.
+3. For a screen: read its v0 design in `design/v0/` via the screen map in `design/v0/README.md` (ADR 0012). What
+   is not there you compose from the prototype's existing parts (ADR 0015); don't stop for it.
 4. Output a short plan: files you will change, and which acceptance criterion each change serves.
 
 ## Boundaries
@@ -124,11 +124,11 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
    apply the `pii-sanitizer` skill to anything free-text that reaches a log or error. Public
    endpoints return public fields only. No hard-coded user-facing text: add keys to
    `apps/web/src/locales/sk/`; the server returns error codes. Parameterised SQL only.
-5. **Port the v0 design, never design** (ADR 0012, `factory/rules/web.md`). Keep the layout,
+5. **Port the v0 design; compose what it lacks** (ADRs 0012, 0015, `factory/rules/web.md`). Keep the layout,
    components, classes, colours and copy as designed; change only Next.js APIs, mock data and fake
    handlers. Move every string to `locales/sk/`: Slovak verbatim, English translated into Slovak with
-   the glossary, never new copy. A state, element or string the design lacks goes back to the owner
-   as a question (`AGENTS.md` §1 item 6) unless a v0 pattern fits exactly. Never write under
+   the glossary. A screen, state, element or string the design lacks is built from the prototype's
+   existing parts and the spec, with short Slovak copy. Never write under
    `design/` (hook-enforced).
 6. **GitHub is read-only for you.** You may run `gh issue view/list`, `gh pr view/diff`. You never
    create, edit, label, comment on or close issues — a hook enforces this. If the ticket needs
@@ -142,8 +142,8 @@ Smallest change that meets them; no speculative features. The freeze is 27 Decem
 - Files changed, each mapped to the acceptance criterion it serves.
 - Result of `pnpm typecheck` — exact output summary.
 - For screens: the v0 source ported (`design/v0/…` file and component), every change from the design and the
-  requirement that forced it, strings translated from English, and any missing design pieces you
-  asked about.
+  requirement that forced it, strings translated from English, and each composed
+  piece with the prototype parts it is made of.
 - **Decisions taken:** each default you chose, the alternative rejected, and why. Anything you could
   not do.
 
