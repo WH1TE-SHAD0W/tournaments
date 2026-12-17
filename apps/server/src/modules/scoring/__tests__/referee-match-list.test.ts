@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
+import { hc } from 'hono/client';
+import { eq } from 'drizzle-orm';
+import { expectTypeOf } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { createRefereeAuthRoutes } from '../auth.js';
@@ -11,7 +14,9 @@ import { tables } from '../../tables/schema.js';
 import { tournaments } from '../../tournament/schema.js';
 import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
-import type { RefereeMatchList } from '../service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, type RefereeMatchList } from '../service.js';
+import type { AppType } from '../../../app.js';
+import type { createRefereeAuthRoutes as AuthRoutesFactory } from '../auth.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -55,8 +60,11 @@ async function seed(db: TestDb) {
     { ...base, id: 'm-called', playerAId: p4, playerBId: p5, tableId: 't10', queuePosition: 0, status: 'called' },
     { ...base, id: 'm-live', playerAId: p6, playerBId: p7, tableId: 't9', status: 'in_play', refereeName: 'Dušan', lockDeviceId: 'device-secret-A', lockExpiry: new Date(Date.now() + 60000) },
     { ...base, id: 'm-9q', playerAId: p0, playerBId: p2, tableId: 't9', queuePosition: 1, status: 'scheduled' },
-    { ...base, id: 'm-rest', round: 2, divisionId: 'div-a', groupId: 'grp-a', playerAId: p1, playerBId: p3, status: 'scheduled' },
-    // never shown:
+    { ...base, id: 'm-rest', round: 2, playerAId: p1, playerBId: p3, status: 'called' },
+    { ...base, id: 'm-no-table', round: 2, playerAId: p4, playerBId: p6, status: 'scheduled' },
+    { ...base, id: 'm-oos-called', playerAId: p5, playerBId: p7, tableId: 'tx', queuePosition: 0, status: 'called' },
+    { ...base, id: 'm-oos-live', playerAId: p2, playerBId: p6, tableId: 'tx', status: 'in_play', refereeName: 'Dušan', lockDeviceId: 'device-secret-A', lockExpiry: new Date(Date.now() - 60000) },
+    // never shown (m-oos is a queued match on an out-of-service table; m-no-table is queued on no table):
     { ...base, id: 'm-done', playerAId: p0, playerBId: p4, tableId: 't2', status: 'completed' },
     { ...base, id: 'm-wo', playerAId: p0, playerBId: p5, tableId: 't2', status: 'walkover' },
     { ...base, id: 'm-oos', playerAId: p0, playerBId: p6, tableId: 'tx', queuePosition: 1, status: 'scheduled' },
@@ -96,7 +104,7 @@ describe('SCO-002: the referee match list', () => {
       const { app, cookie } = await setup(db);
       const body = (await (await get(app, cookie)).json()) as RefereeMatchList;
       const ids = [...body.tables.flatMap((t) => t.matches), ...body.rest].map((m) => m.id).sort();
-      expect(ids).toEqual(['m-9q', 'm-called', 'm-live', 'm-q1', 'm-q2', 'm-rest']);
+      expect(ids).toEqual(['m-9q', 'm-called', 'm-live', 'm-oos-called', 'm-oos-live', 'm-q1', 'm-q2', 'm-rest']);
     } finally {
       await cleanup();
     }
@@ -108,11 +116,13 @@ describe('SCO-002: the referee match list', () => {
       await seed(db);
       const { app, cookie } = await setup(db);
       const body = (await (await get(app, cookie)).json()) as RefereeMatchList;
-      expect(body.tables.map((t) => t.label)).toEqual(['9', '10']);
-      expect(body.tables[0].matches.map((m) => m.id)).toEqual(['m-live', 'm-9q']);
-      expect(body.tables[1].matches.map((m) => m.id)).toEqual(['m-called', 'm-q1', 'm-q2']);
+      expect(body.tables.map((t) => t.label)).toEqual(['5', '9', '10']);
+      expect(body.tables[0]).toMatchObject({ status: 'out_of_service' });
+      expect(body.tables[0].matches.map((m) => m.id)).toEqual(['m-oos-live', 'm-oos-called']);
+      expect(body.tables[1].matches.map((m) => m.id)).toEqual(['m-live', 'm-9q']);
+      expect(body.tables[2].matches.map((m) => m.id)).toEqual(['m-called', 'm-q1', 'm-q2']);
       expect(body.rest.map((m) => m.id)).toEqual(['m-rest']);
-      expect(body.tables[1].matches[1]).toMatchObject({
+      expect(body.tables[2].matches[1]).toMatchObject({
         version: 1,
         divisionName: 'Muži 18-35',
         groupName: 'Skupina A',
@@ -135,7 +145,7 @@ describe('SCO-002: the referee match list', () => {
       const text = await other.text();
       expect(text).not.toContain('device-secret-A');
       expect(text).not.toContain('device-B');
-      const live = (JSON.parse(text) as RefereeMatchList).tables[0].matches[0];
+      const live = (JSON.parse(text) as RefereeMatchList).tables[1].matches[0];
       expect(live).toMatchObject({
         id: 'm-live',
         status: 'in_play',
@@ -145,7 +155,7 @@ describe('SCO-002: the referee match list', () => {
       });
       // No device id sent: still "other".
       const anon = (await (await get(app, cookie)).json()) as RefereeMatchList;
-      expect(anon.tables[0].matches[0].lock).toBe('other');
+      expect(anon.tables[1].matches[0].lock).toBe('other');
     } finally {
       await cleanup();
     }
@@ -157,11 +167,11 @@ describe('SCO-002: the referee match list', () => {
       await seed(db);
       const { app, cookie } = await setup(db);
       const own = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
-      expect(own.tables[0].matches[0].lock).toBe('own');
-      expect(own.tables[0].matches[1]).toMatchObject({ lock: 'none', refereeName: null, score: null });
-      await db.update(matches).set({ lockExpiry: new Date(Date.now() - 1000) });
+      expect(own.tables[1].matches[0].lock).toBe('own');
+      expect(own.tables[1].matches[1]).toMatchObject({ lock: 'none', refereeName: null, score: null });
+      await db.update(matches).set({ lockExpiry: new Date(Date.now() - 1000) }).where(eq(matches.id, 'm-live'));
       const expired = (await (await get(app, cookie, { 'x-device-id': 'device-secret-A' })).json()) as RefereeMatchList;
-      expect(expired.tables[0].matches[0]).toMatchObject({ status: 'in_play', lock: 'expired', refereeName: 'Dušan' });
+      expect(expired.tables[1].matches[0]).toMatchObject({ status: 'in_play', lock: 'expired', refereeName: 'Dušan' });
     } finally {
       await cleanup();
     }
@@ -175,7 +185,7 @@ describe('SCO-002: the referee match list', () => {
       const res = await get(app, cookie);
       const text = await res.text();
       expect(text).not.toMatch(/"(age|sex|phone|email|personalTokenHash|isDuplicate|lockDeviceId|lockExpiry|undoHistory)"|example\.test|\+421|device-secret/);
-      const first = (JSON.parse(text) as RefereeMatchList).tables[0].matches[0];
+      const first = (JSON.parse(text) as RefereeMatchList).tables[1].matches[0];
       expect(Object.keys(first).sort()).toEqual([
         'divisionName', 'groupName', 'id', 'lock', 'playerA', 'playerB', 'queuePosition', 'refereeName', 'round', 'score', 'stage', 'status', 'version',
       ]);
@@ -186,5 +196,65 @@ describe('SCO-002: the referee match list', () => {
     } finally {
       await cleanup();
     }
+  });
+
+  it('SCO-002 AC1: a called or live match on an out-of-service table stays listed, a queued one does not, and an unqueued match is not in the rest', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const { app, cookie } = await setup(db);
+      const body = (await (await get(app, cookie)).json()) as RefereeMatchList;
+      const oos = body.tables.find((t) => t.id === 'tx')!;
+      expect(oos.status).toBe('out_of_service');
+      expect(oos.matches.map((m) => m.id)).toEqual(['m-oos-live', 'm-oos-called']);
+      expect(oos.matches[0]).toMatchObject({ status: 'in_play', lock: 'expired' });
+      expect(body.rest.map((m) => m.id)).toEqual(['m-rest']);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-002 AC1: every answer of the route is Cache-Control: no-store, the 400 too', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const { app, cookie } = await setup(db);
+      const ok = await get(app, cookie);
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get('cache-control')).toBe('no-store');
+      const bad = await get(app, cookie, { [DEVICE_ID_HEADER]: 'x'.repeat(101) });
+      expect(bad.status).toBe(400);
+      expect(bad.headers.get('cache-control')).toBe('no-store');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-002 AC3: sets won are counted for a live match only; one device id format is exported', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      await db.insert(games).values({ id: 'g-called', matchId: 'm-called', index: 1, pointsA: 11, pointsB: 0, endedAt: new Date() });
+      await db.insert(liveMatchStates).values({ matchId: 'm-called' });
+      const { app, cookie } = await setup(db);
+      const body = (await (await get(app, cookie)).json()) as RefereeMatchList;
+      const called = body.tables.find((t) => t.id === 't10')!.matches[0];
+      expect(called).toMatchObject({ id: 'm-called', score: null });
+      expect(deviceIdSchema.safeParse('device-1').success).toBe(true);
+      expect(deviceIdSchema.safeParse('').success).toBe(false);
+      expect(DEVICE_ID_HEADER).toBe('x-device-id');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-002 AC1: the match list route type reaches the RPC client', () => {
+    type Client = ReturnType<typeof hc<ReturnType<typeof AuthRoutesFactory>>>;
+    type Res = Awaited<ReturnType<Client['matches']['$get']>>;
+    expectTypeOf<Awaited<ReturnType<Res['json']>>>().toMatchTypeOf<RefereeMatchList | { code: string; field?: string }>();
+    type AppClient = ReturnType<typeof hc<AppType>>;
+    expectTypeOf<AppClient['api']['referee']['matches']['$get']>().toBeFunction();
+    expectTypeOf<Client['session']['$get']>().toBeFunction();
+    expectTypeOf<Client['signin']['$post']>().toBeFunction();
   });
 });

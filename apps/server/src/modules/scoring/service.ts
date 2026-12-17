@@ -6,7 +6,7 @@ import { liveMatchStates } from './live-schema.js';
 import { groups } from '../divisions/group-schema.js';
 import { players } from '../registration/schema.js';
 import { tables } from '../tables/schema.js';
-import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 /**
@@ -86,6 +86,7 @@ export async function createMatch(
 
 // The match-version guard for the other scoring endpoints and modules (ADR 0011). The state reader
 // and the error body types stay private to this module.
+export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
 export {
   MatchConflictError,
   matchVersionSchema,
@@ -124,7 +125,7 @@ export interface RefereeListMatch {
 }
 
 export interface RefereeMatchList {
-  tables: { id: string; label: string; status: 'free' | 'in_play'; matches: RefereeListMatch[] }[];
+  tables: { id: string; label: string; status: 'free' | 'in_play' | 'out_of_service'; matches: RefereeListMatch[] }[];
   rest: RefereeListMatch[];
 }
 
@@ -136,14 +137,16 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  * counts are scalar subqueries). Reads only, writes nothing.
  *
  * Shown: matches that are `in_play`, `called` or `scheduled`, in a division at `group_stage` or
- * `playoffs`, with both players known, and either on a table that is not `out_of_service`
- * (the table groups) or on no table yet (`rest`).
- * Never shown: finished matches (completed, walkover, retired, cancelled); matches on an
- * out-of-service table (TAB-001 AC3 moves them to other queues); matches of divisions that are not started
- * (`pool`, `started` before the groups exist) or already `completed`; playoff matches whose players
- * are not known yet.
+ * `playoffs`, with both players known, and:
+ *  - a `called` or `in_play` match always, even on an out-of-service table (after a phone dies someone
+ *    must be able to take it over; TAB-001 AC3 moves only queued matches) and even with no table (`rest`);
+ *  - a `scheduled` (queued) match only on a table that is not `out_of_service`.
+ * Never shown: finished matches (completed, walkover, retired, cancelled); queued matches on an
+ * out-of-service table; queued matches with no table (they are not on any queue yet, AC1);
+ * matches of divisions that are not started (`pool`, `started` before the groups exist) or already
+ * `completed`; playoff matches whose players are not known yet.
  * Order: tables by label (numeric aware: "9" before "10"); in a table in play, called, then the queue by
- * position; `rest` by division name, round, id.
+ * position; `rest` (a called or live match with no table) by division name, round, id.
  */
 export async function listRefereeMatches(
   db: Db,
@@ -175,8 +178,8 @@ export async function listRefereeMatches(
       currentSet: liveMatchStates.currentSet,
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
-      setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b)`,
-      setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a)`,
+      setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b and ${matches.status} = 'in_play')`,
+      setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a and ${matches.status} = 'in_play')`,
     })
     .from(matches)
     .innerJoin(divisions, eq(divisions.id, matches.divisionId))
@@ -189,7 +192,10 @@ export async function listRefereeMatches(
       and(
         inArray(matches.status, ['in_play', 'called', 'scheduled']),
         inArray(divisions.stage, ['group_stage', 'playoffs']),
-        or(isNull(matches.tableId), ne(tables.status, 'out_of_service')),
+        or(
+          inArray(matches.status, ['in_play', 'called']),
+          and(isNotNull(matches.tableId), ne(tables.status, 'out_of_service')),
+        ),
       ),
     );
 
@@ -221,7 +227,7 @@ export async function listRefereeMatches(
     return { match, tableId: r.tableId, tableLabel: r.tableLabel, tableStatus: r.tableStatus };
   });
 
-  const byTable = new Map<string, { id: string; label: string; status: 'free' | 'in_play'; matches: RefereeListMatch[] }>();
+  const byTable = new Map<string, { id: string; label: string; status: 'free' | 'in_play' | 'out_of_service'; matches: RefereeListMatch[] }>();
   const rest: RefereeListMatch[] = [];
   for (const s of shaped) {
     if (s.tableId === null || s.tableLabel === null) {
@@ -230,7 +236,7 @@ export async function listRefereeMatches(
     }
     let t = byTable.get(s.tableId);
     if (!t) {
-      t = { id: s.tableId, label: s.tableLabel, status: s.tableStatus as 'free' | 'in_play', matches: [] };
+      t = { id: s.tableId, label: s.tableLabel, status: s.tableStatus as 'free' | 'in_play' | 'out_of_service', matches: [] };
       byTable.set(s.tableId, t);
     }
     t.matches.push(s.match);

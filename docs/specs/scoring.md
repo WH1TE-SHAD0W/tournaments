@@ -23,18 +23,19 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5.
 
 ### SCO-002 The match list shows each table's next matches first
-- **Status:** implemented
-- **Delivered by:** #298 (`GET /api/referee/matches`, `listRefereeMatches` in `apps/server/src/modules/scoring/service.ts`)
+- **Status:** accepted
+- **Delivered by:** server side of items 1 to 3: #298; the screen waits for #322
 - **Acceptance:**
   1. The referee's home screen lists the matches that can be scored: called or in play, and each
      table's queued matches.
   2. Each table's next matches come first, grouped by table; then the rest.
   3. A live match locked by another device shows as live, with the referee name.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9.
-  2026-12-17: Default: "the rest" is the scheduled matches of started divisions that are not on a table yet; matches that
-  are finished, on an out-of-service table, in a division that is not started, or without both players never appear.
-  The lock is shown as `own`, `other` or `expired` from the `X-Device-Id` header; the device id is never returned.
-  (settled by default, 2026-12-17)
+  2026-12-17: Default: the list holds called and in-play matches (also on an out-of-service table, so a match can be taken over
+  after a phone dies) and the queued matches of tables that are in service; "the rest" is a called or in-play match with no
+  table. Finished matches, queued matches on an out-of-service table or on no table, matches of divisions that are not
+  started and matches without both players never appear. The lock is shown as `own`, `other` or `expired` from the
+  `X-Device-Id` header; the device id is never returned. (settled by default, 2026-12-17)
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
