@@ -72,15 +72,17 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
       const pathWithoutQuery = c.req.path.split(/[?#]/, 1)[0] ?? '/';
       const path = redact(pathWithoutQuery);
       // Monitors probe /health often: a successful probe is not worth a log line (failures are).
-      if (path === '/health' && status < 400) return;
+      const quietProbe = path === '/health' && status < 400;
 
-      logger.log(level, {
-        method: c.req.method,
-        path,
-        status,
-        durationMs,
-        requestId,
-      });
+      if (!quietProbe) {
+        logger.log(level, {
+          method: c.req.method,
+          path,
+          status,
+          durationMs,
+          requestId,
+        });
+      }
     }
   };
 }

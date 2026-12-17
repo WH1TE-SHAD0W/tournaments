@@ -77,11 +77,8 @@ export function createHealthChecker(db: Db, listener?: HealthListener, options: 
   let inFlight: Promise<Pick<HealthReport, 'database' | 'migrations'>> | undefined;
 
   async function checkDatabase(): Promise<Pick<HealthReport, 'database' | 'migrations'>> {
-    let database = false;
-    let migrations = false;
     try {
       await withTimeout(probe(db), timeoutMs);
-      database = true;
     } catch {
       return { database: false, migrations: false };
     }
@@ -89,11 +86,10 @@ export function createHealthChecker(db: Db, listener?: HealthListener, options: 
       const expected = expectedMigrations(folder);
       const res = await withTimeout(db.execute(sql`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`), timeoutMs);
       const applied = Number((res.rows[0] as { n?: unknown } | undefined)?.n);
-      migrations = expected !== null && applied === expected;
+      return { database: true, migrations: expected !== null && applied === expected };
     } catch {
-      migrations = false;
+      return { database: true, migrations: false };
     }
-    return { database, migrations };
   }
 
   return async function check(): Promise<HealthReport> {
@@ -102,9 +98,14 @@ export function createHealthChecker(db: Db, listener?: HealthListener, options: 
     if (cached && Date.now() - cached.at < cacheMs) {
       part = cached.value;
     } else {
-      inFlight ??= checkDatabase().finally(() => {
-        inFlight = undefined;
-      });
+      if (!inFlight) {
+        const started = checkDatabase();
+        inFlight = started;
+        const clear = () => {
+          inFlight = undefined;
+        };
+        started.then(clear, clear);
+      }
       part = await inFlight;
       cached = { at: Date.now(), value: part };
     }
