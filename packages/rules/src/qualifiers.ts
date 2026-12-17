@@ -107,8 +107,8 @@ export interface SettledQualifiers extends QualifiersBase {
 /**
  * The qualifiers are final but some seeds are not: players of different groups are level on every
  * criterion (`ties`), and until they are ordered their seeds follow `groupId` order, which can decide a
- * bye. RUL-010 covers the last spot only, so the caller orders these seeds itself (the bracket seeding,
- * #353) before it builds the bracket.
+ * bye. Order them as the Default (seed order) under RUL-010 says: try the division's criterion, then one
+ * recorded `drawTie` per tie, each with its own seed made by the server (the bracket seeding, #353).
  */
 export interface SeedTiesQualifiers extends QualifiersBase {
   readonly status: 'seed_ties';

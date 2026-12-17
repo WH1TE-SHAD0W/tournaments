@@ -23,3 +23,5 @@ export * from './bracketAdvance.js';
 export * from './bracketKnockOn.js';
 export * from './matchResult.js';
 export * from './tieDecider.js';
+export * from './tieRoundRobin.js';
+export * from './tieDraw.js';
