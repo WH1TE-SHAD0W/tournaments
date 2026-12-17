@@ -1,0 +1,192 @@
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats } from '@tournaments/rules';
+import type { Db } from '../../lib/db.js';
+import { getStandingsSettings, getTournamentSummary } from '../tournament/service.js';
+import { divisionsService } from '../divisions/service.js';
+import { groups } from '../divisions/group-schema.js';
+import { groupMemberships } from '../divisions/group-schema.js';
+import { players } from '../registration/schema.js';
+import { matches, games } from '../scoring/schema.js';
+import { tables } from '../tables/schema.js';
+import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
+import { toFinishedMatch } from './results.js';
+import type { PublicStandings } from './schemas.js';
+import type { StandingsQuery } from './queries.js';
+
+const collator = new Intl.Collator('sk');
+
+type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][number];
+
+/**
+ * DSH-004 AC1: standings (RUL-007, RUL-008) and fixtures for each group of each division, from the rules
+ * package. Only groups the admin has locked are shown (a draw that is not final, or matches that are not
+ * dealt yet, stay hidden). A tie the criteria cannot break is returned as a tie (same position, `tied`),
+ * never separated by list order; tied players are listed by name only to keep the output deterministic.
+ * Seven queries in all (tournament, settings, divisions, groups, members, matches, sets), none per group or match.
+ */
+export async function getPublicStandings(db: Db, query: StandingsQuery): Promise<PublicStandings | null> {
+  const tournament = await getTournamentSummary(db);
+  if (!tournament) return null;
+  const settings = await getStandingsSettings(db);
+
+  const allDivisions = await divisionsService.listDivisions(db, tournament.id);
+  const divisionRows = allDivisions
+    .filter((d) => query.divisionId === undefined || d.id === query.divisionId)
+    .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id));
+  if (divisionRows.length === 0) return { divisions: [] };
+  const divisionIds = divisionRows.map((d) => d.id);
+
+  const groupRows = await db
+    .select({ id: groups.id, divisionId: groups.divisionId, name: groups.name })
+    .from(groups)
+    .where(and(inArray(groups.divisionId, divisionIds), eq(groups.locked, true)))
+    .orderBy(asc(groups.name), asc(groups.id));
+  const groupIds = groupRows.map((g) => g.id);
+
+  const memberRows = groupIds.length === 0 ? [] : await db
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name })
+    .from(groupMemberships)
+    .innerJoin(players, eq(groupMemberships.playerId, players.id))
+    .where(inArray(groupMemberships.groupId, groupIds));
+
+  const playerA = alias(players, 'player_a');
+  const playerB = alias(players, 'player_b');
+  const matchRows = groupIds.length === 0 ? [] : await db
+    .select({
+      id: matches.id,
+      groupId: matches.groupId,
+      status: matches.status,
+      bestOf: matches.bestOf,
+      stage: matches.stage,
+      round: matches.round,
+      playerAId: matches.playerAId,
+      playerBId: matches.playerBId,
+      winnerId: matches.winnerId,
+      playerAName: playerA.name,
+      playerBName: playerB.name,
+      tableLabel: tables.label,
+    })
+    .from(matches)
+    .leftJoin(playerA, eq(matches.playerAId, playerA.id))
+    .leftJoin(playerB, eq(matches.playerBId, playerB.id))
+    .leftJoin(tables, eq(matches.tableId, tables.id))
+    .where(and(inArray(matches.groupId, groupIds), inArray(matches.stage, ['group', 'decider'])))
+    // group matches first, then the deciders that settle a tie (they are shown, not counted in the table)
+    .orderBy(sql`CASE ${matches.stage} WHEN 'group' THEN 0 ELSE 1 END`, asc(matches.round), asc(matches.id));
+  const gameRows = matchRows.length === 0 ? [] : await db
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .from(games)
+    .where(inArray(games.matchId, matchRows.map((m) => m.id)));
+  const gamesByMatch = groupGames(gameRows);
+
+  const membersByGroup = new Map<string, Array<{ playerId: string; name: string }>>();
+  for (const m of memberRows) {
+    const list = membersByGroup.get(m.groupId) ?? [];
+    list.push({ playerId: m.playerId, name: m.name });
+    membersByGroup.set(m.groupId, list);
+  }
+  const matchesByGroup = new Map<string, typeof matchRows>();
+  for (const m of matchRows) {
+    if (!m.groupId) continue;
+    const list = matchesByGroup.get(m.groupId) ?? [];
+    list.push(m);
+    matchesByGroup.set(m.groupId, list);
+  }
+
+  return {
+    divisions: divisionRows.map((d) => ({
+      id: d.id,
+      name: d.name,
+      stage: d.stage,
+      groups: groupRows
+        .filter((g) => g.divisionId === d.id)
+        .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id))
+        .map((g) => {
+          const members = membersByGroup.get(g.id) ?? [];
+          const groupMatches = matchesByGroup.get(g.id) ?? [];
+          const finished: FinishedMatch[] = [];
+          for (const m of groupMatches) {
+            if (m.stage !== 'group') continue;
+            const fm = toFinishedMatch(m, gamesByMatch.get(m.id) ?? []);
+            if (fm) finished.push(fm);
+          }
+          return {
+            id: g.id,
+            name: g.name,
+            standings: standingsFor(members, finished, settings),
+            fixtures: groupMatches.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? [])),
+          };
+        }),
+    })),
+  };
+}
+
+function standingsFor(
+  members: ReadonlyArray<{ playerId: string; name: string }>,
+  finished: readonly FinishedMatch[],
+  settings: Awaited<ReturnType<typeof getStandingsSettings>>,
+): Row[] {
+  const nameById = new Map(members.map((m) => [m.playerId, m.name]));
+  const ids = members.map((m) => m.playerId);
+  const table = groupTable(ids, finished, settings.points);
+  const rowById = new Map(table.map((r) => [r.playerId, r]));
+
+  const stats: GroupPlayerStats[] = ids.map((id) => {
+    const r = rowById.get(id)!;
+    const h2h: Record<string, { matchesWon: number; matchesLost: number; setsWon: number; setsLost: number; pointsWon: number; pointsLost: number }> = {};
+    for (const m of finished) {
+      const mine = playerMatchResult(m, id);
+      if (!mine) continue;
+      const opp = m.player1Id === id ? m.player2Id : m.player1Id;
+      const e = h2h[opp] ?? { matchesWon: 0, matchesLost: 0, setsWon: 0, setsLost: 0, pointsWon: 0, pointsLost: 0 };
+      e.matchesWon += mine.won ? 1 : 0;
+      e.matchesLost += mine.won ? 0 : 1;
+      e.setsWon += mine.setsFor;
+      e.setsLost += mine.setsAgainst;
+      e.pointsWon += mine.pointsFor;
+      e.pointsLost += mine.pointsAgainst;
+      h2h[opp] = e;
+    }
+    return {
+      playerId: id,
+      matchesWon: r.won,
+      matchesPlayed: r.played,
+      setsWon: r.setsFor,
+      setsLost: r.setsAgainst,
+      pointsWon: r.pointsFor,
+      pointsLost: r.pointsAgainst,
+      h2hAgainst: h2h,
+    };
+  });
+
+  const ranked = rankGroup(stats, settings.criteria);
+  const tiedBlocks = ranked.tiedGroups.map((g) => new Set(g));
+  const out: Row[] = [];
+  let i = 0;
+  while (i < ranked.ranking.length) {
+    const id = ranked.ranking[i]!;
+    const block = tiedBlocks.find((b) => b.has(id));
+    const blockIds = block ? ranked.ranking.slice(i, i + block.size) : [id];
+    const ordered = block ? [...blockIds].sort((a, b) => collator.compare(nameById.get(a) ?? '', nameById.get(b) ?? '')) : blockIds;
+    for (const pid of ordered) {
+      const r = rowById.get(pid)!;
+      out.push({
+        position: i + 1,
+        tied: block !== undefined,
+        playerId: pid,
+        name: nameById.get(pid) ?? '',
+        played: r.played,
+        won: r.won,
+        lost: r.lost,
+        points: r.points,
+        setsFor: r.setsFor,
+        setsAgainst: r.setsAgainst,
+        pointsFor: r.pointsFor,
+        pointsAgainst: r.pointsAgainst,
+      });
+    }
+    i += blockIds.length;
+  }
+  return out;
+}

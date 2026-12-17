@@ -42,11 +42,17 @@ server is the authority; the phone uses the same functions for prompts and offli
   1. Undo removes the last point of the current set.
   2. Undo at 0-0 of a set after the first reopens the previous confirmed set at its final score.
   3. Undo at 0-0 of the first set does nothing and says so.
+     Default: every refusal has a reason code the caller can branch on: `match_won`, `at_start` (this item)
+     and `order_unknown` (the order of the points is not known; undo never guesses). `tryUndo` returns it,
+     `undo` throws an `UndoRefusedError` carrying it. Without a history, the last point of a finished set is
+     its winner's, and at a lead of one from 10-10 on (11-10, 12-11, ...) it is the leader's; a history that
+     does not agree with the score is refused.
   4. Default: the score history the undo needs is held only in the live state of a match in play
      (LIV-001); it is not kept after the match finishes.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. Item 4 settled by default: points
   are not stored as history (AGENTS.md), so the live state carries what undo needs. 2026-12-15: implemented and verified via #178 and #199.
   2026-12-17: #750: the score state keeps who scored each point of the confirmed sets (`setPointHistory`, optional), so undo is exact back to 0-0 of the match; without a history the last point of a finished set is its winner's and anything beyond is refused. (settled by default, 2026-12-17)
+  2026-12-17: #750 follow-up: refusals get reason codes (`match_won`, `at_start`, `order_unknown`); the open set's history is checked against its score. (settled by default, 2026-12-17)
 
 ### RUL-004 Group fixtures follow the Berger tables
 - **Status:** implemented
@@ -226,8 +232,10 @@ server is the authority; the phone uses the same functions for prompts and offli
      position.
   2. When no ready match exists, the queue is left as it is and reported as blocked.
   3. Default: a player is busy while in a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id), and the other is swapped or reported blocked; a ready match is taken from another in-service table's queue, never another table's head that starts now; blocked tables are handled in table id order; the earliest slot wins (then table id, then position).
+     Default: a match the admin has just placed is neither taken nor moved by the swap in that same change.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
   2026-12-17: Default: busy means a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id); another table's head that starts now is never taken; tables are handled in id order; the earliest slot wins. (settled by default, 2026-12-17)
+  2026-12-17: Default: a match the admin has just placed is neither taken nor moved by the swap in that same change (settled by default, #343).
 
 ### RUL-014 Walkovers and retirements produce a result
 - **Status:** implemented

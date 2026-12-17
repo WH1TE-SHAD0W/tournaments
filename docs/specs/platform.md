@@ -20,11 +20,19 @@ The conventions every module follows, and what it takes to run the app reliably 
      state.
   4. Every mutation writes an audit entry (ADM-005).
   5. The SPA calls the API through Hono's typed RPC client.
-- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`.
+- **Default:** (item 2) A stored reply is encrypted at rest, answers only the method and path that
+  stored it, and is removed 48 hours after it was stored. A repeat that arrives while the first
+  request still runs waits up to 30 seconds and then gets the first answer; after that it gets
+  `409 REQUEST_IN_PROGRESS`. When a request has stored no answer within about 10 minutes (it stopped),
+  its claim is removed and the next repeat runs the mutation again. A repeat
+  whose reply can no longer be read, or that uses another route, gets `409 CONFLICT`, and the
+  mutation never runs again.
+- **History:** 2026-12-14: imported from `docs/03-data-and-api.md`. 2026-12-17: item 2's storage
+  and expiry settled by default (#705).
 
 ### PLT-002 Public read endpoints
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #217, #317, #187 (items 1 and 2 for the tournament summary, standings and matches; tables, bracket, player by token and item 3 remain)
 - **Acceptance:**
   1. Public endpoints exist for the tournament summary, tables with live state, matches, standings,
      the bracket per division, and the player by token.

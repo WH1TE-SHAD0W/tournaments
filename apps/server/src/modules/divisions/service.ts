@@ -9,6 +9,7 @@ import { getAdminPlayers, updatePlayersDivision } from '../registration/service.
 import type { CreateDivisionInput, UpdateDivisionInput, MergeDivisionsInput, SplitDivisionInput, UpdateDivisionStageInput, RunDrawInput, StartDivisionInput, MovePlayersInput, SwapPlayersInput, MovePlayerInput, LockGroupsInput, AcceptSplitInput, PlacePlayerInput, PinPlayerInput, PinGroupInput } from './validation.js';
 import { players } from '../registration/schema.js';
 import * as rules from '@tournaments/rules';
+import { listDivisionGroupsWithMembers, type AdminGroupWithMembers } from './groups-read.js';
 import type { DivisionRule, PlayerProfile } from '@tournaments/rules';
 import { matches } from '../scoring/schema.js';
 import { resolveMatchBestOf } from '../scoring/service.js';
@@ -42,6 +43,7 @@ export interface DivisionsService {
   }>;
   createDefaultDivisions(db: Db, tournamentId?: string, actorWho?: string): Promise<Division[]>;
   removePlayerFromUnlockedGroup(db: Db, playerId: string): Promise<{ unlocked: boolean }>;
+  listGroupsWithMembers(db: Db, divisionId: string): Promise<AdminGroupWithMembers[]>;
   getDivisionGroupSizes(db: Db, divisionId: string): Promise<{
     playerCount: number;
     groupSizes: readonly number[];
@@ -146,15 +148,19 @@ async function computeDivisionSuggestion(
 
 /**
  * Advisory locks (transaction-scoped). LOCK ORDER, never reversed anywhere in the server:
- *   1. division group locks `division-groups:<id>`, several at once in sorted id order;
- *   2. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues, only after a division lock;
- *      the tables and tournament services take that queue lock alone, never a division lock after it);
- *   3. `players.duplicate-check` (registration) is taken alone and never together with the others;
- *      withdrawing a player takes only the division lock of that player.
+ *   1. `players.duplicate-check` (registration), only when the function also needs a division lock
+ *      (merging two players); everything else takes it alone, and no function takes it after a
+ *      division or queue lock;
+ *   2. division group locks `division-groups:<id>`, several at once in sorted id order (the merge of
+ *      two players takes every division of the tournament, like acceptDivisionSplit);
+ *   3. then `deal-table-queues:<tournamentId>` (taken by refillTableQueues and the merge, only after
+ *      a division lock; the tables and tournament services take that queue lock alone, never a
+ *      division lock after it);
+ *   withdrawing a player takes only the division lock of that player.
  * Every function that changes a division's groups or memberships takes the division lock FIRST and
  * only then reads, so a draw, a pin, a swap, a move, a start and a group lock never interleave.
  */
-async function lockDivisions(tx: Db, divisionIds: ReadonlyArray<string | null | undefined>): Promise<void> {
+export async function lockDivisions(tx: Db, divisionIds: ReadonlyArray<string | null | undefined>): Promise<void> {
   const ids = [...new Set(divisionIds.filter((id): id is string => !!id))].sort();
   for (const id of ids) {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`division-groups:${id}`}))`);
@@ -995,6 +1001,9 @@ export function createDivisionsService(): DivisionsService {
           },
         };
       });
+    },
+    async listGroupsWithMembers(db, divisionId: string) {
+      return listDivisionGroupsWithMembers(db, divisionId);
     },
     async getDivisionGroupSizes(db, divisionId: string) {
       const [div] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);

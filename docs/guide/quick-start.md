@@ -79,8 +79,6 @@ Admins sign in with email and password; there is no public sign-up. The server c
 
 Both admins should sign in once before the event on every device they will use: a browser that has signed in before skips the waiting line that slows down repeated wrong passwords from one address.
 
-The referee PIN may be 4 to 8 digits, but pick 6 to 8 random digits (not a date or a phone number) and change it after the event: a short PIN can be guessed from outside the venue within hours.
-
 Sign-in is `POST /api/auth/sign-in/email` with a JSON body `{ "email", "password" }`; the sign-in screen is a separate issue.
 
 ---

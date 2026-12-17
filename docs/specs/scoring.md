@@ -101,13 +101,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-006 The app asks to finish a set
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
   3. Cancelling keeps the set open so a mis-tap can be undone; no point can be added past a finished
      score without undo.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+  2026-12-17: Default: a confirm takes the next sequence number like a tap and raises the match version by one (the reply carries
+  it); the version rises whenever stored match data changes (a set is written or reopened, status, winner, lock holder), not for a tap
+  or the undo of a point. A set that wins the match is stored, no next set opens, and the reply says `matchWon: true`.
+  Confirming a set also ends a running timeout.
+  (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
 - **Status:** accepted
@@ -152,16 +157,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 server side by #323 (tournament setting `noShowMinutes` in `apps/server/src/modules/tournament/validation.ts`; `calledAt` and `noShowAt` in the referee match list); item 2 waits for the referee screen
 - **Acceptance:**
   1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
      the last change to the match, so changing a called match (moving it to another table, for
      example) restarts it.
+     Default: the setting is a whole number of minutes from 1 to 60 (10 when absent or invalid); the
+     server sends the call time and the time the timer runs out with each called match.
   2. When it runs out with the match not started, the referee is prompted to record a walkover.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-14: owner's answer to
   `context.md` §8 item 5 (#43, option a): straight to a walkover prompt, default 10 minutes ("plenty
   of time to find the player"). 2026-12-16: owner's answer to the schema questions (#300): no separate
-  call time is stored; item 1 counts from the match's last change.
+  call time is stored; item 1 counts from the match's last change. 2026-12-17: settled by default: the timer range is 1 to 60 minutes.
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted
@@ -186,7 +193,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the total time and item 2 wait for the screens
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.

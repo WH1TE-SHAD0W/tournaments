@@ -116,16 +116,7 @@ export const envSchema = z.object({
   if (env.NODE_ENV === 'production') {
     for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
       if (env[name] === undefined) {
-        ctx.addIssue({ code: 'custom', path: [name], message: 'required', params: { reason: 'missing' } });
-      }
-    }
-  }
-  // A value copied from an example file is not a secret: refuse it in production.
-  if (env.NODE_ENV === 'production') {
-    for (const name of ['BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET'] as const) {
-      const value = env[name];
-      if (value !== undefined && /replace-with|changeme/i.test(value)) {
-        ctx.addIssue({ code: 'custom', path: [name], message: 'placeholder', params: { reason: 'placeholder' } });
+        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
       }
     }
   }
@@ -134,7 +125,7 @@ export const envSchema = z.object({
     env.BETTER_AUTH_SECRET !== undefined &&
     env.BETTER_AUTH_SECRET === env.REFEREE_COOKIE_SECRET
   ) {
-    ctx.addIssue({ code: 'custom', path: ['REFEREE_COOKIE_SECRET'], message: 'must differ', params: { reason: 'equal_to_other_secret' } });
+    ctx.addIssue({ code: 'custom', path: ['REFEREE_COOKIE_SECRET'], message: 'must differ' });
   }
 });
 
@@ -170,13 +161,10 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerEnv {
   const issues: EnvValidationIssue[] = [];
   for (const issue of result.error.issues) {
     const variable = issue.path.length > 0 ? String(issue.path[0]) : 'ENVIRONMENT';
-    // Our own checks name their reason (missing, equal_to_other_secret, placeholder); zod's `too_small` means too short.
-    const reason = issue.code === 'custom' ? (issue as { params?: { reason?: string } }).params?.reason : undefined;
-    const code = reason ?? issue.code;
-    const dedupeKey = `${variable}:${code}`;
+    const dedupeKey = `${variable}:${issue.code}`;
     if (!seen.has(dedupeKey)) {
       seen.add(dedupeKey);
-      issues.push({ variable, code });
+      issues.push({ variable, code: issue.code });
     }
   }
 
@@ -205,7 +193,7 @@ export function getRefereeCookieSecret(rawEnv: NodeJS.ProcessEnv = process.env):
     return value;
   }
   if (rawEnv.NODE_ENV === 'production') {
-    throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'missing' }]);
+    throw new EnvValidationError([{ variable: 'REFEREE_COOKIE_SECRET', code: 'custom' }]);
   }
   developmentRefereeSecret ??= randomBytes(32).toString('hex');
   return developmentRefereeSecret;
