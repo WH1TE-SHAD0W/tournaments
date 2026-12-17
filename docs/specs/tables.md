@@ -51,6 +51,7 @@ shared across divisions; the admin can rearrange anything at any time.
   3. Every queue change writes an audit entry and sends an event on each affected table's channel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 2 settled by default from RUL-012
   item 3.
+  2026-12-17: Default: only an overlap the change itself creates is refused; one that already existed does not block it. (settled by default, 2026-12-17)
 
 ### TAB-005 Players are called
 - **Status:** accepted

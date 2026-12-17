@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkQueueChange, QueueChange, QueuedMatch, QueueTable } from './queueChange';
+import { applyQueueChange, checkQueueChange, queueSlots, QueueChange, QueuedMatch, QueueTable } from './queueChange';
 import { createSeededRng } from './rng';
-import { playerKeys, slotsOverlap } from './tableAllocation';
+import { allocateMatchesToTables, playerKeys, slotsOverlap } from './tableAllocation';
 
 let n = 0;
 function m(matchId: string, p1: string, p2: string): QueuedMatch {
@@ -12,28 +12,26 @@ const [JANA, PETER, MARTINA, JURAJ, LUCIA, TOMAS] = ['jana', 'peter', 'martina',
 
 function world(): QueueTable[] {
   return [
-    { tableId: 'T1', freeAtMinute: 0, queue: [m('a', JANA, PETER), m('b', MARTINA, JURAJ), m('c', LUCIA, TOMAS)] },
-    { tableId: 'T2', freeAtMinute: 0, queue: [m('d', MARTINA, TOMAS), m('e', JANA, LUCIA), m('f', PETER, JURAJ)] },
+    { tableId: 'T1', queue: [m('a', JANA, PETER), m('b', MARTINA, JURAJ), m('c', LUCIA, TOMAS)] },
+    { tableId: 'T2', queue: [m('d', MARTINA, TOMAS), m('e', JANA, LUCIA), m('f', PETER, JURAJ)] },
   ];
 }
 
+const code = (qs: readonly QueueTable[], c: QueueChange) => {
+  const r = checkQueueChange(qs, c);
+  return r.ok ? 'ok' : r.reason.code;
+};
+
 describe('checkQueueChange (TAB-004 AC2)', () => {
-  it('TAB-004 AC2: move is refused when the player would be in two matches at once, with the player and the clashing match', () => {
+  it('TAB-004 AC2: move is refused when it creates a double-booking, naming the player and the clashing match', () => {
     const q: QueueTable[] = [
-      { tableId: 'T1', freeAtMinute: 0, queue: [m('a', JANA, PETER)] },
-      { tableId: 'T2', freeAtMinute: 0, queue: [m('d', MARTINA, TOMAS), m('e', LUCIA, JURAJ)] },
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('d', MARTINA, TOMAS), m('e', JANA, JURAJ)] },
+      { tableId: 'T3', queue: [] },
     ];
-    // e (Lucia, Juraj) moves to T1 index 0: slot 0, a shifts to 15; d (Martina, Tomas) at 0 shares no player. Allowed.
-    expect(checkQueueChange(q, { kind: 'move', matchId: 'e', toTableId: 'T1', toIndex: 0 }).ok).toBe(true);
-    const q2: QueueTable[] = [
-      { tableId: 'T1', freeAtMinute: 0, queue: [m('a', JANA, PETER)] },
-      { tableId: 'T2', freeAtMinute: 0, queue: [m('d', MARTINA, TOMAS), m('e', JANA, JURAJ)] },
-    ];
-    // e (Jana) moves to T1 index 1: slot 15, no clash; to T2 index 0: slot 0 on T2 beside a (Jana) at T1 0: clash.
-    const r = checkQueueChange(q2, { kind: 'reorder', matchId: 'e', toIndex: 0 });
+    // e (Jana) is at T2 15; on the empty T3 it would play at 0, while a (Jana) plays at T1 0.
+    const r = checkQueueChange(q, { kind: 'move', matchId: 'e', toTableId: 'T3', toIndex: 0 });
     expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'e', clashingMatchId: 'a' } });
-    const r2 = checkQueueChange(q2, { kind: 'move', matchId: 'e', toTableId: 'T1', toIndex: 1 });
-    expect(r2.ok).toBe(true);
   });
 
   it('TAB-004 AC2: move is allowed when the players are free at the new slot', () => {
@@ -43,14 +41,22 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
   });
 
   it('TAB-004 AC2: reorder is refused when it lines a player up against another table', () => {
-    // Moving e (Jana, Lucia) on T2 to the front puts Jana at minute 0 against a (Jana) on T1.
-    const r = checkQueueChange(world(), { kind: 'reorder', matchId: 'e', toIndex: 0 });
-    expect(r).toMatchObject({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'e', clashingMatchId: 'a' } });
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('d', MARTINA, TOMAS), m('e', JANA, JURAJ)] },
+    ];
+    const r = checkQueueChange(q, { kind: 'reorder', matchId: 'e', toIndex: 0 });
+    expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'e', clashingMatchId: 'a' } });
   });
 
-  it('TAB-004 AC2: reorder is allowed when nobody clashes', () => {
-    const r = checkQueueChange(world(), { kind: 'reorder', matchId: 'c', toIndex: 2 });
+  it('TAB-004 AC2: reorder is allowed when nobody clashes, and really changes the order', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER), m('b', MARTINA, JURAJ)] },
+      { tableId: 'T2', queue: [m('d', LUCIA, TOMAS)] },
+    ];
+    const r = checkQueueChange(q, { kind: 'reorder', matchId: 'b', toIndex: 0 });
     expect(r.ok).toBe(true);
+    if (r.ok) expect(r.queues[0].queue.map((x) => x.matchId)).toEqual(['b', 'a']);
   });
 
   it('TAB-004 AC2: swap is allowed when both matches land on free players', () => {
@@ -59,53 +65,87 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
 
   it('TAB-004 AC2: swap is refused with the clashing match named', () => {
     const q: QueueTable[] = [
-      { tableId: 'T1', freeAtMinute: 0, queue: [m('a', JANA, PETER), m('x', LUCIA, TOMAS)] },
-      { tableId: 'T2', freeAtMinute: 0, queue: [m('y', MARTINA, JURAJ), m('z', LUCIA, MARTINA)] },
+      { tableId: 'T1', queue: [m('a', JANA, PETER), m('x', LUCIA, TOMAS)] },
+      { tableId: 'T2', queue: [m('y', MARTINA, JURAJ), m('z', LUCIA, MARTINA)] },
     ];
     // z (Lucia, Martina) <-> a: z lands at T1 0 while y (Martina) plays at T2 0.
     const r = checkQueueChange(q, { kind: 'swap', matchId: 'z', otherMatchId: 'a' });
     expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: MARTINA, matchId: 'z', clashingMatchId: 'y' } });
   });
 
-  it('TAB-004 AC2: an overlap the change leaves untouched does not block an unrelated change', () => {
+  it('TAB-004 AC2: an overlap that already existed does not block a change that leaves, moves or reduces it', () => {
     const q: QueueTable[] = [
-      { tableId: 'T1', freeAtMinute: 0, queue: [m('a', JANA, PETER), m('x', MARTINA, JURAJ)] },
-      { tableId: 'T2', freeAtMinute: 0, queue: [m('b', JANA, LUCIA)] }, // pre-existing clash a/b at minute 0
-      { tableId: 'T3', freeAtMinute: 0, queue: [m('c', TOMAS, LUCIA)] },
+      { tableId: 'T1', queue: [m('a', JANA, PETER), m('x', MARTINA, JURAJ)] },
+      { tableId: 'T2', queue: [m('b', JANA, LUCIA)] }, // a/b overlap at 0 (Jana)
+      { tableId: 'T3', queue: [m('c', TOMAS, LUCIA)] }, // b/c overlap at 0 (Lucia)
     ];
-    // Moving x to the end of T3 touches none of a, b, c slots.
-    expect(checkQueueChange(q, { kind: 'move', matchId: 'x', toTableId: 'T3', toIndex: 1 }).ok).toBe(true);
-    // A moved match that still clashes is refused: moving a (Jana) within T1 to index 1 keeps Jana against b? a moves to 15, no longer clashes.
-    expect(checkQueueChange(q, { kind: 'reorder', matchId: 'a', toIndex: 1 }).ok).toBe(true);
-    // Moving a to T3 index 0 shifts c to 15 and puts Jana at 0 against b: still clashing -> refused.
-    const r = checkQueueChange(q, { kind: 'move', matchId: 'a', toTableId: 'T3', toIndex: 0 });
-    expect(r).toMatchObject({ ok: false, reason: { code: 'player_clash', playerKey: JANA } });
+    // Unrelated change leaves both overlaps as they were.
+    expect(code(q, { kind: 'move', matchId: 'x', toTableId: 'T3', toIndex: 1 })).toBe('ok');
+    // Moving a to the front of T3 keeps the a/b overlap (it existed) and removes b/c.
+    expect(code(q, { kind: 'move', matchId: 'a', toTableId: 'T3', toIndex: 0 })).toBe('ok');
+    // Resolving an overlap is allowed.
+    expect(code(q, { kind: 'reorder', matchId: 'a', toIndex: 1 })).toBe('ok');
+  });
+
+  it('TAB-004 AC2: a refused clash names a pair that overlaps after the change and did not before', () => {
+    const q: QueueTable[] = [
+      { tableId: 'T1', queue: [m('a', JANA, PETER)] },
+      { tableId: 'T2', queue: [m('b', JANA, LUCIA), m('g', MARTINA, TOMAS)] }, // a/b already overlap
+      { tableId: 'T3', queue: [m('h', JURAJ, TOMAS)] },
+      { tableId: 'T4', queue: [] },
+    ];
+    // g (Martina, Tomas) is at T2 15; on the empty T4 it plays at 0 beside h (Tomas) at T3 0: a new pair, refused even though a/b exists.
+    const r = checkQueueChange(q, { kind: 'move', matchId: 'g', toTableId: 'T4', toIndex: 0 });
+    expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: TOMAS, matchId: 'g', clashingMatchId: 'h' } });
   });
 
   it('TAB-004 AC2: invalid changes get reason codes', () => {
     const q = world();
     q[0] = { ...q[0], inPlay: m('p', JANA, JURAJ) };
-    const code = (c: QueueChange) => {
-      const r = checkQueueChange(q, c);
-      return r.ok ? 'ok' : r.reason.code;
-    };
-    expect(code({ kind: 'move', matchId: 'nope', toTableId: 'T1', toIndex: 0 })).toBe('unknown_match');
-    expect(code({ kind: 'move', matchId: 'a', toTableId: 'T9', toIndex: 0 })).toBe('unknown_table');
-    expect(code({ kind: 'move', matchId: 'c', toTableId: 'T2', toIndex: 4 })).toBe('position_out_of_range');
-    expect(code({ kind: 'reorder', matchId: 'a', toIndex: -1 })).toBe('position_out_of_range');
-    expect(code({ kind: 'reorder', matchId: 'p', toIndex: 0 })).toBe('match_in_play');
-    expect(code({ kind: 'swap', matchId: 'a', otherMatchId: 'p' })).toBe('match_in_play');
-    expect(code({ kind: 'swap', matchId: 'a', otherMatchId: 'a' })).toBe('same_match');
-    expect(code({ kind: 'swap', matchId: 'a', otherMatchId: 'nope' })).toBe('unknown_match');
+    expect(code(q, { kind: 'move', matchId: 'nope', toTableId: 'T1', toIndex: 0 })).toBe('unknown_match');
+    expect(code(q, { kind: 'move', matchId: 'a', toTableId: 'T9', toIndex: 0 })).toBe('unknown_table');
+    expect(code(q, { kind: 'move', matchId: 'c', toTableId: 'T2', toIndex: 4 })).toBe('position_out_of_range');
+    expect(code(q, { kind: 'reorder', matchId: 'a', toIndex: -1 })).toBe('position_out_of_range');
+    expect(code(q, { kind: 'reorder', matchId: 'p', toIndex: 0 })).toBe('match_in_play');
+    expect(code(q, { kind: 'swap', matchId: 'a', otherMatchId: 'p' })).toBe('match_in_play');
+    expect(code(q, { kind: 'swap', matchId: 'a', otherMatchId: 'a' })).toBe('same_match');
+    expect(code(q, { kind: 'swap', matchId: 'a', otherMatchId: 'nope' })).toBe('unknown_match');
   });
 
-  it('TAB-004 AC2: a match in play blocks a queued match of the same player at the same time', () => {
+  it('TAB-004 AC2: a match in play occupies the first slot, so a queued match of the same player cannot be put beside it', () => {
     const q: QueueTable[] = [
-      { tableId: 'T1', freeAtMinute: 15, inPlay: m('p', JANA, JURAJ), queue: [m('a', PETER, LUCIA)] },
-      { tableId: 'T2', freeAtMinute: 0, queue: [m('b', JANA, MARTINA)] },
+      { tableId: 'T1', inPlay: m('p', JANA, JURAJ), queue: [m('a', PETER, LUCIA)] }, // p plays 0-15, a starts at 15
+      { tableId: 'T2', queue: [m('b', MARTINA, TOMAS), m('c', JANA, MARTINA)] },
     ];
-    // p (Jana) plays 0-15 on T1 and b (Jana) at T2 0 already overlaps it; that untouched overlap does not block moving a.
-    expect(checkQueueChange(q, { kind: 'move', matchId: 'a', toTableId: 'T2', toIndex: 1 }).ok).toBe(true);
+    // c (Jana) to the front of T2 plays 0-15 while Jana is in play on T1.
+    const r = checkQueueChange(q, { kind: 'reorder', matchId: 'c', toIndex: 0 });
+    expect(r).toEqual({ ok: false, reason: { code: 'player_clash', playerKey: JANA, matchId: 'c', clashingMatchId: 'p' } });
+    // Behind b it starts at 15, after p ends.
+    expect(code(q, { kind: 'reorder', matchId: 'c', toIndex: 1 })).toBe('ok');
+    // The first queued match on the table with a match in play starts at 15, not 0.
+    expect(queueSlots(q).find((s) => s.match.matchId === 'a')).toMatchObject({ start: 15, end: 30 });
+    expect(queueSlots(q).find((s) => s.match.matchId === 'b')).toMatchObject({ start: 0, end: 15 });
+  });
+
+  it('TAB-004 AC2: queue slots equal the slots dealing uses for the same table state', () => {
+    // Dealing (dealTableQueues): on each table the in-play match first, then the queue, rank * 15 minutes;
+    // the table is free at (rank count) * 15.
+    for (const withInPlay of [false, true]) {
+      for (let queued = 0; queued <= 3; queued++) {
+        const inPlay = withInPlay ? m('p', JANA, PETER) : undefined;
+        const queue = Array.from({ length: queued }, (_, i) => m(`q${i}`, `x${i}`, `y${i}`));
+        const table: QueueTable = { tableId: 'T1', inPlay, queue };
+        const dealing = [...(inPlay ? [inPlay] : []), ...queue].map((x, rank) => ({ id: x.matchId, start: rank * 15, end: (rank + 1) * 15 }));
+        const ours = queueSlots([table]).map((s) => ({ id: s.match.matchId, start: s.start, end: s.end }));
+        expect(ours).toEqual(dealing);
+        // A newly dealt match goes at the end of what we have as the last slot.
+        const freeAt = dealing.length * 15;
+        const fresh = m('new', 'u', 'v');
+        const dealt = allocateMatchesToTables([fresh], [{ tableId: 'T1', freeAtMinute: freeAt }], 15);
+        const lastEnd = ours.length ? ours[ours.length - 1].end : 0;
+        expect(dealt.allocated[0].startMinute).toBe(lastEnd);
+      }
+    }
   });
 
   it('TAB-004 AC2: does not mutate its input', () => {
@@ -116,32 +156,40 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
     expect(JSON.parse(JSON.stringify(q))).toEqual(copy);
   });
 
-  it('TAB-004 AC2: property: an accepted change never adds an overlap (seeded)', () => {
+  it('TAB-004 AC2: property: an accepted change adds no overlapping pair; a refused clash names a new pair (seeded)', () => {
+    // Independent slot calculation: queue starts at 15 when a match is in play on the table.
     const pairs = (qs: readonly QueueTable[]) => {
       const slots: { id: string; keys: string[]; s: number }[] = [];
-      for (const t of qs) t.queue.forEach((x, i) => slots.push({ id: x.matchId, keys: [...playerKeys(x)], s: t.freeAtMinute + i * 15 }));
-      const set = new Set<string>();
+      for (const t of qs) {
+        const base = t.inPlay ? 15 : 0;
+        if (t.inPlay) slots.push({ id: t.inPlay.matchId, keys: [...playerKeys(t.inPlay)], s: 0 });
+        t.queue.forEach((x, i) => slots.push({ id: x.matchId, keys: [...playerKeys(x)], s: base + i * 15 }));
+      }
+      const set = new Map<string, string[]>();
       for (const a of slots) for (const b of slots) {
-        if (a.id < b.id && slotsOverlap(a.s, a.s + 15, b.s, b.s + 15) && a.keys.some((k) => b.keys.includes(k))) set.add(`${a.id}|${b.id}`);
+        if (a.id < b.id && slotsOverlap(a.s, a.s + 15, b.s, b.s + 15) && a.keys.some((k) => b.keys.includes(k))) {
+          set.set(`${a.id}|${b.id}`, a.keys.filter((k) => b.keys.includes(k)));
+        }
       }
       return set;
     };
     const rng = createSeededRng(2026);
     const pick = (k: number) => Math.floor(rng.next() * k);
     let accepted = 0;
-    let refused = 0;
-    for (let iter = 0; iter < 400; iter++) {
-      const players = Array.from({ length: 8 }, (_, i) => `p${i}`);
+    let clashes = 0;
+    let otherRefusals = 0;
+    for (let iter = 0; iter < 600; iter++) {
+      const players = Array.from({ length: 7 }, (_, i) => `p${i}`);
+      const mk = (id: string) => {
+        const a = pick(7);
+        return m(id, players[a], players[(a + 1 + pick(6)) % 7]);
+      };
       const tables: QueueTable[] = ['T1', 'T2', 'T3'].map((tableId, ti) => ({
         tableId,
-        freeAtMinute: pick(2) * 15,
-        queue: Array.from({ length: pick(4) + 1 }, (_, j) => {
-          const a = pick(8);
-          const b = (a + 1 + pick(7)) % 8;
-          return m(`${tableId}-${j}-${ti}`, players[a], players[b]);
-        }),
+        inPlay: pick(2) === 0 ? mk(`${tableId}-play`) : undefined,
+        queue: Array.from({ length: pick(4) + 1 }, (_, j) => mk(`${tableId}-${j}-${ti}`)),
       }));
-      const ids = tables.flatMap((t) => t.queue.map((x) => x.matchId));
+      const ids = tables.flatMap((t) => [...(t.inPlay ? [t.inPlay.matchId] : []), ...t.queue.map((x) => x.matchId)]);
       const id = () => ids[pick(ids.length)];
       const kind = pick(3);
       const change: QueueChange =
@@ -150,11 +198,25 @@ describe('checkQueueChange (TAB-004 AC2)', () => {
         : { kind: 'swap', matchId: id(), otherMatchId: id() };
       const before = pairs(tables);
       const r = checkQueueChange(tables, change);
-      if (!r.ok) { refused++; continue; }
-      accepted++;
-      for (const p of pairs(r.queues)) expect(before.has(p)).toBe(true);
+      if (r.ok) {
+        accepted++;
+        for (const p of pairs(r.queues).keys()) expect(before.has(p)).toBe(true);
+      } else if (r.reason.code === 'player_clash') {
+        clashes++;
+        const applied = applyQueueChange(tables, change);
+        expect(applied.ok).toBe(true);
+        if (!applied.ok) continue;
+        const after = pairs(applied.queues);
+        const key = [r.reason.matchId, r.reason.clashingMatchId].sort().join('|');
+        expect(after.has(key)).toBe(true);
+        expect(before.has(key)).toBe(false);
+        expect(after.get(key)).toContain(r.reason.playerKey);
+      } else {
+        otherRefusals++;
+      }
     }
     expect(accepted).toBeGreaterThan(20);
-    expect(refused).toBeGreaterThan(20);
+    expect(clashes).toBeGreaterThan(20);
+    expect(otherRefusals).toBeGreaterThan(5);
   });
 });

@@ -43,7 +43,7 @@ export function playerKeys(match: KeyedMatch): [string, string] {
 /** Default length of one match slot in minutes (RUL-012 AC4). */
 export const DEFAULT_MATCH_MINUTES = 15;
 
-/** Two half-open minute ranges overlap. The one definition of a clash for dealing and manual changes. */
+/** Two half-open minute ranges overlap. The definition of a clash for the fit-or-skip dealing path and for manual queue changes (queueChange.ts). */
 export function slotsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
   return aStart < bEnd && bStart < aEnd;
 }
