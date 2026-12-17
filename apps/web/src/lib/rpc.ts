@@ -17,13 +17,18 @@ export interface RpcClientOptions {
  */
 export class RpcError extends AppError {
   readonly retryAfter?: number;
+  /** A refusal's reason and the ids of the matches in the way (REG-004 AC2, merge.ts); only a 409 that names them. */
+  readonly reason?: string;
+  readonly matchIds?: string[];
 
-  constructor(status: number, code: ErrorCode, field?: string, retryAfter?: number) {
+  constructor(status: number, code: ErrorCode, field?: string, retryAfter?: number, details?: { reason?: string; matchIds?: string[] }) {
     super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
     if (retryAfter !== undefined) {
       this.retryAfter = retryAfter;
     }
+    if (details?.reason !== undefined) this.reason = details.reason;
+    if (details?.matchIds !== undefined) this.matchIds = details.matchIds;
   }
 }
 
@@ -169,19 +174,26 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       outer?.removeEventListener('abort', onAbort);
     }
 
-    if (fingerprint !== undefined && !NO_ANSWER_STATUSES.has(response.status)) {
-      unanswered.delete(fingerprint);
-    }
-
     if (!response.ok) {
-      let errorData: { code?: ErrorCode; field?: string; retryAfter?: unknown } = {};
+      let errorData: { code?: ErrorCode; field?: string; retryAfter?: unknown; reason?: unknown; matchIds?: unknown } = {};
       try {
         errorData = await response.json();
       } catch {
         // ignore JSON parse failure
       }
+      // The same id is kept while the server has no answer to store: a gateway or rate-limit answer, a request still
+      // running with this id (REQUEST_IN_PROGRESS), and 520 and above (the edge's failures). Any other answer ends it.
+      const keepsId = NO_ANSWER_STATUSES.has(response.status) || response.status >= 520 || errorData.code === 'REQUEST_IN_PROGRESS';
+      if (fingerprint !== undefined && !keepsId) {
+        unanswered.delete(fingerprint);
+      }
       const code = errorData.code ?? ('INTERNAL_ERROR' as ErrorCode);
-      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData));
+      const matchIds = Array.isArray(errorData.matchIds) ? errorData.matchIds.filter((id): id is string => typeof id === 'string') : undefined;
+      const reason = typeof errorData.reason === 'string' ? errorData.reason : undefined;
+      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), { reason, matchIds });
+    }
+    if (fingerprint !== undefined) {
+      unanswered.delete(fingerprint);
     }
 
     return response;
