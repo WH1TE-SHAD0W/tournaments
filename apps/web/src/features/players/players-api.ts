@@ -124,6 +124,18 @@ export async function updatePlayer(id: string, body: PlayerEditInput): Promise<A
 }
 
 /**
+ * Withdraws a player (REG-007 AC1, DIV-009). No body: the request id is a function of the address, so the same
+ * player's withdrawal repeated after a lost answer keeps its id and the server saves it once. An already withdrawn
+ * player is answered as a success with the player (`status: withdrawn`).
+ */
+export async function withdrawPlayer(id: string): Promise<AdminPlayer> {
+  const res = await api.api.admin.players[':id'].withdraw.$post({ param: { id } });
+  const answer = await res.json();
+  if (!('player' in answer)) throw new RpcError(res.status, answer.code, answer.field);
+  return toAdminPlayer(answer.player);
+}
+
+/**
  * The division options for the filter come from the public tournament answer, which lists every division with
  * its id and name (the admin divisions route is not in the typed client yet). Names are public anyway.
  */

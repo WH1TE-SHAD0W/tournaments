@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminPlayer } from './players-api';
 
@@ -71,6 +71,7 @@ function PlayerRow({
   lookup,
   onEdit,
   editDisabled,
+  onWithdraw,
   selected,
   onToggle,
   selectionDisabled,
@@ -79,15 +80,19 @@ function PlayerRow({
   lookup: DivisionLookup;
   onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
   editDisabled: boolean;
+  /** Opens the withdraw confirmation; not offered for a player who is already withdrawn (REG-007 AC1). */
+  onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
   selected: boolean;
   onToggle: (id: string) => void;
   selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
+  // A withdrawn player is not selectable: the server refuses a move of him (DIV-003), so the box is not offered.
+  const withdrawn = player.status === 'withdrawn';
   return (
     <tr aria-selected={selected || undefined}>
       <td>
-        <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />
+        {withdrawn ? null : <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />}
       </td>
       <td>
         <span className="admin-player-cell">
@@ -111,6 +116,18 @@ function PlayerRow({
           <Pencil aria-hidden="true" />
           {t('row.edit')}
         </button>
+        {!withdrawn && (
+          <button
+            type="button"
+            className="admin-secondary-button"
+            aria-label={t('withdraw.rowLabel', { name: player.name })}
+            disabled={editDisabled || selectionDisabled}
+            onClick={(event) => onWithdraw(player, event.currentTarget)}
+          >
+            <UserMinus aria-hidden="true" />
+            {t('withdraw.row')}
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -121,6 +138,7 @@ export function PlayersTable({
   divisions,
   onEdit,
   editDisabled,
+  onWithdraw,
   selectedIds,
   onToggle,
   onToggleAll,
@@ -131,6 +149,7 @@ export function PlayersTable({
   onEdit: (player: AdminPlayer, opener: HTMLElement) => void;
   /** While a form is open the row buttons are off, so typed data cannot be lost by opening another player. */
   editDisabled: boolean;
+  onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
   /** The selection (DIV-003 AC1), by player id; it can hold players a filter hides. */
   selectedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
@@ -140,8 +159,10 @@ export function PlayersTable({
   selectionDisabled: boolean;
 }) {
   const { t } = useTranslation('players');
-  const shownSelected = players.filter((player) => selectedIds.has(player.id)).length;
-  const allShown = players.length > 0 && shownSelected === players.length;
+  // Only players who can be ticked count for the header box: a withdrawn player has no box.
+  const selectable = players.filter((player) => player.status !== 'withdrawn');
+  const shownSelected = selectable.filter((player) => selectedIds.has(player.id)).length;
+  const allShown = selectable.length > 0 && shownSelected === selectable.length;
   return (
     <div className="admin-table-scroll">
       <table className="admin-data-table">
@@ -153,8 +174,8 @@ export function PlayersTable({
                 label={t('bulk.selectAllShown')}
                 checked={allShown}
                 mixed={shownSelected > 0 && !allShown}
-                onChange={() => onToggleAll(players.map((player) => player.id))}
-                disabled={selectionDisabled}
+                onChange={() => onToggleAll(selectable.map((player) => player.id))}
+                disabled={selectionDisabled || selectable.length === 0}
               />
             </th>
             <th scope="col">{t('columns.name')}</th>
@@ -170,7 +191,17 @@ export function PlayersTable({
         </thead>
         <tbody>
           {players.map((player) => (
-            <PlayerRow key={player.id} player={player} lookup={divisions} onEdit={onEdit} editDisabled={editDisabled} selected={selectedIds.has(player.id)} onToggle={onToggle} selectionDisabled={selectionDisabled} />
+            <PlayerRow
+              key={player.id}
+              player={player}
+              lookup={divisions}
+              onEdit={onEdit}
+              editDisabled={editDisabled}
+              onWithdraw={onWithdraw}
+              selected={selectedIds.has(player.id)}
+              onToggle={onToggle}
+              selectionDisabled={selectionDisabled}
+            />
           ))}
         </tbody>
       </table>
