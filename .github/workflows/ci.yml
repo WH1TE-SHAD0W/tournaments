@@ -127,9 +127,17 @@ jobs:
           [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$IMAGE_SMOKE" = success ] || exit 1
           case "$PLAYWRIGHT_WEBKIT" in success | skipped) ;; *) exit 1 ;; esac
 
+  # Split into 3 shards that run at once, each on its own runner with its own Postgres
+  # (fullyParallel lets Playwright split by test, not by file). A failed shard makes
+  # needs.playwright-webkit.result a failure, so the `ci` check above needs no change.
   playwright-webkit:
+    name: playwright-webkit (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
     if: github.event_name == 'pull_request'
@@ -170,7 +178,7 @@ jobs:
         run: pnpm dlx playwright install webkit --with-deps
 
       - name: Run Playwright WebKit E2E
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.shard }}/3
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_test
 
@@ -178,7 +186,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
 
