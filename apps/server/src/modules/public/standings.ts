@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { groupTable, playerMatchResult, rankGroup, type FinishedMatch, type GroupPlayerStats } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -23,7 +23,7 @@ type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][n
  * package. Only groups the admin has locked are shown (a draw that is not final, or matches that are not
  * dealt yet, stay hidden). A tie the criteria cannot break is returned as a tie (same position, `tied`),
  * never separated by list order; tied players are listed by name only to keep the output deterministic.
- * Five queries in all, none per group or match.
+ * Seven queries in all (tournament, settings, divisions, groups, members, matches, sets), none per group or match.
  */
 export async function getPublicStandings(db: Db, query: StandingsQuery): Promise<PublicStandings | null> {
   const tournament = await getTournamentSummary(db);
@@ -71,8 +71,9 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
     .leftJoin(playerA, eq(matches.playerAId, playerA.id))
     .leftJoin(playerB, eq(matches.playerBId, playerB.id))
     .leftJoin(tables, eq(matches.tableId, tables.id))
-    .where(and(inArray(matches.groupId, groupIds), eq(matches.stage, 'group')))
-    .orderBy(asc(matches.round), asc(matches.id));
+    .where(and(inArray(matches.groupId, groupIds), inArray(matches.stage, ['group', 'decider'])))
+    // group matches first, then the deciders that settle a tie (they are shown, not counted in the table)
+    .orderBy(sql`CASE ${matches.stage} WHEN 'group' THEN 0 ELSE 1 END`, asc(matches.round), asc(matches.id));
   const gameRows = matchRows.length === 0 ? [] : await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
     .from(games)
@@ -106,6 +107,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
           const groupMatches = matchesByGroup.get(g.id) ?? [];
           const finished: FinishedMatch[] = [];
           for (const m of groupMatches) {
+            if (m.stage !== 'group') continue;
             const fm = toFinishedMatch(m, gamesByMatch.get(m.id) ?? []);
             if (fm) finished.push(fm);
           }

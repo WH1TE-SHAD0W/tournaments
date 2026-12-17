@@ -26,8 +26,8 @@ export function escapeLike(text: string): string {
 /**
  * DSH-003: the public matches list. Filters by now playing, upcoming or finished (a cancelled match is
  * only in the unfiltered list) and by division; the search text ignores diacritics and case (I18N-006).
- * Stable order with the Slovak collation: division, stage, group, round, player A, match id.
- * Three queries (the page, its total, its sets), whatever the page size.
+ * Stable order with the Slovak collation: division, stage (group, decider, playoff), group, round, player A, match id.
+ * Four queries (the tournament check, the page, its total, its sets), whatever the page size.
  */
 export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<PublicMatches | null> {
   if (!(await getTournamentSummary(db))) return null;
@@ -69,7 +69,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
     .where(where)
     .orderBy(
       sql`${divisions.name} COLLATE "sk_sk_icu" ASC`,
-      asc(matches.stage),
+      sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,
       sql`${groups.name} COLLATE "sk_sk_icu" ASC NULLS FIRST`,
       asc(matches.round),
       sql`${playerA.name} COLLATE "sk_sk_icu" ASC NULLS LAST`,
