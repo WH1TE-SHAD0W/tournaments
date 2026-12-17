@@ -1,6 +1,6 @@
 # Referee: the match list and starting a match
 
-For the referees at the tables (SCO-002, SCO-003). Sign in with the shared referee PIN first.
+For the referees at the tables (SCO-002, SCO-003, SCO-007). Sign in with the shared referee PIN first.
 
 **The list.** It shows every match you can score, grouped by table. On each table the next matches
 come first: a called match, then the queued ones. Matches with no table are at the bottom.
@@ -70,5 +70,17 @@ for a point that is still waiting.
 - If the server refuses the confirmation, the screen says why and the set stays open. When the set that wins
   the match is confirmed, the screen says the match is won.
 
-**Not on this screen yet:** finishing the match (the match confirmation), timers,
-the timeout, walkovers and retirements, taking over a match from another phone, and who serves.
+**Finishing a match.** When the sets are won (2 of 3, 3 of 5, 4 of 7), the deciding set is confirmed first, then
+the question **Potvrdiť výsledok zápasu** opens by itself. It shows both names, the sets won and the points
+of every set, the deciding one included.
+
+- **Potvrdiť výsledok** stores the result and takes the match off the list: the screen goes back to the list and
+  says the match is finished and its result is stored. While the answer is missing, the question says it waits and
+  the buttons are off; after 30 seconds it asks you to call the desk, and the same result is sent again.
+- **Pokračovať v zápase** closes the question and keeps the match open: Undo still works, and the
+  button **Potvrdiť výsledok zápasu** under the score opens the question again.
+- If the server refuses the result, the screen says why and the result is not stored. Only a server answer that
+  shows the match finished says that it is stored.
+
+**Not on this screen yet:** timers, the timeout, walkovers and retirements, taking over a match from another
+phone, and who serves.

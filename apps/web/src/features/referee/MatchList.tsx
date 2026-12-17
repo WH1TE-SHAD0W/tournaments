@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MapPin, Play } from "lucide-react";
@@ -10,6 +10,7 @@ import { RpcError, RpcNetworkError } from "@/lib/rpc";
 import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./matches-query";
 import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
+import { clearStoredResult, peekStoredResult } from "./finish-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { useRefereeMatches } from "./use-referee-matches";
@@ -54,6 +55,11 @@ export function RefereeMatchList() {
   const queryClient = useQueryClient();
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   const [notice, setNotice] = useState("");
+  // The result of a match this referee just finished (SCO-007 AC3): shown once, on the visit that follows the finish.
+  const [storedResult] = useState(() => peekStoredResult());
+  useEffect(() => {
+    clearStoredResult();
+  }, []);
   const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
 
@@ -187,6 +193,7 @@ export function RefereeMatchList() {
           </div>
         </div>
 
+        {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
         {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}

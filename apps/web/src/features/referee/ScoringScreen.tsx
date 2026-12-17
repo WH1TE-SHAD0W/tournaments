@@ -6,6 +6,7 @@ import { RefereeShell } from "./RefereeShell";
 // Loaded after the shell's stylesheets, so these rules win over the prototype polish they share selectors with.
 import "./referee-scoring.css";
 import { FinishSetDialog } from "./FinishSetDialog";
+import { FinishMatchDialog } from "./FinishMatchDialog";
 import { useScoring } from "./use-scoring";
 import { isSetToConfirm, isStoredWon, type Notice, type Stop } from "./tap-queue";
 import { useDialogFocus } from "./use-dialog-focus";
@@ -46,6 +47,11 @@ const NOTICE_KEY = {
   "confirm-invalid": "score.confirm_invalid",
   "confirm-failed": "score.confirm_failed",
   "confirm-unknown": "score.confirm_unknown",
+  "finish-stale": "score.finish_stale",
+  "finish-conflict": "score.finish_conflict",
+  "finish-invalid": "score.finish_invalid",
+  "finish-failed": "score.finish_failed",
+  "finish-unknown": "score.finish_unknown",
 } as const satisfies Record<Notice["kind"], string>;
 
 /**
@@ -53,8 +59,11 @@ const NOTICE_KEY = {
  * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
  * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
  * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
- * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), the match finish question
- * (#408), timers, timeout, walkover, takeover, who serves.
+ * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), timers, timeout, walkover,
+ * takeover, who serves.
+ *
+ * The finish of a won match (SCO-007 AC1 to AC3) is the question below: it opens for a stored won match, and a stored
+ * finish leaves for the match list (use-scoring.ts).
  */
 export function ScoringScreen({ matchId }: { matchId: string }) {
   const { t } = useTranslation("referee");
@@ -145,7 +154,6 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 })}
               </div>
 
-              {/* #408: the match finish question goes here, after a stored won set (SCO-007); not built yet. */}
               {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
               {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
               {s.canOpenPrompt && (
@@ -153,11 +161,16 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   {t("score.confirm_open")} <Check />
                 </button>
               )}
+              {s.canOpenFinish && (
+                <button type="button" className="ref-primary-button" onClick={s.openFinish}>
+                  {t("score.finish_open")} <Check />
+                </button>
+              )}
               {s.held && !state.stop && <p className="ref-score-pending" role="status">{t("score.refreshing")}</p>}
 
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
-              {s.deskHint && !s.confirmWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
+              {s.deskHint && !s.confirmWaiting && !s.finishWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
 
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
@@ -200,11 +213,26 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
           />
         )}
 
+        {/* One question at a time: the finish question waits for the set question and the leave question (SCO-007). */}
+        {s.finishOpen && s.blocker.status !== "blocked" && !s.promptOpen && confirmed && match && (
+          <FinishMatchDialog
+            names={[match.playerA.name, match.playerB.name]}
+            sets={[confirmed.sets[0], confirmed.sets[1]]}
+            games={confirmed.games ?? null}
+            waiting={s.finishWaiting}
+            deskHint={s.deskHint}
+            onConfirm={s.confirmFinish}
+            onCancel={s.cancelFinish}
+            fallbackFocus={() => undoRef.current}
+          />
+        )}
+
         {s.blocker.status === "blocked" && (
           <LeaveDialog
             tapWaiting={pendingCount > 0}
             undoWaiting={undoWaiting}
             confirmWaiting={s.confirmWaiting}
+            finishWaiting={s.finishWaiting}
             deskHint={s.deskHint}
             onStay={() => s.blocker.reset?.()}
             onLeave={() => s.blocker.proceed?.()}
@@ -223,6 +251,7 @@ function LeaveDialog({
   tapWaiting,
   undoWaiting,
   confirmWaiting,
+  finishWaiting,
   deskHint,
   onStay,
   onLeave,
@@ -230,6 +259,7 @@ function LeaveDialog({
   tapWaiting: boolean;
   undoWaiting: boolean;
   confirmWaiting: boolean;
+  finishWaiting: boolean;
   deskHint: boolean;
   onStay: () => void;
   onLeave: () => void;
@@ -249,6 +279,8 @@ function LeaveDialog({
           {undoWaiting && <p>{t("score.leave_undo")}</p>}
           {confirmWaiting && <p>{t("score.leave_confirm")}</p>}
           {confirmWaiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.confirm_call_desk")}</p>}
+          {finishWaiting && <p>{t("score.leave_finish")}</p>}
+          {finishWaiting && deskHint && <p className="ref-score-stop" role="alert">{t("score.finish_call_desk")}</p>}
           <button type="button" data-dialog-start className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
           <button type="button" className="ref-sheet-text-button" onClick={onLeave}>{t("score.leave")}</button>
         </div>
@@ -263,7 +295,7 @@ function NoticeLine({ notice, onDismiss }: { notice: Notice; onDismiss: () => vo
   // A confirmed undo or set is a status for the referee, not an alarm; the refusals are alerts.
   const role = notice.kind === "undone" || notice.kind === "set-confirmed" ? "status" : "alert";
   // The "unsure" line names the thing that may not have counted: a tap, an undo or a confirm.
-  const unsure = notice.confirm ? "score.confirm_unsure" : notice.undo ? "score.undo_unsure" : "score.last_unsure";
+  const unsure = notice.finish ? "score.finish_unsure" : notice.confirm ? "score.confirm_unsure" : notice.undo ? "score.undo_unsure" : "score.last_unsure";
   return (
     <div className="ref-score-notice" role={role}>
       <p>{t(NOTICE_KEY[notice.kind])}</p>

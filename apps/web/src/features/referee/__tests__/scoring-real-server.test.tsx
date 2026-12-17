@@ -350,9 +350,11 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
       await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
       fireEvent.click(confirm);
       // The dialog closes when the server has stored the set; the match-won line can show before that, from the point.
-      await rtl.waitFor(() => expect(screen_.queryByRole('dialog')).toBeNull(), { timeout: 15_000 });
+      await rtl.waitFor(() => expect(screen_.queryByRole('dialog', { name: 'score.confirm_title' })).toBeNull(), { timeout: 15_000 });
       await screen_.findByText(set === 0 ? 'score.set_line{"set":2}' : 'score.match_won', {}, { timeout: 15_000 });
     }
+    // SCO-007 AC1: the stored won match asks the result (the finish question), and no set question is open.
+    expect(await screen_.findByRole('dialog', { name: 'score.finish_title' }, { timeout: 15_000 })).toBeTruthy();
     const games = await database.db.select().from(gamesTable).where(eq(gamesTable.matchId, matchId));
     expect(games.map((g) => g.index).sort()).toEqual([1, 2]);
     expect(await liveOf(matchId)).toMatchObject({ currentSet: 2, pointsA: 11, pointsB: 0 });

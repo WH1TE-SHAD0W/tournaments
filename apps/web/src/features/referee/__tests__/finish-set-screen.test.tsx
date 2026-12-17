@@ -121,7 +121,8 @@ describe('SCO-006 AC1: the question opens by itself as soon as the confirmed sco
   it('SCO-006 AC1: a match the list shows as won (the stored sets reach the count) does not ask a set again', async () => {
     renderScreen(match({ score: { currentSet: 3, pointsA: 0, pointsB: 0, setsA: 2, setsB: 0, lastTapSeq: 20 } }));
     expect(await screen.findByText('score.match_won')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // No SET question (SCO-006); the match question of SCO-007 opens for the stored won match, so it is not checked here.
+    expect(screen.queryByRole('dialog', { name: 'score.confirm_title' })).toBeNull();
   });
 });
 
@@ -215,7 +216,8 @@ describe('SCO-006 AC2: Confirm sends the confirm-set through the same sender, an
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
     expect(await screen.findByText('score.match_won')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // No SET question: the match question of SCO-007 is the one that opens here.
+    expect(screen.queryByRole('dialog', { name: 'score.confirm_title' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'score.confirm_open' })).toBeNull();
   });
 });
