@@ -130,12 +130,14 @@ server is the authority; the phone uses the same functions for prompts and offli
      Default: the tied players are named instead of one being chosen, with the number of open spots.
      A tie inside one group that its own ranking could not break is passed in and reported when it
      starts at or above the last position compared, or crosses the line below which a larger group's
-     players are left out; one that decides who qualifies is held back like the last-spot tie. The
-     result says whether it is settled or has ties to settle; settle the group ties first, run the
-     qualifiers again with the settled ranking, then settle the last-spot tie.
+     players are left out; when some but not all of its players qualify it is held back like the
+     last-spot tie, and none of them is listed. The result says `settled` (qualifiers and seeds final),
+     `seed_ties` (qualifiers final, seeds between level players of different groups are not) or
+     `ties_to_settle` (not final: settle the group ties first, run the qualifiers again with the settled
+     ranking, then settle the last-spot tie). Seed numbers are final only when `settled`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
   2026-12-17: Default under item 2: the same comparison gives the seed order for equal groups and an even total; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
-  2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled or ties to settle. (settled by default, 2026-12-17)
+  2026-12-17: Default under item 3: tied players are named with the open spots; group ties are reported when they start at or above the last position compared or cross the left-out line, held back when they decide who qualifies; the result says settled, seed ties or ties to settle; seeds are final only when settled. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
