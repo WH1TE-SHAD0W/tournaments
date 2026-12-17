@@ -36,6 +36,10 @@ let tokensToIssue: string[] = [];
 const requestIds: string[] = [];
 const resetSpy = vi.fn();
 let oldDbUrl: string | undefined;
+let oldRateLimit: string | undefined;
+// Set by a test to make the next answer of the server get lost on its way back to the form.
+let dropNextAnswer = false;
+let droppedAnswerText = '';
 
 function installTurnstile() {
   window.turnstile = {
@@ -70,6 +74,9 @@ async function fillAndSubmit(name: string, age: string, sex: string) {
 describe('REG-002 AC4: the form registers people on the real server', () => {
   beforeAll(async () => {
     oldDbUrl = process.env.DATABASE_URL;
+    // The limit this file proves is 10 per 10 minutes; say so, whatever the server's default is.
+    oldRateLimit = process.env.REGISTRATION_RATE_LIMIT;
+    process.env.REGISTRATION_RATE_LIMIT = '10';
     // The server's modules read `import.meta.url` and need plain node, so this file runs in the node
     // environment; the browser (jsdom) is set up afterwards for the form and Testing Library.
     const { createApp } = await import('../../../../../server/src/app');
@@ -111,7 +118,14 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
       const headers = new Headers(init?.headers);
       const id = headers.get('x-request-id');
       if (id) requestIds.push(id);
-      return app.request(url, { ...init, headers });
+      const answer = await app.request(url, { ...init, headers });
+      if (dropNextAnswer && init?.method === 'POST') {
+        // The server did the work, but the answer never arrives.
+        dropNextAnswer = false;
+        droppedAnswerText = await answer.text();
+        throw new TypeError('Failed to fetch');
+      }
+      return answer;
     });
   }, 60_000);
 
@@ -119,6 +133,8 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     vi.unstubAllGlobals();
     if (oldDbUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = oldDbUrl;
+    if (oldRateLimit === undefined) delete process.env.REGISTRATION_RATE_LIMIT;
+    else process.env.REGISTRATION_RATE_LIMIT = oldRateLimit;
     await database.cleanup();
   });
 
@@ -182,15 +198,40 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(rows.map((r) => r.name).sort()).toEqual(['Jakub Kováč', 'Mária Horváthová', 'Peter Novák']);
   }, 30_000);
 
+  it('REG-002 AC4: a lost answer does not make one person two: the retry gives one row and the same link', async () => {
+    setup(['valid-token']);
+    renderForm();
+    dropNextAnswer = true;
+    await fillAndSubmit('Katarína Šimková', '35', 'Žena');
+
+    await waitFor(() => expect(screen.getByText('errors.connectionError')).toBeTruthy());
+    expect(mockNavigate).not.toHaveBeenCalled();
+    const lostToken = (JSON.parse(droppedAnswerText) as { personalToken: string }).personalToken;
+    expect((await database.db.select().from(players)).filter((r) => r.name === 'Katarína Šimková')).toHaveLength(1);
+
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    const rows = (await database.db.select().from(players)).filter((r) => r.name === 'Katarína Šimková');
+    expect(rows).toHaveLength(1);
+    // The server replayed the first answer: the link is the one of the lost answer.
+    expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toBe(`/player?token=${encodeURIComponent(lostToken)}`);
+    const [firstId, retryId] = requestIds.slice(-2);
+    expect(retryId).toBe(firstId);
+  }, 30_000);
+
   it('REG-002 AC4: over the limit the form says to try again later with the waiting time and keeps the input', async () => {
-    // Use up the rest of the 10 per 10 minutes allowance of this address (4 hits so far).
-    for (let i = 0; i < 6; i += 1) {
-      await app.request('/api/register', {
+    // Use up what is left of the allowance of this address, however many earlier tests used (10 per
+    // 10 minutes, set at the top of this file); stop at the first refusal.
+    let refused = false;
+    for (let i = 0; i < 700 && !refused; i += 1) {
+      const res = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': `req-fill-${i}` },
         body: '{}',
       });
+      refused = res.status === 429;
     }
+    expect(refused).toBe(true);
     setup(['valid-token']);
     renderForm();
     await fillAndSubmit('Eva Kováčová', '22', 'Žena');
