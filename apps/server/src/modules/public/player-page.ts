@@ -3,10 +3,10 @@ import type { Db } from '../../lib/db.js';
 import { findPlayerByPersonalToken } from '../registration/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { getPublicStandings } from './standings.js';
-import { getPlayerFixtures } from './matches.js';
+import { getOpenTableQueues, getPlayerFixtures, type PlayerFixtureRow } from './matches.js';
 import type { PlayerMatch, PublicFixture, PublicPlayerPage } from './schemas.js';
 
-/** Rank for the "next match" pick: a match in play first, then the one called, then the next scheduled. */
+/** The "next match" order: a match in play first, then the one called, then the next scheduled ('scheduled' last). */
 const NEXT_RANK: Record<string, number> = { in_play: 0, called: 1, scheduled: 2 };
 
 /**
@@ -40,9 +40,11 @@ export async function getPublicPlayerPage(db: Db, token: string): Promise<Public
         : null;
       const ownRow = shownGroup?.standings.find((row) => row.playerId === player.id) ?? null;
 
-      const fixtures = await getPlayerFixtures(scope, player.id);
-      const list = fixtures.map((f) => toPlayerMatch(f, player.id));
-      const nextMatch = pickNext(list);
+      const fixtureRows = await getPlayerFixtures(scope, player.id);
+      const list = fixtureRows.map((r) => toPlayerMatch(r.fixture, player.id));
+      const tableIds = [...new Set(fixtureRows.map((r) => r.tableId).filter((t): t is string => t !== null))];
+      const ranks = rankAtTables(await getOpenTableQueues(scope, tableIds));
+      const nextMatch = pickNext(fixtureRows, list, ranks);
       const calledMatch = list.find((m) => m.status === 'called') ?? null;
 
       return {
@@ -94,14 +96,49 @@ export function toPlayerMatch(f: PublicFixture, me: string): PlayerMatch {
   };
 }
 
-/** The first unfinished match of the player (in play, then called, then scheduled), in list order. */
-function pickNext(list: readonly PlayerMatch[]): PlayerMatch | null {
-  let best: PlayerMatch | null = null;
-  for (const m of list) {
-    const rank = NEXT_RANK[m.status];
-    if (rank === undefined) continue;
-    if (best === null || rank < (NEXT_RANK[best.status] ?? 99)) best = m;
+/**
+ * Each open match's place in its own table's queue (1 = first), counted over every open match at that table, not
+ * only this player's. Queue positions are compared within one table only. Internal: never in the response.
+ */
+export function rankAtTables(queue: ReadonlyArray<{ id: string; tableId: string; queuePosition: number | null }>): Map<string, number> {
+  const byTable = new Map<string, Array<{ id: string; queuePosition: number | null }>>();
+  for (const q of queue) {
+    const list = byTable.get(q.tableId) ?? [];
+    list.push(q);
+    byTable.set(q.tableId, list);
   }
-  return best;
+  const ranks = new Map<string, number>();
+  for (const list of byTable.values()) {
+    list.sort((a, b) => (a.queuePosition ?? Infinity) - (b.queuePosition ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    list.forEach((q, i) => ranks.set(q.id, i + 1));
+  }
+  return ranks;
+}
+
+/**
+ * The next match: in play, then called, then scheduled. Among scheduled matches a match with a table comes before one
+ * without; then the lower rank at its table; then the current order (stage, round, id). Ties keep the current order.
+ */
+export function pickNext(rows: readonly PlayerFixtureRow[], list: readonly PlayerMatch[], ranks: ReadonlyMap<string, number>): PlayerMatch | null {
+  type Key = [number, number, number, number];
+  let best: { key: Key; match: PlayerMatch } | null = null;
+  list.forEach((m, index) => {
+    const status = NEXT_RANK[m.status];
+    if (status === undefined) return;
+    const row = rows[index]!;
+    const key: Key = status < 2
+      ? [status, 0, 0, index]
+      : [status, row.tableId === null ? 1 : 0, ranks.get(m.id) ?? Infinity, index];
+    if (best === null || compareKeys(key, best.key) < 0) best = { key, match: m };
+  });
+  return best === null ? null : (best as { match: PlayerMatch }).match;
+}
+
+function compareKeys(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
 }
 

@@ -16,7 +16,7 @@ import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
-import { createPlayerPageRoutes } from './modules/registration/player-routes.js';
+import { createPlayerPageRoutes } from './modules/public/player-routes.js';
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
@@ -97,7 +97,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
     .route('/public', createPublicRoutes(database))
     // REG-003 items 3-4 (DSH-006): the player's own page by personal link; the same public rules as /public.
-    .route('/player', createPlayerPageRoutes(database))
+    .route('/player', createPlayerPageRoutes(database, options.logger))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
   const app = new Hono()

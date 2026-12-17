@@ -7,12 +7,12 @@ import type { Logger, LogLevel } from '../../../lib/logger.js';
 import { tournaments } from '../../tournament/schema.js';
 import { divisions } from '../../divisions/schema.js';
 import { groups, groupMemberships } from '../../divisions/group-schema.js';
-import { players } from '../schema.js';
-import { hashPersonalToken } from '../service.js';
+import { players } from '../../registration/schema.js';
+import { hashPersonalToken } from '../../registration/service.js';
 import { tables } from '../../tables/schema.js';
 import { matches, games } from '../../scoring/schema.js';
-import { publicPlayerPageSchema, type PublicPlayerPage } from '../../public/schemas.js';
-import { expectPublicResponse } from '../../public/__tests__/public-fields.js';
+import { publicPlayerPageSchema, type PublicPlayerPage } from '../schemas.js';
+import { expectPublicResponse } from './public-fields.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -47,11 +47,12 @@ async function addMatch(db: Db, m: {
   id: string; round: number; a: string | null; b: string | null; stage?: 'group' | 'playoff' | 'decider';
   status?: 'scheduled' | 'called' | 'in_play' | 'completed' | 'walkover' | 'retired' | 'cancelled';
   winner?: string | null; sets?: Array<[number, number]>; tableId?: string | null; groupId?: string | null; bestOf?: number;
+  queuePosition?: number | null;
 }) {
   await db.insert(matches).values({
     id: m.id, divisionId: 'd-m', groupId: m.groupId === undefined ? 'g-a' : m.groupId, stage: m.stage ?? 'group',
     round: m.round, playerAId: m.a, playerBId: m.b, status: m.status ?? 'scheduled',
-    winnerId: m.winner ?? null, tableId: m.tableId ?? null, bestOf: m.bestOf ?? 3,
+    winnerId: m.winner ?? null, tableId: m.tableId ?? null, bestOf: m.bestOf ?? 3, queuePosition: m.queuePosition ?? null,
   });
   if (m.sets?.length) {
     await db.insert(games).values(m.sets.map(([pointsA, pointsB], i) => ({ id: `${m.id}-g${i}`, matchId: m.id, index: i + 1, pointsA, pointsB, endedAt: t })));
@@ -327,6 +328,220 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
         const res = await app.request(`/api/player?token=${TOKEN}`, { method });
         expect(res.status, method).toBe(404);
         expect(await res.text(), method).toBe('{"code":"NOT_FOUND"}');
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+async function pageFor(db: Db, token: string): Promise<PublicPlayerPage> {
+  return (await createApp({ db }).request(`/api/player?token=${token}`)).json() as Promise<PublicPlayerPage>;
+}
+
+async function seedTables(db: Db) {
+  await seedBase(db);
+  await db.insert(tables).values({ id: 't2', tournamentId: 'current', label: 'Stôl 2', status: 'free' });
+}
+
+describe('TAB-005 / DSH-006 / RUL-012: the next match follows the table queues', () => {
+  it('TAB-005 AC1 / DSH-006 AC2: a match back in the pool (no table) does not come before a match queued at a table; the table is shown', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva]);
+      await addMatch(db, { id: 'm1', round: 1, a: jan, b: peter, status: 'scheduled', tableId: null, queuePosition: 1 });
+      await addMatch(db, { id: 'm2', round: 2, a: jan, b: eva, status: 'scheduled', tableId: 't1', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.nextMatch).toMatchObject({ id: 'm2', tableLabel: 'Stôl 1', status: 'scheduled' });
+      expect(body.matches.map((m) => m.id)).toEqual(['m1', 'm2']);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-005 AC1 / RUL-012: after an admin reorder puts round 3 ahead of round 2 at one table, round 3 is next', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      const zuzana = await addPlayer(db, 'Zuzana Kráľová');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva, zuzana]);
+      await addMatch(db, { id: 'm2', round: 2, a: jan, b: eva, status: 'scheduled', tableId: 't1', queuePosition: 2 });
+      await addMatch(db, { id: 'm3', round: 3, a: jan, b: zuzana, status: 'scheduled', tableId: 't1', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.nextMatch?.id).toBe('m3');
+      expect(body.nextMatch?.tableLabel).toBe('Stôl 1');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-005 AC1: queued at two tables with different ranks, the match with the lower rank at its own table is next, whatever its round; no rank in the answer', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      const zuzana = await addPlayer(db, 'Zuzana Kráľová');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva, zuzana]);
+      // Table 1: another pair goes first (rank 1), Jan's round-1 match is second (rank 2).
+      await addMatch(db, { id: 'x-first', round: 1, a: eva, b: zuzana, status: 'scheduled', tableId: 't1', queuePosition: 1 });
+      await addMatch(db, { id: 'm1', round: 1, a: jan, b: peter, status: 'scheduled', tableId: 't1', queuePosition: 2 });
+      // Table 2: Jan's round-2 match is first at its table (rank 1).
+      await addMatch(db, { id: 'm2', round: 2, a: jan, b: eva, status: 'scheduled', tableId: 't2', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.nextMatch).toMatchObject({ id: 'm2', tableLabel: 'Stôl 2' });
+      const text = JSON.stringify(body);
+      expect(text).not.toContain('queuePosition');
+      expect(text).not.toContain('rank');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-005 AC1: a called match in a later round is next before a scheduled match in an earlier round', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva]);
+      await addMatch(db, { id: 'm1', round: 1, a: jan, b: peter, status: 'scheduled', tableId: 't2', queuePosition: 1 });
+      await addMatch(db, { id: 'm3', round: 3, a: jan, b: eva, status: 'called', tableId: 't1', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.nextMatch?.id).toBe('m3');
+      expect(body.called).toEqual({ matchId: 'm3', tableLabel: 'Stôl 1', opponent: { id: eva, name: 'Eva Hudáková' } });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-005 AC1 / DSH-006: a match in play in a later round is next before a scheduled match in an earlier round', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedTables(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      const eva = await addPlayer(db, 'Eva Hudáková');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter, eva]);
+      await addMatch(db, { id: 'm1', round: 1, a: jan, b: peter, status: 'scheduled', tableId: 't2', queuePosition: 1 });
+      await addMatch(db, { id: 'm3', round: 3, a: jan, b: eva, status: 'in_play', tableId: 't1', queuePosition: 1 });
+      const body = await pageFor(db, TOKEN);
+      expect(body.nextMatch).toMatchObject({ id: 'm3', status: 'in_play', tableLabel: 'Stôl 1' });
+      expect(body.called).toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('DSH-006 / RUL-014 / PRV-001: the player\'s matches and results', () => {
+  it('DSH-006 AC1: a completed match where the player is player B shows the player\'s own side, uneven score, set count and winner', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter]);
+      // Peter is player A, so pointsA is Peter's side. Jan wins sets 1 and 3, Peter set 2.
+      await addMatch(db, { id: 'm1', round: 1, a: peter, b: jan, status: 'completed', winner: jan, sets: [[5, 11], [11, 9], [7, 11]] });
+      const body = await pageFor(db, TOKEN);
+      expect(body.matches[0]).toMatchObject({
+        id: 'm1', status: 'completed', opponent: { name: 'Peter Novák' },
+        sets: [{ mine: 11, theirs: 5 }, { mine: 9, theirs: 11 }, { mine: 11, theirs: 7 }],
+        setsWon: 2, setsLost: 1, winner: 'me',
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('RUL-014 / DSH-006: a retirement keeps its sets; the opponent who did not retire is the winner', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      const peter = await addPlayer(db, 'Peter Novák');
+      await addGroup(db, 'g-a', 'Skupina A', [jan, peter]);
+      await addMatch(db, { id: 'r1', round: 1, a: jan, b: peter, status: 'retired', winner: peter, sets: [[11, 9], [5, 11]] });
+      const body = await pageFor(db, TOKEN);
+      expect(body.matches[0]).toMatchObject({
+        status: 'retired', winner: 'opponent', setsWon: 1, setsLost: 1,
+        sets: [{ mine: 11, theirs: 9 }, { mine: 5, theirs: 11 }],
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-006 AC1: a real playoff row with no opponent yet is listed with stage playoff and no opponent', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedBase(db);
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN });
+      await addMatch(db, { id: 'p1', round: 4, a: jan, b: null, stage: 'playoff', groupId: null, status: 'scheduled' });
+      const body = await pageFor(db, TOKEN);
+      expect(body.matches[0]).toMatchObject({ id: 'p1', stage: 'playoff', round: 4, opponent: null, status: 'scheduled' });
+      expect(body.nextMatch?.id).toBe('p1');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DSH-004 AC1 / DSH-006: the player\'s group standings and place are equal to /api/public/standings', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { jan } = await seedJanScenario(db);
+      const pub = (await (await createApp({ db }).request('/api/public/standings?divisionId=d-m')).json()) as {
+        divisions: Array<{ groups: Array<{ id: string; standings: Array<{ playerId: string; position: number; tied: boolean }> }> }>;
+      };
+      const publicGroup = pub.divisions[0]!.groups.find((g) => g.id === 'g-a')!;
+      const page = await pageFor(db, TOKEN);
+      expect(page.group?.standings).toEqual(publicGroup.standings);
+      const own = publicGroup.standings.find((r) => r.playerId === jan)!;
+      expect(page.group?.position).toBe(own.position);
+      expect(page.group?.tied).toBe(own.tied);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('REG-003 AC2 / PLT-002 AC2: a failing read answers 500 without the token or its hash', () => {
+  it('PLT-002 AC2 / REG-003 AC2: a database error answers 500 INTERNAL_ERROR; the body and the captured log carry neither the token nor its hash', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedJanScenario(db);
+      const hash = hashPersonalToken(TOKEN);
+      // A driver error that echoes the lookup values, as a broken connection might.
+      const broken = new Proxy(db, {
+        get(target, prop) {
+          if (prop === 'transaction') {
+            return () => Promise.reject(new Error(`connection lost while reading ${TOKEN} and ${hash}`));
+          }
+          const value = Reflect.get(target, prop, target) as unknown;
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      }) as Db;
+      const { logger, lines } = captureLogger();
+      const res = await createApp({ db: broken, logger }).request(`/api/player?token=${TOKEN}`);
+      const text = await res.text();
+      expect(res.status).toBe(500);
+      expect(text).toBe('{"code":"INTERNAL_ERROR"}');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const logged = lines.join('\n');
+      expect(logged).toContain('public route failed');
+      for (const secret of [TOKEN, hash]) {
+        expect(text).not.toContain(secret);
+        expect(logged).not.toContain(secret);
       }
     } finally {
       await cleanup();

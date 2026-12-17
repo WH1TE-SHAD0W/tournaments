@@ -109,7 +109,14 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
  * The same joins and game reads as the list above; ordered group, decider, playoff, then round and id.
  * Two queries whatever the number of matches.
  */
-export async function getPlayerFixtures(db: Db, playerId: string): Promise<PublicFixture[]> {
+/** A player fixture plus the queue facts the next-match pick needs; these never leave the server. */
+export interface PlayerFixtureRow {
+  fixture: PublicFixture;
+  tableId: string | null;
+  queuePosition: number | null;
+}
+
+export async function getPlayerFixtures(db: Db, playerId: string): Promise<PlayerFixtureRow[]> {
   const playerA = alias(players, 'player_a');
   const playerB = alias(players, 'player_b');
   const rows = await db
@@ -125,6 +132,8 @@ export async function getPlayerFixtures(db: Db, playerId: string): Promise<Publi
       playerAName: playerA.name,
       playerBName: playerB.name,
       tableLabel: tables.label,
+      tableId: matches.tableId,
+      queuePosition: matches.queuePosition,
     })
     .from(matches)
     .leftJoin(playerA, eq(matches.playerAId, playerA.id))
@@ -141,5 +150,22 @@ export async function getPlayerFixtures(db: Db, playerId: string): Promise<Publi
     .from(games)
     .where(inArray(games.matchId, rows.map((m) => m.id)));
   const gamesByMatch = groupGames(gameRows);
-  return rows.map((m) => buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []));
+  return rows.map((m) => ({
+    fixture: buildFixture(m as FixtureRow, gamesByMatch.get(m.id) ?? []),
+    tableId: m.tableId,
+    queuePosition: m.queuePosition,
+  }));
+}
+
+/**
+ * The open matches (scheduled, called, in play) queued at the given tables, with their queue position: one query.
+ * Used only to rank a player's own matches among the other open matches of their table (the admin's order).
+ */
+export async function getOpenTableQueues(db: Db, tableIds: readonly string[]): Promise<Array<{ id: string; tableId: string; queuePosition: number | null }>> {
+  if (tableIds.length === 0) return [];
+  const rows = await db
+    .select({ id: matches.id, tableId: matches.tableId, queuePosition: matches.queuePosition })
+    .from(matches)
+    .where(and(inArray(matches.tableId, [...tableIds]), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
+  return rows.filter((r): r is { id: string; tableId: string; queuePosition: number | null } => r.tableId !== null);
 }

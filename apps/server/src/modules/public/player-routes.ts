@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { createPublicRouter, publicRoute } from '../public/respond.js';
-import { publicPlayerPageSchema } from '../public/schemas.js';
-import { getPublicPlayerPage } from '../public/service.js';
+import { createPublicRouter, publicRoute } from './respond.js';
+import { publicPlayerPageSchema } from './schemas.js';
+import { getPublicPlayerPage } from './player-page.js';
 import type { Db } from '../../lib/db.js';
+import type { Logger } from '../../lib/logger.js';
 
 /** Longest token the page accepts; a real one is 32 hex characters (REG-003 AC2). Longer is the same 404. */
 export const MAX_PERSONAL_TOKEN_LENGTH = 128;
@@ -24,13 +25,18 @@ function tokenOf(c: Context): string | null {
 /**
  * `GET /api/player?token=` (REG-003 items 3-4, DSH-006): the player's own page. Public (no login), no-store,
  * public fields only. GET only; any other method reaches the API's catch-all, the same 404 as elsewhere.
+ * A failure inside the read answers 500 with a fixed log line (the token and its hash are never logged).
  */
-export function createPlayerPageRoutes(db: Db) {
+export function createPlayerPageRoutes(db: Db, logger?: Logger) {
   return createPublicRouter().get(
     '/',
-    publicRoute(publicPlayerPageSchema, (c) => {
-      const token = tokenOf(c);
-      return token === null ? Promise.resolve(null) : getPublicPlayerPage(db, token);
-    }),
+    publicRoute(
+      publicPlayerPageSchema,
+      (c) => {
+        const token = tokenOf(c);
+        return token === null ? Promise.resolve(null) : getPublicPlayerPage(db, token);
+      },
+      logger,
+    ),
   );
 }
