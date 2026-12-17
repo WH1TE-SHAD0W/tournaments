@@ -10,7 +10,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-001 Every mutation is a validated, idempotent, audited endpoint
 - **Status:** accepted
-- **Delivered by:** AC3 shared mechanism: #185; undo endpoint #363; finish endpoint #383; other endpoints wait for their issues
+- **Delivered by:** AC3 shared mechanism: #185; undo endpoint #363; finish endpoint #383; walkover endpoint #342 (`POST /api/referee/matches/:id/walkover`); other endpoints wait for their issues
 - **Acceptance:**
   1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
      with an error code and the failing field, never the input echoed back.
