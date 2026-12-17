@@ -255,8 +255,10 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     channels.set(tableId, { off, sockets });
   }
 
-  /** Reads the real tables and keeps one permanent channel per table. Single flight. */
-  /** Resolves true when the read completed (the table list and the LISTEN answers), false when it failed. */
+  /**
+   * Reads the real tables and keeps one permanent channel per table. Single flight.
+   * Resolves true when the read completed (the table list and the LISTEN answers), false when it failed.
+   */
   function refresh(): Promise<boolean> {
     if (refreshing) return refreshing;
     lastRefresh = Date.now();
