@@ -16,7 +16,10 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as RefereeIndexRouteImport } from './routes/referee.index'
+import { Route as RefereePinRouteImport } from './routes/referee.pin'
 import { Route as RegisterIndexRouteImport } from './routes/register.index'
+import { Route as RefereeMatchIdRouteImport } from './routes/referee.match.$id'
 import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
 import { Route as RegisterConfirmationSplatRouteImport } from './routes/register.confirmation.$'
 
@@ -55,10 +58,25 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefereeIndexRoute = RefereeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => RefereeRoute,
+} as any)
+const RefereePinRoute = RefereePinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => RefereeRoute,
+} as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => RegisterRoute,
+} as any)
+const RefereeMatchIdRoute = RefereeMatchIdRouteImport.update({
+  id: '/match/$id',
+  path: '/match/$id',
+  getParentRoute: () => RefereeRoute,
 } as any)
 const RegisterConfirmationIndexRoute =
   RegisterConfirmationIndexRouteImport.update({
@@ -78,10 +96,13 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
+  '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/referee/pin': typeof RefereePinRoute
+  '/referee/': typeof RefereeIndexRoute
   '/register/': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
@@ -90,9 +111,11 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
   '/tv': typeof TvRoute
+  '/referee/pin': typeof RefereePinRoute
+  '/referee': typeof RefereeIndexRoute
   '/register': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation': typeof RegisterConfirmationIndexRoute
 }
@@ -102,10 +125,13 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRoute
+  '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
   '/tv': typeof TvRoute
+  '/referee/pin': typeof RefereePinRoute
+  '/referee/': typeof RefereeIndexRoute
   '/register/': typeof RegisterIndexRoute
+  '/referee/match/$id': typeof RefereeMatchIdRoute
   '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
   '/register/confirmation/': typeof RegisterConfirmationIndexRoute
 }
@@ -119,7 +145,10 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/referee/pin'
+    | '/referee/'
     | '/register/'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
@@ -128,9 +157,11 @@ export interface FileRouteTypes {
     | '/admin'
     | '/fonts-test'
     | '/player'
-    | '/referee'
     | '/tv'
+    | '/referee/pin'
+    | '/referee'
     | '/register'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation'
   id:
@@ -142,7 +173,10 @@ export interface FileRouteTypes {
     | '/referee'
     | '/register'
     | '/tv'
+    | '/referee/pin'
+    | '/referee/'
     | '/register/'
+    | '/referee/match/$id'
     | '/register/confirmation/$'
     | '/register/confirmation/'
   fileRoutesById: FileRoutesById
@@ -152,7 +186,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
-  RefereeRoute: typeof RefereeRoute
+  RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
 }
@@ -208,12 +242,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/referee/': {
+      id: '/referee/'
+      path: '/'
+      fullPath: '/referee/'
+      preLoaderRoute: typeof RefereeIndexRouteImport
+      parentRoute: typeof RefereeRoute
+    }
+    '/referee/pin': {
+      id: '/referee/pin'
+      path: '/pin'
+      fullPath: '/referee/pin'
+      preLoaderRoute: typeof RefereePinRouteImport
+      parentRoute: typeof RefereeRoute
+    }
     '/register/': {
       id: '/register/'
       path: '/'
       fullPath: '/register/'
       preLoaderRoute: typeof RegisterIndexRouteImport
       parentRoute: typeof RegisterRoute
+    }
+    '/referee/match/$id': {
+      id: '/referee/match/$id'
+      path: '/match/$id'
+      fullPath: '/referee/match/$id'
+      preLoaderRoute: typeof RefereeMatchIdRouteImport
+      parentRoute: typeof RefereeRoute
     }
     '/register/confirmation/': {
       id: '/register/confirmation/'
@@ -231,6 +286,21 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface RefereeRouteChildren {
+  RefereePinRoute: typeof RefereePinRoute
+  RefereeIndexRoute: typeof RefereeIndexRoute
+  RefereeMatchIdRoute: typeof RefereeMatchIdRoute
+}
+
+const RefereeRouteChildren: RefereeRouteChildren = {
+  RefereePinRoute: RefereePinRoute,
+  RefereeIndexRoute: RefereeIndexRoute,
+  RefereeMatchIdRoute: RefereeMatchIdRoute,
+}
+
+const RefereeRouteWithChildren =
+  RefereeRoute._addFileChildren(RefereeRouteChildren)
 
 interface RegisterRouteChildren {
   RegisterIndexRoute: typeof RegisterIndexRoute
@@ -253,7 +323,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,
-  RefereeRoute: RefereeRoute,
+  RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
 }
