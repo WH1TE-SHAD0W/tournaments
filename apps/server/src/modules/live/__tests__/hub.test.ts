@@ -74,8 +74,15 @@ async function start(
   return r;
 }
 
+interface Msg {
+  type?: string;
+  code?: string;
+  table?: string;
+  event?: Record<string, unknown>;
+}
+
 class Client {
-  messages: any[] = [];
+  messages: Msg[] = [];
   closed: { code: number } | null = null;
   constructor(readonly ws: WebSocket) {
     ws.addEventListener('message', (m) => this.messages.push(JSON.parse(String(m.data))));
@@ -100,8 +107,8 @@ class Client {
     this.send({ action: 'subscribe', table });
     await waitFor(() => this.messages.filter((m) => m.type === 'subscribed').length > n);
   }
-  events(): any[] {
-    return this.messages.filter((m) => m.type === 'event').map((m) => m.event);
+  events(): Array<Record<string, unknown>> {
+    return this.messages.filter((m) => m.type === 'event').map((m) => m.event as Record<string, unknown>);
   }
 }
 

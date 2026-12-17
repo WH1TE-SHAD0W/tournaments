@@ -77,6 +77,17 @@ A new public route needs a spec requirement that asks for it.
 4. On commit, every instance's `LISTEN` connection receives the event and pushes it to the WebSocket
    clients subscribed to that table.
 
+## WebSocket hub (LIV-004, #255)
+`GET /ws` (public, read-only, Origin checked against `APP_ORIGIN`) takes JSON messages
+`{action:"subscribe"|"unsubscribe", table}` and pushes `{type:"event", event}` for every event of a
+subscribed table in order, plus `{type:"subscribed"|"unsubscribed"}` acknowledgements and
+`{type:"error", code}` (`BAD_MESSAGE`, `MESSAGE_TOO_LARGE`, `UNKNOWN_ACTION`, `INVALID_TABLE`,
+`TOO_MANY_SUBSCRIPTIONS`, `RATE_LIMITED`). After the server's LISTEN connection was lost and came back it
+sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps its
+subscriptions. Close 1012 means the server restarts (reconnect and resubscribe), 1013 the client was too
+slow, 1008 too many bad messages. Limits and the full protocol are in `modules/live/hub.ts`. Nothing is
+kept beyond the open sockets, so two instances behave the same.
+
 ## Event shape (LIV-002)
 ```ts
 type LiveEvent =
