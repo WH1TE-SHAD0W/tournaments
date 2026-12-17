@@ -5,7 +5,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import { MatchConflictError } from './match-version.js';
 import { games } from './schema.js';
 import { parseUndoHistory } from './undo-history.js';
-import { START_LOCK_TIMEOUT_MS } from './start-match.js';
+import { MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS } from './start-match.js';
 
 export interface LiveMatchRow {
   status: string;
@@ -22,6 +22,15 @@ export interface LiveMatchRow {
   timeout_end: string | null;
   last_tap_seq: number;
   undo_history: unknown;
+}
+
+/**
+ * The new lock expiry, 2 minutes from now by the DATABASE's clock (SCO-004 AC1), so a referee phone or an app server
+ * with a wrong clock cannot make a lock last too long or end too early. Every accepted live action (start, tap,
+ * confirm set, takeover, and later undo and finish) stores it.
+ */
+export function lockExpirySql() {
+  return sql`clock_timestamp() + ${MATCH_LOCK_TTL_MS} * interval '1 millisecond'`;
 }
 
 export function isLockTimeout(err: unknown): boolean {

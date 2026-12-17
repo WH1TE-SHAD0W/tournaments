@@ -13,6 +13,9 @@ import { tournaments } from '../../tournament/schema.js';
 import { auditEntries } from '../../audit/schema.js';
 import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
+import { applyTap } from '../tap.js';
+import { confirmSetForMatch } from '../confirm-set.js';
+import { sql } from 'drizzle-orm';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -320,6 +323,44 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
       const g = await setup2(db);
       const fin = await tap(g, tapBody({ seq: 1 }));
       expect(await fin.json()).toMatchObject({ tap: { setFinished: true, matchWon: false } });
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-004 AC1: the lock expiry comes from the database clock', () => {
+  async function dbNow(f: Fx): Promise<number> {
+    const r = await f.db.execute(sql`select (extract(epoch from clock_timestamp()) * 1000)::bigint as ms`);
+    return Number((r.rows[0] as { ms: string }).ms);
+  }
+
+  it('SCO-004 AC1: a tap sets the expiry to 2 minutes after the database time, whatever time the server code believes', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { lockExpiry: new Date(Date.now() + 1000) });
+      // The server code's clock is wrong by 26 years; the stored expiry must not follow it.
+      const res = await applyTap(db, f.id, { version: 1, seq: 1, player: 'A', deviceId: 'device-1' }, { now: new Date('2000-01-01T00:00:00Z') });
+      expect(res.ok).toBe(true);
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.id));
+      const ttl = row.lockExpiry!.getTime() - (await dbNow(f));
+      expect(ttl).toBeGreaterThan(115_000);
+      expect(ttl).toBeLessThanOrEqual(120_000);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-004 AC1: confirming a set extends the lock the same way', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db, { lockExpiry: new Date(Date.now() + 1000) }, { pointsA: 11, pointsB: 7, lastTapSeq: 18, undoHistory: { pointHistory: [1, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1], setPointHistory: [] } });
+      const res = await confirmSetForMatch(db, f.id, { version: 1, seq: 19, deviceId: 'device-1' }, { now: new Date('2000-01-01T00:00:00Z') });
+      expect(res.ok).toBe(true);
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.id));
+      const ttl = row.lockExpiry!.getTime() - (await dbNow(f));
+      expect(ttl).toBeGreaterThan(115_000);
+      expect(ttl).toBeLessThanOrEqual(120_000);
     } finally {
       await cleanup();
     }

@@ -1,3 +1,4 @@
+import { lockExpirySql } from './live-guard.js';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { createMatchScoreState, type BestOf } from '@tournaments/rules';
@@ -128,7 +129,7 @@ export async function startMatch(
         status: 'in_play',
         refereeName: input.refereeName,
         lockDeviceId: input.deviceId,
-        lockExpiry: new Date(now.getTime() + MATCH_LOCK_TTL_MS),
+        lockExpiry: lockExpirySql(),
       });
 
       await tx

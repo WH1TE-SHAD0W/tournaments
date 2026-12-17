@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
@@ -131,9 +131,10 @@ export async function readRefereeMatchState(db: Db, matchId: string): Promise<Re
   });
 }
 
-type MatchChanges = Partial<
-  Omit<Match, 'id' | 'version' | 'createdAt' | 'updatedAt'>
->;
+type MatchChanges = Partial<Omit<Match, 'id' | 'version' | 'createdAt' | 'updatedAt' | 'lockExpiry'>> & {
+  /** A date, or an SQL expression such as `lockExpirySql()` (the database's clock). */
+  lockExpiry?: Date | SQL | null;
+};
 
 /**
  * The guarded UPDATE. Run it inside the caller's transaction (`DbTransaction`; a bare `db` does not

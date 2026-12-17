@@ -13,8 +13,8 @@ import { ERROR_CODES } from '../../lib/errors.js';
 import { events, type DbTransaction } from '../../lib/events.js';
 import { deviceIdSchema } from './device-id.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation } from './match-version.js';
-import { MatchBusyError, MATCH_LOCK_TTL_MS } from './start-match.js';
-import { isLockTimeout, loadLiveMatch } from './live-guard.js';
+import { MatchBusyError } from './start-match.js';
+import { isLockTimeout, loadLiveMatch, lockExpirySql } from './live-guard.js';
 import { setHistoryOf } from './undo-history.js';
 
 /** Body of `POST /matches/:id/tap` (SCO-005, LIV-003 AC1). The request id travels in the `x-request-id` header. */
@@ -79,7 +79,7 @@ export async function applyTap(db: Db, matchId: string, input: TapInput, options
                  last_tap_seq = ${input.seq}, undo_history = ${JSON.stringify({ pointHistory: after.pointHistory ?? [], setPointHistory: setHistoryOf(before) })}::jsonb,
                  updated_at = ${now.toISOString()}::timestamptz
            where match_id = ${matchId})
-        update matches set lock_expiry = ${new Date(now.getTime() + MATCH_LOCK_TTL_MS).toISOString()}::timestamptz
+        update matches set lock_expiry = ${lockExpirySql()}
          where id = ${matchId}`);
 
       const wins = (s: MatchScoreState): [number, number] => [
