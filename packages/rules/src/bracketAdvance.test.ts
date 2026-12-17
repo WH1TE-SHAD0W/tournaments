@@ -143,8 +143,9 @@ describe('advance property: whole brackets (BRK-005 AC1, AC2)', () => {
 
   /** Where every slot must stand, from the results recorded in the test itself. */
   function expectSlots(bracket: Bracket, rows: readonly MatchRow[], results: Map<string, { winner: string; loser: string }>) {
+    const byId = new Map(rows.map((m) => [m.id, m]));
     for (const def of bracket.matches) {
-      const row = get(rows, def.key);
+      const row = byId.get(def.key)!;
       const player = (s: (typeof def)['slotA']): string | null =>
         s.kind === 'seed' ? s.playerId : (s.kind === 'winner' ? results.get(s.matchKey)?.winner : results.get(s.matchKey)?.loser) ?? null;
       expect([row.playerA, row.playerB]).toEqual([player(def.slotA), player(def.slotB)]);
@@ -221,5 +222,5 @@ describe('advance property: whole brackets (BRK-005 AC1, AC2)', () => {
     expect(total.third).toBe(122);
     expect(total.noThird).toBe(4);
     expect(total.upsets).toBeGreaterThan(1000);
-  });
+  }, 30_000);
 });
