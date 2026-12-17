@@ -47,6 +47,19 @@ function isSentryDsn(value: string): boolean {
   }
 }
 
+/**
+ * Compose passes an unset optional setting as empty text (`${NAME:-}`), so an
+ * empty or whitespace-only value counts as absent (PLT-008 AC2). Required
+ * settings do not use this and stay refused when empty.
+ */
+function emptyAsAbsent(value: unknown): unknown {
+  return typeof value === 'string' && value.trim() === '' ? undefined : value;
+}
+
+function optionalSetting<T extends z.ZodType>(schema: T) {
+  return z.preprocess(emptyAsAbsent, schema.optional());
+}
+
 const portSchema = z
   .union([z.number(), z.string()])
   .optional()
@@ -73,17 +86,17 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
   DATABASE_URL: z.string().trim().min(1).refine(isPostgresUrl),
-  APP_ORIGIN: z.string().trim().min(1).refine(isHttpOrigin).optional(),
-  BETTER_AUTH_SECRET: z.string().min(32).optional(),
-  REFEREE_COOKIE_SECRET: z.string().min(32).optional(),
-  TURNSTILE_SITE_KEY: z.string().trim().min(1).optional(),
-  TURNSTILE_SECRET_KEY: z.string().trim().min(1).optional(),
-  SMTP_HOST: z.string().trim().min(1).optional(),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-  SMTP_USER: z.string().trim().min(1).optional(),
-  SMTP_PASS: z.string().trim().min(1).optional(),
-  SMTP_FROM: z.string().trim().min(1).optional(),
-  SENTRY_DSN: z.string().trim().min(1).refine(isSentryDsn).optional(),
+  APP_ORIGIN: optionalSetting(z.string().trim().min(1).refine(isHttpOrigin)),
+  BETTER_AUTH_SECRET: optionalSetting(z.string().min(32)),
+  REFEREE_COOKIE_SECRET: optionalSetting(z.string().min(32)),
+  TURNSTILE_SITE_KEY: optionalSetting(z.string().trim().min(1)),
+  TURNSTILE_SECRET_KEY: optionalSetting(z.string().trim().min(1)),
+  SMTP_HOST: optionalSetting(z.string().trim().min(1)),
+  SMTP_PORT: optionalSetting(z.coerce.number().int().min(1).max(65535)),
+  SMTP_USER: optionalSetting(z.string().trim().min(1)),
+  SMTP_PASS: optionalSetting(z.string().trim().min(1)),
+  SMTP_FROM: optionalSetting(z.string().trim().min(1)),
+  SENTRY_DSN: optionalSetting(z.string().trim().min(1).refine(isSentryDsn)),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

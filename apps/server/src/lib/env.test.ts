@@ -104,8 +104,6 @@ describe('server environment configuration', () => {
           APP_ORIGIN: badOrigin,
           BETTER_AUTH_SECRET: secretShort,
           REFEREE_COOKIE_SECRET: secretShort,
-          TURNSTILE_SITE_KEY: '   ',
-          TURNSTILE_SECRET_KEY: '',
           SENTRY_DSN: badDsn,
         }),
       (err: unknown) => {
@@ -114,8 +112,6 @@ describe('server environment configuration', () => {
           'APP_ORIGIN',
           'BETTER_AUTH_SECRET',
           'REFEREE_COOKIE_SECRET',
-          'TURNSTILE_SITE_KEY',
-          'TURNSTILE_SECRET_KEY',
           'SENTRY_DSN',
         ]) {
           assert.match(err.message, new RegExp(`\\b${name}\\b`));
@@ -171,5 +167,85 @@ describe('server environment configuration', () => {
     assert.match(result.stderr, /\bDATABASE_URL\b/);
     assert.equal(result.stderr.includes(leakedToken), false);
     assert.equal(result.stdout.includes(leakedToken), false);
+  });
+
+  // The environment Compose passes to the server (${NAME:-} for unset optional
+  // settings) when compose/.env.example is used with its optional values empty.
+  // Secrets are replaced by fake 32+ character values, as the example asks.
+  const composeEnv = {
+    NODE_ENV: 'production',
+    PORT: '3000',
+    APP_ORIGIN: 'https://tournaments.sk',
+    DATABASE_URL: 'postgresql://tournaments:changeme@postgres:5432/tournaments',
+    BETTER_AUTH_SECRET: 'test-secret-not-real-0123456789abcdef',
+    REFEREE_COOKIE_SECRET: 'test-secret-not-real-fedcba9876543210',
+    TURNSTILE_SITE_KEY: '',
+    TURNSTILE_SECRET_KEY: '',
+    SENTRY_DSN: '',
+  };
+
+  it('PLT-008 AC2: empty optional settings, as Compose passes them from .env.example, count as absent', () => {
+    const env = parseEnv(composeEnv);
+    assert.equal(env.TURNSTILE_SITE_KEY, undefined);
+    assert.equal(env.TURNSTILE_SECRET_KEY, undefined);
+    assert.equal(env.SENTRY_DSN, undefined);
+  });
+
+  it('PLT-008 AC2: every optional setting without a default, left empty or blank, counts as absent', () => {
+    const env = parseEnv({
+      DATABASE_URL: composeEnv.DATABASE_URL,
+      APP_ORIGIN: '',
+      BETTER_AUTH_SECRET: '',
+      REFEREE_COOKIE_SECRET: '  ',
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: ' ',
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+      SMTP_FROM: '',
+      SENTRY_DSN: '',
+    });
+    for (const key of [
+      'APP_ORIGIN',
+      'BETTER_AUTH_SECRET',
+      'REFEREE_COOKIE_SECRET',
+      'TURNSTILE_SITE_KEY',
+      'TURNSTILE_SECRET_KEY',
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASS',
+      'SMTP_FROM',
+      'SENTRY_DSN',
+    ] as const) {
+      assert.equal(env[key], undefined, key);
+    }
+  });
+
+  it('PLT-008 AC4: a required setting that is empty still stops the server and the error names it, never a value', () => {
+    for (const empty of ['', '   ']) {
+      assert.throws(
+        () => parseEnv({ ...composeEnv, DATABASE_URL: empty }),
+        (err: unknown) => {
+          assert.ok(err instanceof EnvValidationError);
+          assert.match(err.message, /\bDATABASE_URL\b/);
+          return true;
+        },
+      );
+    }
+    assert.throws(() => parseEnv({ ...composeEnv, DATABASE_URL: undefined }), EnvValidationError);
+  });
+
+  it('PLT-008 AC4: a filled optional setting that is invalid is still refused without leaking its value', () => {
+    assert.throws(
+      () => parseEnv({ ...composeEnv, SENTRY_DSN: 'not-a-dsn-never-leak' }),
+      (err: unknown) => {
+        assert.ok(err instanceof EnvValidationError);
+        assert.match(err.message, /\bSENTRY_DSN\b/);
+        assert.equal(err.message.includes('never-leak'), false);
+        return true;
+      },
+    );
   });
 });
