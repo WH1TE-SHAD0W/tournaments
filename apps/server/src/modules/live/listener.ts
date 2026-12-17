@@ -15,6 +15,12 @@ export interface ListenerState {
   lastConnectedAt: string | null;
 }
 
+/** The server refused the LISTEN statement itself (SQLSTATE 08P01 for a NUL byte, 42601 for a syntax error). */
+export function isMalformedStatementError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === '08P01' || code === '42601';
+}
+
 export type LiveEventHandler = (event: LiveEvent) => void;
 
 export interface LiveListenerOptions {
@@ -75,11 +81,6 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
   function errorCode(err: unknown): string {
     const code = (err as { code?: unknown } | null)?.code;
     return typeof code === 'string' ? code : 'unknown';
-  }
-
-  /** An error the server sent (it has a severity, as node-postgres' DatabaseError does), not a dead connection. */
-  function isServerError(err: unknown): boolean {
-    return typeof err === 'object' && err !== null && 'severity' in err;
   }
 
   const handlers = new Map<string, Set<LiveEventHandler>>(); // channel -> handlers
@@ -181,10 +182,10 @@ export function createLiveListener(options: LiveListenerOptions): LiveListener {
         try {
           await next.query(`LISTEN ${quoteIdentifier(channel)}`);
         } catch (err) {
-          // the server refused this one LISTEN: the others must still be issued, or one bad channel would
-          // stop every reconnect. A connection error still fails the attempt.
-          if (!isServerError(err)) throw err;
-          logger.warn('live listener LISTEN failed', { code: errorCode(err), channel });
+          // a channel the server cannot parse is skipped, or it would stop every reconnect. Any other error
+          // (a connection error, a transient refusal of a valid channel) fails the attempt: backoff, then retry
+          if (!isMalformedStatementError(err)) throw err;
+          logger.warn('live listener LISTEN refused', { code: errorCode(err), channel });
         }
       }
     } catch (err) {

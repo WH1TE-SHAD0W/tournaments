@@ -4,7 +4,7 @@ import pg from 'pg';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { getTableChannel } from '../../../lib/events.js';
 import { createLogger } from '../../../lib/logger.js';
-import { createLiveListener } from '../listener.js';
+import { createLiveListener, isMalformedStatementError } from '../listener.js';
 import type { LiveEvent } from '../types.js';
 
 type Ctx = Awaited<ReturnType<typeof createTestDatabase>>;
@@ -320,5 +320,24 @@ describe('live listener: one refused LISTEN', () => {
     await waitFor(() => got.length === 1);
     expect(got[0]).toEqual(event('stôl-6', 2));
     await l.stop();
+  });
+
+  it('LIV-009 AC2: only a statement the server cannot parse is skipped; a transient refusal of a valid channel is not', async () => {
+    // real errors from the database: 08P01 for a NUL byte in a LISTEN, 57014 for a statement over its timeout
+    const nul = new pg.Client({ connectionString: ctx.connectionString });
+    await nul.connect();
+    const refusedNul = await nul.query('LISTEN "table_bad\u0000id"').catch((e: unknown) => e);
+    await nul.end().catch(() => undefined);
+    expect((refusedNul as { code?: string }).code).toBe('08P01');
+    expect(isMalformedStatementError(refusedNul)).toBe(true);
+
+    const slow = new pg.Client({ connectionString: ctx.connectionString });
+    await slow.connect();
+    await slow.query('SET statement_timeout = 1');
+    const timedOut = await slow.query('SELECT pg_sleep(1)').catch((e: unknown) => e);
+    await slow.end();
+    expect((timedOut as { code?: string }).code).toBe('57014');
+    expect(isMalformedStatementError(timedOut)).toBe(false);
+    expect(isMalformedStatementError(new Error('connection reset'))).toBe(false);
   });
 });
