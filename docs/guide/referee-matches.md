@@ -26,5 +26,20 @@ If another phone has already started the match, or the table or a player is busy
 match is not started, the sheet closes and the list says why. If the server's answer does not arrive,
 the sheet stays with your name; tap again and the same start is sent, so the match starts only once.
 
-**Match screen (for now).** Opening a match after starting it shows its players, its state and the
-referee's name. Entering points is not available yet; that screen is still to come.
+**Scoring a match.** Open a match that is in play on this phone. Two big panels show the players.
+Tap a player's panel to add one point to that player. Each tap is sent in order and counted once:
+
+- A point shows at once with a dashed "+1 čaká" mark. It is saved when the server has answered; only
+  then the number is final.
+- If the answer does not arrive, the same point is sent again and the screen says it is not confirmed yet.
+  Wait for it: do not tap again to "fix" it.
+- If another phone has taken the match over, the panels stop and the screen says so. Go back to the list.
+- If the referee session ended, you are sent back to the PIN page.
+- When a set is finished by the scoring rules or the match is won, no more points are added. The
+  screen says so. Confirming the set and finishing the match are not on this screen yet.
+
+Points that are still waiting when you leave or reload the page are not kept, and the screen cannot tell
+whether they counted. Check the score on return: it is the server's.
+
+**Not on this screen yet:** Undo (it is visible but disabled), the set and match confirmations, timers,
+the timeout, walkovers and retirements, taking over a match from another phone, and who serves.
