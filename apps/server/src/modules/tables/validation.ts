@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { matchVersionSchema } from '../scoring/service.js';
 
 /** An id from the client: not empty, not absurdly long, and never a NUL character (Postgres rejects it). */
-const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
+export const idSchema = z.string().min(1).max(64).refine((v) => !v.includes('\u0000'));
+
+/** The table id in a path: never empty, never a NUL character. */
+export const tableIdParamSchema = z.object({ id: idSchema });
 
 /** A table label: trimmed, 1 to 40 characters. */
 const labelSchema = z.string().trim().min(1).max(40);

@@ -73,7 +73,7 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
 
       const after = await seqOf(db);
       expect(after.get('t1')).toBe(before.get('t1')! + 2); // the status event and the queue event
-      expect(after.get('t3')).toBe(before.get('t3')! + 1);
+      expect(after.get('t3')).toBe(before.get('t3')! + 2); // the queue event and the match event (its first match was called)
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'table.release_match');
       expect(audit.map((e) => e.matchId).sort()).toEqual([called, q2, q3].sort());
       expect((await db.select().from(auditEntries)).some((e) => e.what === 'table.update' && e.who === 'admin1@example.test')).toBe(true);

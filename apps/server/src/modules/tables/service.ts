@@ -372,6 +372,8 @@ export const tablesService = {
     return await db.transaction(async (tx) => {
       const tournId = input.tournamentId || 'current';
       await lockTableQueues(tx, tournId);
+      const [tournament] = await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournId)).limit(1);
+      if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'tournamentId');
       const [countRow] = await tx.select({ count: count() }).from(tables).where(eq(tables.tournamentId, tournId));
       const currentCount = countRow?.count ?? 0;
 
@@ -416,6 +418,16 @@ export const tablesService = {
       const [before] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       if (!before) {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
+      }
+
+      // `free` cannot be set by hand while a match is being played at the table.
+      if (input.status === 'free' && before.status !== 'free') {
+        const playing = await tx
+          .select({ id: matches.id })
+          .from(matches)
+          .where(and(eq(matches.tableId, id), eq(matches.status, 'in_play')))
+          .limit(1);
+        if (playing.length > 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
       }
 
       const updateData: Record<string, unknown> = {};
