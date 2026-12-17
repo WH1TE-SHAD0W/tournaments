@@ -36,8 +36,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type FormState = { fields: ContactFields; closed: boolean };
 async function loadFormState(registrationKey: string): Promise<FormState> {
   try {
-    const query = registrationKey ? `?t=${encodeURIComponent(registrationKey)}` : "";
-    const res = await fetch(`/api/register${query}`);
+    // The typed client: same timeout as every other call, and a non-2xx answer throws (treated as no answer).
+    const res = await api.api.register.$get({ query: registrationKey ? { t: registrationKey } : {} });
     const data = (await res.json()) as { open?: unknown; valid?: unknown; fields?: { phone?: unknown; email?: unknown } } | null;
     return {
       fields: { phone: data?.fields?.phone === true, email: data?.fields?.email === true },

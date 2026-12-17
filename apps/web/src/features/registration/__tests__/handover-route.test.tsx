@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { PlayerRegistration } from '../PlayerRegistration';
+
+const mockNavigate = vi.fn();
+const mockRegisterPost = vi.fn();
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mockNavigate,
+  // The route file calls createFileRoute(path)(options): keep the options so the page component can be rendered.
+  createFileRoute: () => (options: unknown) => ({ options }),
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@/lib/api', () => ({
+  api: { api: { register: { $post: (...a: unknown[]) => mockRegisterPost(...a), $get: async () => ({ json: async () => ({ open: true, valid: true, fields: {} }) }) } } },
+}));
+
+describe('REG-003 AC1: from the form to the link on the confirmation page when the browser keeps nothing', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    delete (globalThis as Record<string, unknown>).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: window.localStorage });
+  });
+
+  it('REG-003 AC1: with site data blocked the token travels in memory and the route shows the new player\'s link and the warning', async () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    window.turnstile = { render: (_c, o) => { o.callback('test-turnstile-token'); return 'w'; }, reset: () => {} };
+    mockRegisterPost.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ personalToken: 'tok_memory_only_1', player: { status: 'pending' } }),
+    });
+
+    render(<PlayerRegistration />);
+    fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: 'Jakub Kováč' } });
+    fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: '24' } });
+    fireEvent.change(screen.getByLabelText(/sexLabel/), { target: { value: 'Muž' } });
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    cleanup();
+
+    const { Route } = (await import('@/routes/register.confirmation.index')) as unknown as {
+      Route: { options: { component: () => React.ReactElement } };
+    };
+    const Page = Route.options.component;
+    render(<Page />);
+    expect(screen.getByText(`${window.location.origin}/player?token=tok_memory_only_1`)).toBeTruthy();
+    expect(screen.getByText('linkNotSaved')).toBeTruthy();
+    expect(screen.getByText('status_pending')).toBeTruthy();
+  });
+});

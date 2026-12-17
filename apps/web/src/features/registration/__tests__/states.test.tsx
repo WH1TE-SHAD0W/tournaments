@@ -8,6 +8,7 @@ import { handOverRegistrationStatus, getHandedOverRegistrationStatus } from '@/l
 
 const mockNavigate = vi.fn();
 const mockRegisterPost = vi.fn();
+const mockRegisterGet = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -16,19 +17,17 @@ vi.mock('@tanstack/react-router', () => ({
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args) } } },
+  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
 }));
 
 function stubGet(reply: unknown | 'offline') {
+  mockRegisterGet.mockImplementation(async () => {
+    if (reply === 'offline') throw new TypeError('Failed to fetch');
+    return { json: async () => reply };
+  });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).startsWith('/api/register')) {
-        if (reply === 'offline') throw new TypeError('Failed to fetch');
-        return new Response(JSON.stringify(reply), { status: 200 });
-      }
-      return new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 });
-    }),
+    vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })),
   );
 }
 const open = { open: true, valid: true, fields: { phone: false, email: false } };
@@ -81,7 +80,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
   it('REG-001 AC3: an open window shows the form and no closed page', async () => {
     stubGet(open);
     render(<PlayerRegistration />);
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await waitFor(() => expect(mockRegisterGet).toHaveBeenCalled());
     expect(document.querySelector('form')).not.toBeNull();
     expect(screen.queryByText('closedTitle')).toBeNull();
   });
@@ -116,7 +115,7 @@ describe('REG-001 AC3, REG-002 AC4, REG-005 AC1: closed, full and failed-send st
     stubGet('offline');
     mockRegisterPost.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     render(<PlayerRegistration />);
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await waitFor(() => expect(mockRegisterGet).toHaveBeenCalled());
     expect(screen.queryByText('closedTitle')).toBeNull();
     fillRequired();
     submit();

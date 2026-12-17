@@ -38,10 +38,10 @@
   "footerWish": "VEĽA ŠŤASTIA PRI STOLE.",
   "optionalBadge": "NEPOVINNÉ",
   "phoneLabel": "Telefón",
-  "phonePlaceholder": "+421 900 123 456",
+  "phonePlaceholder": "+421 900 000 000",
   "phoneHint": "Nepovinné, vidí ho iba administrátor",
   "emailLabel": "E-mail",
-  "emailPlaceholder": "meno@email.sk",
+  "emailPlaceholder": "meno@example.com",
   "emailHint": "Nepovinné, vidí ho iba administrátor",
   "contactPurpose": "Telefón a e-mail vidí iba administrátor turnaja, použije ich len na kontakt v súvislosti s turnajom a po skončení turnaja sa odstránia.",
   "errors": {

@@ -214,7 +214,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(row?.email ?? null).toBeNull();
   }, 30_000);
 
-  it('REG-002 AC1: with the contact fields on the form shows them, the server stores them, and nothing public or in the browser holds them', async () => {
+  it('REG-002 AC1: with the contact fields on the form shows them, the server stores them, and the browser storage holds none of them', async () => {
     const enabled = await patchTournament('req-contact-on', { settings: { phoneEnabled: true, emailEnabled: true } });
     expect(enabled.status).toBe(200);
     setup(['valid-token']);

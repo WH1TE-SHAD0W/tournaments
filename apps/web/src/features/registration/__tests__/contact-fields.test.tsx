@@ -6,6 +6,7 @@ import { RpcError } from '@/lib/rpc';
 
 const mockNavigate = vi.fn();
 const mockRegisterPost = vi.fn();
+const mockRegisterGet = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -15,7 +16,7 @@ const stableT = (key: string) => key;
 const translation = { t: stableT };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('@/lib/api', () => ({
-  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args) } } },
+  api: { api: { register: { $post: (...args: unknown[]) => mockRegisterPost(...args), $get: (...args: unknown[]) => mockRegisterGet(...args) } } },
 }));
 
 // Synthetic contact details only (docs/05-slovak.md names, example.test addresses).
@@ -23,15 +24,10 @@ const PHONE = '+421 900 123 456';
 const EMAIL = 'jakub.kovac@example.test';
 
 function stubServer(fields: unknown) {
+  mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, valid: true, fields }) }));
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/register?')) {
-        return new Response(JSON.stringify({ open: true, valid: true, fields }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 });
-    }),
+    vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })),
   );
 }
 
@@ -42,7 +38,7 @@ async function renderForm(fields: unknown) {
   const on = fields as { phone?: unknown; email?: unknown };
   if (on.phone === true) await screen.findByLabelText(/phoneLabel/);
   else if (on.email === true) await screen.findByLabelText(/emailLabel/);
-  else await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/register?t=')));
+  else await waitFor(() => expect(mockRegisterGet).toHaveBeenCalled());
   return view;
 }
 
