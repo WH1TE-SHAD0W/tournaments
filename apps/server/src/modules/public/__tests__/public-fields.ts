@@ -3,13 +3,19 @@ import type { ZodType } from 'zod';
 
 /**
  * Words that must never appear in a key of a public response (PRV-001 AC2). Keys are split into
- * whole words (camelCase, snake_case, kebab-case), so `stage`, `pinned`, `blocked` and `clock` pass
- * while `minAge`, `playerAge`, `sexRule`, `phoneNumber`, `contactEmail`, `parentConsent` and
- * `refereeDeviceId` are refused. A referee's display name (`refereeName`) is allowed.
+ * whole words (camelCase, snake_case, kebab-case) and plurals are folded, so `stage`, `pinned`,
+ * `blocked` and `clock` pass while `minAge`, `ages`, `sexRule`, `phoneNumber`, `contactEmails`,
+ * `parentConsent` and `refereeDeviceId` are refused. A referee's display name (`refereeName`) is allowed.
  */
 export const FORBIDDEN_KEY_WORDS: readonly string[] = [
-  'age', 'sex', 'gender', 'birth', 'phone', 'email', 'mail', 'contact', 'parent', 'consent',
-  'token', 'hash', 'pin', 'key', 'secret', 'password', 'settings', 'device', 'lock',
+  'age', 'sex', 'gender', 'birth', 'birthday', 'phone', 'email', 'mail', 'contact', 'parent', 'consent',
+  'token', 'hash', 'pin', 'key', 'secret', 'password', 'settings', 'device', 'lock', 'locked',
+];
+
+/** All-lowercase compounds that cannot be split into words (`stage` must still pass, so `age` is not a suffix rule). */
+export const FORBIDDEN_KEY_COMPOUNDS: readonly string[] = [
+  'playerage', 'minage', 'maxage', 'playersex', 'birthdate', 'birthyear', 'sexrule', 'phonenumber', 'contactemail',
+  'parentconsent', 'personaltoken', 'tokenhash', 'registrationkey', 'refereepin', 'pinversion', 'lockedby', 'lockdevice',
 ];
 
 export function keyWords(key: string): string[] {
@@ -22,7 +28,10 @@ export function keyWords(key: string): string[] {
 }
 
 export function isForbiddenPublicKey(key: string): boolean {
-  return keyWords(key).some((w) => FORBIDDEN_KEY_WORDS.includes(w));
+  const words = keyWords(key);
+  const candidates = words.flatMap((w) => [w, w.replace(/s$/, ''), w.replace(/es$/, '')]);
+  const joined = words.join('');
+  return candidates.some((w) => FORBIDDEN_KEY_WORDS.includes(w)) || FORBIDDEN_KEY_COMPOUNDS.includes(joined);
 }
 
 /** Paths of every key in the body (any depth, arrays included) that is a forbidden private-data key. */
@@ -46,10 +55,19 @@ interface ZodDefLike {
   options?: ZodType[];
 }
 
-/** Paths of every object in a zod schema that is not strict (zod 4: strictObject has a `never` catchall). */
+/** Zod types that hold no nested object, so they cannot hide a loose object. */
+const LEAF_TYPES = new Set(['string', 'number', 'int', 'boolean', 'bigint', 'date', 'enum', 'literal', 'null', 'undefined', 'nan']);
+
+/**
+ * Problems in a zod schema that could let an unknown field through: every object that is not strict
+ * (zod 4: strictObject has a `never` catchall), and every type this walker does not understand
+ * (record, tuple, intersection, lazy, pipe, catch, any, ...), reported as `path<type>`.
+ */
 export function findLooseObjects(schema: ZodType, path = '$'): string[] {
   const def = (schema as unknown as { _zod: { def: ZodDefLike } })._zod.def;
-  switch (def.type) {
+  const type = def.type ?? 'unknown';
+  if (LEAF_TYPES.has(type)) return [];
+  switch (type) {
     case 'object': {
       const strict = def.catchall !== undefined && (def.catchall as unknown as { _zod: { def: ZodDefLike } })._zod.def.type === 'never';
       const own = strict ? [] : [path];
@@ -65,7 +83,7 @@ export function findLooseObjects(schema: ZodType, path = '$'): string[] {
     case 'union':
       return (def.options ?? []).flatMap((o, i) => findLooseObjects(o, `${path}|${i}`));
     default:
-      return [];
+      return [`${path}<${type}>`];
   }
 }
 
@@ -75,7 +93,7 @@ export function findLooseObjects(schema: ZodType, path = '$'): string[] {
  * is a private-data key.
  */
 export function expectPublicResponse(body: unknown, schema: ZodType): void {
-  expect(findLooseObjects(schema), 'public schema objects must be z.strictObject').toEqual([]);
+  expect(findLooseObjects(schema), 'public schema must use only strict objects and known types').toEqual([]);
   const parsed = schema.safeParse(body);
   expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error.issues.map((i) => [i.code, i.path]))).toBe(true);
   expect(findForbiddenKeys(body)).toEqual([]);

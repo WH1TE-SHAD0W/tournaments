@@ -1,15 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { Hono } from 'hono';
+import { hc } from 'hono/client';
+import type { InferResponseType } from 'hono/client';
 import { z } from 'zod';
 import { createLogger } from '../../../lib/logger.js';
-import { publicRoute } from '../respond.js';
+import { createPublicRouter, publicRoute } from '../respond.js';
+import { validateRequest } from '../../../lib/validator.js';
+import { AppError, ERROR_CODES } from '../../../lib/errors.js';
 import { count } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
 import { divisions } from '../../divisions/schema.js';
 import { createPublicRoutes } from '../routes.js';
-import { publicTournamentSchema } from '../schemas.js';
+import { publicTournamentSchema, type PublicTournament } from '../schemas.js';
 import { expectPublicResponse } from './public-fields.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
@@ -96,33 +100,61 @@ describe('PLT-002 public tournament summary', () => {
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();
   });
 
-  it('PLT-002 AC2: the shared wrapper answers 500 INTERNAL_ERROR with no-store and logs one fixed message without row data when the response breaks its schema or the build throws', async () => {
+  it('PLT-002 AC2: the shared wrapper answers 500 INTERNAL_ERROR and logs one fixed message with issue codes and paths but no values', async () => {
     const lines: string[] = [];
     const logger = createLogger((line) => lines.push(line));
     const schema = z.strictObject({ name: z.string() });
-    const app = new Hono()
+    const app = createPublicRouter()
       .get('/bad', publicRoute(schema, async () => ({ name: 'Ján Mrkvička', age: 31 }) as never, logger))
       .get('/boom', publicRoute(schema, async () => { throw new Error('row Žofia Kováčová zofia@example.test'); }, logger))
+      .get('/zod', publicRoute(schema, async () => { schema.parse({ name: 7 }); return { name: 'x' }; }, logger))
+      .get('/app-error', publicRoute(schema, async () => { throw new AppError(409, ERROR_CODES.CONFLICT, 'name'); }, logger))
       .get('/none', publicRoute(schema, async () => null, logger))
       .get('/ok', publicRoute(schema, async () => ({ name: 'Eva Hudáková' }), logger));
-    for (const path of ['/bad', '/boom']) {
+    for (const path of ['/bad', '/boom', '/zod']) {
       const res = await app.request(path);
-      expect(res.status).toBe(500);
+      expect(res.status, path).toBe(500);
       expect(await res.json()).toEqual({ code: 'INTERNAL_ERROR' });
       expect(res.headers.get('cache-control')).toBe('no-store');
     }
+    const conflict = await app.request('/app-error');
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ code: 'CONFLICT', field: 'name' });
+    expect(conflict.headers.get('cache-control')).toBe('no-store');
     const none = await app.request('/none');
     expect(none.status).toBe(404);
     expect(none.headers.get('cache-control')).toBe('no-store');
     const ok = await app.request('/ok');
     expect(ok.status).toBe(200);
     expect(ok.headers.get('cache-control')).toBe('no-store');
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(3);
     const logged = lines.join('\n');
-    for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', 'age']) {
-      expect(logged).not.toContain(leak);
+    for (const leak of ['Ján', 'Mrkvička', 'Žofia', 'zofia', 'example.test', '31']) {
+      expect(logged.replace(/"ts":"[^"]*"/g, '')).not.toContain(leak);
     }
     expect(logged).toContain('public response failed its schema');
+    expect(logged).toContain('unrecognized_keys');
     expect(logged).toContain('public route failed');
+  });
+
+  it('PLT-002 AC2: a 400 from validateRequest on a public router also carries no-store', async () => {
+    const app = createPublicRouter().get(
+      '/q',
+      validateRequest({ query: z.object({ n: z.coerce.number().int() }) }),
+      publicRoute(z.strictObject({ ok: z.boolean() }), async () => ({ ok: true })),
+    );
+    const res = await app.request('/q?n=abc');
+    expect(res.status).toBe(400);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('PLT-001 AC5: the typed RPC client infers the public tournament response type from the wrapper', () => {
+    type Routes = ReturnType<typeof createPublicRoutes>;
+    const client = hc<Routes>('http://localhost');
+    type Ok = InferResponseType<typeof client.tournament.$get, 200>;
+    expectTypeOf<Ok>().toEqualTypeOf<PublicTournament>();
+    expectTypeOf<Ok>().not.toBeAny();
+    expectTypeOf<Ok>().not.toEqualTypeOf<Record<string, never>>();
+    expectTypeOf<Ok['divisions'][number]['stage']>().toEqualTypeOf<PublicTournament['divisions'][number]['stage']>();
   });
 });

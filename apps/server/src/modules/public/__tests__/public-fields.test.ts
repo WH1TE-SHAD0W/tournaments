@@ -5,6 +5,7 @@ import { publicTournamentSchema } from '../schemas.js';
 
 const MUST_PASS = ['id', 'name', 'date', 'venue', 'stage', 'divisions', 'pinned', 'blocked', 'clock', 'refereeName', 'referee_name', 'tableLabel', 'setsWonA', 'startedAt'];
 const MUST_REFUSE = [
+  'ages', 'tokens', 'emails', 'playerage', 'birthday', 'lockedBy', 'locked_by', 'hashes', 'phones',
   'age', 'minAge', 'maxAge', 'playerAge', 'sex', 'sexRule', 'gender', 'birthYear', 'birth_date', 'phone', 'phoneNumber',
   'email', 'contactEmail', 'parentConsent', 'personalToken', 'tokenHash', 'registrationKey', 'refereePin', 'pinVersion',
   'refereeDeviceId', 'lock_device_id', 'lockExpiry', 'settings', 'password', 'secret',
@@ -28,5 +29,31 @@ describe('PRV-001 AC2: the public field check', () => {
     expect(loose.safeParse(body).success).toBe(true); // the loose schema lets the leak through
     expect(findForbiddenKeys(body)).toEqual(['$.divisions[].playerAge']);
     expect(() => expectPublicResponse(body, loose)).toThrow();
+  });
+
+  it('PRV-001 AC2: a strict schema that declares a private key (minAge) is refused by the key filter alone', () => {
+    const strictButPrivate = z.strictObject({ name: z.string(), minAge: z.number() });
+    expect(findLooseObjects(strictButPrivate)).toEqual([]);
+    const body = { name: 'Ján Mrkvička', minAge: 18 };
+    expect(strictButPrivate.safeParse(body).success).toBe(true);
+    expect(findForbiddenKeys(body)).toEqual(['$.minAge']);
+    expect(() => expectPublicResponse(body, strictButPrivate)).toThrow();
+  });
+
+  it('PRV-001 AC2: schema types the walker does not understand are reported, not passed silently', () => {
+    const inner = z.strictObject({ a: z.string() });
+    const cases: Record<string, z.ZodType> = {
+      record: z.record(z.string(), z.string()),
+      tuple: z.tuple([z.string()]),
+      intersection: z.intersection(inner, inner),
+      lazy: z.lazy(() => inner),
+      pipe: z.string().transform((v) => v),
+      catch: z.string().catch('x'),
+      any: z.any(),
+    };
+    for (const [name, schema] of Object.entries(cases)) {
+      const found = findLooseObjects(z.strictObject({ field: schema }));
+      expect(found.length, name).toBeGreaterThan(0);
+    }
   });
 });
