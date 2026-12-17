@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, ShieldCheck, Table2, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
+import { RpcError } from "@/lib/rpc";
 import { storePersonalLink } from "@/lib/personal-link";
 
 declare global {
@@ -32,6 +33,8 @@ export function PlayerRegistration() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [errors, setErrors] = useState<{ name?: string; age?: string; sex?: string; parentConsent?: string; turnstile?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const widgetIdRef = useRef<string | undefined>(undefined);
   const [tournamentInfo, setTournamentInfo] = useState<{ name: string; venue: string; date: string }>({
     name: "Rally Open",
     venue: "Slovensko",
@@ -75,7 +78,7 @@ export function PlayerRegistration() {
     function renderWidget() {
       if (window.turnstile) {
         try {
-          window.turnstile.render("#turnstile-container", {
+          widgetIdRef.current = window.turnstile.render("#turnstile-container", {
             sitekey: siteKey,
             callback: (token: string) => {
               setTurnstileToken(token);
@@ -123,11 +126,23 @@ export function PlayerRegistration() {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
+    // A second tap while the first attempt is on its way must not send a second request.
+    if (submittingRef.current) return;
 
     const urlParams = new URLSearchParams(window.location.search);
     const registrationKey = urlParams.get("t") || "";
 
+    submittingRef.current = true;
     setSubmitting(true);
+    // Turnstile tokens work once: whatever the answer, ask the widget for a new one.
+    const renewToken = () => {
+      setTurnstileToken("");
+      try {
+        window.turnstile?.reset(widgetIdRef.current);
+      } catch (_err) {
+        // The widget may be gone; the next submit then asks for the check again.
+      }
+    };
     try {
       const serverSex = sex === "Muž" ? "M" : sex === "Žena" ? "F" : "other";
       const res = await api.api.register.$post({
@@ -141,42 +156,56 @@ export function PlayerRegistration() {
         },
       });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        if (errData && typeof errData === 'object' && 'code' in errData) {
-          const code = (errData as { code: string }).code;
-          if (code === 'REGISTRATION_CLOSED') {
-            setErrors({ form: t("errors.registrationClosed") });
-          } else if (code === 'TURNSTILE_FAILED') {
-            setErrors({ turnstile: t("errors.turnstileFailed") });
-          } else if (code === 'VALIDATION_ERROR' && 'field' in errData) {
-            const field = (errData as { field: string }).field;
-            if (field === 'name') nextErrors.name = t("errors.invalidName");
-            else if (field === 'age') nextErrors.age = t("errors.invalidAge");
-            else if (field === 'sex') nextErrors.sex = t("errors.invalidSex");
-            else if (field === 'parentConsent') nextErrors.parentConsent = t("errors.parentConsentRequiredApi");
-            setErrors(nextErrors);
-          } else {
-            setErrors({ form: t("errors.registrationError") });
-          }
-        } else {
-          setErrors({ form: t("errors.registrationError") });
-        }
-        setSubmitting(false);
-        return;
-      }
-
-      const data = (await res.json()) as { player?: { id?: string; name?: string; divisionId?: string | null }; personalToken?: string };
+      const data = (await res.json()) as { personalToken?: string };
       const token = data.personalToken || "";
       if (token) {
+        // The token goes to local storage only; it never enters the address (REG-003, web rules item 8).
         storePersonalLink(token);
-        navigate({ to: "/register/confirmation/$token", params: { token } });
+        navigate({ to: "/register/confirmation" });
       } else {
         navigate({ to: "/player" });
       }
-    } catch (_err) {
-      setErrors({ form: t("errors.connectionError") });
+    } catch (err) {
+      // No answer (connection lost, timeout, 429, 502 to 504): keep the token, so that trying again
+      // sends the same request and the server can replay the result if it did get the first one.
+      const noAnswer = !(err instanceof RpcError) || err.status === 429 || (err.status >= 502 && err.status <= 504);
+      if (!noAnswer) renewToken();
+      setErrors(errorsFor(err));
+      submittingRef.current = false;
       setSubmitting(false);
+    }
+  };
+
+  const errorsFor = (err: unknown): typeof errors => {
+    if (!(err instanceof RpcError)) {
+      return { form: t("errors.connectionError") };
+    }
+    if (err.status === 429) {
+      const seconds = err.retryAfter;
+      if (seconds === undefined) return { form: t("errors.rateLimited") };
+      return {
+        form: seconds >= 60
+          ? t("errors.rateLimitedMinutes", { minutes: Math.ceil(seconds / 60) })
+          : t("errors.rateLimitedSeconds", { seconds: Math.max(1, seconds) }),
+      };
+    }
+    switch (err.code) {
+      case "REGISTRATION_CLOSED":
+        return { form: t("errors.registrationClosed") };
+      case "REGISTRATION_FULL":
+        return { form: t("errors.registrationFull") };
+      case "TURNSTILE_FAILED":
+        return { turnstile: t("errors.turnstileFailed") };
+      case "VALIDATION_ERROR":
+        if (err.field === "name") return { name: t("errors.invalidName") };
+        if (err.field === "age") return { age: t("errors.invalidAge") };
+        if (err.field === "sex") return { sex: t("errors.invalidSex") };
+        if (err.field === "parentConsent") return { parentConsent: t("errors.parentConsentRequiredApi") };
+        return { form: t("errors.registrationError") };
+      default:
+        return err.status >= 502 && err.status <= 504
+          ? { form: t("errors.connectionError") }
+          : { form: t("errors.registrationError") };
     }
   };
 
@@ -315,7 +344,7 @@ export function PlayerRegistration() {
               {errors.turnstile && <span className="field-error text-xs text-destructive text-center">{errors.turnstile}</span>}
             </div>
 
-            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting}>
+            <button className="registration-submit w-full mt-4 py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50" type="submit" disabled={submitting} aria-busy={submitting}>
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
