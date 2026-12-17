@@ -16,6 +16,8 @@
   "MATCH_LOCKED": "Zápas je uzamknutý a nedá sa upravovať.",
   "STALE_VERSION": "Údaje zápasu boli medzitým zmenené. Obnovte stav a skúste to znova.",
   "INVALID_STATE": "Túto akciu nie je možné vykonať v aktuálnom stave.",
+  "NOTHING_TO_UNDO": "Nie je čo vrátiť späť.",
+  "ORDER_UNKNOWN": "Poradie bodov nie je známe, preto sa to nedá vrátiť späť.",
   "RATE_LIMITED": "Príliš veľa pokusov. Počkajte chvíľu a skúste to znova.",
   "SERVER_BUSY": "Server je práve vyťažený. Skúste to prosím znova.",
   "INTERNAL_ERROR": "Nastala neočakávaná chyba servera. Skúste to neskôr znova."
