@@ -1,0 +1,112 @@
+import { Hono } from 'hono';
+import { describe, expect, it } from 'vitest';
+import { createLogger } from '../../lib/logger.js';
+import { createPublicConfigRoutes } from './routes.js';
+import { announcePublicConfigProblems, getPublicConfig, publicConfigProblems } from './service.js';
+
+// Made-up values only. Every secret here must never appear in an answer.
+const SECRETS = {
+  DATABASE_URL: 'postgresql://tournaments:made-up-db-password@postgres:5432/tournaments',
+  POSTGRES_PASSWORD: 'made-up-db-password',
+  BETTER_AUTH_SECRET: 'made-up-auth-secret-0123456789abcdef0123456789',
+  REFEREE_COOKIE_SECRET: 'made-up-cookie-secret-0123456789abcdef012345',
+  TURNSTILE_SECRET_KEY: 'made-up-turnstile-secret',
+  SMTP_PASS: 'made-up-smtp-password',
+  SMTP_USER: 'made-up-smtp-user',
+  CLOUDFLARE_TUNNEL_TOKEN: 'made-up-tunnel-token',
+  ADMIN_1_PASSWORD: 'made-up-admin-password',
+};
+const SITE_KEY = '0x4AAAAAAA-made-up-site-key';
+const DSN = 'https://abc123@o0.ingest.example.test/42';
+
+function appWith(env: Record<string, string | undefined>) {
+  return new Hono().route('/api/config', createPublicConfigRoutes(() => env));
+}
+
+describe('REG-002 AC3 / PLT-006: public config for the web app (#699)', () => {
+  it('REG-002 AC3: answers the site key and the web Sentry address', async () => {
+    const res = await appWith({ ...SECRETS, TURNSTILE_SITE_KEY: SITE_KEY, SENTRY_DSN: DSN }).request('/api/config');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ turnstileSiteKey: SITE_KEY, sentryDsn: DSN });
+  });
+
+  it('REG-002 AC3: answers null for settings that are not set or empty', async () => {
+    const res = await appWith({ TURNSTILE_SITE_KEY: '', SENTRY_DSN: '   ' }).request('/api/config');
+    expect(await res.json()).toEqual({ turnstileSiteKey: null, sentryDsn: null });
+  });
+
+  it('PRV-001: no secret in the environment appears in the answer, and only the two fixed names are returned', async () => {
+    const res = await appWith({
+      ...SECRETS,
+      TURNSTILE_SITE_KEY: SITE_KEY,
+      SENTRY_DSN: DSN,
+      SOME_NEW_SETTING: 'made-up-extra-value',
+    }).request('/api/config');
+    const text = await res.text();
+    for (const value of [...Object.values(SECRETS), 'made-up-extra-value']) {
+      expect(text).not.toContain(value);
+    }
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+  });
+
+  it('PRV-001: the secret part of an old-style Sentry address is dropped', () => {
+    const config = getPublicConfig({ SENTRY_DSN: 'https://abc123:made-up-dsn-secret@o0.ingest.example.test/42' });
+    expect(config.sentryDsn).toBe('https://abc123@o0.ingest.example.test/42');
+    expect(JSON.stringify(config)).not.toContain('made-up-dsn-secret');
+  });
+
+  it('PLT-006: a Sentry address that is not https, or has no project, is not handed to the browser', () => {
+    expect(getPublicConfig({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' }).sentryDsn).toBeNull();
+    expect(getPublicConfig({ SENTRY_DSN: 'https://abc@o0.ingest.example.test' }).sentryDsn).toBeNull();
+    expect(getPublicConfig({ SENTRY_DSN: 'not a url' }).sentryDsn).toBeNull();
+  });
+
+  it('REG-002 AC3: sends a short cache time, not "no-store" and not a long one', async () => {
+    const res = await appWith({}).request('/api/config');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+  });
+
+  it('REG-002 AC3: only GET is answered', async () => {
+    const res = await appWith({}).request('/api/config', { method: 'POST' });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('PLT-008 AC4: start-up check of the public settings (#699)', () => {
+  it('REG-002 AC3: a secret without a site key is named', () => {
+    expect(publicConfigProblems({ TURNSTILE_SECRET_KEY: SECRETS.TURNSTILE_SECRET_KEY })).toEqual([
+      'TURNSTILE_SITE_KEY is missing while TURNSTILE_SECRET_KEY is set',
+    ]);
+  });
+
+  it('REG-002 AC3: a site key without a secret is named', () => {
+    expect(publicConfigProblems({ TURNSTILE_SITE_KEY: SITE_KEY })).toEqual([
+      'TURNSTILE_SECRET_KEY is missing while TURNSTILE_SITE_KEY is set',
+    ]);
+  });
+
+  it('REG-002 AC3: both set, or both absent, is fine', () => {
+    expect(publicConfigProblems({ TURNSTILE_SITE_KEY: SITE_KEY, TURNSTILE_SECRET_KEY: 'x' })).toEqual([]);
+    expect(publicConfigProblems({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' })).toEqual([]);
+  });
+
+  it('PLT-006: a Sentry address the web app cannot use is named', () => {
+    expect(publicConfigProblems({ SENTRY_DSN: 'http://abc@o0.ingest.example.test/42' })).toHaveLength(1);
+  });
+
+  it('PLT-008 AC4: the log names the variable and never prints a value', () => {
+    const lines: string[] = [];
+    const logger = createLogger((line) => lines.push(line));
+    announcePublicConfigProblems(logger, {
+      TURNSTILE_SECRET_KEY: SECRETS.TURNSTILE_SECRET_KEY,
+      SENTRY_DSN: 'http://abc123:made-up-dsn-secret@o0.ingest.example.test/42',
+    });
+    expect(lines).toHaveLength(2);
+    const log = lines.join('\n');
+    expect(log).toContain('TURNSTILE_SITE_KEY');
+    expect(log).toContain('SENTRY_DSN');
+    for (const value of [SECRETS.TURNSTILE_SECRET_KEY, 'made-up-dsn-secret', 'abc123']) {
+      expect(log).not.toContain(value);
+    }
+  });
+});
