@@ -236,7 +236,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     expect(correct.status).toBe(200);
 
     // One log line with a count and no address of an account.
-    const warnings = logLines.filter((l) => l.includes('answers are slowed down'));
+    const warnings = logLines.filter((l) => l.includes('answers are queued'));
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/"count":11/);
     expect(warnings[0]).not.toMatch(/jedna|example\.test/i);
@@ -267,6 +267,61 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     // Another account from the same address is not affected.
     expect((await post('/api/auth/request-password-reset', { email: 'cap.other@example.test' }, { 'cf-connecting-ip': ip })).status).toBe(200);
   });
+
+  it('ADM-001 AC1: an APP_ORIGIN written with a trailing slash still accepts the browser\'s own Origin', async () => {
+    const other = await createTestDatabase();
+    try {
+      await seedAdmins(other.db, seedEnv());
+      const slashApp = createApp({ db: other.db, staticDir: '/nonexistent-static-dir', authSettings: { appOrigin: `${ORIGIN}/`, mail: { async sendPasswordReset() {}, async sendVerification() {} } } });
+      const ok = await slashApp.request(`${ORIGIN}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': freshIp() },
+        body: JSON.stringify({ email: 'admin.jedna@example.test', password: PASSWORD_ONE }),
+      });
+      expect(ok.status).toBe(200);
+      const foreign = await slashApp.request(`${ORIGIN}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://evil.example.test', 'cf-connecting-ip': freshIp() },
+        body: JSON.stringify({ email: 'admin.jedna@example.test', password: PASSWORD_ONE }),
+      });
+      expect(foreign.status).toBe(403);
+    } finally {
+      await other.cleanup();
+    }
+  });
+
+  it('ADM-001 AC1: over the mail cap a verification request gets its own normal answer, not the reset answer', async () => {
+    const ip = freshIp();
+    const email = 'cap.verify@example.test';
+    let normal: unknown;
+    let capped: unknown;
+    for (let i = 0; i < MAIL_PER_ACCOUNT_MAX + 2; i += 1) {
+      const res = await post('/api/auth/send-verification-email', { email }, { 'cf-connecting-ip': ip });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      if (i === 0) normal = body;
+      capped = body;
+    }
+    expect(capped).toEqual(normal);
+    const reset = await (await post('/api/auth/request-password-reset', { email: 'cap.verify.reset@example.test' })).json();
+    expect(capped).not.toEqual(reset);
+  });
+
+  it('ADM-001 AC1: a device with its cookie is let in while another browser of the same address waits in the queue', async () => {
+    const ip = freshIp();
+    const first = await signIn('admin.dva@example.test', PASSWORD_TWO, { 'cf-connecting-ip': ip });
+    const device = first.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => c.startsWith('rally-dev-admin-')) ?? '';
+    expect(device).not.toBe('');
+    for (let i = 0; i < LOGIN_FAILURES_MAX; i += 1) {
+      await signIn('admin.dva@example.test', 'test-password-wrong-1', { 'cf-connecting-ip': ip });
+    }
+    const queued = signIn('admin.dva@example.test', 'test-password-wrong-1', { 'cf-connecting-ip': ip });
+    const started = Date.now();
+    const known = await signIn('admin.dva@example.test', PASSWORD_TWO, { 'cf-connecting-ip': ip, cookie: device });
+    expect(known.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(1400);
+    expect((await queued).status).toBe(401);
+  }, 30_000);
 
   it('ADM-001 AC1: a foreign Origin, redirectTo and callbackURL are refused with 403', async () => {
     const foreign = await post('/api/auth/sign-in/email', { email: 'admin.jedna@example.test', password: PASSWORD_ONE }, { origin: 'https://evil.example.test' });
@@ -395,6 +450,14 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     expect(credential.password).toMatch(HASH_RE);
     expect((await signIn('new.operator@example.test', 'test-password-cli-12')).status).toBe(200);
     await expect(createAdminAccount('x@example.test', 'short', 'X', db)).rejects.toThrow(/at least 12/);
+  });
+
+  it('ADM-001 AC3: an operator reset deletes the reset tokens already mailed to that user, in the same step as the sessions', async () => {
+    await createAdminAccount('reset.tokens@example.test', 'test-password-first-12', 'Operator', db);
+    const [owner] = await db.select().from(user).where(eq(user.email, 'reset.tokens@example.test'));
+    await db.insert(verification).values({ id: 'v-reset-1', identifier: 'reset-password:test-token-not-real', value: owner.id, expiresAt: new Date(Date.now() + 3600_000) });
+    await createAdminAccount('reset.tokens@example.test', 'test-password-second-12', 'Operator', db);
+    expect(await db.select().from(verification).where(eq(verification.id, 'v-reset-1'))).toHaveLength(0);
   });
 
   it('ADM-001 AC1: the reset mail is sent in the background, so a known address does not answer later than an unknown one', async () => {
