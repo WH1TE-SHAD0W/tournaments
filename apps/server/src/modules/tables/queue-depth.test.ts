@@ -164,7 +164,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).length).toBe(3);
       const row = (await db.select().from(tables).where(eq(tables.id, 'tbl-2')))[0];
       expect(updated.eventSeq).toBe(row.eventSeq);
-      expect(row.eventSeq).toBe(2); // the status event and the queue event
+      expect(row.eventSeq).toBe(3); // the status, queue and match events
 
       // A label-only change does not deal anything.
       await tablesService.updateTable(db, 'tbl-1', { label: 'Hlavný stôl' });
@@ -184,8 +184,8 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
       const created = await tablesService.createTable(db, { tournamentId: 'current', label: 'Stôl 9', status: 'free' });
       expect(await queuedCount(db)).toBe(6);
       const row = (await db.select().from(tables).where(eq(tables.id, created.id)))[0];
-      expect(row.eventSeq).toBe(1);
-      expect(created.eventSeq).toBe(1);
+      expect(row.eventSeq).toBe(2); // the queue event and the match event (its first match was called)
+      expect(created.eventSeq).toBe(2);
     } finally {
       await cleanup();
     }

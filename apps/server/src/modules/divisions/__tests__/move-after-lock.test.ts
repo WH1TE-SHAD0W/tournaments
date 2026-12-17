@@ -196,7 +196,10 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       for (const [id, pos] of queueAfter) if (queueBefore.get(id) !== pos) changedTables.add(pos.split(':')[0]);
       expect(changedTables.size).toBeGreaterThan(0);
       for (const t of await db.select().from(tables)) {
-        expect(t.eventSeq - (seqBefore.get(t.id) ?? 0)).toBe(changedTables.has(t.id) ? 1 : 0);
+        // One `queue` event on a changed table, plus one `match` event where a new first match was called.
+        const delta = t.eventSeq - (seqBefore.get(t.id) ?? 0);
+        expect(delta).toBeGreaterThanOrEqual(changedTables.has(t.id) ? 1 : 0);
+        expect(delta).toBeLessThanOrEqual(changedTables.has(t.id) ? 2 : 1);
       }
     } finally {
       await cleanup();
@@ -335,8 +338,11 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
           expect(idsOfMover).toContain(b.id);
           continue;
         }
-        expect({ status: a.status, round: a.round, bestOf: a.bestOf, playerAId: a.playerAId, playerBId: a.playerBId, groupId: a.groupId })
+        // A first match that was waiting may be called now (TAB-005); nothing else about it changes.
+        const newlyCalled = b.status === 'scheduled' && a.status === 'called';
+        expect({ status: newlyCalled ? b.status : a.status, round: a.round, bestOf: a.bestOf, playerAId: a.playerAId, playerBId: a.playerBId, groupId: a.groupId })
           .toEqual({ status: b.status, round: b.round, bestOf: b.bestOf, playerAId: b.playerAId, playerBId: b.playerBId, groupId: b.groupId });
+        if (newlyCalled) continue;
         // A match that was not queued before may be dealt onto a freed place; queued ones keep their table.
         if (b.tableId === null) continue;
         expect(a.tableId).toBe(b.tableId);
@@ -427,7 +433,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       const res = await service.movePlayersDivision(db, { playerIds: movers, targetDivisionId: 'div-b', targetGroupId: bg.id });
       expect(res.movedCount).toBe(2);
       expect(res.unevenWarning).toBe('UNEVEN_GROUP_SIZES');
-      for (const t of await db.select().from(tables)) expect(t.eventSeq - (seqBefore.get(t.id) ?? 0)).toBeLessThanOrEqual(1);
+      for (const t of await db.select().from(tables)) expect(t.eventSeq - (seqBefore.get(t.id) ?? 0)).toBeLessThanOrEqual(2); // `queue` and `match` once each
       expect((await db.select().from(auditEntries)).filter((a) => a.what === 'division.move_player_after_lock')).toHaveLength(2);
       await expectConsistent(db, 'div-a');
       await expectConsistent(db, 'div-b');

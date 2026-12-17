@@ -1,7 +1,7 @@
 /**
  * Checks a manual queue change for double-booking (TAB-004 AC2).
  *
- * Slot model is the one dealing uses (`dealTableQueues` in the server tables service, and
+ * Slot model is the one dealing uses (`refillTableQueues` in the server tables service, and
  * tableAllocation.ts): minutes count from "now", a match in play on a table occupies [0, d), and the
  * queued matches follow back to back, each `d` (15) minutes long. So the first queued match starts at
  * `queueStartMinute` = d when a match is in play on the table, otherwise 0. Matches already called stay

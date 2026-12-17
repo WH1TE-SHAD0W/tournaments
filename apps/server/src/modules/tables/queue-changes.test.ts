@@ -78,8 +78,9 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(await queueOf(db, 't1')).toEqual([[a2, 1]]);
       expect(await queueOf(db, 't2')).toEqual([[b1, 1], [a1, 2]]);
       const after = await seq(db);
-      expect(after.get('t1')).toBe(before.get('t1')! + 1);
-      expect(after.get('t2')).toBe(before.get('t2')! + 1);
+      // A `queue` event and a `match` event (a new head was called) on each table that changed.
+      expect(after.get('t1')).toBe(before.get('t1')! + 2);
+      expect(after.get('t2')).toBe(before.get('t2')! + 2);
       expect(after.get('t3')).toBe(before.get('t3'));
       expect(await version(db, a1)).toBe(2);
       expect(await version(db, a2)).toBe(3); // shifted up (version raised) and called as t1's new head
@@ -100,7 +101,7 @@ describe('TAB-004: the admin rearranges queues', () => {
       const app = appFor(db);
       expect((await post(app, { kind: 'reorder', matchId: a3, version: 1, toIndex: 0 })).status).toBe(200);
       expect(await queueOf(db, 't1')).toEqual([[a3, 1], [a1, 2], [a2, 3]]);
-      const sw = await post(app, { kind: 'swap', matchId: a2, version: await version(db, a2), otherMatchId: b1, otherVersion: 1 });
+      const sw = await post(app, { kind: 'swap', matchId: a2, version: await version(db, a2), otherMatchId: b1, otherVersion: await version(db, b1) });
       expect(sw.status).toBe(200);
       expect(await queueOf(db, 't1')).toEqual([[a3, 1], [a1, 2], [b1, 3]]);
       expect(await queueOf(db, 't2')).toEqual([[a2, 1]]);
@@ -229,11 +230,11 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect(await queueOf(db, 't2')).toEqual([[a3, 2], [b2, 3], [b3, 4]]);
       expect(await queueOf(db, 't3')).toEqual([[c2, 2], [c3, 3]]);
       expect(await version(db, a2)).toBe(2); // t1's remaining head did not move; it was called
-      expect(await version(db, c2)).toBe(1);
+      expect(await version(db, c2)).toBe(2); // t3 was not changed, but its first match was uncalled: called
       const after = await seq(db);
-      expect(after.get('t3')).toBe(before.get('t3'));
-      expect(after.get('t1')).toBe(before.get('t1')! + 1);
-      expect(after.get('t2')).toBe(before.get('t2')! + 1);
+      expect(after.get('t3')).toBe(before.get('t3')! + 1); // the `match` event of that call only
+      expect(after.get('t1')).toBe(before.get('t1')! + 2);
+      expect(after.get('t2')).toBe(before.get('t2')! + 2);
     } finally { await cleanup(); }
   }, 60000);
 
@@ -342,8 +343,8 @@ describe('TAB-004: the admin rearranges queues', () => {
       expect((await queueOf(db, 't2')).map((r) => r[0])).toEqual([...b, a[2]]);
       expect(await queueOf(db, 't1')).toEqual([[a[0], 1], [a[1], 2], [waiting, 3]]);
       const after = await seq(db);
-      expect(after.get('t1')).toBe(before.get('t1')! + 1);
-      expect(after.get('t2')).toBe(before.get('t2')! + 1);
+      expect(after.get('t1')).toBe(before.get('t1')! + 2); // `queue` and `match` (a[0] was called)
+      expect(after.get('t2')).toBe(before.get('t2')! + 2);
     } finally { await cleanup(); }
   }, 60000);
 
