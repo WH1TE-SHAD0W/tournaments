@@ -47,13 +47,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-004 Screens subscribe only to what they show
 - **Status:** accepted
-<<<<<<< HEAD
 - **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, subscriptions for the tables shown and for all tables, in `apps/web/src/lib/live`): #281 and #296; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
-- **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 256 KiB unsent is cut off; a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back every socket gets `{"type":"resync"}` and reloads its tables.
-=======
-- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; items 2 and 3 are screen behaviour and wait for #281
 - **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 64 KiB unsent is cut off (browsers see close code 1006); a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back (or the first database connection came up while screens were waiting) every socket gets `{"type":"resync"}` and reloads its tables; the server listens permanently on the real tables only (list read at start, every 15 s and, at most every 2 s, when an unknown id is named), a screen gets `subscribed` only once that channel is active, and an unknown id gets `INVALID_TABLE`.
->>>>>>> refs/heads/pr/255-websocket-hub
 - **Acceptance:**
   1. There is one channel per table.
   2. A phone subscribes only to the tables on its screen and disconnects when the browser tab is
