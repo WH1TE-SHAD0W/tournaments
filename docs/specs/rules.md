@@ -112,14 +112,21 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** accepted
-- **Delivered by:** AC1 and the seed-order part of AC3 by #316 (`qualifiers`, `packages/rules/src/qualifiers.ts`); AC2 (#335) and the last-spot tie (#352) wait for their issues
+- **Delivered by:** AC1 and the seed-order part of AC3 by #316, AC2 by #335 (`qualifiers`, `packages/rules/src/qualifiers.ts`, `packages/rules/src/matchResult.ts`); the last-spot tie is held back in `lastSpotTie` and waits for #352
 - **Acceptance:**
   1. Qualifiers are set either per group (default 2) or as a total for the division.
   2. When groups differ in size or the total does not divide evenly, players who finished in the same
      position are compared on win percentage, then set difference, then point difference, ignoring
      their results against the last-placed player of larger groups.
+     Default: the comparison always applies (also for equal groups, so the bracket's seeds come only from
+     the group results); "larger" means larger among the groups that have a player at that position, and
+     their last-placed players are left out until the sizes match; a player with no counted match has
+     0%; a flagged walkover counts the sets needed and no points, and the unfinished set of a
+     retirement counts for the one who led. A tie that remains is reported, never broken by group or
+     id; for the last spot it is held back for the criterion and the decider of RUL-010.
   3. The result names the qualifiers in seed order and any tie for the last spot (RUL-010).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4.
+  2026-12-17: Default under item 2: always compare; larger groups lose their last-placed players down to the smallest at that position; no counted match is 0%; an unfinished retirement set counts for its leader; remaining ties reported, the last-spot tie held back for RUL-010. (settled by default, 2026-12-17)
 
 ### RUL-010 A tie for the last qualifying spot is settled by a decider
 - **Status:** accepted
