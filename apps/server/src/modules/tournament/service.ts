@@ -76,8 +76,12 @@ export function mergeSettingsPatch(existing: Record<string, unknown>, change: Re
     merged.standingsPoints = { ...base, ...(change.standingsPoints as object) };
   }
   if (change.matchFormats !== undefined && typeof change.matchFormats === 'object' && change.matchFormats !== null) {
-    const base = { group: 3, playoffRounds: {}, ...(existing.matchFormats as object | undefined) };
-    merged.matchFormats = { ...base, ...(change.matchFormats as object) };
+    const stored = (existing.matchFormats ?? {}) as Record<string, unknown>;
+    const patch = change.matchFormats as Record<string, unknown>;
+    // The playoff rounds merge round by round: a change of the final keeps a stored semi-final.
+    const storedRounds = (stored.playoffRounds ?? {}) as Record<string, unknown>;
+    const patchRounds = (patch.playoffRounds ?? {}) as Record<string, unknown>;
+    merged.matchFormats = { group: 3, ...stored, ...patch, playoffRounds: { ...storedRounds, ...patchRounds } };
   }
   return merged;
 }

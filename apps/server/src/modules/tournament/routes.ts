@@ -38,8 +38,9 @@ function view(row: typeof tournaments.$inferSelect) {
 }
 
 /**
- * Tournament router (ADM-002, ADM-004). It carries the admin check on EVERY route, reads included (the settings are
- * not public: the public details are `/api/public/tournament`), and is mounted only under `/api/admin` (app.ts).
+ * Tournament router (ADM-002, ADM-004). It has NO admin check of its own: it must be mounted only under `adminApi`
+ * (app.ts), which guards every route, reads included (the settings are not public: the public details are
+ * `/api/public/tournament`).
  */
 export function createTournamentRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
