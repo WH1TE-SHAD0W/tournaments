@@ -164,8 +164,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: Default under item 4 (#374): how head-to-head, the differences and a walkover in the play-in count. (settled by default, 2026-12-17)
 
 ### RUL-011 The playoff bracket is even and keeps group-mates apart
-- **Status:** accepted
-- **Delivered by:** AC1 and AC2 by #336, #355; AC3 by #354; AC4 by #378; AC5 by #356; AC6 waits for its issue
+- **Status:** implemented
+- **Delivered by:** `packages/rules/src/bracket.ts`, `packages/rules/src/bracketPlacement.ts`, `packages/rules/src/bracketCompare.ts` (AC1 and AC2 by #336, #355; AC3 by #354; AC4 by #378; AC5 by #356 and #745; AC6 by #400)
 - **Acceptance:**
   1. Single elimination with a third-place match between the semi-final losers.
   2. Mode **byes** (default): the bracket is the next power of two and the top seeds get the byes.
@@ -185,6 +185,7 @@ server is the authority; the phone uses the same functions for prompts and offli
      (6 qualifiers); 7 groups top 2 with a tie for the last spot.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/01-rules.md`.
   2026-12-17: Default on item 4: fewest and most matches per player; the third-place match counts only for the fewest. (settled by default, 2026-12-17)
+  2026-12-17: all six items delivered; status implemented (#400).
 
 ### RUL-012 Matches are dealt from the Berger order into per-table queues
 - **Status:** implemented
