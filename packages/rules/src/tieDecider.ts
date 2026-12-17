@@ -51,13 +51,17 @@ export type TieRefusal = {
     | 'play_in_needs_two_players'
     | 'play_in_needs_one_spot'
     | 'result_has_no_winner'
-    | 'result_is_for_other_players';
+    | 'result_is_for_other_players'
+    | 'mini_round_robin_needs_three_players'
+    | 'results_missing'
+    | 'duplicate_result'
+    | 'invalid_seed';
 };
 
-const refuse = (reason: TieRefusal['reason']): TieRefusal => ({ ok: false, reason });
+export const refuse = (reason: TieRefusal['reason']): TieRefusal => ({ ok: false, reason });
 
 /** Fills the spots with the ranked blocks (best first); a block that does not fit stays tied. */
-function settleBlocks(blocks: readonly (readonly TiedPlayer[])[], spots: number): TieSettlement {
+export function settleBlocks(blocks: readonly (readonly TiedPlayer[])[], spots: number): TieSettlement {
   const settled: TiedPlayer[] = [];
   const eliminated: TiedPlayer[] = [];
   let stillTied: TieSettlement['stillTied'] = null;
