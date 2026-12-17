@@ -238,7 +238,8 @@ describe('SCO-003: starting a match', () => {
       ]);
       expect([a.status, b.status].sort()).toEqual([200, 409]);
       const loser = a.status === 409 ? a : b;
-      expect(await loser.json()).toMatchObject({ code: 'INVALID_STATE' });
+      // The winner also takes back the loser's call (version raised), so the loser may see STALE_VERSION first.
+      expect(['INVALID_STATE', 'STALE_VERSION']).toContain(((await loser.json()) as { code: string }).code);
       const live = await db.select().from(matches).where(eq(matches.status, 'in_play'));
       expect(live).toHaveLength(1);
     } finally {
@@ -365,7 +366,8 @@ describe('SCO-003: starting a match', () => {
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
       await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
-      const pending = startMatch(db, f.m['p0-other-table'], startBody({ deviceId: 'device-2' }), LONG_WAIT);
+      // Version 2: the first start took this match's call back and raised its version.
+      const pending = startMatch(db, f.m['p0-other-table'], startBody({ deviceId: 'device-2', version: 2 }), LONG_WAIT);
       for (let i = 0; i < 200; i++) {
         const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`);
         if (w.rowCount) break;
@@ -467,7 +469,7 @@ describe('SCO-003: starting a match', () => {
       expect(dealt.tableId).not.toBeNull();
       for (const t of ['t1', 't2', 't3']) expect(notes.filter((n) => n.table === t && n.what === 'queue').length).toBeLessThanOrEqual(1);
       expect(notes.filter((n) => n.table === 't1').map((n) => n.what)).toEqual(['match', 'queue']);
-      for (const t of ['t2', 't3']) expect(notes.filter((n) => n.table === t).every((n) => n.what === 'queue')).toBe(true);
+      for (const t of ['t2', 't3']) expect(notes.filter((n) => n.table === t && n.what === 'queue').length).toBeLessThanOrEqual(1);
       listener.release();
     } finally {
       await cleanup();
@@ -483,6 +485,31 @@ describe('SCO-003: starting a match', () => {
       expect(await findInPlayConflict(db, { id: f.m['p0-other-table'], tableId: 't3', playerAId: f.p[0], playerBId: f.p[4] })).toBe(f.m.called);
       expect(await findInPlayConflict(db, { id: 'x', tableId: 't1', playerAId: f.p[4], playerBId: f.p[5] })).toBe(f.m.called);
       expect(await findInPlayConflict(db, { id: f.m.called, tableId: 't1', playerAId: f.p[0], playerBId: f.p[1] })).toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("SCO-003 AC2: a call of one of the players at another table is taken back (scheduled, version raised, audited, event sent)", async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      // 'p0-other-table' (table t3, players 0 and 4) is called and shares player 0 with 'called' (table t1).
+      const listener = await db.$client.connect();
+      await listener.query('LISTEN table_t3');
+      const notes: { what: string }[] = [];
+      listener.on('notification', (n) => notes.push(JSON.parse(n.payload ?? '{}')));
+      expect((await start(f, f.m.called, body())).status).toBe(200);
+      const [other] = await db.select().from(matches).where(eq(matches.id, f.m['p0-other-table']));
+      expect(other).toMatchObject({ status: 'scheduled', version: 2 });
+      const entries = await db.select().from(auditEntries).where(eq(auditEntries.matchId, f.m['p0-other-table']));
+      expect(entries.map((e) => e.what)).toEqual(['match.uncall']);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(notes.map((n) => n.what)).toContain('match');
+      // A call that does not involve these players or this table is left alone.
+      const [untouched] = await db.select().from(matches).where(eq(matches.id, f.m.bo5));
+      expect(untouched.status).toBe('called');
+      listener.release();
     } finally {
       await cleanup();
     }
