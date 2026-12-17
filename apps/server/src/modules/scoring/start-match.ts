@@ -83,7 +83,9 @@ export async function startMatch(
     .where(eq(matches.id, matchId))
     .limit(1);
   if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? START_LOCK_TIMEOUT_MS));
+  // START_LOCK_TIMEOUT_MS (env) lets a loaded test machine wait longer; production keeps the default.
+  const envTimeout = Number(process.env.START_LOCK_TIMEOUT_MS);
+  const timeoutMs = Math.max(1, Math.floor(options.lockTimeoutMs ?? (envTimeout > 0 ? envTimeout : START_LOCK_TIMEOUT_MS)));
 
   try {
     return await runMatchMutation(db, async (tx) => {

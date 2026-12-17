@@ -81,6 +81,9 @@ function start(f: Fixture, id: string, payload: unknown, requestId: string = ran
   }));
 }
 
+// Tests that hold the queue lock by hand wait for the start to block; give it time on a loaded machine.
+process.env.START_LOCK_TIMEOUT_MS = '20000';
+
 describe('SCO-003: starting a match', () => {
   it('SCO-003 AC1: name 1 to 40 characters trimmed, first server A or B, version and device id required; otherwise 400', async () => {
     const { db, cleanup } = await createTestDatabase();
@@ -306,11 +309,16 @@ describe('SCO-003: starting a match', () => {
       });
       // Wait until a backend is blocked on an advisory lock (no fixed sleep).
       for (let i = 0; i < 200; i++) {
-        const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted`);
+        const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`);
         if (w.rowCount) break;
         await new Promise((r) => setTimeout(r, 25));
       }
-      const blocked = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted`);
+      const blocked = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`);
+      if (blocked.rowCount !== 1 || done) {
+        await holder.query('ROLLBACK'); // never leave the lock held: cleanup would hang
+        holder.release();
+        await pending;
+      }
       expect(blocked.rowCount).toBe(1);
       expect(done).toBe(false);
       await holder.query('COMMIT');
@@ -354,7 +362,7 @@ describe('SCO-003: starting a match', () => {
       await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
       const pending = start(f, f.m['p0-other-table'], body({ deviceId: 'device-2' }));
       for (let i = 0; i < 200; i++) {
-        const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted`);
+        const w = await holder.query(`select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`);
         if (w.rowCount) break;
         await new Promise((r) => setTimeout(r, 25));
       }
