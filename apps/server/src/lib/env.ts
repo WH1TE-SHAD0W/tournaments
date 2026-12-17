@@ -88,6 +88,9 @@ export const ADMIN_PASSWORD_MIN_LENGTH = 12;
 /** Better Auth refuses longer passwords; a longer value would never sign in, so it stops the start. */
 export const ADMIN_PASSWORD_MAX_LENGTH = 128;
 
+/** PLT-004 AC1: attempts per address per 10 minutes; empty is absent (600); 0, text and decimals are refused. */
+export const registrationRateLimitSchema = z.preprocess(emptyAsAbsent, z.coerce.number().int().min(1).default(600));
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
@@ -106,7 +109,7 @@ export const envSchema = z.object({
   SMTP_FROM: optionalSetting(z.string().trim().min(1)),
   SENTRY_DSN: optionalSetting(z.string().trim().min(1).refine(isSentryDsn)),
   /** Registration attempts per address per 10 minutes (PLT-004 AC1). An empty value counts as absent. */
-  REGISTRATION_RATE_LIMIT: z.preprocess(emptyAsAbsent, z.coerce.number().int().min(1).default(600)),
+  REGISTRATION_RATE_LIMIT: registrationRateLimitSchema,
   ADMIN_1_EMAIL: optionalSetting(z.string().trim().email()),
   ADMIN_1_PASSWORD: optionalSetting(z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH)),
   ADMIN_1_NAME: optionalSetting(z.string().trim()),

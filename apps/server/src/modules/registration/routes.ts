@@ -9,7 +9,7 @@ import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
-import { loadEnv } from '../../lib/env.js';
+import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
 
 const publicCheckQuerySchema = z.object({
@@ -156,11 +156,24 @@ export function createRegistrationRoutes(db: Db) {
     });
 }
 
+/**
+ * Only REGISTRATION_RATE_LIMIT is read here, with the same rules as in env.ts (empty is absent, so 600;
+ * 0, text and decimals are refused). The router is built at start-up, but the whole environment is not
+ * checked here: that is the start-up check's job.
+ */
+function registrationRateLimit(): number {
+  const parsed = registrationRateLimitSchema.safeParse(process.env.REGISTRATION_RATE_LIMIT);
+  if (!parsed.success) {
+    throw new EnvValidationError([{ variable: 'REGISTRATION_RATE_LIMIT', code: parsed.error.issues[0]?.code ?? 'invalid' }]);
+  }
+  return parsed.data;
+}
+
 export function createPublicRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
   // PLT-004 AC1: per address, REGISTRATION_RATE_LIMIT attempts (default 600) per 10 minutes. A repeated
   // request id is answered from its stored reply before the limiter, so a retry uses up nothing.
-  const rateLimit = createRateLimitMiddleware(db, { max: loadEnv().REGISTRATION_RATE_LIMIT, windowMs: 10 * 60 * 1000 });
+  const rateLimit = createRateLimitMiddleware(db, { max: registrationRateLimit(), windowMs: 10 * 60 * 1000 });
   const replayFirst = createReplayMiddleware(db);
 
   return new Hono()
