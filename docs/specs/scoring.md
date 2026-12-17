@@ -85,13 +85,18 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-006 The app asks to finish a set
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 2: #364 (`POST /api/referee/matches/:id/confirm-set`, `confirmSetForMatch` in `apps/server/src/modules/scoring/confirm-set.ts`); items 1 and 3 wait for the screen (item 3: a tap past a finished score is already refused by #340)
 - **Acceptance:**
   1. As soon as the score is a finished set (RUL-001), the app asks "Finish this set?" in Slovak.
   2. Confirming stores the set (points, start and end time) and opens the next one.
   3. Cancelling keeps the set open so a mis-tap can be undone; no point can be added past a finished
      score without undo.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+  2026-12-17: Default: a confirm takes the next sequence number like a tap and raises the match version by one (the reply carries
+  it); the version rises whenever stored match data changes (a set is written or reopened, status, winner, lock holder), not for a tap
+  or the undo of a point. A set that wins the match is stored, no next set opens, and the reply says `matchWon: true`.
+  Confirming a set also ends a running timeout.
+  (settled by default, 2026-12-17)
 
 ### SCO-007 The app asks to finish the match
 - **Status:** accepted
@@ -170,7 +175,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the total time and item 2 wait for the screens
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.

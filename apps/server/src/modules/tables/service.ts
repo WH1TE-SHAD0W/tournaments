@@ -8,8 +8,9 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
 import { resolveQueueDepth } from '../tournament/validation.js';
-import { emitQueueChanged, emitTableStatusChanged } from '../live/service.js';
+import { emitQueueChanged, emitRefresh, emitTableStatusChanged } from '../live/service.js';
 import type { DbTransaction } from '../../lib/events.js';
+import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { bergerRounds, masterMatchOrder, allocateMatchesToTables } from '@tournaments/rules';
@@ -28,6 +29,13 @@ export interface DealTableQueuesOptions {
 export interface DealTableQueuesResult {
   assigned: Array<{ matchId: string; tableId: string; queuePosition: number }>;
   affectedTableIds: string[];
+  /** Matches called to their table because they became its current match (TAB-005 AC1). */
+  called?: CalledMatch[];
+}
+
+export interface CalledMatch {
+  matchId: string;
+  tableId: string;
 }
 
 /**
@@ -52,6 +60,104 @@ export async function lockTableQueues(tx: DbTransaction, tournamentId = 'current
  * room: a finished match, walkover or retirement (#324), a withdrawal, a table back in service.
  */
 export async function refillTableQueues(
+  tx: DbTransaction,
+  options: DealTableQueuesOptions = {},
+): Promise<DealTableQueuesResult> {
+  const dealt = await dealIntoQueues(tx, options);
+  // Whatever the deal did, a table may now have a first match that nobody has called: a queue just got
+  // its first match, a player became free for another table's first match. Look at every table; each
+  // table where a call is made gets a `match` event (a dealt table also got its `queue` event).
+  const { called } = await callCurrentMatches(tx, { tournamentId: options.tournamentId, actorWho: options.actorWho });
+  return { ...dealt, called };
+}
+
+/**
+ * Calls the match that is a table's current match (TAB-005 AC1): the first queued match (lowest
+ * `queuePosition`) of an in-service table with nothing in play gets status `called`; its `updated_at`
+ * is the call time and starts the no-show timer (SCO-011 AC1). Every path that can make a match the
+ * current one calls this inside its transaction: a deal after a group lock, a refill, a queue change
+ * (#302), the end of a match (#324), a swapped head (#343). It takes the queue lock first.
+ *
+ * - A head that is already called is left alone, so its timer is not restarted; a table with a match in
+ *   play is not called again; out-of-service tables call nobody.
+ * - A head whose player is in play at another table, or in any match that is already called, is not
+ *   called: it is blocked, and swapping it for a ready match is #343 (RUL-013). Two new heads that share
+ *   a player: the one at the table that comes first in the label order is called (numbers sort as
+ *   numbers; tables whose labels compare equal, such as "Stôl 2" and "Stôl 02", go by table id). A head
+ *   whose rival was not called is not blocked by it: only called matches claim a player.
+ * - A call that changes nothing writes nothing. Each call is audited with the match id.
+ * - `tableIds` limits the call to those tables. Unless `announce` is false, one `match` refresh event
+ *   goes to each table where a call was made.
+ */
+export async function callCurrentMatches(
+  tx: DbTransaction,
+  options: { tournamentId?: string; tableIds?: readonly string[]; actorWho?: string; announce?: boolean } = {},
+): Promise<{ called: CalledMatch[] }> {
+  const tournamentId = options.tournamentId ?? 'current';
+  await lockTableQueues(tx, tournamentId);
+
+  const tableRows = (await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId))).sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
+  if (tableRows.length === 0) return { called: [] };
+  const active = await tx
+    .select()
+    .from(matches)
+    .where(and(inArray(matches.tableId, tableRows.map((t) => t.id)), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
+
+  // Busy: the players of every match in play and of every match already called, anywhere.
+  const busy = new Set<string>();
+  const playing = new Set<string>();
+  for (const m of active) {
+    if (m.status === 'in_play') playing.add(m.tableId as string);
+    if (m.status === 'in_play' || m.status === 'called') for (const p of [m.playerAId, m.playerBId]) if (p) busy.add(p);
+  }
+  const headOf = (tableId: string) =>
+    active
+      .filter((m) => m.tableId === tableId && m.status !== 'in_play')
+      .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))[0];
+
+  // New heads to call: scheduled, both players known, none busy, at an in-service table with nothing in play.
+  const collator = new Intl.Collator('sk', { numeric: true });
+  const scope = options.tableIds ? new Set(options.tableIds) : null;
+  const candidates = tableRows
+    .filter((t) => t.status !== 'out_of_service' && !playing.has(t.id) && (!scope || scope.has(t.id)))
+    .map((t) => ({ table: t, head: headOf(t.id) }))
+    .filter((c): c is { table: (typeof tableRows)[number]; head: Match } => !!c.head && c.head.status === 'scheduled' && !!c.head.playerAId && !!c.head.playerBId)
+    .filter((c) => !busy.has(c.head.playerAId as string) && !busy.has(c.head.playerBId as string))
+    .sort((a, b) => collator.compare(a.table.label, b.table.label) || a.table.id.localeCompare(b.table.id));
+
+  const called: CalledMatch[] = [];
+  const claimed = new Set<string>();
+  for (let i = 0; i < candidates.length; i++) {
+    const { table: t, head } = candidates[i];
+    const players = [head.playerAId as string, head.playerBId as string];
+    if (players.some((p) => claimed.has(p))) continue; // an earlier table in the label order has this player
+    // Guarded by version and status: a match that changed under us (started, scored) is skipped.
+    const [row] = await tx
+      .update(matches)
+      .set({ status: 'called', version: sql`${matches.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(matches.id, head.id), eq(matches.version, head.version), eq(matches.status, 'scheduled')))
+      .returning({ id: matches.id });
+    if (!row) continue;
+    for (const p of players) claimed.add(p);
+    called.push({ matchId: head.id, tableId: t.id });
+    await auditService.record(tx as unknown as Db, {
+      who: options.actorWho ?? 'system',
+      what: 'match.call',
+      matchId: head.id,
+      before: { status: 'scheduled', tableId: t.id },
+      after: { status: 'called', tableId: t.id },
+    });
+  }
+
+  if (called.length > 0 && options.announce !== false) {
+    await emitRefresh(tx, [...new Set(called.map((c) => c.tableId))].sort(), 'match');
+  }
+  return { called };
+}
+
+async function dealIntoQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions = {},
 ): Promise<DealTableQueuesResult> {
@@ -213,7 +319,12 @@ export async function refillTableQueues(
 
 export const tablesService = {
   refillTableQueues,
+  callCurrentMatches,
   lockTableQueues,
+
+  async callCurrent(db: Db, options: Parameters<typeof callCurrentMatches>[1] = {}): Promise<{ called: CalledMatch[] }> {
+    return await db.transaction((tx) => callCurrentMatches(tx, options));
+  },
 
   async dealQueues(db: Db, options: DealTableQueuesOptions = {}): Promise<DealTableQueuesResult> {
     return await db.transaction((tx) => refillTableQueues(tx, options));
