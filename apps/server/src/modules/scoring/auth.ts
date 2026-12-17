@@ -7,6 +7,7 @@ import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
+import { createRefereeMatchRoutes } from './routes.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Context, MiddlewareHandler } from 'hono';
 
@@ -187,7 +188,8 @@ export function createRefereeAuthRoutes(db: Db) {
     .get('/session', (c) => {
       const session = c.get('refereeSession');
       return c.json({ success: true, session });
-    });
+    })
+    .route('/matches', createRefereeMatchRoutes(db));
 
   router.route('/', protectedRouter);
 

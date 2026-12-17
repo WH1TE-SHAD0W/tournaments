@@ -1,8 +1,13 @@
 import type { Db } from '../../lib/db.js';
 import { divisions } from '../divisions/schema.js';
 import { tournaments } from '../tournament/schema.js';
-import { matches, type NewMatch } from './schema.js';
-import { eq } from 'drizzle-orm';
+import { games, matches, type NewMatch } from './schema.js';
+import { liveMatchStates } from './live-schema.js';
+import { groups } from '../divisions/group-schema.js';
+import { players } from '../registration/schema.js';
+import { tables } from '../tables/schema.js';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 /**
  * Resolves the best-of match format for a given division, stage, and round,
@@ -91,3 +96,154 @@ export {
   runMatchMutation,
   type MatchMutationResult,
 } from './match-version.js';
+
+// ---------------------------------------------------------------------------------------------
+// SCO-002: the referee's match list.
+// ---------------------------------------------------------------------------------------------
+
+/** How the lock on a live match relates to the asking device. The device id itself is never returned. */
+export type RefereeLockState = 'none' | 'own' | 'other' | 'expired';
+
+export interface RefereeListMatch {
+  id: string;
+  version: number;
+  status: 'scheduled' | 'called' | 'in_play';
+  stage: 'group' | 'playoff';
+  round: number;
+  queuePosition: number | null;
+  divisionName: string;
+  groupName: string | null;
+  playerA: { id: string; name: string };
+  playerB: { id: string; name: string };
+  /** Typed name of the referee who started the match; only on live matches. */
+  refereeName: string | null;
+  /** `none` unless the match is live; `expired` = the lock ran out, anyone may take it over. */
+  lock: RefereeLockState;
+  /** Score of a live match: the current set's points and the sets already won; null before the first tap row exists. */
+  score: { currentSet: number; pointsA: number; pointsB: number; setsA: number; setsB: number } | null;
+}
+
+export interface RefereeMatchList {
+  tables: { id: string; label: string; status: 'free' | 'in_play'; matches: RefereeListMatch[] }[];
+  rest: RefereeListMatch[];
+}
+
+const collatorSk = new Intl.Collator('sk', { numeric: true });
+const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled: 2 };
+
+/**
+ * One query (matches joined to table, division, group, both players and the live row; the won-set
+ * counts are scalar subqueries). Reads only, writes nothing.
+ *
+ * Shown: matches that are `in_play`, `called` or `scheduled`, in a division at `group_stage` or
+ * `playoffs`, with both players known, and either on a table that is not `out_of_service`
+ * (the table groups) or on no table yet (`rest`).
+ * Never shown: finished matches (completed, walkover, retired, cancelled); matches on an
+ * out-of-service table (TAB-001 AC3 moves them to other queues); matches of divisions that are not started
+ * (`pool`, `started` before the groups exist) or already `completed`; playoff matches whose players
+ * are not known yet.
+ * Order: tables by label (numeric aware: "9" before "10"); in a table in play, called, then the queue by
+ * position; `rest` by division name, round, id.
+ */
+export async function listRefereeMatches(
+  db: Db,
+  options: { deviceId?: string; now?: Date } = {},
+): Promise<RefereeMatchList> {
+  const now = options.now ?? new Date();
+  const pa = alias(players, 'player_a');
+  const pb = alias(players, 'player_b');
+  const rows = await db
+    .select({
+      id: matches.id,
+      version: matches.version,
+      status: matches.status,
+      stage: matches.stage,
+      round: matches.round,
+      queuePosition: matches.queuePosition,
+      refereeName: matches.refereeName,
+      lockDeviceId: matches.lockDeviceId,
+      lockExpiry: matches.lockExpiry,
+      tableId: tables.id,
+      tableLabel: tables.label,
+      tableStatus: tables.status,
+      divisionName: divisions.name,
+      groupName: groups.name,
+      playerAId: pa.id,
+      playerAName: pa.name,
+      playerBId: pb.id,
+      playerBName: pb.name,
+      currentSet: liveMatchStates.currentSet,
+      pointsA: liveMatchStates.pointsA,
+      pointsB: liveMatchStates.pointsB,
+      setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b)`,
+      setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a)`,
+    })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .innerJoin(pa, eq(pa.id, matches.playerAId))
+    .innerJoin(pb, eq(pb.id, matches.playerBId))
+    .leftJoin(tables, eq(tables.id, matches.tableId))
+    .leftJoin(groups, eq(groups.id, matches.groupId))
+    .leftJoin(liveMatchStates, eq(liveMatchStates.matchId, matches.id))
+    .where(
+      and(
+        inArray(matches.status, ['in_play', 'called', 'scheduled']),
+        inArray(divisions.stage, ['group_stage', 'playoffs']),
+        or(isNull(matches.tableId), ne(tables.status, 'out_of_service')),
+      ),
+    );
+
+  const shaped = rows.map((r) => {
+    const live = r.status === 'in_play';
+    let lock: RefereeLockState = 'none';
+    if (live && r.lockDeviceId) {
+      if (!r.lockExpiry || r.lockExpiry.getTime() <= now.getTime()) lock = 'expired';
+      else lock = options.deviceId !== undefined && r.lockDeviceId === options.deviceId ? 'own' : 'other';
+    }
+    const match: RefereeListMatch = {
+      id: r.id,
+      version: r.version,
+      status: r.status as RefereeListMatch['status'],
+      stage: r.stage,
+      round: r.round,
+      queuePosition: r.queuePosition,
+      divisionName: r.divisionName,
+      groupName: r.groupName ?? null,
+      playerA: { id: r.playerAId, name: r.playerAName },
+      playerB: { id: r.playerBId, name: r.playerBName },
+      refereeName: live ? r.refereeName : null,
+      lock,
+      score:
+        live && r.currentSet !== null
+          ? { currentSet: r.currentSet, pointsA: r.pointsA ?? 0, pointsB: r.pointsB ?? 0, setsA: r.setsA, setsB: r.setsB }
+          : null,
+    };
+    return { match, tableId: r.tableId, tableLabel: r.tableLabel, tableStatus: r.tableStatus };
+  });
+
+  const byTable = new Map<string, { id: string; label: string; status: 'free' | 'in_play'; matches: RefereeListMatch[] }>();
+  const rest: RefereeListMatch[] = [];
+  for (const s of shaped) {
+    if (s.tableId === null || s.tableLabel === null) {
+      rest.push(s.match);
+      continue;
+    }
+    let t = byTable.get(s.tableId);
+    if (!t) {
+      t = { id: s.tableId, label: s.tableLabel, status: s.tableStatus as 'free' | 'in_play', matches: [] };
+      byTable.set(s.tableId, t);
+    }
+    t.matches.push(s.match);
+  }
+  const tableList = [...byTable.values()].sort((x, y) => collatorSk.compare(x.label, y.label) || collatorSk.compare(x.id, y.id));
+  for (const t of tableList) {
+    t.matches.sort(
+      (x, y) =>
+        STATUS_ORDER[x.status] - STATUS_ORDER[y.status] ||
+        (x.queuePosition ?? Number.MAX_SAFE_INTEGER) - (y.queuePosition ?? Number.MAX_SAFE_INTEGER) ||
+        collatorSk.compare(x.id, y.id),
+    );
+  }
+  rest.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
+  return { tables: tableList, rest };
+}
