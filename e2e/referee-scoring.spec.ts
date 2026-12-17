@@ -16,8 +16,11 @@ interface FakeServer {
   points: [number, number];
   lastSeq: number;
   version: number;
+  /** Who scored each point, in order: what an undo takes back (SCO-008 item 1). */
+  history: Array<'A' | 'B'>;
   answers: Map<string, unknown>;
   taps: number;
+  undos: number;
   faults: Fault[];
   listDelayMs: number;
   /** A stored answer is replayed for a repeated request id; a fresh one is applied once. */
@@ -46,8 +49,25 @@ function serverState(server: FakeServer) {
   return { version: server.version, bestOf: 3, live: { currentSet: 1, pointsA: server.points[0], pointsB: server.points[1], lastTapSeq: server.lastSeq }, games: [] };
 }
 
+/** One tap or one undo, applied once: a sequence number out of order is a CONFLICT; an undo with no point is NOTHING_TO_UNDO. */
+function applyOnce(server: FakeServer, action: 'tap' | 'undo', body: { seq: number; player?: 'A' | 'B' }) {
+  if (body.seq !== server.lastSeq + 1) return { status: 409, body: { code: 'CONFLICT', match: serverState(server) } };
+  if (action === 'tap') {
+    const player = body.player ?? 'A';
+    server.lastSeq = body.seq;
+    server.points[player === 'A' ? 0 : 1] += 1;
+    server.history.push(player);
+    return { status: 200, body: { tap: { seq: body.seq, version: server.version, currentSet: 1, points: [...server.points], sets: [0, 0], server: 'A', setFinished: false, matchWon: false } } };
+  }
+  const last = server.history.pop();
+  if (last === undefined) return { status: 409, body: { code: 'NOTHING_TO_UNDO', match: serverState(server) } };
+  server.lastSeq = body.seq;
+  server.points[last === 'A' ? 0 : 1] -= 1;
+  return { status: 200, body: { undo: { seq: body.seq, version: server.version, currentSet: 1, points: [...server.points], sets: [0, 0], server: 'A', reopened: false, setFinished: false, matchWon: false } } };
+}
+
 async function stubScoring(page: Page, faults: Fault[] = [], listDelayMs = 0) {
-  const server: FakeServer = { points: [0, 0], lastSeq: 0, version: 3, answers: new Map(), taps: 0, faults: [...faults], listDelayMs };
+  const server: FakeServer = { points: [0, 0], lastSeq: 0, version: 3, history: [], answers: new Map(), taps: 0, undos: 0, faults: [...faults], listDelayMs };
   await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
     if (server.listDelayMs > 0) {
       const delay = server.listDelayMs;
@@ -56,22 +76,16 @@ async function stubScoring(page: Page, faults: Fault[] = [], listDelayMs = 0) {
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH(server)] }], rest: [] }) });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/tap$/.test(url.pathname), async (route: Route) => {
+  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/(tap|undo)$/.test(url.pathname), async (route: Route) => {
+    const action = new URL(route.request().url()).pathname.endsWith('/undo') ? 'undo' : 'tap';
     const requestId = (await route.request().headerValue('x-request-id')) ?? '';
-    const body = route.request().postDataJSON() as { seq: number; player: 'A' | 'B' };
-    server.taps += 1;
+    const body = route.request().postDataJSON() as { seq: number; player?: 'A' | 'B' };
+    if (action === 'tap') server.taps += 1;
+    else server.undos += 1;
     const stored = server.answers.get(requestId);
     const fault = server.faults.shift();
     const applyNow = fault === undefined || fault.kind === 'hold' || fault.apply !== false;
-    if (!stored && applyNow) {
-      if (body.seq !== server.lastSeq + 1) {
-        server.answers.set(requestId, { status: 409, body: { code: 'CONFLICT', match: serverState(server) } });
-      } else {
-        server.lastSeq = body.seq;
-        server.points[body.player === 'A' ? 0 : 1] += 1;
-        server.answers.set(requestId, { status: 200, body: { tap: { seq: body.seq, version: server.version, currentSet: 1, points: [...server.points], sets: [0, 0], server: 'A', setFinished: false, matchWon: false } } });
-      }
-    }
+    if (!stored && applyNow) server.answers.set(requestId, applyOnce(server, action, body));
     if (fault?.kind === 'abort') {
       await route.abort('failed');
       return;
@@ -97,6 +111,8 @@ async function noOverflow(page: Page) {
 }
 
 const panel = (page: Page) => page.getByRole('button', { name: new RegExp(LONG_NAME) });
+// The Undo button is named "Späť" (the back link is "Späť na zápasy", so the name is exact).
+const undoButton = (page: Page) => page.getByRole('button', { name: 'Späť', exact: true });
 
 test('SCO-005 AC1, AC4: three quick taps count three points in order, targets are at least 44 px, and the long name wraps', async ({ page }) => {
   const server = await stubScoring(page);
@@ -111,7 +127,7 @@ test('SCO-005 AC1, AC4: three quick taps count three points in order, targets ar
   await panel(page).click();
   await expect(panel(page)).toHaveAccessibleName(/body 3/);
   await expect.poll(() => server.points).toEqual([3, 0]);
-  await expect(page.getByRole('button', { name: /Späť/ })).toBeDisabled();
+  await expect(undoButton(page)).toBeEnabled();
   await noOverflow(page);
 });
 
@@ -261,4 +277,77 @@ test('SCO-005 AC4: a finished set takes no more taps and says confirming the set
   await expect(page.getByText(/Set je ukončený/)).toBeVisible();
   await expect(panel(page)).toBeDisabled();
   await noOverflow(page);
+});
+
+test('SCO-008 AC1: Undo takes back the last point; the screen says so, the server counts one less, and Undo is a 44 px target', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 2/);
+  const box = await undoButton(page).boundingBox();
+  expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
+  await undoButton(page).click();
+  await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+  await noOverflow(page);
+});
+
+test('SCO-008 AC1: while an undo is out the panels and Undo are off and the screen says it waits; then the reply counts', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+  server.faults.push({ kind: 'hold', release: released });
+  await undoButton(page).click();
+  await expect(page.getByText(/Čaká sa na odpoveď servera na vrátenie kroku/)).toBeVisible();
+  await expect(undoButton(page)).toBeDisabled();
+  await expect(panel(page)).toBeDisabled();
+  release();
+  await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible();
+  await expect(panel(page)).toHaveAccessibleName(/body 0/);
+});
+
+test('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same request id and counted once', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect.poll(() => server.points).toEqual([1, 0]);
+  server.faults.push({ kind: 'abort', apply: true });
+  await undoButton(page).click();
+  await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => server.points).toEqual([0, 0]);
+  expect(server.undos).toBe(2);
+});
+
+test('SCO-008 AC1: Undo at the start says there is nothing to take back, and the screen carries on', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await undoButton(page).click();
+  await expect(page.getByText('Nie je čo vrátiť.')).toBeVisible();
+  await expect(undoButton(page)).toBeEnabled();
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+});
+
+test.describe('SCO-008 AC1 at TV size', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < 900, 'the phone project checks the stacked layout');
+
+  test('SCO-008 AC1 at TV size: Undo sits below the panels on the same screen and takes back a point', async ({ page }) => {
+    const server = await stubScoring(page);
+    await page.goto('/referee/match/m1');
+    await panel(page).click();
+    await expect.poll(() => server.points).toEqual([1, 0]);
+    await undoButton(page).click();
+    await expect(page.getByText('Posledný krok bol vrátený.')).toBeVisible();
+    const a = await panel(page).boundingBox();
+    const u = await undoButton(page).boundingBox();
+    expect(u!.y).toBeGreaterThan(a!.y + a!.height - 1);
+    await noOverflow(page);
+  });
 });

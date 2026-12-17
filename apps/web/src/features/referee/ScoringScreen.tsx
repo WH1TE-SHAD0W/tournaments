@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -28,19 +29,27 @@ const NOTICE_KEY = {
   "not-found": "score.notice_not_found",
   stopped: "score.notice_stopped",
   unknown: "score.refused_unknown",
+  undone: "score.undo_done",
+  "nothing-to-undo": "score.undo_nothing",
+  "order-unknown": "score.undo_order_unknown",
+  "undo-stale": "score.undo_stale",
+  "undo-conflict": "score.undo_conflict",
+  "undo-failed": "score.undo_failed",
+  "undo-unknown": "score.undo_unknown",
 } as const satisfies Record<Notice["kind"], string>;
 
 /**
- * The referee's scoring screen (SCO-005 items 1, 2 and 4; port of `referee-console.tsx`, `screen === "scoring"`).
+ * The referee's scoring screen (SCO-005 items 1, 2 and 4, SCO-008 item 1; port of `referee-console.tsx`, `screen === "scoring"`).
  * Two big panels, one per player: a tap adds one point to that player through the tap queue (LIV-003). Shown points
  * are the server's plus the taps still waiting; a waiting tap is marked as pending until the server answers.
- * Not here yet: number entry (forbidden by SCO-005), the set and match confirmations, timers, timeout, walkover,
- * takeover; Undo is visible and disabled.
+ * Undo (SCO-008) goes through the same tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden
+ * by SCO-005), the set and match confirmations, timers, timeout, walkover, takeover, who serves.
  */
 export function ScoringScreen({ matchId }: { matchId: string }) {
   const { t } = useTranslation("referee");
   const s = useScoring(matchId);
   const { match, state, shown, canTap, tap } = s;
+  const undoWaiting = s.undoWaiting;
   const confirmed = state.confirmed;
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
@@ -131,12 +140,18 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
               <div className="ref-score-footer">
-                <button type="button" className="ref-undo-button" disabled aria-describedby="ref-undo-note">
+                <button
+                  type="button"
+                  className="ref-undo-button"
+                  disabled={!s.canUndo}
+                  aria-describedby={undoWaiting ? "ref-undo-note" : undefined}
+                  onClick={s.undoLast}
+                >
                   <RotateCcw />
                   {t("score.undo")}
                 </button>
               </div>
-              <p id="ref-undo-note" className="ref-score-note">{t("score.undo_later")}</p>
+              {undoWaiting && <p id="ref-undo-note" className="ref-score-pending" role="status">{t("score.undo_waiting")}</p>}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
               <p className="ref-sr-only" aria-live="polite">
@@ -149,32 +164,90 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {!panelsShown && state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
         {s.blocker.status === "blocked" && (
-          <div className="ref-sheet-backdrop">
-            <section className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-leave-title">
-              <div className="ref-sheet-heading">
-                <h2 id="ref-leave-title">{t("score.leave_title")}</h2>
-              </div>
-              <div className="ref-sheet-content">
-                <p>{t("score.leave_text")}</p>
-                <button type="button" autoFocus className="ref-primary-button" onClick={() => s.blocker.reset?.()}>{t("score.stay")}</button>
-                <button type="button" className="ref-sheet-text-button" onClick={() => s.blocker.proceed?.()}>{t("score.leave")}</button>
-              </div>
-            </section>
-          </div>
+          <LeaveDialog
+            undoWaiting={undoWaiting}
+            onStay={() => s.blocker.reset?.()}
+            onLeave={() => s.blocker.proceed?.()}
+          />
         )}
       </section>
     </RefereeShell>
   );
 }
 
+/**
+ * The leave question (SCO-005 item 4, SCO-008): Escape keeps the screen, Tab stays inside the dialog, and focus goes
+ * back to what had it when the dialog opened. Its buttons are the only ones reached while it is open.
+ */
+function LeaveDialog({ undoWaiting, onStay, onLeave }: { undoWaiting: boolean; onStay: () => void; onLeave: () => void }) {
+  const { t } = useTranslation("referee");
+  const sheet = useRef<HTMLElement>(null);
+  // What had the focus before the dialog opened: read on the first render, before the Stay button takes it.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  // The latest handler, so the effect below (focus in and out) runs once, when the dialog opens.
+  const stay = useRef(onStay);
+  useEffect(() => {
+    stay.current = onStay;
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        stay.current();
+        return;
+      }
+      if (event.key !== "Tab" || !sheet.current) return;
+      const buttons = Array.from(sheet.current.querySelectorAll<HTMLElement>("button:not([disabled])"));
+      if (buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && sheet.current.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (opener && opener.isConnected) opener.focus();
+    };
+  }, [opener]);
+
+  return (
+    <div className="ref-sheet-backdrop">
+      <section ref={sheet} className="ref-action-sheet" role="dialog" aria-modal="true" aria-labelledby="ref-leave-title">
+        <div className="ref-sheet-heading">
+          <h2 id="ref-leave-title">{t("score.leave_title")}</h2>
+        </div>
+        <div className="ref-sheet-content">
+          <p>{t("score.leave_text")}</p>
+          {undoWaiting && <p>{t("score.leave_undo")}</p>}
+          <button type="button" autoFocus className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
+          <button type="button" className="ref-sheet-text-button" onClick={onLeave}>{t("score.leave")}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function NoticeLine({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   const { t } = useTranslation("referee");
   const dropped = notice.dropped > 0 ? t("score.dropped", { count: notice.dropped }) : null;
+  // A confirmed undo is a status for the referee, not an alarm; the refusals are alerts.
+  const role = notice.kind === "undone" ? "status" : "alert";
+  // The "unsure" line names the thing that may not have counted: a tap, or an undo.
+  const unsure = notice.undo ? "score.undo_unsure" : "score.last_unsure";
   return (
-    <div className="ref-score-notice" role="alert">
+    <div className="ref-score-notice" role={role}>
       <p>{t(NOTICE_KEY[notice.kind])}</p>
       {dropped && <p>{dropped}</p>}
-      {notice.unsure && <p>{t("score.last_unsure")}</p>}
+      {notice.unsure && <p>{t(unsure)}</p>}
       <button type="button" onClick={onDismiss}>{t("score.notice_ok")}</button>
     </div>
   );

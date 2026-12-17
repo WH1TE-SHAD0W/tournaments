@@ -119,12 +119,12 @@ describe('SCO-005 AC1: the scoring screen shows two panels and taps add one poin
 });
 
 describe('SCO-005 AC2, AC4, SCO-004 AC4: the score, Undo, and every refusal says what happened', () => {
-  it('SCO-005 AC2: sets won and the set are shown, and Undo is visible but disabled until it is wired', async () => {
+  it('SCO-005 AC2, SCO-008 AC1: sets won and the set are shown, and Undo is on for a confirmed score', async () => {
     renderScreen(match());
     await screen.findByRole('button', { name: /Jozef Horváth/ });
-    expect((screen.getByRole('button', { name: 'score.undo' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'score.undo' }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText('score.set_line{"set":1}')).toBeTruthy();
-    expect(screen.getByText('score.undo_later')).toBeTruthy();
+    expect(screen.queryByText('score.undo_later')).toBeNull();
   });
 
   it('SCO-005 AC2: the set chips follow the format of the match: best of 3 shows three chips', async () => {
@@ -325,5 +325,198 @@ describe('LIV-003 AC3: the 30 s hint asks the referee to call the desk while the
     expect(screen.getByText('score.call_desk')).toBeTruthy();
     expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
     expect(new Set(fetchMock.mock.calls.map((c) => requestId(c))).size).toBe(1);
+  });
+});
+
+// SCO-008 AC1: the Undo button, its one sender, the reply and every refusal.
+const undoOk = (seq: number, points: [number, number], extra: Record<string, unknown> = {}) =>
+  answer(200, { undo: { seq, version: 3, currentSet: 1, points, sets: [0, 0], server: 'A', reopened: false, setFinished: false, matchWon: false, ...extra } });
+const undoBody = (call: unknown[]) => JSON.parse((call[1] as { body: string }).body) as { seq: number; version: number; deviceId: string };
+const refusedMatch = { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 3, pointsB: 2, lastTapSeq: 5 }, games: [] };
+const undoButton = () => screen.getByRole('button', { name: 'score.undo' }) as HTMLButtonElement;
+
+describe('SCO-008 AC1: Undo steps back through the same sequence and sender as the taps', () => {
+  it('SCO-008 AC1: Undo sends one request with the next seq and the version on screen, then shows the server\'s score and says the step was taken back', async () => {
+    fetchMock.mockResolvedValueOnce(undoOk(6, [2, 2]));
+    renderScreen(match());
+    await screen.findByRole('button', { name: /Jozef Horváth/ });
+    fireEvent.click(undoButton());
+    expect(await screen.findByText('score.undo_done')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('score.undo_done');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/referee/matches/m1/undo');
+    expect(undoBody(fetchMock.mock.calls[0])).toMatchObject({ seq: 6, version: 3 });
+    expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).textContent).toContain('2');
+  });
+
+  it('SCO-008 AC1: while a tap waits, Undo is off; while an undo is out, the panels and Undo are off and the screen says it waits', async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    renderScreen(match());
+    const panel = await screen.findByRole('button', { name: /Jozef Horváth/ });
+    fireEvent.click(panel);
+    expect(undoButton().disabled).toBe(true);
+    // The tap's answer never comes; a fresh screen shows the undo rule on its own.
+    cleanup();
+    fetchMock.mockReset();
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.undo_waiting')).toBeTruthy();
+    expect(undoButton().disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same request id and seq, and counted once', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(undoOk(6, [2, 2]));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.undo_done', undefined, { timeout: 3000 })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestId(fetchMock.mock.calls[0])).toBe(requestId(fetchMock.mock.calls[1]));
+    expect(undoBody(fetchMock.mock.calls[1]).seq).toBe(6);
+  });
+
+  it('SCO-008 AC1: an undo that reopens a confirmed set shows the set again with the raised version; the next tap carries that version', async () => {
+    fetchMock
+      .mockResolvedValueOnce(undoOk(13, [10, 9], { version: 4, currentSet: 1, sets: [0, 0], reopened: true }))
+      .mockResolvedValueOnce(tapOk(14, [11, 9], { version: 4 }));
+    renderScreen(match({ score: { currentSet: 2, pointsA: 0, pointsB: 0, setsA: 1, setsB: 0, lastTapSeq: 12 } }));
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.set_line{"set":1}')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/referee/matches/m1/tap');
+    expect(tapBody(fetchMock.mock.calls[1])).toMatchObject({ seq: 14, version: 4 });
+  });
+
+  it.each([
+    ['NOTHING_TO_UNDO', 'score.undo_nothing', true],
+    ['ORDER_UNKNOWN', 'score.undo_order_unknown', true],
+    ['STALE_VERSION', 'score.undo_stale', true],
+    ['CONFLICT', 'score.undo_conflict', true],
+    ['OTHER', 'score.undo_failed', true],
+    ['INVALID_STATE', 'score.invalid', false],
+    ['MATCH_LOCKED', 'score.locked', false],
+  ])('SCO-008 AC1: a %s answer on Undo is said in its own words; the screen %s', async (code, text, carriesOn) => {
+    fetchMock.mockResolvedValueOnce(answer(409, { code, match: refusedMatch }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
+    // The stop text and the notice are both alerts for the stops; the notice of a refusal is one of them.
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes(text))).toBe(true);
+    expect(screen.queryByText('score.undo_done')).toBeNull();
+    if (carriesOn) {
+      // The refused undo holds until a list fetched after it has arrived; then Undo is on again (not stuck).
+      await waitFor(() => expect(undoButton().disabled).toBe(false));
+    } else {
+      expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it('SCO-005 AC4: a 401 on Undo shows the session notice, and the PIN page only after "Rozumiem"', async () => {
+    fetchMock.mockResolvedValueOnce(answer(401, { code: 'UNAUTHORIZED' }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.notice_session')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'score.notice_ok' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true });
+  });
+
+  it('SCO-005 AC4: a 404 on Undo says the match is no longer in the list', async () => {
+    fetchMock.mockResolvedValueOnce(answer(404, { code: 'NOT_FOUND' }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect((await screen.findAllByText('score.notice_not_found')).length).toBeGreaterThan(0);
+  });
+
+  it('LIV-003 AC3, SCO-008 AC1: a lost undo answer followed by CONFLICT says it cannot tell whether the step was taken back', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(answer(409, { code: 'CONFLICT', match: refusedMatch }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.undo_unknown', undefined, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText('score.undo_conflict')).toBeNull();
+  });
+
+  it('SCO-008 AC1: Undo stays on when the set is finished or the match is won, before and after the set was confirmed', async () => {
+    renderScreen(match({ score: { currentSet: 1, pointsA: 11, pointsB: 0, setsA: 0, setsB: 0, lastTapSeq: 20 } }));
+    await screen.findByText('score.set_finished');
+    expect(undoButton().disabled).toBe(false);
+  });
+
+  it('SCO-008 AC1: Undo stays on when the match is won', async () => {
+    renderScreen(match({ score: { currentSet: 2, pointsA: 11, pointsB: 4, setsA: 1, setsB: 0, lastTapSeq: 20 } }));
+    expect(await screen.findByText('score.match_won')).toBeTruthy();
+    expect(undoButton().disabled).toBe(false);
+  });
+
+  it('SCO-008 AC1, SCO-005 AC4: leaving with an undo waiting asks first, and says the undo is not confirmed yet', async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    mockBlocker.status = 'idle';
+    mockBlocker.reset = vi.fn();
+    mockBlocker.proceed = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mockGet.mockResolvedValue({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [match()] }], rest: [] }) });
+    const live = makeLiveClient(client);
+    // A new element each time: React skips a re-render of the same element object.
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <LiveProvider client={live.client}><ScoringScreen matchId="m1" /></LiveProvider>
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: 'score.undo' }));
+    expect(await screen.findByText('score.undo_waiting')).toBeTruthy();
+    // The router asks to leave while the undo is out: the question names the undo.
+    mockBlocker.status = 'blocked';
+    view.rerender(tree());
+    expect(await screen.findByText('score.leave_title')).toBeTruthy();
+    expect(screen.getByText('score.leave_undo')).toBeTruthy();
+  });
+});
+
+describe('SCO-005 AC4: the leave question closes with Escape, keeps Tab inside and gives focus back', () => {
+  it('SCO-005 AC4: Escape keeps the screen (the same as Zostať), and Tab and Shift+Tab stay inside the question', async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    mockBlocker.status = 'blocked';
+    mockBlocker.reset = vi.fn();
+    mockBlocker.proceed = vi.fn();
+    renderScreen(match());
+    const stay = await screen.findByRole('button', { name: 'score.stay' });
+    const leave = screen.getByRole('button', { name: 'score.leave' });
+    leave.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(stay);
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(leave);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(mockBlocker.reset).toHaveBeenCalled();
+    expect(mockBlocker.proceed).not.toHaveBeenCalled();
+  });
+
+  it('SCO-005 AC4: when the question closes, focus goes back to the control that had it', async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    const opener = document.createElement('button');
+    opener.textContent = 'opener';
+    document.body.appendChild(opener);
+    opener.focus();
+    mockBlocker.status = 'blocked';
+    mockBlocker.reset = vi.fn();
+    mockBlocker.proceed = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mockGet.mockResolvedValue({ json: async () => ({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [match()] }], rest: [] }) });
+    const live = makeLiveClient(client);
+    // A new element each time: React skips a re-render of the same element object.
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <LiveProvider client={live.client}><ScoringScreen matchId="m1" /></LiveProvider>
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    expect(await screen.findByText('score.leave_title')).toBeTruthy();
+    mockBlocker.status = 'idle';
+    view.rerender(tree());
+    expect(screen.queryByText('score.leave_title')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });
