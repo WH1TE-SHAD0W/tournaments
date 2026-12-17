@@ -16,11 +16,11 @@ age range, sex rule and number of active players.
   and removes this division. First press **Zlúčiť hráčov**, then **Potvrdiť zlúčenie**: the confirmation names
   the number of players that move. A merge cannot be undone.
 
-## Players with too few places
-A division with fewer than 3 active players shows a warning. Merge it with another division, or split a larger one.
+## Divisions with too few players
+A division with fewer than 3 active players shows a warning. Merge it with another division.
 
 ## When the actions are closed
 Names and players can change only while a division is in its first stage. Once its groups have been generated
 the screen says **Kategória už začala, úpravy nie sú možné.**, and once they are locked
-(**Skupiny sú zamknuté.**) the division can no longer be renamed, split or merged. A merge target can only be
-a division whose groups are not locked.
+(**Skupiny sú zamknuté.**) the division can no longer be renamed, split or merged. A merge target must still be
+in its first stage, before its groups are generated: a division whose groups exist, locked or not, is not offered as a target, and the server refuses it.
