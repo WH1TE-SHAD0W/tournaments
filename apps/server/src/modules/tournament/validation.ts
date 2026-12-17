@@ -96,6 +96,7 @@ export const tournamentSettingsPatchSchema = z
     standingsPoints: standingsPointsSchema.optional(),
     tiebreakOrder: z.array(rankingCriterionEnum).optional(),
     queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
+    noShowMinutes: noShowMinutesSchema.optional(),
     targetGroupSize: z.number().int().min(2).optional(),
     groupCount: z.number().int().optional(),
   })
