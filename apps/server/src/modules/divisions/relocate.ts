@@ -135,6 +135,9 @@ async function relocateOne(tx: DbTransaction, req: RelocateRequest, actorWho: st
   const [sdiv] = srcDivisionId ? await tx.select().from(divisions).where(eq(divisions.id, srcDivisionId)).limit(1) : [];
   const srcLocked = !!src && src.grp.locked;
   if (srcLocked && sdiv?.stage !== 'group_stage') throw new AppError(409, ERROR_CODES.MATCH_LOCKED, 'playerId');
+  // A player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group either:
+  // his remaining matches are a withdrawal matter (DIV-009 AC2), not a move.
+  if (srcLocked && player.status !== 'active') throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'playerId');
 
   // Target group: required, and used, whenever the target division's groups are locked.
   const targetGroups = await tx.select().from(groups).where(eq(groups.divisionId, tdiv.id));
