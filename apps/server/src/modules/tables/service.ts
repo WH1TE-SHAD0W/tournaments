@@ -27,13 +27,25 @@ export interface DealTableQueuesResult {
 }
 
 /**
+ * Takes the transaction-scoped advisory lock that serialises every change to a tournament's table
+ * queues. Callers that also update table rows (or the tournament row) must call this, or
+ * `refillTableQueues`, BEFORE touching those rows: a deal holding the lock updates table rows
+ * (event sequence), so a caller that holds a row lock and then waits for the advisory lock can
+ * deadlock with it. Taking it twice in one transaction is harmless.
+ */
+export async function lockTableQueues(tx: DbTransaction, tournamentId = 'current'): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`deal-table-queues:${tournamentId}`}))`);
+}
+
+/**
  * Refills every table queue up to the tournament's queue depth setting (TAB-003 AC1) by dealing the
- * next matches of the master order. Other modules call this inside their own transaction when a
- * queue gains room (a finished match, a withdrawal, a table back in service). Deals scheduled group matches of every started division into the table queues (TAB-002 AC1, AC3;
- * DIV-008 AC2). The decision is made by the pure RUL-012 functions; this only reads state, calls
- * them and writes the result. Must run inside the caller's transaction: it takes a transaction-scoped
- * advisory lock so two concurrent deals cannot assign the same match, and it emits one `queue`
- * event per affected table in that same transaction.
+ * next matches of the master order (TAB-002 AC1, AC3; DIV-008 AC2). The decision is made by the
+ * pure RUL-012 functions; this only reads state, calls them and writes the result.
+ *
+ * Must run inside the caller's transaction. It takes the advisory lock (see `lockTableQueues`), so
+ * callers must take the lock, or call this, before they touch table rows. It emits one `queue`
+ * event per affected table in that same transaction. Other modules call it when a queue gains
+ * room: a finished match, walkover or retirement (#324), a withdrawal, a table back in service.
  */
 export async function refillTableQueues(
   tx: DbTransaction,
@@ -42,7 +54,7 @@ export async function refillTableQueues(
   const tournamentId = options.tournamentId ?? 'current';
   const empty: DealTableQueuesResult = { assigned: [], affectedTableIds: [] };
 
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`deal-table-queues:${tournamentId}`}))`);
+  await lockTableQueues(tx, tournamentId);
 
   const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
   const depth = options.queueDepth ?? resolveQueueDepth(tournament?.settings);
@@ -196,6 +208,7 @@ export async function refillTableQueues(
 
 export const tablesService = {
   refillTableQueues,
+  lockTableQueues,
 
   async dealQueues(db: Db, options: DealTableQueuesOptions = {}): Promise<DealTableQueuesResult> {
     return await db.transaction((tx) => refillTableQueues(tx, options));
@@ -208,6 +221,7 @@ export const tablesService = {
   async createTable(db: Db, input: NewTable, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
       const tournId = input.tournamentId || 'current';
+      await lockTableQueues(tx, tournId);
       const [countRow] = await tx.select({ count: count() }).from(tables).where(eq(tables.tournamentId, tournId));
       const currentCount = countRow?.count ?? 0;
 
@@ -230,7 +244,9 @@ export const tablesService = {
       // A new empty table has room in its queue (TAB-003 AC1).
       await refillTableQueues(tx, { tournamentId: tournId, actorWho });
 
-      return created;
+      // Return the row as it is after the refill (its event sequence may have moved).
+      const [current] = await tx.select().from(tables).where(eq(tables.id, created.id)).limit(1);
+      return current ?? created;
     });
   },
 
@@ -241,21 +257,30 @@ export const tablesService = {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
 
+      // Take the queue lock before the first table-row write (see lockTableQueues).
+      await lockTableQueues(tx, before.tournamentId);
+
       const updateData: Record<string, unknown> = {};
       if (input.label !== undefined) updateData.label = input.label;
       if (input.status !== undefined) updateData.status = input.status;
 
       await tx.update(tables).set(updateData).where(eq(tables.id, id));
 
-      const [after] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
+      const [updated] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
 
       await auditService.record(tx as unknown as Db, {
         who: actorWho,
         what: 'table.update',
         before: before as unknown as Record<string, unknown>,
-        after: after as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
       });
 
+      // A table back in service has room in its queue (TAB-003 AC1).
+      if (before.status === 'out_of_service' && updated.status !== 'out_of_service') {
+        await refillTableQueues(tx, { tournamentId: updated.tournamentId, actorWho });
+      }
+
+      const [after] = await tx.select().from(tables).where(eq(tables.id, id)).limit(1);
       return after;
     });
   },

@@ -150,4 +150,62 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
     expect(updateTournamentSchema.safeParse({ settings: { queueDepth: 1.5 } }).success).toBe(false);
     expect(updateTournamentSchema.safeParse({ settings: { queueDepth: 4 } }).success).toBe(true);
   });
+
+  it('TAB-003 AC1: changing a table from out_of_service to free refills its queue in the same transaction', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db, '{}');
+      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 'tbl-2'));
+      await tablesService.dealQueues(db);
+      expect(await queuedCount(db)).toBe(3);
+
+      const updated = await tablesService.updateTable(db, 'tbl-2', { status: 'free' });
+      expect(await queuedCount(db)).toBe(6);
+      expect((await db.select().from(matches).where(eq(matches.tableId, 'tbl-2'))).length).toBe(3);
+      const row = (await db.select().from(tables).where(eq(tables.id, 'tbl-2')))[0];
+      expect(updated.eventSeq).toBe(row.eventSeq);
+      expect(row.eventSeq).toBe(1);
+
+      // A label-only change does not deal anything.
+      await tablesService.updateTable(db, 'tbl-1', { label: 'Hlavný stôl' });
+      expect(await queuedCount(db)).toBe(6);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('TAB-003 AC1: adding a table refills in the same transaction and returns the row after the refill', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db, '{}', 1);
+      await tablesService.dealQueues(db);
+      expect(await queuedCount(db)).toBe(3);
+
+      const created = await tablesService.createTable(db, { id: 'tbl-9', tournamentId: 'current', label: 'Stôl 9' });
+      expect(await queuedCount(db)).toBe(6);
+      const row = (await db.select().from(tables).where(eq(tables.id, 'tbl-9')))[0];
+      expect(row.eventSeq).toBe(1);
+      expect(created.eventSeq).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
+
+  it('TAB-003 AC1: two concurrent settings updates both survive and the depth change refilled', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db, '{}');
+      await tablesService.dealQueues(db);
+      await Promise.all([
+        updateTournamentDetails(db, { settings: { queueDepth: 5 } as unknown as string }),
+        updateTournamentDetails(db, { settings: { approvalMode: true } as unknown as string }),
+      ]);
+      const stored = JSON.parse((await db.select().from(tournaments).where(eq(tournaments.id, 'current')))[0].settings);
+      expect(stored.queueDepth).toBe(5);
+      expect(stored.approvalMode).toBe(true);
+      expect(await queuedCount(db)).toBe(10);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
 });

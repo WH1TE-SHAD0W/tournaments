@@ -3,7 +3,7 @@ import { tournaments } from './schema.js';
 import { eq } from 'drizzle-orm';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
-import { refillTableQueues } from '../tables/service.js';
+import { refillTableQueues, lockTableQueues } from '../tables/service.js';
 import { resolveQueueDepth } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
@@ -76,7 +76,11 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
 
 export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    const beforeState = await getOrCreateTournament(tx as unknown as Db);
+    // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
+    // two settings updates cannot overwrite each other.
+    await lockTableQueues(tx, 'current');
+    await getOrCreateTournament(tx as unknown as Db);
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
 
     const updateData: Record<string, unknown> = {};
     let rawRegistrationKey: string | undefined = undefined;
