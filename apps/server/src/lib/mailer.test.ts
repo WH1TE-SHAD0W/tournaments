@@ -10,6 +10,7 @@ import {
   sendPasswordResetSlovak,
   sendVerificationEmailSlovak,
 } from './mailer.js';
+import { loadEnv } from './env.js';
 import { createLogger } from './logger.js';
 
 function collectingLogger() {
@@ -284,6 +285,29 @@ describe('Account emails when email is off (ADM-001 AC1, #698)', () => {
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('ADM-001 AC1: the empty values Compose passes for unset settings mean email is off, and the server still starts', async () => {
+    // compose/*.yml passes `SMTP_X: ${SMTP_X:-}`, so an unset setting arrives as empty text.
+    const composeEmpty = {
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+      SMTP_FROM: '',
+    };
+    for (const [name, value] of Object.entries(composeEmpty)) {
+      vi.stubEnv(name, value);
+    }
+    expect(() => loadEnv()).not.toThrow();
+    const { lines, logger } = collectingLogger();
+    const mail = createMailService({ logger });
+    mail.announceStatus();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('Email is off');
+    await expect(
+      mail.sendEmail({ to: 'test@example.test', subject: 's', text: 't' }),
+    ).rejects.toMatchObject({ code: 'EMAIL_OFF' });
   });
 
   it('ADM-001 AC1: the Slovak templates report that nothing was sent', async () => {
