@@ -26,5 +26,27 @@ If another phone has already started the match, or the table or a player is busy
 match is not started, the sheet closes and the list says why. If the server's answer does not arrive,
 the sheet stays with your name; tap again and the same start is sent, so the match starts only once.
 
-**Match screen (for now).** Opening a match after starting it shows its players, its state and the
-referee's name. Entering points is not available yet; that screen is still to come.
+**Scoring a match.** Open a match that is in play on this phone. Two big panels show the players.
+Tap a player's panel to add one point to that player. Each tap is sent in order and counted once:
+
+- A point shows at once with a dashed "+1 čaká" mark. It is saved when the server has answered; only
+  then the number is final.
+- If the answer does not arrive, the same point is sent again and the screen says it is not confirmed yet.
+  Wait for it: do not tap again to "fix" it.
+- If the server refuses a point, the screen says why and the point does not count. If the score changed
+  on another phone (the server's score is shown), wait for the score to refresh before you tap again.
+- If another phone has taken the match over, or the server says the match cannot be scored now, the
+  panels stop and the screen says so. Go back to the list. Points still waiting then do not count, and
+  the screen says how many.
+- If no answer comes for 30 seconds, the screen asks you to call the desk. The point is still sent again
+  in the meantime, and it counts once.
+- If the referee session ended, the screen says so; tap "Rozumiem" and you are sent to the PIN page.
+- When a set is finished by the scoring rules or the match is won, no more points are added. The
+  screen says so. Confirming the set and finishing the match are not on this screen yet.
+
+Leaving the screen with points still waiting asks first: "Odísť z obrazovky?". If you leave, those points
+do not count; "Zostať" keeps you on the screen. Reloading or closing the page asks the browser's own
+question. After a reload, the score is the server's: check it before you carry on.
+
+**Not on this screen yet:** Undo (it is visible but disabled), the set and match confirmations, timers,
+the timeout, walkovers and retirements, taking over a match from another phone, and who serves.

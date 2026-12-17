@@ -117,6 +117,8 @@ export interface RefereeListMatch {
   version: number;
   status: 'scheduled' | 'called' | 'in_play';
   stage: 'group' | 'playoff' | 'decider';
+  /** Sets to win the match is best of 3, 5 or 7 (the rules decide the sets needed, SCO-007). */
+  bestOf: number;
   round: number;
   queuePosition: number | null;
   divisionName: string;
@@ -133,8 +135,12 @@ export interface RefereeListMatch {
    */
   calledAt: string | null;
   noShowAt: string | null;
-  /** Score of a live match: the current set's points and the sets already won; null before the first tap row exists. */
-  score: { currentSet: number; pointsA: number; pointsB: number; setsA: number; setsB: number } | null;
+  /**
+   * Score of a live match: the current set's points and the sets already won; null before the first tap row exists.
+   * `lastTapSeq` (LIV-003) is sent only to the device that holds the lock, so its next tap carries the right sequence number
+   * after a reload; every other device gets null.
+   */
+  score: { currentSet: number; pointsA: number; pointsB: number; setsA: number; setsB: number; lastTapSeq: number | null } | null;
 }
 
 export interface RefereeMatchList {
@@ -173,6 +179,7 @@ export async function listRefereeMatches(
       version: matches.version,
       status: matches.status,
       stage: matches.stage,
+      bestOf: matches.bestOf,
       round: matches.round,
       queuePosition: matches.queuePosition,
       refereeName: matches.refereeName,
@@ -193,6 +200,7 @@ export async function listRefereeMatches(
       currentSet: liveMatchStates.currentSet,
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
+      lastTapSeq: liveMatchStates.lastTapSeq,
       setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b and ${matches.status} = 'in_play')`,
       setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a and ${matches.status} = 'in_play')`,
     })
@@ -228,6 +236,7 @@ export async function listRefereeMatches(
       version: r.version,
       status: r.status as RefereeListMatch['status'],
       stage: r.stage,
+      bestOf: r.bestOf,
       round: r.round,
       queuePosition: r.queuePosition,
       divisionName: r.divisionName,
@@ -240,7 +249,7 @@ export async function listRefereeMatches(
       noShowAt: r.status === 'called' ? new Date(r.updatedAt.getTime() + resolveNoShowMinutes(r.tournamentSettings) * 60_000).toISOString() : null,
       score:
         live && r.currentSet !== null
-          ? { currentSet: r.currentSet, pointsA: r.pointsA ?? 0, pointsB: r.pointsB ?? 0, setsA: r.setsA, setsB: r.setsB }
+          ? { currentSet: r.currentSet, pointsA: r.pointsA ?? 0, pointsB: r.pointsB ?? 0, setsA: r.setsA, setsB: r.setsB, lastTapSeq: lock === 'own' ? r.lastTapSeq : null }
           : null,
     };
     return { match, tableId: r.tableId, tableLabel: r.tableLabel, tableStatus: r.tableStatus };

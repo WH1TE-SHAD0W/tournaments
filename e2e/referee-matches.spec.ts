@@ -93,7 +93,9 @@ async function expectTargetsAtLeast44(page: Page, where: string) {
   const targets = await page.locator("button:visible, a:visible").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
-      return { text: (el.textContent ?? "").trim().slice(0, 40), w: r.width, h: r.height };
+      // Layout rounds sub-pixels (a 44 px button can measure 43.9999): compare to two decimals, 43.99 still fails.
+      const round = (v: number) => Math.round(v * 100) / 100;
+      return { text: (el.textContent ?? "").trim().slice(0, 40), w: round(r.width), h: round(r.height) };
     }),
   );
   expect(targets.length, where).toBeGreaterThan(0);
@@ -129,7 +131,7 @@ test("SCO-003 AC1: the two names in the start sheet are on separate lines, not r
   await noOverflow(page);
 });
 
-test("SCO-003 AC3: the match placeholder says points cannot be entered yet and never says in play for a called match", async ({ page }) => {
+test("SCO-003 AC3: after a start, the match screen says the match has not started while the list still calls it, and never says in play", async ({ page }) => {
   await stubList(page, { tables: [{ id: "t2", label: "2", status: "free", matches: [MATCH()] }], rest: [] });
   await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
@@ -140,6 +142,6 @@ test("SCO-003 AC3: the match placeholder says points cannot be entered yet and n
   await page.getByRole("dialog").getByRole("button", { name: "Mária Kováčová" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Začať zápas" }).click();
   await expect(page).toHaveURL(/\/referee\/match\/m1$/);
-  await expect(page.getByText("Zapisovanie bodov zatiaľ nie je k dispozícii")).toBeVisible();
+  await expect(page.getByText(/Zápas ešte nebol spustený/)).toBeVisible();
   await expect(page.getByText("PREBIEHA")).toHaveCount(0);
 });

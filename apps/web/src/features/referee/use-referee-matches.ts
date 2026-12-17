@@ -11,12 +11,17 @@ import { DOWN_REFRESH_MS, FALLBACK_REFRESH_MS, refereeMatchesKey, refereeMatches
  * the same live feed and the same session rule. A 401 means the PIN was changed or the session ended: the cached
  * error is dropped and the referee goes to the PIN page (replacing this entry, so Back does not return here).
  */
-export function useRefereeMatches() {
+export function useRefereeMatches(options: { leaveOnEnd?: boolean } = {}) {
+  // The scoring screen shows a session end itself and leaves only after its notice is read (`leaveOnEnd: false`).
+  const leaveOnEnd = options.leaveOnEnd ?? true;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const connection = useLiveConnection();
   const query = useQuery({
     ...refereeMatchesOptions(),
+    // The scoring screen shows nothing from a cached list, so it always asks for a new one: with the app's stale time
+    // (5 s) a match opened right after the list loaded would otherwise wait for the next timer or event.
+    refetchOnMount: leaveOnEnd ? true : "always",
     // Live updates come through lib/live. The fallback timer is 60 s while the socket is up and 3 s while it is down.
     refetchInterval: connection.connected ? FALLBACK_REFRESH_MS : DOWN_REFRESH_MS,
   });
@@ -26,10 +31,10 @@ export function useRefereeMatches() {
   // `!isFetching`: a 401 cached from before the PIN was entered again does not count while a new request is out.
   const ended = query.error instanceof RpcError && query.error.status === 401 && !query.isFetching;
   useEffect(() => {
-    if (!ended) return;
+    if (!ended || !leaveOnEnd) return;
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
     void navigate({ to: "/referee/pin", replace: true });
-  }, [ended, navigate, queryClient]);
+  }, [ended, leaveOnEnd, navigate, queryClient]);
 
   // Offline: the request failed, or the browser is offline and the request waits (paused).
   const offline = (query.isError && !ended) || query.fetchStatus === "paused";

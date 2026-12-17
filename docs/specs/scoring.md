@@ -92,7 +92,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** accepted
-- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 and 4 wait for the screen
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets; who serves and the Undo wiring wait) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.

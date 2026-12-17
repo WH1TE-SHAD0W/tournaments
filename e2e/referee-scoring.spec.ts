@@ -1,0 +1,264 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+// SCO-005 AC1, AC2, AC4 and LIV-003 AC1 to AC3 at phone and TV size. The server is a fake at the real paths
+// (GET /api/referee/matches, POST /api/referee/matches/:id/tap). It keeps real state: points, the last tap sequence
+// and the version, and the answer of every request id, as the real server does; the list is built from that state.
+// A queue of injected faults decides how the next taps are answered. The real server is covered by Vitest.
+
+const LONG_NAME = 'Zuzana Balážová-Hrušovská';
+
+type Fault =
+  | { kind: 'abort'; apply?: boolean } // no answer; the tap is applied first when `apply` is true
+  | { kind: 'status'; status: number; body?: unknown; headers?: Record<string, string>; apply?: boolean; hold?: Promise<void> }
+  | { kind: 'hold'; release: Promise<void> }; // the answer waits until the test releases it
+
+interface FakeServer {
+  points: [number, number];
+  lastSeq: number;
+  version: number;
+  answers: Map<string, unknown>;
+  taps: number;
+  faults: Fault[];
+  listDelayMs: number;
+  /** A stored answer is replayed for a repeated request id; a fresh one is applied once. */
+}
+
+const MATCH = (server: FakeServer) => ({
+  id: 'm1',
+  version: server.version,
+  status: 'in_play',
+  stage: 'group',
+  round: 1,
+  queuePosition: 0,
+  divisionName: 'Muži 18-35',
+  groupName: 'Skupina A',
+  playerA: { id: 'a', name: LONG_NAME },
+  playerB: { id: 'b', name: 'Mária Kováčová' },
+  refereeName: 'Dušan Hudák',
+  lock: 'own',
+  calledAt: null,
+  noShowAt: null,
+  bestOf: 3,
+  score: { currentSet: 1, pointsA: server.points[0], pointsB: server.points[1], setsA: 0, setsB: 0, lastTapSeq: server.lastSeq },
+});
+
+function serverState(server: FakeServer) {
+  return { version: server.version, bestOf: 3, live: { currentSet: 1, pointsA: server.points[0], pointsB: server.points[1], lastTapSeq: server.lastSeq }, games: [] };
+}
+
+async function stubScoring(page: Page, faults: Fault[] = [], listDelayMs = 0) {
+  const server: FakeServer = { points: [0, 0], lastSeq: 0, version: 3, answers: new Map(), taps: 0, faults: [...faults], listDelayMs };
+  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+    if (server.listDelayMs > 0) {
+      const delay = server.listDelayMs;
+      server.listDelayMs = 0;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH(server)] }], rest: [] }) });
+  });
+  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/tap$/.test(url.pathname), async (route: Route) => {
+    const requestId = (await route.request().headerValue('x-request-id')) ?? '';
+    const body = route.request().postDataJSON() as { seq: number; player: 'A' | 'B' };
+    server.taps += 1;
+    const stored = server.answers.get(requestId);
+    const fault = server.faults.shift();
+    const applyNow = fault === undefined || fault.kind === 'hold' || fault.apply !== false;
+    if (!stored && applyNow) {
+      if (body.seq !== server.lastSeq + 1) {
+        server.answers.set(requestId, { status: 409, body: { code: 'CONFLICT', match: serverState(server) } });
+      } else {
+        server.lastSeq = body.seq;
+        server.points[body.player === 'A' ? 0 : 1] += 1;
+        server.answers.set(requestId, { status: 200, body: { tap: { seq: body.seq, version: server.version, currentSet: 1, points: [...server.points], sets: [0, 0], server: 'A', setFinished: false, matchWon: false } } });
+      }
+    }
+    if (fault?.kind === 'abort') {
+      await route.abort('failed');
+      return;
+    }
+    if (fault?.kind === 'status') {
+      if (fault.hold) await fault.hold;
+      await route.fulfill({ status: fault.status, contentType: 'application/json', headers: fault.headers, body: JSON.stringify(fault.body ?? {}) });
+      return;
+    }
+    if (fault?.kind === 'hold') await fault.release;
+    const answer = server.answers.get(requestId) as { status?: number; body?: unknown } | undefined;
+    if (!answer) {
+      await route.abort('failed');
+      return;
+    }
+    await route.fulfill({ status: answer.status ?? 200, contentType: 'application/json', body: JSON.stringify(answer.body) });
+  });
+  return server;
+}
+
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+const panel = (page: Page) => page.getByRole('button', { name: new RegExp(LONG_NAME) });
+
+test('SCO-005 AC1, AC4: three quick taps count three points in order, targets are at least 44 px, and the long name wraps', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await expect(panel(page)).toBeVisible();
+  const box = await panel(page).boundingBox();
+  // Layout rounds sub-pixels (a 44 px target can measure 43.9999): compare to two decimals.
+  expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box!.width * 100) / 100).toBeGreaterThanOrEqual(44);
+  await panel(page).click();
+  await panel(page).click();
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 3/);
+  await expect.poll(() => server.points).toEqual([3, 0]);
+  await expect(page.getByRole('button', { name: /Späť/ })).toBeDisabled();
+  await noOverflow(page);
+});
+
+test('LIV-003 AC1: after a reload the list gives the server\'s score and sequence, and the next tap continues from it', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 2/);
+  await page.reload();
+  await expect(panel(page)).toContainText('2');
+  await panel(page).click();
+  await expect(panel(page)).toHaveAccessibleName(/body 3/);
+  await expect.poll(() => server.points).toEqual([3, 0]);
+});
+
+test('LIV-003 AC3: a lost answer is said to be not confirmed yet, the point is sent again once and counted once', async ({ page }) => {
+  const server = await stubScoring(page, [{ kind: 'abort', apply: true }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
+  await expect(page.getByText(/Čaká na potvrdenie servera/)).toBeVisible();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  // The screen shows a pending point at once; the server state is read once it has answered.
+  await expect.poll(() => server.points[0]).toBe(1);
+  await expect.poll(() => server.taps).toBe(2);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+});
+
+test('LIV-003 AC3: a 520 from a gateway is no answer: the point is sent again with the same request id and counted once', async ({ page }) => {
+  const server = await stubScoring(page, [{ kind: 'status', status: 520, apply: false }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  await expect.poll(() => server.points[0]).toBe(1);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+});
+
+test('LIV-003 AC3: a 503 with Retry-After is waited for and the point is sent again, counted once', async ({ page }) => {
+  const server = await stubScoring(page, [{ kind: 'status', status: 503, headers: { 'Retry-After': '1' }, apply: false }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+  await expect.poll(() => server.points[0]).toBe(1);
+  await expect.poll(() => server.points).toEqual([1, 0]);
+});
+
+test('LIV-003 AC2: a CONFLICT says the point did not count, and the screen shows the server\'s score', async ({ page }) => {
+  const server = await stubScoring(page);
+  await page.goto('/referee/match/m1');
+  // The list is loaded first; then another tab takes the sequence number 1 without this page refetching.
+  await expect(panel(page)).toBeVisible();
+  server.lastSeq = 1;
+  server.points = [1, 0];
+  await panel(page).click();
+  await expect(page.getByText(/Posledný bod sa nezapočítal/)).toBeVisible({ timeout: 10_000 });
+  await expect(panel(page)).toHaveAccessibleName(/body 1/);
+});
+
+test('SCO-004 AC4: a STALE_VERSION says the match changed and the taps did not count', async ({ page }) => {
+  await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'STALE_VERSION', match: { version: 4, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByText(/Zápas sa medzitým zmenil/)).toBeVisible();
+});
+
+test('LIV-003 AC2: an INVALID_STATE stops the panels and says the point could not be entered', async ({ page }) => {
+  await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'INVALID_STATE', match: { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByRole("alert").first()).toContainText("Bod sa nedal zapísať");
+  await expect(panel(page)).toBeDisabled();
+});
+
+test('SCO-004 AC4: a 401 on a tap shows the session notice; the PIN page comes only after "Rozumiem"', async ({ page }) => {
+  await stubScoring(page, [{ kind: 'status', status: 401, body: { code: 'UNAUTHORIZED' }, apply: false }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await expect(page.getByRole("alert").first()).toContainText("Relácia rozhodcu skončila");
+  await expect(page).toHaveURL(/\/referee\/match\/m1$/);
+  await page.getByRole('button', { name: 'Rozumiem' }).click();
+  await expect(page).toHaveURL(/\/referee\/pin$/);
+});
+
+test('SCO-004 AC4: MATCH_LOCKED with three taps waiting says three did not count and the panels stop', async ({ page }) => {
+  // The first answer waits until the other two taps are queued; then the lock is taken over.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const server = await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'MATCH_LOCKED', match: { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false, hold: held }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await panel(page).click();
+  await panel(page).click();
+  await expect.poll(() => server.taps).toBe(1);
+  release();
+  await expect(page.getByText(/3 čakajúce body sa nezapočítali/)).toBeVisible({ timeout: 10_000 });
+  await expect(panel(page)).toBeDisabled();
+  await expect.poll(() => server.taps).toBe(1);
+});
+
+test('SCO-003 AC3: opening right after a start shows the loading state, never a stale "not started"', async ({ page }) => {
+  await stubScoring(page, [], 800);
+  await page.goto('/referee/match/m1');
+  await expect(page.getByText('Načítavajú sa zápasy...')).toBeVisible();
+  await expect(page.getByText(/Zápas ešte nebol spustený/)).toHaveCount(0);
+  await expect(panel(page)).toBeVisible({ timeout: 10_000 });
+});
+
+test('SCO-005 AC4: leaving with a tap waiting asks first; "Zostať" stays, "Odísť" leaves', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await stubScoring(page, [{ kind: 'hold', release: released }]);
+  await page.goto('/referee/match/m1');
+  await panel(page).click();
+  await page.getByRole('link', { name: /Späť na zápasy/ }).click();
+  await expect(page.getByText('Odísť z obrazovky?')).toBeVisible();
+  await page.getByRole('button', { name: 'Zostať' }).click();
+  await expect(page).toHaveURL(/\/referee\/match\/m1$/);
+  await page.getByRole('link', { name: /Späť na zápasy/ }).click();
+  await page.getByRole('button', { name: 'Odísť' }).click();
+  await expect(page).toHaveURL(/\/referee$/);
+  release();
+});
+
+test.describe('TV size', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < 900, 'the phone project checks the stacked layout');
+
+  test('SCO-005 AC1, AC4 at TV size: the two panels sit side by side and fill the screen', async ({ page }) => {
+    await stubScoring(page);
+    await page.goto('/referee/match/m1');
+    const a = await panel(page).boundingBox();
+    const b = await page.getByRole('button', { name: /Mária Kováčová/ }).boundingBox();
+    expect(a!.y).toBeCloseTo(b!.y, 0);
+    expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
+    expect(a!.height).toBeGreaterThan(400);
+    await noOverflow(page);
+  });
+});
+
+test('SCO-005 AC4: a finished set takes no more taps and says confirming the set is not here yet', async ({ page }) => {
+  const server = await stubScoring(page);
+  server.points = [11, 4];
+  server.lastSeq = 15;
+  await page.goto('/referee/match/m1');
+  await expect(page.getByText(/Set je ukončený/)).toBeVisible();
+  await expect(panel(page)).toBeDisabled();
+  await noOverflow(page);
+});
