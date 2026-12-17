@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RefereeShell } from "./RefereeShell";
 // Loaded after the shell's stylesheets, so these rules win over the prototype polish they share selectors with.
 import "./referee-scoring.css";
+import { FinishSetDialog } from "./FinishSetDialog";
 import { useScoring } from "./use-scoring";
-import type { Notice, Stop } from "./tap-queue";
+import { isSetToConfirm, type Notice, type Stop } from "./tap-queue";
+import { useDialogFocus } from "./use-dialog-focus";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -38,14 +40,21 @@ const NOTICE_KEY = {
   "undo-conflict": "score.undo_conflict",
   "undo-failed": "score.undo_failed",
   "undo-unknown": "score.undo_unknown",
+  "set-confirmed": "score.set_confirmed",
+  "confirm-stale": "score.confirm_stale",
+  "confirm-conflict": "score.confirm_conflict",
+  "confirm-invalid": "score.confirm_invalid",
+  "confirm-failed": "score.confirm_failed",
+  "confirm-unknown": "score.confirm_unknown",
 } as const satisfies Record<Notice["kind"], string>;
 
 /**
- * The referee's scoring screen (SCO-005 items 1, 2 and 4, SCO-008 item 1; port of `referee-console.tsx`, `screen === "scoring"`).
- * Two big panels, one per player: a tap adds one point to that player through the tap queue (LIV-003). Shown points
- * are the server's plus the taps still waiting; a waiting tap is marked as pending until the server answers.
- * Undo (SCO-008) goes through the same tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden
- * by SCO-005), the set and match confirmations, timers, timeout, walkover, takeover, who serves.
+ * The referee's scoring screen (SCO-005 items 1, 2 and 4, SCO-006 items 1 to 3, SCO-008 item 1; port of
+ * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
+ * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
+ * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
+ * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), the match finish question
+ * (#408), timers, timeout, walkover, takeover, who serves.
  */
 export function ScoringScreen({ matchId }: { matchId: string }) {
   const { t } = useTranslation("referee");
@@ -57,6 +66,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
   const totalSets = confirmed ? confirmed.sets[0] + confirmed.sets[1] : 0;
+  const undoRef = useRef<HTMLButtonElement>(null);
+  // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
+  const setToConfirm = isSetToConfirm(state);
 
   return (
     <RefereeShell offline={s.offline}>
@@ -131,18 +143,25 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 })}
               </div>
 
+              {/* #408: the match finish question goes here, after a stored won set (SCO-007); not built yet. */}
               {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
-              {shown.finished && !shown.matchWon && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
+              {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
+              {s.canOpenPrompt && (
+                <button type="button" className="ref-primary-button" onClick={s.openPrompt}>
+                  {t("score.confirm_open")} <Check />
+                </button>
+              )}
               {s.held && !state.stop && <p className="ref-score-pending" role="status">{t("score.refreshing")}</p>}
 
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
-              {s.deskHint && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
+              {s.deskHint && <p className="ref-score-stop" role="alert">{t(s.confirmWaiting ? "score.confirm_call_desk" : undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}
 
               {state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
               <div className="ref-score-footer">
                 <button
+                  ref={undoRef}
                   type="button"
                   className="ref-undo-button"
                   disabled={!s.canUndo}
@@ -165,10 +184,23 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
         {!panelsShown && state.notice && <NoticeLine notice={state.notice} onDismiss={s.dismiss} />}
 
+        {s.promptOpen && confirmed && match && (
+          <FinishSetDialog
+            set={confirmed.currentSet}
+            names={[match.playerA.name, match.playerB.name]}
+            points={[confirmed.points[0], confirmed.points[1]]}
+            waiting={s.confirmWaiting}
+            onConfirm={s.confirmSet}
+            onCancel={s.cancelPrompt}
+            fallbackFocus={() => undoRef.current}
+          />
+        )}
+
         {s.blocker.status === "blocked" && (
           <LeaveDialog
             tapWaiting={pendingCount > 0}
             undoWaiting={undoWaiting}
+            confirmWaiting={s.confirmWaiting}
             onStay={() => s.blocker.reset?.()}
             onLeave={() => s.blocker.proceed?.()}
           />
@@ -179,48 +211,25 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 }
 
 /**
- * The leave question (SCO-005 item 4, SCO-008): Escape keeps the screen, Tab stays inside the dialog, and focus goes
- * back to what had it when the dialog opened. Its buttons are the only ones reached while it is open.
+ * The leave question (SCO-005 item 4, SCO-006, SCO-008): Escape keeps the screen, Tab stays inside the dialog, and focus
+ * goes back to what had it when the dialog opened. Its buttons are the only ones reached while it is open.
  */
-function LeaveDialog({ tapWaiting, undoWaiting, onStay, onLeave }: { tapWaiting: boolean; undoWaiting: boolean; onStay: () => void; onLeave: () => void }) {
+function LeaveDialog({
+  tapWaiting,
+  undoWaiting,
+  confirmWaiting,
+  onStay,
+  onLeave,
+}: {
+  tapWaiting: boolean;
+  undoWaiting: boolean;
+  confirmWaiting: boolean;
+  onStay: () => void;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation("referee");
   const sheet = useRef<HTMLElement>(null);
-  // What had the focus before the dialog opened: read on the first render, before the Stay button takes it.
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
-  // The latest handler, so the effect below (focus in and out) runs once, when the dialog opens.
-  const stay = useRef(onStay);
-  useEffect(() => {
-    stay.current = onStay;
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        stay.current();
-        return;
-      }
-      if (event.key !== "Tab" || !sheet.current) return;
-      const buttons = Array.from(sheet.current.querySelectorAll<HTMLElement>("button:not([disabled])"));
-      if (buttons.length === 0) return;
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      const active = document.activeElement;
-      const inside = active instanceof Node && sheet.current.contains(active);
-      if (event.shiftKey && (!inside || active === first)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (!inside || active === last)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      if (opener && opener.isConnected) opener.focus();
-    };
-  }, [opener]);
+  useDialogFocus(sheet, onStay);
 
   return (
     <div className="ref-sheet-backdrop">
@@ -231,7 +240,8 @@ function LeaveDialog({ tapWaiting, undoWaiting, onStay, onLeave }: { tapWaiting:
         <div className="ref-sheet-content">
           {tapWaiting && <p>{t("score.leave_text")}</p>}
           {undoWaiting && <p>{t("score.leave_undo")}</p>}
-          <button type="button" autoFocus className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
+          {confirmWaiting && <p>{t("score.leave_confirm")}</p>}
+          <button type="button" data-dialog-start className="ref-primary-button" onClick={onStay}>{t("score.stay")}</button>
           <button type="button" className="ref-sheet-text-button" onClick={onLeave}>{t("score.leave")}</button>
         </div>
       </section>
@@ -242,10 +252,10 @@ function LeaveDialog({ tapWaiting, undoWaiting, onStay, onLeave }: { tapWaiting:
 function NoticeLine({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   const { t } = useTranslation("referee");
   const dropped = notice.dropped > 0 ? t("score.dropped", { count: notice.dropped }) : null;
-  // A confirmed undo is a status for the referee, not an alarm; the refusals are alerts.
-  const role = notice.kind === "undone" ? "status" : "alert";
-  // The "unsure" line names the thing that may not have counted: a tap, or an undo.
-  const unsure = notice.undo ? "score.undo_unsure" : "score.last_unsure";
+  // A confirmed undo or set is a status for the referee, not an alarm; the refusals are alerts.
+  const role = notice.kind === "undone" || notice.kind === "set-confirmed" ? "status" : "alert";
+  // The "unsure" line names the thing that may not have counted: a tap, an undo or a confirm.
+  const unsure = notice.confirm ? "score.confirm_unsure" : notice.undo ? "score.undo_unsure" : "score.last_unsure";
   return (
     <div className="ref-score-notice" role={role}>
       <p>{t(NOTICE_KEY[notice.kind])}</p>

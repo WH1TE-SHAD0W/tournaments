@@ -13,8 +13,15 @@ import { isSetFinished, setsNeededToWin } from '@tournaments/rules';
  *   tap was counted unless the server's answer to that tap says so.
  * - The list seeds the state only when it is not older than what the screen has: a newer version, or the same
  *   version with a seq that is not lower. A list never overwrites waiting taps.
- * - Undo (SCO-008) takes the next sequence number and the same single sender: it is sent only when no tap waits,
- *   no tap is out, and the screen is not held or stopped. While an undo is out no tap is accepted (canTap).
+ * - Undo (SCO-008) and the confirm of a finished set (SCO-006) take the next sequence number and the same single
+ *   sender: each is sent only when no tap waits, nothing else is out, and the screen is not held or stopped. While
+ *   one is out no tap is accepted (canTap), and the panels and Undo are off.
+ * - The question that finishes a set (SCO-006 AC1) opens by itself only for a finished CONFIRMED score that the
+ *   server has not stored, with no tap waiting. A cancel keeps the set open and is remembered for that score
+ *   (`promptCancelledSeq`), so the question does not pop open again by itself; the next finished score (a later
+ *   tap, or an undo that finishes a set again) has another sequence number and opens it.
+ * - `Confirmed.matchWon` means "the server stored a won set". A tap or an undo never stores one, so their replies
+ *   never set it; a finished set that would win the match is shown by `displayed` (SCO-007 AC1), not stored.
  */
 
 export type Side = 'A' | 'B';
@@ -40,7 +47,7 @@ export interface Confirmed {
   sets: [number, number];
   currentSet: number;
   bestOf: BestOf | null;
-  /** True only when a tap reply said the match is won (SCO-006 AC3). Other answers derive it from the sets. */
+  /** True only when the server stored a won set (a confirm reply that says `matchWon`, or a refusal's state). */
   matchWon: boolean;
 }
 
@@ -52,9 +59,10 @@ export interface PendingTap {
 
 /**
  * `dropped` counts the taps that certainly did not count. `unsure` is set when one more tap was sent and its answer
- * never came: the server may have counted it, so the screen must not say that it did not.
+ * never came: the server may have counted it, so the screen must not say that it did not. `undo` and `confirm` say
+ * which request the notice is about when it is not a tap.
  */
-export type Notice = { unsure?: true; undo?: true } & (
+export type Notice = { unsure?: true; undo?: true; confirm?: true } & (
   | { kind: 'stale'; dropped: number } // STALE_VERSION: the match changed; nothing was applied
   | { kind: 'conflict-lost'; dropped: number } // CONFLICT, no lost answer before: the waiting taps did not count
   | { kind: 'conflict-unknown'; dropped: number } // CONFLICT after a lost answer, or without the server's state
@@ -72,9 +80,15 @@ export type Notice = { unsure?: true; undo?: true } & (
   | { kind: 'undo-failed'; dropped: 0 } // any other refusal of an undo
   | { kind: 'undo-unknown'; dropped: 0 } // an undo whose answer was lost before: the screen cannot say what happened
   | { kind: 'undo-invalid'; dropped: 0 } // INVALID_STATE on an undo: the match is no longer in play (SCO-008)
+  | { kind: 'set-confirmed'; dropped: 0 } // an applied confirm, or a refused one whose state shows the set stored (SCO-006 AC2)
+  | { kind: 'confirm-stale'; dropped: 0 } // STALE_VERSION on a confirm: the set is not stored; the score is the server's
+  | { kind: 'confirm-conflict'; dropped: 0 } // CONFLICT on a confirm, and the server's state shows the set not stored
+  | { kind: 'confirm-invalid'; dropped: 0 } // INVALID_STATE on a confirm: the set cannot be stored now
+  | { kind: 'confirm-failed'; dropped: 0 } // any other refusal of a confirm, with no lost answer before
+  | { kind: 'confirm-unknown'; dropped: 0 } // a confirm whose answer was lost and the server's state did not come back
 );
 
-/** An undo on its way to the server: its own request id and seq, the version the screen was showing, and its retries. */
+/** One request that changes the match's data and takes the next sequence number: Undo or the confirm of a set. */
 export interface PendingUndo {
   requestId: string;
   seq: number;
@@ -85,11 +99,18 @@ export interface PendingUndo {
   unansweredSince: number | null;
 }
 
+/** The confirm-set on its way (SCO-006 AC2): the same shape and the same sender as an undo. */
+export type PendingConfirm = PendingUndo;
+
 export interface TapState {
   confirmed: Confirmed | null;
   queue: PendingTap[];
   /** The undo that is out or waiting for its answer; no tap is accepted while it is set. */
   undo: PendingUndo | null;
+  /** The confirm of a finished set that is out or waiting for its answer; no tap is accepted while it is set. */
+  confirm: PendingConfirm | null;
+  /** The sequence number of the finished score the referee cancelled; the question does not reopen for it by itself. */
+  promptCancelledSeq: number | null;
   /** The head is out with the server. */
   sending: boolean;
   /** Answers that did not come for the head in a row (the head is ambiguous when above 0). */
@@ -108,6 +129,8 @@ export const initialTapState: TapState = {
   confirmed: null,
   queue: [],
   undo: null,
+  confirm: null,
+  promptCancelledSeq: null,
   sending: false,
   attempts: 0,
   retryAfterMs: null,
@@ -147,6 +170,20 @@ export interface UndoReply extends TapReply {
   reopened: boolean;
 }
 
+/** The server's reply to an applied confirm (`ConfirmSetResult` in apps/server/src/modules/scoring/confirm-set.ts). */
+export interface ConfirmReply {
+  seq: number;
+  /** The raised version: the next live action carries it. */
+  version: number;
+  set: { index: number; pointsA: number; pointsB: number; startedAt: string | null; endedAt: string };
+  /** Sets won so far, the confirmed one included. */
+  sets: [number, number];
+  /** True when the confirmed set won the match; the live row then keeps the final points and no set opens. */
+  matchWon: boolean;
+  /** The set that was opened, or null when the match is won. */
+  next: { currentSet: number; points: [number, number]; server: Side } | null;
+}
+
 /** What the list says about the match (only what this screen needs). `lastTapSeq` is null unless this phone holds it. */
 export interface ListSeed {
   version: number;
@@ -169,7 +206,14 @@ export type TapAction =
   | { type: 'undo-sent' }
   | { type: 'undone'; requestId: string; reply: UndoReply }
   | { type: 'undo-no-answer'; requestId: string; at: number; retryAfterMs: number | null }
-  | { type: 'undo-refused'; requestId: string; code: Refusal; server: Confirmed | null; at: number };
+  | { type: 'undo-refused'; requestId: string; code: Refusal; server: Confirmed | null; at: number }
+  | { type: 'confirm-start'; requestId: string }
+  | { type: 'confirm-sent' }
+  | { type: 'set-confirmed'; requestId: string; reply: ConfirmReply }
+  | { type: 'confirm-no-answer'; requestId: string; at: number; retryAfterMs: number | null }
+  | { type: 'confirm-refused'; requestId: string; code: Refusal; server: Confirmed | null; at: number }
+  | { type: 'prompt-cancel' }
+  | { type: 'prompt-open' };
 
 /** The retry delay for the head after `attempts` answers that did not come: 0, 0.5 s, 1 s, 2 s, 4 s, then 8 s. */
 export function retryDelayMs(attempts: number): number {
@@ -182,6 +226,11 @@ function reachedSets(sets: [number, number], bestOf: BestOf | null): boolean {
   if (bestOf === null) return false;
   const needed = setsNeededToWin(bestOf);
   return sets[0] >= needed || sets[1] >= needed;
+}
+
+/** True when the server has stored the match as won: a stored won set, or the stored sets reach the format's count. */
+export function isStoredWon(confirmed: Confirmed): boolean {
+  return confirmed.matchWon || reachedSets(confirmed.sets, confirmed.bestOf);
 }
 
 /** The state the screen shows: the confirmed points plus the waiting taps, per side. */
@@ -197,7 +246,7 @@ export function displayed(state: TapState): {
   const points: [number, number] = [base[0] + pending[0], base[1] + pending[1]];
   const confirmed = state.confirmed;
   const finished = confirmed !== null && isSetFinished(points[0], points[1]);
-  let matchWon = confirmed?.matchWon === true || (confirmed !== null && reachedSets(confirmed.sets, confirmed.bestOf));
+  let matchWon = confirmed !== null && isStoredWon(confirmed);
   if (finished && confirmed && confirmed.bestOf !== null) {
     // The finished set would be confirmed by the referee; if it wins the match, the screen says so (SCO-007 AC1).
     const winner = points[0] > points[1] ? 0 : 1;
@@ -208,9 +257,18 @@ export function displayed(state: TapState): {
   return { points, pending, finished, matchWon };
 }
 
-/** A tap is accepted only with a confirmed state, no stop, no hold, and no finished set or match in the shown score. */
+/**
+ * The confirmed score is a finished set that the server has not stored (SCO-006 AC1). Waiting taps are not counted:
+ * a finished score that is only pending is not a finished set yet.
+ */
+export function isSetToConfirm(state: TapState): boolean {
+  const c = state.confirmed;
+  return c !== null && isSetFinished(c.points[0], c.points[1]) && !isStoredWon(c);
+}
+
+/** A tap is accepted only with a confirmed state, no stop, no hold, nothing out, and no finished set or match in the shown score. */
 export function canTap(state: TapState): boolean {
-  if (state.confirmed === null || state.stop !== null || state.holdSince !== null || state.undo !== null) return false;
+  if (state.confirmed === null || state.stop !== null || state.holdSince !== null || state.undo !== null || state.confirm !== null) return false;
   const shown = displayed(state);
   return !shown.finished && !shown.matchWon;
 }
@@ -226,9 +284,34 @@ export function canUndo(state: TapState): boolean {
     state.queue.length === 0 &&
     !state.sending &&
     state.undo === null &&
+    state.confirm === null &&
     state.stop === null &&
     state.holdSince === null
   );
+}
+
+/** The confirm of a finished set is sent only under the same conditions as an undo, and only for a set not yet stored. */
+export function canConfirm(state: TapState): boolean {
+  return (
+    isSetToConfirm(state) &&
+    state.queue.length === 0 &&
+    !state.sending &&
+    state.undo === null &&
+    state.confirm === null &&
+    state.stop === null &&
+    state.holdSince === null
+  );
+}
+
+/**
+ * The question that finishes the set is shown: a finished set that is not stored, with nothing else out, not stopped,
+ * and (unless it is already waiting for its answer) not cancelled for this score. A waiting tap never opens it.
+ */
+export function finishPromptOpen(state: TapState): boolean {
+  const c = state.confirmed;
+  if (c === null || !isSetToConfirm(state) || state.stop !== null || state.undo !== null || state.holdSince !== null) return false;
+  if (state.confirm !== null) return true;
+  return state.queue.length === 0 && state.promptCancelledSeq !== c.lastTapSeq;
 }
 
 /** The sequence number the next tap gets. */
@@ -237,12 +320,12 @@ export function nextSeq(state: TapState): number {
   return last + 1;
 }
 
-/** Confirmed state from a 409 body's match (`RefereeMatchState`): null when the match has no live row (not started). */
 /** The formats the rules have: a number from the server becomes a BestOf, anything else is unknown (null). */
 export function toBestOf(n: number): BestOf | null {
   return n === 3 || n === 5 || n === 7 ? n : null;
 }
 
+/** Confirmed state from a refusal's match (`RefereeMatchState`): null when the match has no live row (not started). */
 export function confirmedFromMatch(match: {
   version: number;
   bestOf: number;
@@ -270,21 +353,28 @@ function listIsCurrent(seed: ListSeed, confirmed: Confirmed | null): boolean {
   return seed.lastTapSeq === null || seed.lastTapSeq >= confirmed.lastTapSeq;
 }
 
+/** The server's state shows a set stored since `before`: its sets went up, or the live set moved on (a confirm applied). */
+function setStoredSince(server: Confirmed, before: Confirmed): boolean {
+  return server.sets[0] + server.sets[1] > before.sets[0] + before.sets[1] || server.currentSet > before.currentSet;
+}
+
 export function reduceTap(state: TapState, action: TapAction): TapState {
   switch (action.type) {
     case 'list': {
       // A stop from the list while taps wait: they are not sent any more, and the notice says how many did not count.
-      if (action.stop !== null && (state.queue.length > 0 || state.undo !== null)) {
+      if (action.stop !== null && (state.queue.length > 0 || state.undo !== null || state.confirm !== null)) {
         // The head is out with the server or its answer was lost: it may have counted, so it is not among the dropped.
         const headUnsure = state.queue.length > 0 && (state.sending || state.attempts > 0);
-        // An undo out or waiting for its answer: the same care; an undo never counts as a dropped tap.
+        // An undo or a confirm out or waiting for its answer: the same care; neither drops a tap.
         const undoUnsure = state.undo !== null && (state.undo.sending || state.undo.attempts > 0);
-        const unsure = headUnsure || undoUnsure;
+        const confirmUnsure = state.confirm !== null && (state.confirm.sending || state.confirm.attempts > 0);
+        const unsure = headUnsure || undoUnsure || confirmUnsure;
         return {
           ...state,
           stop: action.stop,
           queue: [],
           undo: null,
+          confirm: null,
           sending: false,
           attempts: 0,
           retryAfterMs: null,
@@ -294,13 +384,14 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
             dropped: state.queue.length - (headUnsure ? 1 : 0),
             ...(unsure ? { unsure: true as const } : {}),
             ...(state.undo !== null ? { undo: true as const } : {}),
+            ...(state.confirm !== null ? { confirm: true as const } : {}),
           },
           holdSince: clearHold(state.holdSince, action.fetchedAt),
         };
       }
       let confirmed = state.confirmed;
       const seed = action.seed;
-      if (seed && state.queue.length === 0 && !state.sending && state.undo === null && listIsCurrent(seed, state.confirmed)) {
+      if (seed && state.queue.length === 0 && !state.sending && state.undo === null && state.confirm === null && listIsCurrent(seed, state.confirmed)) {
         confirmed = {
           version: seed.version,
           lastTapSeq: seed.lastTapSeq ?? state.confirmed?.lastTapSeq ?? 0,
@@ -323,7 +414,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     case 'tap': {
       if (!canTap(state)) return state;
       // A tap is a new point: the notice of an undo (what was taken back, or that nothing was) no longer describes the score.
-      const undoNotice = state.notice?.kind === 'undone' || state.notice?.kind === 'nothing-to-undo';
+      const undoNotice = state.notice?.kind === 'undone' || state.notice?.kind === 'nothing-to-undo' || state.notice?.kind === 'set-confirmed';
       return {
         ...state,
         notice: undoNotice ? null : state.notice,
@@ -337,6 +428,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
     case 'confirmed': {
       const { reply } = action;
       const newer = state.confirmed === null || reply.seq > state.confirmed.lastTapSeq;
+      // A tap stores nothing: its matchWon is the projection of a finished set, shown by `displayed`, not stored.
       const confirmed = newer
         ? {
             version: reply.version,
@@ -345,7 +437,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
             sets: reply.sets,
             currentSet: reply.currentSet,
             bestOf: state.confirmed?.bestOf ?? null,
-            matchWon: reply.matchWon,
+            matchWon: false,
           }
         : state.confirmed;
       return {
@@ -443,6 +535,8 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       // stop already says what happened, and the list is the place for the server's state.
       if (state.undo === null || state.undo.requestId !== action.requestId) return state;
       const { reply } = action;
+      // An undo stores no won set: `matchWon` of the reply is the projection of the restored score, not stored data.
+      // A reopened set is finished again and is asked again (SCO-006), with `setFinished` in the reply.
       return {
         ...state,
         confirmed: {
@@ -452,7 +546,7 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
           sets: reply.sets,
           currentSet: reply.currentSet,
           bestOf: state.confirmed?.bestOf ?? null,
-          matchWon: reply.matchWon,
+          matchWon: false,
         },
         undo: null,
         notice: { kind: 'undone', dropped: 0 },
@@ -502,6 +596,106 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       const kind = ambiguous ? 'undo-unknown' : undoRefusalKind(action.code);
       return { ...base, confirmed: action.server ?? state.confirmed, holdSince: action.at, notice: { kind, dropped: 0, undo: true } };
     }
+
+    case 'confirm-start': {
+      // A confirm takes the next sequence number and the version the screen is showing, like an undo.
+      if (!canConfirm(state) || state.confirmed === null) return state;
+      return {
+        ...state,
+        notice: null,
+        confirm: {
+          requestId: action.requestId,
+          seq: nextSeq(state),
+          version: state.confirmed.version,
+          sending: false,
+          attempts: 0,
+          retryAfterMs: null,
+          unansweredSince: null,
+        },
+      };
+    }
+
+    case 'confirm-sent':
+      return state.confirm ? { ...state, confirm: { ...state.confirm, sending: true } } : state;
+
+    case 'set-confirmed': {
+      // An answer after the confirm was dropped (the list ended the screen) is not shown; the stop's notice says what happened.
+      if (state.confirm === null || state.confirm.requestId !== action.requestId) return state;
+      const { reply } = action;
+      const before = state.confirmed;
+      const newer = before === null || reply.seq > before.lastTapSeq;
+      // The stored set: a won match keeps its final points on the live row (no set opens, a tap is refused); otherwise
+      // the next set opens at 0:0 (SCO-006 AC2). The set number is the one that was stored, or the next one.
+      const confirmed: Confirmed | null = newer
+        ? {
+            version: reply.version,
+            lastTapSeq: reply.seq,
+            points: reply.matchWon ? [reply.set.pointsA, reply.set.pointsB] : [0, 0],
+            sets: reply.sets,
+            currentSet: reply.next ? reply.next.currentSet : reply.set.index,
+            bestOf: before?.bestOf ?? null,
+            matchWon: reply.matchWon,
+          }
+        : before;
+      return { ...state, confirmed, confirm: null, notice: { kind: 'set-confirmed', dropped: 0, confirm: true } };
+    }
+
+    case 'confirm-no-answer': {
+      if (state.confirm === null || state.confirm.requestId !== action.requestId) return state;
+      const confirm = state.confirm;
+      return {
+        ...state,
+        confirm: {
+          ...confirm,
+          sending: false,
+          attempts: confirm.attempts + 1,
+          retryAfterMs: action.retryAfterMs,
+          unansweredSince: confirm.unansweredSince ?? action.at,
+        },
+      };
+    }
+
+    case 'confirm-refused': {
+      if (state.confirm === null || state.confirm.requestId !== action.requestId) return state;
+      const ambiguous = state.confirm.attempts > 0;
+      const unsure = ambiguous ? { unsure: true as const } : {};
+      const before = state.confirmed;
+      const base = { ...state, confirm: null };
+      // The server's state shows the set stored: that is proof, whatever the answer was (a lost answer, a repeat).
+      if (action.server !== null && before !== null && setStoredSince(action.server, before)) {
+        return { ...base, confirmed: action.server, notice: { kind: 'set-confirmed', dropped: 0, confirm: true } };
+      }
+      switch (action.code) {
+        case 'MATCH_LOCKED':
+          return { ...base, queue: [], stop: 'locked', notice: { kind: 'locked', dropped: 0, confirm: true, ...unsure } };
+        case 'SESSION':
+          return { ...base, queue: [], stop: 'session', notice: { kind: 'session', dropped: 0, confirm: true, ...unsure } };
+        case 'NOT_FOUND':
+          return { ...base, queue: [], stop: 'not-found', notice: { kind: 'not-found', dropped: 0, confirm: true, ...unsure } };
+        default:
+          break;
+      }
+      // Every other refusal: the server's state is shown, the set stays open, and the question does not reopen by itself
+      // for this score (the referee asks again with the visible button). The taps wait until a fresh list has arrived.
+      const confirmed = action.server ?? before;
+      const kind = ambiguous && action.server === null ? 'confirm-unknown' : confirmRefusalKind(action.code);
+      return {
+        ...base,
+        confirmed,
+        holdSince: action.at,
+        promptCancelledSeq: confirmed?.lastTapSeq ?? null,
+        notice: { kind, dropped: 0, confirm: true },
+      };
+    }
+
+    case 'prompt-cancel':
+      // Cancel keeps the set open; it is not possible while the confirm is out (the question says it waits).
+      if (state.confirm !== null || state.confirmed === null) return state;
+      return { ...state, promptCancelledSeq: state.confirmed.lastTapSeq };
+
+    case 'prompt-open':
+      // The visible button asks again for this finished score; the question opens only when it is due (finishPromptOpen).
+      return { ...state, promptCancelledSeq: null };
   }
 }
 
@@ -518,6 +712,20 @@ function undoRefusalKind(code: Refusal): 'nothing-to-undo' | 'order-unknown' | '
       return 'undo-conflict';
     default:
       return 'undo-failed';
+  }
+}
+
+/** The notice of a refusal of a confirm that did not come after a lost answer and whose state did not prove a store. */
+function confirmRefusalKind(code: Refusal): 'confirm-stale' | 'confirm-conflict' | 'confirm-invalid' | 'confirm-failed' {
+  switch (code) {
+    case 'STALE_VERSION':
+      return 'confirm-stale';
+    case 'CONFLICT':
+      return 'confirm-conflict';
+    case 'INVALID_STATE':
+      return 'confirm-invalid';
+    default:
+      return 'confirm-failed';
   }
 }
 
