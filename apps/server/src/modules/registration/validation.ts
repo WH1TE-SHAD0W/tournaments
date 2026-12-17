@@ -41,6 +41,11 @@ export const importPreviewSchema = z.object({
   parentConfirmed: z.boolean().optional(),
 });
 
+export const mergePlayersSchema = z.object({
+  keepId: z.string().uuid('Invalid player ID format'),
+  removeId: z.string().uuid('Invalid player ID format'),
+});
+
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
 export const playerIdParamSchema = z.object({

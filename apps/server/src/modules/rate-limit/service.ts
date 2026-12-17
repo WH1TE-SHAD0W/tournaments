@@ -101,17 +101,25 @@ export function createRateLimitService(): RateLimitService {
   };
 }
 
-export function getClientIp(c: Context): string {
-  // Cloudflare header only behind tunnel / proxy
-  const cfIp = c.req.header('cf-connecting-ip');
+/**
+ * The visitor's address from the proxy headers: Cloudflare's header (only behind the tunnel / a proxy),
+ * else the first `x-forwarded-for` entry. Shared by the rate limits and the live hub's socket caps.
+ */
+export function clientAddressFromHeaders(header: (name: string) => string | undefined): string | undefined {
+  const cfIp = header('cf-connecting-ip')?.trim();
   if (cfIp) {
     return cfIp;
   }
-  const forwarded = c.req.header('x-forwarded-for');
+  const forwarded = header('x-forwarded-for');
   if (forwarded) {
-    return forwarded.split(',')[0].trim();
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
   }
-  return '127.0.0.1';
+  return undefined;
+}
+
+export function getClientIp(c: Context): string {
+  return clientAddressFromHeaders((name) => c.req.header(name)) ?? '127.0.0.1';
 }
 
 export function createRateLimitMiddleware(db: Db, options: RateLimitOptions = {}): MiddlewareHandler {
