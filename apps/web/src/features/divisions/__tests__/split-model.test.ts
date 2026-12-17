@@ -5,6 +5,7 @@ import {
   acceptAssignments,
   acceptOutcome,
   afterAccept,
+  isStale,
   basisOf,
   buildReview,
   countsByDivision,
@@ -74,7 +75,7 @@ describe('DIV-002 AC1: the suggestion covers the pool and shows the count per di
     expect(byId.get('p-maria')?.suggested).toBe('d-zeny');
     expect(byId.get('p-ivana')?.suggested).toBe('d-deti');
     expect(review.rows).toHaveLength(7);
-    const counts = afterAccept(review, players);
+    const counts = afterAccept(review);
     expect(counts.find((c) => c.divisionId === 'd-muzi')?.suggested).toBe(3);
     expect(counts.find((c) => c.divisionId === 'd-zeny')?.suggested).toBe(1);
   });
@@ -120,11 +121,30 @@ describe('DIV-002 AC2: the admin changes, leaves out or ignores; only the accept
     expect(acceptAssignments(review.rows.map((row) => ({ ...row, chosen: null })))).toEqual([]);
   });
 
-  it('DIV-002 AC2: the staleness fingerprint changes when a division moves on, so an old review cannot be accepted', () => {
-    const before = basisOf(suggestion, players, divisions);
-    const after = basisOf(suggestion, players, [division('d-muzi', 'Muži 18–35', 18, 35, 'male', 'started'), deti, zeny]);
-    expect(after).not.toBe(before);
-    expect(basisOf(suggestion, players, divisions)).toBe(before);
+  it('DIV-002 AC2: a review goes stale when one of its own rows or its open divisions changes', () => {
+    const review = buildReview(suggestion, players, divisions);
+    const closedSuggestion = { ...suggestion, counts: suggestion.counts.filter((c) => c.divisionId !== 'd-muzi') };
+    expect(isStale(review, closedSuggestion, players)).toBe(true);
+    expect(isStale(review, suggestion, players.filter((p) => p.id !== 'p-jozef'))).toBe(true);
+    expect(isStale(review, suggestion, players.map((p) => (p.id === 'p-dusan' ? { ...p, divisionId: 'd-deti' } : p)))).toBe(true);
+    expect(basisOf(review.rows, review.targets, suggestion, players)).toBe(review.basis);
+  });
+
+  it('DIV-002 AC2: an unrelated waiting player or an unrelated edit does not make the review stale', () => {
+    const review = buildReview(suggestion, players, divisions);
+    const waiting = player('p-waiting', 'Peter Mäsiar', 20, 'M', null, { status: 'waitlist' });
+    const renamed = players.map((p) => (p.id === 'p-tomas' ? { ...p, name: 'Tomáš Greguš ml.' } : p));
+    expect(isStale(review, suggestion, [...players, waiting])).toBe(false);
+    expect(isStale(review, suggestion, renamed)).toBe(false);
+  });
+
+  it('DIV-002 AC4: the counts of a review come from its snapshot; a player placed later is not counted twice', () => {
+    const review = buildReview(suggestion, players, divisions);
+    const before = afterAccept(review).find((c) => c.divisionId === 'd-muzi');
+    const laterPlaced = players.map((p) => (p.id === 'p-maria' ? { ...p, divisionId: 'd-muzi' } : p));
+    expect(afterAccept(review).find((c) => c.divisionId === 'd-muzi')).toEqual(before);
+    // Mária is no longer waiting: her row is gone, so the review is stale, and its counts still come from the snapshot.
+    expect(isStale(review, suggestion, laterPlaced)).toBe(true);
   });
 });
 
@@ -144,9 +164,9 @@ describe('DIV-002 AC4: a division with fewer than 3 players after accepting is f
   it('DIV-002 AC4: the flag counts what the division has after accepting, including players it already had', () => {
     const existing = [player('p-old-1', 'Peter Mäsiar', 25, 'M', 'd-muzi'), player('p-old-2', 'Juraj Kollár', 27, 'M', 'd-muzi')];
     const review = buildReview({ ...suggestion, assignments: [{ playerId: 'p-jozef', divisionId: 'd-muzi' }], unplaced: [], counts: [{ divisionId: 'd-muzi', count: 1 }, { divisionId: 'd-deti', count: 0 }, { divisionId: 'd-zeny', count: 0 }] }, [...players, ...existing], divisions);
-    const muziCount = afterAccept(review, [...players, ...existing]).find((c) => c.divisionId === 'd-muzi');
+    const muziCount = afterAccept(review).find((c) => c.divisionId === 'd-muzi');
     expect(muziCount).toMatchObject({ suggested: 1, existing: 2, after: 3, small: false });
-    const deticount = afterAccept(review, [...players, ...existing]).find((c) => c.divisionId === 'd-deti');
+    const deticount = afterAccept(review).find((c) => c.divisionId === 'd-deti');
     expect(deticount).toMatchObject({ suggested: 0, after: 0, small: true });
   });
 });

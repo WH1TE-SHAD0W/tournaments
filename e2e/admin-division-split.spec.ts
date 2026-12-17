@@ -147,3 +147,49 @@ test('DIV-002 AC2-3: a refused accept says why, with the next step, and the revi
   await expect(dialog.getByRole('alert').filter({ hasText: 'Návrh sa medzitým zmenil' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Potvrdiť zaradenie' })).toBeDisabled();
 });
+
+// Seventy made-up players: sixty men aged 25 (Muži 18–35) and ten men in five narrow age divisions of two each.
+function bigState(): State {
+  const divisions: Division[] = [{ id: MUZI, name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male', stage: 'pool' }];
+  const players: Player[] = [];
+  for (let n = 1; n <= 70; n++) {
+    const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const age = n <= 60 ? 25 : 40 + ((n - 61) % 5);
+    if (n > 60 && n % 2 === 1) divisions.push({ id: `d-vet-${age}-${n}`, name: `Veteráni ${age}`, minAge: age, maxAge: age, sexRule: 'any', stage: 'pool' });
+    players.push({ id, name: `Hráč Číslo ${String(n).padStart(2, '0')}`, age, sex: 'M', status: 'active', divisionId: null, divisionManual: false });
+  }
+  return { divisions, players, accepts: [] };
+}
+
+test('DIV-002 AC2 & AC4: at phone size a review of 70 players with five flagged divisions scrolls as one; every row and the accept button are reachable at 44 px', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-webkit', 'the phone layout is checked at phone size');
+  const state = bigState();
+  await fakeAdmin(page, state);
+  await page.goto('/admin/divisions');
+  const card = page.getByRole('region', { name: 'Návrh rozdelenia' });
+  await expect(card.getByText('Návrh pokrýva 70 hráčov.')).toBeVisible();
+  // Five divisions are under three players after accepting: each is flagged with the advice to merge it.
+  await expect(card.getByText(/má po potvrdení málo hráčov/)).toHaveCount(5);
+
+  await card.getByRole('button', { name: 'Zobraziť návrh a potvrdiť' }).click();
+  const dialog = page.getByRole('dialog');
+  const rows = dialog.locator('.admin-split-rows');
+  // The rows do not make a box of their own: the dialog scrolls as one.
+  await expect(rows).toHaveCSS('max-height', 'none');
+  await expect(rows.locator('li')).toHaveCount(70);
+
+  const last = dialog.getByRole('combobox', { name: 'Kategória pre Hráč Číslo 70' });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  const select = await last.boundingBox();
+  expect(select?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+  const accept = dialog.getByRole('button', { name: 'Potvrdiť zaradenie' });
+  await accept.scrollIntoViewIfNeeded();
+  await expect(accept).toBeInViewport();
+  const button = await accept.boundingBox();
+  expect(button?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await accept.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Zaradených 70 hráčov.' })).toBeVisible();
+  expect(state.accepts[0].assignments).toHaveLength(70);
+});

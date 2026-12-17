@@ -22,6 +22,12 @@ interface SplitState {
   dropNextAccept?: boolean;
   /** Players the server finds moved by hand when the accept arrives: they are skipped (DIV-002 AC3). */
   moveByHandBeforeAccept?: string[];
+  /** The next accept is applied by the server, and its answer is lost. */
+  applyThenLoseAccept?: boolean;
+  /** Reads of the suggestion and the players answer 500 (the reload after a refusal fails). */
+  failReads?: boolean;
+  /** Reads of the divisions answer this status. */
+  divisionsStatus?: number;
 }
 
 const DETI = 'd-deti';
@@ -72,8 +78,28 @@ function freshState(): SplitState {
   };
 }
 
-/** The suggestion as the server computes it from the state, for the cases where the accept changes the pool. */
+/** The server for the split card: the reads and the accept, answered from `state` the way the server answers. */
 function fakeServer(state: SplitState) {
+  const apply = (assignments: Array<{ playerId: string; divisionId: string; manual: boolean }>) => {
+    const skippedManual: string[] = [];
+    let assignedCount = 0;
+    for (const id of state.moveByHandBeforeAccept ?? []) {
+      const p = state.players.find((x) => x.id === id);
+      if (p) p.divisionManual = true;
+    }
+    for (const item of assignments) {
+      const p = state.players.find((x) => x.id === item.playerId);
+      if (!p) return { status: 404, body: { code: 'NOT_FOUND' } };
+      if (p.divisionManual) {
+        skippedManual.push(p.id);
+        continue;
+      }
+      p.divisionId = item.divisionId;
+      p.divisionManual = item.manual;
+      assignedCount += 1;
+    }
+    return { status: 200, body: { assignedCount, manualCount: 0, skippedManual, assignments: [] } };
+  };
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
@@ -82,11 +108,21 @@ function fakeServer(state: SplitState) {
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     state.calls.push({ method, path: url.pathname, requestId: headers.get('X-Request-ID') ?? '', body });
 
-    if (method === 'GET' && url.pathname === '/api/admin/divisions') return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
-    if (method === 'GET' && url.pathname === '/api/admin/players') return reply(200, { players: state.players });
-    if (method === 'GET' && url.pathname === '/api/admin/divisions/suggestion') return reply(200, state.suggestion);
+    if (method === 'GET' && url.pathname === '/api/admin/divisions') {
+      if (state.divisionsStatus) return reply(state.divisionsStatus, { code: 'INTERNAL_ERROR' });
+      return reply(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
+    }
+    if (method === 'GET' && url.pathname === '/api/admin/players') {
+      if (state.failReads) return reply(500, { code: 'INTERNAL_ERROR' });
+      return reply(200, { players: state.players });
+    }
+    if (method === 'GET' && url.pathname === '/api/admin/divisions/suggestion') {
+      if (state.failReads) return reply(500, { code: 'INTERNAL_ERROR' });
+      return reply(200, state.suggestion);
+    }
 
     if (method === 'POST' && url.pathname === '/api/admin/divisions/suggestion/accept') {
+      const assignments = (body as { assignments: Array<{ playerId: string; divisionId: string; manual: boolean }> }).assignments;
       if (state.dropNextAccept) {
         state.dropNextAccept = false;
         throw new TypeError('Failed to fetch');
@@ -96,24 +132,12 @@ function fakeServer(state: SplitState) {
         state.acceptRefusal = undefined;
         return reply(refusal.status, { code: refusal.code, field: refusal.field });
       }
-      const assignments = (body as { assignments: Array<{ playerId: string; divisionId: string; manual: boolean }> }).assignments;
-      const skippedManual: string[] = [];
-      let assignedCount = 0;
-      for (const id of state.moveByHandBeforeAccept ?? []) {
-        const p = state.players.find((x) => x.id === id);
-        if (p) p.divisionManual = true;
+      const result = apply(assignments);
+      if (state.applyThenLoseAccept) {
+        state.applyThenLoseAccept = false;
+        throw new TypeError('Failed to fetch');
       }
-      for (const item of assignments) {
-        const p = state.players.find((x) => x.id === item.playerId);
-        if (!p) return reply(404, { code: 'NOT_FOUND' });
-        if (p.divisionManual) {
-          skippedManual.push(p.id);
-          continue;
-        }
-        p.divisionId = item.divisionId;
-        assignedCount += 1;
-      }
-      return reply(200, { assignedCount, manualCount: 0, skippedManual, assignments: [] });
+      return reply(result.status, result.body);
     }
     throw new Error(`unexpected ${method} ${url.pathname}`);
   });
@@ -170,11 +194,13 @@ describe('DIV-002 AC1: the card says how many players the suggestion covers, the
 
   it('DIV-002 AC1: when there is nothing to suggest the card says so quietly and shows no dead button', async () => {
     const state = freshState();
+    state.players = state.players.map((p) => ({ ...p, divisionId: DETI }));
     state.suggestion = { assignments: [], counts: [{ divisionId: DETI, count: 0 }], unplaced: [], flagged: [DETI] };
     fakeServer(state);
     renderScreen();
     const region = await card();
-    expect(await within(region).findByText('Nie je čo navrhnúť: všetci hráči už majú kategóriu.')).toBeInTheDocument();
+    expect(await within(region).findByText('Všetci aktívni hráči už majú kategóriu: nie je čo navrhnúť.')).toBeInTheDocument();
+    expect(within(region).queryByText('NÁVRH PRIPRAVENÝ')).toBeNull();
     expect(within(region).queryByRole('button', { name: 'Zobraziť návrh a potvrdiť' })).toBeNull();
   });
 });
@@ -210,17 +236,34 @@ describe('DIV-002 AC2: the admin changes, leaves out or ignores; nothing is assi
     ]));
   });
 
-  it('DIV-002 AC2: after an accept the message says how many were assigned, moves the focus to it, and shows the new counts', async () => {
+  it('DIV-002 AC2: after an accept the message says how many were assigned, moves the focus to it, and shows the counts as they now are', async () => {
     const state = freshState();
     fakeServer(state);
     renderScreen();
     const dialog = await openReview();
+    // Leave Ľubomír out: the suggestion counted him in Muži 18–35 (3), the accept leaves that division with 2.
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Kategória pre Ľubomír Baláž' }), { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
-    const message = await screen.findByText('Zaradených 5 hráčov.');
+    const message = await screen.findByText('Zaradení 4 hráči.');
     expect(message).toHaveAttribute('role', 'status');
     await waitFor(() => expect(message).toHaveFocus());
-    expect(state.players.find((p) => p.id === 'p-jozef')?.divisionId).toBe(MUZI);
-    expect((await within(await card()).findAllByText('Muži 18–35: 3')).length).toBeGreaterThan(0);
+    const region = await card();
+    const counts = await within(region).findByRole('list', { name: 'Počty hráčov podľa kategórií' });
+    expect(within(counts).getByText('Muži 18–35: 2')).toBeInTheDocument();
+    expect(within(counts).queryByText('Muži 18–35: 3')).toBeNull();
+  });
+
+  it('DIV-002 AC2: opening a new review takes the counts after the last accept away', async () => {
+    fakeServer(freshState());
+    renderScreen();
+    const dialog = await openReview();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
+    await screen.findByText('Zaradených 5 hráčov.');
+    const region = await card();
+    await waitFor(() => expect(within(region).getByRole('list', { name: 'Počty hráčov podľa kategórií' })).toBeInTheDocument());
+    fireEvent.click(await within(region).findByRole('button', { name: 'Zobraziť návrh a potvrdiť' }));
+    await screen.findByRole('dialog');
+    expect(within(region).queryByRole('list', { name: 'Počty hráčov podľa kategórií' })).toBeNull();
   });
 });
 
@@ -331,6 +374,8 @@ describe('DIV-002 AC2: the review is what the admin saw; edits survive a backgro
     const client = renderScreen();
     const dialog = await openReview();
     state.divisions = state.divisions.map((d) => (d.id === MUZI ? { ...d, stage: 'started' } : d));
+    // The server no longer suggests the started division (its counts list leaves it out).
+    state.suggestion = { ...state.suggestion, counts: state.suggestion.counts.filter((c) => c.divisionId !== MUZI) };
     await act(async () => {
       await client.invalidateQueries({ queryKey: ['admin', 'divisions'] });
     });
@@ -351,5 +396,115 @@ describe('DIV-002 AC2: the review is what the admin saw; edits survive a backgro
     fireEvent.click(accept);
     expect(await screen.findByText('Zaradených 5 hráčov.')).toBeInTheDocument();
     expect(acceptCalls(state)).toHaveLength(1);
+  });
+});
+
+describe('DIV-002 AC2-3: a lost answer and a failed reload say only what is known', () => {
+  it('DIV-002 AC2: a lost answer that the server did store closes the review and says the split was stored', async () => {
+    const state = freshState();
+    state.applyThenLoseAccept = true;
+    fakeServer(state);
+    renderScreen();
+    const dialog = await openReview();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
+    expect(await screen.findByText('Návrh bol uložený: zaradených 5 hráčov.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(acceptCalls(state)).toHaveLength(1);
+    expect(state.players.find((p) => p.id === 'p-jozef')?.divisionId).toBe(MUZI);
+  });
+
+  it('DIV-002 AC2: a lost answer that the server did not store says the list was read again', async () => {
+    const state = freshState();
+    state.dropNextAccept = true;
+    fakeServer(state);
+    renderScreen();
+    const dialog = await openReview();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
+    expect(await within(dialog).findByText(/Odpoveď nepríde.*Zoznam sa znovu načítal\./)).toBeInTheDocument();
+    expect(state.players.every((p) => p.divisionId === null)).toBe(true);
+  });
+
+  it('DIV-002 AC2: a refusal whose reload fails does not claim the list was read again', async () => {
+    const state = freshState();
+    state.acceptRefusal = { status: 409, code: 'MATCH_LOCKED' };
+    fakeServer(state);
+    renderScreen();
+    const dialog = await openReview();
+    state.failReads = true;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
+    expect(await within(dialog).findByText(/Kategória medzitým začala/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Zoznam sa nepodarilo načítať/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Zoznam sa znovu načítal/)).toBeNull();
+  });
+});
+
+describe('DIV-002 AC2: edits survive a background refetch with changed data; focus is never lost', () => {
+  it('DIV-002 AC2: an edit survives a refetch that brings an unrelated waiting player, and the review is not called stale', async () => {
+    const state = freshState();
+    fakeServer(state);
+    const client = renderScreen();
+    const dialog = await openReview();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Kategória pre Dušan Hudák' }), { target: { value: DETI } });
+    state.players = [
+      ...state.players,
+      { id: 'p-waiting', name: 'Peter Mäsiar', age: 20, sex: 'M', status: 'waitlist', divisionId: null, divisionManual: false, phone: null, email: null },
+    ];
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['admin', 'divisions'] });
+    });
+    expect(within(dialog).getByRole('combobox', { name: 'Kategória pre Dušan Hudák' })).toHaveValue(DETI);
+    expect(within(dialog).queryByText(/Návrh sa medzitým zmenil/)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' })).toBeEnabled();
+  });
+
+  it('DIV-002 AC2: after a refusal the focus is on the safe default in the dialog', async () => {
+    const state = freshState();
+    state.acceptRefusal = { status: 409, code: 'MATCH_LOCKED' };
+    fakeServer(state);
+    renderScreen();
+    const dialog = await openReview();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Potvrdiť zaradenie' }));
+    await within(dialog).findByText(/Kategória medzitým začala/);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zavrieť bez zmeny' })).toHaveFocus());
+  });
+
+  it('DIV-002 AC2: when the review turns stale the focus goes to its refresh, and after the refresh to the safe default', async () => {
+    const state = freshState();
+    fakeServer(state);
+    const client = renderScreen();
+    const dialog = await openReview();
+    state.divisions = state.divisions.map((d) => (d.id === MUZI ? { ...d, stage: 'started' } : d));
+    state.suggestion = { ...state.suggestion, counts: state.suggestion.counts.filter((c) => c.divisionId !== MUZI) };
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['admin', 'divisions'] });
+    });
+    const refresh = await within(dialog).findByRole('button', { name: 'Obnoviť návrh' });
+    await waitFor(() => expect(refresh).toHaveFocus());
+    fireEvent.click(refresh);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zavrieť bez zmeny' })).toHaveFocus());
+  });
+});
+
+describe('DIV-002 AC1: the card states only what is true', () => {
+  it('DIV-002 AC1: a failed divisions read shows the error with a retry, not the loading text', async () => {
+    const state = freshState();
+    state.divisionsStatus = 500;
+    fakeServer(state);
+    renderScreen();
+    const region = await card();
+    expect(await within(region).findByText('Návrh sa nepodarilo načítať.')).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Obnoviť návrh' })).toBeInTheDocument();
+    expect(within(region).queryByText('Načítava sa návrh…')).toBeNull();
+  });
+
+  it('DIV-002 AC1: with only waiting players the card says nobody waits, and shows no pill', async () => {
+    const state = freshState();
+    state.players = state.players.map((p) => ({ ...p, status: 'waitlist' }));
+    state.suggestion = { assignments: [], counts: [{ divisionId: DETI, count: 0 }], unplaced: [], flagged: [] };
+    fakeServer(state);
+    renderScreen();
+    const region = await card();
+    expect(await within(region).findByText('Na zaradenie teraz nečakajú žiadni aktívni hráči.')).toBeInTheDocument();
+    expect(within(region).queryByText('NÁVRH PRIPRAVENÝ')).toBeNull();
   });
 });
