@@ -68,3 +68,34 @@
 @media (max-width: 600px) {
   .admin-setup .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The tables panel (TAB-001 item 1), composed from the panel, field and button classes above. Each row is a rename form
+   with its remove button under it; the list stacks on a phone and sits in rows from 600 px up. */
+.admin-setup .admin-tables-count { margin: 0; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-tables-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.admin-setup .admin-tables-row { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 4px; padding: 10px; }
+.admin-setup .admin-tables-rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.admin-setup .admin-tables-rename .admin-field { flex: 1 1 200px; }
+.admin-setup .admin-tables-status { margin: 0; color: var(--muted-foreground); font: 600 13px 'Geist', sans-serif; }
+.admin-setup .admin-tables-row > .admin-secondary-button { align-self: flex-start; }
+.admin-setup .admin-tables-add { display: flex; flex-direction: column; gap: 8px; }
+.admin-setup .admin-tables-add .admin-primary-button svg { width: 14px; height: 14px; }
+.admin-setup .admin-secondary-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-setup .admin-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--background), transparent 15%); }
+.admin-setup .admin-dialog { width: min(480px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 7px; padding: 16px; background: var(--surface); color: var(--foreground); }
+.admin-setup .admin-dialog-heading { display: flex; align-items: center; gap: 9px; }
+.admin-setup .admin-dialog-heading svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--danger); }
+.admin-setup .admin-dialog-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.admin-setup .admin-dialog-text { display: flex; flex-direction: column; gap: 8px; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; }
+.admin-setup .admin-dialog-text p { margin: 0; }
+.admin-setup .admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.admin-setup .admin-dialog-actions .admin-primary-button { align-self: auto; }
+.admin-setup .admin-icon-button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
+.admin-setup .admin-icon-button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-setup .admin-icon-button svg { width: 15px; height: 15px; }
+@media (min-width: 601px) {
+  .admin-setup .admin-tables-row { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+  .admin-setup .admin-tables-row > .admin-tables-rename { flex: 1 1 320px; }
+  .admin-setup .admin-tables-row > .admin-tables-status { flex: 0 0 auto; }
+  .admin-setup .admin-tables-row > .admin-secondary-button { align-self: flex-end; }
+}

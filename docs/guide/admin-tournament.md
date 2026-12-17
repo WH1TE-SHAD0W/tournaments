@@ -1,7 +1,7 @@
 # Admin: tournament setup
 
 For the console's setup screen, **Nastavenie** (ADM-002 AC1, ADM-004). It holds the tournament's name,
-venue and date, and the shared referee PIN.
+venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 
 ## Change the details
 1. Open **Nastavenie**. The form shows the saved name, venue and date.

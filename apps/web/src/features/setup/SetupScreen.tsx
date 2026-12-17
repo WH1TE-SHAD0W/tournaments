@@ -12,6 +12,7 @@ import { fetchSetup, saveSetup, setupKey, type SetupRecord } from './setup-api';
 import { RefereePinPanel, type PinNotice } from './RefereePinPanel';
 import { MatchFormatPanel } from './MatchFormatPanel';
 import { DivisionFormatPanel } from './DivisionFormatPanel';
+import { TablesPanel } from './TablesPanel';
 import {
   changedDetails,
   checkSetupForm,
@@ -230,6 +231,7 @@ export function SetupScreen() {
           </form>
         </section>
       )}
+      {form && <TablesPanel />}
       {form && record && (
         <RefereePinPanel
           record={record}
