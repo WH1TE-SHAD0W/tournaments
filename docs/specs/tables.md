@@ -11,7 +11,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-001 The admin defines the tables
 - **Status:** accepted
-- **Delivered by:** items 2 and 3 server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); items 1 and the screen wait for their issues
+- **Delivered by:** item 2 and item 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); items 1 and the screen wait for their issues
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of

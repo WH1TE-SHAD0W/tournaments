@@ -110,15 +110,18 @@ describe('TAB-001 & PLT-001: tables routes', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-001 AC2: `free` cannot be set while a match is in play at the table; an unknown tournament is 404 and a NUL in a path id is 400', async () => {
+  it('TAB-001 AC2: `free` cannot be set by hand from in_play (out of service it comes back as in_play); an unknown tournament is 404 and a NUL in a path id is 400', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { app } = await setup(db);
       await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Open' });
       await db.insert(matches).values({ id: crypto.randomUUID(), divisionId: 'd1', stage: 'group', round: 1, tableId: 'tbl-1', status: 'in_play', bestOf: 3 });
-      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 'tbl-1'));
+      await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 'tbl-1'));
       expect(await call(app, 'PATCH', '/tbl-1', { status: 'free' })).toMatchObject({ status: 409, body: { code: 'INVALID_STATE', field: 'status' } });
-      expect((await db.select().from(tables).where(eq(tables.id, 'tbl-1')))[0].status).toBe('out_of_service');
+      expect((await db.select().from(tables).where(eq(tables.id, 'tbl-1')))[0].status).toBe('in_play');
+      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 'tbl-1'));
+      expect(await call(app, 'PATCH', '/tbl-1', { status: 'free' })).toMatchObject({ status: 200, body: { status: 'in_play' } });
+      expect(await call(app, 'POST', '/', { label: 'Stôl 5', tournamentId: 'a\u0000b' })).toMatchObject({ status: 400 });
       expect(await call(app, 'POST', '/', { label: 'Stôl 5', tournamentId: 'no-such-tournament' })).toMatchObject({ status: 404, body: { code: 'NOT_FOUND', field: 'tournamentId' } });
       expect((await call(app, 'PATCH', '/a%00b', { label: 'X' })).status).toBe(400);
       expect((await call(app, 'DELETE', '/a%00b')).status).toBe(400);

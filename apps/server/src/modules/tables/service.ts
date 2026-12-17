@@ -416,19 +416,24 @@ export const tablesService = {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
 
-      // `free` cannot be set by hand while a match is being played at the table.
+      // `free` cannot be set by hand from in_play. A table out of service with a match in play comes
+      // back in service as in_play (TAB-001 item 2: back at any time), because the match is still there.
+      let nextStatus: 'free' | 'in_play' | 'out_of_service' | undefined = input.status;
       if (input.status === 'free' && before.status !== 'free') {
         const playing = await tx
           .select({ id: matches.id })
           .from(matches)
           .where(and(eq(matches.tableId, id), eq(matches.status, 'in_play')))
           .limit(1);
-        if (playing.length > 0) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+        if (playing.length > 0) {
+          if (before.status === 'in_play') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'status');
+          nextStatus = 'in_play';
+        }
       }
 
       const updateData: Record<string, unknown> = {};
       if (input.label !== undefined) updateData.label = input.label;
-      if (input.status !== undefined) updateData.status = input.status;
+      if (nextStatus !== undefined) updateData.status = nextStatus;
 
       await tx.update(tables).set(updateData).where(eq(tables.id, id));
 

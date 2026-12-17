@@ -12,7 +12,7 @@ const labelSchema = z.string().trim().min(1).max(40);
 
 /** The server makes table ids; a client's `id` (or `eventSeq`) is ignored. Status cannot be `in_play` by hand. */
 export const createTableSchema = z.object({
-  tournamentId: z.string().min(1).default('current'),
+  tournamentId: idSchema.default('current'),
   label: labelSchema,
   status: z.enum(['free', 'out_of_service']).optional().default('free'),
 });

@@ -74,6 +74,9 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
       const after = await seqOf(db);
       expect(after.get('t1')).toBe(before.get('t1')! + 2); // the status event and the queue event
       expect(after.get('t3')).toBe(before.get('t3')! + 2); // the queue event and the match event (its first match was called)
+      // t2 kept its called head and took released matches behind it: one queue event and nothing else.
+      expect(t2.length).toBeGreaterThan(1);
+      expect(after.get('t2')).toBe(before.get('t2')! + 1);
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'table.release_match');
       expect(audit.map((e) => e.matchId).sort()).toEqual([called, q2, q3].sort());
       expect((await db.select().from(auditEntries)).some((e) => e.what === 'table.update' && e.who === 'admin1@example.test')).toBe(true);
@@ -137,6 +140,33 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
       const after = await seqOf(db);
       expect(after.get('t1')).toBe(before.get('t1'));
       expect(after.get('t2')).toBe(before.get('t2')! + 1); // the label event only
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC2: back in service with a match still in play stores in_play and refills; free by hand from in_play is refused', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, 2);
+      await w.mk('t1', 1, 'in_play');
+      await w.mk('t2', 1, 'called');
+      await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 't1'));
+      // A table in play cannot be freed by hand.
+      await expect(tablesService.updateTable(db, 't1', { status: 'free' })).rejects.toMatchObject({ status: 409 });
+      expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].status).toBe('in_play');
+
+      // Marked out of service by mistake: the match stays, and the admin can undo it.
+      await tablesService.updateTable(db, 't1', { status: 'out_of_service' });
+      const waiting = await w.mk(null, null);
+      const before = await seqOf(db);
+      const back = await tablesService.updateTable(db, 't1', { status: 'free' });
+      expect(back.status).toBe('in_play'); // the match is still being played there
+      expect((await row(db, waiting)).tableId).not.toBeNull(); // the refill dealt it
+      const after = await seqOf(db);
+      expect(after.get('t1')).toBe(before.get('t1')! + 2); // the status event and the queue event
+
+      // With no match in play, free is stored as asked.
+      await tablesService.updateTable(db, 't2', { status: 'out_of_service' });
+      expect((await tablesService.updateTable(db, 't2', { status: 'free' })).status).toBe('free');
     } finally { await cleanup(); }
   }, 60000);
 });
