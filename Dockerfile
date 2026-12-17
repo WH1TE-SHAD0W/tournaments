@@ -27,6 +27,8 @@ COPY --from=builder --chown=node:node /prod/server/node_modules ./apps/server/no
 # from node_modules; overlay the compiled build (index.js and a manifest pointing at it).
 COPY --from=builder --chown=node:node /app/packages/rules/dist ./apps/server/node_modules/@tournaments/rules
 COPY --from=builder --chown=node:node /app/apps/server/dist ./apps/server/dist
+# SQL migration files, applied by apps/server/dist/db/migrate.js (PLT-008 AC2).
+COPY --from=builder --chown=node:node /app/apps/server/migrations ./apps/server/migrations
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
 
 USER node
