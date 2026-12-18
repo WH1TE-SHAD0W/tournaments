@@ -38,6 +38,8 @@ import { advanceDecidedMatches } from './advance.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
+// BRK-001 item 2: forcing the group stage complete (list, walkover, cancel); the logic lives in forceGroupStage.ts.
+export { forceCancel, forceWalkover, listUnplayedGroupMatches, type CancelResult, type UnplayedMatch, type UnplayedMatchesView } from './forceGroupStage.js';
 import type { CompleteDivisionInput, ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
 
 const DEFAULT_ACTOR = 'admin@tournaments.sk';

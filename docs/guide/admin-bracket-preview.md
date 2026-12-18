@@ -70,6 +70,19 @@ Press **Vylosovať nasadenie**: the server draws their order and writes it to th
 - **Pavúk je potvrdený**: the bracket exists; the preview offers no confirmation.
 - **Náhľad pavúka sa nepodarilo načítať**: press **Skúsiť znova**.
 
-(BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3: `apps/web/src/features/playoffs/`; the server answers
-`GET /api/admin/playoffs/:divisionId/qualifiers`, `PUT .../qualifiers-rule`, `GET .../bracket-preview`, `POST .../tie-decider`, `POST .../seed-draw`
-and `POST .../bracket`.)
+## Final placings and completing the division
+Once the bracket is confirmed, **Konečné umiestnenia** appears under it.
+- While the final or the third-place match is unfinished, it says which one, and **Dokončiť kategóriu** is off.
+- When both are decided, places 1 to 4 are listed with full names. Without a third-place match (fewer than four
+  qualifiers) the loser of the match before the final is 3rd and nobody is 4th; with only a final there are places 1 and 2.
+- **Dokončiť kategóriu** asks first, in a dialog. **Dokončiť** fixes the places and moves the division to completed; they
+  feed the results export and the diplomas and do not change after that.
+- **Výsledok pavúka sa medzitým zmenil.** A result was corrected since you looked. Check the places and complete again.
+- If the answer does not arrive, the dialog stays open; pressing **Dokončiť** again sends the same request, and the server
+  does not apply it twice.
+- **Umiestnenia sa nepodarilo načítať** means the places could not be read, not that they are undecided: press
+  **Skúsiť znova**.
+
+(BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3, BRK-006 item 1: `apps/web/src/features/playoffs/`; the server answers
+`GET /api/admin/playoffs/:divisionId/qualifiers`, `PUT .../qualifiers-rule`, `GET .../bracket-preview`, `POST .../tie-decider`, `POST .../seed-draw`,
+`POST .../bracket`, `GET .../placings` and `POST .../complete`.)

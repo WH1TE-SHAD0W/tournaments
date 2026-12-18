@@ -167,3 +167,38 @@ export function suggestedTotal(players: number): number | null {
   while (total * 2 <= players) total *= 2;
   return total;
 }
+
+/** BRK-006 item 1: the text that says why the placings are not fixed yet, keyed by the server's reason. */
+export type WaitingKey =
+  | 'placings.waiting.final_not_decided'
+  | 'placings.waiting.third_place_not_decided'
+  | 'placings.waiting.no_final'
+  | 'placings.waiting.winner_not_in_match'
+  | 'placings.waiting.other';
+
+export function waitingKey(reason: string | null): WaitingKey {
+  switch (reason) {
+    case 'final_not_decided':
+    case 'third_place_not_decided':
+    case 'no_final':
+    case 'winner_not_in_match':
+      return `placings.waiting.${reason}`;
+    default:
+      return 'placings.waiting.other';
+  }
+}
+
+export type CompleteFailureKey = WaitingKey | 'placings.complete.stale' | 'placings.complete.stage' | 'placings.complete.notFound';
+
+/**
+ * BRK-006 item 1: what a refused completion says, by the server's code and field (`completeDivision`, service.ts):
+ * `STALE_VERSION` (a result changed since the admin looked), `INVALID_STATE` with `stage` (not in its playoffs or
+ * already complete) or with the reason the placings are not fixed, and `NOT_FOUND`. Any other code keeps the shared
+ * error text (`key` null).
+ */
+export function completeFailure(code: string, field: string | undefined): { key: CompleteFailureKey | null; code: string } {
+  if (code === 'STALE_VERSION') return { key: 'placings.complete.stale', code };
+  if (code === 'NOT_FOUND') return { key: 'placings.complete.notFound', code };
+  if (code === 'INVALID_STATE') return { key: field === 'stage' ? 'placings.complete.stage' : waitingKey(field ?? null), code };
+  return { key: null, code };
+}

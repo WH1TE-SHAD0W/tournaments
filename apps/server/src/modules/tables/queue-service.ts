@@ -22,7 +22,8 @@ import type { QueueChangeInput } from './validation.js';
 export type QueueChangeReason =
   | { code: 'player_clash'; playerId: string; matchId: string; clashingMatchId: string }
   | { code: 'match_in_play'; matchId: string }
-  | { code: 'table_out_of_service'; tableId: string };
+  | { code: 'table_out_of_service'; tableId: string }
+  | { code: 'group_started'; groupId: string };
 
 /** A 409 that carries the reason of a refused queue change. */
 export class QueueChangeRefusedError extends AppError {

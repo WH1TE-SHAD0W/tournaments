@@ -152,6 +152,15 @@
 .bracket-confirm-why { display: flex; flex: 1; align-items: center; gap: 6px; margin: 0; color: var(--muted-foreground); font-size: 13px; }
 .bracket-confirm-why svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
 
+/* BRK-006 item 1: the final placings, composed from the panel, the player rows, the status dot and the trophy/medal. */
+.bracket-placings { display: flex; flex-direction: column; gap: 10px; }
+.bracket-placings-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.bracket-screen .bracket-placings-status-fixed i, .bracket-screen .bracket-placings-status-completed i { background: var(--success); }
+.bracket-screen .bracket-placings-status-waiting i { background: var(--warning); }
+.bracket-placing-mark { color: var(--muted-foreground); }
+.bracket-placing-1 { color: var(--primary); }
+.bracket-confirm .admin-small-primary svg { width: 14px; height: 14px; }
+
 @media (max-width: 760px) {
   .bracket-screen .admin-bracket-toolbar { align-items: stretch; flex-direction: column; }
   .bracket-toolbar-tools, .bracket-screen .admin-select-wrap, .bracket-screen .admin-select-wrap select { width: 100%; }

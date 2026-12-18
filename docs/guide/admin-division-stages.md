@@ -17,4 +17,4 @@ The card shows the stage with its current step marked, and one button for the ne
 
 A hand-placed player who does not fit the new group count refuses the start; adjust the places on the Skupiny screen first. If the groups are not yet drawn, a player has no group, the division is empty, another admin has already moved it, or the answer does not arrive, the screen says so and reloads the list. After a lost answer, the same move is sent again and the server does not apply it twice.
 
-The move to **Play-off** and to completed is not offered yet: the bracket comes first.
+The move to **Play-off** and to completed is not offered here: confirming the bracket moves a division to its play-off, and **Dokončiť kategóriu** under the bracket preview completes it (`admin-bracket-preview.md`).

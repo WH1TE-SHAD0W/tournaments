@@ -27,12 +27,22 @@ the division. The console section **Hlásenia** (`/admin/issues`) is still a pla
   still there: the same request is sent, so it is resolved once.
 - A flag that is already resolved or no longer exists simply leaves the list.
 
+Each group plays all its matches on one table: when a division starts, the app gives each group a table, and a table
+with several groups plays them one after another. A table that runs out takes a whole group that has not started from
+a busier table, or else shares a group already in play. Deleting a table gives its groups a new table.
+The board's answer lists each table's groups in that order, and the admin can move a whole group to another in-service
+table until its first match goes in play: it waits behind the groups already there, and its queued matches leave the old
+table. A group that has started stays where it is; its single matches can still be moved one by one. (The control for
+this on the board comes with #932; the server answers `POST /api/admin/tables/group-moves`.)
+
 ## Taking a table out of service
 Every table card has a button under it.
 - **Mimo prevádzky** asks first (**Vyradiť stôl … z prevádzky?**). Confirming takes the table out: it gets no new
-  matches, its waiting matches go back among the unassigned ones and are dealt to other tables (called players are no
-  longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
-- **Vrátiť do prevádzky** on a table out of service puts it back at once; matches are dealt to it again. With a match
+  matches, its groups move to the least busy tables (one by one, in the order they stood there; a group already in
+  play takes its remaining matches with it), its playoff matches go back among the unassigned ones and are dealt to
+  other tables (called players are no longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
+- **Vrátiť do prevádzky** on a table out of service puts it back at once; it gets no groups back but takes work as a
+  table that has run out (a group waiting on a busier table, or matches of a group in play). With a match
   still being played it comes back as **NAŽIVO**.
 - **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
   zmenil.**: no answer arrived. The board is read again either way.
