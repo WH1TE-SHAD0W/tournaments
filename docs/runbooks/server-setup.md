@@ -243,6 +243,19 @@ cd ~/src/tournaments/compose/ansible
 `PLAY RECAP` with `failed=0`. Run the same playbook a second time: the recap must show `changed=0`.
 Do not run it against the staging or production VM until you have checked it on a disposable system.
 
+**Clean up the disposable test system.** The check for #833 ran on Docker containers on the developer's
+machine, named `tournaments-833-*`. Remove them on that machine when you no longer need them. These
+commands touch only those test objects, never the app's containers, volumes or backups:
+
+```
+docker rm -f tournaments-833-ctl tournaments-833-vm tournaments-833-vm22 tournaments-833-vmb tournaments-833-vm22b
+docker network rm tournaments-833-net
+docker image rm tournaments-833-base:24.04 tournaments-833-base:22.04
+```
+
+Check that nothing is left: `docker ps -a --filter name=tournaments-833` and
+`docker images "tournaments-833-*"` print only their header lines.
+
 Then create the `.env` on the VM by hand (step 7). Ansible does not do it:
 
 ```
