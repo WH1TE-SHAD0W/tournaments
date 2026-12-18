@@ -22,7 +22,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 (the screens) waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in TV mode and in the admin preview waits for its issues
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
