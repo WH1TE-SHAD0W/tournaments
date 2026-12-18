@@ -16,7 +16,8 @@ is the same for every tournament, needs no login and loads no data.
 
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
 "NAŽIVO" (in play) or "MIMO PREVÁDZKY" (out of service). A table in play shows both players with the sets
-they have won and the set in play with its points, live tap by tap. Under it, "ĎALŠÍ ZÁPAS" names the next
+they have won and the set in play with its points, live tap by tap, and beside a name any yellow or red card
+the player has been given and a timer icon once they have used their time-out (DSH-002 item 2). Under it, "ĎALŠÍ ZÁPAS" names the next
 match of that table's own queue, marked "VYHLÁSENÝ" once it is called; an empty queue says so. A list
 that cannot be loaded says so, with "Skúsiť znova".
 

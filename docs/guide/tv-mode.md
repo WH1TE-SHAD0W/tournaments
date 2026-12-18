@@ -29,6 +29,11 @@ over, the running times stop and the finished sets stay until the table moves on
 early (SCO-009 item 1). The end time comes from the server, and the screen reads the server's clock from each
 answer, so a venue computer whose clock is a few minutes off still counts down the right time.
 
+**Cards and used time-outs.** Beside each player's name the card shows a yellow or red card once the referee gives
+it (SCO-016 item 7), and a timer icon once that player has used their time-out (SCO-009 item 6). The timer icon
+follows the tournament's setting **Ukazovať na TV využitý oddychový čas** (on by default; see
+[admin-tournament.md](admin-tournament.md)); the cards always show.
+
 **More than 6 tables.** Up to 6 tables fit on one page. With 7 to 10 tables the cards are split evenly over
 two pages (7 tables: 4 and 3; 10 tables: 5 and 5) and the pages alternate every 15 seconds; a **STRANA 1 / 2**
 pill under the title says which page is on screen. Both pages stay live while the other one shows (DSH-007

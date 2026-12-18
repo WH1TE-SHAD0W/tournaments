@@ -104,10 +104,15 @@ of every set, the deciding one included.
 - **Nahlásiť problém** (on the scoring screen): choose injury, dispute or table problem, check the name, and send it to
   the organisers. There is no note field. A match that is over cannot be flagged.
 
-- **Oddychový čas** (on the scoring screen, when no point waits): starts a one-minute countdown that fills the phone.
-  **Ukončiť oddychový čas** ends it early. When the minute is over the screen goes back to scoring by itself. The
-  countdown runs on the server's clock, so a phone clock that is minutes off does not change it. Another start while
-  one runs shows the running countdown; a cancel with nothing running says so.
+- **Oddychový čas** (in each player's row under their panel, when no point waits): asks **Spustiť oddychový čas** for
+  that player, then starts a one-minute countdown that fills the phone. **Ukončiť oddychový čas** ends it early. When
+  the minute is over the screen goes back to scoring by itself. The countdown runs on the server's clock, so a phone
+  clock that is minutes off does not change it. Each player has one timeout per match: once used, their button is
+  greyed (**Oddychový čas využitý**), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
+- **Žltá karta** and **Červená karta** (in the same row): each asks a confirmation naming the player. A yellow card
+  changes nothing but shows in colour on the phone, the Tables tab and the TV; tapping it again takes it back. A red
+  card ends the match at once as a walkover for the opponent, whom the confirmation names, and returns to the list
+  (SCO-016). A red card cannot be taken back here; an admin corrects the result if needed.
 - **Zaznamenať odstúpenie** (on the scoring screen, in play): choose the player who retires. The other player is
   shown as the winner before you confirm; the sets and points so far stay recorded. On success the list says the
   retirement is recorded. If the send gets no answer, the choice stays and **Odoslať znova** sends the same record again.

@@ -38,6 +38,11 @@ venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 - **Nastavenie radov sa nezmenilo.**: the switch is as saved, so nothing is sent. **Spojenie zlyhalo a nevieme, či sa
   nastavenie uložilo.**: press **Skúsiť znova**; the same request is sent, so it is saved once.
 
+## The time-out icon on the TV
+- **Ukazovať na TV využitý oddychový čas** (panel **TV režim**), on by default. When it is on, the TV card shows a
+  timer icon beside a player who has used their time-out; when it is off, it does not. Cards always show. **Uložiť TV
+  režim** saves it, and the TV follows within a minute (ADM-002 item 1).
+
 Each save changes only the values you changed. If the screen says **Údaje medzitým zmenil iný správca**, another admin saved first: your typed values stay, so check them and save again.
 
 ## Limits

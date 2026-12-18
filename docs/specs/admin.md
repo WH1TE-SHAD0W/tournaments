@@ -37,7 +37,7 @@ and manage every tournament.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
-- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`)
+- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`); item 1 for the TV timeout icon (`tvTimeoutIcon`) by #1076 (`TvSettingsPanel.tsx`, `resolveTvTimeoutIcon`)
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
@@ -54,7 +54,7 @@ and manage every tournament.
   tournaments, each owned by one organiser, with a generated ID.
   2026-12-18: owner's answer on #1001: item 4 added: the ID is 10 random lowercase letters and digits.
   2026-12-18: owner decisions on #1076: item 1 adds the TV timeout-icon setting, on by default
-  (settled by default, 2026-12-18).
+  (settled by default, 2026-12-18). 2026-12-18: the TV timeout icon of item 1 delivered by #1076.
 
 ### ADM-003 Players list
 - **Status:** accepted
