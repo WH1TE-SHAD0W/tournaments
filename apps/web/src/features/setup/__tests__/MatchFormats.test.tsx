@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { SetupScreen } from '../SetupScreen';
@@ -68,6 +68,20 @@ function renderScreen() {
   return client;
 }
 
+/**
+ * Runs a cache change and resolves once TanStack Query has told the screen about it. Query notifications go out on
+ * the library's own scheduler (a `setTimeout(0)`), which `act` does not wait for, so without this a click right after
+ * the change can still run against the previous render (#953). The resolve joins the same batch, after the observers.
+ */
+function setAndDeliver(change: () => void): Promise<void> {
+  return new Promise((resolve) => {
+    notifyManager.batch(() => {
+      change();
+      notifyManager.schedule(resolve);
+    });
+  });
+}
+
 /** The accessible name of a division's edit button (its aria-label). */
 const editName = (division: string) => `Upraviť formát ${division}`;
 
@@ -123,7 +137,7 @@ describe('DIV-010 AC1: the tournament sets best-of per stage and round', () => {
     // Another change of the same tournament that leaves the formats as the admin saw them moves the version.
     await act(async () => {
       const current = client.getQueryData<Stored>(['admin', 'setup']);
-      client.setQueryData(['admin', 'setup'], { ...current, version: 'v1b' });
+      await setAndDeliver(() => client.setQueryData(['admin', 'setup'], { ...current, version: 'v1b' }));
     });
     fireEvent.click(screen.getByRole('button', { name: /Uložiť formát zápasov/ }));
     await waitFor(() => expect(calls).toHaveLength(1));
