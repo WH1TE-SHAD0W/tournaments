@@ -11,7 +11,16 @@ export interface AdminDivision {
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
   /** DIV-005 item 3: the admin's choice under 6 players; null until chosen. */
   smallDivisionChoice?: SmallDivisionChoice | null;
+  /** DIV-005 AC1: the target group size (the server's default is 4). */
+  groupSize?: number;
+  /** DIV-005 AC1: a fixed group count, or null when the target size decides. */
+  groupCount?: number | null;
+  /** DIV-010 AC2: the division's own best-of values (see setup-model.ts). */
+  bestOfOverrides?: Record<string, unknown>;
 }
+
+/** The server's default target group size (DIV-005 AC1). */
+export const DEFAULT_GROUP_SIZE = 4;
 
 /** The two layouts a division under 6 players may take (DIV-005 item 3). */
 export type SmallDivisionChoice = 'one_group' | 'straight_to_bracket';
