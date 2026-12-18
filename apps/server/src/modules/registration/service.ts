@@ -969,7 +969,7 @@ export async function findPlayerByPersonalToken(db: Db, token: string, tournamen
   // REG-003 item 5: under a tournament's `/t/<id>/` only that tournament's players are found.
   const byToken = eq(players.personalTokenHash, hashPersonalToken(token));
   const [row] = await db
-    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId })
+    .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId, tournamentId: players.tournamentId })
     .from(players)
     .where(tournamentId === undefined ? byToken : and(byToken, eq(players.tournamentId, tournamentId)))
     .limit(1);
