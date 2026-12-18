@@ -45,5 +45,8 @@ name, type, nullability, index and stored enum value not written there is a gate
 ## Nullable age and sex (migration 0014, #725)
 `players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). A player deleted under PRV-004 who has results keeps the row with `name` = `Anonymný hráč`, `age`, `sex`, `phone` and `email` null and `personal_token_hash` = `deleted` (no hash shape, so no link matches it; it also marks the row as deleted); a player without results loses the row. No column was added (#372). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
 
+## The group's table (migration 0016, #926)
+`groups.table_id` (text, nullable, no default, no index beyond the foreign key; references `tables.id`, `ON DELETE SET NULL`). The table the whole group plays on (TAB-007 item 7, RUL-012 item 1). Empty until the division starts and the app assigns it; when the table is deleted, the field is cleared and the group is assigned again.
+
 ## Tables as built
 None yet.
