@@ -73,8 +73,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
   2026-12-17: sharing and the 1-second limit settled by default. 2026-12-18: item 3 delivered by #420.
 
 ### LIV-006 Polling fallback
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 for the shared live client (`apps/web/src/lib/live`: the watched tables loaded again every 3 s while the socket is down, `useLiveDownPolling` for shared queries, stopped on reconnect, hidden tab or dispose): #318; item 3 and the screens' use of it still wait for their issues
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 for the shared live client (`apps/web/src/lib/live`: the watched tables loaded again every 3 s while the socket is down, `useLiveDownPolling` for shared queries, stopped on reconnect, hidden tab or dispose): #318; item 3 by #360 (`apps/web/src/features/tv/TvScreen.tsx`: the TV keeps its last data and shows a "BEZ SPOJENIA" badge while the socket is down)
 - **Acceptance:**
   1. While the WebSocket is down, the screen polls the same data every 3 seconds.
   2. When the WebSocket reconnects, polling stops.
@@ -93,7 +93,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-008 Updates arrive within about 2 seconds
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the measurement (each tap's request to its score event on every subscribed screen, the 95th percentile and pass or fail) in `load/run.ts` and `load/report.ts` (#385); met only once the owner's staging run passes (#407)
 - **Acceptance:**
   1. On staging under the LIV-010 load, 95% of score events reach a subscribed screen within 2 seconds
      of the tap's request.
@@ -110,7 +110,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-010 Load: 250 viewers and 10 referees
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the script (`pnpm load`, `load/`) and its seed (#367); item 1 and the staging result of item 2 wait for the owner's staging run (#407)
 - **Acceptance:**
   1. A load test on staging with 250 simulated viewers (TV and phone subscriptions) and 10 referees
      tapping (about 1 to 3 events per second) runs for 15 minutes with no failed taps and meets

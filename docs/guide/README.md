@@ -55,14 +55,16 @@ Pages:
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).
 - `admin-bracket-preview.md`: the bracket preview: the qualifier rule (per group or a total), the qualifiers and the green cut line, the orange tie for the last spot with its flashing notice and decider choice, the seed draw, both bracket modes with the match counts, confirming, and the final placings with completing the division (BRK-002 item 2, BRK-003 item 1, BRK-004, BRK-006 item 1).
-- `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1); open issue flags with resolve (TAB-006 item 2); taking a table out of service and back (TAB-001 item 2); moving, reordering and swapping queued matches (TAB-004).
+- `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1); open issue flags with resolve (TAB-006 item 2); taking a table out of service and back (TAB-001 item 2); moving, reordering and swapping queued matches (TAB-004); taking over a match in play (SCO-004 item 3).
 - `admin-exports.md`: the division exports: the final placings CSV, the results PDF and the top three's diplomas; when they are ready, their columns and pages, the embedded font (ADM-007, ADM-008), and the console's **Export** screen that downloads them and prints the diplomas.
 - `admin-delete-player.md`: deleting a player's data on request: the button and its confirmation on the players screen, what is removed or anonymised, the placeholder name, the refusals (PRV-004 items 1 and 3).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
 - `public-dashboard.md`: the public site's Zápasy, Skupiny, Play-off and Hráč tabs: filters and search, group tables, fixtures and the cut line, the bracket diagram with the third-place match, the match in play and the finalists' paths, the player's own view (DSH-001, DSH-003, DSH-004, DSH-005, DSH-006).
-- `tv-mode.md`: the TV screen for the projector: what it shows, the rotation, no controls (DSH-007 items 1, 4, 5).
+- `tv-mode.md`: the TV screen for the projector: what it shows, the rotation, no controls (DSH-007 items 1, 4, 5, 6; LIV-006 item 3).
+- `load-test.md`: the load test for 250 viewers and 10 referees, and the tap-to-screen delay it reports (LIV-010, LIV-008); details in `load/README.md`.
 - `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002 item 1).
 - `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
+- `offline-app.md`: the app on a phone without signal: what still opens, what never is stored, and what to do when a phone shows an old version (PLT-010 item 2).
 - `quick-start.md`: setting up a development machine.
 - `rehearsal-auto-play.md`: the rehearsal auto-player: playing the called matches through the referee endpoints so the TV, standings and bracket move (PLT-011 item 2).

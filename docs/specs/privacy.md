@@ -17,7 +17,7 @@ everything else is kept to the minimum and removed when no longer needed.
   2. They never return or show age, sex, phone, email, status other than withdrawn, or any token or
      hash; a test checks every public endpoint's response fields.
   3. Sex is visible in the admin console only.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

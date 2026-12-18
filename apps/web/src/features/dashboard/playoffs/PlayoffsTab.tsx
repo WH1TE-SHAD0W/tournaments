@@ -79,7 +79,8 @@ export function PlayoffsTab() {
   );
 }
 
-function DivisionBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
+/** One division's bracket diagram; the Playoffs tab draws one per division and the TV shows one at a time (DSH-007 item 4). */
+export function DivisionBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
   const { t } = useTranslation('dashboard');
   const rounds = division.rounds.filter((r) => r.matches.length > 0);
   const layout = layoutBracket(rounds);

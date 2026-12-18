@@ -50,7 +50,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's list and confirm for item 4 by #395 (`apps/web/src/features/control-room/PendingMovesPanel.tsx` on the control room board; the switch for the setting is not on a screen yet); items 1 to 3 deal by the group's table from #929 (a blocked head swaps across tables only within its group's tables, RUL-013 item 4)
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's list and confirm for item 4 by #395 (`apps/web/src/features/control-room/PendingMovesPanel.tsx` on the control room board); the switch for item 4 on the setup screen by #978 (`apps/web/src/features/setup/QueueSettingsPanel.tsx`); items 1 to 3 deal by the group's table from #929 (a blocked head swaps across tables only within its group's tables, RUL-013 item 4)
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
      Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
@@ -109,8 +109,8 @@ move a whole group before it starts and rearrange single matches at any time.
   2026-12-17: settled by default: of two first matches that share a player the lower table id wins, as RUL-013 item 3 says, so the swap and the call agree (replaces the label order).
 
 ### TAB-006 The live control room
-- **Status:** accepted
-- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) waits for its issue
+- **Status:** implemented
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) by #382 and #403 (`MatchTakeoverControl.tsx`, `POST /api/admin/matches/:id/takeover`)
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live.
@@ -119,6 +119,7 @@ move a whole group before it starts and rearrange single matches at any time.
   3. From the board the admin can take over a locked match (SCO-004), move matches between queues
      (TAB-004) and mark a table out of service (TAB-001).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
+  2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### TAB-007 A group plays all its matches on one table
 - **Status:** accepted

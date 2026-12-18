@@ -37,4 +37,4 @@ Finishing a set writes its Game row (points, started at, ended at) and an audit 
 Cloudflare Workers: one Durable Object per table, Postgres reached through Hyperdrive. Keep the event shape the same so the move is a swap of the transport (LIV-002 AC4).
 
 ## Load
-Design for 250 viewers and 10 referees tapping, about 1 to 3 events per second. Load test on staging; the script and its last result will be kept in `load/` (LIV-010, not built yet).
+Design for 250 viewers and 10 referees tapping, about 1 to 3 events per second. Load test on staging; the script and its last result are kept in `load/` (LIV-010; how to run it: `load/README.md`, `docs/guide/load-test.md`). It reports the 95th percentile of the delay from a tap's request to its event on each subscribed screen (LIV-008) and the failed taps. The staging run is the owner's (#407).

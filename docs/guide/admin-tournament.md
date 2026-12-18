@@ -29,6 +29,15 @@ venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 - **Výhra**, **Prehra v zápase** and **Prehra kontumáciou**: the points for a win, a played loss and a walkover loss (whole numbers from 0; defaults 2, 1 and 0). Saving recalculates the standings.
 - **Poradie kritérií pri rovnosti bodov**: the order in which tied players are ranked, moved up or down one place at a time. The admin's decision or a draw always comes last.
 
+## Tap-to-confirm for the table queues
+- **Potvrdzovať doplnenie a výmeny radov** (panel **Rady zápasov pri stoloch**), off by default. When it is on, a queue
+  is not filled and a blocked first match is not swapped by itself: the changes wait on the control room board under
+  **Doplnenie a výmeny radov** until you press **Potvrdiť priradenie** there (see [admin-control-room.md](admin-control-room.md)).
+  A finished match still moves its queue up and calls the next match.
+- Switching it off and pressing **Uložiť rady** applies everything that waits at once.
+- **Nastavenie radov sa nezmenilo.**: the switch is as saved, so nothing is sent. **Spojenie zlyhalo a nevieme, či sa
+  nastavenie uložilo.**: press **Skúsiť znova**; the same request is sent, so it is saved once.
+
 Each save changes only the values you changed. If the screen says **Údaje medzitým zmenil iný správca**, another admin saved first: your typed values stay, so check them and save again.
 
 ## Limits

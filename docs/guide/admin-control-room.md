@@ -47,6 +47,16 @@ Every table card has a button under it.
 - **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
   zmenil.**: no answer arrived. The board is read again either way.
 
+## Taking over a match in play
+A card with a match being played has **Prevziať zápas** (SCO-004 item 3), whether or not a phone still holds the match.
+- It asks first (**Prevziať zápas na stole …?**). Confirming frees the match from the phone that scores it: that
+  phone's next tap is refused and it says another device now scores the match. The score, the undo history and the
+  referee name on the match stay. A referee then takes the match over from their phone with the usual confirmation.
+  **Zrušiť** or Escape changes nothing. The audit log records it as `admin: <email>`.
+- **Zápas sa medzitým zmenil.**: the match changed since the board was read; the board is read again, so try again.
+  **Zápas sa už nedá prevziať**: it is no longer in play. **Nevieme, či sa zápas prevzal.**: no answer arrived;
+  confirming again sends the same request, so the match is taken over once.
+
 ## Moving a whole group
 Each table card names its groups (**Skupiny: Skupina A, Skupina B**), in the order the table plays them. The
 **Skupiny** panel lists them table by table, with the division, the matches left, **Rozohraná** once a match of the
@@ -97,7 +107,8 @@ nothing of this section is on the board.
   answer arrived; the list is read again, and confirming again sends the same request, so it is applied once.
 - **Nič nečaká na potvrdenie**: the mode is on and nothing waits.
 - The list is read again whenever a table changes, so it follows the hall by itself.
-- Switching the setting on or off is not on the board yet; switching it off applies everything that waits at once.
+- The setting is switched on and off in **Nastavenie**, panel **Rady zápasov pri stoloch** (see
+  [admin-tournament.md](admin-tournament.md)); switching it off applies everything that waits at once.
 
 ## Kept live
 - A point tapped by a referee shows on the table's card at once.
@@ -112,7 +123,7 @@ nothing of this section is on the board.
 - **Zatiaľ žiadne stoly**: the tournament has no tables yet; add them in the setup screen.
 
 ## Not on this board yet
-Taking over a match and the tap-to-confirm switch come with their own issues.
+Taking over a match comes with its own issue.
 
 (TAB-006 items 1 to 3, TAB-001 item 2, TAB-004, TAB-003 item 4: `apps/web/src/features/control-room/`; the server answers
 `GET /api/admin/tables/board` (with each match's version), `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`,

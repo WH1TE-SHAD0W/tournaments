@@ -6,19 +6,24 @@
 All entities live in Postgres. The live state is one overwritten row per match in play.
 
 ## Entities
-| Entity | Fields (outline) |
+The tables, columns, stored values and indexes as built are in [data-model.md](data-model.md); that page
+wins over this outline. Where each planned entity lives:
+
+| Entity | Table(s) as built |
 |---|---|
-| Tournament | settings, status, registration key (hashed), referee PIN hash and PIN version (PRV-005, SCO-001) |
-| Division | tournament, rules (age range, sex), group size or count, qualifiers, bracket mode, tie-break criterion (RUL-010 AC4), best-of overrides, stage (`pool`, `started`, `group_stage`, `playoffs`, `completed`), start time |
-| Player | name, age, sex, phone and email (only when the admin enables them), status (`active`, `withdrawn`, `waitlist`, `pending`), source (`qr`, `admin`), division (null while in the pool), personal token hash |
-| Group, GroupMembership | position, pinned, pre-assigned. No seeds (RUL-006 AC2) |
-| Table | label, status (`free`, `in_play`, `out_of_service`), queue, event sequence number |
-| Match | stage, round, player A and B (null until known), table, queue position, referee name (typed on the match only, SCO-003), status (`scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled`), best of, bracket links, winner, lock device id, lock expiry, version |
-| Game (set) | match, index, points A and B, started at, ended at |
-| LiveMatchState | match, current set and points, first server, timeout end, last tap sequence number, point order for undo (RUL-003 AC4). Overwritten on every tap, removed when the match finishes (LIV-001, LIV-007) |
-| User | email, password (Better Auth), role (`admin` now, Organiser later) |
-| AuditEntry | who, what, before, after, when. Never a token, the PIN or the registration key (ADM-005 AC3) |
-| RateLimit | key (IP or device), count, window start (PLT-004 AC1) |
+| Tournament | `tournaments` (settings as JSON; registration key and referee PIN as hashes; PIN version) |
+| Division | `divisions` |
+| Player | `players` (with `player_status` and `player_source`) |
+| Group, GroupMembership | `groups`, `group_memberships`. No seeds (RUL-006 AC2) |
+| Table | `tables`; the queue is the matches on that table ordered by `matches.queue_position` |
+| Match | `matches` (referee name typed on the match only, SCO-003) |
+| Game (set) | `games` |
+| LiveMatchState | `live_match_states`: overwritten on every tap, removed when the match ends (LIV-001, LIV-007) |
+| IssueFlag | `issue_flags` (SCO-010 item 3) |
+| User | Better Auth `user`, `session`, `account`, `verification` (role `admin`) |
+| AuditEntry | `audit_entries`. Never a token, the PIN or the registration key (ADM-005 AC3) |
+| RateLimit | `rate_limits` (PLT-004 AC1) |
+| Stored replies | `idempotency_requests` (PLT-001 AC2) |
 
 Referees have no records of their own.
 
@@ -28,7 +33,7 @@ Register, add or edit player, suggest and accept division split, start division,
 Every mutation carries a request id (PLT-001 AC2). A repeat of the same request id gets the first reply and changes nothing; stored replies are kept for 48 hours (PLT-001 Default). A mutation on a match also carries the match's version, and a stale version is refused with `409` (PLT-001 AC3). A tap also carries the match's sequence number and the device id (LIV-003 AC1); a tap checks the version but does not raise it (SCO-005 Default). Every mutation except a tap writes an audit entry (PLT-001 AC4); an entry per tap would be a point history (SCO-005 Default, LIV-001 AC3).
 
 ## Public read endpoints
-Tournament summary, tables with live state (`GET /api/public/tables/:id`, with its sequence number), matches and standings, and the player by token (`GET /api/player?token=`, REG-003); and the bracket per division (`GET /api/public/bracket?divisionId=`, DSH-005: rounds, links, results and the third-place match). `GET /api/config` gives the web app its public settings (PLT-002 AC3). Public fields only; no age, sex, phone, email or token hashes (PLT-002, PRV-001).
+Tournament summary, tables with live state (`GET /api/public/tables/:id`, with its sequence number), matches and standings, and the player by token (`GET /api/player?token=`, REG-003); and the bracket per division (`GET /api/public/bracket?divisionId=`, DSH-005: rounds, links, results and the third-place match). `GET /api/config` gives the web app its public settings (PLT-002 AC3). Public fields only; no age, sex, phone, email or token hashes (PLT-002, PRV-001). The one referee field is the typed name of a table's match in play (`current.refereeName`, SCO-003 item 3, #971); the lock and device ids are never public.
 
 ## Privacy (GDPR)
 The venue is in Slovakia and the server in Ireland, so GDPR applies; some players are minors.

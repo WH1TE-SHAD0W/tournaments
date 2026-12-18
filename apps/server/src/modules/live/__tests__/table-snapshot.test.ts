@@ -45,7 +45,7 @@ async function seed(db: Db) {
     person(A, 'Jozef Horváth'), person(B, 'Mária Nováková'), person(C, 'Ján Kováč'), person(D, 'Zuzana Kováčová'),
   ]);
   await db.insert(matches).values([
-    { id: 'm-live', divisionId: 'd1', round: 1, playerAId: A, playerBId: B, tableId: 'table-1', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Referee Secret', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
+    { id: 'm-live', divisionId: 'd1', round: 1, playerAId: A, playerBId: B, tableId: 'table-1', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Martin Tóth', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
     { id: 'm-called', divisionId: 'd1', round: 2, playerAId: C, playerBId: D, tableId: 'table-1', queuePosition: 2, status: 'called' },
     { id: 'm-next', divisionId: 'd1', round: 3, playerAId: A, playerBId: C, tableId: 'table-1', queuePosition: 3, status: 'scheduled' },
     { id: 'm-done', divisionId: 'd1', round: 0, playerAId: A, playerBId: D, tableId: 'table-1', queuePosition: 0, status: 'completed' },
@@ -81,6 +81,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
         current: {
           matchId: 'm-live', status: 'in_play', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', bestOf: 3,
           sets: [1, 1], points: [4, 2], setIndex: 2, server: 'B', timeoutEndsAt: null, // RUL-002: third set starts with A, 6 points = 3 changes
+          refereeName: 'Martin Tóth', // SCO-003 AC3 / DSH-007 AC2 (#971): the typed name of the started match
         },
         queue: [
           { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },
@@ -89,7 +90,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
       });
       expectPublicResponse(body, publicTableSnapshotSchema);
       const text = JSON.stringify(body);
-      for (const secret of ['Referee Secret', 'device-secret', 'private@example.test', '+421900111222', 'hash-secret']) {
+      for (const secret of ['device-secret', 'private@example.test', '+421900111222', 'hash-secret']) {
         expect(text).not.toContain(secret);
       }
     } finally {

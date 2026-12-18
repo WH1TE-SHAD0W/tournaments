@@ -8,7 +8,8 @@ import { publicTableMatchSchema, publicTableQueueItemSchema, publicTableSnapshot
  * only; the public snapshot, the public table routes and the live payloads keep `publicTableSnapshotSchema`, which
  * has no version.
  */
-export const adminTableMatchSchema = publicTableMatchSchema.extend({ version: matchVersionSchema });
+// The referee's typed name is public on the TV (#971) but the board never needed it (TAB-006 item 1): it stays off.
+export const adminTableMatchSchema = publicTableMatchSchema.omit({ refereeName: true }).extend({ version: matchVersionSchema });
 export const adminTableQueueItemSchema = publicTableQueueItemSchema.extend({ version: matchVersionSchema });
 
 export const adminTableSnapshotSchema = publicTableSnapshotSchema.extend({

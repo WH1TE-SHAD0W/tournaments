@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, screen, within } from '@testing-library/react';
+import { liveKeys } from '@/lib/live';
+import { TablesTab } from '../TablesTab';
+import { tableCardView } from '../tables-model';
+import { okJson, renderTab } from './tab-helpers';
+import '@/lib/i18n';
+
+const tablesGet = vi.fn();
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    api: {
+      public: {
+        tables: { $get: (...args: unknown[]) => tablesGet(...args) },
+      },
+    },
+  },
+}));
+
+// Synthetic snapshot in the shape of `GET /api/public/tables` (names from docs/05-slovak.md).
+function table(over: Record<string, unknown> = {}) {
+  return {
+    id: 't1',
+    label: 'Stôl 1',
+    status: 'free',
+    seq: 1,
+    current: null,
+    queue: [],
+    ...over,
+  };
+}
+
+const playing = {
+  matchId: 'm1',
+  status: 'in_play',
+  playerA: 'Mária Kováčová',
+  playerB: 'Peter Novák',
+  bestOf: 5,
+  sets: [1, 0],
+  points: [7, 5],
+  setIndex: 1,
+  server: 'A',
+  timeoutEndsAt: null,
+};
+
+const queued = (over: Record<string, unknown> = {}) => ({
+  matchId: 'm2',
+  position: 2,
+  called: false,
+  playerA: 'Ján Horváth',
+  playerB: 'Zuzana Hudecová',
+  ...over,
+});
+
+function nextOf(item: HTMLElement) {
+  return item.querySelector('.table-next')?.textContent ?? '';
+}
+
+async function card(label: string) {
+  const heading = await screen.findByRole('heading', { name: label });
+  return heading.closest('article') as HTMLElement;
+}
+
+beforeEach(() => {
+  tablesGet.mockReset().mockResolvedValue(okJson({ tables: [] }));
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('DSH-002 AC1: one card per table with its status, the match in play and the next match of its queue', () => {
+  it('DSH-002 AC1: shows one card per table, in the order the server lists them, with its status', async () => {
+    tablesGet.mockResolvedValue(
+      okJson({
+        tables: [
+          table({ id: 't1', label: 'Stôl 1', status: 'in_play', current: playing }),
+          table({ id: 't2', label: 'Stôl 2', status: 'free' }),
+          table({ id: 't3', label: 'Stôl 3', status: 'out_of_service' }),
+        ],
+      }),
+    );
+    const { container } = renderTab(<TablesTab />);
+    await screen.findByRole('heading', { name: 'Stôl 1' });
+    const labels = [...container.querySelectorAll('.table-number')].map((el) => el.textContent);
+    expect(labels).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3']);
+    expect(within(await card('Stôl 1')).getByText('NAŽIVO')).toBeTruthy();
+    expect(within(await card('Stôl 2')).getByText('VOĽNÝ')).toBeTruthy();
+    expect(within(await card('Stôl 3')).getByText('MIMO PREVÁDZKY')).toBeTruthy();
+  });
+
+  it('DSH-002 AC1: the card of a table in play shows both players with their sets, and the points of the set in play', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: playing })] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    expect(within(item).getByText('Mária Kováčová')).toBeTruthy();
+    expect(within(item).getByText('Peter Novák')).toBeTruthy();
+    expect(item.querySelector('.table-match-player strong')?.textContent).toBe('1');
+    expect(within(item).getByText('SET 2 · 7 : 5')).toBeTruthy();
+  });
+
+  it('DSH-002 AC1: the next match is the first row of the table\'s own queue, marked when it is called', async () => {
+    tablesGet.mockResolvedValue(
+      okJson({
+        tables: [
+          table({ status: 'in_play', current: playing, queue: [queued({ called: true }), queued({ matchId: 'm3', playerA: 'Lucia Szabová', playerB: 'Eva Kráľová' })] }),
+          table({ id: 't2', label: 'Stôl 2', status: 'free', queue: [queued({ matchId: 'm9', playerA: 'Tomáš Blaho', playerB: 'Dana Mikulová' })] }),
+        ],
+      }),
+    );
+    renderTab(<TablesTab />);
+    const first = await card('Stôl 1');
+    expect(nextOf(first)).toContain('Ján Horváth');
+    expect(nextOf(first)).toContain('Zuzana Hudecová');
+    expect(within(first).getByText('VYHLÁSENÝ')).toBeTruthy();
+    expect(within(first).queryByText('Lucia Szabová')).toBeNull();
+    const second = await card('Stôl 2');
+    expect(nextOf(second)).toContain('Tomáš Blaho');
+    expect(within(second).queryByText('VYHLÁSENÝ')).toBeNull();
+  });
+
+  it('DSH-002 AC1: a free table with no queue says it is ready and that no next match is queued', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table()] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    expect(within(item).getByText('Stôl je pripravený')).toBeTruthy();
+    expect(within(item).getByText('Vo fronte stola nie sú ďalšie zápasy')).toBeTruthy();
+  });
+
+  it('DSH-002 AC1: an out-of-service table says so and still lists its queue', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'out_of_service', queue: [queued()] })] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    expect(within(item).getByText('Stôl je mimo prevádzky')).toBeTruthy();
+    expect(nextOf(item)).toContain('Ján Horváth');
+  });
+
+  it('DSH-002 AC1: a live score of the match in play replaces the snapshot points for that match only', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: playing })] }));
+    const { queryClient } = renderTab(<TablesTab />);
+    await screen.findByRole('heading', { name: 'Stôl 1' });
+    await act(async () => {
+      queryClient.setQueryData(liveKeys.table('t1'), {
+        seq: 2,
+        score: { match: 'm1', sets: [1, 0], points: [8, 9], server: 'B', setIndex: 1, timeoutEndsAt: null },
+      });
+    });
+    expect(within(await card('Stôl 1')).getByText('SET 2 · 8 : 9')).toBeTruthy();
+  });
+
+  it('DSH-002 AC1: a live score of another match does not change the card', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: playing })] }));
+    const { queryClient } = renderTab(<TablesTab />);
+    await screen.findByRole('heading', { name: 'Stôl 1' });
+    await act(async () => {
+      queryClient.setQueryData(liveKeys.table('t1'), {
+        seq: 2,
+        score: { match: 'm-other', sets: [0, 0], points: [1, 1], server: 'A', setIndex: 0, timeoutEndsAt: null },
+      });
+    });
+    expect(within(await card('Stôl 1')).getByText('SET 2 · 7 : 5')).toBeTruthy();
+  });
+
+  it('DSH-002 AC1: the card model reads the snapshot when there is no live score', () => {
+    const view = tableCardView(table({ status: 'in_play', current: playing, queue: [queued()] }) as never, undefined);
+    expect(view.current).toMatchObject({ setsA: 1, setsB: 0, pointsA: 7, pointsB: 5, setNumber: 2 });
+    expect(view.next).toEqual({ playerA: 'Ján Horváth', playerB: 'Zuzana Hudecová', called: false });
+  });
+
+  it('DSH-002 AC1: shows the empty state when there are no tables, and the error state with a retry', async () => {
+    const { unmount } = renderTab(<TablesTab />);
+    expect(await screen.findByText('Žiadne stoly')).toBeTruthy();
+    unmount();
+    cleanup();
+    tablesGet.mockResolvedValue({ ok: false, json: async () => ({}) });
+    renderTab(<TablesTab />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skúsiť znova' })).toBeTruthy();
+  });
+
+  it('DSH-002 AC1 / PRV-001: the cards show names only, never age or sex', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: playing, queue: [queued()] })] }));
+    const { container } = renderTab(<TablesTab />);
+    await screen.findByRole('heading', { name: 'Stôl 1' });
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/\bvek\b|pohlavie|rokov|\b\d{4}\b/i);
+  });
+});

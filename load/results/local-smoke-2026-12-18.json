@@ -1,0 +1,60 @@
+{
+  "label": "smoke",
+  "startedAt": "2026-12-18T05:44:09.543Z",
+  "durationSeconds": 63,
+  "referees": 2,
+  "viewers": {
+    "planned": 20,
+    "tv": 2,
+    "phone": 18,
+    "connectFailures": 0,
+    "unexpectedCloses": 0,
+    "hides": 39,
+    "httpErrors": 0
+  },
+  "taps": {
+    "sent": 101,
+    "applied": 101,
+    "failed": 0,
+    "failedByStatus": {}
+  },
+  "actions": {
+    "starts": 4,
+    "startsRefused": 0,
+    "setsConfirmed": 8,
+    "matchesFinished": 4,
+    "failed": 0
+  },
+  "generatorLagP99Ms": 21,
+  "deliveries": {
+    "measuredTaps": 101,
+    "arrived": 390,
+    "missed": 0,
+    "excluded": 0,
+    "p50Ms": 8,
+    "p95Ms": 12,
+    "p99Ms": 14,
+    "maxMs": 14,
+    "withinLimitShare": 1,
+    "slowestScreenP95Ms": 12
+  },
+  "tapsPerSecond": 1.6,
+  "checks": [
+    {
+      "name": "LIV-010: taps were sent",
+      "passed": true,
+      "detail": "101 taps sent"
+    },
+    {
+      "name": "LIV-010: no failed taps",
+      "passed": true,
+      "detail": "0 failed of 101"
+    },
+    {
+      "name": "LIV-008: 95% of score events reach a subscribed screen within 2000 ms",
+      "passed": true,
+      "detail": "p95 12 ms over 390 deliveries"
+    }
+  ],
+  "passed": true
+}
