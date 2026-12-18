@@ -1,18 +1,41 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { and, count, eq, ne, sql } from 'drizzle-orm';
-import { MAX_SEED, drawTie, miniRoundRobinMatches, playInMatch, type OpenTie } from '@tournaments/rules';
+import {
+  MAX_SEED,
+  drawTie,
+  miniRoundRobinMatches,
+  planBracketMatches,
+  playInMatch,
+  previewBracket,
+  type Bracket,
+  type BracketMode,
+  type BracketPreviewRefusal,
+  type BracketQualifier,
+  type OpenTie,
+  type PlayerComparison,
+} from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
+import { divisionsService } from '../divisions/service.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { emitBracketChanged, emitStandingsChanged } from '../live/service.js';
+import { emitBracketChanged, emitStageChanged, emitStandingsChanged } from '../live/service.js';
 import { players } from '../registration/schema.js';
 import { games, matches } from '../scoring/schema.js';
+import { resolveMatchBestOf } from '../scoring/service.js';
+import { refillTableQueues } from '../tables/service.js';
 import { getStandingsSettings } from '../tournament/service.js';
-import { computeQualifiers, type ComputeInput, type PendingDraw, type QualifiersView } from './compute.js';
+import {
+  bracketCanBeConfirmed,
+  computeQualifiers,
+  type ComputeInput,
+  type PendingDraw,
+  type QualifiersStatus,
+  type QualifiersView,
+} from './compute.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
-import type { QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
+import type { ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
 
 const DEFAULT_ACTOR = 'admin@tournaments.sk';
 
@@ -35,7 +58,7 @@ async function playoffBegun(db: Db, division: { id: string; stage: string }, any
  * Reads a division's group stage in a fixed number of queries (six, whatever the number of groups,
  * players and matches) and hands it to the pure computation. A division that does not exist is a 404.
  */
-async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; tournamentId: string }> {
+async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; tournamentId: string; bracketMode: BracketMode }> {
   const [division] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
   if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);
   const settings = await getStandingsSettings(db);
@@ -70,6 +93,7 @@ async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; 
     .where(eq(matches.divisionId, divisionId));
   return {
     tournamentId: division.tournamentId,
+    bracketMode: division.bracketMode,
     input: {
       division: {
         id: division.id, name: division.name, stage: division.stage, qualifiersMode: division.qualifiersMode,
@@ -297,4 +321,159 @@ export async function drawSeedTies(
   });
 }
 
-export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies };
+/** A qualifier of the preview: seed, id, and for the admin the name and group (never age, sex or contact details). */
+export interface PreviewQualifier {
+  seed: number;
+  playerId: string;
+  name: string;
+  groupId: string;
+  groupName: string;
+}
+
+/**
+ * Why the bracket cannot be confirmed now: the qualifiers are not final (`not_settled`, see `status`), the bracket is
+ * already confirmed (`confirmed`), or fewer than two players qualify (`too_few_qualifiers`).
+ */
+export type BracketBlocker = 'not_settled' | 'confirmed' | BracketPreviewRefusal;
+
+/**
+ * BRK-004 item 1: what the admin's preview shows. `brackets` holds the bracket in both modes and `players` the match
+ * counts per player under each; both are null or empty until the qualifiers and their seeds are final. `version` is
+ * the optimistic lock of the confirmation (PLT-001): it changes whenever the qualifiers, their seeds or the stage do.
+ */
+export interface BracketPreviewView {
+  divisionId: string;
+  status: QualifiersStatus;
+  canConfirm: boolean;
+  blocker: BracketBlocker | null;
+  /** The mode the preview opens with: the division's stored mode (`byes` unless the admin chose otherwise). */
+  defaultMode: BracketMode;
+  version: string | null;
+  qualifiers: PreviewQualifier[];
+  /** Owner's answer of 17 Dec 2026: the counts are equal in both modes, so the screen shows them once with a note. */
+  countsSameInBothModes: boolean | null;
+  players: PlayerComparison[];
+  brackets: Record<BracketMode, Bracket> | null;
+}
+
+/** The fingerprint the confirmation must echo: the stage and every qualifier's seed, id and group. Ids only. */
+function previewVersion(divisionId: string, stage: string, qualifiers: readonly BracketQualifier[]): string {
+  const ordered = [...qualifiers].sort((a, b) => a.seed - b.seed).map((q) => [q.seed, q.playerId, q.groupId]);
+  return createHash('sha256').update(JSON.stringify([divisionId, stage, ordered])).digest('hex').slice(0, 32);
+}
+
+function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode): BracketPreviewView {
+  const empty: BracketPreviewView = {
+    divisionId: view.divisionId, status: view.status, canConfirm: false, blocker: null, defaultMode: bracketMode,
+    version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null,
+  };
+  if (view.status === 'confirmed') return { ...empty, blocker: 'confirmed' };
+  if (!bracketCanBeConfirmed(view)) return { ...empty, blocker: 'not_settled' };
+  const qualifiers: PreviewQualifier[] = view.qualifiers
+    .map((q) => ({ seed: q.seed, playerId: q.playerId, name: q.name, groupId: q.groupId, groupName: q.groupName }))
+    .sort((a, b) => a.seed - b.seed);
+  const seeded: BracketQualifier[] = qualifiers.map((q) => ({ seed: q.seed, playerId: q.playerId, groupId: q.groupId }));
+  const built = previewBracket(seeded);
+  if (!built.ok) return { ...empty, qualifiers, blocker: built.reason };
+  return {
+    ...empty,
+    canConfirm: true,
+    version: previewVersion(view.divisionId, stage, seeded),
+    qualifiers,
+    countsSameInBothModes: built.preview.countsSameInBothModes,
+    players: [...built.preview.players],
+    brackets: { byes: built.preview.brackets.byes, play_in: built.preview.brackets.play_in },
+  };
+}
+
+/**
+ * BRK-004 item 1: the bracket in mode byes and play-in, with how many matches each player would play under each.
+ * Read only: nothing is chosen or saved. The brackets come from `packages/rules` (`previewBracket`).
+ */
+export async function getBracketPreview(db: Db, divisionId: string): Promise<BracketPreviewView> {
+  const { input, bracketMode } = await load(db, divisionId);
+  return previewOf(computeQualifiers(input).view, input.division.stage, bracketMode);
+}
+
+export interface ConfirmBracketResult {
+  divisionId: string;
+  mode: BracketMode;
+  stage: 'playoffs';
+  /** Every bracket match created, in bracket order (the final last). */
+  matchIds: string[];
+  /** Matches whose two players are known now (the others wait for a winner). */
+  readyMatchIds: string[];
+  /** Matches dealt into a table queue by this confirmation. */
+  dealtMatchIds: string[];
+}
+
+/**
+ * BRK-004 item 3, BRK-001 item 3, PLT-001: confirms the bracket in the chosen mode. Creates every bracket match
+ * (stage `playoff`, status `scheduled`, the players known now, the others empty until a winner fills them) with its
+ * links (winner to match X slot A or B; a semi-final loser to the third-place match) and its round's best-of
+ * (DIV-010, `resolveMatchBestOf`), stores the mode, moves the division to `playoffs` (DIV-004, through the
+ * divisions service), audits it and deals the matches whose players are known into the table queues.
+ *
+ * Refused (409) once confirmed or once a playoff match exists (`stage`), while the qualifiers or seeds are not final
+ * (`not_settled`, `bracketCanBeConfirmed`), with fewer than two qualifiers, and when `version` is not the preview's
+ * (`STALE_VERSION`: the qualifiers or seeds changed since the admin looked). Lock order: the division lock first,
+ * then the reads; the table queue lock comes last, inside the refill.
+ */
+export async function confirmBracket(
+  db: Db,
+  divisionId: string,
+  input: ConfirmBracketInput,
+  actor: string = DEFAULT_ACTOR,
+): Promise<ConfirmBracketResult> {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await lockDivisions(t, [divisionId]); // the division lock first (see lockDivisions), then the reads
+    const { input: state, tournamentId, bracketMode } = await load(t, divisionId);
+    const stageBefore = state.division.stage;
+    if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    const preview = previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
+    if (!preview.canConfirm || !preview.brackets) throw new AppError(409, ERROR_CODES.INVALID_STATE, preview.blocker ?? 'not_settled');
+    if (preview.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
+
+    const plan = planBracketMatches(preview.brackets[input.mode]);
+    const idOf = new Map(plan.map((m) => [m.key, randomUUID()]));
+    const linked = (key: string | null) => (key === null ? null : idOf.get(key) ?? null);
+    const bestOf = new Map<number, number>();
+    for (const round of new Set(plan.map((m) => m.round))) bestOf.set(round, await resolveMatchBestOf(t, divisionId, 'playoff', round));
+    await t.insert(matches).values(
+      plan.map((m) => ({
+        id: idOf.get(m.key)!, divisionId, groupId: null, stage: 'playoff' as const, round: m.round,
+        playerAId: m.playerAId, playerBId: m.playerBId, status: 'scheduled' as const, bestOf: bestOf.get(m.round) ?? 3,
+        nextMatchId: linked(m.nextMatchKey), nextMatchSlot: m.nextSlot,
+        loserNextMatchId: linked(m.loserNextMatchKey), loserNextMatchSlot: m.loserNextSlot,
+      })),
+    );
+    await t.update(divisions).set({ bracketMode: input.mode }).where(eq(divisions.id, divisionId));
+    // DIV-004 (#166): the stage moves through the divisions service, which audits it (`division.update_stage`).
+    await divisionsService.updateDivisionStage(t, divisionId, { stage: 'playoffs' }, actor);
+
+    const matchIds = plan.map((m) => idOf.get(m.key)!);
+    const readyMatchIds = plan.filter((m) => m.ready).map((m) => idOf.get(m.key)!);
+    await auditService.record(t, {
+      who: actor,
+      what: 'playoffs.confirm_bracket',
+      before: { divisionId, stage: stageBefore, bracketMode },
+      after: {
+        divisionId, stage: 'playoffs', bracketMode: input.mode,
+        seeds: preview.qualifiers.map((q) => ({ seed: q.seed, playerId: q.playerId })),
+        matchIds, readyMatchIds,
+      },
+    });
+    await emitStageChanged(t, { tournamentId });
+    await emitBracketChanged(t, { tournamentId });
+    // BRK-004 item 3 (#412): the known pairings are dealt like any match (TAB-002); the rest follow as winners advance.
+    const dealt = await refillTableQueues(tx, { tournamentId, actorWho: actor });
+    const created = new Set<string>(matchIds);
+    return {
+      divisionId, mode: input.mode, stage: 'playoffs', matchIds, readyMatchIds,
+      dealtMatchIds: dealt.assigned.map((a) => a.matchId).filter((id) => created.has(id)),
+    };
+  });
+}
+
+export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket };

@@ -472,13 +472,14 @@ async function dealIntoQueues(
     .where(and(inArray(matches.tableId, tableIds), inArray(matches.status, ['scheduled', 'called', 'in_play'])));
 
   const divisionRows = await tx
-    .select({ id: divisions.id })
+    .select({ id: divisions.id, stage: divisions.stage })
     .from(divisions)
-    .where(and(eq(divisions.tournamentId, tournamentId), eq(divisions.stage, 'group_stage')));
+    .where(and(eq(divisions.tournamentId, tournamentId), inArray(divisions.stage, ['group_stage', 'playoffs'])));
   if (divisionRows.length === 0) return empty;
-  const divisionIds = divisionRows.map((d) => d.id).sort();
+  const divisionIds = divisionRows.filter((d) => d.stage === 'group_stage').map((d) => d.id).sort();
+  const playoffDivisionIds = divisionRows.filter((d) => d.stage === 'playoffs').map((d) => d.id).sort();
 
-  const unqueued = await tx
+  const unqueued = divisionIds.length === 0 ? [] : await tx
     .select()
     .from(matches)
     .where(
@@ -490,7 +491,23 @@ async function dealIntoQueues(
       ),
     );
   const dealable = unqueued.filter((m) => m.groupId && m.playerAId && m.playerBId);
-  if (dealable.length === 0) return empty;
+  // BRK-004 item 3 (#412): a division in its playoffs deals its bracket matches whose two players are known; a match
+  // still waiting for a winner has an empty slot and waits in the pool. Lower rounds first, then division, then id.
+  const playoffUnqueued = playoffDivisionIds.length === 0 ? [] : await tx
+    .select()
+    .from(matches)
+    .where(
+      and(
+        inArray(matches.divisionId, playoffDivisionIds),
+        eq(matches.stage, 'playoff'),
+        eq(matches.status, 'scheduled'),
+        isNull(matches.tableId),
+      ),
+    );
+  const playoffDealable = playoffUnqueued
+    .filter((m) => m.playerAId && m.playerBId)
+    .sort((x, y) => x.round - y.round || x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
+  if (dealable.length === 0 && playoffDealable.length === 0) return empty;
 
   // Table state and the minutes each player is already committed (in play first, then queue order).
   const busy: PlayerBusyWindow[] = [];
@@ -517,10 +534,10 @@ async function dealIntoQueues(
   // Master order from the stored round (so later membership changes never reorder matches); inside a
   // round, Berger order from the current memberships, then id, so it is deterministic.
   const groupIds = [...new Set(dealable.map((m) => m.groupId as string))];
-  const groupRows = await tx.select().from(groups).where(inArray(groups.id, groupIds));
+  const groupRows = groupIds.length === 0 ? [] : await tx.select().from(groups).where(inArray(groups.id, groupIds));
   const collator = new Intl.Collator('sk');
   groupRows.sort((a, b) => a.divisionId.localeCompare(b.divisionId) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
-  const membershipRows = await tx
+  const membershipRows = groupIds.length === 0 ? [] : await tx
     .select({ groupId: groupMemberships.groupId, playerId: groupMemberships.playerId })
     .from(groupMemberships)
     .where(inArray(groupMemberships.groupId, groupIds))
@@ -563,6 +580,16 @@ async function dealIntoQueues(
 
   const order: KeyedMatch[] = [];
   const rowOf = new Map<KeyedMatch, (typeof dealable)[number]>();
+  // Playoff matches go ahead of the group matches still waiting: each bracket round holds up the next one, while
+  // group rounds of other divisions do not depend on one another (BRK-004 item 3 Default).
+  playoffDealable.forEach((row, i) => {
+    const keyed: KeyedMatch = {
+      divisionId: row.divisionId, groupId: '', roundIndex: row.round, matchIndex: i, player1: 0, player2: 0,
+      player1Key: row.playerAId as string, player2Key: row.playerBId as string,
+    };
+    order.push(keyed);
+    rowOf.set(keyed, row);
+  });
   for (const sm of masterMatchOrder(fixtures)) {
     const row = rowByKey.get(`${sm.groupId}:${sm.roundIndex}:${sm.player1}`);
     if (!row) continue;

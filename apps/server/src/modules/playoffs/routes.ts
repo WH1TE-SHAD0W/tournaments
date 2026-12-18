@@ -3,8 +3,8 @@ import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
-import { chooseTieDecider, drawSeedTies, getQualifiers, setQualifiersRule } from './service.js';
+import { confirmBracketSchema, divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
+import { chooseTieDecider, confirmBracket, drawSeedTies, getBracketPreview, getQualifiers, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -57,6 +57,26 @@ export function createPlayoffsRoutes(db: Db) {
       const result = await chooseTieDecider(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result);
+    },
+  );
+
+  // BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
+  app.get('/:divisionId/bracket-preview', validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await getBracketPreview(db, c.req.param('divisionId') || '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-004 AC3, BRK-001 AC3, PLT-001: confirm the bracket in the chosen mode; creates its matches (201).
+  app.post(
+    '/:divisionId/bracket',
+    idempotency,
+    validateRequest({ param: divisionParamSchema, body: confirmBracketSchema }),
+    async (c) => {
+      const input = confirmBracketSchema.parse(await c.req.json());
+      const result = await confirmBracket(db, c.req.param('divisionId') || '', input, actorOf(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json(result, 201);
     },
   );
 
