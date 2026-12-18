@@ -153,5 +153,28 @@
       "tableOut": "Stôl je mimo prevádzky a nedostane zápasy.",
       "tableOutWith": "Stôl {{label}} je mimo prevádzky a nedostane zápasy."
     }
+  },
+  "pending": {
+    "eyebrow": "ČAKÁ NA POTVRDENIE",
+    "title": "Doplnenie a výmeny radov",
+    "list": "Doplnenie a výmeny radov, ktoré čakajú na potvrdenie",
+    "count": "{{count}} ZMIEN",
+    "count_one": "{{count}} ZMENA",
+    "count_few": "{{count}} ZMENY",
+    "count_many": "{{count}} ZMIEN",
+    "count_other": "{{count}} ZMIEN",
+    "refill": "Doplniť do radu stola {{label}} · {{position}}. miesto",
+    "swap": "Ide prvý na stole {{label}} (zo stola {{from}}) namiesto zápasu {{blocked}}",
+    "unknownMatch": "Zápas bez mena hráčov",
+    "hint": "Potvrdíš celý zoznam naraz.",
+    "confirm": "Potvrdiť priradenie",
+    "confirming": "Ukladám…",
+    "refused": "Zoznam sa nepodarilo potvrdiť.",
+    "stale": "Zoznam sa medzitým zmenil. Načítal sa znova; skontroluj ho a potvrď znova.",
+    "noAnswer": "Nevieme, či sa zoznam potvrdil. Zoznam sa načíta znova; skontroluj ho a ak treba, potvrď znova.",
+    "empty": {
+      "title": "Nič nečaká na potvrdenie",
+      "detail": "Keď sa rad má doplniť alebo vymeniť, zmena sa zobrazí tu."
+    }
   }
 }
