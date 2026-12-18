@@ -97,7 +97,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-006 The live control room
 - **Status:** accepted
-- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board and on the issues section by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) waits for its issue
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) waits for its issue
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live.
