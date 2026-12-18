@@ -2,13 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys, type LiveTableEntry } from '@/lib/live';
-import { TvScreen, TV_RETRY_MS, TV_TICK_MS } from '../TvScreen';
+import { TvScreen, TV_RETRY_MS, TV_TICK_MS, tvBracketZoom } from '../TvScreen';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
 
 const tablesGet = vi.fn();
 const standingsGet = vi.fn();
 const tournamentGet = vi.fn();
+const bracketGet = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -17,6 +18,7 @@ vi.mock('@/lib/api', () => ({
         tables: { $get: (...args: unknown[]) => tablesGet(...args) },
         standings: { $get: (...args: unknown[]) => standingsGet(...args) },
         tournament: { $get: (...args: unknown[]) => tournamentGet(...args) },
+        bracket: { $get: (...args: unknown[]) => bracketGet(...args) },
       },
     },
   },
@@ -75,7 +77,68 @@ function standings(groups = 1) {
   });
 }
 
+/** A bracket match of the public route; extra private-looking fields must never reach the screen. */
+function bm(id: string, round: number, over: Record<string, unknown> = {}) {
+  return {
+    id,
+    stage: 'playoff',
+    round,
+    status: 'scheduled',
+    called: false,
+    playerA: null,
+    playerB: null,
+    sets: [],
+    setsWonA: null,
+    setsWonB: null,
+    winnerId: null,
+    tableLabel: null,
+    nextMatchId: null,
+    nextSlot: null,
+    loserNextMatchId: null,
+    loserNextSlot: null,
+    ...over,
+  };
+}
+
+/** Synthetic brackets: `Ženy` with two semi-finals, a final and the third-place match; optionally `Muži 18–35` too. */
+function brackets(divisions: Array<'zeny' | 'muzi' | 'groups'> = ['zeny']) {
+  const zeny = {
+    id: 'd1',
+    name: 'Ženy',
+    stage: 'playoffs',
+    rounds: [
+      {
+        round: 1,
+        matches: [
+          bm('s1', 1, {
+            playerA: { id: 'p1', name: 'Mária Kováčová', sex: 'F', age: 15 },
+            playerB: { id: 'p2', name: 'Zuzana Balážová', birthDate: '2011-03-04' },
+            status: 'in_play',
+            tableLabel: '3',
+            nextMatchId: 'f',
+            nextSlot: 'A',
+          }),
+          bm('s2', 1, { playerA: { id: 'p3', name: 'Lucia Szabová' }, playerB: { id: 'p4', name: 'Eva Horváthová' }, nextMatchId: 'f', nextSlot: 'B' }),
+        ],
+      },
+      { round: 2, matches: [bm('f', 2)] },
+    ],
+    thirdPlace: bm('t', 2),
+  };
+  const muzi = {
+    id: 'd2',
+    name: 'Muži 18–35',
+    stage: 'playoffs',
+    rounds: [{ round: 1, matches: [bm('m1f', 1, { playerA: { id: 'p5', name: 'Ján Varga' }, playerB: { id: 'p6', name: 'Martin Tóth' } })] }],
+    thirdPlace: null,
+  };
+  const groups = { id: 'd3', name: 'Muži 36–65', stage: 'group_stage', rounds: [], thirdPlace: null };
+  const all = { zeny, muzi, groups };
+  return okJson({ divisions: divisions.map((d) => all[d]) });
+}
+
 beforeEach(() => {
+  bracketGet.mockReset().mockResolvedValue(okJson({ divisions: [] }));
   tablesGet.mockReset().mockResolvedValue(tables());
   standingsGet.mockReset().mockResolvedValue(standings());
   tournamentGet.mockReset().mockResolvedValue(
@@ -278,5 +341,118 @@ describe('DSH-007 AC3: more than 6 tables are split evenly over two alternating 
     await tick(15_000);
     expect(container.textContent).toContain('Ján Varga');
     expect(container.textContent ?? '').not.toMatch(/\bM\b|\b17\b|pohlavie|vek\b/i);
+  });
+});
+
+describe('DSH-007 AC4: the bracket joins the rotation when playoffs exist (#439)', () => {
+  async function openWith(bracket: Response) {
+    bracketGet.mockResolvedValue(bracket);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Mária Kováčová');
+    await waitFor(() => expect(bracketGet).toHaveBeenCalled());
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const tick = async (ms: number) => {
+      clock += ms;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+    };
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+    return { ...view, tick, title };
+  }
+
+  it('DSH-007 AC4: tables for 2 min, standings for 20 s, then the bracket for 20 s, then back to the tables', async () => {
+    const { tick, title, container } = await openWith(brackets());
+    await tick(119_000);
+    expect(title()).toBe('Práve pri stole');
+    await tick(1_000);
+    expect(title()).toBe('Tabuľky skupín');
+    await tick(19_000);
+    expect(title()).toBe('Tabuľky skupín');
+    await tick(1_000);
+    expect(title()).toBe('Pavúk play-off');
+    expect(container.querySelector('.tv-courts')).toBeNull();
+    await tick(19_000);
+    expect(title()).toBe('Pavúk play-off');
+    await tick(1_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(screen.getAllByRole('article').map((c) => c.getAttribute('data-table-id'))).toEqual(['t1', 't2', 't3']);
+    expect(container.querySelector('.tv-bracket')).toBeNull();
+  });
+
+  it('DSH-007 AC4: the bracket is the public Playoffs diagram: rounds as columns, connectors, the match in play, the third-place match', async () => {
+    const { tick, container } = await openWith(brackets());
+    await tick(140_000);
+    const section = container.querySelector('.tv-bracket') as HTMLElement;
+    expect(section.getAttribute('data-division-id')).toBe('d1');
+    const view = within(section);
+    expect(view.getByText('Ženy')).toBeTruthy();
+    expect(view.getAllByRole('group').map((g) => g.getAttribute('data-round'))).toEqual(['1', '2']);
+    expect(section.querySelectorAll('path[data-from][data-to]').length).toBe(2);
+    expect(section.querySelector('[data-match-id="s1"]')?.getAttribute('data-live')).toBe('true');
+    expect(view.getByText('NAŽIVO')).toBeTruthy();
+    expect(view.getByText('Zápas o 3. miesto', { selector: '.bracket-round-name' })).toBeTruthy();
+    expect(section.style.zoom).not.toBe('');
+  });
+
+  it('DSH-007 AC4: with no division in the playoffs there is no bracket: the tables follow the standings', async () => {
+    const { tick, title, container } = await openWith(brackets(['groups']));
+    await tick(140_000);
+    expect(title()).toBe('Práve pri stole');
+    expect(container.querySelector('.tv-bracket')).toBeNull();
+    await tick(120_000);
+    expect(title()).toBe('Tabuľky skupín');
+  });
+
+  it('DSH-007 AC4: only divisions with playoffs are shown, one per round in turn', async () => {
+    const { tick, container } = await openWith(brackets(['groups', 'zeny', 'muzi']));
+    const shownDivision = () => container.querySelector('.tv-bracket')?.getAttribute('data-division-id');
+    await tick(140_000);
+    expect(shownDivision()).toBe('d1');
+    await tick(160_000);
+    expect(shownDivision()).toBe('d2');
+    expect(screen.getByText('Ján Varga')).toBeTruthy();
+    await tick(160_000);
+    expect(shownDivision()).toBe('d1');
+  });
+
+  it('DSH-007 AC4: the bracket is followed live: a bracket refresh reads it again', async () => {
+    const { queryClient } = await openWith(brackets());
+    const reads = bracketGet.mock.calls.length;
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: liveKeys.bracket() });
+    });
+    expect(bracketGet.mock.calls.length).toBe(reads + 1);
+  });
+
+  it('DSH-007 AC5: PRV-001: the bracket shows full names and never sex or age', async () => {
+    const { tick, container } = await openWith(brackets());
+    await tick(140_000);
+    const section = container.querySelector('.tv-bracket') as HTMLElement;
+    expect(section.textContent).toContain('Mária Kováčová');
+    expect(section.textContent).toContain('Zuzana Balážová');
+    expect(container.textContent ?? '').not.toMatch(/\bF\b|\b15\b|2011|pohlavie|vek\b/i);
+  });
+});
+
+describe('DSH-007 AC4: the bracket is scaled to fit the TV', () => {
+  it('DSH-007 AC4: a small bracket is drawn larger than a big one, within the 0.4–1.6 range', () => {
+    const division = (rounds: number) => ({
+      id: 'd',
+      name: 'Ženy',
+      stage: 'playoffs',
+      rounds: Array.from({ length: rounds }, (_, r) => ({
+        round: r + 1,
+        matches: Array.from({ length: 2 ** (rounds - r - 1) }, (_, i) => bm(`r${r}m${i}`, r + 1)),
+      })),
+      thirdPlace: null,
+    });
+    const small = tvBracketZoom(division(2) as never);
+    const big = tvBracketZoom(division(5) as never);
+    expect(small).toBeGreaterThan(big);
+    expect(small).toBeLessThanOrEqual(1.6);
+    expect(big).toBeGreaterThanOrEqual(0.4);
   });
 });

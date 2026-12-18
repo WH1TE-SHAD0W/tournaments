@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TV_TABLES_PER_PAGE, TV_TIMING, tvSlideAt, tvTablePages } from '../rotation';
+import { TV_TABLES_PER_PAGE, TV_TIMING, tvCycleAt, tvSlideAt, tvTablePages } from '../rotation';
 
 const s = 1_000;
 
@@ -19,6 +19,15 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
     expect(tvSlideAt(140 * s, opts).view).toBe('bracket');
     expect(tvSlideAt(159 * s, opts).view).toBe('bracket');
     expect(tvSlideAt(160 * s, opts).view).toBe('tables');
+  });
+
+  it('DSH-007 AC4: the round counts whole rotations, so each round can show the next division’s bracket', () => {
+    const opts = { standings: true, bracket: true };
+    expect(tvCycleAt(0, opts)).toBe(0);
+    expect(tvCycleAt(159 * s, opts)).toBe(0);
+    expect(tvCycleAt(160 * s, opts)).toBe(1);
+    expect(tvCycleAt(320 * s, opts)).toBe(2);
+    expect(tvCycleAt(-5, opts)).toBe(0);
   });
 
   it('DSH-007 AC4: with nothing else to show the tables stay on screen', () => {

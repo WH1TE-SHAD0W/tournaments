@@ -7,7 +7,10 @@ import { liveKeys, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
-import { tvSlideAt, tvTablePages, type TvView } from './rotation';
+import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
+import { layoutBracket } from '../dashboard/playoffs/bracket-layout';
+import { BRACKET_CARD, BRACKET_COLUMN, BRACKET_GAP, BRACKET_UNIT, DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
+import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 
@@ -15,6 +18,11 @@ import { TvTableCard } from './TvTableCard';
 export const TV_RETRY_MS = 3_000;
 /** How often the screen looks at the clock to move the rotation on. */
 export const TV_TICK_MS = 1_000;
+/** The room a bracket has at 1920×1080 between the title and the footer; the diagram is scaled to fit it. */
+export const TV_BRACKET_AREA = { width: 1720, height: 700 } as const;
+/** The bracket's own head (division tag and title) and the third-place block under the final, in diagram pixels. */
+const BRACKET_HEAD = 72;
+const BRACKET_THIRD = BRACKET_CARD + 44;
 
 export interface TvScreenProps {
   /** The clock, injected so tests can drive the rotation; `Date.now` by default. */
@@ -39,8 +47,9 @@ function useElapsed(now: () => number): number {
  * contrast and no controls (no links, buttons or sound; the prototype's "Späť na turnaj" is not built). One card per
  * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
  * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
- * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. The card's
- * other parts, the bracket and the offline badge come with their own issues.
+ * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. When a division
+ * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. The
+ * card's other parts come with their own issues.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
@@ -55,20 +64,32 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     queryFn: ({ signal }) => fetchStandings(signal),
     refetchInterval: retryOnError,
   });
+  const bracket = useQuery({
+    queryKey: liveKeys.bracket(),
+    queryFn: ({ signal }) => fetchBracket(signal),
+    refetchInterval: retryOnError,
+  });
   const refetchTables = tables.refetch;
   const refetchStandings = standings.refetch;
+  const refetchBracket = bracket.refetch;
   const live = usePublicLive(() => {
     void refetchTables({ cancelRefetch: false });
     void refetchStandings({ cancelRefetch: false });
+    void refetchBracket({ cancelRefetch: false });
   });
 
   const groups = (standings.data?.divisions ?? []).flatMap((division) =>
     division.groups.map((group) => ({ division, group })),
   );
+  // A division has playoffs once its bracket has matches (the same test as the Playoffs tab, DSH-005).
+  const brackets = (bracket.data?.divisions ?? []).filter((d) => d.rounds.some((r) => r.matches.length > 0));
   const pages = tvTablePages(tables.data?.tables ?? []);
-  const slide = tvSlideAt(useElapsed(now), { standings: groups.length > 0, bracket: false, pages: pages.length });
+  const elapsed = useElapsed(now);
+  const rotation = { standings: groups.length > 0, bracket: brackets.length > 0, pages: pages.length };
+  const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
   const page = Math.min(slide.page, pages.length - 1);
+  const shownBracket = brackets.length > 0 ? brackets[tvCycleAt(elapsed, rotation) % brackets.length] : undefined;
 
   const upper = (text: string) => text.toLocaleUpperCase('sk');
   const year = tournament ? tournament.date.slice(0, 4) : '';
@@ -93,7 +114,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
           </span>
         )}
-        <h1>{view === 'standings' ? t('title.standings') : t('title.tables')}</h1>
+        <h1>{t(`title.${view}`)}</h1>
         <p>{t('subtitle')}</p>
         {view === 'tables' && pages.length > 1 && (
           <span className="tv-game-pill tv-page-pill" data-page={page + 1}>
@@ -104,6 +125,8 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
 
       {view === 'standings' ? (
         <TvStandings groups={groups} />
+      ) : view === 'bracket' && shownBracket ? (
+        <TvBracket division={shownBracket} live={live} />
       ) : (
         <TvTables query={tables} tables={pages[page] ?? []} live={live} />
       )}
@@ -135,6 +158,28 @@ function TvTables({
       {tables.map((table) => (
         <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} />
       ))}
+    </section>
+  );
+}
+
+/** How much the diagram is scaled so a whole bracket fits the TV: larger for a small bracket, smaller for a big one. */
+export function tvBracketZoom(division: PublicBracketDivision): number {
+  const rounds = division.rounds.filter((r) => r.matches.length > 0);
+  const layout = layoutBracket(rounds);
+  const width = (layout.columns.length - 1) * (BRACKET_COLUMN + BRACKET_GAP) + BRACKET_COLUMN;
+  const height = BRACKET_HEAD + layout.height * BRACKET_UNIT + (division.thirdPlace ? BRACKET_THIRD : 0);
+  const zoom = Math.min(1.6, TV_BRACKET_AREA.width / width, TV_BRACKET_AREA.height / height);
+  return Math.max(0.4, Math.round(zoom * 100) / 100);
+}
+
+/**
+ * The bracket at TV scale (DSH-007 item 4): the public Playoffs tab's diagram (DSH-005, `DivisionBracket`) for one
+ * division, scaled to fit the screen, with its live results and highlights. Full names only, never age or sex.
+ */
+function TvBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
+  return (
+    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: tvBracketZoom(division) }}>
+      <DivisionBracket division={division} live={live} />
     </section>
   );
 }
