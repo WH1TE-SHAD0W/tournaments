@@ -25,6 +25,11 @@ export interface AdminPlayer {
   email: string | null;
   /** When the player registered (`players.created_at`, ISO text): the waitlist and review order (REG-005 AC2). */
   createdAt: string | null;
+  /**
+   * The record's version (`players.updated_at`, ISO text to the millisecond): the delete sends it, and the server
+   * refuses it when the record changed after this list was read (PRV-004). Optional only for hand-built records.
+   */
+  updatedAt?: string | null;
 }
 
 export interface AdminDivisionOption {
@@ -81,6 +86,7 @@ interface PlayerAnswer {
   email: string | null;
   /** The server's Date, sent as text; typed loosely here because the typed client reads it as JSON. */
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
@@ -95,6 +101,7 @@ function toAdminPlayer(player: PlayerAnswer): AdminPlayer {
     phone: player.phone,
     email: player.email,
     createdAt: typeof player.createdAt === 'string' ? player.createdAt : null,
+    updatedAt: typeof player.updatedAt === 'string' ? player.updatedAt : null,
   };
 }
 
@@ -154,6 +161,30 @@ export async function withdrawPlayer(id: string): Promise<WithdrawAnswer> {
     matchesWithoutOpponent: answer.matchesWithoutOpponent ?? 0,
     matchesInClosedDivision: answer.matchesInClosedDivision ?? 0,
   };
+}
+
+/** What the delete did (PRV-004): the record was removed, or kept as an anonymous placeholder because it has results. */
+export interface DeleteAnswer {
+  mode: 'removed' | 'anonymised';
+  anonymisedAuditEntries: number;
+}
+
+/**
+ * Deletes a player's data (PRV-004 items 1 and 3), `POST /api/admin/players/:id/delete` with `{ version }`. The request
+ * id comes from the RPC client: it is a function of the address and the body, so the same delete sent again after a
+ * lost answer keeps its id and the server answers it once. Refusals: 404 NOT_FOUND (unknown or already deleted) and
+ * 409 STALE_VERSION (the record changed after the list was read).
+ */
+export async function deletePlayer(id: string, version: string): Promise<DeleteAnswer> {
+  // The route's body is read as JSON (the typed client has no body type for it): sent as text with its content type.
+  const res = await api.api.admin.players[':id'].delete.$post({ param: { id } }, { init: { body: JSON.stringify({ version }), headers: { 'content-type': 'application/json' } } });
+  const answer: unknown = await res.json();
+  if (!(typeof answer === 'object' && answer !== null && 'mode' in answer)) {
+    const failure = answer as { code?: ErrorCode; field?: string };
+    throw new RpcError(res.status, failure.code ?? 'INTERNAL_ERROR', failure.field);
+  }
+  const done = answer as DeleteAnswer;
+  return { mode: done.mode, anonymisedAuditEntries: done.anonymisedAuditEntries };
 }
 
 /**
