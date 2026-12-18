@@ -8,6 +8,9 @@
   "errorDetail": "Skúste to znova alebo obnovte stránku.",
   "retry": "Skúsiť znova",
   "refresh": "Obnoviť",
+  "drawButton": "Automaticky rozdeliť do skupín",
+  "drawDone": "Žreb je hotový. Skupiny sú rozdelené.",
+  "drawUneven": "Žreb je hotový. Skupiny majú rozdielny počet hráčov alebo má niektorá menej ako 3 hráčov.",
   "noDivisionTitle": "Zatiaľ nie sú žiadne kategórie",
   "noDivisionDetail": "Kategórie vytvoríte v nastavení turnaja.",
   "noGroupsTitle": "Kategória zatiaľ nemá skupiny",
@@ -73,5 +76,31 @@
     },
     "count": "{{count}} zápasov, každý s každým.",
     "resting": "Odpočíva: {{names}}"
-  }
+  },
+  "pinPlayerButton": "Pripnúť",
+  "unpinPlayerButton": "Odopnúť",
+  "pinPlayerAria": "Pripnúť hráča {{name}}",
+  "unpinPlayerAria": "Odopnúť hráča {{name}}",
+  "pinGroupButton": "Pripnúť skupinu",
+  "unpinGroupButton": "Odopnúť skupinu",
+  "placeEyebrow": "VOPRED PRIRADENÍ HRÁČI",
+  "placeTitle": "Priradiť hráča do skupiny",
+  "placePlayerLabel": "Hráč na priradenie",
+  "placeTargetLabel": "Skupina na priradenie",
+  "placeButton": "Priradiť",
+  "placeGroupOption": "Skupina {{letter}}",
+  "placeHint": "Priradený hráč zostane v skupine aj pri žrebe.",
+  "pinHint": "Pripnutý hráč alebo skupina zostane na mieste aj pri žrebe; ostatných žreb rozdelí znova.",
+  "preview": {
+    "eyebrow": "NEULOŽENÉ ZMENY",
+    "title": "Náhľad zmien",
+    "move": "{{name}}: {{from}} → {{to}}",
+    "swap": "Výmena: {{first}} ↔ {{second}}",
+    "uneven": "Skupiny majú rozdielny počet hráčov. Zmena je povolená, skontrolujte náhľad.",
+    "save": "Uložiť zmeny",
+    "cancel": "Zrušiť zmeny",
+    "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien.",
+    "uncertain": "Výsledok nie je známy, uložte znova:"
+  },
+  "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov."
 }

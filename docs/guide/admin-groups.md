@@ -1,17 +1,49 @@
 # Admin: the groups board
 
-For moving and swapping players between the groups of one division (DIV-007), and for locking the groups and reading
-the schedule (DIV-008). Open it from **Skupiny**, then pick the division in the **Kategória** list.
+For drawing the groups, placing and pinning players before the draw (DIV-006), moving and swapping players between
+the groups of one division (DIV-007), and for locking the groups and reading the schedule (DIV-008). Open it from
+**Skupiny**, then pick the division in the **Kategória** list.
+
+## Draw the groups
+- **Automaticky rozdeliť do skupín** runs the random draw. Run it again as often as you need until the groups are
+  locked; each run places every player who is not pinned or placed.
+- The draw waits while there are unsaved moves or swaps: save them with **Uložiť zmeny** or drop them with
+  **Zrušiť zmeny** first.
+- If the draw leaves uneven group sizes, the board says so; the draw is still done.
+
+## Place and pin players before the draw
+- **Priradiť hráča do skupiny** (VOPRED PRIRADENÍ HRÁČI): choose a player and a group, then press **Priradiť**. The
+  player is placed in that group now and stays there on every later draw. Before the first draw there are no groups
+  yet, so the list offers the groups the draw would make (Skupina A, Skupina B, ...).
+- **Pripnúť** on a player keeps that player in place on every draw; **Odopnúť** releases it.
+- **Pripnúť skupinu** on a group keeps its members. The draw fills a pinned group to its normal size with other
+  players; a pinned group is not closed to new players.
+- Placing and pinning are saved at once, one at a time.
 
 ## Move or swap by tap
-1. **Presunúť hráča**: choose the player in **Hráč na presun** and the group in **Cieľová skupina**, then press **Presunúť**.
-2. **Vymeniť dvoch hráčov**: choose two players from different groups, then press **Vymeniť**.
+1. **Presunúť hráča**: choose the player in **Hráč na presun** and the group in **Cieľová skupina**, then press
+   **Presunúť**. The change goes into the preview; nothing is saved yet.
+2. **Vymeniť dvoch hráčov**: choose two players from different groups, then press **Vymeniť**. The swap goes into the
+   preview too.
 3. The button stays off until the choice is one the board accepts. Every control is at least 44 px high.
 
 ## Move or swap by drag (desktop and TV)
 - Drag a player onto a group card to move the player there. The card lights up only where the move is allowed.
 - Drag a player onto another player in another group to swap the two. The other player's row lights up.
 - Players cannot be dropped on their own group, on themselves, or into a locked group.
+- A drop goes into the preview too.
+
+## The preview and saving (NEULOŽENÉ ZMENY, Náhľad zmien)
+- The preview lists every move and swap made since the last save, in the order they were made, for example
+  **Peter Novák: Skupina A → Skupina B** or **Výmena: Mária Kováčová ↔ Ivan Kollár**. The board already shows them.
+- **Uložiť zmeny** saves the changes in that order, then reads the groups again. **Zrušiť zmeny** drops them all.
+- If the sizes of the groups become uneven, the preview says so. The change is still allowed: check the groups before
+  you lock them.
+- Before saving, the board is read again. If another admin changed the groups meanwhile, nothing is saved: the board
+  shows the groups as they are now, and only the changes that still make sense stay in the preview. Look at them, then
+  press **Uložiť zmeny** again.
+- If a save fails, the changes that were not saved stay in the preview, and the choices you made in the move and swap
+  forms stay on the screen. Press **Uložiť zmeny** again to send them.
 
 ## Locked groups
 A locked group is shown with **ZAMKNUTÁ** and cannot be changed on this board. If a group is locked while you
@@ -28,5 +60,9 @@ have the board open, the board shows that the change was not saved and reads the
 - **Zmena je uložená.** The change is saved and the board shows the new groups.
 - **Skupiny majú rozdielny počet hráčov. Zmena je uložená.** The change is saved. Uneven group sizes are allowed,
   but check the groups before you lock the groups.
+- **Skupiny majú rozdielny počet hráčov. Zmena je povolená, skontrolujte náhľad.** The preview shows uneven sizes;
+  the change is allowed, but it is not saved until you press **Uložiť zmeny**.
+- **Žreb je hotový. Skupiny sú rozdelené.** The draw is done and the board shows the new groups.
+- **Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.** Another admin changed the groups; nothing was saved.
 - **Od servera neprišla odpoveď.** The answer did not arrive, so the change may or may not be saved. Check the
   board: it is read again when this message shows.

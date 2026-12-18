@@ -136,8 +136,13 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(moveForm).getByLabelText('Hráč na presun'), { target: { value: 'p-peter' } });
     fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
     fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
-    await waitFor(() => expect(within(card('Skupina 2')).getAllByTestId('group-member')).toHaveLength(2));
+    // The change is only staged until the admin saves it (DIV-007 AC3): the preview shows it, nothing is sent yet.
+    expect(moveRequests(fake)).toHaveLength(0);
+    expect(within(card('Skupina 2')).getAllByTestId('group-member')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
+    await waitFor(() => expect(moveRequests(fake)).toHaveLength(1));
     expect(moveRequests(fake)[0]?.body).toEqual({ playerId: 'p-peter', targetGroupId: 'g-2' });
+    await waitFor(() => expect(within(card('Skupina 2')).getAllByTestId('group-member')).toHaveLength(2));
     expect(screen.getByRole('status')).toHaveTextContent('Zmena je uložená.');
   });
 
@@ -156,6 +161,8 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(swapForm).getByLabelText('Druhý hráč'), { target: { value: 'p-maria' } });
     expect(swapButton).toBeEnabled();
     fireEvent.click(swapButton);
+    expect(swapRequests(fake)).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     await waitFor(() => expect(swapRequests(fake)[0]?.body).toEqual({ player1Id: 'p-peter', player2Id: 'p-maria' }));
   });
 
@@ -168,11 +175,14 @@ describe('DIV-007 AC1: the admin groups board', () => {
     const dt = dataTransfer();
     fireEvent.dragStart(peter, { dataTransfer: dt });
     fireEvent.drop(card('Skupina 2'), { dataTransfer: dt });
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     await waitFor(() => expect(moveRequests(fake)[0]?.body).toEqual({ playerId: 'p-peter', targetGroupId: 'g-2' }));
 
+    // The board was read again after the save, so the row is a new element: take it again.
     const dt2 = dataTransfer();
-    fireEvent.dragStart(peter, { dataTransfer: dt2 });
+    fireEvent.dragStart(within(card('Skupina 1')).getAllByTestId('group-member')[0], { dataTransfer: dt2 });
     fireEvent.drop(within(card('Skupina 2')).getByTestId('group-member'), { dataTransfer: dt2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     await waitFor(() => expect(swapRequests(fake)[0]?.body).toEqual({ player1Id: 'p-peter', player2Id: 'p-maria' }));
   });
 
@@ -236,6 +246,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(first, { target: { value: 'p-peter' } });
     fireEvent.change(screen.getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Presunúť' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Zmena je uložená.'));
     await waitFor(() => expect(screen.getByLabelText('Hráč na presun')).toHaveFocus());
   });
@@ -248,9 +259,10 @@ describe('DIV-007 AC1: the admin groups board', () => {
     const moveForm = screen.getByRole('form', { name: 'Presunúť hráča' });
     fireEvent.change(within(moveForm).getByLabelText('Hráč na presun'), { target: { value: 'p-peter' } });
     fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
-    const button = within(moveForm).getByRole('button', { name: 'Presunúť' });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
+    const save = screen.getByRole('button', { name: 'Uložiť zmeny' });
+    fireEvent.click(save);
+    fireEvent.click(save);
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Zmena je uložená.'));
     expect(moveRequests(fake)).toHaveLength(1);
   });
@@ -271,6 +283,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(moveForm).getByLabelText('Hráč na presun'), { target: { value: 'p-peter' } });
     fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
     fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     expect(await screen.findByText('Skupiny majú rozdielny počet hráčov. Zmena je uložená.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Kategória'), { target: { value: 'div-b' } });
@@ -289,6 +302,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(swapForm).getByLabelText('Prvý hráč'), { target: { value: 'p-peter' } });
     fireEvent.change(within(swapForm).getByLabelText('Druhý hráč'), { target: { value: 'p-maria' } });
     fireEvent.click(within(swapForm).getByRole('button', { name: 'Vymeniť' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Skupina bola medzitým zamknutá. Zmena sa neuložila.');
     expect(alert).toHaveTextContent('Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav.');
@@ -312,11 +326,14 @@ describe('DIV-007 AC1: the admin groups board', () => {
       fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
       fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
     };
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     pick();
+    save();
     expect(await screen.findByRole('alert')).toHaveTextContent('Výsledok zmeny nie je známy. Skontrolujte skupiny a v prípade potreby ich obnovte.');
     answer = 409;
     code = 'REQUEST_IN_PROGRESS';
-    pick();
+    // The change is still staged after the failed save: saving again sends it again.
+    save();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Požiadavka sa ešte spracúva. Skontrolujte stav a skúste to znova.'));
   });
 
@@ -332,6 +349,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(swapForm).getByLabelText('Prvý hráč'), { target: { value: 'p-peter' } });
     fireEvent.change(within(swapForm).getByLabelText('Druhý hráč'), { target: { value: 'p-maria' } });
     fireEvent.click(within(swapForm).getByRole('button', { name: 'Vymeniť' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Od servera neprišla odpoveď');
     await waitFor(() => expect(fake.calls.filter((c) => c.method === 'GET' && c.url.endsWith('/groups')).length).toBeGreaterThanOrEqual(2));
   });
@@ -345,6 +363,7 @@ describe('DIV-007 AC1: the admin groups board', () => {
     fireEvent.change(within(moveForm).getByLabelText('Hráč na presun'), { target: { value: 'p-peter' } });
     fireEvent.change(within(moveForm).getByLabelText('Cieľová skupina'), { target: { value: 'g-2' } });
     fireEvent.click(within(moveForm).getByRole('button', { name: 'Presunúť' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uložiť zmeny' }));
     expect(await screen.findByText('Skupiny majú rozdielny počet hráčov. Zmena je uložená.')).toBeInTheDocument();
   });
 
