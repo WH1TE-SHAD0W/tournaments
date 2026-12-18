@@ -19,6 +19,8 @@ import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPlayoffsRoutes } from './modules/playoffs/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
 import { createPlayerPageRoutes } from './modules/public/player-routes.js';
+import { createTournamentsConsoleRoutes } from './modules/tournaments/routes.js';
+import { createPublicTournamentsRoutes } from './modules/tournaments/public-routes.js';
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
 import { createAccountRoutes } from './modules/auth/accounts-routes.js';
@@ -80,6 +82,8 @@ export function createApp(options: CreateAppOptions = {}) {
     // ADM-001 item 2: a valid session for every console route, any role; each route checks the rest.
     .use('*', createConsoleSessionMiddleware(authInstance))
     .route('/accounts', createAccountRoutes(database))
+    // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
+    .route('/tournaments', createTournamentsConsoleRoutes(database))
     // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
     // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
     .use('*', requirePlatformAdmin(401))
@@ -104,6 +108,8 @@ export function createApp(options: CreateAppOptions = {}) {
     // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
     .route('/config', createPublicConfigRoutes())
     // Public reads (PLT-002): no login, outside adminApi; each route carries its own public schema and no-store.
+    // DSH-009, DSH-010: the `/turnaje` list and one tournament's public header.
+    .route('/public/tournaments', createPublicTournamentsRoutes(database, options.logger))
     .route('/public', createPublicRoutes(database))
     // REG-003 items 3-4 (DSH-006): the player's own page by personal link; the same public rules as /public.
     .route('/player', createPlayerPageRoutes(database, options.logger))
