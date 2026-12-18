@@ -7,6 +7,9 @@ on:
       - 'compose/ansible/**'
       - '.github/workflows/ansible.yml'
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
@@ -24,9 +27,9 @@ jobs:
         working-directory: compose/ansible
         run: python -m pip install -r requirements.txt
 
-      - name: Lint the playbooks and roles
+      - name: Lint the playbooks and roles (explicit paths, only compose/ansible)
         working-directory: compose/ansible
-        run: ansible-lint
+        run: ansible-lint setup.yml deploy.yml rollback.yml roles/
 
       - name: Syntax check each playbook against the example inventory
         working-directory: compose/ansible

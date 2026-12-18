@@ -68,11 +68,13 @@
 
 - name: Stop when the commit does not exist
   ansible.builtin.fail:
-    msg: "The commit {{ release_sha }} is not on origin. Nothing was changed."
+    msg: >-
+      The commit {{ release_sha }} was not found after git fetch from origin (checked with a local
+      rev-parse). Nothing was changed.
   when: release_sha_exists.rc != 0
 
-# Only the existence is checked. get_checksum and get_mime are off so that Ansible never opens the file.
-- name: Check that the .env exists (its contents are never read)
+# Stat only: get_checksum, get_mime and get_attributes are off, so Ansible never opens the file.
+- name: Check the .env exists, and its owner and mode (its contents are never read)
   ansible.builtin.stat:
     path: "{{ app_root }}/.env"
     get_checksum: false
@@ -84,9 +86,21 @@
   ansible.builtin.fail:
     msg: >-
       The .env is missing on this VM, so nothing was changed. It holds secrets, so Ansible does not
-      create it. Run this on the VM, as the deploy user, by hand:
-      sh {{ repo_dir }}/compose/init-env.sh
+      create it. Run this on the VM by hand:
+      sudo -u {{ deploy_user }} sh {{ repo_dir }}/compose/init-env.sh
   when: not release_env_file.stat.exists
+
+# deploy.sh refuses a .env that is not mode 600 and owned by the deploy user. Checking it here, before
+# the checkout moves the clone, means that refusal cannot come after the clone has moved.
+- name: Stop before the clone moves when the .env is not mode 600 and owned by the deploy user
+  ansible.builtin.fail:
+    msg: >-
+      The .env must be mode 600 and owned by {{ deploy_user }}; it is mode {{ release_env_file.stat.mode }}
+      and owned by {{ release_env_file.stat.pw_name }}. Nothing was changed. Fix it by hand on the VM,
+      then run this again.
+  when:
+    - release_env_file.stat.exists
+    - release_env_file.stat.mode != '0600' or release_env_file.stat.pw_name != deploy_user
 
 - name: Read the commit the clone has checked out
   ansible.builtin.command:
@@ -125,6 +139,7 @@
   ansible.builtin.fail:
     msg: |
       deploy.sh failed (exit code {{ release_deploy_result.rc }}). Its output follows, with its own way back when it has one.
+      The clone at {{ repo_dir }} was moved to {{ release_sha }} before deploy.sh ran, and it stays there after this failure.
       {{ release_deploy_result.stdout }}
       {{ release_deploy_result.stderr }}
   when: release_deploy_result.rc != 0
@@ -190,6 +205,13 @@
     argv: [docker, images, --format, "{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}", "{{ app_image }}"]
   register: release_app_images
   changed_when: false
+
+- name: Warn when no local image matches app_image (nothing is removed then)
+  ansible.builtin.debug:
+    msg: >-
+      No local image matches app_image={{ app_image }}. Nothing was removed. Check app_image in the
+      inventory against the image name in the Compose files (lowercase, without a tag).
+  when: release_app_images.stdout_lines | length == 0
 
 - name: Remove old images of this app (volumes, backups and other images are not touched)
   ansible.builtin.command:
