@@ -6,8 +6,11 @@ touches it during the day (DSH-007 items 1 and 5). To leave it, close the tab or
 
 **What it shows.** The header names the tournament and the venue. Under **Práve pri stole** there is one
 card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, both players' full names with
-the points of the set in play and the match format (NAJLEPŠÍ Z 5). A free table says **Stôl je voľný**; a
-table taken out of service says **Stôl je mimo prevádzky**. Names are always full; age and sex are never
+the points of the set in play, the match format (NAJLEPŠÍ Z 5), the sets won (**SETY 1 : 0**; before the
+first set ends, **Zatiaľ bez ukončeného setu**) and the status: **SET PREBIEHA** while the match is on (the
+card is outlined in orange), **ZÁPAS UKONČENÝ** once a player has won the sets needed. When a free table's
+next match is called, its card shows both names and **VYHLÁSENÝ** (TAB-005 item 1). A free table says
+**Stôl je voľný**; a table taken out of service says **Stôl je mimo prevádzky**. Names are always full; age and sex are never
 shown (PRV-001).
 
 **Rotation.** The tables stay on screen for 2 minutes; then **Tabuľky skupín** shows every locked group's
@@ -19,6 +22,6 @@ table or a change of the groups reads the screen's data again within about a sec
 loaded, the screen says **Stoly sa nepodarilo načítať. Skúšame to znova.** and tries again every 3 seconds
 by itself.
 
-**Not yet on the screen.** The finished sets with their times, the running timers, the referee's name, the
+**Not yet on the screen.** The score of each finished set with its time, the running timers, the referee's name, the
 timeout countdown and the next games on each card; two alternating pages for more than 6 tables; the
 bracket after the standings; and the offline badge. Each comes with its own issue.
