@@ -5,8 +5,8 @@
 
 ## Purpose
 One public website with no login, updated live, for spectators on their phones and for the venue
-projector. Each tournament has its own site under `/t/<id>/`; the start page `/` explains the app
-and `/turnaje` lists the tournaments.
+projector. Each tournament has its own site under `/t/<id>/`; the start page `/` explains the app,
+`/turnaje` lists the tournaments and `/navod` walks each role through the day.
 
 ## Requirements
 
@@ -135,3 +135,42 @@ and `/turnaje` lists the tournaments.
   3. Default: the not-found screen links to `/turnaje`.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 3 settled by
   default, 2026-12-18.
+
+### DSH-011 `/navod` walks the organiser, the player and the referee through the day
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
+     tournament data and calls no endpoint. It never shows the referee PIN, the registration key or
+     any personal data.
+  2. It has three walkthroughs, each a numbered list of steps in Slovak, in this order:
+     - **Organiser** (the admin who runs the event): sign in to the admin console with email and
+       password; set up the tournament (name, date, venue, tables, match formats); open
+       registration, put the QR code up at the venue and add walk-in players by hand; check the
+       shared pool, accept the suggested division splits and fix duplicates; generate the groups
+       of each division (shuffle, pin, swap), then lock and start the division; share the referee
+       PIN with the referees; run the day from the live control room (table queues, calling
+       players, reassigning, resolving issue flags, score corrections); when the groups finish,
+       advance the qualifiers and run the bracket through the final and the third-place match;
+       export the results, print diplomas for the top three, and delete a player's data on
+       request.
+     - **Player:** scan the QR code at the venue and fill in the form (a parent or guardian ticks
+       the box when the player is under 16); keep the personal link from the confirmation page
+       (bookmark it or add it to the home screen); open Player view for the division, the group
+       and the next match; watch for being called (the table and the opponent appear on the
+       player's page and on the TV); play, follow the Groups tab to see who qualifies, then the
+       Playoffs tab for the bracket; to change or withdraw the registration, ask at the desk.
+     - **Referee:** open the referee page, enter the shared PIN and type your name; pick a match
+       from the list (or the one called to your table); score by tapping the big buttons for each
+       point, with the serve indicator showing who serves; undo a wrong tap and take a timeout
+       when asked; confirm each set and the match when prompted; handle the exceptions (a walkover
+       after the no-show timer, a retirement, handing the match over when the phone dies); return
+       to the list for the next match.
+  3. The start page `/` (DSH-008) links to `/navod`.
+  4. Default: the top of the page has one link to each of the three walkthroughs, which jumps to
+     it on the same page.
+  5. Default: the page is laid out for a phone (390×844) first and needs no horizontal scrolling
+     there.
+- **History:** 2026-12-18: added by owner's decision on #914 ("Use the defaults"): the path is
+  `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
+  page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
