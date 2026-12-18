@@ -191,15 +191,17 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Default:** (item 4) the used timeouts are stored on the match as `matches.timeout_used_a` and
   `matches.timeout_used_b`, boolean, not null, default false; the start request names the player
   (`A` or `B`), and one without it is refused with `400` `VALIDATION_ERROR`. Starting, cancelling and
-  taking back a timeout raise the match version (stored match data changes). (item 6) the setting is
-  `tournaments.tv_timeout_icon`, boolean, not null, default true. (item 5) the take-back is audited as
+  taking back a timeout are live actions like a tap: each takes the next sequence number and none
+  raises the match version (SCO-005 Default); each sends the table's `match` refresh so the public
+  screens show the change. (item 6) the setting is the `tvTimeoutIcon` key in the tournament's
+  settings, true when absent, so no column is added for it. (item 5) the take-back is audited as
   `timeout.remove` with the player side, without names.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
   2026-12-18: owner decisions on #1076: the timeout is per player and once per match (item 4), started
   from that player's card with a confirmation (item 1); taking it back needs a confirmation and is
   audited (item 5); used timeouts are public and show as an icon on the TV card (item 6); the countdown
   stays one minute. The columns go on the match table, migrated before the 27 Dec freeze. The setting
-  that controls the TV icon (default on), the request field and the version rule settled by default
+  that controls the TV icon (default on, a settings key), the request field and the version rule settled by default
   (2026-12-18).
 
 ### SCO-010 Walkover, retirement and flagging an issue
@@ -328,7 +330,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   8. Undo (SCO-008) takes back points and sets only; it never takes back a card.
 - **Default:** (items 1, 5) the cards are stored on the match as `matches.yellow_card_a`,
   `matches.yellow_card_b`, `matches.red_card_a` and `matches.red_card_b`, boolean, not null, default
-  false. Giving or taking back a card raises the match version. (item 3) a red-card result keeps
+  false. Giving or taking back a yellow card is a live action like a tap (the next sequence number, no
+  version raise, a `match` refresh); a red card ends the match and raises the version like a
+  retirement. (item 3) a red-card result keeps
   status `walkover` with the red-card column set, so the readers that count a walkover count it
   unchanged and no status is added. (item 6) the audit actions are `card.give`, `card.remove` and, for
   the red card's end of the match, `match.red_card`.
