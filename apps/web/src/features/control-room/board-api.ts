@@ -31,6 +31,22 @@ export interface BoardQueueItem {
   version: number;
 }
 
+/**
+ * A group a table holds (TAB-007 item 2), in the order the table plays them: its division, matches left, whether it
+ * has started (a whole-group move is refused then) and whether another table shares it (shown on both).
+ */
+export interface BoardGroup {
+  id: string;
+  name: string;
+  divisionId: string;
+  divisionName: string;
+  matchesLeft: number;
+  started: boolean;
+  /** The table the group is assigned to: the `fromTableId` of a move. */
+  tableId: string | null;
+  shared: boolean;
+}
+
 /** One table of the board, with the sequence number the data reflects (TAB-006 AC1). */
 export interface BoardTable {
   id: string;
@@ -39,6 +55,8 @@ export interface BoardTable {
   seq: number;
   current: BoardMatch | null;
   queue: BoardQueueItem[];
+  /** Its groups in play order (TAB-007 item 2, #931); absent from an older server's answer. */
+  groups?: BoardGroup[];
 }
 
 /** Cache key under `adminKey()`, so a sign-out drops it with the other admin answers. */
