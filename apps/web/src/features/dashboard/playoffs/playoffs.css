@@ -1,0 +1,36 @@
+/*
+ * Playoffs tab (DSH-005, #432). Ported from the prototype (app/globals.css: .playoffs-view, .bracket-head,
+ * .bracket-match, .bracket-match-head, .bracket-player, .bracket-note). The prototype draws a grid of cards; the
+ * spec asks for rounds as columns with connector lines, so the cards are placed on a board (composed: the column
+ * labels reuse the .eyebrow type, the lines the theme's border colour). Colours only from the theme variables.
+ */
+.playoffs-list { display: flex; flex-direction: column; }
+.playoffs-view { padding: 13px; }
+.playoffs-view + .playoffs-view { border-top: 1px solid var(--border); }
+.bracket-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+.bracket-head h3 { margin: 5px 0 0; font-size: 14px; }
+.bracket-scroll { overflow-x: auto; padding-bottom: 6px; }
+.bracket-board { position: relative; }
+.bracket-columns { position: relative; height: 22px; }
+.bracket-column { position: absolute; top: 0; }
+.bracket-round-name { display: block; color: var(--muted-foreground); font: 600 9px/1.4 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
+.bracket-canvas { position: relative; }
+.bracket-lines { position: absolute; inset: 0; overflow: visible; }
+.bracket-lines path { fill: none; stroke: var(--muted-foreground); stroke-opacity: .45; stroke-width: 1.5; }
+.bracket-match { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; background: var(--background); }
+.bracket-match-third { position: relative; margin-top: 6px; }
+.bracket-match-head { min-height: 21px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+.bracket-player { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 11px; font-weight: 550; }
+.bracket-player > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bracket-player strong { color: var(--muted-foreground); font: 650 12px 'Geist Mono', monospace; }
+.bracket-winner, .bracket-winner strong { color: var(--foreground); }
+.bracket-bye { margin-left: 6px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; font-style: normal; letter-spacing: .06em; }
+.bracket-third { margin-top: 18px; }
+.bracket-note { display: flex; align-items: center; gap: 7px; padding: 4px 13px 17px; color: var(--muted-foreground); font-size: 10px; }
+.bracket-note svg { width: 14px; height: 14px; color: var(--primary); }
+
+@media (min-width: 621px) {
+  .playoffs-view { padding: 19px; }
+  .bracket-head h3 { font-size: 16px; }
+  .bracket-note { padding-inline: 19px; }
+}

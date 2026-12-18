@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
 import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
@@ -125,6 +126,23 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof MergeRefusedError) {
           return c.json({ code: err.code, reason: err.reason, matchIds: err.matchIds }, 409);
         }
+        if (err instanceof AppError) {
+          return errorResponse(c, err.status, err.code, err.field);
+        }
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // PRV-004 items 1 and 3: delete a player's data. Admin-only (mounted under /api/admin/players), with a request id
+    // and the record's version; the answer holds no name and no personal data.
+    .post('/:id/delete', idempotency, validateRequest({ param: playerIdParamSchema, body: deletePlayerSchema }), async (c) => {
+      try {
+        const body = deletePlayerSchema.parse(await c.req.json());
+        const result = await deletePlayerData(db, c.req.param('id'), body.version, actorOf(c), {
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
+        return c.json(result);
+      } catch (err) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
