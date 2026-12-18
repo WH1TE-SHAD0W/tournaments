@@ -295,13 +295,18 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-18: Default: following the owner's decision, 2026-12-18 (a group plays on one table, RUL-012), the swap looks in the table's own queue first and swaps with another table's queue only for playoff matches or a group already shared by both tables; item 1 changed, item 4 added; status back to accepted. (settled by default, 2026-12-18)
 
 ### RUL-014 Walkovers and retirements produce a result
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #176, #177
 - **Acceptance:**
   1. A walkover is recorded either as 11-0 for every set needed or as a flagged win without points,
      as configured; the default is a flagged win.
   2. A retirement keeps the sets and points played and awards the match to the opponent.
   3. Default: a flagged walkover counts the sets needed to win (2-0, 3-0 or 4-0) and no points.
+  4. A red card (SCO-016 item 3) awards the match to the opponent, recorded like a flagged walkover:
+     the sets needed to win and no points. The sets and points played before the red card do not
+     count.
 - **History:** 2026-12-14: imported from `docs/01-rules.md` (Match format). Item 3 settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 14 (#49, option a): item 3 confirmed for best of
   5 and 7.
+  2026-12-18: owner decision on #1076 (a red card ends the match and the opponent wins); item 4 added,
+  recorded like a walkover, settled by default (2026-12-18).
