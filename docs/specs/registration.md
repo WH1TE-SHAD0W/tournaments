@@ -23,8 +23,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   (a new key per window keeps a leaked link from reopening registration).
 
 ### REG-002 The registration form collects only what is needed
-- **Status:** accepted
-- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 4's try-later page: #309; item 2 (names and results are kept, how to ask for deletion) waits for #307
+- **Status:** implemented
+- **Delivered by:** #144; item 1 (the optional phone and email fields): #713 (server), #308 (form); item 2 (the data-use notice, its purposes, retention and deletion link): #307; item 4's try-later page: #309
 - **Acceptance:**
   1. The form asks for name, age and sex; phone or email appear only if the admin enabled them, and
      are optional.
@@ -45,6 +45,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
   2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
   admin turns them on, and a field that is off is refused with its name.
+  2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### REG-003 A registered player gets a personal link
 - **Status:** implemented

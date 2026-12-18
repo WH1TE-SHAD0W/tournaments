@@ -8,7 +8,7 @@ The card shows the stage with its current step marked, and one button for the ne
 - the groups are generated now, and players who already have a place keep it;
 - registration for this division closes; other divisions stay open;
 - the start time is recorded;
-- groups can still be changed (players moved, swapped or pinned) until the lock; name, age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
+- groups can still be changed (players moved, swapped or pinned) until the lock; the name can still be changed (**Premenovať**) until the lock; age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
 
 **Zamknúť skupiny** (started to group stage, DIV-008):
 - the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;

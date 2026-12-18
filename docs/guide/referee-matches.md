@@ -94,4 +94,15 @@ of every set, the deciding one included.
 - **Nahlásiť problém** (on the scoring screen): choose injury, dispute or table problem, check the name, and send it to
   the organisers. There is no note field. A match that is over cannot be flagged.
 
-**Not on this screen yet:** the timeout, retirements, and taking over a match from another phone.
+- **Time-out** (on the scoring screen, when no point waits): starts a one-minute countdown that fills the phone.
+  **Ukončiť time-out** ends it early. When the minute is over the screen goes back to scoring by itself. The
+  countdown runs on the server's clock, so a phone clock that is minutes off does not change it. Another start while
+  one runs shows the running countdown; a cancel with nothing running says so.
+- **Zaznamenať odstúpenie** (on the scoring screen, in play): choose the player who retires. The other player is
+  shown as the winner before you confirm; the sets and points so far stay recorded. On success the list says the
+  retirement is recorded. If the send gets no answer, the choice stays and **Odoslať znova** sends the same record again.
+- **Prevziať zápas** (on the list, or on the scoring screen when another phone holds the match): after the
+  confirmation, type your name and take the match over. The other phone is stopped at its next tap and says that
+  another phone took the match over; it can go back to the list.
+
+**Not on this screen yet:** the countdown on the TV, and a countdown that is already running after a reload of the phone.

@@ -1,5 +1,5 @@
 import type { Db } from '../../lib/db.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { tables, type Table } from './schema.js';
 import type { CreateTableInput, UpdateTableInput } from './validation.js';
 import { matches } from '../scoring/schema.js';
@@ -7,7 +7,7 @@ import { eq, count, and, inArray, isNull, sql } from 'drizzle-orm';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { tournaments } from '../tournament/schema.js';
-import { resolveQueueDepth } from '../tournament/validation.js';
+import { resolveQueueDepth, resolveTapToConfirm } from '../tournament/validation.js';
 import { emitQueueChanged, emitRefresh, emitTableStatusChanged } from '../live/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import type { Match } from '../scoring/schema.js';
@@ -26,6 +26,11 @@ export interface DealTableQueuesOptions {
   announce?: boolean;
   /** Matches an admin has just placed: a swap never takes them as the ready match nor moves them away. */
   keepMatchIds?: readonly string[];
+  /**
+   * The admin's confirmation (TAB-003 item 4): deal and swap even in tap-to-confirm mode. Only
+   * `confirmPendingMoves` sets it; every other caller is held while the mode is on.
+   */
+  confirmed?: boolean;
 }
 
 export interface DealTableQueuesResult {
@@ -37,6 +42,8 @@ export interface DealTableQueuesResult {
   swapped?: SwappedHead[];
   /** Heads that are blocked and have no ready match to swap with, and were not called either. */
   blocked?: BlockedHead[];
+  /** True when tap-to-confirm held the deal and the swaps for the admin (TAB-003 item 4); calls still happen. */
+  held?: boolean;
 }
 
 export interface SwappedHead {
@@ -87,6 +94,18 @@ export async function refillTableQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions = {},
 ): Promise<DealTableQueuesResult> {
+  // TAB-003 item 4: in tap-to-confirm mode nothing is dealt and no head is swapped until the admin confirms
+  // (`confirmPendingMoves`); what would be done is listed by `listPendingMoves`. A queue's own first match is
+  // still called, because moving up a queue is not a refill or a swap (TAB-003 item 2, TAB-005 item 1).
+  if (!options.confirmed) {
+    const tournamentId = options.tournamentId ?? 'current';
+    await lockTableQueues(tx, tournamentId);
+    const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+    if (resolveTapToConfirm(tournament?.settings)) {
+      const { called } = await callCurrentMatches(tx, { tournamentId, actorWho: options.actorWho });
+      return { assigned: [], affectedTableIds: [], called, swapped: [], blocked: [], held: true };
+    }
+  }
   // Both steps stay silent; the refill sends ONE `queue` event per table that was dealt into or swapped.
   const dealt = await dealIntoQueues(tx, { ...options, announce: false });
   // A head that is blocked by a busy player is swapped for a ready match (TAB-003 AC3); the new head is
@@ -636,6 +655,108 @@ async function dealIntoQueues(
   return { assigned, affectedTableIds };
 }
 
+/** A refill waiting for the admin: the match the deal would put at the end of `tableId`'s queue. */
+export interface PendingRefill {
+  matchId: string;
+  tableId: string;
+  queuePosition: number;
+}
+
+/** What tap-to-confirm holds for the admin (TAB-003 item 4). */
+export interface PendingMoves {
+  /** The mode as stored; with it off the list is normally empty, because every refill and swap is applied at once. */
+  tapToConfirm: boolean;
+  /** The version of this list: the admin sends it back to confirm, and a list that changed since is refused. */
+  version: string;
+  refills: PendingRefill[];
+  swaps: SwappedHead[];
+}
+
+/** The version of a pending list: a hash of exactly what it would do, so the same moves give the same version. */
+function pendingVersion(refills: readonly PendingRefill[], swaps: readonly SwappedHead[]): string {
+  const canonical = JSON.stringify({
+    refills: refills.map((r) => [r.matchId, r.tableId, r.queuePosition]),
+    swaps: swaps.map((x) => [x.blockedMatchId, x.readyMatchId, x.tableId, x.fromTableId]),
+  });
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+/** Thrown inside the savepoint of a dry run to roll it back and carry its result out. */
+class DryRun extends Error {
+  constructor(readonly refills: PendingRefill[], readonly swaps: SwappedHead[]) {
+    super('dry run');
+  }
+}
+
+/**
+ * Lists the refills and swaps that tap-to-confirm holds for the admin (TAB-003 item 4): what the deal and the
+ * blocked-head swap would do now. It runs them in a savepoint that is always rolled back, so the list is
+ * computed by the same code that applies it, and nothing is written, audited or announced (no event sequence
+ * moves). Takes the queue lock, so the list is consistent with the queues at one moment.
+ */
+export async function listPendingMoves(tx: DbTransaction, options: { tournamentId?: string } = {}): Promise<PendingMoves> {
+  const tournamentId = options.tournamentId ?? 'current';
+  await lockTableQueues(tx, tournamentId);
+  const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+  if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  let refills: PendingRefill[] = [];
+  let swaps: SwappedHead[] = [];
+  try {
+    await tx.transaction(async (sp) => {
+      const dealt = await dealIntoQueues(sp, { tournamentId, announce: false });
+      const swap = await swapBlockedQueueHeads(sp, { tournamentId, announce: false });
+      throw new DryRun(dealt.assigned, swap.swapped);
+    });
+  } catch (err) {
+    if (!(err instanceof DryRun)) throw err;
+    refills = err.refills;
+    swaps = err.swaps;
+  }
+  return { tapToConfirm: resolveTapToConfirm(tournament.settings), version: pendingVersion(refills, swaps), refills, swaps };
+}
+
+export interface ConfirmPendingResult {
+  refills: PendingRefill[];
+  swaps: SwappedHead[];
+  called: CalledMatch[];
+  affectedTableIds: string[];
+}
+
+/**
+ * The admin confirms the pending refills and swaps (TAB-003 item 4): applies them all, as the automatic refill
+ * would, with the admin as the actor of each per-match audit entry, plus one `queue.confirm_pending` entry.
+ * `version` is the one `listPendingMoves` gave; if the moves differ now (a match ended, a queue was changed),
+ * nothing is applied and 409 STALE_VERSION is returned, so the admin never confirms moves they did not see.
+ * Events in this transaction: one `queue` event per table whose queue changed, one `match` event per call.
+ */
+export async function confirmPendingMoves(
+  tx: DbTransaction,
+  version: string,
+  options: { tournamentId?: string; actorWho?: string } = {},
+): Promise<ConfirmPendingResult> {
+  const tournamentId = options.tournamentId ?? 'current';
+  const actorWho = options.actorWho ?? 'system';
+  await lockTableQueues(tx, tournamentId);
+  const [tournament] = await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+  if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const dealt = await dealIntoQueues(tx, { tournamentId, actorWho, announce: false });
+  const swap = await swapBlockedQueueHeads(tx, { tournamentId, actorWho, announce: false });
+  // A different list than the admin saw: the whole transaction is rolled back by the error.
+  if (pendingVersion(dealt.assigned, swap.swapped) !== version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
+  const affectedTableIds = [...new Set([...dealt.affectedTableIds, ...swap.affectedTableIds])].sort();
+  if (affectedTableIds.length > 0) await emitQueueChanged(tx, affectedTableIds);
+  const { called } = await callCurrentMatches(tx, { tournamentId, actorWho });
+  if (dealt.assigned.length > 0 || swap.swapped.length > 0) {
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'queue.confirm_pending',
+      before: { version },
+      after: { refills: dealt.assigned.length, swaps: swap.swapped.length, tableIds: affectedTableIds },
+    });
+  }
+  return { refills: dealt.assigned, swaps: swap.swapped, called, affectedTableIds };
+}
+
 /**
  * Gives a table's waiting matches (scheduled or called) back to the pool: no table, no position, status
  * `scheduled` (a called match loses its call). A match in play stays. Run under the queue lock; a match
@@ -672,6 +793,14 @@ export const tablesService = {
   lockTableQueues,
   endMatchAtTable,
   swapBlockedQueueHeads,
+
+  async pendingMoves(db: Db, options: { tournamentId?: string } = {}): Promise<PendingMoves> {
+    return await db.transaction((tx) => listPendingMoves(tx, options));
+  },
+
+  async confirmPending(db: Db, version: string, options: { tournamentId?: string; actorWho?: string } = {}): Promise<ConfirmPendingResult> {
+    return await db.transaction((tx) => confirmPendingMoves(tx, version, options));
+  },
 
   async endMatch(db: Db, matchId: string, options: { actorWho?: string } = {}): Promise<EndOfMatchResult> {
     return await db.transaction((tx) => endMatchAtTable(tx, matchId, options));

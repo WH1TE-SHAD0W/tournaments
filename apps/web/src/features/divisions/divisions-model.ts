@@ -31,9 +31,9 @@ export interface DivisionMembers {
 export const SMALL_DIVISION_MIN_PLAYERS = 3;
 
 /**
- * DIV-003 AC1: changes are allowed only while the division is in stage `pool`. The server refuses every change
- * once the stage has left `pool`, `started` included (groups generated, not yet locked), so the screen closes the
- * actions in the same stages instead of letting the request fail.
+ * DIV-003 AC1: split, merge and the rule are allowed only while the division is in stage `pool`. The server refuses
+ * them once the stage has left `pool`, `started` included (groups generated, not yet locked). A rename is the one
+ * change that stays open in `started` (#794), until the groups lock (`hasLockedGroups`).
  */
 export function isDivisionClosed(division: Pick<AdminDivision, 'stage'>): boolean {
   return division.stage !== 'pool';

@@ -20,6 +20,20 @@ export function resolveQueueDepth(settingsJson: string | null | undefined): numb
   return DEFAULT_QUEUE_DEPTH;
 }
 
+/**
+ * Tap-to-confirm (TAB-003 item 4): when true, each refill and swap of the table queues waits for the admin's
+ * confirmation. Off when the setting is absent or not a boolean.
+ */
+export function resolveTapToConfirm(settingsJson: string | null | undefined): boolean {
+  try {
+    const parsed: unknown = JSON.parse(settingsJson ?? '{}');
+    if (parsed && typeof parsed === 'object') return (parsed as Record<string, unknown>).tapToConfirm === true;
+  } catch {
+    // fall through to off
+  }
+  return false;
+}
+
 /** No-show timer (SCO-011 AC1): minutes after a match is called before the referee is prompted for a walkover; default 10. */
 export const DEFAULT_NO_SHOW_MINUTES = 10;
 export const MIN_NO_SHOW_MINUTES = 1;
@@ -81,6 +95,7 @@ export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   tiebreakOrder: z.array(rankingCriterionEnum).optional().default(['matches_won', 'set_diff', 'point_diff', 'head_to_head']),
   queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
   noShowMinutes: noShowMinutesSchema.optional(),
+  tapToConfirm: z.boolean().optional(),
   targetGroupSize: z.number().int().min(2).optional(),
   groupCount: z.number().int().optional(),
 }).passthrough();
@@ -109,6 +124,7 @@ export const tournamentSettingsPatchSchema = z
     tiebreakOrder: z.array(rankingCriterionEnum).optional(),
     queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
     noShowMinutes: noShowMinutesSchema.optional(),
+    tapToConfirm: z.boolean().optional(),
     targetGroupSize: z.number().int().min(2).optional(),
     groupCount: z.number().int().optional(),
   })

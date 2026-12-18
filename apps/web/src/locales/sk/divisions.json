@@ -54,7 +54,7 @@
       "detail": "Na skupinovú fázu sú potrební aspoň 3 hráči. Zlúčte kategóriu s inou."
     },
     "locked": "Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.",
-    "started": "Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Skupiny možno upravovať, kým ich nezamknete.",
+    "startedNameOpen": "Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov možno zmeniť, kým sa skupiny nezamknú. Skupiny možno upravovať, kým ich nezamknete.",
     "actions": {
       "rename": "Premenovať",
       "split": "Rozdeliť",

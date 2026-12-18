@@ -75,7 +75,8 @@ describe('REG-002 AC1: optional phone and email fields', () => {
     await renderForm({ phone: false, email: false });
     expect(screen.queryByLabelText(/phoneLabel/)).toBeNull();
     expect(screen.queryByLabelText(/emailLabel/)).toBeNull();
-    expect(screen.queryByText('contactPurpose')).toBeNull();
+    expect(screen.queryByText('purposePhone')).toBeNull();
+    expect(screen.queryByText('purposeEmail')).toBeNull();
     fillRequired();
     submit();
     await waitFor(() => expect(mockRegisterPost).toHaveBeenCalled());
@@ -111,7 +112,8 @@ describe('REG-002 AC1: optional phone and email fields', () => {
 
   it('REG-002 AC2: with a contact field on, the purpose text says who sees it and that it is removed', async () => {
     await renderForm({ phone: true, email: true });
-    expect(screen.getByText(/securityNote contactPurpose/)).toBeTruthy();
+    expect(screen.getByText('purposePhone')).toBeTruthy();
+    expect(screen.getByText('purposeEmail')).toBeTruthy();
   });
 
   it('REG-002 AC1: blank fields are optional and are sent as absent; filled ones are sent trimmed', async () => {

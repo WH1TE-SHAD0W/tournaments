@@ -265,6 +265,8 @@ export type TapAction =
   | { type: 'no-answer'; at: number; retryAfterMs: number | null }
   | { type: 'refused'; code: Refusal; server: Confirmed | null; at: number }
   | { type: 'dismiss' }
+  /** A live action that is not a tap (the timeout, SCO-009) took sequence number `seq` on the server: the next tap is after it. */
+  | { type: 'seq-used'; seq: number }
   | { type: 'undo-start'; requestId: string }
   | { type: 'undo-sent' }
   | { type: 'undone'; requestId: string; reply: UndoReply }
@@ -624,6 +626,12 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
 
     case 'dismiss':
       return { ...state, notice: null };
+
+    case 'seq-used': {
+      // Only a number the server confirmed moves the sequence on; a waiting tap keeps its own number (nextSeq reads the queue first).
+      if (state.confirmed === null || action.seq <= state.confirmed.lastTapSeq) return state;
+      return { ...state, confirmed: { ...state.confirmed, lastTapSeq: action.seq } };
+    }
 
     case 'undo-start': {
       // A new undo takes the next sequence number, and the version the screen is showing (never a newer one).

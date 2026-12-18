@@ -20,12 +20,12 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13.
 
 ### PRV-002 The registration form explains the data use
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #307
 - **Acceptance:**
   1. The form states the purpose of each field, that names and results are kept for the tournament
      history, and how to ask for deletion (REG-002 item 2).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### PRV-003 Age and sex are removed after the event
 - **Status:** accepted

@@ -13,6 +13,10 @@ import { useDialogFocus } from "./use-dialog-focus";
 import { servingIndex } from "./serve";
 import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
+import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
+import { TimeoutCountdown } from "./TimeoutCountdown";
+import { RetireSheet } from "./RetireSheet";
+import { TakeoverSheet } from "./TakeoverSheet";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -62,8 +66,7 @@ const NOTICE_KEY = {
  * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
  * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
  * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
- * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), timers, timeout, walkover,
- * takeover, who serves.
+ * tap queue and sender (use-scoring.ts). Not here: number entry (forbidden by SCO-005). The timeout (SCO-009) starts from the footer button and counts down full-screen (use-timeout.ts).
  *
  * The finish of a won match (SCO-007 AC1 to AC3) is the question below: it opens for a stored won match, and a stored
  * finish leaves for the match list (use-scoring.ts).
@@ -74,6 +77,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const { match, state, shown, canTap, tap } = s;
   const undoWaiting = s.undoWaiting;
   const confirmed = state.confirmed;
+  // SCO-009 AC1, AC2: the one-minute timeout; its end time is the server's and the countdown is full-screen.
+  const tmo = useTimeout({ matchId, version: confirmed?.version, nextSeq: s.nextSeq, idle: s.actionIdle, seqUsed: s.seqUsed });
+  // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
+  const frozen = tmo.unresolved;
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
@@ -82,6 +89,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   // SCO-010 item 3: the flag sheet, and the line that says a flag was sent or refused.
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
+  // SCO-010 item 2: the retirement sheet, with the sequence number and version it was opened with (fixed for its retries).
+  const [retireAt, setRetireAt] = useState<{ seq: number; version: number } | null>(null);
+  // SCO-004 AC2: the takeover sheet for a match another phone holds, and the line that says it was refused.
+  const [takeoverOpen, setTakeoverOpen] = useState(false);
+  const [takeoverNotice, setTakeoverNotice] = useState<string | null>(null);
+  const canTakeOver = state.stop === "other-holder" || state.stop === "expired-holder";
   // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
   const setToConfirm = isSetToConfirm(state);
   // A stored won match: no set is the current one any more.
@@ -121,6 +134,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         )}
 
         {stopText && <p className="ref-score-stop" role="alert">{stopText}</p>}
+        {canTakeOver && match && (
+          <button type="button" className="ref-primary-button" onClick={() => { setTakeoverNotice(null); setTakeoverOpen(true); }}>
+            {t("takeover.open")}
+          </button>
+        )}
+        {takeoverNotice && <p className="ref-score-stop" role="alert">{takeoverNotice}</p>}
         {s.loaded && !match && !stopText && <p className="ref-list-note" role="status">{t("score.not_found")}</p>}
 
         {panelsShown && confirmed && match && (
@@ -148,7 +167,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                       key={side}
                       type="button"
                       className="ref-score-player"
-                      disabled={!canTap}
+                      disabled={!canTap || frozen}
                       aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
                       onClick={() => tap(side)}
                     >
@@ -171,12 +190,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
               {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
               {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
-              {s.canOpenPrompt && (
+              {s.canOpenPrompt && !frozen && (
                 <button type="button" className="ref-primary-button" onClick={s.openPrompt}>
                   {t("score.confirm_open")} <Check />
                 </button>
               )}
-              {s.canOpenFinish && (
+              {s.canOpenFinish && !frozen && (
                 <button type="button" className="ref-primary-button" onClick={s.openFinish}>
                   {t("score.finish_open")} <Check />
                 </button>
@@ -194,7 +213,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   ref={undoRef}
                   type="button"
                   className="ref-undo-button"
-                  disabled={!s.canUndo}
+                  disabled={!s.canUndo || frozen}
                   aria-describedby={undoWaiting ? "ref-undo-note" : undefined}
                   onClick={s.undoLast}
                 >
@@ -207,6 +226,24 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 {t("issue.open")}
               </button>
               {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
+              <button type="button" className="ref-flag-button" disabled={!s.actionIdle || frozen} onClick={tmo.start}>
+                {t("timeout.open")}
+              </button>
+              <button
+                type="button"
+                className="ref-flag-button"
+                disabled={!s.actionIdle || frozen}
+                onClick={() => { if (confirmed) setRetireAt({ seq: s.nextSeq, version: confirmed.version }); }}
+              >
+                {t("retire.open")}
+              </button>
+              {frozen && !tmo.running && <p className="ref-score-pending" role="status">{t("timeout.unresolved")}</p>}
+              {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
+              {tmo.canRetry && !tmo.running && (
+                <button type="button" className="ref-primary-button" disabled={tmo.busy !== null} onClick={tmo.retry}>
+                  {t("timeout.retry")}
+                </button>
+              )}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
               <p className="ref-sr-only" aria-live="polite">
@@ -246,6 +283,26 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
           />
         )}
 
+        {/* One question at a time: the retirement sheet waits for the set, finish and leave questions (SCO-010 item 2). */}
+        {retireAt && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && (
+          <RetireSheet match={match} seq={retireAt.seq} version={retireAt.version} onClose={() => setRetireAt(null)} />
+        )}
+
+        {/* SCO-004 AC2: the confirmation of a takeover; one question at a time with the other sheets. */}
+        {takeoverOpen && canTakeOver && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && !retireAt && (
+          <TakeoverSheet
+            match={match}
+            tableLabel={null}
+            expired={state.stop === "expired-holder"}
+            onTaken={() => setTakeoverOpen(false)}
+            onFailed={(text) => {
+              setTakeoverOpen(false);
+              setTakeoverNotice(text);
+            }}
+            onClose={() => setTakeoverOpen(false)}
+          />
+        )}
+
         {/* One question at a time: the flag sheet waits for the set, finish and leave questions. */}
         {issueOpen && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && match && (
           <IssueSheet
@@ -256,6 +313,18 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               setIssueOpen(false);
               setIssueNotice(text);
             }}
+          />
+        )}
+
+        {tmo.running && tmo.endsAt && confirmed && (
+          <TimeoutCountdown
+            endsAt={tmo.endsAt}
+            busy={tmo.busy}
+            error={tmo.error}
+            canRetry={tmo.canRetry}
+            onCancel={tmo.cancel}
+            onRetry={tmo.retry}
+            onExpired={tmo.expire}
           />
         )}
 

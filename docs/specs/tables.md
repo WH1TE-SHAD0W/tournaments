@@ -37,7 +37,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 waits for its issue
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's screen for item 4 waits for #395
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
      Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
@@ -49,7 +49,13 @@ shared across divisions; the admin can rearrange anything at any time.
      RUL-013 says.
      Default: a swapped blocked head and the ready match each go back to `scheduled`, and the new head is called.
   4. The admin can switch to tap-to-confirm: each refill or swap waits for the admin's confirmation.
+     Default: tap-to-confirm is a tournament setting, off when absent. While it is on, the queue still moves up
+     and its next match is still called (item 2); only filling a queue and swapping a blocked head wait. The
+     admin sees the waiting refills and swaps as one list and confirms the whole list at once; a list that
+     changed after the admin saw it is refused and shown again. Switching tap-to-confirm off applies what
+     was waiting at once.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. 2026-12-17: settled by default: the queue depth range is 1 to 10, and lowering the depth removes nothing already queued. 2026-12-17: settled by default: a match that ends at a table that is out of service leaves it out of service; a swapped blocked head and the ready match each go back to `scheduled` and the new head is called.
+  2026-12-18: settled by default: item 4 waits only for filling a queue and swapping a blocked head, the queue still moves up and calls its next match; the admin confirms the whole waiting list at once, a list changed since is refused; switching the mode off applies what waits.
 
 ### TAB-004 The admin rearranges queues
 - **Status:** accepted
