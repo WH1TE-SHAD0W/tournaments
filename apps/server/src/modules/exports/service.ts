@@ -4,6 +4,7 @@ import { toCsv } from '../admin/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { playoffsService } from '../playoffs/service.js';
 import { getTournamentSummary } from '../tournament/service.js';
+import { tournamentOf } from '../../lib/tournament-scope.js';
 import { loadDivisionExportLabels } from './labels.js';
 import { COLORS, FONT, brandWidth, createA4, drawBrand, fill, formatSlovakDate } from './pdf.js';
 
@@ -33,7 +34,9 @@ export interface DivisionResults {
 }
 
 export async function loadDivisionResults(db: Db, divisionId: string): Promise<DivisionResults> {
-  const tournament = await getTournamentSummary(db);
+  // The division's own tournament (ADM-011 item 3), not the oldest one.
+  const tournamentId = await tournamentOf(db, 'division', divisionId);
+  const tournament = tournamentId === null ? null : await getTournamentSummary(db, tournamentId);
   if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND);
   const division = (await divisionsService.listDivisions(db, tournament.id)).find((d) => d.id === divisionId);
   if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);

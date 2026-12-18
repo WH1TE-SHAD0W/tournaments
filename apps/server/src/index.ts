@@ -9,7 +9,7 @@ import { seedAdmins } from './modules/auth/seed.js';
 import { createLogger } from './lib/logger.js';
 import { announcePublicConfigProblems } from './modules/config/service.js';
 import { createLiveListener } from './modules/live/listener.js';
-import { listTableIds } from './modules/live/service.js';
+import { listLiveTables } from './modules/live/service.js';
 
 let env;
 try {
@@ -48,7 +48,7 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 const liveHub = createLiveHub({
   listener: liveListener,
   appOrigin: env.APP_ORIGIN,
-  tableIds: () => listTableIds(db),
+  tableIds: () => listLiveTables(db),
 });
 attachLiveHub(server as Server, liveHub);
 

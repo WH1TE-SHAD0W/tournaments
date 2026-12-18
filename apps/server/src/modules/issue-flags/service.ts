@@ -166,7 +166,11 @@ async function emitFlagChanged(tx: Db, tableId: string | null, tournamentId: str
 }
 
 /** The open flags for the control room: unresolved, oldest first. Every join is a left join, so a flag whose match or table was deleted (set null by the foreign key) still lists. */
-export async function listOpenFlags(db: Db): Promise<OpenFlag[]> {
+/**
+ * The open flags (TAB-006 item 2), oldest first. With `tournamentId` only that tournament's flags (ADM-011
+ * item 3): a flag belongs to its match's division's tournament, or to its table's when it names no match.
+ */
+export async function listOpenFlags(db: Db, tournamentId?: string): Promise<OpenFlag[]> {
   const playerA = alias(players, 'player_a');
   const playerB = alias(players, 'player_b');
   const matchTable = alias(tables, 'match_table');
@@ -195,7 +199,11 @@ export async function listOpenFlags(db: Db): Promise<OpenFlag[]> {
     .leftJoin(playerA, eq(playerA.id, matches.playerAId))
     .leftJoin(playerB, eq(playerB.id, matches.playerBId))
     .leftJoin(matchTable, eq(matchTable.id, matches.tableId))
-    .where(isNull(issueFlags.resolvedAt))
+    .where(
+      tournamentId === undefined
+        ? isNull(issueFlags.resolvedAt)
+        : and(isNull(issueFlags.resolvedAt), sql`COALESCE(${divisions.tournamentId}, ${tables.tournamentId}) = ${tournamentId}`),
+    )
     .orderBy(asc(issueFlags.createdAt), asc(issueFlags.id));
   return rows.map((r) => ({
     id: r.id,
@@ -267,6 +275,7 @@ export async function resolveFlag(
       }
       await auditService.record(tx as unknown as Db, {
         who: actorWho,
+        tournamentId,
         what: 'flag.resolve',
         matchId: done.matchId ?? undefined,
         after: { flagId, kind: done.kind, tableId: done.tableId },

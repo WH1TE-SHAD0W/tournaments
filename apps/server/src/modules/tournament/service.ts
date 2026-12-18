@@ -293,12 +293,15 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
   });
 }
 
-/** Read-only: id, name, date and venue of the current tournament, or `null`. Never inserts (unlike `getOrCreateTournament`). */
-export async function getTournamentSummary(db: Db): Promise<{ id: string; name: string; date: string; venue: string } | null> {
+/**
+ * Read-only: id, name, date and venue of tournament `tournamentId` (left out: the current one), or `null`. Never
+ * inserts (unlike `getOrCreateTournament`).
+ */
+export async function getTournamentSummary(db: Db, tournamentId?: string): Promise<{ id: string; name: string; date: string; venue: string } | null> {
   const [row] = await db
     .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue })
     .from(tournaments)
-    .where(eq(tournaments.id, await currentTournamentId(db)))
+    .where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db))))
     .limit(1);
   return row ?? null;
 }
@@ -307,11 +310,11 @@ export async function getTournamentSummary(db: Db): Promise<{ id: string; name: 
  * Read-only: the standings points and the criteria order stored in the tournament settings (RUL-007, RUL-008),
  * with the defaults when the tournament, a value or the whole JSON is missing or broken. Never inserts.
  */
-export async function getStandingsSettings(db: Db): Promise<{
+export async function getStandingsSettings(db: Db, tournamentId?: string): Promise<{
   points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
   criteria: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
 }> {
-  const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, await currentTournamentId(db))).limit(1);
+  const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db)))).limit(1);
   let raw: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(row?.settings ?? '{}');

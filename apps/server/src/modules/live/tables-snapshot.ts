@@ -20,8 +20,10 @@ export function readTablesSnapshot(
   db: Db,
   /** Test seam: runs after the first read and before the others, to prove the snapshot stays consistent. */
   betweenReads?: () => Promise<void>,
+  /** DSH-001 item 5: only this tournament's tables; left out, every table (the old tournament-less routes). */
+  tournamentId?: string,
 ): Promise<{ tables: PublicTableSnapshot[] }> {
-  return readTables(db, buildTableSnapshot, betweenReads);
+  return readTables(db, buildTableSnapshot, betweenReads, tournamentId);
 }
 
 /**
@@ -32,20 +34,24 @@ export function readTablesSnapshot(
 export function readAdminTablesBoard(
   db: Db,
   betweenReads?: () => Promise<void>,
+  /** ADM-011 item 3: only this tournament's tables; left out, every table (the old mount, platform admins). */
+  tournamentId?: string,
 ): Promise<{ tables: AdminTableSnapshot[] }> {
-  return readTables(db, buildAdminTableSnapshot, betweenReads);
+  return readTables(db, buildAdminTableSnapshot, betweenReads, tournamentId);
 }
 
 async function readTables<T>(
   db: Db,
   build: (table: TableRow, rows: readonly TableMatchRow[], sets: readonly SetRow[]) => T,
   betweenReads?: () => Promise<void>,
+  tournamentId?: string,
 ): Promise<{ tables: T[] }> {
   return db.transaction(
     async (tx) => {
       const tableRows = await tx
         .select({ id: tables.id, label: tables.label, status: tables.status, seq: tables.eventSeq })
         .from(tables)
+        .where(tournamentId === undefined ? undefined : eq(tables.tournamentId, tournamentId))
         .orderBy(sql`${tables.label} COLLATE "sk_sk_icu" ASC`, asc(tables.id));
       if (tableRows.length === 0) return { tables: [] };
       await betweenReads?.();

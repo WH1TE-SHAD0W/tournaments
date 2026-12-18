@@ -12,7 +12,7 @@ and `/turnaje` lists the tournaments.
 
 ### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
-- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); the Tables and Playoffs tabs remain
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; the Tables and Playoffs tabs remain
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
@@ -24,7 +24,7 @@ and `/turnaje` lists the tournaments.
   6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
-  2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001).
+  2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028.
 
 ### DSH-002 Tables tab
 - **Status:** implemented

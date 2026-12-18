@@ -64,6 +64,7 @@ export function fakeVisibility(): VisibilitySource & { set(visible: boolean): vo
 
 export const score = (table: string, seq: number, over: Partial<Extract<LiveEvent, { kind: 'score' }>> = {}): LiveEvent => ({
   kind: 'score',
+  tournament: 'trn1',
   table,
   seq,
   match: 'match-1',
@@ -79,4 +80,4 @@ export const refresh = (
   table: string,
   seq: number,
   what: Extract<LiveEvent, { kind: 'refresh' }>['what'],
-): LiveEvent => ({ kind: 'refresh', table, seq, what });
+): LiveEvent => ({ kind: 'refresh', tournament: 'trn1', table, seq, what });

@@ -48,7 +48,12 @@ import type { LiveEvent } from './types.js';
  *   close frame (its buffer is full), which a browser reports as 1006. Treat 1006 like 1012: reconnect
  *   with a spread-out, growing delay and resubscribe. 1008 (policy): too many bad messages; wait minutes.
  *   Handshake refusals are plain HTTP: 403 wrong Origin, 404 other path, 429 too many sockets from one
- *   address, 503 too many sockets in total.
+ *   address, 503 too many sockets in total, 400 a malformed
+ *   `?tournament=`.
+ *
+ *   Per tournament (LIV-004 item 4, #1028): a socket opened as `/ws?tournament=<id>` follows only that
+ *   tournament's tables (another tournament's table is INVALID_TABLE) and receives only events whose
+ *   `tournament` is that id. Without the parameter a socket may follow any table (the old screens).
  *
  * Which tables exist: the hub listens permanently on the channels of the real tables, from a list read
  * from the database at start, every `tableRefreshMs`, and (at most every `unknownRefreshMinMs`) when a
@@ -115,6 +120,8 @@ export type HubLimits = { -readonly [K in keyof typeof HUB_LIMITS]: number };
 /** Longest id: Postgres cuts channel names at 63 bytes and the channel is `table_<id>`. */
 const tableIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,57}$/);
 const matchIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+/** The `tournament` query parameter of the socket URL (LIV-004 item 4). */
+const tournamentIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const actionSchema = z.object({ action: z.string().max(32), table: z.unknown().optional() });
 
 /**
@@ -125,6 +132,7 @@ const scorePair = z.tuple([z.number().int(), z.number().int()]);
 const publicEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('score'),
+    tournament: z.string(),
     table: z.string(),
     seq: z.number().int(),
     match: matchIdSchema,
@@ -136,6 +144,7 @@ const publicEventSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('refresh'),
+    tournament: z.string(),
     table: z.string(),
     seq: z.number().int(),
     what: z.enum(['match', 'queue', 'table', 'standings', 'bracket', 'stage']),
@@ -149,8 +158,11 @@ export function toPublicEvent(raw: unknown): LiveEvent | null {
 
 export interface LiveHubOptions {
   listener: Pick<LiveListener, 'subscribe' | 'onReconnect' | 'settled' | 'getState'>;
-  /** Ids of the real tables (one database read; the hub caches it). */
-  tableIds: () => Promise<readonly string[]>;
+  /**
+   * The real tables (one database read; the hub caches it), each with its tournament (`listLiveTables`). A bare id
+   * names a table of no known tournament: a socket opened for a tournament can never follow it (LIV-004 item 4).
+   */
+  tableIds: () => Promise<ReadonlyArray<string | { id: string; tournamentId: string }>>;
   /**
    * Allowed browser origin (APP_ORIGIN; a trailing slash or path is ignored). When unset, a request whose Origin host differs from its Host
    * header is refused. A request without an Origin header (non-browser client, tests) is always allowed:
@@ -173,6 +185,8 @@ export interface LiveHub {
 interface Client {
   ws: WebSocket;
   address: string;
+  /** LIV-004 item 4: the tournament the socket was opened for (`/ws?tournament=<id>`); null: any table (the old screens). */
+  tournament: string | null;
   tables: Set<string>;
   alive: boolean;
   closing: boolean;
@@ -209,6 +223,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
   const channels = new Map<string, { off: () => void; sockets: Set<Client> }>();
   /** Tables whose channel is active (LISTEN answered). Only these can be subscribed. */
   let known = new Set<string>();
+  /** The tournament of each real table; a table never moves to another tournament. */
+  let tournamentOfTable = new Map<string, string>();
   let ready = false;
   let markReady: () => void = () => undefined;
   const readyPromise = new Promise<void>((resolve) => {
@@ -253,7 +269,8 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
       // an event for another table than its channel would leak across subscriptions
       if (!event || event.table !== tableId || sockets.size === 0) return;
       const frame = JSON.stringify({ type: 'event', event });
-      for (const c of sockets) frameTo(c, frame);
+      // LIV-004 item 4: no event of one tournament reaches a socket opened for another
+      for (const c of sockets) if (c.tournament === null || c.tournament === event.tournament) frameTo(c, frame);
     });
     channels.set(tableId, { off, sockets });
   }
@@ -268,7 +285,17 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     refreshing = (async () => {
       try {
         await null; // `refreshing` must be assigned before anything below can finish
-        const ids = new Set(await withTimeout(options.tableIds(), limits.tableReadTimeoutMs));
+        const rows = await withTimeout(options.tableIds(), limits.tableReadTimeoutMs);
+        const owners = new Map<string, string>();
+        const ids = new Set<string>();
+        for (const row of rows) {
+          if (typeof row === 'string') ids.add(row);
+          else {
+            ids.add(row.id);
+            owners.set(row.id, row.tournamentId);
+          }
+        }
+        tournamentOfTable = owners;
         for (const id of ids) {
           if (!channels.has(id) && tableIdSchema.safeParse(id).success) openChannel(id);
         }
@@ -429,6 +456,10 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
         }
         // a well-formed id that is not a table is an answer, not abuse: only the message rate limits it
         if (!exists) return send(client, { type: 'error', code: HUB_ERROR_CODES.INVALID_TABLE, table: tableId });
+        // LIV-004 item 4: a table of another tournament is refused as if it were none
+        if (client.tournament !== null && tournamentOfTable.get(tableId) !== client.tournament) {
+          return send(client, { type: 'error', code: HUB_ERROR_CODES.INVALID_TABLE, table: tableId });
+        }
         follow(client, tableId);
         send(client, { type: 'subscribed', table: tableId });
       })
@@ -488,12 +519,21 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     handleUpgrade(req, socket, head) {
       socket.on('error', () => undefined);
       let pathname = '';
+      let tournament: string | null = null;
+      let badTournament = false;
       try {
-        pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        pathname = url.pathname;
+        const t = url.searchParams.get('tournament');
+        if (t !== null) {
+          if (tournamentIdSchema.safeParse(t).success) tournament = t;
+          else badTournament = true;
+        }
       } catch {
         // falls through to 404
       }
       if (pathname !== HUB_PATH) return refuse(socket, 404, 'Not Found');
+      if (badTournament) return refuse(socket, 400, 'Bad Request');
       if (closing) return refuse(socket, 503, 'Service Unavailable');
       if (!originAllowed(req)) {
         refused.origin += 1;
@@ -514,6 +554,7 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
         const client: Client = {
           ws,
           address,
+          tournament,
           tables: new Set(),
           alive: true,
           closing: false,

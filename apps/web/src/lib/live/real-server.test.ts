@@ -27,6 +27,7 @@ let url = '';
 let client: LiveClient | null = null;
 const knownTables: string[] = [];
 let notify: (table: string, payload: unknown) => Promise<void>;
+const TOURNAMENT = 'trn1';
 
 async function waitFor(cond: () => boolean, ms = 8000): Promise<void> {
   const end = Date.now() + ms;
@@ -103,7 +104,7 @@ describe('LIV-004 and LIV-005: the whole path through the real server', () => {
 
     snapshotSeq = 1;
     await notify(table, {
-      kind: 'score', table, seq: 1, match: 'match-1', sets: [1, 0], points: [7, 4], server: 'B', setIndex: 1, timeoutEndsAt: null,
+      kind: 'score', tournament: TOURNAMENT, table, seq: 1, match: 'match-1', sets: [1, 0], points: [7, 4], server: 'B', setIndex: 1, timeoutEndsAt: null,
       name: 'Jana Nováková', // not part of the event: the server strips it
     });
     await waitFor(() => entry()?.seq === 1);
@@ -111,8 +112,8 @@ describe('LIV-004 and LIV-005: the whole path through the real server', () => {
     expect(JSON.stringify(entry())).not.toContain('Jana');
 
     // an old event is dropped
-    await notify(table, { kind: 'score', table, seq: 1, match: 'match-1', sets: [0, 0], points: [0, 0], server: 'A', setIndex: 1, timeoutEndsAt: null });
-    await notify(table, { kind: 'score', table, seq: 2, match: 'match-1', sets: [1, 0], points: [8, 4], server: 'B', setIndex: 1, timeoutEndsAt: null });
+    await notify(table, { kind: 'score', tournament: TOURNAMENT, table, seq: 1, match: 'match-1', sets: [0, 0], points: [0, 0], server: 'A', setIndex: 1, timeoutEndsAt: null });
+    await notify(table, { kind: 'score', tournament: TOURNAMENT, table, seq: 2, match: 'match-1', sets: [1, 0], points: [8, 4], server: 'B', setIndex: 1, timeoutEndsAt: null });
     await waitFor(() => entry()?.seq === 2);
     expect(entry()?.score?.points).toEqual([8, 4]);
 
@@ -127,7 +128,7 @@ describe('LIV-004 and LIV-005: the whole path through the real server', () => {
     await waitFor(() => entry()?.seq === 5);
     expect(hub.stats()).toMatchObject({ connections: 1, tables: 1 });
     expect(loads).toEqual([0, 5]);
-    await notify(table, { kind: 'score', table, seq: 6, match: 'match-1', sets: [1, 0], points: [9, 4], server: 'A', setIndex: 1, timeoutEndsAt: null });
+    await notify(table, { kind: 'score', tournament: TOURNAMENT, table, seq: 6, match: 'match-1', sets: [1, 0], points: [9, 4], server: 'A', setIndex: 1, timeoutEndsAt: null });
     await waitFor(() => entry()?.seq === 6);
   }, 30_000);
 
@@ -139,7 +140,7 @@ describe('LIV-004 and LIV-005: the whole path through the real server', () => {
     queryClient.setQueryData(liveKeys.standings('div-1'), { rows: [] });
     client.watch([table]);
     await waitFor(() => queryClient.getQueryData(liveKeys.table(table)) !== undefined);
-    await notify(table, { kind: 'refresh', table, seq: 1, what: 'standings' });
+    await notify(table, { kind: 'refresh', tournament: TOURNAMENT, table, seq: 1, what: 'standings' });
     await waitFor(() => queryClient.getQueryState(liveKeys.standings('div-1'))?.isInvalidated === true);
   }, 30_000);
 });

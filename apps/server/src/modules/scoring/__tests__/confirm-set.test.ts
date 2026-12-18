@@ -130,7 +130,7 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       expect(text).not.toContain('Dušan');
       expect(text).not.toContain('device-1');
       await new Promise((r) => setTimeout(r, 150));
-      expect(notes).toEqual([{ kind: 'score', table: 't1', seq: 1, match: f.id, sets: [1, 0], points: [0, 0], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
+      expect(notes).toEqual([{ kind: 'score', tournament: expect.any(String), table: 't1', seq: 1, match: f.id, sets: [1, 0], points: [0, 0], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
       const entries = await db.select().from(auditEntries).where(eq(auditEntries.matchId, f.id));
       expect(entries.map((e) => e.what)).toEqual(['set.finish']);
       expect(entries[0].after).toMatchObject({ setStored: 1, sets: [1, 0], matchWon: false, version: 2 });
@@ -186,7 +186,7 @@ describe('SCO-006 AC2 / LIV-007 AC1 / SCO-014 AC1: confirming a finished set', (
       expect(await live(f)).toMatchObject({ currentSet: 2, pointsA: 11, pointsB: 9, lastTapSeq: 31, timeoutEnd: null });
       await new Promise((r) => setTimeout(r, 150));
       // Set 2 was served first by B (the first server alternates); the match-winning event keeps that set's server.
-      expect(notes).toEqual([{ kind: 'score', table: 't1', seq: 1, match: f.id, sets: [2, 0], points: [11, 9], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
+      expect(notes).toEqual([{ kind: 'score', tournament: expect.any(String), table: 't1', seq: 1, match: f.id, sets: [2, 0], points: [11, 9], server: 'B', setIndex: 1, timeoutEndsAt: null }]);
       listener.release();
       expect((await db.select().from(matches).where(eq(matches.id, f.id)))[0].status).toBe('in_play');
       const tapAfter = await tap(f, tapBody({ version: 2, seq: 32 }));

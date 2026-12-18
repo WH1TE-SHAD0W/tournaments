@@ -37,7 +37,7 @@ function pointsText(match: { status: string }, sets: SetRow[], labels: MatchesEx
  * Two queries in one read-only repeatable-read transaction (no N+1, one consistent snapshot),
  * ordered deterministically with the Slovak ICU collation (I18N-005 AC1).
  */
-export async function exportMatchesCsv(db: Db, language: string = defaultExportLanguage): Promise<string> {
+export async function exportMatchesCsv(db: Db, language: string = defaultExportLanguage, tournamentId?: string): Promise<string> {
   const labels = loadMatchesExportLabels(language);
   const playerA = alias(players, 'player_a');
   const playerB = alias(players, 'player_b');
@@ -69,6 +69,8 @@ export async function exportMatchesCsv(db: Db, language: string = defaultExportL
         .leftJoin(playerB, eq(matches.playerBId, playerB.id))
         .leftJoin(winner, eq(matches.winnerId, winner.id))
         .leftJoin(tables, eq(matches.tableId, tables.id))
+        // ADM-011 item 3: only the route's tournament; left out (the old mount, platform admins), every match.
+        .where(tournamentId === undefined ? undefined : eq(divisions.tournamentId, tournamentId))
         .orderBy(
           sql`${divisions.name} COLLATE "sk_sk_icu" ASC`,
           sql`CASE ${matches.stage} WHEN 'group' THEN 0 WHEN 'decider' THEN 1 ELSE 2 END`,

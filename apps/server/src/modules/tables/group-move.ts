@@ -79,6 +79,7 @@ export async function moveGroup(
     await tx.update(groups).set({ tableId: target.id, updatedAt: new Date() }).where(eq(groups.id, group.id));
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
+      tournamentId,
       what: 'group.move',
       before: { groupId: group.id, tableId: group.tableId, releasedMatchIds: released.map((r) => r.id).sort() },
       after: { groupId: group.id, tableId: target.id },

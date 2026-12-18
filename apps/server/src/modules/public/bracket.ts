@@ -51,8 +51,9 @@ export function bracketOrder<T extends Linked>(rows: readonly T[]): T[] {
  * bracket has no rounds. Public fields only (PRV-001): full names and results, never age, sex, contact details,
  * tokens or the referee's device. Five queries in all (tournament, divisions, matches, sets), none per match.
  */
-export async function getPublicBracket(db: Db, query: BracketQuery): Promise<PublicBracket | null> {
-  const tournament = await getTournamentSummary(db);
+export async function getPublicBracket(db: Db, query: BracketQuery, tournamentId?: string): Promise<PublicBracket | null> {
+  // DSH-001 item 5: tournament `tournamentId` (left out: the current one).
+  const tournament = await getTournamentSummary(db, tournamentId);
   if (!tournament) return null;
   const divisionRows = (await divisionsService.listDivisions(db, tournament.id))
     .filter((d) => query.divisionId === undefined || d.id === query.divisionId)
