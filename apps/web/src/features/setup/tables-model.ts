@@ -1,16 +1,15 @@
-import { sortTablesByLabel } from '@tournaments/rules';
-
 /**
  * Pure rules for the tables panel (TAB-001 item 1): the limits, the label check, the order of the rows and the
  * count text. No I/O, no clock: the server decides what is saved; this only shows the same limits before a request.
  */
+
+import { sortTablesByLabel } from '@tournaments/rules';
 
 /** TAB-001 AC1: 4 to 10 tables. The server refuses a table beyond these (tableCount). */
 export const MIN_TABLES = 4;
 export const MAX_TABLES = 10;
 /** A table label is trimmed and 1 to 40 characters (tables/validation.ts). */
 export const LABEL_MAX = 40;
-
 
 export type TableStatus = 'free' | 'in_play' | 'out_of_service';
 
