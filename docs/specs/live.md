@@ -47,7 +47,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-004 Screens subscribe only to what they show
 - **Status:** accepted
-- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, the tables on screen, all tables; `apps/web/src/lib/live`): #281 and #296; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
+- **Delivered by:** server side of item 1 (the `/ws` hub, one LISTEN channel per table): #255; the browser side of items 2 and 3 (one shared socket per tab, the tables on screen, all tables; `apps/web/src/lib/live`): #281 and #296; item 2 (a hidden tab disconnects, a visible one subscribes again and loads the snapshot before events) proven by #294; the screens that use it (dashboard, TV, Groups, Playoffs) wait for their issues
 - **Default:** (settled by default, 2026-12-17) one instance accepts 2000 sockets and 800 per address (a venue sits behind one address and 260 sockets are normal); a socket follows at most 32 tables; client messages are at most 512 bytes, 60 per 10 s, and 5 bad ones close the socket (1008); pings every 25 s (Cloudflare Tunnel idles out at about 100 s), a socket that misses a pong or holds more than 64 KiB unsent is cut off (browsers see close code 1006); a browser Origin other than `APP_ORIGIN` is refused (a request without Origin is allowed); after the LISTEN connection came back (or the first database connection came up while screens were waiting) every socket gets `{"type":"resync"}` and reloads its tables; the server listens permanently on the real tables only (list read at start, every 15 s and, at most every 2 s, when an unknown id is named), a screen gets `subscribed` only once that channel is active, a well-formed id that is no table gets `INVALID_TABLE` only after a table read that started after the request succeeded; while such a read is throttled (at most one per 2 s) or failed the answer is `UNAVAILABLE` (retry with backoff); error frames name the `table` when the id was read and well formed (`INVALID_TABLE`, `UNAVAILABLE`, `TOO_MANY_SUBSCRIPTIONS`, and a `RATE_LIMITED` from the queue), and errors raised before the id is read name no table (`BAD_MESSAGE`, `UNKNOWN_ACTION`, `MESSAGE_TOO_LARGE`, a `RATE_LIMITED` from the message window); a malformed id is a bad message (`INVALID_TABLE` with no `table`, counted towards the 1008 close); a subscribe to a table already followed is answered `UNAVAILABLE` while the LISTEN connection is down; a socket may queue at most 60 messages (subscribe and unsubscribe alike) and more are refused with `RATE_LIMITED`; when a table is deleted its followers get `{"type":"unsubscribed","table":"<id>"}` and stop following it.
 - **Acceptance:**
   1. There is one channel per table.
@@ -59,7 +59,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** accepted
-- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 3 (the referee device) waits for its issue
+- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 1 (browser side: old events ignored, the next one applied after a reconnect) proven by #294 and #295; item 3 (the referee device) waits for its issue
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
@@ -74,7 +74,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-006 Polling fallback
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 2 for the shared live client (`apps/web/src/lib/live`: the watched tables loaded again every 3 s while the socket is down, `useLiveDownPolling` for shared queries, stopped on reconnect, hidden tab or dispose): #318; item 3 and the screens' use of it still wait for their issues
 - **Acceptance:**
   1. While the WebSocket is down, the screen polls the same data every 3 seconds.
   2. When the WebSocket reconnects, polling stops.

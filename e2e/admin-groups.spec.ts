@@ -54,6 +54,13 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
   await page.route('**/api/admin/divisions', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'div-a', name: 'Muži' }]) }),
   );
+  // The placement panel reads these before it offers a choice (DIV-006 AC2); this spec places nobody.
+  await page.route('**/api/admin/players**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: [] }) }),
+  );
+  await page.route('**/api/admin/divisions/div-a/group-sizes', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ playerCount: 3, groupSizes: [3], smallDivisionOptions: [] }) }),
+  );
   await page.route('**/api/admin/divisions/div-a/groups', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.groups) }),
   );
@@ -107,6 +114,12 @@ test('DIV-007 AC1: the admin moves a player by tap, with 44 px targets and no dr
   await moveForm.getByLabel('Cieľová skupina').selectOption('g-2');
   await moveForm.getByRole('button', { name: 'Presunúť' }).click();
 
+  // The change is staged (DIV-007 AC3): the preview lists it and nothing is sent until the save.
+  const preview = page.getByRole('region', { name: 'Náhľad zmien' });
+  await expect(preview).toContainText('Peter Novák: Skupina 1 → Skupina 2');
+  expect(state.moves).toEqual([]);
+  await preview.getByRole('button', { name: 'Uložiť zmeny' }).click();
+
   await expect(page.getByRole('status')).toContainText('Zmena je uložená.');
   await expect(page.getByRole('region', { name: 'Skupina 2' }).getByTestId('group-member')).toHaveCount(2);
   expect(state.moves).toEqual([{ playerId: 'p-peter', targetGroupId: 'g-2' }]);
@@ -125,6 +138,10 @@ test('DIV-007 AC1: the admin swaps two players by tap; a stale answer from the s
   await swapForm.getByLabel('Prvý hráč').selectOption('p-peter');
   await swapForm.getByLabel('Druhý hráč').selectOption('p-maria');
   await swapForm.getByRole('button', { name: 'Vymeniť' }).click();
+  // Staged first: the preview lists the swap; the save sends it and the server's stale answer shows the current state.
+  const preview = page.getByRole('region', { name: 'Náhľad zmien' });
+  await expect(preview).toContainText('Výmena: Peter Novák ↔ Mária Kováčová');
+  await preview.getByRole('button', { name: 'Uložiť zmeny' }).click();
 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Skupina bola medzitým zamknutá. Zmena sa neuložila.');
@@ -139,6 +156,10 @@ test('DIV-007 AC1: a successful tap swap moves both players and reads the groups
   await swapForm.getByLabel('Prvý hráč').selectOption('p-peter');
   await swapForm.getByLabel('Druhý hráč').selectOption('p-maria');
   await swapForm.getByRole('button', { name: 'Vymeniť' }).click();
+  const preview = page.getByRole('region', { name: 'Náhľad zmien' });
+  await expect(preview).toContainText('Výmena: Peter Novák ↔ Mária Kováčová');
+  expect(state.swaps).toEqual([]);
+  await preview.getByRole('button', { name: 'Uložiť zmeny' }).click();
   await expect(page.getByRole('status')).toContainText('Zmena je uložená.');
   await expect(page.getByRole('region', { name: 'Skupina 2' }).getByTestId('group-member').first()).toContainText('Peter Novák');
   await expect(page.getByRole('region', { name: 'Skupina 1' })).toContainText('Mária Kováčová');
@@ -162,6 +183,10 @@ test('DIV-007 AC1: a player dragged onto another group moves there (desktop and 
     to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
   });
+  const preview = page.getByRole('region', { name: 'Náhľad zmien' });
+  await expect(preview).toContainText('Peter Novák: Skupina 1 → Skupina 2');
+  expect(state.moves).toEqual([]);
+  await preview.getByRole('button', { name: 'Uložiť zmeny' }).click();
   await expect.poll(() => state.moves.length).toBe(1);
   expect(state.moves[0]).toEqual({ playerId: 'p-peter', targetGroupId: 'g-2' });
   await expect(target.getByTestId('group-member')).toHaveCount(2);

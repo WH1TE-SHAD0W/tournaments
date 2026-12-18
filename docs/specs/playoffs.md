@@ -11,7 +11,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-001 Advancing to the playoffs
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); items 1 and 2 wait for their issues (#406, #416, #428)
 - **Acceptance:**
   1. When all group matches of a division are complete, or the admin forces completion, the admin can
      open the bracket preview.
@@ -50,7 +50,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (item 1) waits for #413
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
      matches each player would play under each.
@@ -58,8 +58,12 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      (RUL-010, RUL-011).
   3. Confirming creates the bracket's matches with their links (winner goes to match X, slot A or B),
      each with its round's best-of (DIV-010).
+     Default: every bracket match is created `scheduled`; a match whose player is not known yet keeps that slot
+     empty and waits in the pool. The matches whose two players are known are dealt into the table queues at once,
+     ahead of the group matches other divisions still wait for, lower rounds first.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 13 (#48, option b): no seeds; item 2 retired.
+  2026-12-18: Default under item 3: bracket matches are created `scheduled` and the known pairings are dealt ahead of waiting group matches. (settled by default, 2026-12-18)
 
 ### BRK-005 Winners advance
 - **Status:** accepted

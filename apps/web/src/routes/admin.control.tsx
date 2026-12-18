@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
+import { ControlRoomBoard } from '@/features/control-room/ControlRoomBoard';
 
-// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
 export const Route = createFileRoute('/admin/control')({
-  component: () => <SectionPlaceholder id="control" />,
+  component: ControlRoomBoard,
 });

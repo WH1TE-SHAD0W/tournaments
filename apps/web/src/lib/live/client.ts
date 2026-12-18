@@ -55,6 +55,8 @@ export const LIVE_LIMITS = {
   policyWaitMaxMs: 300_000,
   /** `resync`: every phone reloads at a random moment in this window. */
   resyncSpreadMs: 3_000,
+  /** While the socket is wanted and down (LIV-006): every watched table is loaded again this often. */
+  downPollMs: 3_000,
   /** Reload of a table after an event or a gap: a random delay up to this, and at least this far apart. */
   reloadJitterMs: 500,
   minReloadGapMs: 1_000,
@@ -225,6 +227,9 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   const pendingShared = new Map<string, QueryKey>();
   let sharedTimer: ReturnType<typeof setTimeout> | null = null;
   let connectTimer: ReturnType<typeof setTimeout> | null = null;
+  /** LIV-006: while the socket is wanted and down, the watched tables are loaded again (one timer, one load per table). */
+  let downPollTimer: ReturnType<typeof setTimeout> | null = null;
+  const downLoads = new Map<string, AbortController>();
   /** Tables the server answered UNAVAILABLE or RATE_LIMITED: not asked again before this time. */
   const retryAt = new Map<string, number>();
   const retryCount = new Map<string, number>();
@@ -256,8 +261,76 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     if (next.connected === connection.connected && next.wanted === connection.wanted) return;
     if (next.connected !== connection.connected) next.since = now();
     connection = next;
+    syncDownPolling();
     for (const l of [...listeners]) l();
     notifyTables();
+  }
+
+  /** LIV-006: polling runs while the socket is wanted and down; it stops when the socket opens or nothing is wanted. */
+  function syncDownPolling(): void {
+    const down = connection.wanted && !connection.connected && !disposed;
+    if (!down) {
+      stopDownPolling();
+      return;
+    }
+    // a random first delay, so that many phones do not poll in step
+    if (!downPollTimer) scheduleDownPoll(L.downPollMs + random() * L.reloadJitterMs);
+  }
+
+  function scheduleDownPoll(delay: number): void {
+    downPollTimer = setTimeout(() => {
+      downPollTimer = null;
+      pollDownTables();
+      scheduleDownPoll(L.downPollMs);
+    }, delay);
+  }
+
+  function stopDownPolling(): void {
+    if (downPollTimer) clearTimeout(downPollTimer);
+    downPollTimer = null;
+    for (const c of downLoads.values()) c.abort();
+    downLoads.clear();
+  }
+
+  /** Every watched table without a load in flight is loaded again (no table is loaded twice at once). */
+  function pollDownTables(): void {
+    if (!options.loadTable) return;
+    for (const [id, n] of counters) {
+      if (n <= 0 || !TABLE_ID_PATTERN.test(id) || downLoads.has(id)) continue;
+      void loadWhileDown(id);
+    }
+  }
+
+  /** One load of a watched table while the socket is down: a deadline, an abort signal, the newer snapshot wins. */
+  async function loadWhileDown(table: string): Promise<void> {
+    const ctrl = new AbortController();
+    downLoads.set(table, ctrl);
+    const deadline = { timer: null as ReturnType<typeof setTimeout> | null };
+    let entry: LiveTableEntry | null;
+    try {
+      const request = options.loadTable?.(table, ctrl.signal) ?? null;
+      entry = await Promise.race([
+        Promise.resolve(request),
+        new Promise<never>((_, reject) => {
+          deadline.timer = setTimeout(() => {
+            ctrl.abort();
+            reject(new Error('load timed out'));
+          }, L.loadDeadlineMs);
+        }),
+      ]);
+    } catch {
+      entry = null;
+    } finally {
+      if (deadline.timer) clearTimeout(deadline.timer);
+    }
+    // stopped (the socket opened, the tab was hidden, or dispose) while it loaded: its answer is dropped
+    if (downLoads.get(table) !== ctrl) return;
+    downLoads.delete(table);
+    if (!entry) return;
+    const loaded = entry;
+    queryClient.setQueryData<LiveTableEntry>(liveKeys.table(table), (prev) =>
+      prev && prev.seq > loaded.seq ? prev : loaded,
+    );
   }
 
   const desired = (): string[] => {
@@ -955,6 +1028,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       stopVisibility();
       stopOnline();
       clearTimers();
+      stopDownPolling();
       closeSocket();
       counters.clear();
       handles.clear();

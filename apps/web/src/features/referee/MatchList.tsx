@@ -13,6 +13,7 @@ import { rememberRefereeName } from "./referee-name";
 import { clearStoredResult, peekStoredResult } from "./finish-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
+import { WalkoverSheet } from "./WalkoverSheet";
 import { useRefereeMatches } from "./use-referee-matches";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
@@ -54,6 +55,10 @@ export function RefereeMatchList() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
+  // The match whose walkover is being recorded (SCO-010 item 1); the match is read from the list, so its version is the list's.
+  const [walkoverId, setWalkoverId] = useState<string | null>(null);
+  // The success line of an outcome (a walkover recorded): a status for the referee, not an alert.
+  const [statusNotice, setStatusNotice] = useState("");
   const [notice, setNotice] = useState("");
   // The result of a match this referee just finished (SCO-007 AC3): shown once, on the visit that follows the finish.
   const [storedResult] = useState(() => peekStoredResult());
@@ -62,6 +67,10 @@ export function RefereeMatchList() {
   }, []);
   const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
+  const walkoverMatch = walkoverId ? findMatch(query.data, walkoverId) ?? null : null;
+  const walkoverTable = walkoverId ? tableLabelOf(query.data, walkoverId) : null;
+  // A walkover for a match the list no longer has is not shown; the list says so until another row is opened.
+  const walkoverGone = Boolean(walkoverId && query.data && !walkoverMatch);
 
   const selectedTable = selectedMatch ? tableLabelOf(query.data, selectedMatch.id) : null;
 
@@ -173,7 +182,7 @@ export function RefereeMatchList() {
     );
     // Only a match this device can start is a button; a match held elsewhere is read only and has no action.
     return r.kind === "startable" ? (
-      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => setSelectedMatch(m)}>{body}</button></li>
+      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => { setWalkoverId(null); setStatusNotice(""); setSelectedMatch(m); }}>{body}</button></li>
     ) : (
       <li key={m.id}><div className="ref-match-row ref-match-row-live">{body}</div></li>
     );
@@ -195,6 +204,8 @@ export function RefereeMatchList() {
 
         {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
+        {statusNotice && <p className="ref-list-note" role="status">{statusNotice}</p>}
+        {walkoverGone && !notice && <p className="ref-form-error" role="alert">{t("start.error_not_found")}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
         {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}
         {empty && <p className="ref-list-note" role="status">{t("list.empty")}</p>}
@@ -232,7 +243,31 @@ export function RefereeMatchList() {
       </section>
 
       {selectedMatch && (
-        <StartSheet key={selectedMatch.id} match={selectedMatch} tableLabel={selectedTable} onStart={start} onClose={() => setSelectedMatch(null)} />
+        <StartSheet
+          key={selectedMatch.id}
+          match={selectedMatch}
+          tableLabel={selectedTable}
+          onStart={start}
+          onClose={() => setSelectedMatch(null)}
+          onWalkover={() => {
+            setWalkoverId(selectedMatch.id);
+            setSelectedMatch(null);
+          }}
+        />
+      )}
+
+      {walkoverMatch && (
+        <WalkoverSheet
+          key={walkoverMatch.id}
+          match={walkoverMatch}
+          tableLabel={walkoverTable}
+          onClose={() => setWalkoverId(null)}
+          onDone={(text, tone) => {
+            setWalkoverId(null);
+            if (tone === "status") setStatusNotice(text);
+            else setNotice(text);
+          }}
+        />
       )}
     </RefereeShell>
   );
