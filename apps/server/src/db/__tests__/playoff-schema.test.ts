@@ -9,7 +9,7 @@ import { players } from '../../modules/registration/schema.js';
 import { matches } from '../../modules/scoring/schema.js';
 
 async function seedTournament(db: Awaited<ReturnType<typeof createTestDatabase>>['db']) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -40,7 +40,7 @@ describe('playoff schema (migration 0012, #186)', () => {
       const [final] = await db.select().from(matches).where(eq(matches.id, 'm-final'));
       expect(final).toMatchObject({ nextMatchSlot: null, loserNextMatchSlot: null });
 
-      const [p] = await db.insert(players).values({ name: 'Ján Mrkvička', age: 30, sex: 'M', personalTokenHash: 'x' }).returning();
+      const [p] = await db.insert(players).values({ tournamentId: 'current', name: 'Ján Mrkvička', age: 30, sex: 'M', personalTokenHash: 'x' }).returning();
       expect(p!.finalPlacing).toBeNull();
       await db.update(players).set({ finalPlacing: 4 }).where(eq(players.id, p!.id));
       await expect(db.update(players).set({ finalPlacing: 5 }).where(eq(players.id, p!.id))).rejects.toThrow();

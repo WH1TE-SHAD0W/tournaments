@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import type { createApp as CreateApp } from '../../../../../server/src/app';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
@@ -71,7 +73,7 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
     const names = ['Jozef Horváth', 'Mária Kováčová', 'Peter Novák', 'Lucia Szabová', 'Martin Tóth', 'Zuzana Balážová'];
     const ps = await database.db
       .insert(players)
-      .values(names.map((name, i) => ({ name, age: 20 + i, sex: 'M', phone: '+421 900 000 000', email: `p${i}@example.test`, personalTokenHash: `test-hash-${i}` })))
+      .values(names.map((name, i) => ({ tournamentId: theTournamentId, name, age: 20 + i, sex: 'M', phone: '+421 900 000 000', email: `p${i}@example.test`, personalTokenHash: `test-hash-${i}` })))
       .returning();
     const [p0, p1, p2, p3, p4, p5] = ps.map((p) => p.id);
     const M = { called: crypto.randomUUID(), queued: crypto.randomUUID(), other: crypto.randomUUID() };

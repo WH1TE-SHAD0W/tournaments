@@ -13,7 +13,7 @@ import { MatchBusyError, START_LOCK_TIMEOUT_MS } from '../scoring/lock-constants
 import { issueFlags, matches } from '../scoring/schema.js';
 import { lockTableQueues } from '../tables/service.js';
 import { tables } from '../tables/schema.js';
-import { tournaments } from '../tournament/schema.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 /** The fixed list of kinds (SCO-010 item 3): there is no free text. Stored as text. */
 export const ISSUE_FLAG_KINDS = ['injury', 'dispute', 'table_problem'] as const;
@@ -299,6 +299,5 @@ async function tournamentOfFlag(db: Db, matchId: string | null, tableId: string 
     const [t] = await db.select({ tournamentId: tables.tournamentId }).from(tables).where(eq(tables.id, tableId)).limit(1);
     if (t) return t.tournamentId;
   }
-  const [t] = await db.select({ id: tournaments.id }).from(tournaments).limit(1);
-  return t?.id ?? 'current';
+  return await currentTournamentId(db);
 }

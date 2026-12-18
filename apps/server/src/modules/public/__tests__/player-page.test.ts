@@ -20,7 +20,7 @@ const TOKEN = 'test-token-not-real-jan-0001';
 const t = new Date('2026-12-29T10:00:00Z');
 
 async function seedBase(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -29,7 +29,7 @@ async function seedBase(db: Db) {
 }
 
 async function addPlayer(db: Db, name: string, opts: { token?: string; status?: 'active' | 'withdrawn' | 'pending' | 'waitlist'; divisionId?: string | null } = {}) {
-  const [row] = await db.insert(players).values({
+  const [row] = await db.insert(players).values({ tournamentId: 'current',
     name, age: 31, sex: 'M', phone: '+421900111222', email: 'jan@example.test',
     personalTokenHash: hashPersonalToken(opts.token ?? `test-token-not-real-${randomUUID()}`),
     status: opts.status ?? 'active',

@@ -36,7 +36,7 @@ async function world(db: Db, tableIds: string[], specs: GroupSpec[]) {
     for (let i = 0; i < spec.size; i++) {
       const pid = randomUUID();
       pids.push(pid);
-      await db.insert(players).values({ id: pid, name: `${NAMES[i]} ${g + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
+      await db.insert(players).values({ tournamentId: 'current', id: pid, name: `${NAMES[i]} ${g + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId: pid, position: i + 1 });
     }
     for (const [r, round] of bergerRounds(spec.size).entries()) {

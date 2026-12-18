@@ -1,3 +1,4 @@
+import { getOrCreateTournament } from '../../tournament/service.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
@@ -29,7 +30,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin-div@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({
@@ -44,7 +45,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
       const app = createApp({ db });
 
       // Create tournament & division
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Turnaj DIV-009',
         date: '2026-12-29',
         venue: 'Bratislava',
@@ -84,7 +85,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
       }).returning();
 
       // Insert two players: one in unlocked group, one in locked group
-      const [pUnlocked] = await db.insert(players).values({
+      const [pUnlocked] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Ján Mrkvicka',
         age: 30,
         sex: 'M',
@@ -93,7 +94,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
         personalTokenHash: 'hash1',
       }).returning();
 
-      const [pLocked] = await db.insert(players).values({
+      const [pLocked] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Peter Novotný',
         age: 32,
         sex: 'M',
@@ -176,7 +177,7 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({
@@ -189,9 +190,10 @@ describe('REG-007, DIV-009, PLT-001: Withdraw Player API', () => {
 
       const setCookie = signInAdminRes.headers.get('set-cookie') || '';
       const app = createApp({ db });
+      const tournament = await getOrCreateTournament(db); // a player belongs to a tournament since #1024
 
       // Insert active test player
-      const [insertedPlayer] = await db.insert(players).values({
+      const [insertedPlayer] = await db.insert(players).values({ tournamentId: tournament.id,
         name: 'Marek Hraško',
         age: 28,
         sex: 'M',

@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -29,8 +30,8 @@ async function setup(db: TestDb) {
 }
 
 async function completedMatch(db: TestDb, stage: 'group' | 'playoff', sets: [number, number][], divisionId = 'div-a'): Promise<{ id: string; a: string; b: string }> {
-  const [pa] = await db.insert(players).values({ name: 'Jozef Horváth', age: 30, sex: 'M', email: `a${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
-  const [pb] = await db.insert(players).values({ name: 'Mária Kováčová', age: 30, sex: 'F', email: `b${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
+  const [pa] = await db.insert(players).values({ tournamentId: theTournamentId, name: 'Jozef Horváth', age: 30, sex: 'M', email: `a${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
+  const [pb] = await db.insert(players).values({ tournamentId: theTournamentId, name: 'Mária Kováčová', age: 30, sex: 'F', email: `b${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
   const id = randomUUID();
   await db.insert(matches).values({
     id,

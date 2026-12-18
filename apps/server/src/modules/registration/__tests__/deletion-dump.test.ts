@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { execFile } from 'node:child_process';
 import { randomInt } from 'node:crypto';
@@ -51,8 +52,8 @@ async function seed(db: TestDb, who: { name: string; phone: string; email: strin
   await getOrCreateTournament(db);
   const [division] = await db.select().from(divisions).limit(1);
   await db.insert(tables).values([
-    { id: 't1', tournamentId: 'current', label: '1' },
-    { id: 't2', tournamentId: 'current', label: '2' },
+    { id: 't1', tournamentId: theTournamentId, label: '1' },
+    { id: 't2', tournamentId: theTournamentId, label: '2' },
   ]);
   const her = await addPlayerByHand(db, { name: who.name, age: 15, sex: 'F', phone: who.phone, email: who.email, parentConsent: true });
   const maria = await addPlayerByHand(db, { name: 'Mária Kováčová', age: 16, sex: 'F', email: 'maria.kovacova@example.test' });

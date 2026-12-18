@@ -19,8 +19,10 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
   ends (finish, retirement or walkover); single points are never stored as history (ADR 0006, LIV-001).
 - Referees have no table; the name typed at match start is a column on the match (ADR 0007).
 - Ids are text or uuid. Players, audit entries and issue flags use database-made uuids; most other rows
-  get a uuid made by the server as text; divisions use readable ids such as `current-women`; the tournament
-  row's id is `current`. Times are `timestamptz`.
+  get a uuid made by the server as text; divisions use readable ids such as `current-women`. A tournament's
+  id is 10 characters from `a-z0-9`, made by the server (ADM-002); the tournament that existed before
+  migration `0017` (#1024) was moved from `current` to such an id, and the ids made from `current` (its
+  divisions, `current-kids` and so on) were kept (ADM-013). Times are `timestamptz`.
 - Several stored values are `text` columns with a Drizzle enum (checked by the app, not by Postgres);
   only `player_status` and `player_source` are Postgres enum types (see *Stored values*).
 
@@ -30,18 +32,19 @@ the 27 December freeze. Background on the planned entities: [03-data-and-api.md]
 ## Tables
 
 ### `tournaments` (module `tournament`)
-The one tournament (ADM-002). A unique `singleton_key` with a check `singleton_key = true` allows a single row.
+A tournament (ADM-002). Several can exist; until the organiser screens land (#1025–#1028) the services
+work on the single stored tournament (the first by id, `lib/current-tournament.ts`).
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
-| `id` | text, PK | no | `'current'` | the tournament's id |
+| `id` | text, PK | no | | 10 characters `a-z0-9`, made by the server (ADM-002, ADM-013) |
 | `name`, `date`, `venue` | text | no | | event details; `date` is `YYYY-MM-DD` |
-| `status` | text | no | `'Draft'` | lifecycle: `Draft`, `Running`, `Completed` (ADM-002) |
+| `status` | text | no | `'Draft'` | lifecycle: `Draft`, `Running`, `Completed`, `Archived` (ADM-002, ADM-012) |
 | `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
 | `registration_key_hash` | text | yes | | hash of the window key; not null = registration open (REG-001) |
 | `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
 | `pin_version` | integer | no | `1` | raised on every PIN change; older referee cookies stop working |
-| `singleton_key` | boolean | no | `true` | unique + check: one row only |
+| `owner_id` | text | yes | | the organiser who owns it → `user.id` (restrict); null until the server's next start gives the migrated tournament to the first `.env` account (ADM-013) |
 
 ### `players` (module `registration`)
 Everyone who registered or was added (REG-*), in the shared pool until placed in a division.
@@ -49,6 +52,7 @@ Everyone who registered or was added (REG-*), in the shared pool until placed in
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
 | `id` | uuid, PK | no | random | |
+| `tournament_id` | text | no | | the tournament → `tournaments.id` (restrict); index `players_tournament_id_idx` (ADM-011) |
 | `name` | text | no | | full name, public (PRV-001) **PD** |
 | `age` | integer | yes | | age, admin-only, never public **PD** |
 | `sex` | text | yes | | `M`, `F` or `other` (from validation), admin-only **PD** |
@@ -191,7 +195,7 @@ A problem a referee raises (SCO-010 item 3); the admin resolves it (TAB-006). FK
 | `resolved_at` | timestamptz | yes | | null = open |
 
 ### `audit_entries` (module `audit`)
-Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys.
+Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
 
 | Column | Type | Null | Default | What it is for |
 |---|---|---|---|---|
@@ -201,10 +205,12 @@ Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys.
 | `before`, `after` | jsonb | yes | | the changed values; may hold player fields such as a name **PD** |
 | `match_id` | uuid | yes | | the match concerned |
 | `player_id` | uuid | yes | | the player concerned |
+| `tournament_id` | text | yes | | the tournament concerned (ADM-011); null for an entry about no tournament, such as an account approval; filled for entries older than migration `0017` |
 | `created_at` | timestamptz | no | now | |
 
 Indexes: `audit_entries_created_at_idx` (`created_at DESC`), `audit_entries_match_id_idx`,
-`audit_entries_player_id_idx`, `audit_entries_what_idx`.
+`audit_entries_player_id_idx`, `audit_entries_what_idx`,
+`audit_entries_tournament_id_created_at_idx` (`tournament_id`, `created_at DESC`).
 
 ### `idempotency_requests` (module `idempotency`)
 The stored reply per request id (PLT-001 AC2). Index `idempotency_created_at_idx` (`created_at`).
@@ -227,11 +233,12 @@ Counters for PLT-004. Index `rate_limits_window_start_idx` (`window_start`).
 | `window_start` | timestamptz | no | now | start of the window |
 
 ### Better Auth tables (module `auth`): `user`, `session`, `account`, `verification`
-The admin accounts (ADM-001). Created from the server's environment at start; no sign-up.
+The accounts (ADM-001, ADM-009, ADM-010). The `.env` accounts are created at start as approved platform
+admins; organiser sign-up arrives with #1025.
 
 | Table | Columns | What it is for |
 |---|---|---|
-| `user` | `id` text PK; `name` text; `email` text unique **PD**; `email_verified` boolean; `image` text null; `role` text default `admin`; `created_at`, `updated_at` | one row per admin; `role` must be `admin` for `/api/admin` |
+| `user` | `id` text PK; `name` text; `email` text unique **PD**; `email_verified` boolean; `image` text null; `role` text default `organiser`; `approval_status` text default `pending`; `created_at`, `updated_at` | one row per account; `/api/admin` needs `role = platform_admin` until per-tournament access lands (#1025) |
 | `session` | `id` text PK; `expires_at`; `token` text unique; `created_at`, `updated_at`; `ip_address` text null **PD**; `user_agent` text null; `user_id` → `user.id` (cascade) | admin sessions |
 | `account` | `id` text PK; `account_id`; `provider_id`; `user_id` → `user.id` (cascade); `access_token`, `refresh_token`, `id_token`, `access_token_expires_at`, `refresh_token_expires_at`, `scope`; `password` (hash); `created_at`, `updated_at` | the e-mail and password credential |
 | `verification` | `id` text PK; `identifier`; `value`; `expires_at`; `created_at`, `updated_at` | password-reset and e-mail verification tokens |
@@ -246,7 +253,7 @@ Changing one is a schema change.
 | `players.sex` | `M`, `F`, `other` | text, checked by zod |
 | `players.final_placing` | 1 to 4 | integer, check constraint |
 | `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
-| `tournaments.status` | `Draft`, `Running`, `Completed` | text enum (app) |
+| `tournaments.status` | `Draft`, `Running`, `Completed`, `Archived` | text enum (app) |
 | `divisions.sex_rule` | `any`, `male`, `female` | text enum (app) |
 | `divisions.stage` | `pool`, `started`, `group_stage`, `playoffs`, `completed` | text enum (app) |
 | `divisions.qualifiers_mode` | `per_group`, `total` | text enum (app) |
@@ -259,14 +266,16 @@ Changing one is a schema change.
 | `matches.next_match_slot`, `matches.loser_next_match_slot` | `A`, `B` | text enum (app), nullable |
 | `live_match_states.first_server` | `A`, `B` | text enum (app) |
 | `issue_flags.kind` | `injury`, `dispute`, `table_problem` | text enum (app) |
-| `user.role` | `admin` (an Organiser role later) | text |
+| `user.role` | `organiser`, `platform_admin` (ADM-010) | text enum (app) |
+| `user.approval_status` | `pending`, `approved`, `rejected` (ADM-009) | text enum (app) |
 
 ## Indexes and constraints
 Besides primary keys and the foreign keys listed with each table:
 
 | Name | On | Kind |
 |---|---|---|
-| `tournaments_singleton_key_unique`, `singleton_tournaments_check` | `tournaments.singleton_key` | unique, check `= true` |
+| `players_tournament_id_idx` | `players.tournament_id` | btree |
+| `audit_entries_tournament_id_created_at_idx` | `audit_entries` (`tournament_id`, `created_at DESC`) | btree |
 | `players_final_placing_range` | `players.final_placing` | check: null or 1 to 4 |
 | `user_email_unique` | `user.email` | unique |
 | `session_token_unique` | `session.token` | unique |

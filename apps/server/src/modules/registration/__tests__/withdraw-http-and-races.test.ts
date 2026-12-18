@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import pkg from 'pg';
@@ -22,12 +23,12 @@ const ADMIN = 'admin@example.test';
 async function world(db: TestDb) {
   await getOrCreateTournament(db);
   await db.insert(divisions).values([
-    { id: 'div-a', tournamentId: 'current', name: 'Muži A', stage: 'group_stage' },
-    { id: 'div-p', tournamentId: 'current', name: 'Playoff', stage: 'playoffs' },
-    { id: 'div-c', tournamentId: 'current', name: 'Hotová', stage: 'completed' },
+    { id: 'div-a', tournamentId: theTournamentId, name: 'Muži A', stage: 'group_stage' },
+    { id: 'div-p', tournamentId: theTournamentId, name: 'Playoff', stage: 'playoffs' },
+    { id: 'div-c', tournamentId: theTournamentId, name: 'Hotová', stage: 'completed' },
   ]);
   await db.insert(groups).values([{ id: 'grp-a', divisionId: 'div-a', name: 'A', locked: true }]);
-  await db.insert(tables).values([{ id: 't1', tournamentId: 'current', label: '1' }]);
+  await db.insert(tables).values([{ id: 't1', tournamentId: theTournamentId, label: '1' }]);
 }
 
 let n = 0;
@@ -35,7 +36,7 @@ async function player(db: TestDb, divisionId = 'div-a', group?: string): Promise
   n += 1;
   const [p] = await db
     .insert(players)
-    .values({ name: 'Ľubomír Hudák', age: 40, sex: 'M', email: `http${n}@example.test`, personalTokenHash: `test-hash-not-real-http-${n}`, divisionId, status: 'active' })
+    .values({ tournamentId: theTournamentId, name: 'Ľubomír Hudák', age: 40, sex: 'M', email: `http${n}@example.test`, personalTokenHash: `test-hash-not-real-http-${n}`, divisionId, status: 'active' })
     .returning();
   if (group) await db.insert(groupMemberships).values({ id: randomUUID(), groupId: group, playerId: p.id, position: n });
   return p.id;
@@ -63,7 +64,7 @@ async function addMatch(db: TestDb, o: { id?: string; a: string | null; b: strin
 async function adminCookie(db: TestDb): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email: 'admin-http@example.test', password: 'Password123!', name: 'Admin HTTP' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin-http@example.test'));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin-http@example.test'));
   const res = await auth.api.signInEmail({ body: { email: 'admin-http@example.test', password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -116,7 +117,7 @@ describe('DIV-009 AC2 / PLT-001: the withdrawal answer over HTTP and on replay',
       const P = await player(db, 'div-a', 'grp-a');
       const M = await addMatch(db, { a: W, b: P });
       await holder.query('BEGIN');
-      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       const res = await app.request(`/api/admin/players/${W}/withdraw`, { method: 'POST', headers: { Cookie: cookie, 'X-Request-Id': randomUUID() } });
       await holder.query('ROLLBACK');
       expect(res.status).toBe(503);

@@ -9,7 +9,7 @@ import { tables } from '../../modules/tables/schema.js';
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function seed(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });

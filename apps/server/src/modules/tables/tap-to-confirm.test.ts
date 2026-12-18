@@ -34,7 +34,7 @@ async function world(db: Db, settings: Record<string, unknown> = { tapToConfirm:
   for (let i = 0; i < 16; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   const mk = async (a: number, b: number, tableId: string | null, pos: number | null, status: Status = 'scheduled') => {
     const id = randomUUID();

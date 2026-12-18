@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
@@ -28,7 +30,7 @@ const LIST = ['Meno;Vek;Pohlavie', '"Mária Kováčová";34;Žena', 'Jozef Horv�
 
 async function seed() {
   await database.db.delete(players);
-  await database.db.insert(players).values({
+  await database.db.insert(players).values({ tournamentId: theTournamentId,
     id: EXISTING_ID,
     name: 'Mária Kováčová',
     age: 34,

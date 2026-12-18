@@ -1,6 +1,7 @@
 import type { Db } from '../../lib/db.js';
 import { tournaments } from './schema.js';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { refillTableQueues, lockTableQueues } from '../tables/service.js';
@@ -111,25 +112,35 @@ export interface TournamentInput {
 }
 
 export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.$inferSelect> {
-  const [existing] = await db.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
-  if (existing) {
-    return existing;
+  const existingId = await currentTournamentId(db);
+  if (existingId !== NO_TOURNAMENT_ID) {
+    const [existing] = await db.select().from(tournaments).where(eq(tournaments.id, existingId)).limit(1);
+    if (existing) return existing;
   }
-  const defaultTournament = {
-    id: 'current',
-    name: 'Rally — Slovenský pohár',
-    date: '2026-12-29',
-    venue: 'Bratislava',
-    status: 'Draft' as const,
-    settings: '{}',
-    refereePinHash: 'default_pin_hash',
-    pinVersion: 1,
-    singletonKey: true as const,
-  };
-  await db.insert(tournaments).values(defaultTournament).onConflictDoNothing();
-  await divisionsService.createDefaultDivisions(db, defaultTournament.id);
-  const [created] = await db.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
-  return created || defaultTournament;
+  // No singleton key any more (ADM-002 item 3): a transaction-scoped advisory lock keeps two first
+  // requests from each creating a default tournament.
+  return await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('tournaments:create-default'))`);
+    const againId = await currentTournamentId(tx);
+    if (againId !== NO_TOURNAMENT_ID) {
+      const [again] = await tx.select().from(tournaments).where(eq(tournaments.id, againId)).limit(1);
+      if (again) return again;
+    }
+    const defaultTournament = {
+      id: generateTournamentId(),
+      name: 'Rally — Slovenský pohár',
+      date: '2026-12-29',
+      venue: 'Bratislava',
+      status: 'Draft' as const,
+      settings: '{}',
+      refereePinHash: 'default_pin_hash',
+      pinVersion: 1,
+    };
+    await tx.insert(tournaments).values(defaultTournament);
+    await divisionsService.createDefaultDivisions(tx as unknown as Db, defaultTournament.id);
+    const [created] = await tx.select().from(tournaments).where(eq(tournaments.id, defaultTournament.id)).limit(1);
+    return created;
+  });
 }
 
 export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk') {
@@ -138,9 +149,10 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
   return await db.transaction(async (tx) => {
     // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
     // two settings updates cannot overwrite each other.
-    await lockTableQueues(tx, 'current');
-    await getOrCreateTournament(tx as unknown as Db);
-    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
+    const existingId = await currentTournamentId(tx);
+    if (existingId !== NO_TOURNAMENT_ID) await lockTableQueues(tx, existingId);
+    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
 
     // The row is locked above: nobody changes it between this check and the update below.
     if (input.expectedVersion !== undefined && input.expectedVersion !== tournamentVersion(beforeState)) {
@@ -178,9 +190,9 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       if (input.pinVersion !== undefined) updateData.pinVersion = input.pinVersion;
     }
 
-    await tx.update(tournaments).set(updateData).where(eq(tournaments.id, 'current'));
+    await tx.update(tournaments).set(updateData).where(eq(tournaments.id, tournamentId));
 
-    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 
     // The audit entry holds only what an admin can read on the screen: never a stored hash, never a key or a PIN.
     const auditState = (state: typeof tournaments.$inferSelect) => ({
@@ -223,14 +235,14 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
 
 export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    await getOrCreateTournament(tx as unknown as Db);
+    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
     // The row is locked before the status is read: two admins starting at once cannot both move it (ADM-002 AC2).
-    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
     if (beforeState.status !== 'Draft') {
       throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
     }
-    await tx.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, 'current'));
-    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+    await tx.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, tournamentId));
+    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
@@ -253,14 +265,14 @@ export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk')
 
 export async function completeTournament(db: Db, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    await getOrCreateTournament(tx as unknown as Db);
+    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
     // The row is locked before the status is read: two admins completing at once cannot both move it (ADM-002 AC2).
-    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).for('update').limit(1);
+    const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
     if (beforeState.status !== 'Running') {
       throw new AppError(400, ERROR_CODES.INVALID_STATE, 'status');
     }
-    await tx.update(tournaments).set({ status: 'Completed' }).where(eq(tournaments.id, 'current'));
-    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+    await tx.update(tournaments).set({ status: 'Completed' }).where(eq(tournaments.id, tournamentId));
+    const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
@@ -286,7 +298,7 @@ export async function getTournamentSummary(db: Db): Promise<{ id: string; name: 
   const [row] = await db
     .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue })
     .from(tournaments)
-    .where(eq(tournaments.id, 'current'))
+    .where(eq(tournaments.id, await currentTournamentId(db)))
     .limit(1);
   return row ?? null;
 }
@@ -299,7 +311,7 @@ export async function getStandingsSettings(db: Db): Promise<{
   points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
   criteria: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
 }> {
-  const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+  const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, await currentTournamentId(db))).limit(1);
   let raw: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(row?.settings ?? '{}');

@@ -20,7 +20,7 @@ const URL = '/api/admin/export/matches.csv';
 const HEADER =
   '"Kategória";"Fáza";"Skupina";"Kolo";"Hráč A";"Hráč B";"Sety A";"Sety B";"Body v setoch";"Stav";"Víťaz";"Stôl"';
 
-async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -29,7 +29,7 @@ async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise
 }
 
 async function seedBase(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -37,8 +37,8 @@ async function seedBase(db: Db) {
   await db.insert(groups).values({ id: 'grp-a', divisionId: 'div-m', name: 'Skupina A' });
   await db.insert(tables).values({ id: 'tbl-1', tournamentId: 'current', label: 'Stôl 1', status: 'free' });
   const [jan, zofia] = await db.insert(players).values([
-    { name: 'Ján Mrkvička', age: 31, sex: 'M', phone: '+421900111222', email: 'jan.mrkvicka@example.test', personalTokenHash: 'a' },
-    { name: 'Žofia Kováčová', age: 29, sex: 'F', phone: '+421900333444', email: 'zofia@example.test', personalTokenHash: 'b' },
+    { tournamentId: 'current', name: 'Ján Mrkvička', age: 31, sex: 'M', phone: '+421900111222', email: 'jan.mrkvicka@example.test', personalTokenHash: 'a' },
+    { tournamentId: 'current', name: 'Žofia Kováčová', age: 29, sex: 'F', phone: '+421900333444', email: 'zofia@example.test', personalTokenHash: 'b' },
   ]).returning();
   return { jan: jan!, zofia: zofia! };
 }
@@ -62,7 +62,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
     try {
       const app = createApp({ db });
       expect((await app.request(URL)).status).toBe(401);
-      const cookie = await signIn(db, 'referee@example.test', 'referee');
+      const cookie = await signIn(db, 'referee@example.test', 'organiser');
       expect(cookie).not.toBe('');
       expect((await app.request(URL, { headers: { Cookie: cookie } })).status).toBe(401);
     } finally {
@@ -73,7 +73,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1: every status, null players, playoff, Slovak text, BOM, exact filename and no-store, deterministic, no audit entry', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const statuses = ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] as const;
       const ids = statuses.map(() => randomUUID());
@@ -82,7 +82,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
         playerAId: jan.id, playerBId: i === 0 ? null : zofia.id, tableId: i === 2 ? 'tbl-1' : null, status,
         winnerId: status === 'completed' ? jan.id : status === 'walkover' ? zofia.id : null,
       })));
-      const [eva] = await db.insert(players).values({ name: 'Eva Hudáková', age: 40, sex: 'F', personalTokenHash: 'c' }).returning();
+      const [eva] = await db.insert(players).values({ tournamentId: 'current', name: 'Eva Hudáková', age: 40, sex: 'F', personalTokenHash: 'c' }).returning();
       await db.insert(matches).values({
         id: randomUUID(), divisionId: 'div-m', stage: 'playoff', round: 1, playerAId: eva!.id, playerBId: null, status: 'scheduled',
       });
@@ -123,7 +123,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC3: referee name and lock device id never appear in the export', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       await db.insert(matches).values({
         id: randomUUID(), divisionId: 'div-m', groupId: 'grp-a', round: 1, playerAId: jan.id, playerBId: zofia.id,
@@ -141,7 +141,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1 / RUL-014 AC3: a walkover counts the sets needed (best of 3 and 5, either winner) and no points, with or without stored 0:0 sets', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const base = { divisionId: 'div-m', groupId: 'grp-a', status: 'walkover' as const, playerAId: jan.id, playerBId: zofia.id };
       const m = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -168,7 +168,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1 / RUL-014 AC2: a retirement keeps the unfinished set in the points and counts it for the player who led, as the standings do, whatever its endedAt', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const base = { divisionId: 'div-m', groupId: 'grp-a', status: 'retired' as const, playerAId: jan.id, playerBId: zofia.id, winnerId: jan.id };
       const m = [randomUUID(), randomUUID()];
@@ -189,7 +189,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1 / RUL-014 AC1 AC2: the sets come from the rules: a retirement set led by the winner counts for them, a stored 11-0 walkover counts the sets needed', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const base = { divisionId: 'div-m', groupId: 'grp-a', playerAId: jan.id, playerBId: zofia.id };
       const m = [randomUUID(), randomUUID()];
@@ -212,7 +212,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1: only an in-play match marks its running set; a cancelled match with an unfinished set does not', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const base = { divisionId: 'div-m', groupId: 'grp-a', playerAId: jan.id, playerBId: zofia.id };
       const m = [randomUUID(), randomUUID()];
@@ -233,7 +233,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1: a finished match whose player and winner are gone still exports with empty names', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       const id = randomUUID();
       await db.insert(matches).values({
@@ -253,7 +253,7 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1 / I18N-005 AC1: divisions and groups sort with the Slovak ICU collation', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { jan, zofia } = await seedBase(db);
       // Slovak: Hudáci < Chlapci (ch after h); C collation says the opposite. Č sorts before D in Slovak, after it in C.
       await db.insert(divisions).values([
@@ -284,11 +284,11 @@ describe('ADM-007 AC1/AC3: matches CSV export', () => {
   it('ADM-007 AC1: a player name that looks like a formula is neutralised, also after a leading space', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const { zofia } = await seedBase(db);
       const [evil, spaced] = await db.insert(players).values([
-        { name: '=HYPERLINK("http://evil.example.test")', age: 44, sex: 'M', personalTokenHash: 'e1' },
-        { name: '  @SUM(1;1)', age: 44, sex: 'M', personalTokenHash: 'e2' },
+        { tournamentId: 'current', name: '=HYPERLINK("http://evil.example.test")', age: 44, sex: 'M', personalTokenHash: 'e1' },
+        { tournamentId: 'current', name: '  @SUM(1;1)', age: 44, sex: 'M', personalTokenHash: 'e2' },
       ]).returning();
       await db.insert(matches).values([
         { id: randomUUID(), divisionId: 'div-m', groupId: 'grp-a', round: 1, playerAId: evil!.id, playerBId: zofia.id },

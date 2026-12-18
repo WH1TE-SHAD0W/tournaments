@@ -18,21 +18,21 @@ const t = new Date('2026-12-29T10:00:00Z');
 async function signIn(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
 
 async function seed(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
   await db.insert(divisions).values({ id: 'div-m', tournamentId: 'current', name: 'Muži 18–35' });
   await db.insert(groups).values({ id: 'grp-a', divisionId: 'div-m', name: 'Skupina A' });
   const [jan, zofia] = await db.insert(players).values([
-    { name: 'Ján Mrkvička', age: 31, sex: 'M', phone: '+421900111222', email: 'jan@example.test', personalTokenHash: 'tj' },
-    { name: 'Žofia Kováčová', age: 29, sex: 'F', phone: '+421900333444', email: 'zofia@example.test', personalTokenHash: 'tz' },
+    { tournamentId: 'current', name: 'Ján Mrkvička', age: 31, sex: 'M', phone: '+421900111222', email: 'jan@example.test', personalTokenHash: 'tj' },
+    { tournamentId: 'current', name: 'Žofia Kováčová', age: 29, sex: 'F', phone: '+421900333444', email: 'zofia@example.test', personalTokenHash: 'tz' },
   ]).returning();
   return { jan: jan!, zofia: zofia! };
 }

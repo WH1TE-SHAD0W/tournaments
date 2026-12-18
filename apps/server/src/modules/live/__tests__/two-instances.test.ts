@@ -119,7 +119,7 @@ async function makeTable(db: Db): Promise<string> {
   // one tournament per database (singleton row); every test adds its own table to it
   await db
     .insert(tournaments)
-    .values({ name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
+    .values({ id: 'current', name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
     .onConflictDoNothing();
   const [t] = await db.select({ id: tournaments.id }).from(tournaments);
   const id = `two_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;

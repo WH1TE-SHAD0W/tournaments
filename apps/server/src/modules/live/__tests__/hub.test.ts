@@ -150,7 +150,7 @@ let counter = 0;
 async function newTable(): Promise<string> {
   await ctx.db
     .insert(tournaments)
-    .values({ name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
+    .values({ id: 'current', name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
     .onConflictDoNothing();
   const [t] = await ctx.db.select({ id: tournaments.id }).from(tournaments);
   const id = `${tag}_t${counter++}`;

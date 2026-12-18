@@ -202,7 +202,7 @@ describe('REG-007 AC3 & PLT-001 AC2: the import route stores its reply with chec
       await getOrCreateTournament(db);
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') || '';
       const app = createApp({ db });
@@ -312,7 +312,7 @@ describe('REG-005 AC2: accepting a pending or waitlisted player', () => {
       await getOrCreateTournament(db);
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') || '';
       expect(cookie).not.toBe('');
@@ -438,7 +438,7 @@ describe('REG-005 AC2 & REG-007: locks, cap and import review fixes', () => {
         await new Promise((x) => setTimeout(x, 50));
       }
       // while it waits, an import (as the lock holder) fills the cap
-      await holder.query("INSERT INTO players (name, age, sex, status, source, personal_token_hash) VALUES ('Peter Malý', 31, 'M', 'active', 'admin', 'hash-1-not-real'), ('Eva Kráľová', 28, 'F', 'active', 'admin', 'hash-2-not-real')");
+      await holder.query("INSERT INTO players (tournament_id, name, age, sex, status, source, personal_token_hash) VALUES ((SELECT id FROM tournaments ORDER BY id LIMIT 1), 'Peter Malý', 31, 'M', 'active', 'admin', 'hash-1-not-real'), ((SELECT id FROM tournaments ORDER BY id LIMIT 1), 'Eva Kráľová', 28, 'F', 'active', 'admin', 'hash-2-not-real')");
       await holder.query('COMMIT');
       await holder.end();
       expect((await pending).player.status).toBe('waitlist');

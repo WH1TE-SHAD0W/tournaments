@@ -26,7 +26,7 @@ describe('REG-007, PLT-001: Add player by hand API', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({

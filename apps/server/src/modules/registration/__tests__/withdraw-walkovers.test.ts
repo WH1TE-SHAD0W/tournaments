@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, and, sql } from 'drizzle-orm';
@@ -19,16 +20,16 @@ const ADMIN = 'admin@example.test';
 async function world(db: TestDb) {
   await getOrCreateTournament(db);
   await db.insert(divisions).values([
-    { id: 'div-a', tournamentId: 'current', name: 'Muži A', stage: 'group_stage' },
-    { id: 'div-b', tournamentId: 'current', name: 'Muži B', stage: 'pool' },
+    { id: 'div-a', tournamentId: theTournamentId, name: 'Muži A', stage: 'group_stage' },
+    { id: 'div-b', tournamentId: theTournamentId, name: 'Muži B', stage: 'pool' },
   ]);
   await db.insert(groups).values([
     { id: 'grp-a', divisionId: 'div-a', name: 'A', locked: true },
     { id: 'grp-b', divisionId: 'div-b', name: 'B', locked: false },
   ]);
   await db.insert(tables).values([
-    { id: 't1', tournamentId: 'current', label: '1' },
-    { id: 't2', tournamentId: 'current', label: '2' },
+    { id: 't1', tournamentId: theTournamentId, label: '1' },
+    { id: 't2', tournamentId: theTournamentId, label: '2' },
   ]);
 }
 
@@ -38,7 +39,7 @@ async function player(db: TestDb, opts: { divisionId?: string | null; status?: '
   counter += 1;
   const [p] = await db
     .insert(players)
-    .values({
+    .values({ tournamentId: theTournamentId,
       name: SLOVAK[(counter - 1) % SLOVAK.length],
       age: 30,
       sex: 'M',

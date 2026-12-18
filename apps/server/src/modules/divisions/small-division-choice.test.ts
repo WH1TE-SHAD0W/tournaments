@@ -38,7 +38,7 @@ async function setup(playerCount: number) {
     stage: 'pool',
   });
   for (let i = 1; i <= playerCount; i++) {
-    await db.insert(players).values({
+    await db.insert(players).values({ tournamentId: 'current',
       id: randomUUID(),
       name: `Hráč ${i}`,
       age: 30,

@@ -28,7 +28,7 @@ async function setup(stage: 'pool' | 'started') {
     for (let i = 0; i < NAMES.length; i++) {
       const id = randomUUID();
       ids[div].push(id);
-      await db.insert(players).values({ id, name: NAMES[i], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
+      await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
     }
     if (stage === 'started') {
       await service.runDivisionDraw(db, div, { seed: 1 });

@@ -34,7 +34,7 @@ export function createTablesRoutes(db: Db) {
 
   // Admin list of tables
   app.get('/', async (c) => {
-    const tournamentId = c.req.query('tournamentId') || 'current';
+    const tournamentId = c.req.query('tournamentId') || undefined;
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });

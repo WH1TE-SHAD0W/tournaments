@@ -108,6 +108,7 @@ process.exit(0);
 function seedRows() {
   return {
     tournament: {
+      id: 'current', // a fixture id; ids are generated since #1024, so the seed names it
       name: 'Rally — Slovenský pohár',
       date: '2026-12-29',
       venue: 'Športová hala',
@@ -118,6 +119,7 @@ function seedRows() {
     // Groups of three, the top two of each group advance (BRK-002), the bracket in mode byes (BRK-004).
     divisions: [{ id: DIVISION, tournamentId: 'current', name: 'Muži 36–65', groupSize: 3, qualifiersCount: 2, qualifiersMode: 'per_group' }],
     players: NAMES.map((name, i) => ({
+      tournamentId: 'current',
       name,
       age: 40 + i,
       sex: 'M',

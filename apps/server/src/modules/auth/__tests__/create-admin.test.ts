@@ -12,7 +12,8 @@ describe('Admin Creation Command (ADM-001 AC3)', () => {
       const admins = await db.select().from(user);
       expect(admins.length).toBe(1);
       expect(admins[0].email).toBe('newadmin@example.test');
-      expect(admins[0].role).toBe('admin');
+      expect(admins[0].role).toBe('platform_admin');
+      expect(admins[0].approvalStatus).toBe('approved');
       expect(admins[0].name).toBe('New Admin');
     } finally {
       await cleanup();

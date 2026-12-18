@@ -26,7 +26,7 @@ function appFor(db: Db) {
 }
 
 async function seed(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', status: 'Running',
     settings: '{"secretSetting":true}', registrationKeyHash: 'reg-hash-secret', refereePinHash: 'pin-hash-secret', pinVersion: 7,
   });

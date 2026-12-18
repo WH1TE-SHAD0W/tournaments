@@ -10,7 +10,7 @@ import { tables } from './schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
-async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -25,8 +25,8 @@ describe('TAB-001 & TAB-004: tables router is mounted under the admin API', () =
       await db.insert(tournaments).values({ id: 'current', name: 'Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'dummy-hash' });
       await db.insert(tables).values({ id: 'tbl-1', tournamentId: 'current', label: 'Stôl 1' });
       const app = createApp({ db });
-      const refereeCookie = await signIn(db, 'referee@example.test', 'referee');
-      const adminCookie = await signIn(db, 'admin@example.test', 'admin');
+      const refereeCookie = await signIn(db, 'referee@example.test', 'organiser');
+      const adminCookie = await signIn(db, 'admin@example.test', 'platform_admin');
       expect(refereeCookie).not.toBe('');
 
       const calls: Array<{ method: string; path: string; body?: unknown }> = [

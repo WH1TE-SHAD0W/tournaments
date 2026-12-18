@@ -21,6 +21,7 @@ let database: Server;
 let admin: Hono;
 let players: typeof PlayersTable;
 let tournaments: typeof TournamentsTable;
+let tournamentId: string;
 let rtl: typeof import('@testing-library/react');
 let PlayersScreen: typeof import('../PlayersScreen').PlayersScreen;
 let oldDbUrl: string | undefined;
@@ -46,6 +47,7 @@ async function seed(options: { cap: number }) {
   await database.db.update(tournaments).set({ settings: JSON.stringify({ playerCap: options.cap, waitlistEnabled: true }) });
   const row = (id: string, name: string, status: 'active' | 'waitlist' | 'pending', createdAt: string) => ({
     id,
+    tournamentId,
     name,
     age: 30,
     sex: 'F',
@@ -96,7 +98,7 @@ describe('REG-005 AC2: the review screen accepts on the real server', () => {
     ({ players } = await import('../../../../../server/src/modules/registration/schema'));
     database = await createTestDatabase();
     process.env.DATABASE_URL = database.connectionString;
-    await getOrCreateTournament(database.db);
+    tournamentId = (await getOrCreateTournament(database.db)).id;
     // The admin routes as the app mounts them, without the sign-in middleware (the server's own tests do the same).
     admin = new Hono().route('/api/admin/players', createRegistrationRoutes(database.db));
 

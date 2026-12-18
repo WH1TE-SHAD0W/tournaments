@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 
@@ -50,7 +52,7 @@ beforeAll(async () => {
   });
   // Four active players in the division: one group of four, so the lock creates its round-robin matches.
   await database.db.insert(players).values(
-    ['Jozef Horváth', 'Mária Kováčová', 'Ľubomír Baláž', 'Dušan Hudák'].map((name, i) => ({
+    ['Jozef Horváth', 'Mária Kováčová', 'Ľubomír Baláž', 'Dušan Hudák'].map((name, i) => ({ tournamentId: theTournamentId,
       name,
       age: 30 + i,
       sex: 'M',
@@ -65,7 +67,7 @@ beforeAll(async () => {
   const auth = createAuth(database.db);
   const email = 'admin@example.test';
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await database.db.update(user).set({ role: 'admin', emailVerified: true }).where(eqFn(user.email, email));
+  await database.db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eqFn(user.email, email));
   const signin = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   cookie = signin.headers.get('set-cookie')!.split(';')[0];
 

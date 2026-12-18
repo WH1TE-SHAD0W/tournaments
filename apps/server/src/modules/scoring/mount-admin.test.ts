@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../lib/test-tournament.js';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { describe, it, expect } from 'vitest';
@@ -19,7 +20,7 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function signInAdmin(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -33,7 +34,7 @@ describe('SCO-004 AC3: the admin takeover route is mounted under the admin API',
       await db.insert(divisions).values({ id: 'div-a', tournamentId: t.id, name: 'Muži', stage: 'group_stage' });
       await db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1', status: 'in_play' });
       const ps = await db.insert(players).values(
-        ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+        ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ tournamentId: theTournamentId, name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
       ).returning();
       const id = randomUUID();
       await db.insert(matches).values({
@@ -83,7 +84,7 @@ async function adminTakeoverFixture(db: Db) {
   await db.insert(divisions).values({ id: 'div-a', tournamentId: t.id, name: 'Muži', stage: 'group_stage' });
   await db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1', status: 'in_play' });
   const ps = await db.insert(players).values(
-    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ tournamentId: theTournamentId, name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
   ).returning();
   const id = randomUUID();
   await db.insert(matches).values({

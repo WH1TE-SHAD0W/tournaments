@@ -306,10 +306,10 @@ describe('DIV-003: Divisions CRUD and locking', () => {
 
       // Add pool players and one assigned player (who should be excluded from suggestion)
       const insertedPlayers = await db.insert(players).values([
-        { name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1', divisionId: null },
-        { name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2', divisionId: null },
-        { name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3', divisionId: null },
-        { name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as string },
+        { tournamentId: 'current', name: 'Ján Kid', age: 12, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h1', divisionId: null },
+        { tournamentId: 'current', name: 'Zuzana Kid', age: 14, sex: 'female', status: 'active', source: 'admin', personalTokenHash: 'h2', divisionId: null },
+        { tournamentId: 'current', name: 'Peter Men', age: 25, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h3', divisionId: null },
+        { tournamentId: 'current', name: 'Assigned Man', age: 30, sex: 'male', status: 'active', source: 'admin', personalTokenHash: 'h4', divisionId: '123e4567-e89b-12d3-a456-426614174000' as string },
       ]).returning({ id: players.id, name: players.name });
 
       const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
@@ -414,7 +414,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'group_stage',
       });
 
-      const p1 = await db.insert(players).values({
+      const p1 = await db.insert(players).values({ tournamentId: 'current',
         name: 'Hráč Jedva',
         age: 20,
         sex: 'male',
@@ -691,7 +691,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
 
       // Insert 5 players into this division
       for (let i = 1; i <= 5; i++) {
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: randomUUID(),
           name: `Hráč ${i}`,
           age: 20,
@@ -714,7 +714,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       expect(data.smallDivisionOptions).toContain('one_group');
 
       // Add a 6th player and verify recalculation
-      await db.insert(players).values({
+      await db.insert(players).values({ tournamentId: 'current',
         id: randomUUID(),
         name: 'Hráč 6',
         age: 22,
@@ -768,7 +768,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
 
       // Insert 6 players into this division
       for (let i = 1; i <= 6; i++) {
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: randomUUID(),
           name: `Hráč ${i}`,
           age: 20,
@@ -874,12 +874,12 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const p5Id = randomUUID();
       const p6Id = randomUUID();
 
-      await db.insert(players).values({ id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1' });
-      await db.insert(players).values({ id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2' });
-      await db.insert(players).values({ id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3' });
-      await db.insert(players).values({ id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4' });
-      await db.insert(players).values({ id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5' });
-      await db.insert(players).values({ id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6' });
+      await db.insert(players).values({ tournamentId: 'current', id: p1Id, name: 'Jan Novák', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'hash1' });
+      await db.insert(players).values({ tournamentId: 'current', id: p2Id, name: 'Peter Kováč', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'hash2' });
+      await db.insert(players).values({ tournamentId: 'current', id: p3Id, name: 'Mária Horváthová', age: 25, sex: 'F', divisionId: divId, personalTokenHash: 'hash3' });
+      await db.insert(players).values({ tournamentId: 'current', id: p4Id, name: 'Anna Varga', age: 28, sex: 'F', divisionId: divId, personalTokenHash: 'hash4' });
+      await db.insert(players).values({ tournamentId: 'current', id: p5Id, name: 'Jozef Mrkva', age: 30, sex: 'M', divisionId: divId, personalTokenHash: 'hash5' });
+      await db.insert(players).values({ tournamentId: 'current', id: p6Id, name: 'Eva Králiková', age: 32, sex: 'F', divisionId: divId, personalTokenHash: 'hash6' });
 
       // Run draw to populate groups & memberships
       const drawRes = await app.request(`/api/divisions/${divId}/draw`, {

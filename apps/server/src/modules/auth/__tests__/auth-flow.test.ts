@@ -102,7 +102,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
 
   it('ADM-001 AC3: there is no public sign-up, also with a role in the body', async () => {
     const before = await counts();
-    const body = { email: 'intruder@example.test', password: 'test-password-not-real-9', name: 'Intruder', role: 'admin' };
+    const body = { email: 'intruder@example.test', password: 'test-password-not-real-9', name: 'Intruder', role: 'platform_admin' };
 
     const viaApp = await post('/api/auth/sign-up/email', body);
     expect(viaApp.status).toBe(404);
@@ -126,7 +126,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     const adminCookie = cookieHeader(await signIn());
     const attempts: Array<[string, string, unknown]> = [
       ['POST', '/api/auth/change-email', { newEmail: 'moved@example.test' }],
-      ['POST', '/api/auth/update-user', { name: 'Other', role: 'admin' }],
+      ['POST', '/api/auth/update-user', { name: 'Other', role: 'platform_admin' }],
       ['POST', '/api/auth/delete-user', { password: PASSWORD_ONE }],
       ['POST', '/api/auth/sign-in/social', { provider: 'github' }],
       ['POST', '/api/auth/link-social', { provider: 'github' }],
@@ -152,7 +152,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as { token: string; user: { email: string; role?: string; name: string } };
     expect(body.user.email).toBe('admin.jedna@example.test');
-    expect(body.user.role).toBe('admin');
+    expect(body.user.role).toBe('platform_admin');
 
     const setCookie = res.headers.getSetCookie().join('\n');
     expect(setCookie).toMatch(/better-auth\.session_token=/);
@@ -371,7 +371,8 @@ describe('Admin sign-in through the app (ADM-001)', () => {
 
   it('ADM-001 AC3: the start creates the accounts hashed and verified, and never changes an existing one', async () => {
     const [one] = await db.select().from(user).where(eq(user.email, 'admin.jedna@example.test'));
-    expect(one.role).toBe('admin');
+    expect(one.role).toBe('platform_admin');
+    expect(one.approvalStatus).toBe('approved');
     expect(one.emailVerified).toBe(true);
     expect(one.name).toBe('Admin Jedna');
     const [credential] = await db.select().from(account).where(eq(account.userId, one.id));
@@ -431,7 +432,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
 
   it('ADM-001 AC3: a readable password left by the old code is hashed in place and then works for sign-in', async () => {
     const now = new Date();
-    await db.insert(user).values({ id: 'u-old', name: 'Old', email: 'old.admin@example.test', emailVerified: true, role: 'admin', createdAt: now, updatedAt: now });
+    await db.insert(user).values({ id: 'u-old', name: 'Old', email: 'old.admin@example.test', emailVerified: true, role: 'platform_admin', createdAt: now, updatedAt: now });
     await db.insert(account).values({ id: 'a-old', accountId: 'u-old', providerId: 'credential', userId: 'u-old', password: 'test-password-old-12', createdAt: now, updatedAt: now });
 
     expect((await signIn('old.admin@example.test', 'test-password-old-12')).status).not.toBe(200);
@@ -533,7 +534,7 @@ describe('Admin sign-in through the app (ADM-001)', () => {
 
   it('ADM-001 AC1: the sign-in screen contract: exact status and code for a wrong password, an unknown address and an unverified account', async () => {
     const now = new Date();
-    await db.insert(user).values({ id: 'u-unverified', name: 'Unverified Admin', email: 'unverified@example.test', emailVerified: false, role: 'admin', createdAt: now, updatedAt: now });
+    await db.insert(user).values({ id: 'u-unverified', name: 'Unverified Admin', email: 'unverified@example.test', emailVerified: false, role: 'platform_admin', createdAt: now, updatedAt: now });
     await seedAdmins(db, {});
     await createAdminAccount('verified.tmp@example.test', 'test-password-tmp-12', 'Tmp', db);
     const [tmp] = await db.select().from(user).where(eq(user.email, 'verified.tmp@example.test'));

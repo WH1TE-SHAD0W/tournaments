@@ -25,7 +25,7 @@ async function world(db: Db, settings?: string) {
   for (let i = 0; i < 8; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   let next = 0;
   const mk = async (tableId: string, pos: number, status: 'scheduled' | 'called' | 'in_play') => {

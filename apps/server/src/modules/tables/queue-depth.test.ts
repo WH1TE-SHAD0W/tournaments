@@ -33,7 +33,7 @@ async function seed(db: Db, settings: string, tableCount = 2, size = 6) {
     for (let i = 0; i < size; i++) {
       const pid = randomUUID();
       ids.push(pid);
-      await db.insert(players).values({ id: pid, name: `${NAMES[i]} ${d + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
+      await db.insert(players).values({ tournamentId: 'current', id: pid, name: `${NAMES[i]} ${d + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId: pid, position: i + 1 });
     }
     for (const [r, round] of bergerRounds(size).entries()) {
@@ -218,7 +218,7 @@ describe('TAB-003: queues are kept filled to the depth setting', () => {
     const holder = await pool.connect();
     try {
       await holder.query('BEGIN');
-      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       const pending = start();
       // Wait until the update is really blocked on the advisory lock (fixed order, not timing).
       for (let i = 0; i < 200; i++) {

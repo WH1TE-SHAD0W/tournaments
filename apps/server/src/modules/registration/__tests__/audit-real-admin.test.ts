@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { randomUUID } from 'node:crypto';
 import pkg from 'pg';
 import { eq } from 'drizzle-orm';
@@ -21,7 +22,7 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function signIn(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test Admin' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -37,7 +38,7 @@ function caller(app: ReturnType<typeof createApp>, cookie: string) {
 
 async function insertPlayer(db: Db, values: Partial<typeof players.$inferInsert> = {}): Promise<string> {
   const id = randomUUID();
-  await db.insert(players).values({
+  await db.insert(players).values({ tournamentId: theTournamentId,
     id,
     name: 'Jozef Horváth',
     age: 40,
@@ -108,7 +109,7 @@ describe('#763 REG-005: an edit locks the player row first', () => {
     await holder.connect();
     try {
       await getOrCreateTournament(db);
-      await db.insert(divisions).values({ id: 'div-a', tournamentId: 'current', name: 'Muži A', stage: 'started' });
+      await db.insert(divisions).values({ id: 'div-a', tournamentId: theTournamentId, name: 'Muži A', stage: 'started' });
       await db.insert(groups).values({ id: 'grp-a', divisionId: 'div-a', name: 'A', locked: false });
       const id = await insertPlayer(db, { divisionId: 'div-a' });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId: 'grp-a', playerId: id, position: 1 });

@@ -16,7 +16,7 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function signIn(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -36,7 +36,7 @@ async function seed(db: Db) {
   const names = ['Peter Novák', 'Jozef Horváth', 'Mária Kováčová', 'Martin Tóth'];
   const ids = names.map(() => randomUUID());
   await db.insert(players).values(
-    names.map((name, i) => ({
+    names.map((name, i) => ({ tournamentId: 'current',
       id: ids[i],
       name,
       age: 30,

@@ -20,7 +20,7 @@ export interface Reply {
   text: string;
 }
 
-export async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+export async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -37,7 +37,7 @@ export async function seedBase(db: Db, opts: {
   settings?: string; mode?: 'per_group' | 'total'; count?: number;
   tieDecider?: 'head_to_head' | 'sets_diff' | 'points_diff'; stage?: 'group_stage' | 'playoffs';
 } = {}) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: opts.settings ?? '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -51,7 +51,7 @@ export async function seedBase(db: Db, opts: {
 let nameCursor = 0;
 /** Players of division d1 with synthetic names (the key is appended so that each is unique); ids by key. */
 export async function addPlayers(db: Db, keys: string[], status: 'active' | 'withdrawn' = 'active'): Promise<Record<string, string>> {
-  const rows = await db.insert(players).values(keys.map((k) => ({
+  const rows = await db.insert(players).values(keys.map((k) => ({ tournamentId: 'current',
     name: `${NAMES[nameCursor++ % NAMES.length]} ${k}`, age: 31, sex: 'M', phone: '+421900111222', email: 'x@example.test',
     personalTokenHash: `test-token-not-real-${k}`, divisionId: 'd1', status,
   }))).returning();
@@ -99,7 +99,7 @@ export async function withApp<R>(fn: (ctx: Ctx) => Promise<R>): Promise<R> {
   const t = await createTestDatabase();
   try {
     const app = createApp({ db: t.db });
-    const cookie = await signIn(t.db, 'admin@example.test', 'admin');
+    const cookie = await signIn(t.db, 'admin@example.test', 'platform_admin');
     const call = async (method: string, path: string, body?: unknown, requestId?: string): Promise<Reply> => {
       const res = await app.request(`/api/admin/playoffs/${path}`, {
         method,

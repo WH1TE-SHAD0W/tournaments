@@ -11,6 +11,7 @@ import { tables } from './schema.js';
 import { lockTableQueues, refillTableQueues } from './service.js';
 import { QueueChangeRefusedError } from './queue-service.js';
 import type { GroupMoveInput } from './validation.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 /** A group has started once one of its matches is in play or finished (RUL-012 item 6 Default). */
 const STARTED = ['in_play', 'completed', 'walkover', 'retired'] as const;
@@ -36,9 +37,10 @@ export async function moveGroup(
   db: Db,
   input: GroupMoveInput,
   actorWho = 'admin@tournaments.sk',
-  tournamentId = 'current',
+  tournamentIdInput?: string,
 ): Promise<GroupMoveResult> {
   return db.transaction(async (tx) => {
+    const tournamentId = tournamentIdInput ?? (await currentTournamentId(tx));
     await lockTableQueues(tx, tournamentId);
 
     const [group] = await tx
@@ -111,7 +113,8 @@ export interface BoardGroup {
  * assigned elsewhere that it shares (a match of theirs is queued or in play here). Groups with nothing left to
  * play are not listed. Admin only.
  */
-export async function readBoardGroups(db: Db, tournamentId = 'current'): Promise<Map<string, BoardGroup[]>> {
+export async function readBoardGroups(db: Db, tournamentIdInput?: string): Promise<Map<string, BoardGroup[]>> {
+  const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
   const rows = await db
     .select({
       id: groups.id, name: groups.name, tableId: groups.tableId, updatedAt: groups.updatedAt,

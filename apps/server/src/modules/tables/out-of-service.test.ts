@@ -25,7 +25,7 @@ async function world(db: Db, tableCount = 3) {
   for (let i = 0; i < 20; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   let next = 0;
   /** A match between two fresh players. */
@@ -123,7 +123,7 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
       const holder = await pool.connect();
       try {
         await holder.query('BEGIN');
-        await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+        await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
         const pending = tablesService.updateTable(db, 't1', { status: 'out_of_service' });
         for (let i = 0; i < 200; i++) {
           const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");

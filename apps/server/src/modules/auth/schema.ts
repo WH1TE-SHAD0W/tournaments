@@ -2,15 +2,21 @@ import { pgTable, text, timestamp, boolean } from 'drizzle-orm/pg-core';
 
 /**
  * Better Auth core tables (`user`, `session`, `account`, `verification`)
- * and ADM-001 role column.
+ * and the ADM-001 role and ADM-009 approval columns.
  */
+export const USER_ROLES = ['organiser', 'platform_admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull(),
   image: text('image'),
-  role: text('role').notNull().default('admin'),
+  role: text('role', { enum: USER_ROLES }).notNull().default('organiser'),
+  approvalStatus: text('approval_status', { enum: APPROVAL_STATUSES }).notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 });

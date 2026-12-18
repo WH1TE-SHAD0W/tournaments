@@ -1,3 +1,5 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
+import { getOrCreateTournament } from '../../tournament/service.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
@@ -10,6 +12,7 @@ import { eq } from 'drizzle-orm';
 describe('REG-007, PLT-001: Bulk Import API (CSV & Pasted List)', () => {
   it('REG-007 AC2 & AC3, PLT-001 AC1, AC2, AC4: Preview parses CSV/pasted list showing valid, invalid, or possible duplicate rows, executes import, records audit entries, and supports idempotency', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    await getOrCreateTournament(db); // players need a tournament since #1024
     try {
       const oldDbUrl = process.env.DATABASE_URL;
       process.env.DATABASE_URL = connectionString;
@@ -26,7 +29,7 @@ describe('REG-007, PLT-001: Bulk Import API (CSV & Pasted List)', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({
@@ -41,7 +44,7 @@ describe('REG-007, PLT-001: Bulk Import API (CSV & Pasted List)', () => {
       const app = createApp({ db });
 
       // Insert existing player for duplicate check
-      await db.insert(players).values({
+      await db.insert(players).values({ tournamentId: theTournamentId,
         name: 'Ján Novák',
         age: 25,
         sex: 'M',

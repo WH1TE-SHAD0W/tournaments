@@ -10,6 +10,7 @@ import { emitQueueChanged, emitRefresh } from '../live/service.js';
 import { players } from './schema.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { lockEveryDivision, recomputeDuplicateFlag } from './merge.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 /**
  * PRV-004 item 1: the name a deleted player's results show from now on. One fixed value for every
@@ -37,7 +38,6 @@ export interface DeletePlayerResult {
   anonymisedAuditEntries: number;
 }
 
-const TOURNAMENT_ID = 'current';
 const UNPLAYED = ['scheduled', 'called'];
 
 /** The record's version as the admin screen holds it: `updatedAt` in ISO form, to the millisecond. */
@@ -130,14 +130,15 @@ export async function deletePlayerData(
 
       // Live events (same transaction): screens that show the name refresh.
       if (mode === 'anonymised') {
+        const tournamentId = await currentTournamentId(t);
         const tablesOf = (list: typeof own) => [...new Set(list.map((m) => m.tableId).filter((x): x is string => !!x))].sort();
         const shown = tablesOf(own);
         if (shown.length > 0) await emitRefresh(t, shown, 'match');
         const queued = tablesOf(own.filter((m) => UNPLAYED.includes(m.status)));
         if (queued.length > 0) await emitQueueChanged(t, queued);
-        if (place || own.some((m) => m.stage === 'group')) await emitRefresh(t, { tournamentId: TOURNAMENT_ID }, 'standings');
+        if (place || own.some((m) => m.stage === 'group')) await emitRefresh(t, { tournamentId }, 'standings');
         if (own.some((m) => m.stage !== 'group') || player.finalPlacing !== null) {
-          await emitRefresh(t, { tournamentId: TOURNAMENT_ID }, 'bracket');
+          await emitRefresh(t, { tournamentId }, 'bracket');
         }
       }
 

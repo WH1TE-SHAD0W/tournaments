@@ -82,7 +82,7 @@ describe('REG-001 items 1-4: the registration window against the real server', (
     const auth = createAuth(database.db);
     const email = 'admin.registration@example.test';
     await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Správca Test' }, asResponse: false });
-    await database.db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+    await database.db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
     const signin = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
     cookie = (signin.headers.get('set-cookie') || '').split(';')[0];
     expect(cookie).not.toBe('');

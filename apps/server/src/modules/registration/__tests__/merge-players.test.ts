@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import pkg from 'pg';
 import { eq } from 'drizzle-orm';
@@ -23,7 +24,7 @@ async function fixture(db: TestDb) {
   await getOrCreateTournament(db);
   const [division] = await db.select().from(divisions).limit(1);
   const [other] = await db.select().from(divisions).offset(1).limit(1);
-  await db.insert(tables).values({ id: 't1', tournamentId: 'current', label: '1' });
+  await db.insert(tables).values({ id: 't1', tournamentId: theTournamentId, label: '1' });
   const mk = async (name: string, age = 30) => (await addPlayerByHand(db, { name, age, sex: 'M' }));
   return { division, other, mk };
 }
@@ -477,7 +478,7 @@ describe('REG-004 AC2: merging two duplicate players', () => {
       const { mk } = await fixture(db);
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') || '';
       expect(cookie).not.toBe('');

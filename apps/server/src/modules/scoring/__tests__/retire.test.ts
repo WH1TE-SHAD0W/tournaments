@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -50,7 +51,7 @@ async function newPlayer(db: TestDb): Promise<string> {
   const name = NAMES[(playerCount - 1) % NAMES.length];
   const [p] = await db
     .insert(players)
-    .values({ name, age: 30, sex: 'M', email: `player${playerCount}@example.test`, personalTokenHash: `test-hash-not-real-${playerCount}` })
+    .values({ tournamentId: theTournamentId, name, age: 30, sex: 'M', email: `player${playerCount}@example.test`, personalTokenHash: `test-hash-not-real-${playerCount}` })
     .returning();
   return p.id;
 }

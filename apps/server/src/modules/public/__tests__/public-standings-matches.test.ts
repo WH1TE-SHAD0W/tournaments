@@ -15,7 +15,7 @@ import { expectPublicResponse } from './public-fields.js';
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function seedBase(db: Db, settings = '{}') {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings,
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -26,7 +26,7 @@ async function seedBase(db: Db, settings = '{}') {
 }
 
 async function addPlayers(db: Db, names: string[]) {
-  const rows = await db.insert(players).values(names.map((name) => ({
+  const rows = await db.insert(players).values(names.map((name) => ({ tournamentId: 'current',
     name, age: 31, sex: 'M', phone: '+421900111222', email: 'x@example.test', personalTokenHash: `token-${name}`,
   }))).returning();
   return new Map(rows.map((r) => [r.name, r.id]));

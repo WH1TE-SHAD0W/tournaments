@@ -1,7 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { createLogger } from '../../lib/logger.js';
 import { account, user } from './schema.js';
+import { tournaments } from '../tournament/schema.js';
 import {
   HASHED_PASSWORD_SQL_PATTERN,
   assertPasswordLength,
@@ -83,7 +84,8 @@ async function seedAdminsUnsafe(db: Db, seeds: AdminSeed[]): Promise<{ created: 
           name: seed.name,
           email: seed.email,
           emailVerified: true,
-          role: 'admin',
+          role: 'platform_admin',
+          approvalStatus: 'approved',
           createdAt: now,
           updatedAt: now,
         })
@@ -109,8 +111,25 @@ async function seedAdminsUnsafe(db: Db, seeds: AdminSeed[]): Promise<{ created: 
   }
 
   const rehashed = await rehashUnhashedPasswords(db);
-  logger.info('Admin accounts checked at start', { created, rehashed });
+  const claimed = seeds.length > 0 ? await claimUnownedTournaments(db, seeds[0].email) : 0;
+  logger.info('Admin accounts checked at start', { created, rehashed, claimed });
   return { created, rehashed };
+}
+
+/**
+ * ADM-013 item 2: the first account listed in the `.env` owns every tournament without an owner
+ * (the one the migration moved from `current`; the migration cannot read the `.env`). Runs at every
+ * start and changes only tournaments whose owner is still empty. Returns how many it claimed.
+ */
+async function claimUnownedTournaments(db: Db, firstEmail: string): Promise<number> {
+  const [owner] = await db.select({ id: user.id }).from(user).where(eq(user.email, normalizeEmail(firstEmail))).limit(1);
+  if (!owner) return 0;
+  const claimed = await db
+    .update(tournaments)
+    .set({ ownerId: owner.id })
+    .where(isNull(tournaments.ownerId))
+    .returning({ id: tournaments.id });
+  return claimed.length;
 }
 
 async function rehashUnhashedPasswords(db: Db): Promise<number> {

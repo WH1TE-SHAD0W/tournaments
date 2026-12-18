@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
@@ -46,7 +47,7 @@ async function versionOf(db: TestDb, id: string): Promise<string> {
 async function seed(db: TestDb) {
   await getOrCreateTournament(db);
   const [division] = await db.select().from(divisions).limit(1);
-  await db.insert(tables).values({ id: 't1', tournamentId: 'current', label: '1' });
+  await db.insert(tables).values({ id: 't1', tournamentId: theTournamentId, label: '1' });
   const zuzana = await addPlayerByHand(db, { name: NAME, age: 15, sex: 'F', phone: PHONE, email: EMAIL, parentConsent: true });
   const maria = await addPlayerByHand(db, { name: 'Mária Kováčová', age: 16, sex: 'F', phone: '+421 900 765 432', email: 'maria.kovacova@example.test' });
   const lucia = await addPlayerByHand(db, { name: 'Lucia Szabová', age: 17, sex: 'F' });
@@ -234,7 +235,7 @@ describe('PRV-004: deleting a player\'s data', () => {
       const { zuzana } = await seed(db);
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') || '';
       const app = createApp({ db });

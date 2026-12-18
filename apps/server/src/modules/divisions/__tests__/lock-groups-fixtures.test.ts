@@ -52,9 +52,9 @@ describe('DIV-008 & PLT-001: Lock division groups and generate Berger fixtures',
       const p2 = randomUUID();
       const p3 = randomUUID();
 
-      await db.insert(players).values({ id: p1, name: 'Hráč 1', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'h1' });
-      await db.insert(players).values({ id: p2, name: 'Hráč 2', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'h2' });
-      await db.insert(players).values({ id: p3, name: 'Hráč 3', age: 25, sex: 'M', divisionId: divId, personalTokenHash: 'h3' });
+      await db.insert(players).values({ tournamentId: 'current', id: p1, name: 'Hráč 1', age: 20, sex: 'M', divisionId: divId, personalTokenHash: 'h1' });
+      await db.insert(players).values({ tournamentId: 'current', id: p2, name: 'Hráč 2', age: 22, sex: 'M', divisionId: divId, personalTokenHash: 'h2' });
+      await db.insert(players).values({ tournamentId: 'current', id: p3, name: 'Hráč 3', age: 25, sex: 'M', divisionId: divId, personalTokenHash: 'h3' });
 
       // Run draw to create groups and memberships
       const drawRes = await app.request(`/api/divisions/${divId}/draw`, {

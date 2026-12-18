@@ -11,7 +11,7 @@ describe('LIV-001 & RUL-003: LiveMatchState table and table sequence number', ()
   it('LIV-001 AC1 & AC3 and RUL-003 AC4: should create live match state with current set, points, first server, timeout end, last tap seq, and undo history', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Live Tournament',
         date: '2026-12-29',
         venue: 'Bratislava',

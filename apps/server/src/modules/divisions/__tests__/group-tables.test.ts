@@ -10,7 +10,7 @@ describe('Group and Group Membership Tables (DIV-005, DIV-006)', () => {
   it('DIV-005 AC1: should create groups within a division with balanced group sizes and attributes', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Slovenský Turnaj',
         date: '2026-12-29',
         venue: 'Bratislava',
@@ -59,7 +59,7 @@ describe('Group and Group Membership Tables (DIV-005, DIV-006)', () => {
   it('DIV-006 AC1 & AC2: should insert group memberships with position, pinned, and pre-assigned flags without seed column', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Slovenský Turnaj 2',
         date: '2026-12-29',
         venue: 'Košice',
@@ -76,14 +76,14 @@ describe('Group and Group Membership Tables (DIV-005, DIV-006)', () => {
         name: 'Ženy',
       }).returning();
 
-      const [p1] = await db.insert(players).values({
+      const [p1] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Mária Nováková',
         age: 20,
         sex: 'F',
         personalTokenHash: 'tokenhash1',
       }).returning();
 
-      const [p2] = await db.insert(players).values({
+      const [p2] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Zuzana Horváthová',
         age: 22,
         sex: 'F',

@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { eq } from 'drizzle-orm';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
@@ -14,7 +15,7 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function signInAdmin(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -87,7 +88,7 @@ describe('ADM-002 AC1: the tournament router is mounted under the admin API only
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, 'current'));
+      await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, theTournamentId));
       const app = createApp({ db });
       const first = await signInAdmin(db, 'admin-three@example.test');
       const second = await signInAdmin(db, 'admin-four@example.test');

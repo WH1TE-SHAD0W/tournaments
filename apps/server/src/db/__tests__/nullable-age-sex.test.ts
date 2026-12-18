@@ -10,7 +10,7 @@ import { findPossibleDuplicates, getAdminPlayers, listDuplicatePairs, previewBul
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function seedTournament(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -24,7 +24,8 @@ describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (m
     try {
       const cols = await db.execute(sql`SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'players' AND column_name IN ('age', 'sex') ORDER BY column_name`);
       expect(cols.rows).toEqual([{ column_name: 'age', is_nullable: 'YES' }, { column_name: 'sex', is_nullable: 'YES' }]);
-      const [p] = await db.insert(players).values({ name: 'Ján Mrkvička', age: null, sex: null, ...base }).returning();
+      await seedTournament(db); // a player belongs to a tournament since #1024
+      const [p] = await db.insert(players).values({ tournamentId: 'current', name: 'Ján Mrkvička', age: null, sex: null, ...base }).returning();
       expect(p).toMatchObject({ age: null, sex: null });
     } finally {
       await cleanup();
@@ -34,11 +35,12 @@ describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (m
   it('PRV-003 AC1: readers cope with an empty age and sex: admin list, duplicate checks and pairs', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
+      await seedTournament(db); // a player belongs to a tournament since #1024
       await db.insert(players).values([
-        { name: 'Ján Mrkvička', age: null, sex: null, ...base },
-        { name: 'Ján Mrkvička', age: null, sex: null, ...base },
-        { name: 'Žofia Kováčová', age: 30, sex: 'F', ...base },
-        { name: 'Žofia Kováčová', age: 30, sex: null, ...base },
+        { tournamentId: 'current', name: 'Ján Mrkvička', age: null, sex: null, ...base },
+        { tournamentId: 'current', name: 'Ján Mrkvička', age: null, sex: null, ...base },
+        { tournamentId: 'current', name: 'Žofia Kováčová', age: 30, sex: 'F', ...base },
+        { tournamentId: 'current', name: 'Žofia Kováčová', age: 30, sex: null, ...base },
       ]);
       const list = await getAdminPlayers(db);
       const jan = list.filter((p) => p.name === 'Ján Mrkvička');
@@ -60,9 +62,9 @@ describe('PRV-003 AC1 (schema part): players.age and players.sex are nullable (m
       await seedTournament(db);
       await divisionsService.createDefaultDivisions(db, 'current');
       const [kid, noAge, noSex] = await db.insert(players).values([
-        { name: 'Eva Hudáková', age: 10, sex: 'F', ...base },
-        { name: 'Peter Novák', age: null, sex: 'M', ...base },
-        { name: 'Zuzana Kráľová', age: 30, sex: null, ...base },
+        { tournamentId: 'current', name: 'Eva Hudáková', age: 10, sex: 'F', ...base },
+        { tournamentId: 'current', name: 'Peter Novák', age: null, sex: 'M', ...base },
+        { tournamentId: 'current', name: 'Zuzana Kráľová', age: 30, sex: null, ...base },
       ]).returning();
       const suggestion = await divisionsService.getDivisionSuggestion(db, 'current');
       const assigned = suggestion.assignments.map((a) => a.playerId);

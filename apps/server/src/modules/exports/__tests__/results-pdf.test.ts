@@ -65,7 +65,7 @@ describe('ADM-007 item 2: a PDF of the results per division, in Slovak', () => {
       expect((await get('d-k/results.pdf')).status).toBe(409);
       expect((await get('nie-je/results.pdf')).status).toBe(404);
       expect((await get('d-m/results.pdf', '')).status).toBe(401);
-      const referee = await signIn(db, 'referee@example.test', 'referee');
+      const referee = await signIn(db, 'referee@example.test', 'organiser');
       expect((await get('d-m/results.pdf', referee)).status).toBe(401);
     });
   });

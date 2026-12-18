@@ -36,8 +36,8 @@ async function setup() {
   const p1 = randomUUID();
   const p2 = randomUUID();
   await db.insert(players).values([
-    { id: p1, name: 'Ján Kováč', age: 24, sex: 'M', status: 'active', source: 'qr', divisionId: null, personalTokenHash: 'test-token-not-real-open-1' },
-    { id: p2, name: 'Mária Horváthová', age: 28, sex: 'F', status: 'active', source: 'qr', divisionId: null, personalTokenHash: 'test-token-not-real-open-2' },
+    { tournamentId: 'current', id: p1, name: 'Ján Kováč', age: 24, sex: 'M', status: 'active', source: 'qr', divisionId: null, personalTokenHash: 'test-token-not-real-open-1' },
+    { tournamentId: 'current', id: p2, name: 'Mária Horváthová', age: 28, sex: 'F', status: 'active', source: 'qr', divisionId: null, personalTokenHash: 'test-token-not-real-open-2' },
   ]);
   const app = registerErrorHandlers(new Hono().route('/api/divisions', createDivisionsRoutes(db)));
   return { db, cleanup, app, men, women, p1, p2 };

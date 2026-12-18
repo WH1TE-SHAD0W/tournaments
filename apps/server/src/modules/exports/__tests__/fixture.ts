@@ -20,7 +20,7 @@ export const PRIVATE = {
 /** Synthetic Slovak names (docs/05-slovak.md), with diacritics; listed in place order 1 to 4 of division `d-m`. */
 export const PLACED = ['Žofia Kováčová', 'Ján Mrkvička', 'Zuzana Kráľová', 'Ľubica Ťažká'] as const;
 
-export async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+export async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -33,7 +33,7 @@ export async function signIn(db: Db, email: string, role: 'admin' | 'referee'): 
  * players), `d-z` ("Ženy", complete, places 1 to 4) and `d-k` ("Kadeti", still in its group stage).
  */
 export async function seedExports(db: Db, opts: { divisionName?: string } = {}) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Športová hala Žilina', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -45,17 +45,17 @@ export async function seedExports(db: Db, opts: { divisionName?: string } = {}) 
   const base = { age: PRIVATE.age, sex: 'F', phone: PRIVATE.phone, email: PRIVATE.email };
   // Inserted out of place order, so the export's order is its own.
   await db.insert(players).values([
-    { ...base, name: PLACED[2], divisionId: 'd-m', finalPlacing: 3, personalTokenHash: `${PRIVATE.token}-3` },
-    { ...base, name: PLACED[0], divisionId: 'd-m', finalPlacing: 1, personalTokenHash: `${PRIVATE.token}-1` },
-    { ...base, name: PLACED[3], divisionId: 'd-m', finalPlacing: 4, personalTokenHash: `${PRIVATE.token}-4` },
-    { ...base, name: PLACED[1], divisionId: 'd-m', finalPlacing: 2, personalTokenHash: `${PRIVATE.token}-2` },
-    { ...base, name: 'Peter Novák', divisionId: 'd-m', personalTokenHash: `${PRIVATE.token}-5` },
-    { ...base, name: 'Martin Tóth', divisionId: 'd-m', personalTokenHash: `${PRIVATE.token}-6` },
-    { ...base, name: 'Mária Kováčová', divisionId: 'd-z', finalPlacing: 1, personalTokenHash: `${PRIVATE.token}-7` },
-    { ...base, name: 'Lucia Szabová', divisionId: 'd-z', finalPlacing: 2, personalTokenHash: `${PRIVATE.token}-8` },
-    { ...base, name: 'Zuzana Balážová', divisionId: 'd-z', finalPlacing: 3, personalTokenHash: `${PRIVATE.token}-9` },
-    { ...base, name: 'Katarína Molnárová', divisionId: 'd-z', finalPlacing: 4, personalTokenHash: `${PRIVATE.token}-10` },
-    { ...base, name: 'Jozef Horváth', divisionId: 'd-k', personalTokenHash: `${PRIVATE.token}-11` },
+    { tournamentId: 'current', ...base, name: PLACED[2], divisionId: 'd-m', finalPlacing: 3, personalTokenHash: `${PRIVATE.token}-3` },
+    { tournamentId: 'current', ...base, name: PLACED[0], divisionId: 'd-m', finalPlacing: 1, personalTokenHash: `${PRIVATE.token}-1` },
+    { tournamentId: 'current', ...base, name: PLACED[3], divisionId: 'd-m', finalPlacing: 4, personalTokenHash: `${PRIVATE.token}-4` },
+    { tournamentId: 'current', ...base, name: PLACED[1], divisionId: 'd-m', finalPlacing: 2, personalTokenHash: `${PRIVATE.token}-2` },
+    { tournamentId: 'current', ...base, name: 'Peter Novák', divisionId: 'd-m', personalTokenHash: `${PRIVATE.token}-5` },
+    { tournamentId: 'current', ...base, name: 'Martin Tóth', divisionId: 'd-m', personalTokenHash: `${PRIVATE.token}-6` },
+    { tournamentId: 'current', ...base, name: 'Mária Kováčová', divisionId: 'd-z', finalPlacing: 1, personalTokenHash: `${PRIVATE.token}-7` },
+    { tournamentId: 'current', ...base, name: 'Lucia Szabová', divisionId: 'd-z', finalPlacing: 2, personalTokenHash: `${PRIVATE.token}-8` },
+    { tournamentId: 'current', ...base, name: 'Zuzana Balážová', divisionId: 'd-z', finalPlacing: 3, personalTokenHash: `${PRIVATE.token}-9` },
+    { tournamentId: 'current', ...base, name: 'Katarína Molnárová', divisionId: 'd-z', finalPlacing: 4, personalTokenHash: `${PRIVATE.token}-10` },
+    { tournamentId: 'current', ...base, name: 'Jozef Horváth', divisionId: 'd-k', personalTokenHash: `${PRIVATE.token}-11` },
   ]);
 }
 
@@ -66,7 +66,7 @@ export async function withExports(
 ): Promise<void> {
   const { db, cleanup } = await createTestDatabase();
   try {
-    const cookie = await signIn(db, 'admin@example.test', 'admin');
+    const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
     await seedExports(db, opts);
     const app = createApp({ db });
     const get = async (path: string, as: string | undefined = cookie) =>

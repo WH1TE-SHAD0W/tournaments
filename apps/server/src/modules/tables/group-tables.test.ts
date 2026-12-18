@@ -36,7 +36,7 @@ async function world(db: Db, tableIds: string[], specs: GroupSpec[]) {
     for (let i = 0; i < spec.size; i++) {
       const pid = randomUUID();
       pids.push(pid);
-      await db.insert(players).values({ id: pid, name: `${NAMES[i]} ${g + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
+      await db.insert(players).values({ tournamentId: 'current', id: pid, name: `${NAMES[i]} ${g + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId: pid, position: i + 1 });
     }
     const ids: string[] = [];
@@ -153,7 +153,7 @@ describe('RUL-012 & TAB-007: a group plays all its matches on one table', () => 
       const divId = randomUUID();
       await db.insert(divisions).values({ id: divId, tournamentId: 'current', name: 'Ženy', stage: 'playoffs' });
       const [a, b] = [randomUUID(), randomUUID()];
-      for (const id of [a, b]) await db.insert(players).values({ id, name: `Eva Tóthová ${id.slice(0, 4)}`, age: 30, sex: 'F', divisionId: divId, personalTokenHash: `h-${id}` });
+      for (const id of [a, b]) await db.insert(players).values({ tournamentId: 'current', id, name: `Eva Tóthová ${id.slice(0, 4)}`, age: 30, sex: 'F', divisionId: divId, personalTokenHash: `h-${id}` });
       const final = randomUUID();
       await db.insert(matches).values({ id: final, divisionId: divId, stage: 'playoff', round: 1, playerAId: a, playerBId: b, status: 'scheduled', bestOf: 3 });
       // Free a slot on t1 so the queue has room, then deal.
@@ -258,7 +258,7 @@ describe('TAB-001 AC3: a table out of service hands its groups to the least busy
       const divId = randomUUID();
       await db.insert(divisions).values({ id: divId, tournamentId: 'current', name: 'Ženy', stage: 'playoffs' });
       const [a, b] = [randomUUID(), randomUUID()];
-      for (const id of [a, b]) await db.insert(players).values({ id, name: `Lucia Molnárová ${id.slice(0, 4)}`, age: 30, sex: 'F', divisionId: divId, personalTokenHash: `h-${id}` });
+      for (const id of [a, b]) await db.insert(players).values({ tournamentId: 'current', id, name: `Lucia Molnárová ${id.slice(0, 4)}`, age: 30, sex: 'F', divisionId: divId, personalTokenHash: `h-${id}` });
       const final = randomUUID();
       await db.insert(matches).values({ id: final, divisionId: divId, stage: 'playoff', round: 1, playerAId: a, playerBId: b, tableId: 't1', queuePosition: 1, status: 'called', bestOf: 3 });
       await tablesService.updateTable(db, 't1', { status: 'out_of_service' }, 'admin1@example.test');

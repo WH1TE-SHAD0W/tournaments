@@ -115,7 +115,7 @@ describe('REG-007 AC2: bulk import preview', () => {
         body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' },
         asResponse: false,
       });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({
         body: { email: 'admin@example.test', password: 'Password123!' },
         asResponse: true,

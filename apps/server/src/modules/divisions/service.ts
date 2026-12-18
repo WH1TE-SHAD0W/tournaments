@@ -16,6 +16,7 @@ import { resolveMatchBestOf } from '../scoring/service.js';
 import { lockTableQueues, refillTableQueues } from '../tables/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 export interface PlacedMembership {
   id: string;
@@ -435,11 +436,13 @@ function toPlaced(m: typeof groupMemberships.$inferSelect): PlacedMembership {
 
 export function createDivisionsService(): DivisionsService {
   return {
-    async listDivisions(db, tournamentId = 'current') {
-      return await db.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
+    async listDivisions(db, tournamentId) {
+      const tid = tournamentId ?? (await currentTournamentId(db));
+      return await db.select().from(divisions).where(eq(divisions.tournamentId, tid));
     },
 
-    async createDefaultDivisions(db, tournamentId = 'current', actorWho = 'admin@tournaments.sk') {
+    async createDefaultDivisions(db, tournamentIdInput, actorWho = 'admin@tournaments.sk') {
+      const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
       return await db.transaction(async (tx) => {
         const existing = await tx.select().from(divisions).where(eq(divisions.tournamentId, tournamentId));
         if (existing.length > 0) {
@@ -489,7 +492,7 @@ export function createDivisionsService(): DivisionsService {
     async createDivision(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
         const divisionId = input.id;
-        const tournamentId = input.tournamentId || 'current';
+        const tournamentId = input.tournamentId || (await currentTournamentId(tx));
 
         const [existing] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (existing) {
@@ -799,7 +802,8 @@ export function createDivisionsService(): DivisionsService {
       });
     },
 
-    async getDivisionSuggestion(db, tournamentId = 'current', options = {}) {
+    async getDivisionSuggestion(db, tournamentIdInput, options = {}) {
+      const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
       const { result } = await computeDivisionSuggestion(db, tournamentId, options);
 
       const assignments: Array<{ playerId: string; divisionId: string }> = [];
@@ -821,7 +825,7 @@ export function createDivisionsService(): DivisionsService {
     },
 
     async acceptDivisionSplit(db, input, actorWho = 'admin@tournaments.sk') {
-      const tournamentId = input.tournamentId || 'current';
+      const tournamentId = input.tournamentId || (await currentTournamentId(db));
 
       return await db.transaction(async (tx) => {
         const txDb = tx as unknown as Db;

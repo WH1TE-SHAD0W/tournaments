@@ -52,7 +52,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
       for (let i = 1; i <= 6; i++) {
         const pid = randomUUID();
         pIds.push(pid);
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: pid,
           name: `Hráč ${i}`,
           age: 20 + i,
@@ -211,7 +211,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
 
       // Populate men division with 3 players and start it
       for (let i = 1; i <= 3; i++) {
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: randomUUID(),
           name: `Marek Starší ${i}`,
           age: 24,
@@ -232,7 +232,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
 
       // Also pre-generate groups on kids division via draw (still stage='pool' but groups exist!)
       for (let i = 1; i <= 3; i++) {
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: randomUUID(),
           name: `Jakub Žiak ${i}`,
           age: 12,
@@ -418,7 +418,7 @@ describe('DIV-004 AC3, REG-006 AC2-3 & PLT-001: Start a division and close its r
 
       // Add 3 players and start via PATCH /:id/stage -> generates groups and sets startTime
       for (let i = 1; i <= 3; i++) {
-        await db.insert(players).values({
+        await db.insert(players).values({ tournamentId: 'current',
           id: randomUUID(),
           name: `Hráč Stage ${i}`,
           age: 22,

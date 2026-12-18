@@ -20,13 +20,13 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 const ended = new Date('2026-12-29T10:00:00Z');
 
 async function seed(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Športová hala', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
   await db.insert(divisions).values({ id: 'd-z', tournamentId: 'current', name: 'Ženy', stage: 'group_stage' });
   const rows = await db.insert(players).values(
-    ['Mária Kováčová', 'Lucia Szabová'].map((name, i) => ({ name, age: 30 + i, sex: 'F', personalTokenHash: `token-${i}` })),
+    ['Mária Kováčová', 'Lucia Szabová'].map((name, i) => ({ tournamentId: 'current', name, age: 30 + i, sex: 'F', personalTokenHash: `token-${i}` })),
   ).returning();
   const [maria, lucia] = [rows[0]!, rows[1]!];
   await db.insert(groups).values({ id: 'g-a', divisionId: 'd-z', name: 'A', locked: true });

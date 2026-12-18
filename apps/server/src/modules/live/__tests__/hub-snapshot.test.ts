@@ -112,7 +112,7 @@ async function waitFor(cond: () => boolean, ms = 8000): Promise<void> {
 async function makeLiveTable(db: Db): Promise<{ table: string; match: string }> {
   await db
     .insert(tournaments)
-    .values({ name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
+    .values({ id: 'current', name: 'Vianočný turnaj', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' })
     .onConflictDoNothing();
   const [t] = await db.select({ id: tournaments.id }).from(tournaments);
   const suffix = randomUUID().slice(0, 8);
@@ -124,8 +124,8 @@ async function makeLiveTable(db: Db): Promise<{ table: string; match: string }> 
   await db.insert(tables).values({ id: table, tournamentId: t!.id, label: '1', eventSeq: 0 });
   await db.insert(divisions).values({ id: division, tournamentId: t!.id, name: 'Muži' });
   await db.insert(players).values([
-    { id: playerA, name: 'Jozef Horváth', age: 37, sex: 'M', phone: '+421900000001', email: 'a@example.test', personalTokenHash: 'token-hash-a' },
-    { id: playerB, name: 'Mária Nováková', age: 41, sex: 'F', phone: '+421900000002', email: 'b@example.test', personalTokenHash: 'token-hash-b' },
+    { tournamentId: 'current', id: playerA, name: 'Jozef Horváth', age: 37, sex: 'M', phone: '+421900000001', email: 'a@example.test', personalTokenHash: 'token-hash-a' },
+    { tournamentId: 'current', id: playerB, name: 'Mária Nováková', age: 41, sex: 'F', phone: '+421900000002', email: 'b@example.test', personalTokenHash: 'token-hash-b' },
   ]);
   await db.insert(matches).values({
     id: match, divisionId: division, round: 1, playerAId: playerA, playerBId: playerB, tableId: table,

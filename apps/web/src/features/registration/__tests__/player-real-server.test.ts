@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import type { createApp as CreateApp } from '../../../../../server/src/app';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
@@ -30,10 +32,12 @@ beforeAll(async () => {
   database = await createTestDatabase();
   process.env.DATABASE_URL = database.connectionString;
   app = createApp({ db: database.db });
+  const { getOrCreateTournament } = await import('../../../../../server/src/modules/tournament/service');
+  await getOrCreateTournament(database.db); // a player belongs to a tournament since #1024
 
   // Synthetic players (docs/05-slovak.md). The deleted one is a row that is removed again: this database
   // belongs to this file alone, so the table holds only that row when it is cleared.
-  await database.db.insert(players).values({
+  await database.db.insert(players).values({ tournamentId: theTournamentId,
     name: 'Mária Kováčová',
     age: 19,
     sex: 'F',
@@ -41,7 +45,7 @@ beforeAll(async () => {
     divisionId: null,
   });
   await database.db.delete(players);
-  await database.db.insert(players).values({
+  await database.db.insert(players).values({ tournamentId: theTournamentId,
     name: 'Jakub Kováč',
     age: 24,
     sex: 'M',

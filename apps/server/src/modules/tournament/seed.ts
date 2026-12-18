@@ -3,6 +3,7 @@ import { ensureNotProduction } from '../../lib/prod-guard.js';
 import { requireDatabaseUrl } from '../../lib/database-url.js';
 import { pathToFileURL } from 'node:url';
 import { tournaments } from './schema.js';
+import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
 
 const SLOVAK_NAMES = [
   { firstName: 'Jozef', lastName: 'Horváth' },
@@ -66,8 +67,10 @@ export async function seedTournament(connectionString?: string, options: SeedTou
       targetGroupSize: 4,
     };
 
+    // `--replace` overwrites the existing tournament; otherwise a new one gets a generated id (ADM-002 item 4).
+    const existingId = await currentTournamentId(db);
     const tournamentData = {
-      id: 'current',
+      id: existingId === NO_TOURNAMENT_ID ? generateTournamentId() : existingId,
       name: 'Slovenský pohár 2026',
       date: '2026-12-29',
       venue: 'Bratislava',
@@ -76,7 +79,6 @@ export async function seedTournament(connectionString?: string, options: SeedTou
       registrationKeyHash: 'dummy_reg_hash',
       refereePinHash: 'dummy_pin_hash',
       pinVersion: 1,
-      singletonKey: true as const,
     };
 
     await db
