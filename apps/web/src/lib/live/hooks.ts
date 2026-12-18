@@ -3,6 +3,7 @@ import { skipToken, useQuery, useQueryClient, type QueryKey } from '@tanstack/re
 import { queryClient as appQueryClient } from '../../queryClient';
 import {
   createLiveClient,
+  LIVE_LIMITS,
   type LiveClient,
   type LiveConnectionState,
   type LiveTableLoader,
@@ -16,8 +17,9 @@ import type { LiveTableEntry } from './protocol';
  * `useLiveAllTables(ids)` (TV, Groups, Playoffs: every table, given the list it knows) and reads the
  * data with ordinary queries under `liveKeys`. `useLiveTable(id)` does both for one table.
  * `useLiveConnection()` says whether the socket is open and since when, and `useLiveTableStatus(id)` says
- * whether a table's data is current; `useLiveDownPolling(keys)` asks for the data again every 3 s while the
- * socket is down (#318). The offline badge is #360, built on these. The client already closes the socket for a hidden tab and checks the
+ * whether a table's data is current. While the socket is down the client loads the watched tables again
+ * every 3 s (LIV-006); `useLiveDownPolling(keys)` does the same for shared queries (#318). The offline
+ * badge is #360, built on these. The client already closes the socket for a hidden tab and checks the
  * socket is alive (part of #294), and keeps the seen sequence numbers and reloads on gaps (part of #295).
  */
 
@@ -103,7 +105,7 @@ export function useLiveConnection(): LiveConnectionState {
 }
 
 /** How often a screen asks again for its data while the socket is down (LIV-006 item 1). */
-export const LIVE_DOWN_POLL_MS = 3_000;
+export const LIVE_DOWN_POLL_MS = LIVE_LIMITS.downPollMs;
 
 /**
  * LIV-006 AC1/AC2: while a socket is wanted (something is watched and the tab is visible) and down, the

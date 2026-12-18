@@ -82,6 +82,8 @@ describe('LIV-006 AC2: polling stops when the socket reconnects', () => {
     await tick(3_000);
     expect(fetches).toBe(2);
     act(() => FakeSocket.all[0]!.open());
+    // The count is read only after `tick` has run the open's effects: fake timers and the awaited
+    // act make the reads deterministic, so the comparison is exact and not a race with React.
     await tick();
     const before = fetches;
     await tick(12_000);

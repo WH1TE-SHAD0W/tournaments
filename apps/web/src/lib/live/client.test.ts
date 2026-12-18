@@ -617,3 +617,59 @@ describe('LIV-004: reconnecting', () => {
     expect(seen).toContain(false);
   });
 });
+
+describe('LIV-006: a followed table is loaded again while the socket is down', () => {
+  it('LIV-006 AC1: a followed table is reloaded every 3 s while the socket is down', async () => {
+    loaded.t1 = { seq: 2, score: null };
+    make();
+    client.watch(['t1']);
+    await tick();
+    expect(loads).toEqual([]);
+    // the first poll after a random 0 to 500 ms on top of 3 s (rnd is 0.5 here)
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    expect(entry('t1')?.seq).toBe(2);
+    await tick(3_000);
+    expect(loads).toEqual(['t1', 't1']);
+  });
+
+  it('LIV-006 AC1: a load still in flight is not started again for the same table', async () => {
+    make({ loadTable: (id) => (loads.push(id), new Promise<LiveTableEntry>(() => undefined)) });
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    await tick(3_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: table reloads stop when the socket opens', async () => {
+    make();
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    last().open();
+    await tick(12_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: a hidden tab stops the table reloads', async () => {
+    make();
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    visibility.set(false);
+    await tick(9_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: when the socket drops again the table reloads start again', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    const before = loads.length;
+    ws.serverClose(1006);
+    await tick(6_000 + 3_250);
+    expect(loads.length).toBeGreaterThan(before);
+  });
+});
