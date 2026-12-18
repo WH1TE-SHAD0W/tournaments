@@ -9,7 +9,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ## Requirements
 
-### SCO-001 Referees sign in with the shared PIN
+### SCO-001 Referees sign in to one tournament with its shared PIN
 - **Status:** accepted
 - **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708. Status stays `accepted` until the PIN screen is checked on a phone
 - **Acceptance:**
@@ -36,8 +36,17 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      100 addresses working together (about 18 tries a second, because the server-wide gate caps the queued
      ones and only 100 per address and window are free): about 5 minutes, 8 hours and 5 weeks. A 4-digit PIN is therefore no protection against a determined guesser; use 6 to 8 random
      digits (ADM-004 still allows 4 to 8).
+  6. Each tournament has its own referee PIN and PIN version (ADM-004, set on the chosen tournament,
+     ADM-011). A referee signs in to one tournament: the cookie names that tournament, the match list
+     (SCO-002) shows only its matches, and a request about another tournament's match is refused
+     (`401`, back to that tournament's PIN screen). A PIN change in one tournament signs out only that
+     tournament's referees.
+- **Open:** the referee's route under a tournament (for example `/t/<id>/referee`, or one `/referee`
+  that asks which tournament first).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
+  2026-12-18: owner's decision (multi-tournament platform): item 6 added (a PIN per tournament; a referee signs in to one
+  tournament).
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** implemented

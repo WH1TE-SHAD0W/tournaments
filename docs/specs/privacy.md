@@ -17,7 +17,12 @@ everything else is kept to the minimum and removed when no longer needed.
   2. They never return or show age, sex, phone, email, status other than withdrawn, or any token or
      hash; a test checks every public endpoint's response fields.
   3. Sex is visible in the admin console only.
+  4. An organiser account's email and name are never public: no public page, TV mode, public
+     endpoint or `/turnaje` shows them. `/turnaje` and its endpoint show a tournament's name, venue
+     and date only (DSH-009); the public-fields test covers that endpoint too.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
+  2026-12-18: owner's decision (multi-tournament platform): item 4 added (organiser accounts are never public; `/turnaje`
+  shows public fields only).
 
 ### PRV-002 The registration form explains the data use
 - **Status:** implemented

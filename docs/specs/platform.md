@@ -63,6 +63,9 @@ The conventions every module follows, and what it takes to run the app reliably 
      image; refused attempts count as well) and the referee PIN per device (SCO-001).
   2. Over a limit the server answers `429` with the seconds to wait.
   3. Cloudflare rate limiting at the edge is configured in front of `/register` and `/api`.
+  4. Default: organiser sign-up (ADM-009) is limited per IP address, counted in Postgres like item 1:
+     10 attempts per hour, refused attempts included, adjustable in the server's configuration
+     without a new image; over the limit `429` with the seconds to wait (item 2).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.6. The registration limit settled by
   default.
   2026-12-17: owner's decision: players register over the venue's Wi-Fi, where everybody shares one
@@ -71,6 +74,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   Bots are stopped by the registration key (REG-001) and Turnstile (REG-002), not by this limit.
   A repeated request id is not counted once its first answer is stored: it is answered from that reply before the
   limiter runs. A repeat sent while the first request is still running is counted.
+  2026-12-18: owner's decision (multi-tournament platform): item 4 added; its numbers settled by default, 2026-12-18.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted

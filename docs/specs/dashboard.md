@@ -5,18 +5,25 @@
 
 ## Purpose
 One public website with no login, updated live, for spectators on their phones and for the venue
-projector.
+projector. Each tournament has its own site under `/t/<id>/`; the start page `/` explains the app
+and `/turnaje` lists the tournaments.
 
 ## Requirements
 
-### DSH-001 One public site with tabs
+### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
 - **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); the Tables and Playoffs tabs remain
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
   3. It shows full player names and never age or sex (PRV-001).
-- **History:** 2026-12-14: imported from Product Spec v0.3 §11.
+  4. Each tournament's site lives under `/t/<id>/` (ADM-002 item 3): the tabs (the Tables tab at
+     `/t/<id>/tables`), TV mode (DSH-007), registration (REG-001) and the personal link (REG-003).
+     Tables, players and matches keep their own ID routes inside it.
+  5. A tournament's site and its public read endpoints show that tournament's data only.
+- **Open:** the shape of the public API paths per tournament (for example `/api/public/t/<id>/…`).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
+  (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
 
 ### DSH-002 Tables tab
 - **Status:** implemented
@@ -88,3 +95,40 @@ projector.
   bracket, with the proposed timings. Item 4 changed.
   2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
   2026-12-18: owner decision (#1000): the TV footer keeps the prototype's "Späť na turnaj" exit link to the dashboard. Item 1 changed.
+
+### DSH-008 The start page explains the app
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `/` is a static page, with no login and no tournament data, that explains in Slovak what the app
+     is.
+  2. It links to the tournament list `/turnaje` (DSH-009) and has a "For organisers" button that
+     opens `/admin/sign-in` (ADM-001).
+  3. `/` no longer redirects to the Tables tab.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it settles the
+  open question of #913 (what `/` shows).
+
+### DSH-009 `/turnaje` lists the public tournaments
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. `/turnaje` needs no login and lists every tournament that is neither archived (ADM-012) nor
+     deleted, whatever its state.
+  2. Each row shows only the tournament's name, venue and date; tapping it opens `/t/<id>/tables`.
+  3. Its endpoint returns only the ID, name, venue and date of each tournament (PRV-001 item 4);
+     never the owner, state, settings or any count.
+  4. Default: sorted by date, newest first, then by name with Slovak collation (I18N-005); with no
+     tournament the page says there are none. It is loaded when opened, not updated live.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
+  default, 2026-12-18.
+
+### DSH-010 An unknown tournament shows a not-found screen
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Any `/t/<id>/…` page whose ID is unknown or belongs to a deleted tournament shows a not-found
+     screen that reveals nothing else, and the public endpoints answer `404` (`NOT_FOUND`).
+  2. An archived tournament is not "not found": its pages keep working (ADM-012 item 1).
+  3. Default: the not-found screen links to `/turnaje`.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 3 settled by
+  default, 2026-12-18.
