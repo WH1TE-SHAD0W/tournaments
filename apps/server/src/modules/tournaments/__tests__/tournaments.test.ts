@@ -167,6 +167,18 @@ describe('Tournament list, create, archive and delete, and the public list (ADM-
       expect(rows.find((r) => r.id === draft)).toBeDefined();
     });
 
+    it('ADM-011 AC4: under /api/admin/t/:tournamentId another organiser\'s tournament and an unknown id answer 404 NOT_FOUND, and no session answers 401', async () => {
+      const theirs = await seedTournament('maria', { name: 'Cudzí rozsah', date: '2026-09-11' });
+      for (const path of [`/api/admin/t/${theirs}/players`, '/api/admin/t/neexistuje0/players']) {
+        const res = await call('jozef', 'GET', path);
+        expect(res.status, path).toBe(404);
+        const text = await res.text();
+        expect(JSON.parse(text)).toEqual({ code: 'NOT_FOUND' });
+        expect(text).not.toContain('Cudzí');
+      }
+      expect((await call(null, 'GET', `/api/admin/t/${theirs}/players`)).status).toBe(401);
+    });
+
     it('ADM-011 AC6: the list is sorted by date, newest first, then by name with Slovak collation; archived tournaments stay with their state', async () => {
       await account('sorter', 'organiser', 'approved');
       await seedTournament('sorter', { name: 'Zvolen', date: '2026-05-01' });

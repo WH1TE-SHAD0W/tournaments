@@ -9,6 +9,7 @@ import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
 import { createConsoleSessionMiddleware, requirePlatformAdmin } from './lib/admin-middleware.js';
 import { createTournamentRoutes } from './modules/tournament/routes.js';
+import { createTournamentScopedRoutes } from './modules/tournament/scoped-routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
@@ -84,6 +85,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/accounts', createAccountRoutes(database))
     // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
     .route('/tournaments', createTournamentsConsoleRoutes(database))
+    // ADM-011 items 3 and 4: every console route about one tournament, behind requireTournamentAccess (#1027, #1028 add theirs).
+    .route('/t/:tournamentId', createTournamentScopedRoutes(database))
     // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
     // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
     .use('*', requirePlatformAdmin(401))
