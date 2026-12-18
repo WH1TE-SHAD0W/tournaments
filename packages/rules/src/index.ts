@@ -14,6 +14,7 @@ export * from './standings.js';
 export * from './groupTable.js';
 export * from './masterOrder.js';
 export * from './tableAllocation.js';
+export * from './groupTables.js';
 export * from './qualifiers.js';
 export * from './bracket.js';
 export * from './queueChange.js';
