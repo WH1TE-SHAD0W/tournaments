@@ -65,6 +65,8 @@ export type RunDrawInput = z.infer<typeof runDrawSchema>;
 
 export const startDivisionSchema = z.object({
   seed: z.number().int().optional(),
+  // DIV-011 AC1: the picked seeds, best first. Membership, duplicates and pins are checked by the service.
+  seedPlayerIds: z.array(z.string().min(1).max(64)).max(200).optional(),
 });
 
 export type StartDivisionInput = z.infer<typeof startDivisionSchema>;
