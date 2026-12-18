@@ -213,3 +213,21 @@ and manage every tournament.
   exactly one owner; the decision names the platform admins).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
   default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).
+
+### ADM-014 Each console section explains itself in a help message
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1036)
+- **Acceptance:**
+  1. Every section of the admin console (setup, divisions, players, groups, bracket, live control
+     room, referee reports, audit log, export) shows a help button next to its page heading.
+  2. Hovering over the button or focusing it with the keyboard shows a short help text saying what
+     the section is for; moving away or `Escape` hides it.
+  3. On a phone a tap on the button opens the help text and a second tap, a tap outside or `Escape`
+     closes it.
+  4. The button is at least 44 × 44 px, has an accessible name, and the help text is linked to it so
+     a screen reader announces it.
+  5. The help texts are Slovak, in the translation files (I18N-001); a section without a help text
+     shows no button.
+  6. Default: one help message per section, on the page heading, not on the navigation entries or on
+     controls inside a section; the message opens on hover, focus and tap and holds plain text only.
+- **History:** 2026-12-18: added by owner's request (#1036). Item 6 settled by default, 2026-12-18.
