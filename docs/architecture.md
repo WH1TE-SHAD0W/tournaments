@@ -101,7 +101,7 @@ module copies.
 
 | Caller | How it is checked (code) |
 |---|---|
-| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No per-address limit in the app on the public reads (see the note below). |
+| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No limit in the app on the public reads (see *Rate limits as built*). |
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
@@ -198,7 +198,8 @@ A new public route needs a spec requirement that asks for it.
 **Rate limits as built** (all counters in the `rate_limits` table): `POST /api/register` per address; the
 PIN sign-in per device and per address; `/api/auth` wrong passwords per browser and mails per account; the
 WebSocket hub's message and subscription caps per socket. The public `GET` routes and `/api/player` have no
-limit in the app; they rely on the edge.
+limit in the app; the edge rule in front of `/register` and `/api` (PLT-004 item 3) is Cloudflare configuration,
+not in this repository (#94).
 
 ## A tap, end to end (LIV-001 to LIV-004)
 1. **Phone.** The scoring screen (`apps/web/src/features/referee/`) gives each tap the next sequence
