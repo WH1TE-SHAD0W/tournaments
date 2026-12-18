@@ -6,6 +6,7 @@ import { createDivisionsService } from '../service.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
 import { addPlayerByHand } from '../../registration/service.js';
 import { players } from '../../registration/schema.js';
+import { auditEntries } from '../../audit/schema.js';
 
 describe('DIV-001 AC2, DIV-003 AC1: a division edit holds the division lock', () => {
   it('DIV-001 AC2: two partial edits of one division at once cannot store a lowest age above the highest', async () => {
@@ -46,6 +47,95 @@ describe('DIV-001 AC2, DIV-003 AC1: a division edit holds the division lock', ()
 
       const [stored] = await db.select().from(players);
       expect(stored.age).toBe(17);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('DIV-003 AC1: rename works in stage started until the groups lock; split and merge do not (#794)', () => {
+  it('DIV-003 AC1: a rename in stage started is stored and writes an audit entry', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const updated = await service.updateDivision(db, id, { name: 'Muži 18–35 (opravené)' });
+
+      expect(updated.name).toBe('Muži 18–35 (opravené)');
+      expect(updated.stage).toBe('started');
+      const audit = await db.select().from(auditEntries).where(eq(auditEntries.what, 'division.update'));
+      expect(audit.some((e) => (e.after as { name?: string } | null)?.name === 'Muži 18–35 (opravené)')).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1: a rename after the groups lock (stage group_stage) is refused with 409 and stores nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'group_stage' }).where(eq(divisions.id, id));
+      const before = await db.select().from(divisions).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const result = await service.updateDivision(db, id, { name: 'Po zamknutí' }).then(
+        () => null,
+        (err: unknown) => err as { status?: number },
+      );
+
+      expect(result?.status).toBe(409);
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, id));
+      expect(row.name).toBe(before[0].name);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1: a split of a division in stage started is refused with 409', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const result = await service
+        .splitDivision(db, {
+          sourceDivisionId: id,
+          newDivision: { id: `${tourn.id}-split-test`, tournamentId: tourn.id, name: 'Rozdelená', minAge: 0, maxAge: 120, sexRule: 'any', groupSize: 4, qualifiersCount: 2, bracketMode: 'byes', tieDecider: 'head_to_head', bestOfOverrides: '{}' },
+          playerIds: [],
+        })
+        .then(
+          () => null,
+          (err: unknown) => err as { status?: number },
+        );
+
+      expect(result?.status).toBe(409);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1: a merge into a division in stage started is refused with 409', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const result = await service
+        .mergeDivisions(db, { targetDivisionId: id, sourceDivisionIds: [`${tourn.id}-women`] })
+        .then(
+          () => null,
+          (err: unknown) => err as { status?: number },
+        );
+
+      expect(result?.status).toBe(409);
     } finally {
       await cleanup();
     }
