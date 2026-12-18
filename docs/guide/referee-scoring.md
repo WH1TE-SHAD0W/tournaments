@@ -17,7 +17,8 @@ to hand to the referees.
 1. **Sign in.** Open `/t/<id>/referee` (the admin console's referee link). Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
    signed in for 12 hours, or until the admin changes the PIN.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
-3. **Start it.** Tap the match, type your name, choose who serves first and tap **Začať zápas**.
+3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
+   serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set, and at 5 points in the deciding set.
 4. **Tap the panel of the player who won the point.** The **PODÁVA** mark shows who serves. **Späť** takes back the
    last point.
 5. **Confirm each set.** When a set is won, **Potvrdiť ukončenie setu** opens by itself. Confirm it, or press
@@ -46,7 +47,8 @@ to hand to the referees.
   placing). The sheet lists who advances, who no longer does and the group's new order. Check it with the players, then
   tap **Potvrdiť opravu**; changing a score first asks again.
 - **Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.** Later matches already rest on this
-  result (a tie decider or a bracket match). Send the players to the desk; resetting those matches is not built yet (#429).
+  result (a tie decider, or a bracket match that has started or finished). Send the players to the desk: the admin
+  makes the change, and a started bracket match is played again.
 - **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
   and carry on.
 - **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.

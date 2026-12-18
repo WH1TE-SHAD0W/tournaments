@@ -54,6 +54,7 @@ export async function readTableSnapshot(
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,
           firstServer: liveMatchStates.firstServer,
+          startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
         })
         .from(matches)
@@ -124,6 +125,8 @@ export interface TableMatchRow {
   pointsB: number | null;
   currentSet: number | null;
   firstServer: string | null;
+  /** SCO-015: the player on the referee's left at the start; null before the start (read as 'A'). */
+  startLeft?: string | null;
   timeoutEnd: Date | null;
 }
 
@@ -170,6 +173,7 @@ export function buildTableSnapshot(
       server: server === 1 ? 'A' : 'B',
       timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
       refereeName: playing.refereeName ?? null,
+      startLeft: playing.startLeft === 'A' || playing.startLeft === 'B' ? playing.startLeft : null,
       games: done.map((s) => ({
         index: s.index,
         pointsA: s.pointsA,
@@ -218,11 +222,11 @@ export function buildAdminTableSnapshot(
   };
 }
 
-/** The admin board keeps its shape without the referee's name and the TV card's set stamps (see `adminTableMatchSchema`). */
+/** The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see `adminTableMatchSchema`). */
 function adminMatch<T extends PublicTableMatch>(
   match: T,
-): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt'> {
-  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, ...rest } = match;
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, ...rest } = match;
   return rest;
 }
 

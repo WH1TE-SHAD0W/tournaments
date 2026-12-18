@@ -88,6 +88,7 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
           ],
           setStartedAt: null,
           matchStartedAt: null,
+          startLeft: null,
         },
         queue: [
           { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },

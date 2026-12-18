@@ -16,7 +16,8 @@ import { games, matches } from '../schema.js';
 import { liveMatchStates } from '../live-schema.js';
 import { groups, groupMemberships } from '../../divisions/group-schema.js';
 import { tablesService } from '../../tables/service.js';
-import { findInPlayConflict, startMatch, type StartMatchInput } from '../service.js';
+import { findInPlayConflict, listRefereeMatches, startMatch, type StartMatchInput } from '../service.js';
+import { readTableSnapshot } from '../../live/snapshot.js';
 
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -514,6 +515,86 @@ describe('SCO-003: starting a match', () => {
       const [untouched] = await db.select().from(matches).where(eq(matches.id, f.m.bo5));
       expect(untouched.status).toBe('called');
       listener.release();
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-015: the start saves the players\' sides', () => {
+  it('SCO-015 AC4: the side sent with the start is saved on the match and in the start\'s audit entry', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await start(f, f.m.called, body({ startLeft: 'B', firstServer: 'A', deviceId: 'device-sides-1' }));
+      expect(res.status).toBe(200);
+      const reply = (await res.json()) as { match: { startLeft: string | null } };
+      expect(reply.match.startLeft).toBe('B');
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
+      expect(row.startLeft).toBe('B');
+      const [live] = await db.select().from(liveMatchStates).where(eq(liveMatchStates.matchId, f.m.called));
+      expect(live.firstServer).toBe('A');
+      const [audit] = await db.select().from(auditEntries).where(eq(auditEntries.matchId, f.m.called));
+      expect(audit.after).toMatchObject({ status: 'in_play', firstServer: 'A', startLeft: 'B' });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-015 AC4: a side other than A or B is refused with 400 and nothing starts', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      for (const bad of ['C', 'left', 1, null]) {
+        const res = await start(f, f.m.called, body({ startLeft: bad }));
+        expect(res.status).toBe(400);
+        expect(((await res.json()) as { code: string }).code).toBe('VALIDATION_ERROR');
+      }
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
+      expect(row).toMatchObject({ status: 'called', version: 1, startLeft: null });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-015 AC4: a start without a side (a phone on the previous app) saves player A on the left', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await start(f, f.m.called, body());
+      expect(res.status).toBe(200);
+      const [row] = await db.select().from(matches).where(eq(matches.id, f.m.called));
+      expect(row.startLeft).toBe('A');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-015 AC5, AC6: the referee list and the public table snapshot carry the side; the admin board does not', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await start(f, f.m.called, body({ startLeft: 'B', deviceId: 'device-sides-2' }))).status).toBe(200);
+      const list = await listRefereeMatches(db, { deviceId: 'device-sides-2' });
+      const listed = list.tables.flatMap((t) => t.matches).find((m) => m.id === f.m.called);
+      expect(listed?.score?.startLeft).toBe('B');
+      const snap = await readTableSnapshot(db, 't1');
+      expect(snap?.current).toMatchObject({ matchId: f.m.called, startLeft: 'B', setIndex: 0 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-015 AC7: a match in play with no side saved answers null, so the screens keep player A on the left', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await start(f, f.m.called, body({ deviceId: 'device-sides-3' }))).status).toBe(200);
+      // As a match started before the column existed.
+      await db.update(matches).set({ startLeft: null }).where(eq(matches.id, f.m.called));
+      const list = await listRefereeMatches(db, { deviceId: 'device-sides-3' });
+      expect(list.tables.flatMap((t) => t.matches).find((m) => m.id === f.m.called)?.score?.startLeft).toBeNull();
+      expect((await readTableSnapshot(db, 't1'))?.current?.startLeft).toBeNull();
     } finally {
       await cleanup();
     }

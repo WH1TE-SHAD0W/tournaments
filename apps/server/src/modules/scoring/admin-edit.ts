@@ -15,7 +15,7 @@ import { advanceBracket } from './advance-bracket.js';
 import { isLockTimeout } from './live-guard.js';
 import { liveMatchStates } from './live-schema.js';
 import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
-import { guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
+import { applyKnockOn, guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
 import type { KnockOnPreview } from '../playoffs/service.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, runStoredMatchMutation, updateMatchGuarded, type StoredReplyScope } from './match-version.js';
 import { games, matches } from './schema.js';
@@ -171,7 +171,7 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
   const { scope, m, bestOf, wasOpen, result, winnerId, change } = await planAdminEdit(tx, matchId, input);
   // ADM-006 item 2 (#415): a change that alters who advances needs `confirm`; one that needs later matches reset is
   // refused until the reset exists (#429). Raised before the first write.
-  const knock = await guardKnockOn(tx, change, input.confirm);
+  const knock = await guardKnockOn(tx, change, input.confirm, 'admin');
 
   // Writes from here on. The old sets and live row are kept for the audit.
   const oldGames = await tx.select().from(games).where(eq(games.matchId, matchId));
@@ -212,6 +212,8 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
   }
   const target = m.tableId ? m.tableId : { tournamentId: scope.tournamentId };
   if (m.stage === 'playoff') {
+    // BRK-005 item 3 (#429): the later matches a new winner affects are reset first, then the bracket moves on.
+    await applyKnockOn(tx, knock, { matchId, tournamentId: scope.tournamentId, actor: admin });
     await advanceBracket(tx, scope.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
     await emitBracketChanged(tx, target);
   } else await emitStandingsChanged(tx, target);

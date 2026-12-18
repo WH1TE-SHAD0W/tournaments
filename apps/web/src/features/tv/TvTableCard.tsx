@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { setsNeededToWin } from '@tournaments/rules';
 import { TimerReset } from 'lucide-react';
 import { formatElapsed } from '../referee/server-clock';
+import { panelOrder } from '../referee/sides';
 import { timeoutLeftMs } from './tv-clock';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
@@ -160,15 +161,21 @@ export function TvTableCard({
   }
 
   const score = live && live.match === current.matchId ? live : current;
-  const [pointsA, pointsB] = score.points;
-  const [setsA, setsB] = score.sets;
+  // SCO-015 AC6: the rows follow the sides of the set in play, the referee's left player first, as on the scoring screen;
+  // the ends change after each set and at 5 points in the deciding set. A read without a side (an older server) keeps
+  // player A first.
+  const leftIsB = panelOrder(current.startLeft, score.setIndex + 1, { bestOf: current.bestOf, points: score.points })[0] === 'B';
+  const byAB = <T,>(pair: readonly [T, T] | readonly T[]): [T, T] => (leftIsB ? [pair[1]!, pair[0]!] : [pair[0]!, pair[1]!]);
+  const [pointsFirst, pointsSecond] = byAB(score.points);
+  const [setsFirst, setsSecond] = byAB(score.sets);
+  const [nameFirst, nameSecond] = byAB([current.playerA, current.playerB]);
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
-  const finished = format !== null && Math.max(setsA, setsB) >= setsNeededToWin(format);
+  const finished = format !== null && Math.max(setsFirst, setsSecond) >= setsNeededToWin(format);
   const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
   // The running times (SCO-014 item 2): only while the match runs and the screen has a clock. A live score already in
   // a later set than the read means the read's set stamp is an earlier set's, so it shows a dash until the re-read.
   // A read without these fields (an older server during a deploy) shows no chips and dashes, as for a missing stamp.
-  const games = current.games ?? [];
+  const games = (current.games ?? []).map((g) => (leftIsB ? { ...g, pointsA: g.pointsB, pointsB: g.pointsA } : g));
   const running = !finished && now !== undefined;
   const setStamp = score.setIndex === current.setIndex ? (current.setStartedAt ?? null) : null;
   const setElapsed = running ? sinceStamp(setStamp, now) : null;
@@ -194,18 +201,18 @@ export function TvTableCard({
         {pill && <span className="tv-game-pill">{pill}</span>}
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{current.playerA ?? t('table.unknownPlayer')}</span>
-        <strong>{pointsA}</strong>
+        <span className="tv-player-name">{nameFirst ?? t('table.unknownPlayer')}</span>
+        <strong>{pointsFirst}</strong>
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{current.playerB ?? t('table.unknownPlayer')}</span>
-        <strong>{pointsB}</strong>
+        <span className="tv-player-name">{nameSecond ?? t('table.unknownPlayer')}</span>
+        <strong>{pointsSecond}</strong>
       </div>
       <div className="tv-set-history">
         <span>{t('table.sets')}</span>
         <TvFinishedSets games={games} />
-        {games.length === 0 && setsA + setsB === 0 && <i>{t('table.noFinishedSet')}</i>}
-        <strong>{t('table.setsValue', { a: setsA, b: setsB })}</strong>
+        {games.length === 0 && setsFirst + setsSecond === 0 && <i>{t('table.noFinishedSet')}</i>}
+        <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
       </div>
       <div className="tv-court-footer">
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>

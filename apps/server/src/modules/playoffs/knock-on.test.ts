@@ -15,7 +15,8 @@ import { addGroup, addPlayers, beat, seedBase, type Db } from './helpers.test-ut
  * #415 (ADM-006 item 2, SCO-012 item 3): before a result change that alters who advances is stored, the admin's
  * `POST /api/admin/t/:tournamentId/matches/:id/edit/preview` and the referee's `POST /api/referee/matches/:id/correct/preview`
  * show its knock-on effect (the group's standings, the qualifiers, the bracket matches); the change itself needs `confirm`.
- * A change that needs later matches reset or replayed is shown but still refused (BRK-005 item 3, #429).
+ * A new bracket winner's later matches are reset on confirm (BRK-005 item 3, #429, more in `reset.test.ts`); a group change
+ * that would need the bracket built again is shown and refused.
  */
 
 /** An admin session, with a password made for this run (never a literal). */
@@ -158,7 +159,7 @@ describe('ADM-006 AC2: an edit that alters who advances shows its knock-on effec
     });
   });
 
-  it('ADM-006 AC2 / BRK-005 AC3: once a later match exists, a group change that moves who advances is shown with needsReset and refused even when confirmed (the reset is #429)', async () => {
+  it('ADM-006 AC2 / BRK-005 AC3: once a later match exists, a group change that moves who advances is shown with needsReset and refused even when confirmed (the bracket would need drawing again)', async () => {
     await withWorld(async (w) => {
       await w.db.insert(matches).values({ id: randomUUID(), divisionId: 'd1', round: 1, stage: 'playoff', playerAId: w.p.a1, playerBId: w.p.b1, status: 'scheduled', bestOf: 3 });
       const { body } = await editPreview(w, w.m12, FLIP);
@@ -170,7 +171,7 @@ describe('ADM-006 AC2: an edit that alters who advances shows its knock-on effec
     });
   });
 
-  it('ADM-006 AC2 / BRK-005 AC3: a new semi-final winner lists the final whose slot it changes; the edit stays refused until the reset (#429)', async () => {
+  it('ADM-006 AC2 / BRK-005 AC3: a new semi-final winner lists the final whose slot it changes; confirmed, the final gets the new player', async () => {
     await withWorld(async (w) => {
       await w.db.update(divisions).set({ stage: 'playoffs' }).where(eq(divisions.id, 'd1'));
       const final = randomUUID();
@@ -181,17 +182,18 @@ describe('ADM-006 AC2: an edit that alters who advances shows its knock-on effec
 
       const { status, body } = await editPreview(w, semi, FLIP);
       expect(status).toBe(200);
-      expect(body.preview).toMatchObject({ advancesChange: true, needsReset: true, standings: [], bracket: { started: [] } });
+      expect(body.preview).toMatchObject({ advancesChange: true, needsReset: false, replaysStarted: false, standings: [], bracket: { started: [] } });
       expect(body.preview.bracket.notStarted).toHaveLength(1);
       expect(body.preview.bracket.notStarted[0]).toMatchObject({ matchId: final, round: 2, status: 'scheduled', completed: false });
       expect(body.preview.bracket.notStarted[0].changes).toEqual([
         { slot: 'A', before: { playerId: w.p.a1, name: expect.stringMatching(/ a1$/) }, after: { playerId: w.p.b2, name: expect.stringMatching(/ b2$/) } },
       ]);
 
-      const refused = await edit(w, semi, { ...FLIP, confirm: true });
-      expect(refused.status).toBe(409);
-      expect(refused.body).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
+      expect((await edit(w, semi, FLIP)).body).toMatchObject({ code: 'KNOCK_ON_CONFIRM_REQUIRED' });
       expect(await row(w.db, final)).toMatchObject({ playerAId: w.p.a1, version: 1 });
+      const done = await edit(w, semi, { ...FLIP, confirm: true });
+      expect(done.status).toBe(200);
+      expect(await row(w.db, final)).toMatchObject({ playerAId: w.p.b2, version: 2 });
     });
   });
 });
@@ -229,7 +231,7 @@ describe('SCO-012 AC3: a referee\'s correction that changes who advances shows t
     });
   });
 
-  it('SCO-012 AC3 / BRK-005 AC3: a correction that needs later matches reset is shown and refused even when confirmed', async () => {
+  it('SCO-012 AC3 / BRK-005 AC3: a group correction that would need the bracket drawn again is shown and refused even when confirmed', async () => {
     await withWorld(async (w) => {
       await w.db.insert(matches).values({ id: randomUUID(), divisionId: 'd1', round: 1, stage: 'playoff', playerAId: w.p.a1, playerBId: w.p.b1, status: 'scheduled', bestOf: 3 });
       const body = { ...FLIP, refereeName: 'Martin Tóth', confirm: true };

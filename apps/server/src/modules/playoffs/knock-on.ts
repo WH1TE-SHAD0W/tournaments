@@ -37,12 +37,17 @@ export interface BracketEffect {
  * - `bracket`: the later bracket matches a new winner of a bracket match changes (BRK-005 item 3, `knockOn`):
  *   `notStarted` would be reset, `started` (in play or decided) would be played again.
  * - `advancesChange`: the change alters who advances, so it is applied only once confirmed.
- * - `needsReset`: applying it needs later matches reset or replayed (BRK-005 item 3, #429): not done yet, so refused. A
- *   group match counts when a later (decider or bracket) match exists and the qualifiers, their seeds or the group order change.
+ * - `needsReset`: applying it would need the decider or bracket matches built on the group stage made again (a group
+ *   or decider change once a later match exists that moves the qualifiers, their seeds or the group order). The app
+ *   cannot do that, so the change is refused. A new winner of a bracket match is not this: its later matches are reset
+ *   on confirm (`bracket`, BRK-005 item 3, #429).
+ * - `replaysStarted`: confirming a new bracket winner replays later matches that have started or are decided
+ *   (`bracket.started`); only the admin can confirm that (BRK-005 item 3 Default).
  */
 export interface KnockOnPreview {
   advancesChange: boolean;
   needsReset: boolean;
+  replaysStarted: boolean;
   standings: Array<{ groupId: string; groupName: string; before: PlayerBrief[]; after: PlayerBrief[] }>;
   qualifiers: { added: PlayerBrief[]; removed: PlayerBrief[]; seedsChanged: boolean };
   bracket: { notStarted: BracketEffect[]; started: BracketEffect[] };
@@ -51,6 +56,7 @@ export interface KnockOnPreview {
 const NONE: KnockOnPreview = {
   advancesChange: false,
   needsReset: false,
+  replaysStarted: false,
   standings: [],
   qualifiers: { added: [], removed: [], seedsChanged: false },
   bracket: { notStarted: [], started: [] },
@@ -123,7 +129,7 @@ export async function previewResultChange(
       ...NONE,
       // A new winner of a bracket match always changes who goes on (or who places, for the final and the third place).
       advancesChange: true,
-      needsReset: all.length > 0,
+      replaysStarted: result.started.length > 0,
       bracket: { notStarted: result.notStarted.map(effect), started: result.started.map(effect) },
     };
   }
@@ -164,6 +170,7 @@ export async function previewResultChange(
 
   return {
     advancesChange: setChanged || (!!later && orderChanged),
+    replaysStarted: false,
     // A changed group order may also change a decider (which tie it settles, who plays it), so it counts too; so does a
     // new winner of a group match in no group, whose standing cannot be read.
     needsReset: !!later && (setChanged || orderChanged || standings.length > 0 || (!m.groupId && m.stage === 'group' && change.winnerId !== m.winnerId)),

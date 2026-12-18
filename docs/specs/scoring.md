@@ -239,7 +239,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-012 Corrections to completed matches
 - **Status:** implemented
-- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`) and on the phone by #418 (`CorrectionSheet.tsx`, the completed matches in the referee list, named by division and group); item 3 by #415 (`POST /api/referee/matches/:id/correct/preview`, the correction's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`; on the phone the sheet shows the effect and confirms it, `CorrectionSheet.tsx`); a correction that needs later matches reset is refused until #429 (BRK-005 item 3); tests: `knock-on.test.ts`, `correction-sheet.test.tsx`, `correct-list.test.ts`, `correct.test.ts`, `e2e/referee-correction.spec.ts`
+- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`) and on the phone by #418 (`CorrectionSheet.tsx`, the completed matches in the referee list, named by division and group); item 3 by #415 (`POST /api/referee/matches/:id/correct/preview`, the correction's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`; on the phone the sheet shows the effect and confirms it, `CorrectionSheet.tsx`); a confirmed new bracket winner resets the later matches not yet started by #429 (BRK-005 item 3); a correction that would replay a started or finished match, or need the bracket drawn again, is refused; tests: `knock-on.test.ts`, `reset.test.ts`, `correction-sheet.test.tsx`, `correct-list.test.ts`, `correct.test.ts`, `e2e/referee-correction.spec.ts`
 - **Acceptance:**
   1. A referee can edit a completed match until the admin finishes that stage; after that, only the
      admin can.
@@ -269,8 +269,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
 
 ### SCO-015 The referee sets the players' sides at the start, and the screens follow them
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1070)
+- **Status:** implemented
+- **Delivered by:** #1070
 - **Acceptance:**
   1. The start dialog (SCO-003 item 1) shows the two players in two columns, as they stand at the
      table from the referee's point of view: the left column is the player on the referee's left. At
@@ -293,17 +293,19 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   6. The public table snapshot and the TV card (DSH-007 item 2) show the two players on the same sides
      as the scoring screen for the set in play. The side is not personal data and is a public field.
   7. A match started before this requirement, with no side saved, shows player A on the left in every set.
-- **Default:** (item 5) the panels swap only between sets. There is no automatic swap inside the
-  deciding set when a player reaches 5 points; the referee keeps scoring on the same panels until the
-  set ends. (item 4) the side is stored on the match as `matches.start_left`, text `A` or `B`,
+- **Default:** (item 5) the panels swap after each set, and in the deciding set they also swap once,
+  when either player first reaches 5 points (the standard change of ends); an undo back below that
+  point swaps them back. (item 4) the side is stored on the match as `matches.start_left`, text `A` or `B`,
   nullable with no default (null for a match not yet started or started before it existed); the side for the set in
-  play is computed from it and the set number (odd sets as started, even sets swapped), never stored; with no side saved (item 7) nothing swaps.
+  play is computed from it, the set number (odd sets as started, even sets swapped) and, in the deciding set, its score, never stored; with no side saved (item 7) nothing swaps.
   Starting a match writes the side in the existing `match.start` audit entry.
 - **History:** 2026-12-18: owner decisions on #1070: the screen mirrors what the referee sees at the
   table; the sides carry on to the scoring screen and the TV card and are saved on the match (a
   migration before the 27 Dec freeze); the sides swap automatically after each finished set; no first
   server is preselected; the left player is player A at the start. The defaults above settled by
   default (2026-12-18).
+  2026-12-18: owner's answer on #1081: the deciding set also swaps at 5 points (changed from the default).
+  2026-12-18: implemented by #1070 (migration 0018 adds `matches.start_left`).
 
 ### SCO-016 Yellow and red cards
 - **Status:** accepted

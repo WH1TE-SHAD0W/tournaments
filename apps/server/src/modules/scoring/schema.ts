@@ -15,6 +15,12 @@ export const matches = pgTable('matches', {
   tableId: text('table_id').references(() => tables.id, { onDelete: 'set null' }),
   queuePosition: integer('queue_position'),
   refereeName: text('referee_name'),
+  /**
+   * SCO-015 AC4: which player stood on the referee's left when the match started ('A' or 'B'); null until it starts,
+   * and read as 'A' for a match started before the column existed (AC7). The side of the set in play is computed from
+   * it and the set number (`playerOnLeft` in @tournaments/rules), never stored.
+   */
+  startLeft: text('start_left', { enum: ['A', 'B'] }),
   status: text('status', { enum: ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] }).notNull().default('scheduled'),
   bestOf: integer('best_of').notNull().default(3),
   nextMatchId: text('next_match_id'),
