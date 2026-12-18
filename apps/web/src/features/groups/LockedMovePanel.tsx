@@ -5,8 +5,10 @@ import { Lock, X } from 'lucide-react';
 import { isUnanswered, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
-import { movePlayersToDivision } from '../players/players-api';
+import { movePlayersToDivision, playersListPrefix } from '../players/players-api';
 import { fetchGroups } from './api';
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 import type { BoardGroup } from './groups-model';
 
 /** A line of the board's notice: the panel only ever says a move worked or was refused. */
@@ -113,6 +115,9 @@ export function LockedMovePanel({
     onSuccess: (answer) => {
       // A move can change the groups of both divisions, so every group read is made again.
       void queryClient.invalidateQueries({ queryKey: ['admin', 'groups'] });
+      // The players of both divisions change: the placement list and the players list are read again.
+      void queryClient.invalidateQueries({ queryKey: adminKey('divisionPlayers') });
+      void queryClient.invalidateQueries({ queryKey: playersListPrefix() });
       setConfirming(null);
       setFailure(null);
       setPick(NO_PICK);
@@ -143,7 +148,6 @@ export function LockedMovePanel({
     if (error.code === 'VALIDATION_ERROR' && field === 'playerId') return t('lockedMove.refused.notActive');
     if (error.code === 'VALIDATION_ERROR' && field === 'targetGroupId') return t('lockedMove.refused.targetNotLocked');
     if (error.code === 'CONFLICT') return t('resultUnknown');
-    if (error.code === 'REQUEST_IN_PROGRESS') return t('retryLater');
     return translateErrorCode(error.code);
   };
 
@@ -262,6 +266,7 @@ function LockedMoveDialog({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation('groups');
+  const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -269,8 +274,33 @@ function LockedMoveDialog({
   }, []);
 
   useEffect(() => {
+    // Escape closes unless the move is on its way; Tab and Shift+Tab stay inside the dialog (as StageDialog does).
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!busy) onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const sheet = dialog.current;
+      if (!sheet) return;
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) {
+        event.preventDefault();
+        sheet.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !(active instanceof Node) || !sheet.contains(active);
+      if (event.shiftKey && (active === first || active === sheet || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -280,7 +310,7 @@ function LockedMoveDialog({
 
   return (
     <div className="admin-dialog-backdrop">
-      <section className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="locked-move-title" aria-describedby="locked-move-text">
+      <section ref={dialog} tabIndex={-1} className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="locked-move-title" aria-describedby="locked-move-text">
         <header className="admin-dialog-heading">
           <Lock aria-hidden="true" />
           <h2 id="locked-move-title">{t('lockedMove.dialogTitle')}</h2>

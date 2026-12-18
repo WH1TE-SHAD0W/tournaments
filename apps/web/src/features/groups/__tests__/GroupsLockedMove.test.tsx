@@ -48,6 +48,8 @@ function fakeServer(
     others?: Record<string, BoardGroup[]>;
     moveAnswers?: Array<() => Response>;
     groupsFail?: boolean;
+    /** Makes the groups read of every other division fail. */
+    othersFail?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -67,6 +69,7 @@ function fakeServer(
     if (method === 'GET' && groupsOf) {
       const id = groupsOf[1];
       if (id === 'div-a' && options.groupsFail) return json(500, { code: 'INTERNAL_ERROR' });
+      if (id !== 'div-a' && options.othersFail) return json(500, { code: 'INTERNAL_ERROR' });
       return json(200, byDivision[id] ?? []);
     }
     if (method === 'GET' && path.endsWith('/api/admin/players')) return json(200, { players: [] });
@@ -167,6 +170,25 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
     expect(movePosts(calls)[0].body).toEqual({ playerIds: ['p-peter'], targetDivisionId: 'div-b' });
   });
 
+  it('DIV-003 AC2: when the groups of another division fail to load, its targets are left out and a hint says so', async () => {
+    fakeServer({
+      divisions: [
+        { id: 'div-a', name: 'Muži' },
+        { id: 'div-b', name: 'Ženy' },
+      ],
+      others: { 'div-b': womenLocked() },
+      othersFail: true,
+    });
+    renderScreen();
+    const panel = await lockedPanel();
+    expect(await within(panel).findByText('Niektoré kategórie sa nepodarilo načítať, preto nie sú medzi cieľmi.')).toBeInTheDocument();
+    const form = within(panel).getByRole('form', { name: 'Presun hráča zo zamknutej skupiny' });
+    fireEvent.change(within(form).getByLabelText('Hráč zo zamknutej skupiny'), { target: { value: 'p-peter' } });
+    const targetSelect = within(form).getByLabelText('Cieľ presunu');
+    expect(within(targetSelect).getByRole('option', { name: 'Skupina B' })).toBeInTheDocument();
+    expect(within(targetSelect).queryByRole('option', { name: 'Skupina D' })).toBeNull();
+  });
+
   it('DIV-003 AC2: cancelling the confirmation sends nothing', async () => {
     const { calls } = fakeServer();
     renderScreen();
@@ -192,7 +214,8 @@ describe('DIV-003 AC2: a player who has not played moves out of a locked group',
   it.each([
     ['the source group would drop below two', 409, 'INVALID_STATE', 'groupSize', 'Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.'],
     ['the player is not active', 400, 'VALIDATION_ERROR', 'playerId', 'Presunúť sa dá iba aktívny hráč.'],
-    ['the target is locked', 409, 'MATCH_LOCKED', 'targetGroupId', 'Cieľová skupina je zamknutá, preto sa do nej hráč nedá presunúť.'],
+    ['the target division has left the group stage', 409, 'MATCH_LOCKED', 'targetGroupId', 'Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť.'],
+    ['the target group is not locked', 400, 'VALIDATION_ERROR', 'targetGroupId', 'Cieľová skupina musí byť zamknutá.'],
   ])('DIV-003 AC2: a refusal because %s shows its translated reason', async (_name, status, code, field, text) => {
     fakeServer({ moveAnswers: [() => json(status, { code, field })] });
     renderScreen();

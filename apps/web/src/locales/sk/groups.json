@@ -17,8 +17,8 @@
   "noGroupsDetail": "Skupiny vzniknú žrebom, keď kategóriu spustíte.",
   "emptyGroup": "V skupine zatiaľ nie sú hráči.",
   "locked": "ZAMKNUTÁ",
-  "lockedNotice": "Skupina je zamknutá. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny v paneli nižšie. Vymieňať hráčov tu nejde.",
-  "allLocked": "Všetky skupiny kategórie sú zamknuté. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny v paneli nižšie.",
+  "lockedNotice": "Skupina je zamknutá. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny alebo do kategórie bez zamknutých skupín v paneli nižšie. Vymieňať hráčov tu nejde.",
+  "allLocked": "Všetky skupiny kategórie sú zamknuté. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny alebo do kategórie bez zamknutých skupín v paneli nižšie.",
   "pinned": "pripnutý",
   "preAssigned": "vopred zaradený",
   "moveHeading": "Presunúť hráča",
@@ -124,8 +124,7 @@
       "groupSize": "Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.",
       "notActive": "Presunúť sa dá iba aktívny hráč.",
       "targetNotLocked": "Cieľová skupina musí byť zamknutá.",
-      "targetLocked": "Cieľová skupina je zamknutá, preto sa do nej hráč nedá presunúť.",
-      "stale": "Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav."
+      "targetLocked": "Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť."
     },
     "close": "Zavrieť",
     "dialogLineDivision": "{{name}} sa presunie zo skupiny {{from}} do kategórie {{division}} bez skupiny.",
