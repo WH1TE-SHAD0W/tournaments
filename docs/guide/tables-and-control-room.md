@@ -39,8 +39,9 @@ queue table by table.
   and try again.
 - **A referee's phone dies mid-match.** Another referee takes the match over from their own phone with **Prevziať
   zápas** ([referee-scoring.md](referee-scoring.md)). The admin cannot take it over from the board yet (#403).
-- **A score is wrong.** The referee corrects a finished match with **Opraviť skóre** while its stage is open. The admin's
-  match editor is not built yet (#197, #427).
+- **A score is wrong.** The referee corrects a finished match with **Opraviť skóre** while its stage is open. The admin
+  sets any result with **Upraviť výsledok** in a group's schedule or in the playoffs' **Zápasy pavúka**
+  ([admin-console.md](admin-console.md)).
 
 ## Not built yet
 - Tap-to-confirm for the automatic refills and swaps (#395).

@@ -9,7 +9,7 @@ import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, previewCorrection, previewAdminEdit, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, previewCorrection, previewAdminEdit, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, readMatchForEdit, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -337,6 +337,12 @@ export function createAdminMatchRoutes(db: Db) {
       }
     },
   )
+  // ADM-006 (#427): one match as the admin's editor shows it (players, status, stored sets, version). Read only.
+  .get('/:id', requireAdmin, requireInTournament(db, 'match', 'id'), async (c) => {
+    const match = await readMatchForEdit(db, c.req.param('id'));
+    if (!match) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+    return c.json({ match }, 200);
+  })
   // ADM-006 item 2 (#415): what an edit would change (standings, qualifiers, the bracket), before it is made. Writes nothing.
   .post(
     '/:id/edit/preview',

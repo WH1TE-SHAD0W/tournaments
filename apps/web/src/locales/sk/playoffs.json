@@ -260,5 +260,24 @@
     "opened": "Všetky zápasy skupín sú ukončené. Náhľad pavúka je otvorený.",
     "stale": "Zápas sa medzitým zmenil. Zoznam je obnovený, skontrolujte ho a skúste to znova.",
     "invalidState": "Zápas sa už začal alebo skončil, alebo kategória už nie je v skupinovej fáze. Zoznam je obnovený."
+  },
+  "matches": {
+    "title": "Zápasy pavúka",
+    "round": "{{round}}. kolo",
+    "thirdPlace": "O 3. miesto",
+    "roundColumn": "Kolo",
+    "players": "Hráči",
+    "result": "Výsledok",
+    "unknown": "Zatiaľ neurčený",
+    "failed": "Zápasy pavúka sa nepodarilo načítať.",
+    "status": {
+      "scheduled": "Naplánovaný",
+      "called": "Vyvolaný",
+      "in_play": "Hrá sa",
+      "completed": "Dohraný",
+      "walkover": "Kontumácia",
+      "retired": "Skreč",
+      "cancelled": "Zrušený"
+    }
   }
 }

@@ -4,7 +4,7 @@ import '../admin/admin-dialog.css';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, GripVertical, Shuffle, X } from 'lucide-react';
+import { CalendarDays, GripVertical, Pencil, Shuffle, X } from 'lucide-react';
 import { isUnanswered, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
@@ -18,6 +18,7 @@ import { fetchPlayers } from '../players/players-api';
 import { fetchDivisions, fetchGroups, fetchGroupSizes, fetchSchedule, movePlayer, pinGroup, pinPlayer, placePlayer, runDraw, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import { LockedMovePanel } from './LockedMovePanel';
+import { MatchEditorDialog } from '../match-editor/MatchEditorDialog';
 import {
   applyStaged,
   boardSignature,
@@ -77,6 +78,7 @@ const SCHEDULE_REFRESH_MS = 30_000;
 export function GroupsScreen() {
   const { t } = useTranslation('groups');
   const { t: tDivisions } = useTranslation('divisions');
+  const { t: tAdmin } = useTranslation('admin');
   const queryClient = useQueryClient();
   const [chosenDivision, setChosenDivision] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -90,6 +92,8 @@ export function GroupsScreen() {
   const stagedBase = useRef<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  // ADM-006 (#427): the schedule's match whose result the admin is editing.
+  const [editMatch, setEditMatch] = useState<string | null>(null);
   const [scheduleChoice, setScheduleChoice] = useState<ScheduleChoice | null>(null);
   const firstPlayerRef = useRef<HTMLSelectElement>(null);
   const scheduleToggle = useRef<HTMLButtonElement>(null);
@@ -767,6 +771,12 @@ export function GroupsScreen() {
                                 {fixture.playerA?.name ?? t('schedule.noPlayer')} <i>{t('schedule.versus')}</i> {fixture.playerB?.name ?? t('schedule.noPlayer')}
                               </strong>
                               {fixture.tableLabel && <small>{fixture.tableLabel}</small>}
+                              {fixture.playerA && fixture.playerB && fixture.status !== 'cancelled' && (
+                                <button type="button" className="admin-secondary-button groups-edit-result" onClick={() => setEditMatch(fixture.id)}>
+                                  <Pencil aria-hidden="true" />
+                                  {tAdmin('matchEditor.open')}
+                                </button>
+                              )}
                             </article>
                           ))}
                         </div>
@@ -780,6 +790,17 @@ export function GroupsScreen() {
           )}
 
         </>
+      )}
+
+      {editMatch && (
+        <MatchEditorDialog
+          matchId={editMatch}
+          onClose={() => setEditMatch(null)}
+          onSaved={(text) => {
+            setEditMatch(null);
+            setNotice({ tone: 'ok', text });
+          }}
+        />
       )}
 
       {/* The lock dialog is not part of the board: it also opens for a division whose groups are not read yet (DIV-008 AC1). */}

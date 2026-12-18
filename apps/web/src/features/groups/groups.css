@@ -391,3 +391,5 @@
 .groups-locked-move .groups-touch {
   min-height: 44px;
 }
+/* ADM-006 (#427): each fixture opens the admin's match editor (match-editor/MatchEditorDialog.tsx). */
+.groups-screen .groups-schedule .admin-berger-fixtures article .groups-edit-result { align-self: flex-start; }

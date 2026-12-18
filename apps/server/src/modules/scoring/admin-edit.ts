@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { isSetFinished, setsNeededToWin, validateScore, type FinishedSet } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -18,6 +19,7 @@ import { applyKnockOn, guardKnockOn, knockOnAudit, previewKnockOn } from './knoc
 import type { KnockOnPreview } from '../playoffs/service.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, runStoredMatchMutation, updateMatchGuarded, type StoredReplyScope } from './match-version.js';
 import { games, matches } from './schema.js';
+import { players } from '../registration/schema.js';
 
 /** The points of one set: whole numbers, far above any real set (RUL-001 AC3 checks the rest). */
 const setSchema = z.object({
@@ -277,4 +279,41 @@ export async function previewAdminEdit(db: Db, matchId: string, input: AdminEdit
     if (isLockTimeout(err)) throw new MatchBusyError();
     throw err;
   }
+}
+
+/** What the admin's match editor shows (ADM-006, #427): the match as it is, its players' ids and full names and its stored sets. */
+export interface AdminMatchView {
+  id: string;
+  version: number;
+  stage: 'group' | 'playoff' | 'decider';
+  status: string;
+  bestOf: number;
+  playerA: { id: string; name: string } | null;
+  playerB: { id: string; name: string } | null;
+  winner: 'A' | 'B' | null;
+  sets: { pointsA: number; pointsB: number }[];
+}
+
+/** `GET /api/admin/t/:tournamentId/matches/:id` (ADM-006, #427): one match for the editor, or null when unknown. No age, sex or contact. */
+export async function readMatchForEdit(db: Db, matchId: string): Promise<AdminMatchView | null> {
+  const pa = alias(players, 'player_a');
+  const pb = alias(players, 'player_b');
+  const [row] = await db
+    .select({
+      id: matches.id, version: matches.version, stage: matches.stage, status: matches.status, bestOf: matches.bestOf, winnerId: matches.winnerId,
+      aId: matches.playerAId, aName: pa.name, bId: matches.playerBId, bName: pb.name,
+    })
+    .from(matches)
+    .leftJoin(pa, eq(pa.id, matches.playerAId))
+    .leftJoin(pb, eq(pb.id, matches.playerBId))
+    .where(eq(matches.id, matchId));
+  if (!row) return null;
+  const sets = await db.select({ pointsA: games.pointsA, pointsB: games.pointsB }).from(games).where(eq(games.matchId, matchId)).orderBy(asc(games.index));
+  const winner = row.winnerId === null ? null : row.winnerId === row.aId ? 'A' : row.winnerId === row.bId ? 'B' : null;
+  return {
+    id: row.id, version: row.version, stage: row.stage, status: row.status, bestOf: row.bestOf,
+    playerA: row.aId && row.aName !== null ? { id: row.aId, name: row.aName } : null,
+    playerB: row.bId && row.bName !== null ? { id: row.bId, name: row.bName } : null,
+    winner, sets,
+  };
 }

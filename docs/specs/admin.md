@@ -89,7 +89,7 @@ and manage every tournament.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
-- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); #415 (item 2 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit/preview` and the edit's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`, `apps/server/src/modules/scoring/knock-on-guard.ts`); the reset of later matches by #429 (BRK-005 item 3, `apps/server/src/modules/playoffs/reset.ts`); the console's editor waits for #427
+- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); #415 (item 2 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit/preview` and the edit's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`, `apps/server/src/modules/scoring/knock-on-guard.ts`); the reset of later matches by #429 (BRK-005 item 3, `apps/server/src/modules/playoffs/reset.ts`); #427 (the console's editor: `MatchEditorDialog.tsx` in `apps/web/src/features/match-editor/`, opened from a group's schedule and the confirmed bracket's match list, with the knock-on preview and its confirm; it reads the match with `GET /api/admin/t/:tournamentId/matches/:id`)
 - **Acceptance:**
   1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
   2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
