@@ -100,7 +100,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen waits for #434, the export and diplomas that read the places for their issues (ADM-007, ADM-008)
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008)
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.

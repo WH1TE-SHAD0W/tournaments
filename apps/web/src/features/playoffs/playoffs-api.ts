@@ -90,9 +90,28 @@ export interface BracketPreviewView {
   brackets: Record<BracketMode, Bracket> | null;
 }
 
+/** Why the placings are not fixed yet (`finalPlacings` in packages/rules). */
+export type PlacingsWaitReason = 'no_final' | 'final_not_decided' | 'third_place_not_decided' | 'winner_not_in_match';
+
+/**
+ * BRK-006 item 1: the division's placings as `GET .../placings` sends them (`service.ts` FinalPlacingsView): places 1 to
+ * 4 (fewer without a third-place match) once the final and the third-place match are decided, with the `version` that
+ * completing the division must echo.
+ */
+export interface FinalPlacingsView {
+  divisionId: string;
+  stage: string;
+  status: 'no_bracket' | 'waiting' | 'fixed' | 'completed';
+  reason: string | null;
+  canComplete: boolean;
+  version: string | null;
+  placings: Array<{ place: number; playerId: string; name: string }>;
+}
+
 /** Cache keys under `adminKey()`, so a sign-out drops them with the other admin answers. */
 export const qualifiersKey = (divisionId: string) => adminKey('playoffs', divisionId, 'qualifiers');
 export const previewKey = (divisionId: string) => adminKey('playoffs', divisionId, 'bracket-preview');
+export const placingsKey = (divisionId: string) => adminKey('playoffs', divisionId, 'placings');
 
 /**
  * The playoffs router is mounted under `/api/admin/playoffs` but its routes are added one by one, so they are not in
@@ -106,7 +125,7 @@ interface Endpoint {
 }
 type PlayoffsRoutes = Record<
   ':divisionId',
-  Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule', Endpoint>
+  Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule' | 'placings' | 'complete', Endpoint>
 >;
 const routes = () => (api.api.admin as unknown as { playoffs: PlayoffsRoutes }).playoffs[':divisionId'];
 
@@ -171,5 +190,20 @@ export function saveQualifiersRule(queryClient: QueryClient, divisionId: string,
 export function drawSeedTies(queryClient: QueryClient, divisionId: string) {
   return adminRequest(queryClient, async () =>
     read<{ drawn: number }>(await routes()['seed-draw'].$post({ param: { divisionId } }, jsonInit({})), hasKey('drawn')),
+  );
+}
+
+const isPlacings = (body: unknown) =>
+  hasKey('status')(body) && Array.isArray((body as { placings?: unknown }).placings);
+
+/** BRK-006 item 1: the division's final placings (`GET .../placings`). */
+export function fetchPlacings(queryClient: QueryClient, divisionId: string): Promise<FinalPlacingsView> {
+  return adminRequest(queryClient, async () => read<FinalPlacingsView>(await routes().placings.$get({ param: { divisionId } }), isPlacings));
+}
+
+/** BRK-006 item 1: move the division to `completed`, with the placings' version (the optimistic lock). */
+export function completeDivision(queryClient: QueryClient, divisionId: string, version: string): Promise<FinalPlacingsView> {
+  return adminRequest(queryClient, async () =>
+    read<FinalPlacingsView>(await routes().complete.$post({ param: { divisionId } }, jsonInit({ version })), isPlacings),
   );
 }
