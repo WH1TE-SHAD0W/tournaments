@@ -44,6 +44,11 @@ The files are also at the addresses below, opened while signed in as an admin.
   the tournament's name, **DIPLOM**, **za 1. miesto**, the player's name, **v kategórii** and the division,
   then the date and venue. Print it at 100 % (actual size) on A4.
 
+## Players' data after the event
+The last card on this screen, **Údaje hráčov po turnaji**, removes every player's age, sex, phone and e-mail once the
+tournament and all its divisions are completed; names and results stay. Download the files you need first: they never
+hold those four fields anyway. Details: [privacy.md](privacy.md) (PRV-003).
+
 ## Fonts
 - The PDFs embed the Geist font, so every Slovak letter (á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž and capitals) prints
   the same on any computer, with no font to install.

@@ -33,10 +33,12 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### PRV-003 Age and sex are removed after the event
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
   `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
-  test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation waits for #443
+  test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation by #443 (the card "Údaje hráčov po turnaji" on the admin Export screen,
+  `apps/web/src/features/exports/EventDataCard.tsx`, tests `apps/web/src/features/exports/__tests__/EventData.test.tsx` and
+  `e2e/admin-event-data.spec.ts`)
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
@@ -45,12 +47,14 @@ everything else is kept to the minimum and removed when no longer needed.
   Completed); a tournament with no divisions counts as having all of them completed. It removes the four fields for
   every player of that tournament, whatever their status, together with their copies in audit entries and stored
   request replies; other tournaments are untouched. Before that it is refused (`409`, `INVALID_STATE`). Running it again
-  removes nothing more.
+  removes nothing more. The action is a card on the admin Export screen; its confirmation dialog says what goes, what
+  stays and that it cannot be undone, with the focus on Cancel.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. Phone and email added to item 1 by
   default (they have no use after the event); an admin action rather than an automatic job settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 8 (#46, option a): age is removed with
   sex, phone and email, as written. 2026-12-18: settled by default (#438): offered for Completed and Archived
-  tournaments, per tournament, for every player whatever their status; audit copies and stored replies cleared too.
+  tournaments, per tournament, for every player whatever their status; audit copies and stored replies cleared too. 2026-12-18: settled by default (#443): the action sits on the admin
+  Export screen, the screen used after the event.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** implemented
