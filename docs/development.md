@@ -24,7 +24,7 @@ pnpm db:down                      # stop local Postgres without removing the vol
 pnpm typecheck
 pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up and DATABASE_URL set, see above)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
-pnpm exec vitest run --dir load   # the load test's report arithmetic (LIV-008); not run by CI
+pnpm exec vitest run --dir load   # the load test's report arithmetic (LIV-008, LIV-010)
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
 `pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
