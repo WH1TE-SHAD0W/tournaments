@@ -61,6 +61,7 @@ async function readTables<T>(
           status: matches.status,
           position: matches.queuePosition,
           bestOf: matches.bestOf,
+          refereeName: matches.refereeName,
           nameA: playerA.name,
           nameB: playerB.name,
           pointsA: liveMatchStates.pointsA,

@@ -47,6 +47,7 @@ export async function readTableSnapshot(
           status: matches.status,
           position: matches.queuePosition,
           bestOf: matches.bestOf,
+          refereeName: matches.refereeName,
           nameA: playerA.name,
           nameB: playerB.name,
           pointsA: liveMatchStates.pointsA,
@@ -95,6 +96,8 @@ export interface TableMatchRow {
   status: string;
   position: number | null;
   bestOf: number;
+  /** The referee's typed name saved on the match; only the match in play shows it. */
+  refereeName?: string | null;
   nameA: string | null;
   nameB: string | null;
   pointsA: number | null;
@@ -142,6 +145,7 @@ export function buildTableSnapshot(
       setIndex,
       server: server === 1 ? 'A' : 'B',
       timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
+      refereeName: playing.refereeName ?? null,
     };
   }
 
@@ -176,9 +180,15 @@ export function buildAdminTableSnapshot(
   const versionOf = new Map(rows.map((r) => [r.id, r.version ?? 1]));
   return {
     ...base,
-    current: base.current ? { ...base.current, version: versionOf.get(base.current.matchId) ?? 1 } : null,
+    current: base.current ? withoutRefereeName({ ...base.current, version: versionOf.get(base.current.matchId) ?? 1 }) : null,
     queue: base.queue.map((item) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
   };
+}
+
+/** The admin board keeps its shape without the referee's name (see `adminTableMatchSchema`). */
+function withoutRefereeName<T extends { refereeName: string | null }>(match: T): Omit<T, 'refereeName'> {
+  const { refereeName: _omitted, ...rest } = match;
+  return rest;
 }
 
 /** How long a table's answer is reused (LIV-005 Default): never older than this when it is handed out. */
