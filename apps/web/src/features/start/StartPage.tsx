@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, LogIn, QrCode, Radio, Table2 } from 'lucide-react';
+import { ArrowRight, BookOpen, LogIn, QrCode, Radio, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StartShell } from './StartShell';
 
@@ -11,7 +11,7 @@ const POINTS = [
 
 /**
  * `/` (DSH-008): a static page that says what the app is, with no login and no tournament data; it
- * links to `/turnaje` and has a "For organisers" button to `/admin/sign-in`. No v0 design exists for
+ * links to `/turnaje` and to `/navod` (DSH-011 item 3), and has a "For organisers" button to `/admin/sign-in`. No v0 design exists for
  * it, so it is composed from the public site's parts (ADR 0015): the top bar, the event strip and the
  * dashboard panel.
  */
@@ -30,6 +30,10 @@ export function StartPage() {
             <Link className="start-primary" to="/turnaje">
               {t('home.tournaments')}
               <ArrowRight aria-hidden="true" />
+            </Link>
+            <Link className="outline-action" to="/navod">
+              <BookOpen aria-hidden="true" />
+              {t('home.guide')}
             </Link>
             <Link className="outline-action" to="/admin/sign-in">
               <LogIn aria-hidden="true" />
