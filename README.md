@@ -137,6 +137,7 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
+  - `PLT-010` (item 2): the web manifest and icons (`apps/web/public/`), and a service worker for the app shell (`apps/web/src/sw.ts`, built into `/sw.js` by `vite.config.ts`): a phone that briefly loses signal still opens the app; API answers, the WebSocket, health, the personal link and the admin's e-mailed links are never cached, and a new deploy replaces the old shell with no prompt (guide: `docs/guide/offline-app.md`).
 
 The remaining application modules (`SCO` beyond the items listed, `LIV` beyond the items listed, `TAB` beyond `TAB-001` and `TAB-005` item 2, `BRK`, `DSH` beyond `DSH-001`, `DSH-003`, `DSH-004` and `DSH-006`, `PRV` beyond `PRV-002` and `PRV-004` items 1 and 3, `DIV` beyond `DIV-001`, `DIV-002`, `DIV-006`, `DIV-007`, `DIV-008`, `DIV-009` and `DIV-010`, and `ADM` beyond `ADM-001`, `ADM-004` and `ADM-005`) await Wave 1+.
 
