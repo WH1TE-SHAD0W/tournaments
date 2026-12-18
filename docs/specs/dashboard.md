@@ -21,9 +21,10 @@ and `/turnaje` lists the tournaments.
      `/t/<id>/tables`), TV mode (DSH-007), registration (REG-001) and the personal link (REG-003).
      Tables, players and matches keep their own ID routes inside it.
   5. A tournament's site and its public read endpoints show that tournament's data only.
-- **Open:** the shape of the public API paths per tournament (for example `/api/public/t/<id>/…`).
+  6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
+  2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001).
 
 ### DSH-002 Tables tab
 - **Status:** implemented

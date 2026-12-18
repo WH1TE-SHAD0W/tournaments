@@ -41,12 +41,11 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      (SCO-002) shows only its matches, and a request about another tournament's match is refused
      (`401`, back to that tournament's PIN screen). A PIN change in one tournament signs out only that
      tournament's referees.
-- **Open:** the referee's route under a tournament (for example `/t/<id>/referee`, or one `/referee`
-  that asks which tournament first).
+  7. Default: the referee screens of a tournament live under `/t/<id>/referee`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
   2026-12-18: owner's decision (multi-tournament platform): item 6 added (a PIN per tournament; a referee signs in to one
-  tournament).
+  tournament). 2026-12-18: item 7 settled by default, 2026-12-18 (owner's "all ★" on #1001).
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** implemented
