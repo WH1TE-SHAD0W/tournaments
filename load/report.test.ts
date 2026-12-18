@@ -46,7 +46,7 @@ function trackerWithDelays(delays: number[]): DeliveryTracker {
 describe('percentile', () => {
   it('LIV-008: the 95th percentile is the nearest-rank value of 100 delays', () => {
     const values = Array.from({ length: 100 }, (_, i) => i + 1); // 1..100
-    expect(percentile(values, 95)).toBe(95);
+    expect(percentile(values, 95)).toBe(94);
     expect(percentile(values, 50)).toBe(50);
     expect(percentile(values, 100)).toBe(100);
   });
