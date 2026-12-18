@@ -83,5 +83,22 @@
     "emptyAll": "Zápasy sa objavia po vytvorení skupín.",
     "more": "Zobraziť ďalšie zápasy",
     "moreError": "Ďalšie zápasy sa nepodarilo načítať."
+  },
+  "groups": {
+    "standings": "Tabuľka: {{division}}, {{name}}",
+    "player": "HRÁČ",
+    "won": "VÝHRY",
+    "sets": "SETY",
+    "points": "BODY",
+    "setsValue": "{{won}}–{{lost}}",
+    "fixtures": "ZÁPASY SKUPINY",
+    "noFixtures": "Zápasy skupiny ešte nie sú určené.",
+    "stage": "SKUPINOVÁ FÁZA",
+    "progress": "{{played}} / {{total}} zápasov",
+    "loading": "Načítavame skupiny…",
+    "error": "Skupiny sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "empty": "Žiadne skupiny",
+    "emptyText": "Skupiny sa zobrazia, keď ich organizátori uzamknú."
   }
 }

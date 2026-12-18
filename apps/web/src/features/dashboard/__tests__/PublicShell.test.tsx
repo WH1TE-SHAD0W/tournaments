@@ -108,9 +108,9 @@ describe('DSH-001 AC1: the public site has no login and the five tabs', () => {
     renderShell('/tables');
     const tabs = within(await screen.findByRole('navigation', { name: 'Pohľady prehľadu' }));
     await act(async () => {
-      tabs.getByRole('link', { name: 'Skupiny' }).click();
+      tabs.getByRole('link', { name: 'Play-off' }).click();
     });
-    await waitFor(() => expect(tabs.getByRole('link', { name: 'Skupiny' }).getAttribute('aria-current')).toBe('page'));
+    await waitFor(() => expect(tabs.getByRole('link', { name: 'Play-off' }).getAttribute('aria-current')).toBe('page'));
     expect(screen.getByText('Pripravujeme')).toBeTruthy();
     // only the public read of the tournament header is requested: no auth, no player data
     expect(fetchMock).toHaveBeenCalledTimes(1);

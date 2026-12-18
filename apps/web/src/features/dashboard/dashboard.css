@@ -140,3 +140,35 @@
   .match-side { min-width: 82px; }
   .match-time { font-size: 9px; }
 }
+
+/*
+ * Groups tab (DSH-004, #377). Ported from the prototype (app/globals.css: .groups-grid, .group-card, .division-tag,
+ * .standings-table, .standings-row, .group-progress), phone first. The fixtures inside a card (.group-fixtures)
+ * are composed from the prototype's match rows.
+ */
+.groups-grid { display: grid; grid-template-columns: 1fr; gap: 9px; padding: 10px; }
+.group-card { overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
+.group-card-head { display: flex; align-items: start; justify-content: space-between; padding: 10px 11px 7px; }
+.division-tag { color: var(--primary); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+.group-card-head h3 { margin: 3px 0 0; font-size: 15px; letter-spacing: -.02em; }
+.standings-table { padding: 0 11px; }
+.standings-head, .standings-row { display: grid; grid-template-columns: 1fr 34px 34px 32px; align-items: center; gap: 7px; }
+.standings-head { height: 25px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
+.standings-head span:not(:first-child), .standings-row > span:not(:first-child), .standings-row strong { text-align: center; }
+.standings-row { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); color: var(--muted-foreground); font: 500 10px 'Geist Mono', monospace; }
+.standings-player { min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--foreground); font: 550 10px 'Geist', sans-serif; overflow-wrap: anywhere; }
+.standings-player b { width: 17px; height: 17px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 8px 'Geist Mono', monospace; }
+.standings-row:first-of-type .standings-player b { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.standings-row strong { color: var(--foreground); }
+.group-fixtures { padding: 12px 11px 0; }
+.group-fixtures > .eyebrow { display: block; padding-bottom: 6px; font-size: 8px; }
+.group-fixtures > p { margin: 0; padding-bottom: 8px; color: var(--muted-foreground); font-size: 11px; }
+.group-fixtures .match-row { min-height: 64px; }
+.group-progress { min-height: 33px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding: 0 11px; color: var(--muted-foreground); font: 500 8px 'Geist Mono', monospace; }
+.group-progress span:first-child { letter-spacing: .07em; }
+
+@media (min-width: 621px) {
+  .groups-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .group-card-head { padding: 13px 14px 9px; }
+  .standings-table, .group-fixtures, .group-progress { padding-inline: 14px; }
+}
