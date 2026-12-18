@@ -67,7 +67,7 @@ projector.
 
 ### DSH-007 TV mode
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); of item 4, the rotation timing and the group standings by #319 (`rotation.ts`); the rest of the card (item 2), two pages (item 3), the bracket (item 4) and the offline badge (item 6) remain
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls.
   2. One card per table: label, status, the players, the referee name once started, sets won, points

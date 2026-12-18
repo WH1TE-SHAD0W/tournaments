@@ -1,0 +1,24 @@
+# Organisers: the TV screen for the projector
+
+Open `/tv` on the computer connected to the venue's projector or TV, in a plain browser, full screen
+(F11). The screen is made for 1920×1080 and needs no login. It has no buttons, links or sound: nobody
+touches it during the day (DSH-007 items 1 and 5). To leave it, close the tab or press F11 again.
+
+**What it shows.** The header names the tournament and the venue. Under **Práve pri stole** there is one
+card per table: its label (STÔL 1, STÔL 2, …) and, while a match is in play, both players' full names with
+the points of the set in play and the match format (NAJLEPŠÍ Z 5). A free table says **Stôl je voľný**; a
+table taken out of service says **Stôl je mimo prevádzky**. Names are always full; age and sex are never
+shown (PRV-001).
+
+**Rotation.** The tables stay on screen for 2 minutes; then **Tabuľky skupín** shows every locked group's
+table (place, wins, sets, points) for 20 seconds; then the tables come back (DSH-007 item 4). Before any
+group is locked the tables stay on screen all the time.
+
+**How fresh it is.** Points appear as the referees tap them. A finished set or match, a new match on a
+table or a change of the groups reads the screen's data again within about a second. If the data cannot be
+loaded, the screen says **Stoly sa nepodarilo načítať. Skúšame to znova.** and tries again every 3 seconds
+by itself.
+
+**Not yet on the screen.** The finished sets with their times, the running timers, the referee's name, the
+timeout countdown and the next games on each card; two alternating pages for more than 6 tables; the
+bracket after the standings; and the offline badge. Each comes with its own issue.
