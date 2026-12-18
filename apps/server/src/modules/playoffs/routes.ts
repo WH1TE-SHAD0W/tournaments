@@ -3,8 +3,8 @@ import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { confirmBracketSchema, divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
-import { chooseTieDecider, confirmBracket, drawSeedTies, getBracketPreview, getQualifiers, setQualifiersRule } from './service.js';
+import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
+import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, getFinalPlacings, getBracketPreview, getQualifiers, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -77,6 +77,26 @@ export function createPlayoffsRoutes(db: Db) {
       const result = await confirmBracket(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result, 201);
+    },
+  );
+
+  // BRK-006 AC1: the division's placings 1 to 4 once the final and the third-place match are decided.
+  app.get('/:divisionId/placings', validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await getFinalPlacings(db, c.req.param('divisionId') || '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-006 AC1, DIV-004, PLT-001: move the division to `completed` once its placings are fixed.
+  app.post(
+    '/:divisionId/complete',
+    idempotency,
+    validateRequest({ param: divisionParamSchema, body: completeDivisionSchema }),
+    async (c) => {
+      const input = completeDivisionSchema.parse(await c.req.json());
+      const result = await completeDivision(db, c.req.param('divisionId') || '', input, actorOf(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json(result);
     },
   );
 
