@@ -23,6 +23,13 @@ void loadPublicConfig().then((state) => {
   }
 });
 
+// The shell's service worker (PLT-010 AC2), built only by `vite build`; it never caches live data.
+if ((import.meta as unknown as { env: { PROD?: boolean } }).env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
+
 // Reconnecting screens load each followed table from the snapshot route (LIV-005 AC1) before they apply events.
 configureLiveClient({ loadTable: snapshotLoader(api) });
 

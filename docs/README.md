@@ -5,8 +5,8 @@
 | [specs/](specs/README.md) | **The requirements**: one living spec per module with numbered IDs (ADR 0002). Where anything else disagrees, the spec decides. |
 | [adr/](adr/README.md) | Binding technical and process decisions, with the alternatives rejected. |
 | [roadmap.md](roadmap.md) | Waves from 14 to 29 December, which requirements each delivers, retros. |
-| [architecture.md](architecture.md) | Repository layout, who may call what, a tap end to end, the event shape. |
-| [data-model.md](data-model.md) | The schema as built, conventions, stored enum values. |
+| [architecture.md](architecture.md) | As built: repository layout, server modules, every route and who may call it, a tap end to end, the event shape. |
+| [data-model.md](data-model.md) | The schema as built: every table, column, stored value and index, and which columns hold personal data and when they are removed. |
 | [development.md](development.md) | Running, checking, environments, event-day operations, approvals. |
 | [runbooks/](runbooks/README.md) | Step-by-step pages the owner follows by hand, such as setting up the servers, Cloudflare and secrets. |
 | [workflow.md](workflow.md) | The owner's side of issue → branch → PR → merge. |

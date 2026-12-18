@@ -13,6 +13,7 @@ import { flagsKey } from './flags-api';
 import { PendingMovesPanel } from './PendingMovesPanel';
 import { pendingMovesKey } from './pending-moves-api';
 import { TableServiceControl } from './TableServiceControl';
+import { MatchTakeoverControl } from './MatchTakeoverControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 import { QueuePanel } from './QueuePanel';
@@ -45,6 +46,7 @@ const STATUS_CLASS: Record<CardState, string> = {
  * queued match dragged onto a table card goes to the end of that table's queue. Each card names its groups in play
  * order, and the groups panel (GroupsPanel) moves a whole group that has not started to another table (TAB-007). In
  * tap-to-confirm mode the waiting refills and swaps are listed with one confirm (TAB-003 item 4, PendingMovesPanel).
+ * The match in play on a card can be taken over by the admin after a confirmation (SCO-004 AC3, TAB-006 item 3, MatchTakeoverControl).
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -282,6 +284,7 @@ function TableCard({
           {t('groups.onCard', { names: (table.groups ?? []).map((group) => groupText(t, group)).join(', ') })}
         </p>
       )}
+      {current && <MatchTakeoverControl match={current} label={table.label} />}
       <TableServiceControl table={table} />
     </li>
   );

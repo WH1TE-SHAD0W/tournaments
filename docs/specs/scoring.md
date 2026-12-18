@@ -77,8 +77,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   (settled by default, 2026-12-17)
 
 ### SCO-004 Lock expiry and takeover
-- **Status:** accepted
-- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen and the old phone's refusal by #380 (`apps/web/src/features/referee/TakeoverSheet.tsx`, the takeover button on the match list and the scoring screen, the `locked` stop)
+- **Status:** implemented
+- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen and the old phone's refusal by #380 (`apps/web/src/features/referee/TakeoverSheet.tsx`, the takeover button on the match list and the scoring screen, the `locked` stop); the admin's takeover from the control-room board by #382 and #403 (`apps/web/src/features/control-room/MatchTakeoverControl.tsx`, `admin-takeover-api.ts`)
 - **Acceptance:**
   1. The lock expires after 2 minutes with no tap from the locking device.
   2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
@@ -89,6 +89,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Default:** (items 1 to 4) The lock runs out 2 minutes after the database's clock and every accepted action extends it. A takeover of a live lock needs `confirmed: true`; an expired one does not. The holder of a live lock cannot take over from itself; the holder of an expired lock may take it again. The takeover raises the version and keeps the undo history. A refusal carries the state without the other referee's name or device id. A referee takeover sends a `refresh` event for the match on its table, because the referee name is shown publicly. The admin takeover needs no confirmation and no typed name, keeps the match's referee name, and is audited as `admin: <email>`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §9.
   2026-12-17: the defaults above settled by default (2026-12-17).
+  2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### SCO-005 Scoring by tapping a player's panel
 - **Status:** implemented

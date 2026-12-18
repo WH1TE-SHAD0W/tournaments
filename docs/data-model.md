@@ -1,37 +1,300 @@
 # Data model
 
-The schema **as built**, kept by `documenter` whenever a migration lands. Until the first migration
-(wave 1), the planned entities are the table in `docs/03-data-and-api.md` (*Entities*); every column
-name, type, nullability, index and stored enum value not written there is a gated decision (AGENTS.md
-§1 item 5), asked, not defaulted.
+The schema **as built on `main`** (migrations `0000` to `0016`, checked against the code on 18 December
+2026, #684). Source of truth: the Drizzle schemas re-exported by `apps/server/src/db/schema.ts` and the
+SQL in `apps/server/migrations/`. Any change to a table, column, type, default, nullability, index,
+constraint or stored value is a gated decision (AGENTS.md §1 item 5), and there are no migrations after
+the 27 December freeze. Background on the planned entities: [03-data-and-api.md](03-data-and-api.md).
 
 ## Conventions (ADR 0010)
-- Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`), combined in
-  `apps/server/src/db/schema.ts`; SQL migrations in `apps/server/migrations/`.
-- Player names use an ICU `sk` collation; name search goes through `unaccent` (I18N-005, I18N-006).
-- Secrets are stored as hashes only: registration key, referee PIN, personal-link tokens (PRV-005).
-- `LiveMatchState` is one row per match in play, overwritten on every tap and removed when the match
-  finishes; individual points are never stored as history (ADR 0006).
+- Drizzle, one schema file per module (`apps/server/src/modules/<module>/schema.ts`; `divisions` also
+  has `group-schema.ts`, `scoring` also has `live-schema.ts`), combined in `apps/server/src/db/schema.ts`;
+  SQL migrations generated into `apps/server/migrations/`. CI checks that the schema matches the migrations.
+- Migration `0000` creates the `unaccent` extension and the ICU collation `sk_sk_icu` (locale `sk-SK`).
+  No column carries the collation: queries that sort by a name add `COLLATE "sk_sk_icu"` (I18N-005), and
+  name search compares `unaccent(lower(…))` (I18N-006, `lib/search.ts`, `modules/registration/service.ts`).
+- Secrets are stored as hashes only: the registration key and the referee PIN (scrypt, salted), the
+  personal-link token (SHA-256) (PRV-005). Admin passwords are hashed by Better Auth.
+- `live_match_states` is one row per match in play, overwritten on every tap and deleted when the match
+  ends (finish, retirement or walkover); single points are never stored as history (ADR 0006, LIV-001).
 - Referees have no table; the name typed at match start is a column on the match (ADR 0007).
+- Ids are text or uuid. Players, audit entries and issue flags use database-made uuids; most other rows
+  get a uuid made by the server as text; divisions use readable ids such as `current-women`; the tournament
+  row's id is `current`. Times are `timestamptz`.
+- Several stored values are `text` columns with a Drizzle enum (checked by the app, not by Postgres);
+  only `player_status` and `player_source` are Postgres enum types (see *Stored values*).
 
-## Stored enum values (from the spec; changing one is a schema change)
-| Entity.field | Values |
-|---|---|
-| Division.stage | `pool`, `started`, `group_stage`, `playoffs`, `completed` |
-| Division.bracket_mode | `byes` (default), `play_in` |
-| Division.tie_decider | `head_to_head` (default), `sets_diff`, `points_diff` |
-| Division.qualifiers_mode | `per_group` (default), `total` |
-| Match.stage | `group`, `playoff`, `decider` |
-| Match.next_match_slot, Match.loser_next_match_slot | `A`, `B` (nullable) |
-| Player.final_placing | 1 to 4 (nullable; check constraint) |
-| IssueFlag.kind | `injury`, `dispute`, `table_problem` |
-| Player.status | `active`, `withdrawn`, `waitlist`, `pending` |
-| Player.source | `qr`, `admin` |
-| Table.status | `free`, `in_play`, `out_of_service` |
-| Match.status | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` |
-| User.role | `admin` (Organiser later) |
+**PD** in the tables below marks a column that holds personal data. When it is removed is said in
+*Personal data and when it is removed*.
 
-## Columns added for the playoffs (migration 0012, #186)
+## Tables
+
+### `tournaments` (module `tournament`)
+The one tournament (ADM-002). A unique `singleton_key` with a check `singleton_key = true` allows a single row.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | `'current'` | the tournament's id |
+| `name`, `date`, `venue` | text | no | | event details; `date` is `YYYY-MM-DD` |
+| `status` | text | no | `'Draft'` | lifecycle: `Draft`, `Running`, `Completed` (ADM-002) |
+| `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
+| `registration_key_hash` | text | yes | | hash of the window key; not null = registration open (REG-001) |
+| `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
+| `pin_version` | integer | no | `1` | raised on every PIN change; older referee cookies stop working |
+| `singleton_key` | boolean | no | `true` | unique + check: one row only |
+
+### `players` (module `registration`)
+Everyone who registered or was added (REG-*), in the shared pool until placed in a division.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `name` | text | no | | full name, public (PRV-001) **PD** |
+| `age` | integer | yes | | age, admin-only, never public **PD** |
+| `sex` | text | yes | | `M`, `F` or `other` (from validation), admin-only **PD** |
+| `phone` | text | yes | | only when the admin enables it (REG-002) **PD** |
+| `email` | text | yes | | only when the admin enables it (REG-002) **PD** |
+| `status` | `player_status` | no | `active` | `active`, `withdrawn`, `waitlist`, `pending` (REG-005, DIV-009) |
+| `source` | `player_source` | no | `qr` | `qr` or `admin` |
+| `division_id` | text | yes | | the player's division; null while in the pool (no foreign key) |
+| `division_manual` | boolean | no | `false` | the admin placed the player by hand (DIV-003) |
+| `personal_token_hash` | text | no | | SHA-256 of the personal-link token (REG-003); `deleted` after PRV-004 |
+| `is_duplicate` | boolean | no | `false` | flagged as a possible duplicate (REG-004), admin-only |
+| `final_placing` | integer | yes | | 1 to 4 once the division is final (BRK-006); check `players_final_placing_range` |
+| `created_at`, `updated_at` | timestamptz | no | now | `updated_at` is also the edit version the admin screens send back |
+
+### `divisions` (module `divisions`)
+A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `tournaments.id` (on delete cascade).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | e.g. `current-kids`, `current-women` |
+| `tournament_id` | text | no | | the tournament |
+| `name` | text | no | | shown name, e.g. `Ženy` |
+| `min_age`, `max_age` | integer | no | `0`, `120` | age range rule |
+| `sex_rule` | text | no | `any` | `any`, `male`, `female` |
+| `group_size` | integer | no | `4` | target group size (DIV-005) |
+| `group_count` | integer | yes | | a fixed number of groups instead |
+| `qualifiers_count` | integer | no | `2` | how many advance (per group or in total) (BRK-002) |
+| `qualifiers_mode` | text | no | `per_group` | `per_group`, `total` |
+| `bracket_mode` | text | no | `byes` | `byes`, `play_in` (BRK-004) |
+| `tie_decider` | text | no | `head_to_head` | `head_to_head`, `sets_diff`, `points_diff` (RUL-010) |
+| `tie_draw` | jsonb | yes | | recorded random draws, ids only (see the notes below) |
+| `best_of_overrides` | text (JSON) | no | `'{}'` | best-of per stage or round (DIV-010) |
+| `stage` | text | no | `pool` | `pool`, `started`, `group_stage`, `playoffs`, `completed` (DIV-004) |
+| `start_time` | timestamptz | yes | | when the division started |
+| `small_division_choice` | text | yes | | `one_group`, `straight_to_bracket` (DIV-005 item 3) |
+
+### `groups` (module `divisions`, `group-schema.ts`)
+A group of a division (DIV-005 to DIV-008). FKs: `division_id` → `divisions.id` (cascade), `table_id` →
+`tables.id` (set null).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | |
+| `division_id` | text | no | | the division |
+| `name` | text | no | | group name shown on screens |
+| `pinned` | boolean | no | `false` | the whole group is pinned (DIV-006) |
+| `locked` | boolean | no | `false` | groups locked and fixtures made (DIV-008) |
+| `table_id` | text | yes | | the table the whole group plays on (TAB-007) |
+| `created_at`, `updated_at` | timestamptz | no | now | |
+
+### `group_memberships` (module `divisions`, `group-schema.ts`)
+A player's place in a group. No seed column (RUL-006). FKs: `group_id` → `groups.id` (cascade),
+`player_id` → `players.id` (cascade).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | |
+| `group_id` | text | no | | the group |
+| `player_id` | uuid | no | | the player |
+| `position` | integer | no | | order in the group (fixtures use it) |
+| `pinned` | boolean | no | `false` | the player stays in this group on a redraw (DIV-006) |
+| `pre_assigned` | boolean | no | `false` | placed on purpose by the admin (DIV-006 AC2) |
+| `created_at`, `updated_at` | timestamptz | no | now | |
+
+### `tables` (module `tables`)
+A playing table (TAB-001). FK `tournament_id` → `tournaments.id` (cascade). The queue is not stored here: it is
+the matches with this `table_id`, ordered by `queue_position`.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | |
+| `tournament_id` | text | no | | the tournament |
+| `label` | text | no | | name or number shown on screens |
+| `status` | text | no | `free` | `free`, `in_play`, `out_of_service` |
+| `event_seq` | integer | no | `0` | the table's live-event sequence number, raised in the same transaction as each `NOTIFY` (LIV-001, LIV-003) |
+
+### `matches` (module `scoring`)
+Every group, playoff and decider match (SCO-*, BRK-*, TAB-*). FKs: `division_id` → `divisions.id` (cascade);
+`group_id` → `groups.id`, `player_a_id`, `player_b_id`, `winner_id` → `players.id`, `table_id` → `tables.id`
+(all set null). `next_match_id` and `loser_next_match_id` have no foreign key.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | a uuid made by the server |
+| `division_id` | text | no | | the division |
+| `group_id` | text | yes | | the group, for group matches |
+| `stage` | text | no | `group` | `group`, `playoff`, `decider` |
+| `round` | integer | no | | round number (Berger round or bracket round) |
+| `player_a_id`, `player_b_id` | uuid | yes | | the two players; null until known (bracket) |
+| `table_id` | text | yes | | the table whose queue holds it |
+| `queue_position` | integer | yes | | place in that table's queue (TAB-002) |
+| `referee_name` | text | yes | | the name the referee typed at start (SCO-003) **PD** |
+| `status` | text | no | `scheduled` | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` |
+| `best_of` | integer | no | `3` | 3, 5 or 7 (DIV-010) |
+| `next_match_id`, `next_match_slot` | text | yes | | where the winner goes; slot `A` or `B` (BRK-005) |
+| `loser_next_match_id`, `loser_next_match_slot` | text | yes | | where the loser goes (third-place match); slot `A` or `B` |
+| `winner_id` | uuid | yes | | the winner once decided |
+| `lock_device_id` | text | yes | | the phone that holds the match (SCO-003) |
+| `lock_expiry` | timestamptz | yes | | when the lock lapses; renewed by each tap (SCO-004) |
+| `version` | integer | no | `1` | optimistic lock for match mutations (PLT-001 AC3); a tap does not raise it |
+| `created_at`, `updated_at` | timestamptz | no | now | |
+
+### `games` (module `scoring`)
+One finished or running set of a match (SCO-006). FK `match_id` → `matches.id` (cascade).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | text, PK | no | | |
+| `match_id` | text | no | | the match |
+| `index` | integer | no | | set number, from 1 |
+| `points_a`, `points_b` | integer | no | `0` | the set score |
+| `started_at`, `ended_at` | timestamptz | yes | | server times (SCO-014) |
+| `created_at`, `updated_at` | timestamptz | no | now | |
+
+### `live_match_states` (module `scoring`, `live-schema.ts`)
+The live score of a match in play (LIV-001). PK and FK `match_id` → `matches.id` (cascade).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `match_id` | text, PK | no | | the match |
+| `current_set` | integer | no | `1` | the set being played |
+| `points_a`, `points_b` | integer | no | `0` | points in the current set |
+| `first_server` | text | no | `A` | `A` or `B`: who served first (serve indicator, RUL-002) |
+| `timeout_end` | timestamptz | yes | | end of a running timeout (SCO-009) |
+| `last_tap_seq` | integer | no | `0` | last applied tap; the next must be `+1` (LIV-003) |
+| `undo_history` | jsonb | yes | | point order of the current and finished sets, for undo only (RUL-003, SCO-008) |
+| `created_at`, `updated_at` | timestamptz | no | now | |
+
+### `issue_flags` (module `scoring` schema, used by `issue-flags`)
+A problem a referee raises (SCO-010 item 3); the admin resolves it (TAB-006). FKs `table_id` → `tables.id`,
+`match_id` → `matches.id` (both set null). No note column.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `kind` | text | no | | `injury`, `dispute`, `table_problem` |
+| `referee_name` | text | no | | the referee's typed name **PD** |
+| `table_id`, `match_id` | text | yes | | where it happened |
+| `created_at` | timestamptz | no | now | when raised |
+| `resolved_at` | timestamptz | yes | | null = open |
+
+### `audit_entries` (module `audit`)
+Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `id` | uuid, PK | no | random | |
+| `who` | varchar(255) | no | | the admin's e-mail, or `referee: <typed name> (<device id>)` **PD** |
+| `what` | varchar(100) | no | | the action, e.g. `player.delete`, `match.retire`, `division.small_choice` |
+| `before`, `after` | jsonb | yes | | the changed values; may hold player fields such as a name **PD** |
+| `match_id` | uuid | yes | | the match concerned |
+| `player_id` | uuid | yes | | the player concerned |
+| `created_at` | timestamptz | no | now | |
+
+Indexes: `audit_entries_created_at_idx` (`created_at DESC`), `audit_entries_match_id_idx`,
+`audit_entries_player_id_idx`, `audit_entries_what_idx`.
+
+### `idempotency_requests` (module `idempotency`)
+The stored reply per request id (PLT-001 AC2). Index `idempotency_created_at_idx` (`created_at`).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `request_id` | text, PK | no | | the client's request id |
+| `route` | text | no | | method and path it was used on |
+| `status` | integer | no | | HTTP status of the first reply |
+| `response_body` | text | no | | the first reply, encrypted with a key derived from the server secret; may hold player names **PD** |
+| `created_at` | timestamptz | no | now | replies older than 48 hours are pruned |
+
+### `rate_limits` (module `rate-limit`)
+Counters for PLT-004. Index `rate_limits_window_start_idx` (`window_start`).
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `key` | text, PK | no | | what is counted: `ratelimit:<address>` (registration), `addr:<scope>:<hash>:<address>` and `dev:<scope>:<hash>:<device>` (PIN and admin sign-in), `auth-mail:<hash of the e-mail>` (reset and verification mails) **PD** (IP address) |
+| `count` | integer | no | `1` | tries in the window |
+| `window_start` | timestamptz | no | now | start of the window |
+
+### Better Auth tables (module `auth`): `user`, `session`, `account`, `verification`
+The admin accounts (ADM-001). Created from the server's environment at start; no sign-up.
+
+| Table | Columns | What it is for |
+|---|---|---|
+| `user` | `id` text PK; `name` text; `email` text unique **PD**; `email_verified` boolean; `image` text null; `role` text default `admin`; `created_at`, `updated_at` | one row per admin; `role` must be `admin` for `/api/admin` |
+| `session` | `id` text PK; `expires_at`; `token` text unique; `created_at`, `updated_at`; `ip_address` text null **PD**; `user_agent` text null; `user_id` → `user.id` (cascade) | admin sessions |
+| `account` | `id` text PK; `account_id`; `provider_id`; `user_id` → `user.id` (cascade); `access_token`, `refresh_token`, `id_token`, `access_token_expires_at`, `refresh_token_expires_at`, `scope`; `password` (hash); `created_at`, `updated_at` | the e-mail and password credential |
+| `verification` | `id` text PK; `identifier`; `value`; `expires_at`; `created_at`, `updated_at` | password-reset and e-mail verification tokens |
+
+## Stored values
+Changing one is a schema change.
+
+| Column | Values | Kind |
+|---|---|---|
+| `players.status` | `active`, `withdrawn`, `waitlist`, `pending` | Postgres enum `player_status` |
+| `players.source` | `qr`, `admin` | Postgres enum `player_source` |
+| `players.sex` | `M`, `F`, `other` | text, checked by zod |
+| `players.final_placing` | 1 to 4 | integer, check constraint |
+| `players.personal_token_hash` | a SHA-256 hex, or `deleted` | text |
+| `tournaments.status` | `Draft`, `Running`, `Completed` | text enum (app) |
+| `divisions.sex_rule` | `any`, `male`, `female` | text enum (app) |
+| `divisions.stage` | `pool`, `started`, `group_stage`, `playoffs`, `completed` | text enum (app) |
+| `divisions.qualifiers_mode` | `per_group`, `total` | text enum (app) |
+| `divisions.bracket_mode` | `byes`, `play_in` | text enum (app) |
+| `divisions.tie_decider` | `head_to_head`, `sets_diff`, `points_diff` | text enum (app) |
+| `divisions.small_division_choice` | `one_group`, `straight_to_bracket` | text enum (app), nullable |
+| `tables.status` | `free`, `in_play`, `out_of_service` | text enum (app) |
+| `matches.stage` | `group`, `playoff`, `decider` | text enum (app) |
+| `matches.status` | `scheduled`, `called`, `in_play`, `completed`, `walkover`, `retired`, `cancelled` | text enum (app) |
+| `matches.next_match_slot`, `matches.loser_next_match_slot` | `A`, `B` | text enum (app), nullable |
+| `live_match_states.first_server` | `A`, `B` | text enum (app) |
+| `issue_flags.kind` | `injury`, `dispute`, `table_problem` | text enum (app) |
+| `user.role` | `admin` (an Organiser role later) | text |
+
+## Indexes and constraints
+Besides primary keys and the foreign keys listed with each table:
+
+| Name | On | Kind |
+|---|---|---|
+| `tournaments_singleton_key_unique`, `singleton_tournaments_check` | `tournaments.singleton_key` | unique, check `= true` |
+| `players_final_placing_range` | `players.final_placing` | check: null or 1 to 4 |
+| `user_email_unique` | `user.email` | unique |
+| `session_token_unique` | `session.token` | unique |
+| `audit_entries_created_at_idx`, `…_match_id_idx`, `…_player_id_idx`, `…_what_idx` | `audit_entries` | btree |
+| `idempotency_created_at_idx` | `idempotency_requests.created_at` | btree |
+| `rate_limits_window_start_idx` | `rate_limits.window_start` | btree |
+
+No other index exists; foreign-key columns have no index of their own.
+
+## Personal data and when it is removed
+
+| Where | What | When it is removed (as built) |
+|---|---|---|
+| `players.name` | full name (public) | on "delete this player" (PRV-004, built): a player with results keeps the row as `Anonymný hráč`; one without results loses the row. Otherwise kept for the tournament history. |
+| `players.age`, `sex`, `phone`, `email` | admin-only data | on "delete this player" (built). After the event, once its divisions are final (PRV-003): **not built yet (#438)**. |
+| `players.personal_token_hash` | hash of the link | set to `deleted` on "delete this player" |
+| `matches.referee_name`, `issue_flags.referee_name` | the referee's typed name | kept; no removal is built |
+| `audit_entries.who`, `before`, `after` | admin e-mail, referee name and device id, changed player fields | the deleted player's entries are anonymised on "delete this player" (built); otherwise kept |
+| `idempotency_requests.response_body` | replies that may name players (encrypted) | pruned after 48 hours; replies naming a deleted or merged player are cleared at once |
+| `rate_limits.key` | client IP address | counters whose window ended over a day ago are purged (on about 1 in 100 sign-in attempts) |
+| `user.email`, `user.name`, `session.ip_address`, `session.user_agent`, `verification.identifier` | the admins' own data | kept while the admin account exists; defined by the server's environment (ADM-001) |
+
+Backups (PLT-007) hold whatever the database held when they were taken; PRV-004 asks that backups taken
+after a deletion do not hold the data.
+
+## Notes per migration
+
+### Columns added for the playoffs (migration 0012, #186)
 - `divisions.qualifiers_mode` (text, `per_group` default; `qualifiers_count` holds the number for either mode).
 - `divisions.small_division_choice` (text, nullable, no default, no index; `one_group` or `straight_to_bracket`; migration 0015, #206). The admin's choice for a division under 6 active players (DIV-005 item 3); null until chosen. Set (or cleared with null) only through `PATCH /api/admin/divisions/:id`, refused at 6 or more active players and from the group lock on, and audited as `division.small_choice`. Group generation uses `one_group` as one group; `straight_to_bracket` refuses group generation until the bracket can start without groups.
 - `divisions.tie_draw` (jsonb, nullable): the recorded random draws of the division, a list: `{ version: 1, draws: [{ kind, key, position, players, seed, chosen, spots? }] }`, ids only (no names). `kind` is `seed_order` (level players of different groups who all qualify, RUL-010 Default) or `tie_decider` (the admin's decider for a tie for the last spot, BRK-003: `decider` is `play_in`, `mini_round_robin` or `draw`; a draw keeps its `seed` and `chosen`, the other two keep their `matchIds`). `key` names the tie (finishing position plus the exact players and groups); a draw is used only for a tie with that key and only if drawing again from its `seed` gives its `chosen`. Read entry by entry with zod; an entry that cannot be read is ignored but kept when the column is written, and a column that is not this envelope is never overwritten.
@@ -39,14 +302,12 @@ name, type, nullability, index and stored enum value not written there is a gate
 - `matches.next_match_slot`, `matches.loser_next_match_slot` (text `A`/`B`, nullable).
 - `players.final_placing` (integer, nullable, 1 to 4).
 
-## Issue flags (migration 0013, #184)
+### Issue flags (migration 0013, #184)
 `issue_flags`: `id` uuid, `kind`, `referee_name` text, `table_id` and `match_id` (nullable, set null on delete), `created_at`, `resolved_at` (nullable; null means open). No note column (SCO-010 item 3).
 
-## Nullable age and sex (migration 0014, #725)
+### Nullable age and sex (migration 0014, #725)
 `players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). A player deleted under PRV-004 who has results keeps the row with `name` = `Anonymný hráč`, `age`, `sex`, `phone` and `email` null and `personal_token_hash` = `deleted` (no hash shape, so no link matches it; it also marks the row as deleted); a player without results loses the row. No column was added (#372). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
 
-## The group's table (migration 0016, #926)
+### The group's table (migration 0016, #926)
 `groups.table_id` (text, nullable, no default, no index beyond the foreign key; references `tables.id`, `ON DELETE SET NULL`). The table the whole group plays on (TAB-007 item 7, RUL-012 item 1). Empty until the division starts and the app assigns it; when the table is deleted, the field is cleared and the group is assigned again.
 
-## Tables as built
-None yet.
