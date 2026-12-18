@@ -8,6 +8,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
 import { endMatchAtTable, lockTableQueues } from '../tables/service.js';
+import { advanceBracketOfMatch } from './advance-bracket.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout, loadLiveMatch } from './live-guard.js';
 import { liveMatchStates } from './live-schema.js';
@@ -60,7 +61,8 @@ export interface CloseMatchInput {
 /**
  * The shared end of a live match (SCO-007 AC2, SCO-010 item 2): writes the final status, the winner and the lock release
  * (one guarded UPDATE), deletes the live row, frees the table and moves its queue up (`endMatchAtTable`), sends the
- * `match` and `standings` (or `bracket`) refreshes on the table's channel, and writes one audit entry. Runs in the
+ * `match` and `standings` (or `bracket`) refreshes on the table's channel, and writes one audit entry. A playoff match
+ * first advances the bracket (BRK-005, `advanceBracketOfMatch`), so the next slot is filled in the same transaction. Runs in the
  * caller's transaction, after the caller has taken the queue lock and loaded the live match (`loadLiveMatch`).
  */
 export async function closeLiveMatch(tx: DbTransaction, c: CloseMatchInput) {
@@ -76,9 +78,12 @@ export async function closeLiveMatch(tx: DbTransaction, c: CloseMatchInput) {
   const end = await endMatchAtTable(tx, c.matchId, { actorWho: c.actor });
 
   await emitMatchFinished(tx, c.tableId);
-  // A playoff match changes the bracket, not the group standings (screens reload each on its own refresh).
-  if (c.stage === 'playoff') await emitBracketChanged(tx, c.tableId);
-  else await emitStandingsChanged(tx, c.tableId);
+  // A playoff match changes the bracket, not the group standings (screens reload each on its own refresh). The
+  // winner advances (BRK-005) in this transaction, before the bracket refresh goes out.
+  if (c.stage === 'playoff') {
+    await advanceBracketOfMatch(tx, c.matchId);
+    await emitBracketChanged(tx, c.tableId);
+  } else await emitStandingsChanged(tx, c.tableId);
 
   await auditService.record(tx as unknown as Db, {
     who: c.actor,

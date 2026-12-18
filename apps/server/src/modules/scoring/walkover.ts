@@ -8,6 +8,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { emitBracketChanged, emitMatchFinished, emitQueueChanged, emitStandingsChanged } from '../live/service.js';
 import { endMatchAtTable, endMatchesAtTables, lockTableQueues } from '../tables/service.js';
+import { advanceBracket } from './advance-bracket.js';
 import { deviceIdSchema } from './device-id.js';
 import { isLockTimeout } from './live-guard.js';
 import { liveMatchStates } from './live-schema.js';
@@ -134,9 +135,11 @@ export async function recordWalkoverInTx(tx: DbTransaction, matchId: string, inp
   // event for it, so send one here (as start, relocate and merge do).
   if (m.tableId && !end.affectedTableIds.includes(m.tableId)) await emitQueueChanged(tx, m.tableId);
   const target = m.tableId ? m.tableId : { tournamentId };
-  // A playoff match changes the bracket, not the group standings (as finish).
-  if (m.stage === 'playoff') await emitBracketChanged(tx, target);
-  else await emitStandingsChanged(tx, target);
+  // A playoff match changes the bracket, not the group standings (as finish); the winner advances first (BRK-005).
+  if (m.stage === 'playoff') {
+    await advanceBracket(tx, tournamentId);
+    await emitBracketChanged(tx, target);
+  } else await emitStandingsChanged(tx, target);
 
   await auditService.record(tx as unknown as Db, {
     who: input.actor,
@@ -263,7 +266,11 @@ export async function recordWithdrawalWalkovers(tx: DbTransaction, playerId: str
   const groupWalkovers = done.filter((d) => d.m.stage !== 'playoff');
   const playoffWalkovers = done.filter((d) => d.m.stage === 'playoff');
   if (groupWalkovers.length > 0) await emitStandingsChanged(tx, refreshTarget(groupWalkovers));
-  if (playoffWalkovers.length > 0) await emitBracketChanged(tx, refreshTarget(playoffWalkovers));
+  if (playoffWalkovers.length > 0) {
+    // The winners advance (BRK-005) once for all the walkovers, before the bracket refresh.
+    for (const tournamentId of new Set(playoffWalkovers.map((d) => d.tournamentId))) await advanceBracket(tx, tournamentId);
+    await emitBracketChanged(tx, refreshTarget(playoffWalkovers));
+  }
 
   const seenFreedTables = new Set<string>();
   for (const d of done) {
