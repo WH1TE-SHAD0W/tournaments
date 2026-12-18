@@ -47,10 +47,11 @@ and manage every tournament.
   3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
      co-organisers; helpers share that login) and has a generated ID, never a readable slug, which
      its public URLs use (`/t/<id>/…`, DSH-001).
-- **Open:** how the generated ID looks (length, alphabet; it appears in printed QR codes and URLs).
+  4. The generated ID is 10 random characters from lowercase letters and digits (`a`–`z`, `0`–`9`).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
+  2026-12-18: owner's answer on #1001: item 4 added: the ID is 10 random lowercase letters and digits.
 
 ### ADM-003 Players list
 - **Status:** accepted
@@ -131,10 +132,11 @@ and manage every tournament.
      same page as a new sign-up, so the page never reveals whether an email is registered.
   6. Default: no email is sent to the platform admins about a new sign-up; the pending accounts wait
      in the console's list (ADM-010 item 2).
-- **Open:** what a rejected organiser sees when signing in, and whether the same email may sign up
-  again.
+  7. A rejected account that signs in sees "account not approved" and cannot create a tournament
+     (`403`). The same email cannot sign up again.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Items 5 and 6
-  settled by default, 2026-12-18.
+  settled by default, 2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: a rejected account
+  sees "account not approved", cannot create tournaments, and its email cannot sign up again.
 
 ### ADM-010 Platform admins manage every tournament and approve organisers
 - **Status:** accepted
@@ -169,12 +171,15 @@ and manage every tournament.
   5. The audit log (ADM-005) of a tournament shows only that tournament's entries.
   6. Default: the list is sorted by date, newest first, then by name with Slovak collation
      (I18N-005); archived tournaments stay in the list with their state shown.
-- **Open:** the route names for the console screens under a chosen tournament (for example
-  `/admin/t/<id>/…`) and how the chosen tournament is remembered between visits; how `players` and
-  `audit_entries` are tied to a tournament (neither has a `tournament_id` today; pool players have no
-  division), with the table and column names.
+  7. `players` and `audit_entries` each get a `tournament_id` column; the migration fills the
+     existing rows from the current tournament (ADM-013), so a pool player without a division still
+     belongs to one tournament.
+  8. Default: the console screens of a chosen tournament live under `/admin/t/<id>/…`; the chosen
+     tournament is remembered in the URL only.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it overrides the
   earlier answer that only the public site works per tournament. Item 6 settled by default,
+  2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
+  `tournament_id`, existing rows filled from the current tournament. Item 8 settled by default,
   2026-12-18.
 
 ### ADM-012 Archiving and deleting a tournament
@@ -190,10 +195,12 @@ and manage every tournament.
   3. Both actions need a confirmation screen naming the tournament, and each writes an audit entry
      with who, what and when.
   4. Neither action deletes a player's data; that happens only through PRV-003 and PRV-004.
-- **Open:** whether an organiser may archive and delete their own tournament or only a platform
-  admin may (the owner's note lists archiving among the platform admins' powers; recommendation: the
-  owner and any platform admin); whether an archived tournament can be unarchived.
-- **History:** 2026-12-18: added by owner's decision (multi-tournament platform).
+  5. The tournament's owner and any platform admin may archive and delete it; another organiser is
+     refused (`404`, ADM-011 item 4).
+  6. A platform admin can unarchive an archived tournament, which returns it to Completed and to
+     `/turnaje`; an organiser cannot (`403`). Unarchiving writes an audit entry.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). 2026-12-18: owner's answer on #1001: items 5 and 6 added: the owner and any platform admin archive and
+  delete; only a platform admin unarchives, audited.
 
 ### ADM-013 The existing tournament moves to a generated ID
 - **Status:** accepted
@@ -202,14 +209,13 @@ and manage every tournament.
   1. A migration gives the existing tournament (ID `current`) a new generated ID (ADM-002 item 3) and
      keeps all its data: settings, divisions, players, groups, matches, tables, queues, audit
      entries, the referee PIN hash and version, and the registration key hash.
-  2. After the migration the tournament is owned by the platform admins (ADM-010) and every one of
-     its records is reachable under the new ID; a test over a seeded tournament checks the counts
+  2. After the migration the tournament is owned by the first account listed in the `.env` (a
+     platform admin, ADM-001 item 3) and every one of its records is reachable under the new ID; a test over a seeded tournament checks the counts
      before and after.
   3. Several tournaments can then be created; nothing limits the database to one.
   4. Default: the old routes without a tournament (`/tv`, `/register?t=<key>`, `/player?token=<token>`
      and the dashboard tabs at the root) show the not-found screen and are not redirected, because no
      real event has used them yet.
-- **Open:** which account is recorded as the migrated tournament's owner (ADM-002 item 3 asks for
-  exactly one owner; the decision names the platform admins).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
   default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).
+  2026-12-18: owner's answer on #1001: item 2 changed: the owner is the first account listed in the `.env`.
