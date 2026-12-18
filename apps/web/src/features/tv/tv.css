@@ -111,3 +111,10 @@
  * on a screen with no controls.
  */
 .tv-bracket .bracket-scroll { overflow: hidden; }
+
+/*
+ * DSH-007 item 6, LIV-006 item 3 (#360): the offline badge. Composed: the header's "NAŽIVO" type (tv-live) with the
+ * dashboard's offline dot (sync-state, warning colour); it replaces "NAŽIVO" while the live connection is down.
+ */
+.tv-offline { color: var(--warning); }
+.tv-offline .sync-dot { width: 9px; height: 9px; }

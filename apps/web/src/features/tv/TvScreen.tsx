@@ -3,13 +3,13 @@ import './tv.css';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { liveKeys, type LiveScore } from '@/lib/live';
+import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
-import { layoutBracket } from '../dashboard/playoffs/bracket-layout';
-import { BRACKET_CARD, BRACKET_COLUMN, BRACKET_GAP, BRACKET_UNIT, DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
+import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
+import { tvBracketZoom } from './bracket-zoom';
 import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
@@ -18,11 +18,6 @@ import { TvTableCard } from './TvTableCard';
 export const TV_RETRY_MS = 3_000;
 /** How often the screen looks at the clock to move the rotation on. */
 export const TV_TICK_MS = 1_000;
-/** The room a bracket has at 1920×1080 between the title and the footer; the diagram is scaled to fit it. */
-export const TV_BRACKET_AREA = { width: 1720, height: 700 } as const;
-/** The bracket's own head (division tag and title) and the third-place block under the final, in diagram pixels. */
-const BRACKET_HEAD = 72;
-const BRACKET_THIRD = BRACKET_CARD + 44;
 
 export interface TvScreenProps {
   /** The clock, injected so tests can drive the rotation; `Date.now` by default. */
@@ -48,7 +43,10 @@ function useElapsed(now: () => number): number {
  * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
  * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
  * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. When a division
- * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. The
+ * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. While the live
+ * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
+ * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
+ * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
  * card's other parts come with their own issues.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
@@ -91,6 +89,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const page = Math.min(slide.page, pages.length - 1);
   const shownBracket = brackets.length > 0 ? brackets[tvCycleAt(elapsed, rotation) % brackets.length] : undefined;
 
+  // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
+  const connection = useLiveConnection();
+  const offline = connection.wanted && !connection.connected;
+
   const upper = (text: string) => text.toLocaleUpperCase('sk');
   const year = tournament ? tournament.date.slice(0, 4) : '';
 
@@ -106,7 +108,14 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {upper(tournament.name)} <span aria-hidden="true">{t('separator')}</span> {upper(tournament.venue)}
           </span>
         )}
-        <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+        {offline ? (
+          <div className="tv-live sync-state tv-offline" data-state="offline">
+            <span className="sync-dot" aria-hidden="true" />
+            {t('offline')}
+          </div>
+        ) : (
+          <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+        )}
       </header>
       <section className="tv-title">
         {tournament && (
@@ -160,16 +169,6 @@ function TvTables({
       ))}
     </section>
   );
-}
-
-/** How much the diagram is scaled so a whole bracket fits the TV: larger for a small bracket, smaller for a big one. */
-export function tvBracketZoom(division: PublicBracketDivision): number {
-  const rounds = division.rounds.filter((r) => r.matches.length > 0);
-  const layout = layoutBracket(rounds);
-  const width = (layout.columns.length - 1) * (BRACKET_COLUMN + BRACKET_GAP) + BRACKET_COLUMN;
-  const height = BRACKET_HEAD + layout.height * BRACKET_UNIT + (division.thirdPlace ? BRACKET_THIRD : 0);
-  const zoom = Math.min(1.6, TV_BRACKET_AREA.width / width, TV_BRACKET_AREA.height / height);
-  return Math.max(0.4, Math.round(zoom * 100) / 100);
 }
 
 /**

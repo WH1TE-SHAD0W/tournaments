@@ -5,6 +5,7 @@
     "series": "TURNAJOVÁ SÉRIA"
   },
   "live": "NAŽIVO",
+  "offline": "BEZ SPOJENIA",
   "separator": "·",
   "title": {
     "tables": "Práve pri stole",

@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys, type LiveTableEntry } from '@/lib/live';
-import { TvScreen, TV_RETRY_MS, TV_TICK_MS, tvBracketZoom } from '../TvScreen';
-import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
+import { TvScreen, TV_RETRY_MS, TV_TICK_MS } from '../TvScreen';
+import { tvBracketZoom } from '../bracket-zoom';
+import { fakeLiveClient, okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
 
 const tablesGet = vi.fn();
@@ -454,5 +455,108 @@ describe('DSH-007 AC4: the bracket is scaled to fit the TV', () => {
     expect(small).toBeGreaterThan(big);
     expect(small).toBeLessThanOrEqual(1.6);
     expect(big).toBeGreaterThanOrEqual(0.4);
+  });
+});
+
+describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last data with an offline badge (#360)', () => {
+  const failed = { ok: false, json: async () => ({}) } as unknown as Response;
+  const down = { connected: false, since: 0, wanted: true };
+  const up = { connected: true, since: 1, wanted: true };
+
+  async function openOnline() {
+    bracketGet.mockResolvedValue(brackets());
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await screen.findByText('Lucia Szabová');
+    await waitFor(() => expect(bracketGet).toHaveBeenCalled());
+    await waitFor(() => expect(standingsGet).toHaveBeenCalled());
+    const tick = async (ms: number) => {
+      clock += ms;
+      await act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    return { ...view, tick };
+  }
+
+  it('DSH-007 AC6: online, the header says NAŽIVO and there is no offline badge', async () => {
+    await openOnline();
+    expect(screen.getByText('NAŽIVO')).toBeTruthy();
+    expect(screen.queryByText('BEZ SPOJENIA')).toBeNull();
+  });
+
+  it('LIV-006 AC3: DSH-007 AC6: when the connection drops a small offline badge replaces NAŽIVO', async () => {
+    const { live, container } = await openOnline();
+    act(() => live.setConnection(down));
+    const badge = await screen.findByText('BEZ SPOJENIA');
+    expect(badge.getAttribute('data-state')).toBe('offline');
+    expect(badge.querySelector('.sync-dot')).toBeTruthy();
+    expect(screen.queryByText('NAŽIVO')).toBeNull();
+    expect(container.querySelectorAll('button, a, [role="button"]')).toHaveLength(0);
+  });
+
+  it('LIV-006 AC3: DSH-007 AC6: while offline the cards keep the last data, even when the 3 s reads fail', async () => {
+    const { live, tick } = await openOnline();
+    tablesGet.mockResolvedValue(failed);
+    standingsGet.mockResolvedValue(failed);
+    bracketGet.mockResolvedValue(failed);
+    const reads = tablesGet.mock.calls.length;
+    act(() => live.setConnection(down));
+    await tick(TV_RETRY_MS);
+    await waitFor(() => expect(tablesGet.mock.calls.length).toBeGreaterThan(reads));
+    await tick(TV_RETRY_MS);
+    const card = screen.getAllByRole('article')[0];
+    expect(within(card).getByText('Mária Kováčová')).toBeTruthy();
+    expect(within(card).getByText('Lucia Szabová')).toBeTruthy();
+    expect(within(card).getByText('7')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('BEZ SPOJENIA')).toBeTruthy();
+  });
+
+  it('LIV-006 AC3: DSH-007 AC6: the standings and the bracket keep their last data too, with the badge on screen', async () => {
+    const { live, tick } = await openOnline();
+    tablesGet.mockResolvedValue(failed);
+    standingsGet.mockResolvedValue(failed);
+    bracketGet.mockResolvedValue(failed);
+    act(() => live.setConnection(down));
+    await tick(120_000);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tabuľky skupín');
+    expect(screen.getByRole('table', { name: 'Tabuľka: Ženy, Skupina A' })).toBeTruthy();
+    expect(screen.getByText('BEZ SPOJENIA')).toBeTruthy();
+    await tick(20_000);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pavúk play-off');
+    expect(within(document.querySelector('.tv-bracket') as HTMLElement).getByText('Eva Horváthová')).toBeTruthy();
+    expect(screen.getByText('BEZ SPOJENIA')).toBeTruthy();
+  });
+
+  it('LIV-006 AC3: DSH-007 AC6: on reconnect the badge goes, NAŽIVO returns and the data is read again', async () => {
+    const { live } = await openOnline();
+    act(() => live.setConnection(down));
+    await screen.findByText('BEZ SPOJENIA');
+    const reads = tablesGet.mock.calls.length;
+    tablesGet.mockResolvedValue(tables([9, 5]));
+    act(() => live.setConnection(up));
+    await waitFor(() => expect(screen.queryByText('BEZ SPOJENIA')).toBeNull());
+    expect(screen.getByText('NAŽIVO')).toBeTruthy();
+    await waitFor(() => expect(tablesGet.mock.calls.length).toBeGreaterThan(reads));
+    await waitFor(() => expect(within(screen.getAllByRole('article')[0]).getByText('9')).toBeTruthy());
+  });
+
+  it('DSH-007 AC6: before any live data is wanted there is no offline badge', async () => {
+    const live = fakeLiveClient();
+    live.setConnection({ connected: false, since: 0, wanted: false });
+    renderTab(<TvScreen />, live);
+    await screen.findByText('Mária Kováčová');
+    expect(screen.queryByText('BEZ SPOJENIA')).toBeNull();
+  });
+
+  it('DSH-007 AC5: PRV-001: offline, the kept data shows full names and never sex or age', async () => {
+    const { live, container } = await openOnline();
+    tablesGet.mockResolvedValue(failed);
+    act(() => live.setConnection(down));
+    await screen.findByText('BEZ SPOJENIA');
+    expect(container.textContent).toContain('Mária Kováčová');
+    expect(container.textContent ?? '').not.toMatch(/\bF\b|\b15\b|2011|pohlavie|vek\b/i);
   });
 });
