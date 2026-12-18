@@ -111,6 +111,22 @@ describe('RUL-012 item 6: a table that runs out of matches takes work', () => {
     expect(work).toEqual({ kind: 'share_group', groupId: 'A', fromTableId: 't1', matchIds: ['m2', 'm4'] });
   });
 
+  it('RUL-012 AC6: the free table never empties another table\'s queue: it takes from it only while that table keeps as many as it gets', () => {
+    const queued = (id: string, slot: number, p: string): GroupMatchState =>
+      ({ matchId: id, groupId: 'A', order: slot, player1Key: `${p}1`, player2Key: `${p}2`, state: 'queued', tableId: 't1', slot });
+    const base = {
+      freeTableId: 't2', depth: 3, busyPlayerKeys: ['z1', 'z2'],
+      tables: [{ tableId: 't1', load: 4, groupIds: ['A'] }, { tableId: 't2', load: 0, groupIds: [] }] as TableGroupsState[],
+      groups: [{ groupId: 'A', started: true, matchesLeft: 4 }] as GroupProgress[],
+    };
+    const inPlay: GroupMatchState = { matchId: 'm0', groupId: 'A', order: 0, player1Key: 'z1', player2Key: 'z2', state: 'in_play', tableId: 't1', slot: 0 };
+    // t1 plays m0 and has three free matches queued: t2 takes one, and t1 keeps two
+    expect(takeWorkForFreeTable({ ...base, matches: [inPlay, queued('m1', 1, 'a'), queued('m2', 2, 'b'), queued('m3', 3, 'c')] }))
+      .toEqual({ kind: 'share_group', groupId: 'A', fromTableId: 't1', matchIds: ['m1'] });
+    // with one queued match t1 keeps it: nothing is taken
+    expect(takeWorkForFreeTable({ ...base, matches: [inPlay, queued('m1', 1, 'a')] })).toEqual({ kind: 'none' });
+  });
+
   it('RUL-012 AC6: a group with nothing that can be taken is passed over; out-of-service tables give nothing; otherwise none', () => {
     const tables: TableGroupsState[] = [
       { tableId: 't1', load: 6, groupIds: ['A'] },

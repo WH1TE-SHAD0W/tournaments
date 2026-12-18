@@ -192,7 +192,9 @@ export type FreeTableWork =
  *    matches left (ties: the lower table id of its table, then the group id). The free table takes its
  *    next matches in Berger order, waiting or queued (never called or in play), skipping a match whose
  *    player is busy (`busyPlayerKeys`: in play or called anywhere) or is in a match that stays at
- *    another table in the same slot (`slot`), up to `depth`. A group with no
+ *    another table in the same slot (`slot`), up to `depth`. From another table's queue it takes a match
+ *    only while that table keeps at least as many waiting matches as the free table has taken, so the two
+ *    never take the same matches back and forth. A group with no
  *    match that can be taken is passed over for the next one.
  * 3. Otherwise nothing.
  */
@@ -228,6 +230,12 @@ export function takeWorkForFreeTable(input: {
   }
   inPlay.sort((a, b) => b.left - a.left || byId(a.tableId, b.tableId) || byId(a.groupId, b.groupId));
   const busy = new Set(input.busyPlayerKeys);
+  // Matches waiting in each table's queue (queued or called): the free table never leaves another table with
+  // fewer than it takes itself, so that table does not run out in turn and take them back.
+  const queueSize = new Map<string, number>();
+  for (const m of input.matches) {
+    if (m.tableId && (m.state === 'queued' || m.state === 'called')) queueSize.set(m.tableId, (queueSize.get(m.tableId) ?? 0) + 1);
+  }
   for (const g of inPlay) {
     const taken: string[] = [];
     const candidates = input.matches
@@ -243,6 +251,9 @@ export function takeWorkForFreeTable(input: {
           [o.player1Key, o.player2Key].some((k) => k === m.player1Key || k === m.player2Key),
       );
       if (clash) continue;
+      const from = m.state === 'queued' ? m.tableId : null;
+      const fromCount = from ? (queueSize.get(from) ?? 0) - [...takenIds].filter((id) => input.matches.find((x) => x.matchId === id)?.tableId === from).length : 0;
+      if (from && fromCount - 1 < taken.length + 1) continue;
       taken.push(m.matchId);
       takenIds.add(m.matchId);
     }
