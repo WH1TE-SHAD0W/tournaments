@@ -188,6 +188,8 @@ export const updateTournamentSchema = z.strictObject({
     message: "registrationAction must be 'open' or 'close'",
   }).optional(),
   refereePin: z.string().regex(/^\d{4,8}$/, 'PIN must be 4 to 8 digits').optional(),
+  /** BUF-001 item 5: the buffet PIN, the same 4 to 8 digits; independent of the referee PIN. */
+  buffetPin: z.string().regex(/^\d{4,8}$/, 'PIN must be 4 to 8 digits').optional(),
   /** The `version` the admin's screen was showing; a different current version is refused with 409 STALE_VERSION. */
   expectedVersion: z.string().min(1).max(64).optional(),
 });

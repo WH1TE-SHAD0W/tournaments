@@ -88,6 +88,7 @@ export async function createMatch(
 // The match-version guard for the other scoring endpoints and modules (ADR 0011). The state reader
 // and the error body types stay private to this module.
 export { DEVICE_ID_HEADER, deviceIdSchema } from './device-id.js';
+export { clearRefereeSession, replaceRefereeSession, REFEREE_COOKIE_NAME } from './session-cookie.js';
 export { startMatch, startMatchBodySchema, MATCH_LOCK_TTL_MS, START_LOCK_TIMEOUT_MS, MatchBusyError, type StartMatchInput } from './start-match.js';
 export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type ConfirmSetResult } from './confirm-set.js';
 export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverBodySchema, type TakeoverInput, type AdminTakeoverInput, type TakeoverResult } from './takeover.js';

@@ -13,6 +13,8 @@ export interface SetupRecord extends SetupDetails {
   status: 'Draft' | 'Running' | 'Completed';
   /** ADM-004: whether a referee PIN is set. The server never sends the PIN or its hash. */
   refereePinSet: boolean;
+  /** BUF-001: whether a buffet PIN is set; like the referee PIN, never the PIN or its hash. */
+  buffetPinSet?: boolean;
   /** REG-001: whether the registration window is open. The server never sends the key with a read. */
   registrationOpen?: boolean;
   /** The stored settings as the admin reads them; `matchFormats` holds the DIV-010 best-of values. */
@@ -46,13 +48,24 @@ export async function saveRefereePin(pin: string, expectedVersion: string): Prom
   return (await res.json()) as unknown as SetupRecord;
 }
 
+/** The two shared PINs the setup screen sets: the referees' (ADM-004) and the buffet's (BUF-001). */
+export type SharedPinKind = 'referee' | 'buffet';
+
 /**
- * ADM-004 item 5: the current referee PIN, asked for only when the admin presses "Show PIN". The caller keeps it in
- * component state; it never goes into the query cache, the URL or storage (the answer is `Cache-Control: no-store`).
+ * ADM-004 item 5, BUF-001 item 2: the current PIN, asked for only when the admin presses "Show PIN". The caller keeps it
+ * in component state; it never goes into the query cache, the URL or storage (the answer is `Cache-Control: no-store`).
  */
-export async function fetchRefereePin(): Promise<string> {
-  const res = await api.api.admin.tournament.pin.$get();
+export async function fetchSharedPin(kind: SharedPinKind): Promise<string> {
+  const route = api.api.admin.tournament;
+  const res = kind === 'buffet' ? await route['buffet-pin'].$get() : await route.pin.$get();
   return ((await res.json()) as { pin: string }).pin;
+}
+
+/** Sets or changes one of the shared PINs (ADM-004, BUF-001), as `saveRefereePin` does for the referees'. */
+export async function saveSharedPin(kind: SharedPinKind, pin: string, expectedVersion: string): Promise<SetupRecord> {
+  if (kind === 'referee') return saveRefereePin(pin, expectedVersion);
+  const res = await api.api.admin.tournament.$patch({ json: { buffetPin: pin, expectedVersion } });
+  return (await res.json()) as unknown as SetupRecord;
 }
 
 /**

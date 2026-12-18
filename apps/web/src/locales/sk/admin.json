@@ -360,6 +360,35 @@
         "pinLength": "PIN musí mať 4 až 8 číslic."
       }
     },
+    "buffetPin": {
+      "eyebrow": "PRÍSTUP BUFETU",
+      "title": "Spoločný PIN bufetu",
+      "field": "SPOLOČNÝ PIN BUFETU",
+      "isSet": "PIN bufetu je nastavený. Nový PIN ho nahradí.",
+      "reveal": "Zobraziť aktuálny PIN bufetu",
+      "revealing": "Načítava sa PIN bufetu…",
+      "conceal": "Skryť aktuálny PIN bufetu",
+      "current": "AKTUÁLNY PIN BUFETU",
+      "currentHint": "Každé zobrazenie PIN-u bufetu sa zapíše do záznamu zmien (bez PIN-u).",
+      "notSet": "PIN bufetu zatiaľ nie je nastavený. Obsluha bufetu sa bez neho nemôže prihlásiť.",
+      "warning": "Zmena PIN-u odhlási celú obsluhu bufetu naraz. Rozhodcov sa netýka.",
+      "hint": "Zadajte 4 až 8 číslic; začiatočné nuly sa zachovajú. Odporúčame 6 až 8 náhodných číslic. Kratší PIN je povolený, ale ľahšie sa uhádne.",
+      "show": "Zobraziť PIN bufetu",
+      "hide": "Skryť PIN bufetu",
+      "generate": "Vygenerovať PIN bufetu",
+      "confirmText": "Naozaj zmeniť PIN? Celá obsluha bufetu sa odhlási a prihlási sa novým PIN-om.",
+      "confirmChange": "Áno, zmeniť PIN bufetu",
+      "cancel": "Zrušiť",
+      "save": "Uložiť PIN bufetu",
+      "saving": "Ukladá sa…",
+      "savedFirst": "PIN je uložený. Obsluha bufetu sa ním môže prihlásiť.",
+      "savedChanged": "PIN je zmenený. Celá obsluha bufetu bola odhlásená a prihlási sa novým PIN-om.",
+      "stale": "Údaje medzitým zmenil iný správca. PIN sa neuložil. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa PIN uložil. Uložte PIN znova. Ak už bol nastavený, obsluha bufetu sa možno bude musieť prihlásiť znova.",
+      "validation": {
+        "pinLength": "PIN musí mať 4 až 8 číslic."
+      }
+    },
     "regSettings": {
       "eyebrow": "REGISTRÁCIA · LIMIT A SCHVAĽOVANIE",
       "title": "Nastavenie registrácie",

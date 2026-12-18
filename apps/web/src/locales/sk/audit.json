@@ -77,6 +77,8 @@
     "tournament_update": "Úprava turnaja",
     "tournament_referee_pin_change": "Zmena PIN rozhodcov",
     "tournament_referee_pin_show": "Zobrazenie PIN rozhodcov",
+    "tournament_buffet_pin_change": "Zmena PIN bufetu",
+    "tournament_buffet_pin_show": "Zobrazenie PIN bufetu",
     "tournament_start": "Turnaj spustený",
     "tournament_complete": "Turnaj ukončený",
     "other": "Iná zmena"

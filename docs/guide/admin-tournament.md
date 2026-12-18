@@ -1,7 +1,7 @@
 # Admin: tournament setup
 
 For the console's setup screen, **Nastavenie** (ADM-002 AC1, ADM-004). It holds the tournament's name,
-venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
+venue and date, the tables (see `admin-tables.md`), the shared referee PIN and the buffet PIN.
 
 ## Change the details
 1. Open **Nastavenie**. The form shows the saved name, venue and date.
@@ -20,6 +20,14 @@ audit log as **Zobrazenie PIN rozhodcov**, without the PIN. The server keeps the
 whose key is `PIN_ENCRYPTION_KEY` in the server's `.env` (PLT-013).
 - **Uložený PIN sa nedá zobraziť. Nastavte nový PIN; nahradí ten starý.** The PIN was set before the copy existed, or the
   key in `.env` changed. Referees can still sign in with it; set a new PIN to be able to show it again.
+
+## Set, change or show the buffet PIN
+Below the referee PIN, **SPOLOČNÝ PIN BUFETU** works the same way (BUF-001): 4 to 8 digits, **Uložiť PIN bufetu**, and
+**Zobraziť aktuálny PIN bufetu** once one is set. It is independent: the referee PIN never opens the buffet and the
+buffet PIN never opens the referees' sign-in. Changing it signs every buffet volunteer of this tournament out; referees
+stay signed in. A volunteer signs in at `/api/buffet/t/<id>/signin` with the PIN and their name (the buffet page comes
+with #1090). One phone holds one PIN role: signing in as buffet ends that phone's referee session, and the other way
+round (BUF-011).
 
 ## What the screen tells you
 - **Nič sa nezmenilo.** The form has the saved values, so nothing is sent.
