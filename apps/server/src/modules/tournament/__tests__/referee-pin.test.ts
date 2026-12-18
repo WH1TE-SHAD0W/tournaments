@@ -209,4 +209,16 @@ describe('ADM-004: the shared referee PIN, set and changed through the real admi
       await cleanup();
     }
   });
+
+  it("REG-001 AC1: the admin read names the tournament's id, from which the QR address /t/<id>/register is built (#1030)", async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tournament = await getOrCreateTournament(db);
+      const { admin } = server(db);
+      const view = (await readView(admin)) as { id?: unknown };
+      expect(view.id).toBe(tournament.id);
+    } finally {
+      await cleanup();
+    }
+  });
 });

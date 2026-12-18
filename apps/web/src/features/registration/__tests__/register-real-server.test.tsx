@@ -194,7 +194,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     renderForm();
     await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-from-server']));
     await fillAndSubmit('Eva Baláková', '30', 'Žena');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     // The later tests count their own rows: this test's player is removed again.
     await database.db.delete(players);
   }, 30_000);
@@ -227,7 +227,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     await waitFor(() => expect(sitekeysSeen).toEqual(['made-up-site-key-after-retry']));
     expect(configCalls).toBe(2);
     await fillAndSubmit('Ján Novák', '41', 'Muž');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     await database.db.delete(players);
   }, 30_000);
 
@@ -236,7 +236,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     renderForm();
     await fillAndSubmit('Jakub Kováč', '25', 'Muž');
 
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toMatch(/^\/player\?token=.+/);
     const rows = await database.db.select().from(players);
     expect(rows.map((r) => r.name)).toEqual(['Jakub Kováč']);
@@ -255,7 +255,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
 
     fireEvent.submit(document.querySelector('form')!);
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
 
     // The refusal and the success are two attempts with two request ids.
     const [refusedId, retryId] = requestIds.slice(-2);
@@ -269,7 +269,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     renderForm();
     await fillAndSubmit('Peter Novák', '40', 'Muž');
 
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     const rows = await database.db.select().from(players);
     expect(rows.map((r) => r.name).sort()).toEqual(['Jakub Kováč', 'Mária Horváthová', 'Peter Novák']);
   }, 30_000);
@@ -286,7 +286,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     renderForm();
     await waitFor(() => expect(requestIds.length).toBeGreaterThan(0));
     await fillAndSubmit('Ľubomír Sloboda', '29', 'Muž');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     expect(screen.queryByLabelText(/phoneLabel/)).toBeNull();
     expect(screen.queryByLabelText(/emailLabel/)).toBeNull();
     const row = (await database.db.select().from(players)).find((r) => r.name === 'Ľubomír Sloboda');
@@ -303,7 +303,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     fireEvent.change(screen.getByLabelText(/phoneLabel/), { target: { value: '+421 900 123 456' } });
     fireEvent.change(screen.getByLabelText(/emailLabel/), { target: { value: 'dana.kovacova@example.test' } });
     await fillAndSubmit('Dana Kováčová', '33', 'Žena');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     const row = (await database.db.select().from(players)).find((r) => r.name === 'Dana Kováčová');
     expect(row?.phone).toBe('+421 900 123 456');
     expect(row?.email).toBe('dana.kovacova@example.test');
@@ -323,7 +323,7 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
     expect((await database.db.select().from(players)).filter((r) => r.name === 'Katarína Šimková')).toHaveLength(1);
 
     fireEvent.submit(document.querySelector('form')!);
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     const rows = (await database.db.select().from(players)).filter((r) => r.name === 'Katarína Šimková');
     expect(rows).toHaveLength(1);
     // The server replayed the first answer: the link is the one of the lost answer.
@@ -388,7 +388,7 @@ describe('REG-002 AC4: lost connection', () => {
     expect(resetSpy).not.toHaveBeenCalled();
 
     fireEvent.submit(document.querySelector('form')!);
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe(seen[1]);
     cleanup();

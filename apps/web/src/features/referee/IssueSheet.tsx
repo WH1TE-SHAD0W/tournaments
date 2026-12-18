@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ export function IssueSheet({
 }) {
   const { t } = useTranslation("referee");
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const sheet = useRef<HTMLElement>(null);
   const [kind, setKind] = useState<IssueKind | "">("");
@@ -80,7 +82,7 @@ export function IssueSheet({
     pending.current = null;
     setRetry(false);
     if (answer.code === "SESSION") {
-      void navigate({ to: "/referee/pin", replace: true });
+      void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
       return;
     }
     if (answer.code === "INVALID_STATE") {

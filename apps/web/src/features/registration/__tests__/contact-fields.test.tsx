@@ -226,7 +226,7 @@ describe('REG-002 AC1: optional phone and email fields', () => {
     fireEvent.change(screen.getByLabelText(/phoneLabel/), { target: { value: PHONE } });
     fireEvent.change(screen.getByLabelText(/emailLabel/), { target: { value: EMAIL } });
     submit();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     const stored = JSON.stringify([...Object.entries(localStorage), ...Object.entries(sessionStorage)]);
     expect(stored).not.toContain('421');
     expect(stored).not.toContain('example.test');

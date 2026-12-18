@@ -100,7 +100,7 @@ let widgetDrawn = 0;
 
     await waitFor(() => {
       // The token is stored, not put in the address (web rules item 8).
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' });
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } });
     });
 
     expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toBe(
@@ -122,7 +122,7 @@ let widgetDrawn = 0;
     expect(screen.getByText(`${window.location.origin}/player?token=tok_confirm_999`)).toBeTruthy();
 
     const profileLink = screen.getByRole('link', { name: /openProfileLink/ });
-    expect(profileLink.getAttribute('href')).toBe('/player?token=tok_confirm_999');
+    expect(profileLink.getAttribute('href')).toBe('/t/$tournamentId/player?token=tok_confirm_999');
 
     const qrSvg = document.querySelector('svg[aria-label="qrCardTitle"]');
     expect(qrSvg).toBeTruthy();
@@ -143,6 +143,6 @@ let widgetDrawn = 0;
       screen.getByText(`${window.location.origin}/player?token=tok_from_storage_777`),
     ).toBeTruthy();
     const profileLink = screen.getByRole('link', { name: /openProfileLink/ });
-    expect(profileLink.getAttribute('href')).toBe('/player?token=tok_from_storage_777');
+    expect(profileLink.getAttribute('href')).toBe('/t/$tournamentId/player?token=tok_from_storage_777');
   });
 });

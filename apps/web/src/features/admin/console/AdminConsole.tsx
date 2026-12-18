@@ -7,6 +7,7 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { adminKey, adminRequest } from '../admin-api';
+import { fetchSetup, setupKey } from '../../setup/setup-api';
 import { getSessionUser, isPlatformAdmin, signOut } from '../auth-api';
 import { SectionHelp } from './SectionHelp';
 import { ADMIN_SECTIONS } from './sections';
@@ -42,6 +43,9 @@ export function AdminConsole() {
   const [signingOut, setSigningOut] = useState(false);
 
   const tournament = useQuery({ queryKey: adminKey('tournament'), queryFn: () => adminRequest(queryClient, fetchTournament), retry: false, staleTime: 60_000 });
+  // #1030: the referee link goes to this tournament's referee site, so it waits for the tournament's id.
+  const setup = useQuery({ queryKey: setupKey, queryFn: () => adminRequest(queryClient, fetchSetup), retry: false, staleTime: 60_000 });
+  const tournamentId = setup.data?.id;
   // Shown only when the session answer gives a name or an email.
   const user = useQuery({ queryKey: adminKey('user'), queryFn: getSessionUser, retry: false, gcTime: 0 });
 
@@ -90,9 +94,11 @@ export function AdminConsole() {
         </div>
         <div className="admin-header-actions">
           {user.data && <span className="admin-user">{user.data}</span>}
-          <Link to="/referee" className="admin-referee-link">
-            {t('console.refereeLink')} <ArrowRight aria-hidden="true" />
-          </Link>
+          {tournamentId && (
+            <Link to="/t/$tournamentId/referee" params={{ tournamentId }} className="admin-referee-link">
+              {t('console.refereeLink')} <ArrowRight aria-hidden="true" />
+            </Link>
+          )}
           <button type="button" className="admin-signout" onClick={() => void handleSignOut()} disabled={signingOut}>
             {t('console.signOut')}
           </button>

@@ -1,3 +1,4 @@
+import { useTournamentId } from '@/lib/tournament-path';
 import '../dashboard/dashboard.css';
 import './tv.css';
 import { useEffect, useState } from 'react';
@@ -54,6 +55,7 @@ function useClock(now: () => number): { elapsed: number; at: number } {
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
+  const tournamentId = useTournamentId();
   const tournament = useTournament().data;
   const tables = useQuery({
     queryKey: liveKeys.tables(),
@@ -149,7 +151,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
       <footer className="tv-footer">
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span> {t('brand.series')}</span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
-        <Link className="tv-exit" to="/tables">
+        <Link className="tv-exit" to="/t/$tournamentId/tables" params={{ tournamentId }}>
           <X aria-hidden="true" />
           {t('exit')}
         </Link>

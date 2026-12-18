@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ export function RetireSheet({
 }) {
   const { t } = useTranslation("referee");
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const sheet = useRef<HTMLElement>(null);
   const [retiring, setRetiring] = useState<Side | null>(null);
@@ -53,7 +55,7 @@ export function RetireSheet({
   const leaveWith = (text: string, tone: "status" | "alert") => {
     rememberVisitNotice(text, tone);
     void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-    void navigate({ to: "/referee", ignoreBlocker: true });
+    void navigate({ to: "/t/$tournamentId/referee", params: { tournamentId }, ignoreBlocker: true });
   };
 
   const send = async () => {
@@ -84,7 +86,7 @@ export function RetireSheet({
     pending.current = null;
     setRetry(false);
     if (answer.code === "SESSION") {
-      void navigate({ to: "/referee/pin", replace: true });
+      void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
       return;
     }
     if (answer.code === "STALE_VERSION") {

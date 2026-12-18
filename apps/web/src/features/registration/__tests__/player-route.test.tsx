@@ -40,7 +40,8 @@ describe('REG-003 AC1: /player route reads stored personal link', () => {
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith({
-        to: '/player',
+        to: '/t/$tournamentId/player',
+        params: { tournamentId: '' },
         search: { token: 'stored_player_tok' },
         replace: true,
       });

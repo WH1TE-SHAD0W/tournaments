@@ -22,5 +22,11 @@
     "retry": "Skúsiť znova",
     "loading": "Načítavam turnaje…",
     "open": "Otvoriť turnaj {{name}}"
+  },
+  "notFound": {
+    "eyebrow": "STRÁNKA NEEXISTUJE",
+    "title": "Turnaj sa nenašiel",
+    "text": "Táto adresa nevedie k žiadnemu turnaju. Skontrolujte odkaz alebo si turnaj vyberte zo zoznamu.",
+    "list": "Zoznam turnajov"
   }
 }

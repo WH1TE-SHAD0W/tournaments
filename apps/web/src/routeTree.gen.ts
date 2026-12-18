@@ -10,18 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as PlayerRouteImport } from './routes/player'
-import { Route as RefereeRouteImport } from './routes/referee'
-import { Route as RegisterRouteImport } from './routes/register'
 import { Route as TurnajeRouteImport } from './routes/turnaje'
-import { Route as TvRouteImport } from './routes/tv'
-import { Route as PublicGroupsRouteImport } from './routes/_public.groups'
-import { Route as PublicMatchesRouteImport } from './routes/_public.matches'
-import { Route as PublicPlayerViewRouteImport } from './routes/_public.player-view'
-import { Route as PublicPlayoffsRouteImport } from './routes/_public.playoffs'
-import { Route as PublicTablesRouteImport } from './routes/_public.tables'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountsRouteImport } from './routes/admin.accounts'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
@@ -39,20 +29,28 @@ import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-pa
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
 import { Route as AdminSignUpRouteImport } from './routes/admin_.sign-up'
 import { Route as AdminVerifyEmailRouteImport } from './routes/admin_.verify-email'
-import { Route as RefereeIndexRouteImport } from './routes/referee.index'
-import { Route as RefereePinRouteImport } from './routes/referee.pin'
-import { Route as RegisterIndexRouteImport } from './routes/register.index'
-import { Route as RefereeMatchIdRouteImport } from './routes/referee.match.$id'
-import { Route as RegisterConfirmationIndexRouteImport } from './routes/register.confirmation.index'
-import { Route as RegisterConfirmationSplatRouteImport } from './routes/register.confirmation.$'
+import { Route as TTournamentIdRouteImport } from './routes/t.$tournamentId'
+import { Route as TTournamentIdIndexRouteImport } from './routes/t.$tournamentId.index'
+import { Route as TTournamentIdPublicRouteImport } from './routes/t.$tournamentId._public'
+import { Route as TTournamentIdPlayerRouteImport } from './routes/t.$tournamentId.player'
+import { Route as TTournamentIdRefereeRouteImport } from './routes/t.$tournamentId.referee'
+import { Route as TTournamentIdRegisterRouteImport } from './routes/t.$tournamentId.register'
+import { Route as TTournamentIdTvRouteImport } from './routes/t.$tournamentId.tv'
+import { Route as TTournamentIdPublicGroupsRouteImport } from './routes/t.$tournamentId._public.groups'
+import { Route as TTournamentIdPublicMatchesRouteImport } from './routes/t.$tournamentId._public.matches'
+import { Route as TTournamentIdPublicPlayerViewRouteImport } from './routes/t.$tournamentId._public.player-view'
+import { Route as TTournamentIdPublicPlayoffsRouteImport } from './routes/t.$tournamentId._public.playoffs'
+import { Route as TTournamentIdPublicTablesRouteImport } from './routes/t.$tournamentId._public.tables'
+import { Route as TTournamentIdRefereeIndexRouteImport } from './routes/t.$tournamentId.referee.index'
+import { Route as TTournamentIdRefereePinRouteImport } from './routes/t.$tournamentId.referee.pin'
+import { Route as TTournamentIdRegisterIndexRouteImport } from './routes/t.$tournamentId.register.index'
+import { Route as TTournamentIdRefereeMatchIdRouteImport } from './routes/t.$tournamentId.referee.match.$id'
+import { Route as TTournamentIdRegisterConfirmationIndexRouteImport } from './routes/t.$tournamentId.register.confirmation.index'
+import { Route as TTournamentIdRegisterConfirmationSplatRouteImport } from './routes/t.$tournamentId.register.confirmation.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PublicRoute = PublicRouteImport.update({
-  id: '/_public',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -60,55 +58,10 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PlayerRoute = PlayerRouteImport.update({
-  id: '/player',
-  path: '/player',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RefereeRoute = RefereeRouteImport.update({
-  id: '/referee',
-  path: '/referee',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RegisterRoute = RegisterRouteImport.update({
-  id: '/register',
-  path: '/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TurnajeRoute = TurnajeRouteImport.update({
   id: '/turnaje',
   path: '/turnaje',
   getParentRoute: () => rootRouteImport,
-} as any)
-const TvRoute = TvRouteImport.update({
-  id: '/tv',
-  path: '/tv',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PublicGroupsRoute = PublicGroupsRouteImport.update({
-  id: '/groups',
-  path: '/groups',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicMatchesRoute = PublicMatchesRouteImport.update({
-  id: '/matches',
-  path: '/matches',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicPlayerViewRoute = PublicPlayerViewRouteImport.update({
-  id: '/player-view',
-  path: '/player-view',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicPlayoffsRoute = PublicPlayoffsRouteImport.update({
-  id: '/playoffs',
-  path: '/playoffs',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicTablesRoute = PublicTablesRouteImport.update({
-  id: '/tables',
-  path: '/tables',
-  getParentRoute: () => PublicRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
@@ -195,52 +148,110 @@ const AdminVerifyEmailRoute = AdminVerifyEmailRouteImport.update({
   path: '/admin/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RefereeIndexRoute = RefereeIndexRouteImport.update({
+const TTournamentIdRoute = TTournamentIdRouteImport.update({
+  id: '/t/$tournamentId',
+  path: '/t/$tournamentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TTournamentIdIndexRoute = TTournamentIdIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => RefereeRoute,
+  getParentRoute: () => TTournamentIdRoute,
 } as any)
-const RefereePinRoute = RefereePinRouteImport.update({
+const TTournamentIdPublicRoute = TTournamentIdPublicRouteImport.update({
+  id: '/_public',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdPlayerRoute = TTournamentIdPlayerRouteImport.update({
+  id: '/player',
+  path: '/player',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdRefereeRoute = TTournamentIdRefereeRouteImport.update({
+  id: '/referee',
+  path: '/referee',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdRegisterRoute = TTournamentIdRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdTvRoute = TTournamentIdTvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
+  getParentRoute: () => TTournamentIdRoute,
+} as any)
+const TTournamentIdPublicGroupsRoute =
+  TTournamentIdPublicGroupsRouteImport.update({
+    id: '/groups',
+    path: '/groups',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
+const TTournamentIdPublicMatchesRoute =
+  TTournamentIdPublicMatchesRouteImport.update({
+    id: '/matches',
+    path: '/matches',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
+const TTournamentIdPublicPlayerViewRoute =
+  TTournamentIdPublicPlayerViewRouteImport.update({
+    id: '/player-view',
+    path: '/player-view',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
+const TTournamentIdPublicPlayoffsRoute =
+  TTournamentIdPublicPlayoffsRouteImport.update({
+    id: '/playoffs',
+    path: '/playoffs',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
+const TTournamentIdPublicTablesRoute =
+  TTournamentIdPublicTablesRouteImport.update({
+    id: '/tables',
+    path: '/tables',
+    getParentRoute: () => TTournamentIdPublicRoute,
+  } as any)
+const TTournamentIdRefereeIndexRoute =
+  TTournamentIdRefereeIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => TTournamentIdRefereeRoute,
+  } as any)
+const TTournamentIdRefereePinRoute = TTournamentIdRefereePinRouteImport.update({
   id: '/pin',
   path: '/pin',
-  getParentRoute: () => RefereeRoute,
+  getParentRoute: () => TTournamentIdRefereeRoute,
 } as any)
-const RegisterIndexRoute = RegisterIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => RegisterRoute,
-} as any)
-const RefereeMatchIdRoute = RefereeMatchIdRouteImport.update({
-  id: '/match/$id',
-  path: '/match/$id',
-  getParentRoute: () => RefereeRoute,
-} as any)
-const RegisterConfirmationIndexRoute =
-  RegisterConfirmationIndexRouteImport.update({
+const TTournamentIdRegisterIndexRoute =
+  TTournamentIdRegisterIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => TTournamentIdRegisterRoute,
+  } as any)
+const TTournamentIdRefereeMatchIdRoute =
+  TTournamentIdRefereeMatchIdRouteImport.update({
+    id: '/match/$id',
+    path: '/match/$id',
+    getParentRoute: () => TTournamentIdRefereeRoute,
+  } as any)
+const TTournamentIdRegisterConfirmationIndexRoute =
+  TTournamentIdRegisterConfirmationIndexRouteImport.update({
     id: '/confirmation/',
     path: '/confirmation/',
-    getParentRoute: () => RegisterRoute,
+    getParentRoute: () => TTournamentIdRegisterRoute,
   } as any)
-const RegisterConfirmationSplatRoute =
-  RegisterConfirmationSplatRouteImport.update({
+const TTournamentIdRegisterConfirmationSplatRoute =
+  TTournamentIdRegisterConfirmationSplatRouteImport.update({
     id: '/confirmation/$',
     path: '/confirmation/$',
-    getParentRoute: () => RegisterRoute,
+    getParentRoute: () => TTournamentIdRegisterRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRouteWithChildren
-  '/register': typeof RegisterRouteWithChildren
   '/turnaje': typeof TurnajeRoute
-  '/tv': typeof TvRoute
-  '/groups': typeof PublicGroupsRoute
-  '/matches': typeof PublicMatchesRoute
-  '/player-view': typeof PublicPlayerViewRoute
-  '/playoffs': typeof PublicPlayoffsRoute
-  '/tables': typeof PublicTablesRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
@@ -257,24 +268,28 @@ export interface FileRoutesByFullPath {
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/sign-up': typeof AdminSignUpRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
-  '/referee/pin': typeof RefereePinRoute
+  '/t/$tournamentId': typeof TTournamentIdRouteWithChildren
   '/admin/': typeof AdminIndexRoute
-  '/referee/': typeof RefereeIndexRoute
-  '/register/': typeof RegisterIndexRoute
-  '/referee/match/$id': typeof RefereeMatchIdRoute
-  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
-  '/register/confirmation/': typeof RegisterConfirmationIndexRoute
+  '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
+  '/t/$tournamentId/referee': typeof TTournamentIdRefereeRouteWithChildren
+  '/t/$tournamentId/register': typeof TTournamentIdRegisterRouteWithChildren
+  '/t/$tournamentId/tv': typeof TTournamentIdTvRoute
+  '/t/$tournamentId/': typeof TTournamentIdIndexRoute
+  '/t/$tournamentId/groups': typeof TTournamentIdPublicGroupsRoute
+  '/t/$tournamentId/matches': typeof TTournamentIdPublicMatchesRoute
+  '/t/$tournamentId/player-view': typeof TTournamentIdPublicPlayerViewRoute
+  '/t/$tournamentId/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/tables': typeof TTournamentIdPublicTablesRoute
+  '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
+  '/t/$tournamentId/referee/': typeof TTournamentIdRefereeIndexRoute
+  '/t/$tournamentId/register/': typeof TTournamentIdRegisterIndexRoute
+  '/t/$tournamentId/referee/match/$id': typeof TTournamentIdRefereeMatchIdRoute
+  '/t/$tournamentId/register/confirmation/$': typeof TTournamentIdRegisterConfirmationSplatRoute
+  '/t/$tournamentId/register/confirmation/': typeof TTournamentIdRegisterConfirmationIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/player': typeof PlayerRoute
   '/turnaje': typeof TurnajeRoute
-  '/tv': typeof TvRoute
-  '/groups': typeof PublicGroupsRoute
-  '/matches': typeof PublicMatchesRoute
-  '/player-view': typeof PublicPlayerViewRoute
-  '/playoffs': typeof PublicPlayoffsRoute
-  '/tables': typeof PublicTablesRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
@@ -291,29 +306,27 @@ export interface FileRoutesByTo {
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/sign-up': typeof AdminSignUpRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
-  '/referee/pin': typeof RefereePinRoute
   '/admin': typeof AdminIndexRoute
-  '/referee': typeof RefereeIndexRoute
-  '/register': typeof RegisterIndexRoute
-  '/referee/match/$id': typeof RefereeMatchIdRoute
-  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
-  '/register/confirmation': typeof RegisterConfirmationIndexRoute
+  '/t/$tournamentId': typeof TTournamentIdIndexRoute
+  '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
+  '/t/$tournamentId/tv': typeof TTournamentIdTvRoute
+  '/t/$tournamentId/groups': typeof TTournamentIdPublicGroupsRoute
+  '/t/$tournamentId/matches': typeof TTournamentIdPublicMatchesRoute
+  '/t/$tournamentId/player-view': typeof TTournamentIdPublicPlayerViewRoute
+  '/t/$tournamentId/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/tables': typeof TTournamentIdPublicTablesRoute
+  '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
+  '/t/$tournamentId/referee': typeof TTournamentIdRefereeIndexRoute
+  '/t/$tournamentId/register': typeof TTournamentIdRegisterIndexRoute
+  '/t/$tournamentId/referee/match/$id': typeof TTournamentIdRefereeMatchIdRoute
+  '/t/$tournamentId/register/confirmation/$': typeof TTournamentIdRegisterConfirmationSplatRoute
+  '/t/$tournamentId/register/confirmation': typeof TTournamentIdRegisterConfirmationIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_public': typeof PublicRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
-  '/player': typeof PlayerRoute
-  '/referee': typeof RefereeRouteWithChildren
-  '/register': typeof RegisterRouteWithChildren
   '/turnaje': typeof TurnajeRoute
-  '/tv': typeof TvRoute
-  '/_public/groups': typeof PublicGroupsRoute
-  '/_public/matches': typeof PublicMatchesRoute
-  '/_public/player-view': typeof PublicPlayerViewRoute
-  '/_public/playoffs': typeof PublicPlayoffsRoute
-  '/_public/tables': typeof PublicTablesRoute
   '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
@@ -330,29 +343,32 @@ export interface FileRoutesById {
   '/admin_/sign-in': typeof AdminSignInRoute
   '/admin_/sign-up': typeof AdminSignUpRoute
   '/admin_/verify-email': typeof AdminVerifyEmailRoute
-  '/referee/pin': typeof RefereePinRoute
+  '/t/$tournamentId': typeof TTournamentIdRouteWithChildren
   '/admin/': typeof AdminIndexRoute
-  '/referee/': typeof RefereeIndexRoute
-  '/register/': typeof RegisterIndexRoute
-  '/referee/match/$id': typeof RefereeMatchIdRoute
-  '/register/confirmation/$': typeof RegisterConfirmationSplatRoute
-  '/register/confirmation/': typeof RegisterConfirmationIndexRoute
+  '/t/$tournamentId/_public': typeof TTournamentIdPublicRouteWithChildren
+  '/t/$tournamentId/player': typeof TTournamentIdPlayerRoute
+  '/t/$tournamentId/referee': typeof TTournamentIdRefereeRouteWithChildren
+  '/t/$tournamentId/register': typeof TTournamentIdRegisterRouteWithChildren
+  '/t/$tournamentId/tv': typeof TTournamentIdTvRoute
+  '/t/$tournamentId/': typeof TTournamentIdIndexRoute
+  '/t/$tournamentId/_public/groups': typeof TTournamentIdPublicGroupsRoute
+  '/t/$tournamentId/_public/matches': typeof TTournamentIdPublicMatchesRoute
+  '/t/$tournamentId/_public/player-view': typeof TTournamentIdPublicPlayerViewRoute
+  '/t/$tournamentId/_public/playoffs': typeof TTournamentIdPublicPlayoffsRoute
+  '/t/$tournamentId/_public/tables': typeof TTournamentIdPublicTablesRoute
+  '/t/$tournamentId/referee/pin': typeof TTournamentIdRefereePinRoute
+  '/t/$tournamentId/referee/': typeof TTournamentIdRefereeIndexRoute
+  '/t/$tournamentId/register/': typeof TTournamentIdRegisterIndexRoute
+  '/t/$tournamentId/referee/match/$id': typeof TTournamentIdRefereeMatchIdRoute
+  '/t/$tournamentId/register/confirmation/$': typeof TTournamentIdRegisterConfirmationSplatRoute
+  '/t/$tournamentId/register/confirmation/': typeof TTournamentIdRegisterConfirmationIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/admin'
-    | '/player'
-    | '/referee'
-    | '/register'
     | '/turnaje'
-    | '/tv'
-    | '/groups'
-    | '/matches'
-    | '/player-view'
-    | '/playoffs'
-    | '/tables'
     | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
@@ -369,24 +385,28 @@ export interface FileRouteTypes {
     | '/admin/sign-in'
     | '/admin/sign-up'
     | '/admin/verify-email'
-    | '/referee/pin'
+    | '/t/$tournamentId'
     | '/admin/'
-    | '/referee/'
-    | '/register/'
-    | '/referee/match/$id'
-    | '/register/confirmation/$'
-    | '/register/confirmation/'
+    | '/t/$tournamentId/player'
+    | '/t/$tournamentId/referee'
+    | '/t/$tournamentId/register'
+    | '/t/$tournamentId/tv'
+    | '/t/$tournamentId/'
+    | '/t/$tournamentId/groups'
+    | '/t/$tournamentId/matches'
+    | '/t/$tournamentId/player-view'
+    | '/t/$tournamentId/playoffs'
+    | '/t/$tournamentId/tables'
+    | '/t/$tournamentId/referee/pin'
+    | '/t/$tournamentId/referee/'
+    | '/t/$tournamentId/register/'
+    | '/t/$tournamentId/referee/match/$id'
+    | '/t/$tournamentId/register/confirmation/$'
+    | '/t/$tournamentId/register/confirmation/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/player'
     | '/turnaje'
-    | '/tv'
-    | '/groups'
-    | '/matches'
-    | '/player-view'
-    | '/playoffs'
-    | '/tables'
     | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
@@ -403,28 +423,26 @@ export interface FileRouteTypes {
     | '/admin/sign-in'
     | '/admin/sign-up'
     | '/admin/verify-email'
-    | '/referee/pin'
     | '/admin'
-    | '/referee'
-    | '/register'
-    | '/referee/match/$id'
-    | '/register/confirmation/$'
-    | '/register/confirmation'
+    | '/t/$tournamentId'
+    | '/t/$tournamentId/player'
+    | '/t/$tournamentId/tv'
+    | '/t/$tournamentId/groups'
+    | '/t/$tournamentId/matches'
+    | '/t/$tournamentId/player-view'
+    | '/t/$tournamentId/playoffs'
+    | '/t/$tournamentId/tables'
+    | '/t/$tournamentId/referee/pin'
+    | '/t/$tournamentId/referee'
+    | '/t/$tournamentId/register'
+    | '/t/$tournamentId/referee/match/$id'
+    | '/t/$tournamentId/register/confirmation/$'
+    | '/t/$tournamentId/register/confirmation'
   id:
     | '__root__'
     | '/'
-    | '/_public'
     | '/admin'
-    | '/player'
-    | '/referee'
-    | '/register'
     | '/turnaje'
-    | '/tv'
-    | '/_public/groups'
-    | '/_public/matches'
-    | '/_public/player-view'
-    | '/_public/playoffs'
-    | '/_public/tables'
     | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
@@ -441,30 +459,38 @@ export interface FileRouteTypes {
     | '/admin_/sign-in'
     | '/admin_/sign-up'
     | '/admin_/verify-email'
-    | '/referee/pin'
+    | '/t/$tournamentId'
     | '/admin/'
-    | '/referee/'
-    | '/register/'
-    | '/referee/match/$id'
-    | '/register/confirmation/$'
-    | '/register/confirmation/'
+    | '/t/$tournamentId/_public'
+    | '/t/$tournamentId/player'
+    | '/t/$tournamentId/referee'
+    | '/t/$tournamentId/register'
+    | '/t/$tournamentId/tv'
+    | '/t/$tournamentId/'
+    | '/t/$tournamentId/_public/groups'
+    | '/t/$tournamentId/_public/matches'
+    | '/t/$tournamentId/_public/player-view'
+    | '/t/$tournamentId/_public/playoffs'
+    | '/t/$tournamentId/_public/tables'
+    | '/t/$tournamentId/referee/pin'
+    | '/t/$tournamentId/referee/'
+    | '/t/$tournamentId/register/'
+    | '/t/$tournamentId/referee/match/$id'
+    | '/t/$tournamentId/register/confirmation/$'
+    | '/t/$tournamentId/register/confirmation/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  PublicRoute: typeof PublicRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
-  PlayerRoute: typeof PlayerRoute
-  RefereeRoute: typeof RefereeRouteWithChildren
-  RegisterRoute: typeof RegisterRouteWithChildren
   TurnajeRoute: typeof TurnajeRoute
-  TvRoute: typeof TvRoute
   AdminEmailVerifiedRoute: typeof AdminEmailVerifiedRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSignInRoute: typeof AdminSignInRoute
   AdminSignUpRoute: typeof AdminSignUpRoute
   AdminVerifyEmailRoute: typeof AdminVerifyEmailRoute
+  TTournamentIdRoute: typeof TTournamentIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -476,39 +502,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_public': {
-      id: '/_public'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof PublicRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin': {
       id: '/admin'
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/player': {
-      id: '/player'
-      path: '/player'
-      fullPath: '/player'
-      preLoaderRoute: typeof PlayerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/referee': {
-      id: '/referee'
-      path: '/referee'
-      fullPath: '/referee'
-      preLoaderRoute: typeof RefereeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/register': {
-      id: '/register'
-      path: '/register'
-      fullPath: '/register'
-      preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/turnaje': {
@@ -517,48 +515,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/turnaje'
       preLoaderRoute: typeof TurnajeRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/tv': {
-      id: '/tv'
-      path: '/tv'
-      fullPath: '/tv'
-      preLoaderRoute: typeof TvRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_public/groups': {
-      id: '/_public/groups'
-      path: '/groups'
-      fullPath: '/groups'
-      preLoaderRoute: typeof PublicGroupsRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/matches': {
-      id: '/_public/matches'
-      path: '/matches'
-      fullPath: '/matches'
-      preLoaderRoute: typeof PublicMatchesRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/player-view': {
-      id: '/_public/player-view'
-      path: '/player-view'
-      fullPath: '/player-view'
-      preLoaderRoute: typeof PublicPlayerViewRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/playoffs': {
-      id: '/_public/playoffs'
-      path: '/playoffs'
-      fullPath: '/playoffs'
-      preLoaderRoute: typeof PublicPlayoffsRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/tables': {
-      id: '/_public/tables'
-      path: '/tables'
-      fullPath: '/tables'
-      preLoaderRoute: typeof PublicTablesRouteImport
-      parentRoute: typeof PublicRoute
     }
     '/admin/': {
       id: '/admin/'
@@ -679,69 +635,134 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/referee/': {
-      id: '/referee/'
-      path: '/'
-      fullPath: '/referee/'
-      preLoaderRoute: typeof RefereeIndexRouteImport
-      parentRoute: typeof RefereeRoute
+    '/t/$tournamentId': {
+      id: '/t/$tournamentId'
+      path: '/t/$tournamentId'
+      fullPath: '/t/$tournamentId'
+      preLoaderRoute: typeof TTournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/referee/pin': {
-      id: '/referee/pin'
+    '/t/$tournamentId/': {
+      id: '/t/$tournamentId/'
+      path: '/'
+      fullPath: '/t/$tournamentId/'
+      preLoaderRoute: typeof TTournamentIdIndexRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/_public': {
+      id: '/t/$tournamentId/_public'
+      path: ''
+      fullPath: '/t/$tournamentId'
+      preLoaderRoute: typeof TTournamentIdPublicRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/player': {
+      id: '/t/$tournamentId/player'
+      path: '/player'
+      fullPath: '/t/$tournamentId/player'
+      preLoaderRoute: typeof TTournamentIdPlayerRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/referee': {
+      id: '/t/$tournamentId/referee'
+      path: '/referee'
+      fullPath: '/t/$tournamentId/referee'
+      preLoaderRoute: typeof TTournamentIdRefereeRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/register': {
+      id: '/t/$tournamentId/register'
+      path: '/register'
+      fullPath: '/t/$tournamentId/register'
+      preLoaderRoute: typeof TTournamentIdRegisterRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/tv': {
+      id: '/t/$tournamentId/tv'
+      path: '/tv'
+      fullPath: '/t/$tournamentId/tv'
+      preLoaderRoute: typeof TTournamentIdTvRouteImport
+      parentRoute: typeof TTournamentIdRoute
+    }
+    '/t/$tournamentId/_public/groups': {
+      id: '/t/$tournamentId/_public/groups'
+      path: '/groups'
+      fullPath: '/t/$tournamentId/groups'
+      preLoaderRoute: typeof TTournamentIdPublicGroupsRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
+    '/t/$tournamentId/_public/matches': {
+      id: '/t/$tournamentId/_public/matches'
+      path: '/matches'
+      fullPath: '/t/$tournamentId/matches'
+      preLoaderRoute: typeof TTournamentIdPublicMatchesRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
+    '/t/$tournamentId/_public/player-view': {
+      id: '/t/$tournamentId/_public/player-view'
+      path: '/player-view'
+      fullPath: '/t/$tournamentId/player-view'
+      preLoaderRoute: typeof TTournamentIdPublicPlayerViewRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
+    '/t/$tournamentId/_public/playoffs': {
+      id: '/t/$tournamentId/_public/playoffs'
+      path: '/playoffs'
+      fullPath: '/t/$tournamentId/playoffs'
+      preLoaderRoute: typeof TTournamentIdPublicPlayoffsRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
+    '/t/$tournamentId/_public/tables': {
+      id: '/t/$tournamentId/_public/tables'
+      path: '/tables'
+      fullPath: '/t/$tournamentId/tables'
+      preLoaderRoute: typeof TTournamentIdPublicTablesRouteImport
+      parentRoute: typeof TTournamentIdPublicRoute
+    }
+    '/t/$tournamentId/referee/': {
+      id: '/t/$tournamentId/referee/'
+      path: '/'
+      fullPath: '/t/$tournamentId/referee/'
+      preLoaderRoute: typeof TTournamentIdRefereeIndexRouteImport
+      parentRoute: typeof TTournamentIdRefereeRoute
+    }
+    '/t/$tournamentId/referee/pin': {
+      id: '/t/$tournamentId/referee/pin'
       path: '/pin'
-      fullPath: '/referee/pin'
-      preLoaderRoute: typeof RefereePinRouteImport
-      parentRoute: typeof RefereeRoute
+      fullPath: '/t/$tournamentId/referee/pin'
+      preLoaderRoute: typeof TTournamentIdRefereePinRouteImport
+      parentRoute: typeof TTournamentIdRefereeRoute
     }
-    '/register/': {
-      id: '/register/'
+    '/t/$tournamentId/register/': {
+      id: '/t/$tournamentId/register/'
       path: '/'
-      fullPath: '/register/'
-      preLoaderRoute: typeof RegisterIndexRouteImport
-      parentRoute: typeof RegisterRoute
+      fullPath: '/t/$tournamentId/register/'
+      preLoaderRoute: typeof TTournamentIdRegisterIndexRouteImport
+      parentRoute: typeof TTournamentIdRegisterRoute
     }
-    '/referee/match/$id': {
-      id: '/referee/match/$id'
+    '/t/$tournamentId/referee/match/$id': {
+      id: '/t/$tournamentId/referee/match/$id'
       path: '/match/$id'
-      fullPath: '/referee/match/$id'
-      preLoaderRoute: typeof RefereeMatchIdRouteImport
-      parentRoute: typeof RefereeRoute
+      fullPath: '/t/$tournamentId/referee/match/$id'
+      preLoaderRoute: typeof TTournamentIdRefereeMatchIdRouteImport
+      parentRoute: typeof TTournamentIdRefereeRoute
     }
-    '/register/confirmation/': {
-      id: '/register/confirmation/'
+    '/t/$tournamentId/register/confirmation/': {
+      id: '/t/$tournamentId/register/confirmation/'
       path: '/confirmation'
-      fullPath: '/register/confirmation/'
-      preLoaderRoute: typeof RegisterConfirmationIndexRouteImport
-      parentRoute: typeof RegisterRoute
+      fullPath: '/t/$tournamentId/register/confirmation/'
+      preLoaderRoute: typeof TTournamentIdRegisterConfirmationIndexRouteImport
+      parentRoute: typeof TTournamentIdRegisterRoute
     }
-    '/register/confirmation/$': {
-      id: '/register/confirmation/$'
+    '/t/$tournamentId/register/confirmation/$': {
+      id: '/t/$tournamentId/register/confirmation/$'
       path: '/confirmation/$'
-      fullPath: '/register/confirmation/$'
-      preLoaderRoute: typeof RegisterConfirmationSplatRouteImport
-      parentRoute: typeof RegisterRoute
+      fullPath: '/t/$tournamentId/register/confirmation/$'
+      preLoaderRoute: typeof TTournamentIdRegisterConfirmationSplatRouteImport
+      parentRoute: typeof TTournamentIdRegisterRoute
     }
   }
 }
-
-interface PublicRouteChildren {
-  PublicGroupsRoute: typeof PublicGroupsRoute
-  PublicMatchesRoute: typeof PublicMatchesRoute
-  PublicPlayerViewRoute: typeof PublicPlayerViewRoute
-  PublicPlayoffsRoute: typeof PublicPlayoffsRoute
-  PublicTablesRoute: typeof PublicTablesRoute
-}
-
-const PublicRouteChildren: PublicRouteChildren = {
-  PublicGroupsRoute: PublicGroupsRoute,
-  PublicMatchesRoute: PublicMatchesRoute,
-  PublicPlayerViewRoute: PublicPlayerViewRoute,
-  PublicPlayoffsRoute: PublicPlayoffsRoute,
-  PublicTablesRoute: PublicTablesRoute,
-}
-
-const PublicRouteWithChildren =
-  PublicRoute._addFileChildren(PublicRouteChildren)
 
 interface AdminRouteChildren {
   AdminAccountsRoute: typeof AdminAccountsRoute
@@ -773,52 +794,92 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
-interface RefereeRouteChildren {
-  RefereePinRoute: typeof RefereePinRoute
-  RefereeIndexRoute: typeof RefereeIndexRoute
-  RefereeMatchIdRoute: typeof RefereeMatchIdRoute
+interface TTournamentIdPublicRouteChildren {
+  TTournamentIdPublicGroupsRoute: typeof TTournamentIdPublicGroupsRoute
+  TTournamentIdPublicMatchesRoute: typeof TTournamentIdPublicMatchesRoute
+  TTournamentIdPublicPlayerViewRoute: typeof TTournamentIdPublicPlayerViewRoute
+  TTournamentIdPublicPlayoffsRoute: typeof TTournamentIdPublicPlayoffsRoute
+  TTournamentIdPublicTablesRoute: typeof TTournamentIdPublicTablesRoute
 }
 
-const RefereeRouteChildren: RefereeRouteChildren = {
-  RefereePinRoute: RefereePinRoute,
-  RefereeIndexRoute: RefereeIndexRoute,
-  RefereeMatchIdRoute: RefereeMatchIdRoute,
+const TTournamentIdPublicRouteChildren: TTournamentIdPublicRouteChildren = {
+  TTournamentIdPublicGroupsRoute: TTournamentIdPublicGroupsRoute,
+  TTournamentIdPublicMatchesRoute: TTournamentIdPublicMatchesRoute,
+  TTournamentIdPublicPlayerViewRoute: TTournamentIdPublicPlayerViewRoute,
+  TTournamentIdPublicPlayoffsRoute: TTournamentIdPublicPlayoffsRoute,
+  TTournamentIdPublicTablesRoute: TTournamentIdPublicTablesRoute,
 }
 
-const RefereeRouteWithChildren =
-  RefereeRoute._addFileChildren(RefereeRouteChildren)
+const TTournamentIdPublicRouteWithChildren =
+  TTournamentIdPublicRoute._addFileChildren(TTournamentIdPublicRouteChildren)
 
-interface RegisterRouteChildren {
-  RegisterIndexRoute: typeof RegisterIndexRoute
-  RegisterConfirmationSplatRoute: typeof RegisterConfirmationSplatRoute
-  RegisterConfirmationIndexRoute: typeof RegisterConfirmationIndexRoute
+interface TTournamentIdRefereeRouteChildren {
+  TTournamentIdRefereePinRoute: typeof TTournamentIdRefereePinRoute
+  TTournamentIdRefereeIndexRoute: typeof TTournamentIdRefereeIndexRoute
+  TTournamentIdRefereeMatchIdRoute: typeof TTournamentIdRefereeMatchIdRoute
 }
 
-const RegisterRouteChildren: RegisterRouteChildren = {
-  RegisterIndexRoute: RegisterIndexRoute,
-  RegisterConfirmationSplatRoute: RegisterConfirmationSplatRoute,
-  RegisterConfirmationIndexRoute: RegisterConfirmationIndexRoute,
+const TTournamentIdRefereeRouteChildren: TTournamentIdRefereeRouteChildren = {
+  TTournamentIdRefereePinRoute: TTournamentIdRefereePinRoute,
+  TTournamentIdRefereeIndexRoute: TTournamentIdRefereeIndexRoute,
+  TTournamentIdRefereeMatchIdRoute: TTournamentIdRefereeMatchIdRoute,
 }
 
-const RegisterRouteWithChildren = RegisterRoute._addFileChildren(
-  RegisterRouteChildren,
+const TTournamentIdRefereeRouteWithChildren =
+  TTournamentIdRefereeRoute._addFileChildren(TTournamentIdRefereeRouteChildren)
+
+interface TTournamentIdRegisterRouteChildren {
+  TTournamentIdRegisterIndexRoute: typeof TTournamentIdRegisterIndexRoute
+  TTournamentIdRegisterConfirmationSplatRoute: typeof TTournamentIdRegisterConfirmationSplatRoute
+  TTournamentIdRegisterConfirmationIndexRoute: typeof TTournamentIdRegisterConfirmationIndexRoute
+}
+
+const TTournamentIdRegisterRouteChildren: TTournamentIdRegisterRouteChildren = {
+  TTournamentIdRegisterIndexRoute: TTournamentIdRegisterIndexRoute,
+  TTournamentIdRegisterConfirmationSplatRoute:
+    TTournamentIdRegisterConfirmationSplatRoute,
+  TTournamentIdRegisterConfirmationIndexRoute:
+    TTournamentIdRegisterConfirmationIndexRoute,
+}
+
+const TTournamentIdRegisterRouteWithChildren =
+  TTournamentIdRegisterRoute._addFileChildren(
+    TTournamentIdRegisterRouteChildren,
+  )
+
+interface TTournamentIdRouteChildren {
+  TTournamentIdPublicRoute: typeof TTournamentIdPublicRouteWithChildren
+  TTournamentIdPlayerRoute: typeof TTournamentIdPlayerRoute
+  TTournamentIdRefereeRoute: typeof TTournamentIdRefereeRouteWithChildren
+  TTournamentIdRegisterRoute: typeof TTournamentIdRegisterRouteWithChildren
+  TTournamentIdTvRoute: typeof TTournamentIdTvRoute
+  TTournamentIdIndexRoute: typeof TTournamentIdIndexRoute
+}
+
+const TTournamentIdRouteChildren: TTournamentIdRouteChildren = {
+  TTournamentIdPublicRoute: TTournamentIdPublicRouteWithChildren,
+  TTournamentIdPlayerRoute: TTournamentIdPlayerRoute,
+  TTournamentIdRefereeRoute: TTournamentIdRefereeRouteWithChildren,
+  TTournamentIdRegisterRoute: TTournamentIdRegisterRouteWithChildren,
+  TTournamentIdTvRoute: TTournamentIdTvRoute,
+  TTournamentIdIndexRoute: TTournamentIdIndexRoute,
+}
+
+const TTournamentIdRouteWithChildren = TTournamentIdRoute._addFileChildren(
+  TTournamentIdRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  PublicRoute: PublicRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
-  PlayerRoute: PlayerRoute,
-  RefereeRoute: RefereeRouteWithChildren,
-  RegisterRoute: RegisterRouteWithChildren,
   TurnajeRoute: TurnajeRoute,
-  TvRoute: TvRoute,
   AdminEmailVerifiedRoute: AdminEmailVerifiedRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSignInRoute: AdminSignInRoute,
   AdminSignUpRoute: AdminSignUpRoute,
   AdminVerifyEmailRoute: AdminVerifyEmailRoute,
+  TTournamentIdRoute: TTournamentIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

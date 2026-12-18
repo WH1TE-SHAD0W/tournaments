@@ -1,4 +1,5 @@
 import { hc } from 'hono/client';
+import { scopeApiUrlToPage } from './tournament-path';
 import type { AppType } from '@tournaments/server/rpc';
 import { AppError, type ErrorCode } from '@tournaments/server/lib/errors';
 
@@ -145,7 +146,10 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
   /** Attempts that got no answer, keyed by the content of the request (never by address alone). */
   const unanswered = new Map<string, string>();
 
-  const customFetch: typeof fetch = async (input, init) => {
+  const customFetch: typeof fetch = async (requested, init) => {
+    // A page under `/t/<id>/` calls that tournament's endpoints (#1030, DSH-001 item 4): one rewrite for every route.
+    const input: Parameters<typeof fetch>[0] =
+      typeof requested === 'string' ? scopeApiUrlToPage(requested) : requested instanceof URL ? new URL(scopeApiUrlToPage(requested.toString())) : requested;
     const method = (init?.method ?? 'GET').toUpperCase();
     const isMutation = MUTATIONS.has(method);
 

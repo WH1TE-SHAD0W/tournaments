@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
   buildPersonalLink,
@@ -98,5 +98,43 @@ describe('REG-003 AC1: personal link browser storage helpers', () => {
     });
     expect(result.current.personalLink).toBeNull();
     expect(result.current.token).toBeNull();
+  });
+});
+
+describe('REG-003 AC1, AC5: the personal link belongs to its tournament (#1030)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('REG-003 AC1: under /t/<id>/ the link is /t/<id>/player?token=<token> and is kept for that tournament', () => {
+    window.history.replaceState(null, '', '/t/t1/register');
+    expect(storePersonalLink('tok_synthetic_a')).toBe('/t/t1/player?token=tok_synthetic_a');
+    expect(localStorage.getItem(`${PERSONAL_LINK_STORAGE_KEY}:t1`)).toBe('/t/t1/player?token=tok_synthetic_a');
+    expect(getStoredPersonalLink()).toBe('/t/t1/player?token=tok_synthetic_a');
+    expect(extractTokenFromPersonalLink('https://rally.example.test/t/t1/player?token=tok_synthetic_a')).toBe('tok_synthetic_a');
+    expect(extractTokenFromPersonalLink('/t/t1/tables?token=tok_synthetic_a')).toBeNull();
+  });
+
+  it("REG-003 AC5: another tournament's site never reads, uses or clears the link of the first", () => {
+    window.history.replaceState(null, '', '/t/t1/register');
+    storePersonalLink('tok_synthetic_a');
+    window.history.replaceState(null, '', '/t/t2/player-view');
+    expect(getStoredPersonalToken()).toBeNull();
+    storePersonalLink('tok_synthetic_b');
+    clearStoredPersonalLink();
+    expect(getStoredPersonalToken()).toBeNull();
+    window.history.replaceState(null, '', '/t/t1/player-view');
+    expect(getStoredPersonalLink()).toBe('/t/t1/player?token=tok_synthetic_a');
+  });
+
+  it('REG-003 AC1: a link stored before #1030 (no tournament in it) is read under the tournament site and taken over', () => {
+    localStorage.setItem(PERSONAL_LINK_STORAGE_KEY, '/player?token=tok_synthetic_old');
+    window.history.replaceState(null, '', '/t/t1/player-view');
+    expect(getStoredPersonalLink()).toBe('/t/t1/player?token=tok_synthetic_old');
+    clearStoredPersonalLink();
+    expect(localStorage.getItem(PERSONAL_LINK_STORAGE_KEY)).toBeNull();
   });
 });

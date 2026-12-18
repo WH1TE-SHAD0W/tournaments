@@ -25,12 +25,14 @@ vi.mock('@/lib/api', () => ({
 const TOKEN = 'tok_synthetic_0123456789';
 
 function renderInRouter(live = fakeLiveClient()) {
+  // #1030: the page's tournament is read from the address, as in the browser.
+  window.history.replaceState(null, '', '/t/t1/player-view');
   const root = createRootRoute({ component: () => <Outlet /> });
-  const tab = createRoute({ getParentRoute: () => root, path: '/player-view', component: PlayerViewTab });
-  const player = createRoute({ getParentRoute: () => root, path: '/player', component: () => null });
+  const tab = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId/player-view', component: PlayerViewTab });
+  const player = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId/player', component: () => null });
   const router = createRouter({
     routeTree: root.addChildren([tab, player]),
-    history: createMemoryHistory({ initialEntries: ['/player-view'] }),
+    history: createMemoryHistory({ initialEntries: ['/t/t1/player-view'] }),
   });
   return renderTab(<RouterProvider router={router as never} />, live);
 }
@@ -90,6 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   cleanup();
 });
 
@@ -114,7 +117,7 @@ describe('DSH-006 AC1: from the personal link the player sees group position, ma
     expect(m1.textContent).toContain('proti Peter Novák');
     expect(m1.textContent).toContain('Prehra 1:2 · Sety 11:9, 7:11, 8:11');
     const link = screen.getByRole('link', { name: 'Otvoriť kartu hráča' });
-    expect(link.getAttribute('href')).toBe(`/player?token=${TOKEN}`);
+    expect(link.getAttribute('href')).toBe(`/t/t1/player?token=${TOKEN}`);
   });
 
   it('DSH-006 AC1: a tied place and a group not shown yet are said as such', async () => {

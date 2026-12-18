@@ -43,8 +43,19 @@ export function cacheNameFor(version: string): string {
   return `${CACHE_PREFIX}${version}`;
 }
 
+/** The pages of a tournament's site (`/t/<id>/…`, #1030) that carry a token in the address. */
+export const TOURNAMENT_BYPASS_PATHS = ['/player', '/register/confirmation'] as const;
+
+const TOURNAMENT_PAGE = /^\/t\/[^/]+(\/.*)$/;
+
+function under(pathname: string, paths: readonly string[]): boolean {
+  return paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 export function isBypassed(pathname: string): boolean {
-  return BYPASS_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (under(pathname, BYPASS_PATHS)) return true;
+  const inTournament = TOURNAMENT_PAGE.exec(pathname);
+  return inTournament !== null && under(inTournament[1]!, TOURNAMENT_BYPASS_PATHS);
 }
 
 export type FetchDecision = 'bypass' | 'page' | 'shell-file';

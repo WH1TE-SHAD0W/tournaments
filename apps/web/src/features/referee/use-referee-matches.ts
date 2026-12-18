@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ export function useRefereeMatches(options: { leaveOnEnd?: boolean } = {}) {
   // The scoring screen shows a session end itself and leaves only after its notice is read (`leaveOnEnd: false`).
   const leaveOnEnd = options.leaveOnEnd ?? true;
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const connection = useLiveConnection();
   const query = useQuery({
@@ -33,8 +35,8 @@ export function useRefereeMatches(options: { leaveOnEnd?: boolean } = {}) {
   useEffect(() => {
     if (!ended || !leaveOnEnd) return;
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
-    void navigate({ to: "/referee/pin", replace: true });
-  }, [ended, leaveOnEnd, navigate, queryClient]);
+    void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
+  }, [ended, leaveOnEnd, navigate, queryClient, tournamentId]);
 
   // Offline: the request failed, or the browser is offline and the request waits (paused).
   const offline = (query.isError && !ended) || query.fetchStatus === "paused";

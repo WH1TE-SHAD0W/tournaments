@@ -223,7 +223,7 @@ describe('REG-005 AC3: the confirmation page says which status the player has', 
     await waitFor(() => expect(drawn).toBeGreaterThan(0));
     fillRequired();
     submit();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     expect(getHandedOverRegistrationStatus()).toBe('waitlist');
     handOverRegistrationStatus(undefined);
     expect(getHandedOverRegistrationStatus()).toBeNull();

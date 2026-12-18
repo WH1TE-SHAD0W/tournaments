@@ -140,7 +140,7 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
     await screen.findByRole('dialog', { name: 'score.finish_title' });
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/finish');
@@ -157,7 +157,7 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
     await screen.findByRole('dialog', { name: 'score.finish_title' });
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }), { timeout: 5000 });
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }), { timeout: 5000 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(requestId(fetchMock.mock.calls[1])).toBe(requestId(fetchMock.mock.calls[0]));
   });
@@ -197,7 +197,7 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
     await screen.findByRole('dialog', { name: 'score.finish_title' });
     await waitFor(() => expect(confirmButton().disabled).toBe(false));
     fireEvent.click(confirmButton());
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -220,7 +220,7 @@ describe('SCO-007 AC3: Confirm stores the result and goes back to the list; refu
     await act(async () => {
       release(finishOk());
     });
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     expect(screen.queryByText('score.not_found')).toBeNull();
   });
 
