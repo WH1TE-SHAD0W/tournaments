@@ -30,12 +30,12 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/players', (route) =>
+  await page.route('**/api/admin/t/*/players', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) }) }),
   );
-  await page.route('**/api/admin/divisions**', async (route) => {
+  await page.route('**/api/admin/t/*/divisions**', async (route) => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
+    const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+\//, '/api/admin/');
     const body = req.postDataJSON() as Record<string, unknown> | null;
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
 
@@ -76,7 +76,7 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
 test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and the list follows', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   await expect(page.getByRole('heading', { level: 1, name: 'Vekové kategórie' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Deti', exact: true })).toBeVisible();
 
@@ -116,7 +116,7 @@ test('DIV-003 AC1: the admin creates, renames, splits and merges a division, and
 
 test('DIV-003 AC1: a division whose groups are locked says so and offers no change', async ({ page }) => {
   await fakeAdmin(page, freshState());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const zeny = page.getByRole('region', { name: 'Ženy', exact: true });
   await expect(zeny.getByText('Skupiny sú zamknuté.')).toBeVisible();
   await expect(zeny.getByRole('button', { name: 'Premenovať' })).toHaveCount(0);
@@ -125,7 +125,7 @@ test('DIV-003 AC1: a division whose groups are locked says so and offers no chan
 
 test('DIV-003 AC1: the screen has no sideways scroll and its controls are at least 44 px', async ({ page }) => {
   await fakeAdmin(page, freshState());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   await expect(page.getByRole('region', { name: 'Deti', exact: true })).toBeVisible();
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   for (const name of ['Premenovať', 'Rozdeliť', 'Zlúčiť']) {

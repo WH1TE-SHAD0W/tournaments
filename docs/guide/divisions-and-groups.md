@@ -4,8 +4,8 @@
 any age), drawing each division into round-robin groups, and locking the groups so their matches are created.
 Each division moves on its own: one can be in its playoff while another is still drawing groups.
 
-Two console sections do this: **Kategórie** (`/admin/divisions`) for the divisions and their stages, and **Skupiny**
-(`/admin/groups`) for the groups of one division.
+Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the divisions and their stages, and **Skupiny**
+(`/admin/t/<id>/groups`) for the groups of one division.
 
 ## The stages of a division
 **Prihlasovanie** (pool) → **Začatá** (groups drawn) → **Skupinová fáza** (groups locked, matches being played) →

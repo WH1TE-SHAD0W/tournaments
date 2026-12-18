@@ -64,16 +64,16 @@ async function fakeServer(page: Page, start: FakePlayer[] = START) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
   // The list (GET) is the one the screen reads; registered first so that the import routes below take precedence.
-  await page.route('**/api/admin/players**', (route) => {
+  await page.route('**/api/admin/t/*/players**', (route) => {
     if (route.request().method() !== 'GET') return route.fulfill({ status: 405, contentType: 'application/json', body: '{"code":"BAD_REQUEST"}' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: db }) });
   });
-  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
-  await page.route('**/api/admin/players/import/preview', (route) => {
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
+  await page.route('**/api/admin/t/*/players/import/preview', (route) => {
     const body: { content: string; parentConfirmed?: boolean } = route.request().postDataJSON();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: classify(body.content, body.parentConfirmed === true, db) }) });
   });
-  await page.route('**/api/admin/players/import/execute', (route) => {
+  await page.route('**/api/admin/t/*/players/import/execute', (route) => {
     const body: { content: string; parentConfirmed?: boolean } = route.request().postDataJSON();
     saves.push(route.request().headers()['x-request-id'] ?? '');
     const rows = classify(body.content, body.parentConfirmed === true, db);
@@ -92,7 +92,7 @@ async function fakeServer(page: Page, start: FakePlayer[] = START) {
 }
 
 async function openImport(page: Page) {
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Importovať hráčov' }).click();
   await expect(page.getByRole('dialog', { name: 'Importovať hráčov' })).toBeVisible();
 }
@@ -148,7 +148,7 @@ test('REG-004 AC3: players who share a name are listed in a closed summary, and 
     { id: 's2', name: 'martin  toth', age: 41, sex: 'F', status: 'waitlist', source: 'admin', divisionId: null, createdAt: '2026-12-03T08:00:00Z' },
     ...START,
   ]);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   const summary = page.getByText('Hráči s rovnakým menom: 1 skupina');
   await expect(summary).toBeVisible();
   await expect(page.getByText('Rovnaké meno, rozlíšte ich, napríklad „ml.“')).toBeHidden();

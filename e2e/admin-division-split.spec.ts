@@ -57,12 +57,12 @@ async function fakeAdmin(page: Page, state: State) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/players**', (route) =>
+  await page.route('**/api/admin/t/*/players**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: state.players.map((p) => ({ ...p, phone: null, email: null, personalTokenHash: 'test-token-not-real' })) }) }),
   );
-  await page.route('**/api/admin/divisions**', async (route) => {
+  await page.route('**/api/admin/t/*/divisions**', async (route) => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
+    const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+\//, '/api/admin/');
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
 
     if (req.method() === 'GET' && path === '/api/admin/divisions') return json(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
@@ -98,7 +98,7 @@ async function fakeAdmin(page: Page, state: State) {
 test('DIV-002 AC1-2: the card counts the suggestion; the review changes one player and accepts; the message says what was assigned', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
 
   const card = page.getByRole('region', { name: 'Návrh rozdelenia' });
   await expect(card.getByText('NÁVRH PRIPRAVENÝ')).toBeVisible();
@@ -123,7 +123,7 @@ test('DIV-002 AC1-2: the card counts the suggestion; the review changes one play
 test('DIV-002 AC2: ignoring the review sends nothing and leaves the pool as it was', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const card = page.getByRole('region', { name: 'Návrh rozdelenia' });
   await card.getByRole('button', { name: 'Zobraziť návrh a potvrdiť' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Zavrieť bez zmeny' }).click();
@@ -135,7 +135,7 @@ test('DIV-002 AC2: ignoring the review sends nothing and leaves the pool as it w
 test('DIV-002 AC2-3: a refused accept says why, with the next step, and the review is read again', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const card = page.getByRole('region', { name: 'Návrh rozdelenia' });
   await card.getByRole('button', { name: 'Zobraziť návrh a potvrdiť' }).click();
   const dialog = page.getByRole('dialog');
@@ -165,7 +165,7 @@ test('DIV-002 AC2 & AC4: at phone size a review of 70 players with five flagged 
   test.skip(testInfo.project.name !== 'phone-webkit', 'the phone layout is checked at phone size');
   const state = bigState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const card = page.getByRole('region', { name: 'Návrh rozdelenia' });
   await expect(card.getByText('Návrh pokrýva 70 hráčov.')).toBeVisible();
   // Five divisions are under three players after accepting: each is flagged with the advice to merge it.

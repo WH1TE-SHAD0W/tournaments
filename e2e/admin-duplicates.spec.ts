@@ -49,14 +49,14 @@ async function fakeServer(page: Page, opts: { refuse?: boolean } = {}) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: DIVISIONS }) }),
   );
   // Registered first, so the more specific routes below take their requests.
-  await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: db }) }));
-  await page.route('**/api/admin/players/duplicates', (route) => {
+  await page.route('**/api/admin/t/*/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: db }) }));
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => {
     const key = (p: FakePlayer) => `${p.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}|${p.age}|${p.sex}`;
     const pairs = [];
     for (const a of db) for (const b of db) if (key(a) === key(b) && a.createdAt < b.createdAt) pairs.push({ reason: 'same_name_age_and_sex', a, b });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pairs }) });
   });
-  await page.route('**/api/admin/players/merge', (route) => {
+  await page.route('**/api/admin/t/*/players/merge', (route) => {
     if (opts.refuse) {
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'CONFLICT', reason: 'DIVISIONS_DIFFER', matchIds: [] }) });
     }
@@ -71,7 +71,7 @@ const mergeButton = (page: Page) => pairItems(page).first().getByRole('button', 
 
 test('REG-004 AC2: the pairs of possible duplicates are shown with their records and no contact details', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(page.getByRole('heading', { name: 'Možná duplicita: 1 dvojica' })).toBeVisible();
   await expect(pairItems(page)).toHaveCount(1);
   await expect(pairItems(page).first()).toContainText('Maria Kovacova');
@@ -83,7 +83,7 @@ test('REG-004 AC2: the pairs of possible duplicates are shown with their records
 
 test('REG-004 AC2: one merge button per pair; the confirmation keeps the earlier registration, and the merge is reported with both records', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(pairItems(page).first()).toBeVisible();
   await expect(pairItems(page).first().getByRole('radio')).toHaveCount(0);
   await mergeButton(page).click();
@@ -99,7 +99,7 @@ test('REG-004 AC2: one merge button per pair; the confirmation keeps the earlier
 
 test('REG-004 AC2: the admin swaps the record that stays in the dialog; a refused merge shows its own text in the pair, and the swap is kept', async ({ page }) => {
   await fakeServer(page, { refuse: true });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(pairItems(page).first()).toBeVisible();
   await mergeButton(page).click();
   const dialog = page.getByRole('dialog');
@@ -113,7 +113,7 @@ test('REG-004 AC2: the admin swaps the record that stays in the dialog; a refuse
 
 test('REG-004 AC2: the controls are 44 px high and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(pairItems(page).first()).toBeVisible();
   const merge = mergeButton(page);
   expect((await merge.boundingBox())!.height).toBeGreaterThanOrEqual(44);

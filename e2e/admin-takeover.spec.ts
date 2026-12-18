@@ -41,11 +41,15 @@ async function fakeAdmin(page: Page, state: { version: number; sent: { body: unk
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
-  await page.route('**/api/admin/flags', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"flags":[]}' }));
-  await page.route('**/api/admin/tables/board', (route) =>
+  // The console frame names the chosen tournament from its setup read; a 404 there would show "not found" (ADM-011 item 4).
+  await page.route('**/api/admin/t/*/tournament', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Running', refereePinSet: true, settings: {}, version: 'v1' }) }),
+  );
+  await page.route('**/api/admin/t/*/flags', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"flags":[]}' }));
+  await page.route('**/api/admin/t/*/tables/board', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board(state.version)) }),
   );
-  await page.route('**/api/admin/matches/m1/takeover', async (route) => {
+  await page.route('**/api/admin/t/*/matches/m1/takeover', async (route) => {
     const req = route.request();
     state.sent.push({ body: req.postDataJSON(), requestId: (await req.allHeaders())['x-request-id'] ?? null });
     state.version += 1;
@@ -61,7 +65,7 @@ test('TAB-006 AC3 & SCO-004 AC3: the admin takes over the match in play from its
   test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
   const state = { version: 3, sent: [] as { body: unknown; requestId: string | null }[] };
   await fakeAdmin(page, state);
-  await page.goto('/admin/control');
+  await page.goto('/admin/t/t1/control');
 
   const card = page.getByRole('listitem', { name: 'Stôl 1' });
   await expect(card.getByText('Jozef Horváth')).toBeVisible();

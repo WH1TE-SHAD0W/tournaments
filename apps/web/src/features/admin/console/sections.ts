@@ -1,44 +1,54 @@
-import { Activity, Braces, ClipboardList, FileSpreadsheet, Flag, LayoutDashboard, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
+import { Activity, Braces, ClipboardList, FileSpreadsheet, Flag, LayoutDashboard, ListChecks, Settings2, Trophy, UserCheck, Users, type LucideIcon } from 'lucide-react';
 
-export type AdminSectionId =
-  | 'setup'
-  | 'divisions'
-  | 'players'
-  | 'groups'
-  | 'bracket'
-  | 'control'
-  | 'issues'
-  | 'audit'
-  | 'export'
-  | 'accounts';
+/** The sections of one chosen tournament (ADM-011 item 3): each lives under `/admin/t/<id>/<section>` (item 8). */
+export type TournamentSectionId = 'setup' | 'divisions' | 'players' | 'groups' | 'bracket' | 'control' | 'issues' | 'audit' | 'export';
 
-export interface AdminSection {
-  id: AdminSectionId;
-  /** Route of the section; the route file is `routes/admin.<id>.tsx`. */
-  path: `/admin/${AdminSectionId}`;
+/** The sections that are not about one tournament: the tournament list (ADM-011 item 1) and the approvals (ADM-010). */
+export type PlatformSectionId = 'tournaments' | 'accounts';
+
+export type AdminSectionId = TournamentSectionId | PlatformSectionId;
+
+export interface TournamentSection {
+  id: TournamentSectionId;
+  icon: LucideIcon;
+}
+
+export interface PlatformSection {
+  id: PlatformSectionId;
+  path: '/admin' | '/admin/accounts';
   icon: LucideIcon;
   /** Shown in the navigation only to a platform admin (ADM-010 item 3); the server refuses anyone else (`403`). */
   platformAdminOnly?: boolean;
 }
 
 /**
- * The console's sections, in the prototype's order (admin-console.tsx, `navItems`).
+ * A chosen tournament's sections, in the prototype's order (admin-console.tsx, `navItems`).
  *
  * TO ADD A SCREEN to a section: replace `<SectionPlaceholder id="..." />` in that section's route file
- * `routes/admin.<id>.tsx` with your component (it renders inside the guarded frame).
+ * `routes/admin.t.$tournamentId.<id>.tsx` with your component (it renders inside the guarded frame).
  * TO ADD A NEW SECTION: add one entry here, its texts under `console.sections.<id>` in `locales/sk/admin.json`
- * (label, eyebrow, title, description), and a route file `routes/admin.<id>.tsx`; the sidebar and the phone
- * navigation pick the entry up from this list.
+ * (label, eyebrow, title, description), and a route file `routes/admin.t.$tournamentId.<id>.tsx`; the sidebar and
+ * the phone navigation pick the entry up from this list.
  */
-export const ADMIN_SECTIONS: readonly AdminSection[] = [
-  { id: 'setup', path: '/admin/setup', icon: Settings2 },
-  { id: 'divisions', path: '/admin/divisions', icon: Braces },
-  { id: 'players', path: '/admin/players', icon: Users },
-  { id: 'groups', path: '/admin/groups', icon: LayoutDashboard },
-  { id: 'bracket', path: '/admin/bracket', icon: Trophy },
-  { id: 'control', path: '/admin/control', icon: Activity },
-  { id: 'issues', path: '/admin/issues', icon: Flag },
-  { id: 'audit', path: '/admin/audit', icon: ClipboardList },
-  { id: 'export', path: '/admin/export', icon: FileSpreadsheet },
+export const TOURNAMENT_SECTIONS: readonly TournamentSection[] = [
+  { id: 'setup', icon: Settings2 },
+  { id: 'divisions', icon: Braces },
+  { id: 'players', icon: Users },
+  { id: 'groups', icon: LayoutDashboard },
+  { id: 'bracket', icon: Trophy },
+  { id: 'control', icon: Activity },
+  { id: 'issues', icon: Flag },
+  { id: 'audit', icon: ClipboardList },
+  { id: 'export', icon: FileSpreadsheet },
+];
+
+/** The console's own sections, shown when no tournament is chosen. */
+export const PLATFORM_SECTIONS: readonly PlatformSection[] = [
+  { id: 'tournaments', path: '/admin', icon: ListChecks },
   { id: 'accounts', path: '/admin/accounts', icon: UserCheck, platformAdminOnly: true },
 ];
+
+/** The address of a chosen tournament's section (ADM-011 item 8: the choice is kept in the URL only). */
+export function tournamentSectionPath(tournamentId: string, section: TournamentSectionId): string {
+  return `/admin/t/${encodeURIComponent(tournamentId)}/${section}`;
+}

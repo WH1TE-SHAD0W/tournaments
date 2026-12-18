@@ -5,27 +5,48 @@ both can do everything, at the same time, from a laptop or a phone. Every change
 made it and when.
 
 ## Sign in
-1. Open `/admin`. Signed out, you are sent to `/admin/sign-in`.
+1. Open `/admin`. Signed out, you are sent to `/admin/sign-in`; after sign-in you land on your tournament list.
 2. Enter the e-mail and password of your account and press **Prihlásiť sa**.
 3. Forgotten password: **Zabudli ste heslo?** sends a link valid for one hour.
 
 The platform admins' accounts are set in the server's `.env`; organisers sign up and wait for a platform admin's approval. Details:
 [admin-sign-in.md](admin-sign-in.md).
 
+## Your tournaments
+After sign-in the console opens on **Turnaje** (`/admin`): the tournaments you may manage, newest first, each with its
+date, venue and state (**Koncept**, **Prebieha**, **Ukončený**, **Archivovaný**). An organiser sees the tournaments
+they own; a platform admin sees all of them, each with its organiser's e-mail (ADM-010, ADM-011).
+
+- **Nový turnaj** (`/admin/new`): enter the name, venue and date and press **Vytvoriť turnaj**. The tournament starts as
+  a **Koncept** owned by your account and opens on its **Nastavenie**. An account still waiting for approval cannot
+  create one.
+- **Spravovať** chooses a tournament: every section below then works on that tournament only. Its address is
+  `/admin/t/<id>/…`, so a bookmark or a second tab keeps its own tournament. The sidebar (on a phone, the bar under the
+  header) names the chosen tournament and its state; **Všetky turnaje** goes back to the list.
+- **Archivovať** (a **Ukončený** tournament only): it leaves the public list on `/turnaje` but keeps its data, its
+  addresses and the players' personal links. It stays in your list as **Archivovaný**. Only a platform admin can
+  **Obnoviť z archívu**.
+- **Vymazať** (a **Koncept** with no players at all): it is deleted with its divisions and tables; its addresses then
+  show that the tournament was not found.
+
+Archiving, restoring and deleting each open a confirmation screen that names the tournament; nothing changes until you
+press its **Áno, …** button. When the server refuses (the state changed meanwhile, the tournament has players), the
+screen says why. An address of a tournament that does not exist, or that you do not own, shows **Turnaj sa nenašiel**.
+
 ## The sections
-The console opens on **Nastavenie**. The menu (a sidebar on a laptop, a bar on a phone) has:
+A chosen tournament opens on **Nastavenie**. The menu (a sidebar on a laptop, a bar on a phone) has:
 
 | Section | Address | What you do there | Guide |
 |---|---|---|---|
-| **Nastavenie** | `/admin/setup` | Details, tables, referee PIN, registration, points, match format, start and complete the tournament | [event-setup.md](event-setup.md) |
-| **Kategórie** | `/admin/divisions` | Divisions, the suggested split, the stage moves | [divisions-and-groups.md](divisions-and-groups.md) |
-| **Hráči** | `/admin/players` | Players: add, import, review, merge, withdraw, delete | [registration.md](registration.md) |
-| **Skupiny** | `/admin/groups` | Draw, adjust and lock the groups | [divisions-and-groups.md](divisions-and-groups.md) |
-| **Pavúk** | `/admin/bracket` | Qualifiers, tie deciders, the bracket, final places | [playoffs.md](playoffs.md) |
-| **Živá réžia** | `/admin/control` | The tables board, queues, issue flags | [tables-and-control-room.md](tables-and-control-room.md) |
-| **Hlásenia** | `/admin/issues` | Not built yet: a placeholder. Use the flags on **Živá réžia**. | |
-| **Záznam zmien** | `/admin/audit` | The audit log | below |
-| **Export** | `/admin/export` | Results files and diplomas | [exports-and-diplomas.md](exports-and-diplomas.md) |
+| **Nastavenie** | `/admin/t/<id>/setup` | Details, tables, referee PIN, registration, points, match format, start and complete the tournament | [event-setup.md](event-setup.md) |
+| **Kategórie** | `/admin/t/<id>/divisions` | Divisions, the suggested split, the stage moves | [divisions-and-groups.md](divisions-and-groups.md) |
+| **Hráči** | `/admin/t/<id>/players` | Players: add, import, review, merge, withdraw, delete | [registration.md](registration.md) |
+| **Skupiny** | `/admin/t/<id>/groups` | Draw, adjust and lock the groups | [divisions-and-groups.md](divisions-and-groups.md) |
+| **Pavúk** | `/admin/t/<id>/bracket` | Qualifiers, tie deciders, the bracket, final places | [playoffs.md](playoffs.md) |
+| **Živá réžia** | `/admin/t/<id>/control` | The tables board, queues, issue flags | [tables-and-control-room.md](tables-and-control-room.md) |
+| **Hlásenia** | `/admin/t/<id>/issues` | Not built yet: a placeholder. Use the flags on **Živá réžia**. | |
+| **Záznam zmien** | `/admin/t/<id>/audit` | The audit log | below |
+| **Export** | `/admin/t/<id>/export` | Results files and diplomas | [exports-and-diplomas.md](exports-and-diplomas.md) |
 
 Next to each section's heading, the **?** button (**Nápoveda**) says in two sentences what the section is for. On a
 laptop, point at it or reach it with Tab; on a phone, tap it, and tap again or anywhere else to close it. **Escape**

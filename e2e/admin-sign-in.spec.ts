@@ -63,7 +63,7 @@ test('ADM-001 AC1: signs in by keyboard and lands on the admin page', async ({ p
   await expect(page.getByLabel('HESLO')).toBeFocused();
   await page.keyboard.type(PASSWORD);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/admin\/setup$/);
+  await expect(page).toHaveURL(/\/admin$/);
   expect(page.url()).not.toContain(PASSWORD);
 });
 

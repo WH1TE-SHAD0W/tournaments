@@ -49,12 +49,12 @@ async function fakeAdmin(page: Page, fake: Fake) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/players', (route) =>
+  await page.route('**/api/admin/t/*/players', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: [] }) }),
   );
-  await page.route('**/api/admin/divisions**', async (route) => {
+  await page.route('**/api/admin/t/*/divisions**', async (route) => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
+    const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+\//, '/api/admin/');
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
 
     if (req.method() === 'GET' && path === '/api/admin/divisions') {
@@ -114,7 +114,7 @@ async function otherAdminChanges(page: Page, fake: Fake, change: (divisions: Div
 test('DIV-001 AC2: the admin changes the upper age and the sex rule, only the changed field is sent, and the card shows the saved rule', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await expect(deti.getByText('Vek 0–17 · Bez rozdielu')).toBeVisible();
 
@@ -132,7 +132,7 @@ test('DIV-001 AC2: the admin changes the upper age and the sex rule, only the ch
 test('DIV-001 AC2: a lower age above the upper age is refused at the field and nothing is sent', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByLabel('OD VEKU').fill('40');
@@ -148,7 +148,7 @@ test('DIV-001 AC2: a lower age above the upper age is refused at the field and n
 test('DIV-001 AC2: another admin moves the upper age while the form is open, the open form keeps the typed lower age and nothing sent is refused', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const muzi = page.getByRole('region', { name: 'Muži 18–35', exact: true });
   await muzi.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await muzi.getByLabel('OD VEKU').fill('25');
@@ -177,7 +177,7 @@ test('DIV-001 AC2: another admin moves the upper age while the form is open, the
 test('DIV-001 AC2: a lost answer that the server did not store is retried with the same request id and stored once', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByLabel('DO VEKU').fill('15');
@@ -200,7 +200,7 @@ test('DIV-001 AC2: a lost answer that the server did not store is retried with t
 test('DIV-001 AC2: a lost answer that the server did store shows the stored value and sends nothing again', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByLabel('DO VEKU').fill('15');
@@ -218,7 +218,7 @@ test('DIV-001 AC2: a lost answer that the server did store shows the stored valu
 test('DIV-001 AC2: another admin changes the upper age, the form shows the stored value and the typed value is what is sent', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
 
@@ -236,7 +236,7 @@ test('DIV-001 AC2: another admin changes the upper age, the form shows the store
 test('DIV-001 AC2: a refetch keeps the typed age and lets the untouched sex rule follow the stored value', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByLabel('OD VEKU').fill('5');
@@ -255,7 +255,7 @@ test('DIV-001 AC2: a refetch keeps the typed age and lets the untouched sex rule
 test('DIV-001 AC2: a refused age (the server knows a newer upper age) keeps the typed lower age and shows the stored upper age', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const muzi = page.getByRole('region', { name: 'Muži 18–35', exact: true });
   await muzi.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await muzi.getByLabel('OD VEKU').fill('25');
@@ -273,7 +273,7 @@ test('DIV-001 AC2: a refused age (the server knows a newer upper age) keeps the 
 test('DIV-001 AC2: a division with no upper limit reads "a viac" and the open end can be closed with a typed age', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const seniori = page.getByRole('region', { name: 'Seniori', exact: true });
   // The stored maximum 120 is shown as open, never as a range ending at 120.
   await expect(seniori.getByText('Vek 66 a viac · Muži')).toBeVisible();
@@ -292,7 +292,7 @@ test('DIV-001 AC2: a division with no upper limit reads "a viac" and the open en
 test('DIV-001 AC2: ticking the open-end box on sends the open end (120) and the caption reads "a viac"', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByRole('checkbox', { name: 'Bez hornej hranice' }).check();
@@ -306,7 +306,7 @@ test('DIV-001 AC2: ticking the open-end box on sends the open end (120) and the 
 test('DIV-001 AC2: saving without a change sends nothing and says so', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByRole('button', { name: 'Uložiť pravidlá' }).click();
@@ -317,7 +317,7 @@ test('DIV-001 AC2: saving without a change sends nothing and says so', async ({ 
 test('DIV-001 AC2: focus returns to the opener after a save and after a cancel', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByRole('button', { name: 'Zrušiť', exact: true }).click();
@@ -333,7 +333,7 @@ test('DIV-001 AC2: focus returns to the opener after a save and after a cancel',
 test('DIV-001 AC2: when the server closes the division while the form is open, the form closes and focus goes to the list', async ({ page }) => {
   const fake = freshFake();
   await fakeAdmin(page, fake);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   await deti.getByLabel('DO VEKU').fill('15');
@@ -348,7 +348,7 @@ test('DIV-001 AC2: when the server closes the division while the form is open, t
 
 test('DIV-001 AC2: a division that has started offers no rule edit and says it has started', async ({ page }) => {
   await fakeAdmin(page, freshFake());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const started = page.getByRole('region', { name: 'Začiatočníci', exact: true });
   await expect(started.getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť')).toBeVisible();
   await expect(started.getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
@@ -356,7 +356,7 @@ test('DIV-001 AC2: a division that has started offers no rule edit and says it h
 
 test('DIV-001 AC2: a division whose groups are locked offers no rule edit', async ({ page }) => {
   await fakeAdmin(page, freshFake());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const zeny = page.getByRole('region', { name: 'Ženy', exact: true });
   await expect(zeny.getByText('Skupiny sú zamknuté. Kategóriu už nie je možné premenovať, rozdeliť, zlúčiť ani upraviť pravidlá.')).toBeVisible();
   await expect(zeny.getByRole('button', { name: 'Upraviť pravidlá' })).toHaveCount(0);
@@ -364,7 +364,7 @@ test('DIV-001 AC2: a division whose groups are locked offers no rule edit', asyn
 
 test('DIV-001 AC2: the rule edit controls are at least 44 px and the screen does not scroll sideways', async ({ page }) => {
   await fakeAdmin(page, freshFake());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await deti.getByRole('button', { name: 'Upraviť pravidlá' }).click();
   const controls = [
