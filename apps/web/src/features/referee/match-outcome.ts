@@ -68,7 +68,8 @@ export async function postMatchOutcome<T>(
     }
     if (response.status >= 500 || response.status === 408 || response.status === 429) return { kind: "no-answer" };
     const code = typeof body?.code === "string" ? body.code : null;
-    if (response.status === 409 && (code === null || code === "REQUEST_IN_PROGRESS")) return { kind: "no-answer" };
+    // A 409 without a code, or one that says the request id is busy or was already used, is no answer: the same id is sent again.
+    if (response.status === 409 && (code === null || code === "REQUEST_IN_PROGRESS" || code === "CONFLICT")) return { kind: "no-answer" };
     if (response.status === 401) return { kind: "refused", code: "SESSION", status: 401 };
     return { kind: "refused", code: code ?? "OTHER", status: response.status };
   } finally {

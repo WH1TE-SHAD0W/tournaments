@@ -66,7 +66,7 @@ describe('SCO-010 AC1: the referee records a walkover for either player, after a
     const [first, second] = fetchMock.mock.calls.map(([, init]) => init as RequestInit);
     expect(JSON.parse(first.body as string)).toMatchObject({ version: 4, winner: 'B', refereeName: 'Dušan Hudák' });
     expect((first.headers as Record<string, string>)['X-Request-ID']).toBe((second.headers as Record<string, string>)['X-Request-ID']);
-    expect(onDone).toHaveBeenCalledWith('walkover.done{"name":"Mária Kováčová"}');
+    expect(onDone).toHaveBeenCalledWith('walkover.done{"name":"Mária Kováčová"}', 'status');
   });
 
   it('SCO-010 AC1: a stale version is said in the sheet, and the sheet stays open with the referee\'s choice', async () => {
@@ -86,7 +86,7 @@ describe('SCO-010 AC1: the referee records a walkover for either player, after a
     renderWithClient(<WalkoverSheet match={match} tableLabel="1" onDone={onDone} onClose={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
     fireEvent.click(screen.getByRole('button', { name: 'walkover.confirm' }));
-    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('walkover.not_possible'));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('walkover.not_possible', 'alert'));
   });
 
   it('SCO-010 AC1: the confirm is off until a player is chosen, and a name over 40 characters is refused', () => {
@@ -123,9 +123,20 @@ describe('SCO-011 AC1, AC2: the no-show timer runs to the server mark and prompt
     act(() => {
       vi.advanceTimersByTime(600_000);
     });
-    expect(screen.getByText('no_show.elapsed{"minutes":10}')).toBeTruthy();
+    expect(screen.getByText('no_show.elapsed{"count":10}')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'no_show.record' }));
     expect(onWalkover).toHaveBeenCalledTimes(1);
+  });
+
+  it('SCO-011 AC2: the minutes in the prompt are the timer length the server set, not a fixed ten', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-29T10:00:00.000Z'));
+    renderWithClient(<NoShowTimer calledAt="2026-12-29T10:00:00.000Z" noShowAt="2026-12-29T10:03:00.000Z" onWalkover={() => undefined} />);
+    act(() => {
+      vi.advanceTimersByTime(180_000);
+    });
+    expect(screen.getByText('no_show.elapsed{"count":3}')).toBeTruthy();
+    expect(screen.queryByText(/no_show.elapsed\{"count":10\}/)).toBeNull();
   });
 });
 
@@ -143,7 +154,7 @@ describe('SCO-010 AC3: the referee flags an issue of three kinds, with the name 
     renderWithClient(<IssueSheet match={match} tableLabel="1" onDone={onDone} onClose={() => undefined} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'dispute' } });
     fireEvent.click(screen.getByRole('button', { name: 'issue.submit' }));
-    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.sent_already'));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.sent_already', 'status'));
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(body).toMatchObject({ kind: 'dispute', refereeName: 'Dušan Hudák' });
     expect(Object.keys(body).sort()).toEqual(['deviceId', 'kind', 'refereeName']);
@@ -155,7 +166,7 @@ describe('SCO-010 AC3: the referee flags an issue of three kinds, with the name 
     renderWithClient(<IssueSheet match={match} tableLabel="1" onDone={onDone} onClose={() => undefined} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'injury' } });
     fireEvent.click(screen.getByRole('button', { name: 'issue.submit' }));
-    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.refused'));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.refused', 'alert'));
   });
 
   it('SCO-010 AC3: a lost answer keeps the kind and the name, and the retry sends the same request id', async () => {
@@ -168,7 +179,7 @@ describe('SCO-010 AC3: the referee flags an issue of three kinds, with the name 
     await screen.findByText('issue.no_answer');
     expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('table_problem');
     fireEvent.click(screen.getByRole('button', { name: 'issue.retry' }));
-    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.sent'));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('issue.sent', 'status'));
     const [a, b] = fetchMock.mock.calls.map(([, init]) => (init as RequestInit).headers as Record<string, string>);
     expect(a['X-Request-ID']).toBe(b['X-Request-ID']);
   });

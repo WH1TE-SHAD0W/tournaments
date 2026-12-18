@@ -183,14 +183,13 @@
   },
   "walkover": {
     "open": "Kontumácia",
-    "open_hint": "Hráč sa nedostavil alebo nemôže nastúpiť",
     "title": "Zaznamenať kontumáciu",
     "alert": "Potvrď, že hráč neprišiel alebo nemôže nastúpiť.",
     "absent_legend": "Hráč sa nedostavil",
     "absent_hint": "Vyber hráča, ktorý sa nedostavil. Postupuje druhý hráč.",
     "advances": "Postupuje {{name}}. Body sa nezapisujú.",
     "confirm": "Potvrdiť kontumáciu",
-    "sending": "Odosiela sa...",
+    "sending": "Odosiela sa…",
     "retry": "Odoslať znova",
     "cancel": "Zrušiť",
     "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",
@@ -202,7 +201,9 @@
   "no_show": {
     "title": "ČASOVAČ NEDOSTAVENIA",
     "waiting": "Čaká sa, kým sa hráč dostaví k stolu.",
-    "elapsed": "Uplynulo {{minutes}} minút · môžeš zaznamenať kontumáciu.",
+    "elapsed_one": "Uplynula {{count}} minúta · môžeš zaznamenať kontumáciu.",
+    "elapsed_few": "Uplynuli {{count}} minúty · môžeš zaznamenať kontumáciu.",
+    "elapsed_other": "Uplynulo {{count}} minút · môžeš zaznamenať kontumáciu.",
     "record": "Zaznamenať kontumáciu"
   },
   "issue": {
@@ -216,7 +217,7 @@
     "kind_table_problem": "Problém so stolom",
     "error_kind": "Vyber typ hlásenia.",
     "submit": "Odoslať hlásenie organizátorom",
-    "sending": "Odosiela sa...",
+    "sending": "Odosiela sa…",
     "retry": "Odoslať znova",
     "cancel": "Zrušiť",
     "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",

@@ -36,7 +36,7 @@ export function NoShowTimer({
         <strong data-testid="no-show-clock">{formatElapsed(left)}</strong>
       </div>
       <p role={due ? "alert" : "status"}>
-        {due ? t("no_show.elapsed", { minutes: noShowMinutes(calledAt, noShowAt) }) : t("no_show.waiting")}
+        {due ? t("no_show.elapsed", { count: noShowMinutes(calledAt, noShowAt) }) : t("no_show.waiting")}
       </p>
       {due && (
         <button type="button" className="ref-primary-button ref-outcome-action" onClick={onWalkover}>

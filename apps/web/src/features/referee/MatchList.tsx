@@ -57,6 +57,8 @@ export function RefereeMatchList() {
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   // The match whose walkover is being recorded (SCO-010 item 1); the match is read from the list, so its version is the list's.
   const [walkoverId, setWalkoverId] = useState<string | null>(null);
+  // The success line of an outcome (a walkover recorded): a status for the referee, not an alert.
+  const [statusNotice, setStatusNotice] = useState("");
   const [notice, setNotice] = useState("");
   // The result of a match this referee just finished (SCO-007 AC3): shown once, on the visit that follows the finish.
   const [storedResult] = useState(() => peekStoredResult());
@@ -180,7 +182,7 @@ export function RefereeMatchList() {
     );
     // Only a match this device can start is a button; a match held elsewhere is read only and has no action.
     return r.kind === "startable" ? (
-      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => { setWalkoverId(null); setSelectedMatch(m); }}>{body}</button></li>
+      <li key={m.id}><button type="button" className="ref-match-row" onClick={() => { setWalkoverId(null); setStatusNotice(""); setSelectedMatch(m); }}>{body}</button></li>
     ) : (
       <li key={m.id}><div className="ref-match-row ref-match-row-live">{body}</div></li>
     );
@@ -202,6 +204,7 @@ export function RefereeMatchList() {
 
         {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
+        {statusNotice && <p className="ref-list-note" role="status">{statusNotice}</p>}
         {walkoverGone && !notice && <p className="ref-form-error" role="alert">{t("start.error_not_found")}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
         {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}
@@ -259,9 +262,10 @@ export function RefereeMatchList() {
           match={walkoverMatch}
           tableLabel={walkoverTable}
           onClose={() => setWalkoverId(null)}
-          onDone={(text) => {
+          onDone={(text, tone) => {
             setWalkoverId(null);
-            setNotice(text);
+            if (tone === "status") setStatusNotice(text);
+            else setNotice(text);
           }}
         />
       )}

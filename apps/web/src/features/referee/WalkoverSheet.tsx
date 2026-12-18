@@ -26,8 +26,8 @@ export function WalkoverSheet({
 }: {
   match: RefereeMatch;
   tableLabel: string | null;
-  /** The walkover is recorded or the match can no longer take one: the sheet closes with this text for the list. */
-  onDone: (notice: string) => void;
+  /** The walkover is recorded (status) or the match can no longer take one (alert): the sheet closes with this text for the list. */
+  onDone: (notice: string, tone: "status" | "alert") => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation("referee");
@@ -79,7 +79,7 @@ export function WalkoverSheet({
       pending.current = null;
       rememberRefereeName(cleanName);
       void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-      onDone(t("walkover.done", { name: advancing ?? "" }));
+      onDone(t("walkover.done", { name: advancing ?? "" }), "status");
       return;
     }
     // A refusal is final for this request id: the next try is a new request.
@@ -95,7 +95,7 @@ export function WalkoverSheet({
       return;
     }
     if (answer.code === "INVALID_STATE" || answer.code === "NOT_FOUND") {
-      onDone(t("walkover.not_possible"));
+      onDone(t("walkover.not_possible"), "alert");
       return;
     }
     setError(t("walkover.other"));

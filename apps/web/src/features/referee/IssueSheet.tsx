@@ -26,7 +26,7 @@ export function IssueSheet({
 }: {
   match: RefereeMatch;
   tableLabel: string | null;
-  onDone: (notice: string) => void;
+  onDone: (notice: string, tone: "status" | "alert") => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation("referee");
@@ -74,7 +74,7 @@ export function IssueSheet({
       pending.current = null;
       setRetry(false);
       rememberRefereeName(cleanName);
-      onDone(t(answer.body.alreadyOpen ? "issue.sent_already" : "issue.sent"));
+      onDone(t(answer.body.alreadyOpen ? "issue.sent_already" : "issue.sent"), "status");
       return;
     }
     pending.current = null;
@@ -85,12 +85,12 @@ export function IssueSheet({
     }
     if (answer.code === "INVALID_STATE") {
       void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-      onDone(t("issue.refused"));
+      onDone(t("issue.refused"), "alert");
       return;
     }
     if (answer.code === "NOT_FOUND") {
       void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-      onDone(t("issue.not_found"));
+      onDone(t("issue.not_found"), "alert");
       return;
     }
     setError(t("issue.other"));
