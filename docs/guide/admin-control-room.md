@@ -16,6 +16,27 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 - **Rad zápasov**: every match waiting in a queue, table by table and in queue order, with its table and **Hráči
   vyvolaní** once the players were called.
 
+## Issue flags
+**Hlásenia rozhodcov** on the board lists every open issue a referee raised (injury, dispute, table problem), oldest
+first: its kind (**Zranenie**, **Spor**, **Problém so stolom**), the table, the time it was raised, the two players and
+the division. The same list is in the console section **Hlásenia** (`/admin/issues`), read every 3 seconds there.
+- Press **Vyriešiť** when it is dealt with. The flag leaves the list; another admin's board drops it too.
+- **Žiadne hlásenia**: nothing is open.
+- **Hlásenie sa nepodarilo vyriešiť.** followed by the reason: the server refused; the flag stays.
+- **Nevieme, či sa hlásenie vyriešilo.** No answer arrived; the list is read again. Press **Vyriešiť** again if it is
+  still there: the same request is sent, so it is resolved once.
+- A flag that is already resolved or no longer exists simply leaves the list.
+
+## Taking a table out of service
+Every table card has a button under it.
+- **Mimo prevádzky** asks first (**Vyradiť stôl … z prevádzky?**). Confirming takes the table out: it gets no new
+  matches, its waiting matches go back among the unassigned ones and are dealt to other tables (called players are no
+  longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
+- **Vrátiť do prevádzky** on a table out of service puts it back at once; matches are dealt to it again. With a match
+  still being played it comes back as **NAŽIVO**.
+- **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
+  zmenil.**: no answer arrived. The board is read again either way.
+
 ## Kept live
 - A point tapped by a referee shows on the table's card at once.
 - When a match starts or ends, a queue changes or a table changes, the board is read again within a moment.
@@ -29,7 +50,8 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 - **Zatiaľ žiadne stoly**: the tournament has no tables yet; add them in the setup screen.
 
 ## Not on this board yet
-Issue flags, moving and swapping matches between queues, marking a table out of service, tap-to-confirm and taking
-over a match come with their own issues.
+Moving and swapping matches between queues, tap-to-confirm and taking over a match come with their own issues.
 
-(TAB-006 item 1: `apps/web/src/features/control-room/`; the server answers `GET /api/admin/tables/board`.)
+(TAB-006 items 1 and 2, TAB-001 item 2: `apps/web/src/features/control-room/`; the server answers
+`GET /api/admin/tables/board`, `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve` and
+`PATCH /api/admin/tables/:id`.)
