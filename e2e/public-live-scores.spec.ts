@@ -401,7 +401,7 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(tabs.groups.page.locator('.standings-row')).toHaveCount(NAMES.length, { timeout: 30_000 });
   for (const name of NAMES) await expect(cells(name).nth(1)).toHaveText('0');
 
-  // Points: each tap shows on the Tables card without a reload. (The match's row on Matches is the defect case below.)
+  // Points: each tap shows on the Tables card without a reload. (The match's row on Matches has its own case below.)
   const points: Array<['A' | 'B', number, number]> = [
     ['A', 1, 0],
     ['B', 1, 1],
@@ -506,16 +506,12 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
     }
   });
 
-  // DEFECT (reported in the PR's Questions): starting a match or a set inserts the set's open `games` row
-  // (start-match.ts, confirm-set.ts), and the public fixture lists every row (`setsToShow` in public/results.ts), so
-  // the row already counts the set in play as a 0:0 set and `matchRowView` never merges the live points into it. The
-  // Matches row therefore stays at 0 while the Tables card moves. Marked `test.fail()` so it is not weakened: once the
-  // defect is fixed this case passes, Playwright reports it, and the mark comes off.
+  // #999: the public fixture lists only finished sets, so the row of the match in play merges the live points of the
+  // set in play (it was marked `test.fail()` until that fix).
   test('DSH-001 AC2, DSH-003 AC1: the row of the match in play on Matches follows the points of the set in play within 2 seconds', async ({
     context,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
-    test.fail(true, 'the public fixture lists the open set as a finished 0:0 set, so the live points are never merged');
     test.setTimeout(180_000);
     const s = await startStack();
     try {
