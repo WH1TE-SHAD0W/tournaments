@@ -47,9 +47,9 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersSta
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: DIVISIONS }) }),
   );
-  await page.route('**/api/admin/players**', async (route) => {
+  await page.route('**/api/admin/t/*/players**', async (route) => {
     const request = route.request();
-    const withdrawMatch = /\/api\/admin\/players\/([^/]+)\/withdraw$/.exec(new URL(request.url()).pathname);
+    const withdrawMatch = /\/api\/admin\/t\/[^/]+\/players\/([^/]+)\/withdraw$/.exec(new URL(request.url()).pathname);
     if (request.method() === 'POST' && withdrawMatch) {
       if (opts.withdrawFailOnce && !withdrawFailed) {
         withdrawFailed = true;
@@ -83,12 +83,12 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; playersSta
     const list = db.filter((p) => (!divisionId || p.divisionId === divisionId) && (!q || fold(p.name).includes(fold(q))));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
   });
-  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
 }
 
 test('ADM-003 AC1: the list shows name, age, sex, status, source and division, and never the contact fields', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   const row = page.getByRole('row', { name: /Mária Kováčová/ });
   await expect(row).toBeVisible();
   await expect(row).toContainText('34');
@@ -105,7 +105,7 @@ test('ADM-003 AC1: the list shows name, age, sex, status, source and division, a
 
 test('ADM-003 AC1: a missing age or sex shows an empty value, never 0 or null', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   const row = page.getByRole('row', { name: /Peter Novák/ });
   await expect(row).toBeVisible();
   await expect(row).not.toContainText('null');
@@ -115,7 +115,7 @@ test('ADM-003 AC1: a missing age or sex shows an empty value, never 0 or null', 
 
 test('ADM-003 AC2: a name typed without diacritics finds the player', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expect(page.getByRole('row', { name: /Ján Varga/ })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' }).fill('kovac');
   await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
@@ -127,14 +127,14 @@ test('ADM-003 AC2: a name typed without diacritics finds the player', async ({ p
 
 test('ADM-003 AC2: a search with no hit says that no player matches', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('searchbox', { name: 'Hľadať hráča podľa mena' }).fill('Xyzzy');
   await expect(page.getByText('Nenašli sa žiadni hráči')).toBeVisible();
 });
 
 test('ADM-003 AC2: choosing a division shows only its players', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('combobox', { name: 'Filtrovať podľa kategórie' }).selectOption('d2');
   await expect(page.getByRole('row', { name: /Ján Varga/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toHaveCount(0);
@@ -142,7 +142,7 @@ test('ADM-003 AC2: choosing a division shows only its players', async ({ page })
 
 test('ADM-003 AC1: a failed answer shows the error with a way to retry', async ({ page }) => {
   await fakeServer(page, { playersStatus: 500 });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   // The review has its own read and its own panel (REG-005 AC2): this test looks at the table's panel.
   const panel = page.locator('.admin-players-error').filter({ hasText: 'Nastala neočakávaná chyba servera' });
   await expect(panel).toContainText('Nastala neočakávaná chyba servera');
@@ -151,7 +151,7 @@ test('ADM-003 AC1: a failed answer shows the error with a way to retry', async (
 
 test('REG-007 AC1: an admin adds a player; the list shows the new player and the focus goes back to the button', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
   const open = page.getByRole('button', { name: 'Pridať hráča' });
   await open.click();
@@ -168,7 +168,7 @@ test('REG-007 AC1: an admin adds a player; the list shows the new player and the
 
 test('REG-007 AC1: an admin edits a player; only the changed name is saved and the list shows it', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Upraviť hráča Mária Kováčová' }).click();
   await expect(page.getByLabel(/Meno a priezvisko/)).toHaveValue('Mária Kováčová');
   await page.getByLabel(/Meno a priezvisko/).fill('Mária Balážová');
@@ -179,7 +179,7 @@ test('REG-007 AC1: an admin edits a player; only the changed name is saved and t
 
 test('REG-007 AC1: an admin withdraws a player after a confirmation; the list shows him as withdrawn', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Odhlásiť hráča Mária Kováčová' }).click();
   const dialog = page.getByRole('dialog', { name: 'Odhlásiť hráča Mária Kováčová?' });
   // The safe default has the focus when the dialog opens.
@@ -193,7 +193,7 @@ test('REG-007 AC1: an admin withdraws a player after a confirmation; the list sh
 test('REG-007 AC1: at phone size the withdraw dialog is usable: buttons are 44 px and Escape closes it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Odhlásiť hráča Mária Kováčová' }).click();
   const dialog = page.getByRole('dialog');
   for (const name of ['Zrušiť', 'Odhlásiť hráča']) {
@@ -206,7 +206,7 @@ test('REG-007 AC1: at phone size the withdraw dialog is usable: buttons are 44 p
 
 test('REG-007 AC1: after a failed answer the focus stays in the dialog: Tab stays inside, Escape closes it', async ({ page }) => {
   await fakeServer(page, { withdrawFailOnce: 500 });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Odhlásiť hráča Mária Kováčová' }).click();
   const dialog = page.getByRole('dialog', { name: 'Odhlásiť hráča Mária Kováčová?' });
   await dialog.getByRole('button', { name: 'Odhlásiť hráča' }).click();
@@ -223,7 +223,7 @@ test('REG-007 AC1: a long one-word name at phone size fits the dialog: no sidewa
   const LONG = 'Dlhomenovzdialeneokrajovanova';
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeServer(page, { players: [{ ...PLAYERS[0], name: LONG }, PLAYERS[1], PLAYERS[2]] });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: `Odhlásiť hráča ${LONG}` }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toContainText(LONG);
@@ -236,7 +236,7 @@ test('REG-007 AC1: a long one-word name at phone size fits the dialog: no sidewa
 
 test('REG-007 AC1: Escape asks before a form with changes is closed', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Pridať hráča' }).click();
   await page.getByLabel(/Meno a priezvisko/).fill('Lucia');
   await page.getByLabel(/Meno a priezvisko/).press('Escape');
@@ -247,7 +247,7 @@ test('REG-007 AC1: Escape asks before a form with changes is closed', async ({ p
 
 test('ADM-003 AC1: the list and the form are usable at phone size: targets are 44 px and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expect(page.getByRole('row', { name: /Mária Kováčová/ })).toBeVisible();
   const phone = testInfo.project.name === 'phone-webkit';
   if (phone) {
@@ -271,20 +271,20 @@ test('ADM-003 AC1: the list and the form are usable at phone size: targets are 4
 /** The bulk move route on top of `fakeServer`: records each body and the request id, answers a move as the server does. */
 async function fakeMove(page: Page) {
   const moves: { body: { playerIds: string[]; targetDivisionId: string }; requestId: string | null }[] = [];
-  await page.route('**/api/admin/divisions/move-players', async (route) => {
+  await page.route('**/api/admin/t/*/divisions/move-players', async (route) => {
     const request = route.request();
     if (request.method() !== 'POST') return route.fallback();
     moves.push({ body: request.postDataJSON(), requestId: request.headers()['x-request-id'] ?? null });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ movedCount: moves[moves.length - 1].body.playerIds.length }) });
   });
-  await page.route('**/api/admin/divisions/*/groups', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/admin/t/*/divisions/*/groups', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   return moves;
 }
 
 test('DIV-003 AC1 and AC2: two selected players move to another division; the list shows the result and the bar is gone', async ({ page }) => {
   await fakeServer(page, { players: ACCEPTED_WAITING });
   const moves = await fakeMove(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
   await page.getByRole('checkbox', { name: 'Vybrať hráča Mária Kováčová' }).check();
   const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
@@ -300,7 +300,7 @@ test('DIV-003 AC1 and AC2: two selected players move to another division; the li
 test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the last row', async ({ page }) => {
   await fakeServer(page, { players: ACCEPTED_WAITING });
   await fakeMove(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Ján Varga' }).check();
   const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
   const table = page.getByRole('table', { name: 'Zoznam hráčov turnaja' });
@@ -315,7 +315,7 @@ test('DIV-003 AC1: the bulk bar sits above the table, so it never covers the las
 test('DIV-003 AC2 and phone layout: with the bulk bar open the controls are 44 px and the page does not scroll sideways', async ({ page }) => {
   await fakeServer(page, { players: ACCEPTED_WAITING });
   await fakeMove(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('checkbox', { name: 'Vybrať hráča Peter Novák' }).check();
   const bar = page.getByRole('region', { name: 'Hromadný presun hráčov' });
   await expect(bar).toBeVisible();

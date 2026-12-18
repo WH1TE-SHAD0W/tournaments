@@ -29,13 +29,13 @@ async function fakeAdmin(page: Page, state: State) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
-  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
+  await page.route('**/api/admin/t/*/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
   // ADM-002 item 2: the start and complete answers. These specs never press them, so a refusal is the answer if they are asked.
-  await page.route('**/api/admin/tournament/*', (route) =>
+  await page.route('**/api/admin/t/*/tournament/*', (route) =>
     route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'INVALID_STATE', field: 'status' }) }),
   );
-  await page.route('**/api/admin/tournament', async (route) => {
+  await page.route('**/api/admin/t/*/tournament', async (route) => {
     const req = route.request();
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
     const view = { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: true, settings: state.settings, version: state.version };
@@ -48,8 +48,8 @@ async function fakeAdmin(page: Page, state: State) {
     state.version = `v${Number(state.version.slice(1)) + 1}`;
     return json(200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: true, settings: state.settings, version: state.version });
   });
-  await page.route(/\/api\/admin\/divisions\/?$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.divisions) }));
-  await page.route(/\/api\/admin\/divisions\/[^/]+$/, async (route) => {
+  await page.route(/\/api\/admin\/t\/[^/]+\/divisions\/?$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.divisions) }));
+  await page.route(/\/api\/admin\/t\/[^/]+\/divisions\/[^/]+$/, async (route) => {
     const req = route.request();
     const id = new URL(req.url()).pathname.split('/').pop()!;
     const found = state.divisions.find((d) => d.id === id);
@@ -64,7 +64,7 @@ async function fakeAdmin(page: Page, state: State) {
 test('DIV-010 AC1: the admin sets the group stage and a playoff round; the saved values show again after reload', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await expect(page.getByRole('heading', { name: 'Počet setov v zápasoch' })).toBeVisible();
   await page.getByLabel('Skupinová fáza').selectOption('5');
   await page.getByLabel('2. kolo').selectOption('7');
@@ -79,7 +79,7 @@ test('DIV-010 AC1: the admin sets the group stage and a playoff round; the saved
 test('DIV-010 AC2: a division keeps its other overrides, and "as the tournament" removes only the one it names', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await page.getByRole('button', { name: 'Upraviť formát Deti' }).click();
   await page.locator('#setup-division-d-deti-2').selectOption('inherit');
   await page.getByRole('button', { name: 'Uložiť formát kategórie' }).click();

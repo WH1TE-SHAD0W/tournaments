@@ -19,23 +19,23 @@ async function fakeServer(page: Page, opts: { user?: Record<string, string>; sig
     return route.fulfill({ status, contentType: 'application/json', body: status < 300 ? '{"success":true}' : '{"code":"INTERNAL_SERVER_ERROR"}' });
   });
   // The groups board reads the division list; an empty list shows its own empty state (DIV-007).
-  await page.route('**/api/admin/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/admin/t/*/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   // The players list answers with no players, so its screen shows its empty state.
-  await page.route('**/api/admin/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
-  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
+  await page.route('**/api/admin/t/*/players**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"players":[]}' }));
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
   // The details form (ADM-002 AC1) reads the tournament behind the session; synthetic values only.
   // ADM-002 item 2: the start and complete answers. These specs never press them, so a refusal is the answer if they are asked.
-  await page.route('**/api/admin/tournament/*', (route) =>
+  await page.route('**/api/admin/t/*/tournament/*', (route) =>
     route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'INVALID_STATE', field: 'status' }) }),
   );
-  await page.route('**/api/admin/tournament', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) }));
+  await page.route('**/api/admin/t/*/tournament', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) }));
   // The divisions screen (admin-divisions.spec.ts) reads these two; an empty tournament answers them.
-  await page.route('**/api/admin/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/api/admin/t/*/divisions**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   // The divisions screen also reads the suggested split (DIV-002); nothing to suggest. Registered last, so it wins over the pattern above.
-  await page.route('**/api/admin/divisions/suggestion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_SUGGESTION }));
+  await page.route('**/api/admin/t/*/divisions/suggestion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_SUGGESTION }));
 }
 
 const EMPTY_SUGGESTION = JSON.stringify({ assignments: [], counts: [], flagged: [], unplaced: [] });
@@ -54,18 +54,18 @@ const SECTIONS = [
   ['export', 'Export údajov'],
 ] as const;
 
-test('ADM-001 AC2: /admin opens the first section and every section is its own guarded route', async ({ page }, testInfo) => {
+test('ADM-001 AC2, ADM-011 AC8: a chosen tournament opens on its first section and every section is its own guarded route under /admin/t/<id>/', async ({ page }, testInfo) => {
   await fakeServer(page, { user: { name: 'Správca Test' } });
-  await page.goto('/admin');
-  await expect(page).toHaveURL(/\/admin\/setup$/);
+  await page.goto('/admin/t/t1');
+  await expect(page).toHaveURL(/\/admin\/t\/t1\/setup$/);
   const phone = testInfo.project.name === 'phone-webkit';
   // The sidebar is the desktop frame; the phone gets the scrolling navigation row, as in the prototype.
   await expect(page.locator('.admin-sidebar')).toBeVisible({ visible: !phone });
   await expect(page.locator('.admin-mobile-nav')).toBeVisible({ visible: phone });
   const nav = page.locator(phone ? '.admin-mobile-nav' : '.admin-navigation');
   for (const [id, title] of SECTIONS) {
-    await nav.locator(`a[href="/admin/${id}"]`).click();
-    await expect(page).toHaveURL(new RegExp(`/admin/${id}$`));
+    await nav.locator(`a[href="/admin/t/t1/${id}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/t/t1/${id}$`));
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
     // The players, divisions, groups, bracket, control room, audit log and export have their own screens; the other sections still show the placeholder.
@@ -82,7 +82,7 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
 
 test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   const phone = testInfo.project.name === 'phone-webkit';
   const links = page.locator(phone ? '.admin-mobile-nav a' : '.admin-navigation a');
   await expect(links).toHaveCount(9);
@@ -98,7 +98,7 @@ test('ADM-014 AC1-AC4: each section heading has a 44 px help button; a tap (phon
   await fakeServer(page);
   const phone = testInfo.project.name === 'phone-webkit';
   for (const [id, title] of SECTIONS) {
-    await page.goto(`/admin/${id}`);
+    await page.goto(`/admin/t/t1/${id}`);
     const button = page.getByRole('button', { name: `Nápoveda: ${title}` });
     await expect(button).toBeVisible();
     const box = (await button.boundingBox())!;
@@ -128,37 +128,37 @@ test('ADM-014 AC1-AC4: each section heading has a 44 px help button; a tap (phon
 
 test('ADM-001 AC2: the header shows who is signed in and the tournament, only from the server answers', async ({ page }, testInfo) => {
   await fakeServer(page, { user: { name: 'Správca Test' } });
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   if (testInfo.project.name === 'tv-webkit') {
     await expect(page.getByText('Správca Test')).toBeVisible();
-    await expect(page.getByText('Rally Open')).toBeVisible();
+    await expect(page.getByRole('complementary').getByText('Rally Open')).toBeVisible();
   }
 });
 
 test('ADM-001 AC2: sign-out works and the console is closed afterwards', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
   await expect(page).toHaveURL(/\/admin\/sign-in$/);
   // Let the sign-in screen settle first, so a late address update of the old page cannot interrupt the next visit.
   await expect(page.getByLabel('E-MAIL')).toBeVisible();
   // The guard redirects while the page loads, which Playwright reports as an interrupted navigation; the URL is what counts.
-  await page.goto('/admin/players', { waitUntil: 'commit' }).catch(() => undefined);
+  await page.goto('/admin/t/t1/players', { waitUntil: 'commit' }).catch(() => undefined);
   await expect(page).toHaveURL(/\/admin\/sign-in\?/);
 });
 
 test('ADM-001 AC2: a failed sign-out stays in the console and says so', async ({ page }) => {
   await fakeServer(page, { signOutStatus: 500 });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
   await expect(page.getByRole('alert')).toContainText('Odhlásenie sa nepodarilo');
-  await expect(page).toHaveURL(/\/admin\/players$/);
+  await expect(page).toHaveURL(/\/admin\/t\/t1\/players$/);
 });
 
 test('ADM-002 AC1: the details form loads, saves name, venue and date with the version it showed, and keeps 44 px targets', async ({ page }) => {
   await fakeServer(page);
   let sent: unknown = null;
-  await page.route('**/api/admin/tournament', (route) => {
+  await page.route('**/api/admin/t/*/tournament', (route) => {
     if (route.request().method() !== 'PATCH') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ADMIN_TOURNAMENT) });
     }
@@ -169,7 +169,7 @@ test('ADM-002 AC1: the details form loads, saves name, venue and date with the v
       body: JSON.stringify({ name: 'Jesenný pohár', venue: 'Košice', date: '2027-01-16', status: 'Draft', version: 'v2' }),
     });
   });
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   const name = page.getByLabel('NÁZOV TURNAJA');
   const venue = page.getByLabel('MIESTO KONANIA');
   const date = page.getByLabel('DÁTUM ZAČIATKU');
@@ -191,7 +191,7 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
   // The tournament answer changes with the PIN: a set PIN is only a flag, as on the server (the hash is never sent).
   const stored: Record<string, unknown> = { ...ADMIN_TOURNAMENT };
   const sent: Array<Record<string, unknown>> = [];
-  await page.route('**/api/admin/tournament', async (route) => {
+  await page.route('**/api/admin/t/*/tournament', async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       sent.push(body);
@@ -202,7 +202,7 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) });
   });
   const phone = testInfo.project.name === 'phone-webkit';
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
   await expect(page.getByText('PIN zatiaľ nie je nastavený.')).toBeVisible();
   await expect(page.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeVisible();

@@ -14,6 +14,9 @@ import { expect, request as playwrightRequest, type Page } from '@playwright/tes
 
 const ROOT = resolve(__dirname, '..');
 
+/** The seeded tournament's fixture id: the console's routes name it (`/admin/t/<id>/…`). */
+const SEED_TOURNAMENT = 'current';
+
 /** Who opens a route: nobody, a referee with the shared PIN, or a signed-in admin. */
 export type Audience = 'public' | 'player' | 'referee' | 'admin';
 
@@ -125,7 +128,17 @@ export const SWEEP_ROUTES: SweepRoute[] = [
   { path: '/admin/reset-password', audience: 'public', url: () => '/admin/reset-password' },
   { path: '/admin/verify-email', audience: 'public', url: () => '/admin/verify-email' },
   { path: '/admin/email-verified', audience: 'public', url: () => '/admin/email-verified' },
-  { path: '/admin', audience: 'admin', url: () => '/admin', landsOn: /\/admin\/setup$/ },
+  // The console (ADM-011): the tournament list, the create form and the approvals, then the seeded tournament's
+  // sections and confirmation screens under /admin/t/<id>/ (the seed's fixture id, `SEED_TOURNAMENT`).
+  { path: '/admin', audience: 'admin', url: () => '/admin', ready: (p) => p.locator('h1') },
+  { path: '/admin/new', audience: 'admin', url: () => '/admin/new', ready: (p) => p.locator('h1') },
+  { path: '/admin/accounts', audience: 'admin', url: () => '/admin/accounts', ready: (p) => p.locator('h1') },
+  {
+    path: '/admin/t/$tournamentId',
+    audience: 'admin',
+    url: () => `/admin/t/${SEED_TOURNAMENT}`,
+    landsOn: new RegExp(`/admin/t/${SEED_TOURNAMENT}/setup$`),
+  },
   ...(
     [
       'setup',
@@ -137,18 +150,20 @@ export const SWEEP_ROUTES: SweepRoute[] = [
       'issues',
       'audit',
       'export',
-      'accounts',
+      'archive',
+      'unarchive',
+      'delete',
     ] as const
   ).map((id): SweepRoute => ({
-    path: `/admin/${id}`,
+    path: `/admin/t/$tournamentId/${id}`,
     audience: 'admin',
-    url: () => `/admin/${id}`,
+    url: () => `/admin/t/${SEED_TOURNAMENT}/${id}`,
     ready: (p) => p.locator('h1'),
   })),
 ];
 
 /** Paths of the tree that are not screens of their own, each with the reason. */
-// Empty today. `/admin`, `/referee` and `/register` are each a layout and an index route on one path (the tree's
+// Empty today. `/admin`, `/admin/t/$tournamentId`, `/referee` and `/register` are each a layout and an index route on one path (the tree's
 // `/x` and `/x/`): `routeTreePaths()` folds the two into one path, swept once above.
 export const SKIPPED_ROUTES: Record<string, string> = {};
 
@@ -283,7 +298,7 @@ process.exit(0);
 function seedRows() {
   return {
     tournament: {
-      id: 'current', // a fixture id; ids are generated since #1024, so the seed names it
+      id: SEED_TOURNAMENT, // a fixture id; ids are generated since #1024, so the seed names it
       name: 'Rally — Slovenský pohár',
       date: '2026-12-29',
       venue: 'Športová hala',

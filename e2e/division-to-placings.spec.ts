@@ -393,7 +393,7 @@ test.describe('BRK-001, BRK-004, BRK-005, BRK-006: a division from its groups to
     expect(strength(byPlace[2]!.name)).toBeLessThan(strength(byPlace[3]!.name));
 
     // The admin screen (BracketPreviewScreen with FinalPlacingsPanel) lists the four places in order, with full names.
-    await page.goto(`${s.web}/admin/bracket`);
+    await page.goto(`${s.web}/admin/t/current/bracket`);
     const list = page.locator('.bracket-placings-list');
     await expect(list).toBeVisible({ timeout: 30_000 });
     const rows = list.locator('li');

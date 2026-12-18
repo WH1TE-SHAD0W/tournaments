@@ -40,9 +40,9 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; full?: boo
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: DIVISIONS }) }),
   );
-  await page.route('**/api/admin/players**', async (route) => {
+  await page.route('**/api/admin/t/*/players**', async (route) => {
     const request = route.request();
-    const accept = /\/api\/admin\/players\/([^/]+)\/accept$/.exec(new URL(request.url()).pathname);
+    const accept = /\/api\/admin\/t\/[^/]+\/players\/([^/]+)\/accept$/.exec(new URL(request.url()).pathname);
     if (request.method() === 'POST' && accept) {
       if (opts.full) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'REGISTRATION_FULL' }) });
       const target = db.find((p) => p.id === accept[1]);
@@ -55,14 +55,14 @@ async function fakeServer(page: Page, opts: { players?: FakePlayer[]; full?: boo
     const list = db.filter((p) => p.name.toLowerCase().includes(q));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: list }) });
   });
-  await page.route('**/api/admin/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
+  await page.route('**/api/admin/t/*/players/duplicates', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"pairs":[]}' }));
 }
 
 const reviewItems = (page: Page) => page.locator('li.admin-review-item');
 
 test('REG-005 AC2: the review lists the waiting players, oldest first, with the count and no contact fields', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(page.getByRole('heading', { name: 'Na rozhodnutie čakajú 2 hráči.' })).toBeVisible();
   await expect(reviewItems(page)).toHaveCount(2);
   await expect(reviewItems(page).first()).toContainText('Ján Varga');
@@ -74,7 +74,7 @@ test('REG-005 AC2: the review lists the waiting players, oldest first, with the 
 
 test('REG-005 AC2: accepting a waiting player moves him to the table as active and names him in the notice', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ })).toBeVisible();
   await reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ }).click();
   await expect(page.getByText('Hráč bol prijatý do turnaja: Ján Varga.')).toBeFocused();
@@ -84,7 +84,7 @@ test('REG-005 AC2: accepting a waiting player moves him to the table as active a
 
 test('REG-005 AC2: a full cap is said in the row, and the button stays for a later try', async ({ page }) => {
   await fakeServer(page, { full: true });
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ })).toBeVisible();
   await reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ }).click();
   await expect(reviewItems(page).first().getByRole('alert')).toContainText('Turnaj je plný');
@@ -93,7 +93,7 @@ test('REG-005 AC2: a full cap is said in the row, and the button stays for a lat
 
 test('REG-005 AC2: the review buttons are 44 px high and the page does not scroll sideways', async ({ page }, testInfo) => {
   await fakeServer(page);
-  await page.goto('/admin/players');
+  await page.goto('/admin/t/t1/players');
   await expectWait(reviewItems(page).first()).toBeVisible();
   const button = reviewItems(page).first().getByRole('button', { name: /^Prijať hráča/ });
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
