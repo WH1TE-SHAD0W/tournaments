@@ -32,14 +32,18 @@ export const TIMEOUT_ERROR_KEY = {
   locked: "timeout.locked",
   already_running: "timeout.already_running",
   nothing_to_cancel: "timeout.nothing_to_cancel",
+  used: "timeout.used_refused",
   unsure: "timeout.unsure",
   other: "timeout.other",
 } as const satisfies Record<string, string>;
 export type TimeoutError = keyof typeof TIMEOUT_ERROR_KEY;
 
-type Action = "start" | "cancel";
-type TimeoutReply = { timeout: { seq: number; timeoutEndsAt: string | null } };
-type Choice = { action: Action; requestId: string; seq: number; version: number; noAnswers: number };
+type Action = "start" | "cancel" | "remove";
+type Side = "A" | "B";
+/** Which player has used their one timeout of the match (SCO-009 item 4). */
+export type TimeoutUsed = { A: boolean; B: boolean };
+type TimeoutReply = { timeout: { seq: number; timeoutEndsAt: string | null; timeoutUsed?: TimeoutUsed } };
+type Choice = { action: Action; player?: Side; requestId: string; seq: number; version: number; noAnswers: number };
 
 /** The match state a refusal carries (`RefereeMatchState`, only the live timeout is read here). */
 function timeoutEndOf(body: Record<string, unknown> | undefined): string | null {
@@ -77,6 +81,7 @@ export function useTimeout({
   idle,
   seqUsed,
   listedEndsAt,
+  listedUsed,
 }: {
   matchId: string;
   /** The match version the screen confirmed; undefined until the list has been read. */
@@ -91,6 +96,8 @@ export function useTimeout({
    * arrived, then the list's end or null. A phone reloaded during a timeout counts down from it; it is read once.
    */
   listedEndsAt?: string | null;
+  /** SCO-009 item 4: the used timeouts as the list shows them; the replies of this phone's own choices go over them. */
+  listedUsed?: TimeoutUsed | null;
 }) {
   const navigate = useNavigate();
   const tournamentId = useTournamentId();
@@ -103,6 +110,8 @@ export function useTimeout({
     if (listedEndsAt !== null) setEndsAt(listedEndsAt);
   }
   const [busy, setBusy] = useState<Action | null>(null);
+  // The used timeouts from this phone's last applied choice; until then the list's (SCO-009 item 4).
+  const [repliedUsed, setRepliedUsed] = useState<TimeoutUsed | null>(null);
   const [error, setError] = useState<TimeoutError | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   // The choice that is unresolved: sent and unanswered, or waiting for its retry. Mirrored in state for the screen.
@@ -124,21 +133,22 @@ export function useTimeout({
   }, [queryClient, matchId, seqUsed]);
 
   const send = useCallback(
-    async (action: Action) => {
+    async (action: Action, player?: Side) => {
       if (busyRef.current || version === undefined) return;
       let choice = pending.current;
-      if (!choice || choice.action !== action) {
-        choice = { action, requestId: randomRequestId(), seq: nextSeq, version, noAnswers: 0 };
+      if (!choice || choice.action !== action || choice.player !== player) {
+        choice = { action, player, requestId: randomRequestId(), seq: nextSeq, version, noAnswers: 0 };
         pending.current = choice;
       }
       busyRef.current = true;
       setBusy(action);
       setUnresolvedChoice(action);
       setError(null);
-      const path: MatchOutcomePath = action === "start" ? "timeout/start" : "timeout/cancel";
+      const path: MatchOutcomePath = `timeout/${action}`;
       const answer: OutcomeAnswer<TimeoutReply> = await postMatchOutcome<TimeoutReply>(matchId, path, choice.requestId, {
         version: choice.version,
         seq: choice.seq,
+        ...(choice.player ? { player: choice.player } : {}),
       });
       busyRef.current = false;
       if (!alive.current) return;
@@ -171,6 +181,7 @@ export function useTimeout({
       if (answer.kind === "applied") {
         seqUsed(answer.body.timeout.seq);
         setEndsAt(answer.body.timeout.timeoutEndsAt);
+        if (answer.body.timeout.timeoutUsed) setRepliedUsed(answer.body.timeout.timeoutUsed);
         return;
       }
       if (answer.code === "SESSION") {
@@ -187,7 +198,9 @@ export function useTimeout({
           return;
         }
         setEndsAt(null);
-        setError(action === "cancel" ? "nothing_to_cancel" : "other");
+        // A start of a used timeout, or a take-back of one not used: the list is read again and shows the state.
+        setRepliedUsed(null);
+        setError(action === "cancel" ? "nothing_to_cancel" : action === "start" ? "used" : "other");
         return;
       }
       if (answer.code === "STALE_VERSION") setError("stale");
@@ -220,15 +233,25 @@ export function useTimeout({
     return () => clearTimeout(timer);
   }, [endsAt, expire]);
 
-  const start = useCallback(() => {
-    if (idle && pending.current === null) void send("start");
-  }, [idle, send]);
+  const start = useCallback(
+    (player: Side) => {
+      if (idle && pending.current === null) void send("start", player);
+    },
+    [idle, send],
+  );
+  /** SCO-009 item 5: take back a mis-tapped timeout of one player (after the screen's confirmation). */
+  const remove = useCallback(
+    (player: Side) => {
+      if (idle && pending.current === null) void send("remove", player);
+    },
+    [idle, send],
+  );
   const cancel = useCallback(() => {
     if (pending.current === null || pending.current.action === "cancel") void send("cancel");
   }, [send]);
   const retry = useCallback(() => {
     if (busyRef.current || pending.current === null) return;
-    void send(pending.current.action);
+    void send(pending.current.action, pending.current.player);
   }, [send]);
 
   return {
@@ -239,7 +262,10 @@ export function useTimeout({
     canRetry,
     /** A choice is sent or waiting for its answer: the screen is frozen (see the header). */
     unresolved: busy !== null || unresolvedChoice !== null,
+    /** SCO-009 item 4: which player has used their timeout. */
+    used: repliedUsed ?? listedUsed ?? { A: false, B: false },
     start,
+    remove,
     cancel,
     retry,
     expire,

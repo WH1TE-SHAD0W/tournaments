@@ -6,8 +6,8 @@
 ## Match format
 - A set is first to 11, win by 2 (so 12-10 and 15-13 are valid). Best of 3, 5 or 7, set in the tournament setup per stage and per playoff round, with an optional per-division override. Default is best of 3 (RUL-001, DIV-010).
 - Serving: the referee picks the first server. The server changes every 2 points and, from 10-10, every point. The first server alternates each set. Only the first server is stored; the current server is computed from the score, so undo restores it automatically (RUL-002).
-- Timeout: a full-screen one-minute countdown on the referee's phone and on that table's TV card, cancellable. It exists only in the live state (SCO-009).
-- No cards, warnings or time limits. No rest time; the only constraint is that nobody is in two matches at once (RUL-012 AC3).
+- Timeout: one per player per match, a full-screen one-minute countdown on the referee's phone and on that table's TV card, cancellable; a used timeout stays used, and the referee can take it back (SCO-009).
+- Cards: the referee can give a yellow card (a warning, nothing else changes) or a red card, which ends the match as a walkover for the opponent (SCO-016, RUL-014 AC4). No automatic penalties, other warnings or time limits. No rest time; the only constraint is that nobody is in two matches at once (RUL-012 AC3).
 - Walkover: recorded as 11-0 for every set needed or as a flagged win, as configured. The default is a flagged win that counts the sets needed to win (2-0, 3-0 or 4-0) and no points (RUL-014 AC1, AC3). Retirement keeps the sets played and awards the match to the opponent (RUL-014 AC2). After groups lock, a withdrawn player's remaining matches become walkovers (DIV-009).
 
 ## Divisions

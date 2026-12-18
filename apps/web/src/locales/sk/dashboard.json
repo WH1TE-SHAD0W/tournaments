@@ -172,5 +172,10 @@
     "nextMatch": "ĎALŠÍ ZÁPAS",
     "versus": "proti",
     "noNext": "Vo fronte stola nie sú ďalšie zápasy"
+  },
+  "marks": {
+    "yellow": "Žltá karta",
+    "red": "Červená karta",
+    "timeout": "Oddychový čas využitý"
   }
 }

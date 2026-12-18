@@ -53,6 +53,12 @@ function renderScreen(m: Record<string, unknown>) {
 const answer = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => body });
 const timeoutCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('/timeout/'));
 const tapCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).endsWith('/tap'));
+/** SCO-009 item 1: the left player's timeout button, then the confirmation that names the player. */
+async function startTimeout() {
+  fireEvent.click(screen.getAllByRole('button', { name: 'control.timeout_label' })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: /control.timeout_confirm/ }));
+}
+
 const seqOf = (call: unknown[]) => (JSON.parse((call[1] as { body: string }).body) as { seq: number }).seq;
 const panelA = () => screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement;
 const retireButton = () => screen.getByRole('button', { name: 'retire.open' }) as HTMLButtonElement;
@@ -79,7 +85,7 @@ describe('SCO-009 AC1, AC2: a timeout choice without an answer freezes the scree
     renderScreen(match());
     await screen.findByRole('button', { name: /Jozef Horváth/ });
 
-    fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    await startTimeout();
     expect(await screen.findByText('timeout.no_answer')).toBeTruthy();
     expect(screen.getByText('timeout.unresolved')).toBeTruthy();
     expect(panelA().disabled).toBe(true);
@@ -113,7 +119,7 @@ describe('SCO-009 AC1, AC2: a timeout choice without an answer freezes the scree
     renderScreen(match());
     await screen.findByRole('button', { name: /Jozef Horváth/ });
 
-    fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    await startTimeout();
     await screen.findByRole('dialog', { name: 'timeout.title' });
     // The server applied the cancel (seq 7) before its answer was lost: the list shows that seq when it is read again.
     mockGet.mockResolvedValue(listWith(match({ score: { currentSet: 1, pointsA: 3, pointsB: 2, setsA: 0, setsB: 0, lastTapSeq: 7 } })));
@@ -140,7 +146,7 @@ describe('SCO-009 AC1, AC2: a timeout choice without an answer freezes the scree
     renderScreen(match());
     await screen.findByRole('button', { name: /Jozef Horváth/ });
 
-    fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    await startTimeout();
     // The server takes seq 6 (not ours) before the retries: the choice (seq 6) is stale.
     mockGet.mockResolvedValue(listWith(match({ score: { currentSet: 1, pointsA: 3, pointsB: 2, setsA: 0, setsB: 0, lastTapSeq: 6 } })));
     await screen.findByText('timeout.no_answer');

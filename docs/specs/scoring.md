@@ -103,8 +103,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** accepted
-- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
+- **Status:** implemented
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`); items 5 to 7 by #1076 (the control row per player card, the serve ball in the panel, the large Undo with retirement and the issue flag under it: `ScoringScreen.tsx`, `ControlSheet.tsx`, `referee-scoring.css`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -129,7 +129,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   ball of item 5.
   2026-12-17: Default: a tap writes no audit entry (an entry per point would be a point history, which LIV-001 item 3
   forbids); the version is checked but not raised by a tap, the sequence number orders taps; the holding device's tap
-  renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
+  renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17) 2026-12-18: implemented by #1076.
 
 ### SCO-006 The app asks to finish a set
 - **Status:** implemented
@@ -169,8 +169,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   rules of item 1 settled by default (2026-12-17).
 
 ### SCO-009 Timeout
-- **Status:** accepted
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 wait for #1076
+- **Status:** implemented
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 by #1076 (`player` on start, `timeout_used_a/b`, `/timeout/remove` with audit `timeout.remove`; the per-player button and its confirmations in `ScoringScreen.tsx`, `ControlSheet.tsx`, `use-timeout.ts`; the used timeout on the public table and the TV, `PlayerMarks.tsx`, `TvTableCard.tsx`; the `tvTimeoutIcon` setting, `TvSettingsPanel.tsx`)
 - **Acceptance:**
   1. Each player's card has its own timeout button (SCO-005 item 5). After a confirmation that names
      the player, it starts a one-minute countdown for that player, shown full-screen on the referee's
@@ -202,7 +202,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   audited (item 5); used timeouts are public and show as an icon on the TV card (item 6); the countdown
   stays one minute. The columns go on the match table, migrated before the 27 Dec freeze. The setting
   that controls the TV icon (default on, a settings key), the request field and the version rule settled by default
-  (2026-12-18).
+  (2026-12-18). 2026-12-18: implemented by #1076.
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
@@ -308,8 +308,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: implemented by #1070 (migration 0018 adds `matches.start_left`).
 
 ### SCO-016 Yellow and red cards
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1076)
+- **Status:** implemented
+- **Delivered by:** #1076 (`POST /api/referee/matches/:id/card` and `/card/remove`, `apps/server/src/modules/scoring/card.ts`, the red card through `closeLiveMatch` in `finish-match.ts`; columns `yellow_card_a/b`, `red_card_a/b`; the phone in `ScoringScreen.tsx`, `ControlSheet.tsx`; the public table and the TV in `PlayerMarks.tsx`, `TablesTab.tsx`, `TvTableCard.tsx`)
 - **Acceptance:**
   1. Each player's card on the scoring screen has a yellow card and a red card in its control row
      (SCO-005 item 5). Each player can be given one yellow and one red card per match. A card not
@@ -347,4 +347,4 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   none; cards are visible on the TV card and the public table; the columns go on the match table,
   migrated before the 27 Dec freeze. The red-card result recorded like a walkover, the columns' shape,
   the version rule and the fact that a red card cannot be taken back on the phone settled by default
-  (2026-12-18).
+  (2026-12-18). 2026-12-18: implemented by #1076.

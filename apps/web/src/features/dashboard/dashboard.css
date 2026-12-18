@@ -265,3 +265,11 @@
   .table-state { font-size: 8px; }
   .table-match-player { font-size: 13px; }
 }
+
+/* SCO-016 item 7, SCO-009 item 6: a player's cards and used timeout on the Tables tab and the TV (DSH-002, DSH-007). */
+.player-marks { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.player-mark-card { display: inline-block; width: .62em; height: .86em; border-radius: 2px; }
+.player-mark-card.mark-yellow { background: var(--warning); }
+.player-mark-card.mark-red { background: var(--danger); }
+.player-mark-timeout { display: inline-flex; color: var(--muted-foreground); }
+.player-mark-timeout svg { width: .9em; height: .9em; }
