@@ -288,10 +288,14 @@
     "state": {
       "generated": "Vygenerované",
       "ready": "Pripravené",
-      "waiting": "Čaká na skupiny"
+      "waiting": "Čaká na skupiny",
+      "blocked": "Nedá sa vygenerovať"
     },
     "readyText": "Všetky skupiny sú dokončené. Môžete vygenerovať vyraďovací pavúk.",
     "waitingText": "Dokončite všetky zápasy v skupinách, aby sa odomklo generovanie pavúka.",
+    "blockedText": "Skupiny sú dokončené, ale z postupujúcich sa pavúk zatiaľ nedá vytvoriť. Dôvod nájdete v náhľade pavúka.",
+    "generatedText": "Pavúk je potvrdený. Dvojice sa ukážu, keď budú známe.",
+    "pairsFailed": "Dvojice pavúka sa nepodarilo načítať.",
     "pair": "Zápas {{number}}",
     "versus": "vs",
     "unknown": "Zatiaľ neznámy",

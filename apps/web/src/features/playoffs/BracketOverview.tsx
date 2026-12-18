@@ -21,6 +21,7 @@ const overviewBracketKey = (tournamentId: string) => adminKey('playoffs', 'overv
 const STATE_CLASS: Record<OverviewState, string> = {
   generated: 'text-success',
   ready: 'text-primary',
+  blocked: 'text-warning',
   waiting: 'text-muted-foreground',
 };
 
@@ -96,9 +97,9 @@ export function BracketOverview({ tournamentId, onOpenBracket }: { tournamentId:
                       ))}
                     </ul>
                   ) : (
-                    state !== 'generated' && (
-                      <p className="mt-3 text-xs text-muted-foreground">{t(state === 'ready' ? 'overview.readyText' : 'overview.waitingText')}</p>
-                    )
+                    <p className="mt-3 text-xs text-muted-foreground" role={state === 'generated' && bracketQuery.isError ? 'alert' : undefined}>
+                      {t(state === 'generated' ? (bracketQuery.isError ? 'overview.pairsFailed' : 'overview.generatedText') : `overview.${state}Text`)}
+                    </p>
                   )}
                 </div>
 

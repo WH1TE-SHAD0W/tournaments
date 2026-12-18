@@ -60,7 +60,7 @@ export function BracketPreviewScreen({
   const division = divisions.find((d) => d.id === divisionId);
 
   return (
-    <div id="bracket-preview" className="admin-screen-content bracket-screen">
+    <div id="bracket-preview" tabIndex={-1} className="admin-screen-content bracket-screen outline-none">
       <section className="admin-bracket-toolbar">
         <div>
           <span className="admin-muted-count">{t('preview.toolbarCount')}</span>
@@ -140,6 +140,11 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
   const qualifiersQuery = useQuery({ queryKey: qualifiersKey(divisionId), queryFn: () => fetchQualifiers(queryClient, divisionId) });
   const previewQuery = useQuery({ queryKey: previewKey(divisionId), queryFn: () => fetchBracketPreview(queryClient, divisionId) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', divisionId) });
+  // A confirmed bracket also changes the division cards above (#1118): their pairings and the division's stage.
+  const refreshCards = () => {
+    void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', 'overview') });
+    void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
+  };
 
   const confirmMutation = useMutation({
     mutationFn: (input: { mode: BracketMode; version: string }) => confirmBracket(queryClient, divisionId, input),
@@ -147,6 +152,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
       setConfirmOpen(false);
       setNotice({ tone: 'ok', text: t('confirm.done') });
       refresh();
+      refreshCards();
     },
     onError: (error) => {
       // A lost answer keeps the dialog open, so the same confirmation is sent again with the same request id.

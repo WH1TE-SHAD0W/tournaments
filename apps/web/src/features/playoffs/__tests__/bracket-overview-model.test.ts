@@ -45,3 +45,10 @@ describe('the bracket section cards (#1118)', () => {
     expect(overviewPairs([])).toEqual([]);
   });
 });
+
+describe('the bracket section cards when the qualifiers cannot make a bracket (#1118)', () => {
+  it('BRK-001 AC1: a complete group stage whose qualifiers are too few or not valid is blocked, never "ready"', () => {
+    expect(overviewState('group_stage', preview('settled', 'too_few_qualifiers'), 0)).toBe('blocked');
+    expect(overviewState('group_stage', preview('settled', 'invalid_qualifiers'), 0)).toBe('blocked');
+  });
+});

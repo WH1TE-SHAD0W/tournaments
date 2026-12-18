@@ -17,7 +17,12 @@ export function BracketSection({
   const openBracket = (id: string) => {
     onChooseDivision(id);
     // After the choice has rendered: the preview is the next block on the page.
-    requestAnimationFrame(() => document.getElementById('bracket-preview')?.scrollIntoView({ block: 'start' }));
+    requestAnimationFrame(() => {
+      const preview = document.getElementById('bracket-preview');
+      preview?.scrollIntoView({ block: 'start' });
+      // Focus follows, so a keyboard or screen-reader user lands on the preview that just changed.
+      preview?.focus({ preventScroll: true });
+    });
   };
   return (
     <div className="flex flex-col gap-6">

@@ -118,3 +118,12 @@ test('#1118: "Otvoriť skupiny" opens the groups board of that division', async 
   await expect(page).toHaveURL(/\/admin\/t\/t1\/groups\?division=div-z$/);
   await expect(page.locator('select').filter({ has: page.locator('option[value="div-z"]') }).first()).toHaveValue('div-z');
 });
+
+test('#1118 BRK-004 AC1: a confirmed bracket whose pairings cannot be read says so on its card, never an empty card', async ({ page }) => {
+  await fakeServer(page);
+  await page.route('**/api/public/t/t1/bracket**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'INTERNAL_ERROR' } }) }));
+  await page.goto('/admin/t/t1/bracket');
+  const men = page.locator('[data-division-id="div-m"]');
+  await expect(men.getByText('Vygenerované')).toBeVisible();
+  await expect(men.getByRole('alert')).toHaveText('Dvojice pavúka sa nepodarilo načítať.');
+});
