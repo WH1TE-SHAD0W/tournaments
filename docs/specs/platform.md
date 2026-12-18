@@ -143,15 +143,19 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-011 Slovak sample data and an auto-played rehearsal
 - **Status:** implemented
-- **Delivered by:** `apps/server/src/modules/tournament/seed.ts` (item 1 — #121); `apps/server/src/scripts/auto-play.ts`, `pnpm auto-play` (item 2 — #424); `apps/server/src/lib/prod-guard.ts` (item 3 — #151)
+- **Delivered by:** `apps/server/src/modules/tournament/seed.ts` (item 1 — #121); `apps/server/src/scripts/auto-play.ts`, `pnpm auto-play` (item 2 — #424); `apps/server/src/lib/prod-guard.ts` (item 3 — #151, allow-list #1007)
 - **Acceptance:**
   1. One seed script creates a tournament with synthetic players with Slovak names in every default
      division, for development, tests and the rehearsal.
   2. A rehearsal script auto-plays matches through the real endpoints (taps, set and match prompts) so
      the TV, standings and bracket can be watched end to end.
   3. Neither script runs against production unless a flag names it.
+- **Default:** item 3 is an allow-list: a script runs only when the target is on `localhost`, `127.0.0.1` or
+  `::1`, or `ALLOW_SEED=1` is set (local and staging only); `NODE_ENV=production` is always refused; `--allow-prod`
+  is the one override. The seed refuses a database that holds a tournament unless `--replace` is given.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4 and `docs/roadmap.md`. Item 3 settled
-  by default.
+  by default. 2026-12-18: item 3 made an allow-list and the seed made to refuse an existing tournament, settled by
+  default (#1007).
 
 ### PLT-012 Theme
 - **Status:** accepted

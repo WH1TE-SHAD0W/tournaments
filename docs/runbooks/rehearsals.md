@@ -74,15 +74,20 @@ Type `<staging-pin>` and press Enter. Nothing is shown. Both scripts read `REFER
 
 ### 1.1 The guard as it is
 
-All four scripts call `ensureNotProduction` (`apps/server/src/lib/prod-guard.ts`, from #151). It stops the
-script **before anything is sent or written** when either holds:
+All four scripts call `ensureNotProduction` (`apps/server/src/lib/prod-guard.ts`, from #151; an allow-list
+since #1007). It stops the script **before anything is sent or written** unless the target is known not to be
+production:
 
-- `NODE_ENV` is `production` in the shell that runs the script, or
-- the address the script uses contains the text `prod`, `production` or `supabase.co`.
+1. `NODE_ENV` is `production` in the shell that runs the script: **refused**, whatever else holds.
+2. The address the script uses is on `localhost`, `127.0.0.1` or `::1`: allowed.
+3. The shell has `ALLOW_SEED=1`: allowed, whatever the host is called. Only local and staging set it; never
+   production. Give it on the command line of each staging run (sections 2 to 5), and do not `export` it or keep it
+   in a profile file.
+4. Anything else is refused, whether or not the host name contains `prod`.
 
 | Command | Address it checks | Refused when | Override flag |
 |---|---|---|---|
-| `pnpm seed` (PLT-011 item 1, `apps/server/src/modules/tournament/seed.ts`) | `DATABASE_URL` | as above | `--allow-prod` |
+| `pnpm seed` (PLT-011 item 1, `apps/server/src/modules/tournament/seed.ts`) | `DATABASE_URL` | as above, **and** when the database already holds a tournament (unless `--replace`) | `--allow-prod` |
 | `pnpm auto-play` (PLT-011 item 2, `apps/server/src/scripts/auto-play.ts`) | `--base-url`, else `AUTO_PLAY_BASE_URL` | as above | `--allow-prod` |
 | `pnpm load seed` (`load/seed.ts`) | `DATABASE_URL` | as above, **and** when the database already holds a tournament | none |
 | `pnpm load run` (`load/cli.ts`) | `LOAD_BASE_URL` | as above | none |
@@ -91,20 +96,23 @@ script **before anything is sent or written** when either holds:
 
 ### 1.2 What the guard does not catch
 
-The address check is a text match, not a list of allowed hosts. It refuses production only if
-`<production-host>` (or the database address) contains `prod`. **If your production host name does not
-contain `prod`, typing it passes the guard**, and auto-play would score real matches with whatever PIN is in
-`REFEREE_PIN`. What protects production then:
+- **`ALLOW_SEED=1` with the production address.** The variable says "this shell is meant for staging"; the guard
+  cannot check that the address you typed is staging. Type `https://<staging-host>` each time (1.3).
+- **A tunnel on `127.0.0.1`.** A database reached through an SSH tunnel looks local, so `pnpm seed` and
+  `pnpm load seed` pass the guard through the staging tunnel of 2.1, and would through one to production. Never
+  open a tunnel to the production VM's Postgres
+  ([server-setup 2.4](server-setup.md#24-no-inbound-ports): it publishes no port otherwise).
+
+What protects production then:
 
 - **The PIN.** Auto-play and the load test sign in as a referee. With `<staging-pin>` different from the
   production PIN, production answers `referee sign-in refused (HTTP 401)` and nothing is scored.
-- **The database seeds need a database connection.** Production's Postgres publishes no port
-  ([server-setup 2.4](server-setup.md#24-no-inbound-ports)). `pnpm seed` and `pnpm load seed` can reach it only
-  through an SSH tunnel to the production VM that you open yourself. `pnpm load seed` also refuses a database
-  that holds a tournament, and production holds one as soon as it is set up.
+- **Both database seeds refuse a database that holds a tournament**, and production holds one as soon as it is
+  set up.
 - **Inside a container `NODE_ENV` is `production`** (`Dockerfile`, `compose/<stack>.yml`), on staging too. So
   `dc exec app node apps/server/dist/modules/tournament/seed.js` or `.../scripts/auto-play.js` is refused on both
-  VMs. Do not add `--allow-prod` to get past it on staging; run the scripts from your machine instead.
+  VMs, even with `ALLOW_SEED=1`. Do not add `--allow-prod` to get past it on staging; run the scripts from your
+  machine instead.
 
 ### 1.3 Habits, with pass or fail
 
@@ -112,8 +120,8 @@ contain `prod`, typing it passes the guard**, and auto-play would score real mat
 - [ ] You never put `<production-host>` in `LOAD_BASE_URL`, `AUTO_PLAY_BASE_URL` or `--base-url`. Type
       `https://<staging-host>` each time; do not keep these variables in a profile file.
 - [ ] You never open an SSH tunnel to the production VM's Postgres.
-- [ ] Before each run, check the shell: `echo "$NODE_ENV" "$LOAD_BASE_URL" "$AUTO_PLAY_BASE_URL"`. It shows
-      nothing, or the staging address.
+- [ ] Before each run, check the shell: `echo "$NODE_ENV" "$ALLOW_SEED" "$LOAD_BASE_URL" "$AUTO_PLAY_BASE_URL"`.
+      It shows nothing, or the staging address.
 - [ ] The guard works on your machine. This uses a made-up address and sends nothing:
 
   ```bash
@@ -122,13 +130,13 @@ contain `prod`, typing it passes the guard**, and auto-play would score real mat
   ```
 
   Pass: each prints a line starting `PLT-011 AC3: Refusing to run` (`auto-play`, then `load test`) and ends
-  with `Command failed with exit code 1`. Tried locally on 18 December. The load test's message mentions
-  `--allow-prod`, but `pnpm load run` has no such flag (`load: unknown option --allow-prod`).
+  with `Command failed with exit code 1`. A host name without `prod` (`https://staging.example.test`) is refused
+  the same way while `ALLOW_SEED` is not set. Tried locally on 18 December (#1007).
 
 **Do not use `pnpm seed` on staging.** It writes a draft tournament with no player records, no tables and a
-placeholder PIN hash, so auto-play has nothing to play. On a database that already holds the tournament it
-overwrites the tournament's name, date, venue and settings (tried locally: the name of a running tournament
-changed). Use one of the two ways in section 2.
+placeholder PIN hash, so auto-play has nothing to play. On a database that already holds a tournament it stops
+with `seed: this database already holds a tournament; nothing was changed` (#1007); `--replace` would overwrite
+the tournament's name, date, venue and settings, so never add it on staging. Use one of the two ways in section 2.
 
 ---
 
@@ -261,7 +269,7 @@ the venue network**, with a wired or stable connection.
 2. A short run first (20 viewers, 2 referees, 60 seconds):
 
    ```bash
-   LOAD_BASE_URL=https://<staging-host> pnpm load run --smoke --label staging-smoke-<date>
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> pnpm load run --smoke --label staging-smoke-<date>
    ```
 
    Pass: the report starts with `**PASS**` and the command exits `0`. Locally the smoke run showed
@@ -269,7 +277,7 @@ the venue network**, with a wired or stable connection.
 3. The full run, about 16 minutes (30 s ramp-up, 15 minutes of taps, 10 s for the last events):
 
    ```bash
-   LOAD_BASE_URL=https://<staging-host> pnpm load run --label staging-<date> --out load/results/staging-<date>.md
+   ALLOW_SEED=1 LOAD_BASE_URL=https://<staging-host> pnpm load run --label staging-<date> --out load/results/staging-<date>.md
    ```
 
    You see `load: 250 of 250 viewers connected`, `load: 10 referees tapping about 2 per second for 900 s`, a
@@ -328,7 +336,7 @@ a big screen with the TV page, and a phone.
 2. Start auto-play with one referee per table, following new matches:
 
    ```bash
-   pnpm auto-play -- --base-url https://<staging-host> --referees 10 --follow
+   ALLOW_SEED=1 pnpm auto-play -- --base-url https://<staging-host> --referees 10 --follow
    ```
 
    You should see `auto-play: signed in; seed <n>, 10 referee(s)`, then lines such as
@@ -395,7 +403,7 @@ registrations. On production you only open pages. Staging and production run the
 7. **Load from the venue.** On the laptop, on the venue Wi-Fi, run auto-play on the other tables:
 
    ```bash
-   pnpm auto-play -- --base-url https://<staging-host> --referees 8 --follow
+   ALLOW_SEED=1 pnpm auto-play -- --base-url https://<staging-host> --referees 8 --follow
    ```
 
    Watch the TV and the phones for 10 minutes while you score by hand.
@@ -436,7 +444,7 @@ After the load test, after the dress rehearsal, and after the venue rehearsal. *
 2. Make the staging database empty with [step 2.3](#23-make-the-staging-database-empty).
 3. Keep the load test result only in `load/results/` (section 3). Delete on your machine the player list and any
    exported file: `rm ~/rehearsal-players.csv` and the CSV and PDF files you downloaded from staging.
-4. `unset REFEREE_PIN DATABASE_URL PGPASS LOAD_BASE_URL AUTO_PLAY_BASE_URL`.
+4. `unset REFEREE_PIN DATABASE_URL PGPASS LOAD_BASE_URL AUTO_PLAY_BASE_URL ALLOW_SEED`.
 
 ### Pass or fail
 
@@ -455,7 +463,5 @@ Remove a row when its issue is merged.
 
 | What you will see or risk | Where | Issue |
 |---|---|---|
-| The production guard matches text (`prod`), not a list of allowed hosts; a production host without `prod` in its name passes it (1.2). | `apps/server/src/lib/prod-guard.ts` | none yet |
-| The load test's refusal message mentions `--allow-prod`, which `pnpm load run` does not accept. | `apps/server/src/lib/prod-guard.ts`, `load/cli.ts` | none yet |
-| `pnpm seed` overwrites an existing tournament's name, date, venue and settings, and makes no players or tables. | `apps/server/src/modules/tournament/seed.ts` | none yet |
+| `pnpm seed` makes no players or tables (a draft tournament only). | `apps/server/src/modules/tournament/seed.ts` | none yet |
 | There is no reset of a tournament in the console; emptying staging needs the VM (2.3). | — | none yet |

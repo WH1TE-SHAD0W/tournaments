@@ -10,7 +10,7 @@ Node >=20, pnpm >=12 (engines in the root `package.json`), Docker Desktop (local
 pnpm install
 pnpm db:up                        # Postgres 16 in Docker (compose/dev.yml), with unaccent and ICU
 pnpm --filter server db:migrate
-pnpm seed                         # synthetic Slovak players (PLT-011)
+pnpm seed                         # synthetic Slovak players (PLT-011); refuses a database that holds a tournament (--replace overwrites it)
 REFEREE_PIN=… pnpm auto-play -- --seed 7   # rehearsal auto-player (PLT-011 item 2): docs/guide/rehearsal-auto-play.md
 pnpm dev                          # server :3000, Vite :5173 (proxies /api and /ws)
 REFEREE_PIN=… pnpm load seed      # a fresh database for the load test (LIV-010): load/README.md
@@ -18,6 +18,8 @@ LOAD_BASE_URL=http://localhost:3000 REFEREE_PIN=… pnpm load run --smoke   # sh
 pnpm db:down                      # stop local Postgres without removing the volume
 ```
 `DATABASE_URL` has no default (#730). `.env.example` holds the value for the local Postgres that `pnpm db:up` starts (`postgres://tournaments:tournaments@localhost:5432/tournaments`). Copy it to `.env`, then give the value to the shell that runs the command: nothing reads `.env` for you, so use for example `node --env-file=.env` or set `$env:DATABASE_URL` in PowerShell. Without the variable the server, the seed, the admin CLI, the Playwright run (unless `BASE_URL` is set) and the database tests stop with `DATABASE_URL is not set` and never fall back to another database. CI sets the variable in its workflow. Never commit or print `.env` (FAC-016).
+
+The seed and rehearsal scripts (`pnpm seed`, `pnpm auto-play`, `pnpm load seed`, `pnpm load run`) run only against a target they know is not production (PLT-011 AC3, #1007): a database or app address on `localhost`, `127.0.0.1` or `::1` passes, so the local commands above need nothing more. Any other host, whatever its name, is refused unless `ALLOW_SEED=1` is set; only a local or staging shell or `.env` sets it, never production's, and for a staging run from your machine give it on the command line (`ALLOW_SEED=1 pnpm auto-play -- --base-url https://<staging-host> …`, see `docs/runbooks/rehearsals.md` section 1). `NODE_ENV=production` is always refused, so the scripts never run inside the app container. `--allow-prod` (seed and auto-play only) is the one explicit override; never use it.
 
 ## Checks
 ```
