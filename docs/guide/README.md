@@ -23,7 +23,7 @@ Pages:
 - `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
-- `public-dashboard.md`: the public site's Zápasy, Skupiny and Hráč tabs: filters and search, group tables and fixtures, the player's own view (DSH-001, DSH-003, DSH-004 item 1, DSH-006).
+- `public-dashboard.md`: the public site's Zápasy, Skupiny and Hráč tabs: filters and search, group tables, fixtures and the cut line, the player's own view (DSH-001, DSH-003, DSH-004, DSH-006).
 - `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002 item 1).
 - `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
 - `quick-start.md`: setting up a development machine.
