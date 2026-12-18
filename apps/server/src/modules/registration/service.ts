@@ -14,8 +14,34 @@ import { isLockTimeout, MatchBusyError, START_LOCK_TIMEOUT_MS, recordWithdrawalW
 import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
+import { tournaments, type Tournament } from '../tournament/schema.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
+
+/**
+ * The tournament a service call acts on (ADM-011 items 3 and 4, #1027): the route's tournament when the
+ * router is mounted under `/t/:tournamentId/…`, else the current one (the old fixed routes). Every query
+ * about players is scoped by this id, so a player id of another tournament is never found.
+ */
+export async function scopeTournamentId(db: Db, tournamentId?: string): Promise<string> {
+  return tournamentId ?? (await currentTournamentId(db));
+}
+
+/**
+ * The tournament row a write needs (cap, waitlist, approval mode, contact fields): the given one, or on the
+ * old fixed routes the current one, created when there is none yet (as before). An unknown id is `404`.
+ */
+export async function scopeTournament(db: Db, tournamentId?: string): Promise<Tournament> {
+  if (tournamentId === undefined) return getOrCreateTournament(db);
+  const [row] = await db.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+  if (!row) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  return row;
+}
+
+/** The player `playerId` if it belongs to tournament `tournamentId` (ADM-011 item 4: another tournament's player is not found). */
+function playerOf(playerId: string, tournamentId: string) {
+  return and(eq(players.id, playerId), eq(players.tournamentId, tournamentId));
+}
 
 export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
   if (!p) return null;
@@ -62,12 +88,12 @@ export interface WithdrawPlayerResult extends WithdrawalWalkoverCounts {
  * SERVER_BUSY) and nothing is changed. A player already withdrawn gets his record back and no change at all (no audit,
  * no walkover). Returns null when the player does not exist.
  */
-export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk'): Promise<WithdrawPlayerResult | null> {
+export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk', tournamentId?: string): Promise<WithdrawPlayerResult | null> {
   try {
     return await db.transaction(async (tx) => {
       // The first statement, so the lock waits of this transaction are bounded (transaction-local).
       await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
-      return await withdrawInTx(tx as unknown as Db, playerId, actorWho);
+      return await withdrawInTx(tx as unknown as Db, playerId, actorWho, await scopeTournamentId(tx as unknown as Db, tournamentId));
     });
   } catch (err) {
     if (isLockTimeout(err)) throw new MatchBusyError();
@@ -75,24 +101,24 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
   }
 }
 
-async function tournamentDivisionIds(db: Db): Promise<string[]> {
-  const rows = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, await currentTournamentId(db)));
+async function tournamentDivisionIds(db: Db, tournamentId: string): Promise<string[]> {
+  const rows = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, tournamentId));
   return rows.map((d) => d.id).sort();
 }
 
-async function withdrawInTx(db: Db, playerId: string, actorWho: string): Promise<WithdrawPlayerResult | null> {
+async function withdrawInTx(db: Db, playerId: string, actorWho: string, tournamentId: string): Promise<WithdrawPlayerResult | null> {
   const tx = db as unknown as DbTransaction;
   await lockRegistrations(db);
-  let divisionIds = await tournamentDivisionIds(db);
+  let divisionIds = await tournamentDivisionIds(db, tournamentId);
   for (;;) {
     await lockDivisions(db, divisionIds);
-    const again = await tournamentDivisionIds(db);
+    const again = await tournamentDivisionIds(db, tournamentId);
     if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
     divisionIds = again;
   }
   await lockTableQueues(tx);
 
-  const [existing] = await db.select().from(players).where(eq(players.id, playerId)).for('update').limit(1);
+  const [existing] = await db.select().from(players).where(playerOf(playerId, tournamentId)).for('update').limit(1);
   if (!existing) return null;
   if (existing.status === 'withdrawn') {
     return { player: sanitizePlayerRecord(existing)!, walkovers: 0, matchesInPlay: 0, matchesWithoutOpponent: 0, matchesInClosedDivision: 0 };
@@ -144,6 +170,8 @@ interface CreatePlayerOptions {
   source: 'qr' | 'admin';
   actorWho: string;
   auditAction: string;
+  /** The route's tournament (#1027); the current one when absent. */
+  tournamentId?: string;
 }
 
 export function resolveInitialPlayerStatus(options: {
@@ -183,8 +211,10 @@ function normalizedNameSql(value: SQL | AnyColumn) {
 export async function findPossibleDuplicates(
   db: Db,
   candidate: { name: string; age: number | null; sex: string | null },
+  tournamentId?: string,
 ): Promise<string[]> {
   if (candidate.age === null || candidate.sex === null) return [];
+  const tid = await scopeTournamentId(db, tournamentId);
   const rows = await db
     .select({ id: players.id })
     .from(players)
@@ -193,6 +223,7 @@ export async function findPossibleDuplicates(
         sql`${normalizedNameSql(players.name)} = ${normalizedNameSql(sql`${candidate.name}`)}`,
         eq(players.age, candidate.age),
         eq(players.sex, candidate.sex),
+        eq(players.tournamentId, tid),
       ),
     );
   return rows.map((r) => r.id);
@@ -222,7 +253,8 @@ export interface DuplicatePair {
  * by Slovak collation of the name, then registration time and id. Three identical players give
  * three pairs, as the spec speaks of pairs.
  */
-export async function listDuplicatePairs(db: Db): Promise<DuplicatePair[]> {
+export async function listDuplicatePairs(db: Db, tournamentId?: string): Promise<DuplicatePair[]> {
+  const tid = await scopeTournamentId(db, tournamentId);
   const rows = await db.execute(sql`
     SELECT
       a.id AS a_id, a.name AS a_name, a.age AS a_age, a.sex AS a_sex, a.status AS a_status,
@@ -235,6 +267,8 @@ export async function listDuplicatePairs(db: Db): Promise<DuplicatePair[]> {
      AND a.sex IS NOT NULL AND a.sex = b.sex
      AND ${normalizedNameSql(sql`a.name`)} = ${normalizedNameSql(sql`b.name`)}
      AND (a.created_at, a.id) < (b.created_at, b.id)
+     AND b.tournament_id = a.tournament_id
+    WHERE a.tournament_id = ${tid}
     ORDER BY a.name COLLATE "sk_sk_icu" ASC, b.name COLLATE "sk_sk_icu" ASC,
              a.created_at ASC, a.id ASC, b.created_at ASC, b.id ASC
   `);
@@ -263,7 +297,7 @@ async function createPlayerInPool(
     await lockRegistrations(tx as unknown as Db);
 
     // Check player cap, waitlist, and approval mode (REG-005 AC1, AC2)
-    const tournament = await getOrCreateTournament(tx as unknown as Db);
+    const tournament = await scopeTournament(tx as unknown as Db, options.tournamentId);
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
     const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
     const waitlistEnabled = Boolean(settings.waitlistEnabled);
@@ -275,7 +309,7 @@ async function createPlayerInPool(
       const activePlayersCountRes = await tx
         .select({ count: sql<number>`count(*)` })
         .from(players)
-        .where(eq(players.status, 'active'));
+        .where(and(eq(players.status, 'active'), eq(players.tournamentId, tournament.id)));
 
       currentActiveCount = Number(activePlayersCountRes[0]?.count ?? 0);
     }
@@ -293,7 +327,7 @@ async function createPlayerInPool(
     const personalTokenHash = hashPersonalToken(rawToken);
 
     // REG-004 AC1: checked in the same transaction as the insert; accepted but flagged.
-    const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age, sex: input.sex ?? null });
+    const possibleDuplicates = await findPossibleDuplicates(tx as unknown as Db, { name: input.name, age: input.age, sex: input.sex ?? null }, tournament.id);
 
     const [inserted] = await (tx as unknown as Db).insert(players).values({
       name: input.name.trim(),
@@ -350,16 +384,18 @@ async function createPlayerInPool(
   });
 }
 
-export async function registerPlayer(db: Db, input: AddPlayerInput) {
+export async function registerPlayer(db: Db, input: AddPlayerInput, tournamentId?: string) {
   return createPlayerInPool(db, input, {
+    tournamentId,
     source: 'qr',
     actorWho: 'player.register',
     auditAction: 'player.register',
   });
 }
 
-export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk', isPublicRegistration = false) {
+export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 'admin@tournaments.sk', isPublicRegistration = false, tournamentId?: string) {
   return createPlayerInPool(db, input, {
+    tournamentId,
     source: isPublicRegistration ? 'qr' : 'admin',
     actorWho,
     auditAction: isPublicRegistration ? 'player.register' : 'player.add_admin',
@@ -369,11 +405,12 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
 /** The sex values an edit can set: the add form's (`addPlayerSchema`). */
 const EDIT_SEX_VALUES: readonly string[] = ['M', 'F', 'other'];
 
-export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk') {
+export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
   return await db.transaction(async (tx) => {
+    const tid = await scopeTournamentId(tx as unknown as Db, tournamentId);
     // REG-005: lock the row first, so an edit read before a withdrawal or an accept made at the same moment cannot
     // write its stale view over them; it waits for them and then checks the status they left.
-    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1).for('update');
+    const [existing] = await tx.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
     if (!existing) {
       return null;
     }
@@ -484,6 +521,8 @@ export interface ImportExecuteResult {
 export interface ImportOptions {
   /** The admin confirms a parent or guardian agreed for every imported player under 16 (REG-002 AC6). */
   parentConfirmed?: boolean;
+  /** The route's tournament (#1027): duplicates are checked and rows saved in it; the current one when absent. */
+  tournamentId?: string;
 }
 
 /** Upper bound on data rows in one import (an event has about 70 players, at most 100). */
@@ -622,6 +661,7 @@ function parseImportContent(content: string, options: ImportOptions = {}): Parse
  * any status) against existing players and against earlier rows of the same file, in one query.
  */
 export async function previewBulkImport(db: Db, content: string, options: ImportOptions = {}): Promise<ImportPreviewRow[]> {
+  const tid = await scopeTournamentId(db, options.tournamentId);
   const parsed = parseImportContent(content, options);
   const candidates = parsed.filter((r) => !r.invalidReason);
 
@@ -634,7 +674,7 @@ export async function previewBulkImport(db: Db, content: string, options: Import
       )
       SELECT r.rn AS rn,
         (SELECT p.id FROM players p
-          WHERE r.age IS NOT NULL AND r.sex IS NOT NULL AND p.age = r.age AND p.sex = r.sex
+          WHERE p.tournament_id = ${tid} AND r.age IS NOT NULL AND r.sex IS NOT NULL AND p.age = r.age AND p.sex = r.sex
             AND ${normalizedNameSql(sql`p.name`)} = ${normalizedNameSql(sql`r.name`)}
           ORDER BY p.created_at, p.id LIMIT 1) AS existing_id,
         (SELECT MIN(r2.rn) FROM r r2
@@ -698,13 +738,16 @@ export async function executeBulkImport(
     const run = async (): Promise<ImportExecuteResult> => {
       const preview = await previewBulkImport(txDb, content, options);
 
-      const tournament = await getOrCreateTournament(txDb);
+      const tournament = await scopeTournament(txDb, options.tournamentId);
       const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
       const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
       const waitlistEnabled = Boolean(settings.waitlistEnabled);
       let activeCount = 0;
       if (playerCap !== null) {
-        const [res] = await txDb.select({ count: sql<number>`count(*)` }).from(players).where(eq(players.status, 'active'));
+        const [res] = await txDb
+          .select({ count: sql<number>`count(*)` })
+          .from(players)
+          .where(and(eq(players.status, 'active'), eq(players.tournamentId, tournament.id)));
         activeCount = Number(res?.count ?? 0);
       }
 
@@ -794,24 +837,28 @@ export async function executeBulkImport(
  * withdrawal and the merge take it (the one lock order), then the player row FOR UPDATE; a withdrawal that waits for the
  * same lock finds the row it was waiting for.
  */
-export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk') {
+export async function acceptPlayer(db: Db, playerId: string, actorWho = 'admin@tournaments.sk', tournamentId?: string) {
   return await db.transaction(async (tx) => {
     const txDb = tx as unknown as Db;
     await lockRegistrations(txDb);
+    const tid = await scopeTournamentId(txDb, tournamentId);
 
     // Row lock too: a withdrawal that does not take the registration lock must not be overwritten.
-    const [existing] = await txDb.select().from(players).where(eq(players.id, playerId)).limit(1).for('update');
+    const [existing] = await txDb.select().from(players).where(playerOf(playerId, tid)).limit(1).for('update');
     if (!existing) return null;
     if (existing.status === 'active') return { id: existing.id, status: existing.status };
     if (existing.status === 'withdrawn') {
       throw new AppError(409, ERROR_CODES.INVALID_STATE);
     }
 
-    const tournament = await getOrCreateTournament(txDb);
+    const tournament = await scopeTournament(txDb, tid);
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
     const playerCap = typeof settings.playerCap === 'number' ? settings.playerCap : null;
     if (playerCap !== null) {
-      const [res] = await txDb.select({ count: sql<number>`count(*)` }).from(players).where(eq(players.status, 'active'));
+      const [res] = await txDb
+        .select({ count: sql<number>`count(*)` })
+        .from(players)
+        .where(and(eq(players.status, 'active'), eq(players.tournamentId, tid)));
       if (Number(res?.count ?? 0) >= playerCap) {
         throw new AppError(409, ERROR_CODES.REGISTRATION_FULL);
       }
@@ -866,8 +913,9 @@ function isoTime(value: unknown): string | null {
   return Number.isNaN(time.getTime()) ? text : time.toISOString();
 }
 
-export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
-  const conditions: SQL[] = [];
+export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}, tournamentId?: string) {
+  // ADM-011 items 3 and 4: only this tournament's players.
+  const conditions: SQL[] = [eq(players.tournamentId, await scopeTournamentId(db, tournamentId))];
 
   if (query.status) {
     conditions.push(eq(players.status, query.status as typeof players.$inferSelect.status));
@@ -881,7 +929,7 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
     conditions.push(searchName(players.name, query.q));
   }
 
-  const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, sql` AND `)}` : sql``;
+  const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
 
   // Order by name using ICU Slovak collation (`sk_sk_icu`) as per I18N-005 & ADM-003
   const result = await db.execute(sql`
@@ -917,11 +965,28 @@ export async function getAdminPlayers(db: Db, query: GetPlayersQuery = {}) {
  * or deleted record (a merged-away duplicate is deleted, so its link stops working). Reads only the columns the
  * player page needs; the token and its hash never leave this function.
  */
-export async function findPlayerByPersonalToken(db: Db, token: string) {
+export async function findPlayerByPersonalToken(db: Db, token: string, tournamentId?: string) {
+  // REG-003 item 5: under a tournament's `/t/<id>/` only that tournament's players are found.
+  const byToken = eq(players.personalTokenHash, hashPersonalToken(token));
   const [row] = await db
     .select({ id: players.id, name: players.name, status: players.status, divisionId: players.divisionId })
     .from(players)
-    .where(eq(players.personalTokenHash, hashPersonalToken(token)))
+    .where(tournamentId === undefined ? byToken : and(byToken, eq(players.tournamentId, tournamentId)))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * ADM-011 item 4 (#1027): how many of `playerIds` (distinct) are players of tournament `tournamentId`. A route that
+ * names players by id refuses the request (`404`) unless every one of them is, so another tournament's player is
+ * never read or changed and the answer is the same as for an unknown id.
+ */
+export async function countPlayersInTournament(db: Db, playerIds: readonly string[], tournamentId: string): Promise<number> {
+  const ids = [...new Set(playerIds)];
+  if (ids.length === 0) return 0;
+  const [row] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(players)
+    .where(and(inArray(players.id, ids), eq(players.tournamentId, tournamentId)));
+  return Number(row?.count ?? 0);
 }

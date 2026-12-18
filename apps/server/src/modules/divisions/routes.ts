@@ -5,6 +5,8 @@ import { createDivisionsService } from './service.js';
 import { createDivisionSchema, updateDivisionSchema, mergeDivisionsSchema, splitDivisionSchema, updateDivisionStageSchema, runDrawSchema, startDivisionSchema, movePlayersSchema, swapPlayersSchema, movePlayerSchema, lockGroupsSchema, acceptSplitSchema, placePlayerSchema, pinPlayerSchema, pinGroupSchema, divisionIdParamSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
+import { routeTournamentId, scopeConsoleToTournament } from '../../lib/tournament-scope.js';
+import { namedIdsInTournament, str, strs } from './scope.js';
 
 /**
  * The admin who made the request: the admin middleware puts the signed-in user on the context.
@@ -16,17 +18,26 @@ function actorOf(c: Context): string {
 }
 
 /**
- * Divisions router. It is mounted only under `/api/admin` (app.ts), whose admin middleware guards every
- * route here, including the reads; the router has no auth layer of its own.
+ * Divisions router, mounted under `/api/admin` (app.ts), whose session middleware guards every route here.
+ * Under `/api/admin/t/:tournamentId/divisions` it checks the tournament (owner or platform admin, else 404) and every
+ * id a request names must belong to it (`namedIdsInTournament`). On the old fixed `/api/admin/divisions` mount (platform
+ * admins only, until #1026 moves it) it acts on the current tournament as before.
  */
 export function createDivisionsRoutes(db: Db) {
   const service = createDivisionsService();
   const idempotency = createIdempotencyMiddleware(db);
+  // ADM-011 items 3 and 4 (#1027): every division, group and player a request names must be the route tournament's.
+  const own = (pick: Parameters<typeof namedIdsInTournament>[1]) => namedIdsInTournament(db, pick);
+  const ownDivision = own((c) => ({ divisionIds: [c.req.param('id')] }));
+  /** The route's tournament wins over a `tournamentId` in the query or the body (the old fixed mount keeps them). */
+  const tournamentOf = (c: Context, given: string | undefined) => routeTournamentId(c) ?? given;
 
   return new Hono()
+    // Under `/t/:tournamentId/divisions`: the owner or a platform admin only (requireTournamentAccess).
+    .use('*', scopeConsoleToTournament(db))
     // List divisions (admin only: the router is mounted under /api/admin)
     .get('/', async (c) => {
-    const tournamentId = c.req.query('tournamentId') || undefined;
+    const tournamentId = tournamentOf(c, c.req.query('tournamentId') || undefined);
     const list = await service.listDivisions(db, tournamentId);
     return c.json(
       list.map((div) => ({
@@ -55,7 +66,8 @@ export function createDivisionsRoutes(db: Db) {
     idempotency,
     validateRequest({ body: createDivisionSchema }),
     async (c) => {
-      const input = createDivisionSchema.parse(await c.req.json());
+      const parsed = createDivisionSchema.parse(await c.req.json());
+      const input = { ...parsed, tournamentId: tournamentOf(c, parsed.tournamentId) };
       const created = await service.createDivision(db, input, actorOf(c));
       return c.json({
         id: created.id,
@@ -80,6 +92,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id',
     idempotency,
     validateRequest({ body: updateDivisionSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id');
       const parsed = { data: updateDivisionSchema.parse(await c.req.json()) };
@@ -107,6 +120,7 @@ export function createDivisionsRoutes(db: Db) {
     .delete(
     '/:id',
     idempotency,
+    ownDivision,
     async (c) => {
       const id = c.req.param('id');
       await service.deleteDivision(db, id, actorOf(c));
@@ -119,6 +133,7 @@ export function createDivisionsRoutes(db: Db) {
     '/merge',
     idempotency,
     validateRequest({ body: mergeDivisionsSchema }),
+    own((_c, b) => ({ divisionIds: [...strs(b.sourceDivisionIds), str(b.targetDivisionId)] })),
     async (c) => {
       const input = await c.req.json();
       const merged = await service.mergeDivisions(db, input, actorOf(c));
@@ -145,6 +160,7 @@ export function createDivisionsRoutes(db: Db) {
     '/move-players',
     idempotency,
     validateRequest({ body: movePlayersSchema }),
+    own((_c, b) => ({ playerIds: [...strs(b.playerIds), str(b.playerId)], divisionIds: [str(b.targetDivisionId)], groupIds: [str(b.targetGroupId)] })),
     async (c) => {
       const input = await c.req.json();
       const result = await service.movePlayersDivision(db, input, actorOf(c));
@@ -157,8 +173,11 @@ export function createDivisionsRoutes(db: Db) {
     '/split',
     idempotency,
     validateRequest({ body: splitDivisionSchema }),
+    own((_c, b) => ({ divisionIds: [str(b.sourceDivisionId)], playerIds: strs(b.playerIds) })),
     async (c) => {
-      const input = await c.req.json();
+      const body = await c.req.json();
+      // The new division joins the route's tournament, whatever the body says.
+      const input = routeTournamentId(c) ? { ...body, newDivision: { ...body.newDivision, tournamentId: routeTournamentId(c) } } : body;
       const split = await service.splitDivision(db, input, actorOf(c));
       return c.json({
         id: split.id,
@@ -182,7 +201,7 @@ export function createDivisionsRoutes(db: Db) {
     .get(
     '/suggestion',
     async (c) => {
-      const tournamentId = c.req.query('tournamentId') || undefined;
+      const tournamentId = tournamentOf(c, c.req.query('tournamentId') || undefined);
       const includeAssigned = c.req.query('includeAssigned') === 'true';
       const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
       return c.json(suggestion);
@@ -194,9 +213,14 @@ export function createDivisionsRoutes(db: Db) {
     '/suggestion/accept',
     idempotency,
     validateRequest({ body: acceptSplitSchema }),
+    own((_c, b) => {
+      const items = Array.isArray(b.assignments) ? (b.assignments as Array<Record<string, unknown>>) : [];
+      return { playerIds: items.map((a) => str(a?.playerId)), divisionIds: items.map((a) => str(a?.divisionId)) };
+    }),
     async (c) => {
       const contentType = c.req.header('content-type') || '';
-      const input = contentType.includes('application/json') ? await c.req.json() : {};
+      const body = contentType.includes('application/json') ? await c.req.json() : {};
+      const input = { ...body, tournamentId: tournamentOf(c, body.tournamentId) };
       const result = await service.acceptDivisionSplit(db, input, actorOf(c));
       return c.json(result);
     }
@@ -206,6 +230,7 @@ export function createDivisionsRoutes(db: Db) {
     .get(
     '/:id/groups',
     validateRequest({ param: divisionIdParamSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
       return c.json(await service.listGroupsWithMembers(db, id));
@@ -215,6 +240,7 @@ export function createDivisionsRoutes(db: Db) {
   // Admin get division group sizes and small division options (DIV-005)
     .get(
     '/:id/group-sizes',
+    ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
       const result = await service.getDivisionGroupSizes(db, id);
@@ -227,6 +253,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/draw',
     idempotency,
     validateRequest({ body: runDrawSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
@@ -240,6 +267,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/place-player',
     idempotency,
     validateRequest({ body: placePlayerSchema }),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)], groupIds: [str(b.groupId)] })),
     async (c) => {
       const input = await c.req.json();
       return c.json(await service.placePlayerInGroup(db, c.req.param('id') || '', input, actorOf(c)));
@@ -251,6 +279,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/pin-player',
     idempotency,
     validateRequest({ body: pinPlayerSchema }),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], playerIds: [str(b.playerId)] })),
     async (c) => {
       const input = await c.req.json();
       return c.json(await service.setPlayerPin(db, c.req.param('id') || '', input, actorOf(c)));
@@ -262,6 +291,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/pin-group',
     idempotency,
     validateRequest({ body: pinGroupSchema }),
+    own((c, b) => ({ divisionIds: [c.req.param('id')], groupIds: [str(b.groupId)] })),
     async (c) => {
       const input = await c.req.json();
       return c.json(await service.setGroupPin(db, c.req.param('id') || '', input, actorOf(c)));
@@ -273,6 +303,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/lock',
     idempotency,
     validateRequest({ body: lockGroupsSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
       const input = await c.req.json();
@@ -285,6 +316,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/start',
     idempotency,
     validateRequest({ body: startDivisionSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id') || '';
       const contentType = c.req.header('content-type') || '';
@@ -319,6 +351,7 @@ export function createDivisionsRoutes(db: Db) {
     '/:id/stage',
     idempotency,
     validateRequest({ body: updateDivisionStageSchema }),
+    ownDivision,
     async (c) => {
       const id = c.req.param('id');
       const input = await c.req.json();
@@ -350,6 +383,7 @@ export function createDivisionsRoutes(db: Db) {
     '/swap',
     idempotency,
     validateRequest({ body: swapPlayersSchema }),
+    own((_c, b) => ({ playerIds: [str(b.player1Id), str(b.player2Id)] })),
     async (c) => {
       const input = await c.req.json();
       const result = await service.swapPlayers(db, input, actorOf(c));
@@ -362,6 +396,7 @@ export function createDivisionsRoutes(db: Db) {
     '/move',
     idempotency,
     validateRequest({ body: movePlayerSchema }),
+    own((_c, b) => ({ playerIds: [str(b.playerId)], groupIds: [str(b.targetGroupId)] })),
     async (c) => {
       const input = await c.req.json();
       const result = await service.movePlayer(db, input, actorOf(c));

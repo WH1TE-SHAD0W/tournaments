@@ -51,8 +51,8 @@ const UNPLAYED = ['scheduled', 'called'];
 const REMOVED_MARKER = '{"removedByMerge":true}';
 
 /** The tournament's division ids, sorted. Structural only: no player, group or match is read this way. */
-async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
-  const rows = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, await currentTournamentId(tx)));
+async function tournamentDivisionIds(tx: DbTransaction, tournamentId: string): Promise<string[]> {
+  const rows = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, tournamentId));
   return rows.map((d) => d.id).sort();
 }
 
@@ -60,11 +60,12 @@ async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
  * Takes the division lock of every division of the tournament (sorted, via lockDivisions), again until
  * the list read after the locks is the one that was locked. Callers hold the registration lock first.
  */
-export async function lockEveryDivision(tx: DbTransaction): Promise<void> {
-  let divisionIds = await tournamentDivisionIds(tx);
+export async function lockEveryDivision(tx: DbTransaction, tournamentId?: string): Promise<void> {
+  const tid = tournamentId ?? (await currentTournamentId(tx));
+  let divisionIds = await tournamentDivisionIds(tx, tid);
   for (;;) {
     await lockDivisions(tx as unknown as Db, divisionIds);
-    const again = await tournamentDivisionIds(tx);
+    const again = await tournamentDivisionIds(tx, tid);
     if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) return;
     divisionIds = again;
   }
@@ -106,7 +107,7 @@ export async function mergePlayers(
   keepId: string,
   removeId: string,
   actorWho = 'admin@tournaments.sk',
-  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
+  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string }; tournamentId?: string } = {},
 ): Promise<MergePlayersResult> {
   if (keepId === removeId) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'removeId');
 
@@ -115,12 +116,18 @@ export async function mergePlayers(
     await lockRegistrations(tx as unknown as Db);
     const merge = async (): Promise<MergePlayersResult> => {
       // Locks first: every division of the tournament, then the queue lock. See the LOCK ORDER note.
-      const tournamentId = await currentTournamentId(t);
-      await lockEveryDivision(t);
+      const tournamentId = options.tournamentId ?? (await currentTournamentId(t));
+      await lockEveryDivision(t, tournamentId);
       await lockTableQueues(t, tournamentId);
 
       // Rows last: both players in id order, then every match of either, in id order.
-      const both = await t.select().from(players).where(inArray(players.id, [keepId, removeId])).orderBy(players.id).for('update');
+      // ADM-011 item 4: a player of another tournament is not found.
+      const both = await t
+        .select()
+        .from(players)
+        .where(and(inArray(players.id, [keepId, removeId]), eq(players.tournamentId, tournamentId)))
+        .orderBy(players.id)
+        .for('update');
       const keep = both.find((p) => p.id === keepId);
       const remove = both.find((p) => p.id === removeId);
       if (!keep) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'keepId');
@@ -129,7 +136,7 @@ export async function mergePlayers(
       // REG-004 AC2: only a possible duplicate (same name ignoring case and diacritics, same age and same sex)
       // is merged. Any other pair is refused: a typo is fixed with the edit form first.
       const isPossibleDuplicate =
-        (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age, sex: keep.sex })).includes(removeId);
+        (await findPossibleDuplicates(tx as unknown as Db, { name: keep.name, age: keep.age, sex: keep.sex }, tournamentId)).includes(removeId);
       if (!isPossibleDuplicate) throw new MergeRefusedError(ERROR_CODES.CONFLICT, 'NOT_A_DUPLICATE');
 
       const involved = await t
@@ -301,9 +308,12 @@ export async function mergePlayers(
  * ignoring case and diacritics, same age and same sex; a record without an age or a sex cannot be flagged, #725).
  */
 export async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
-  const [p] = await tx.select({ name: players.name, age: players.age, sex: players.sex, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
+  const [p] = await tx
+    .select({ name: players.name, age: players.age, sex: players.sex, isDuplicate: players.isDuplicate, tournamentId: players.tournamentId })
+    .from(players)
+    .where(eq(players.id, id));
   if (!p) return false;
-  const others = (await findPossibleDuplicates(tx, { name: p.name, age: p.age, sex: p.sex })).filter((x) => x !== id);
+  const others = (await findPossibleDuplicates(tx, { name: p.name, age: p.age, sex: p.sex }, p.tournamentId)).filter((x) => x !== id);
   const flag = others.length > 0;
   if (flag !== p.isDuplicate) await tx.update(players).set({ isDuplicate: flag, updatedAt: when }).where(eq(players.id, id));
   return flag;

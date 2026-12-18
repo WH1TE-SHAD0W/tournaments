@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -67,14 +67,16 @@ export async function deletePlayerData(
   playerId: string,
   version: string,
   actorWho = 'admin@tournaments.sk',
-  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string } } = {},
+  options: { requestId?: string; idempotency?: { service: IdempotencyService; route: string }; tournamentId?: string } = {},
 ): Promise<DeletePlayerResult> {
   return await db.transaction(async (tx) => {
     const t = tx as unknown as DbTransaction;
     await lockRegistrations(tx as unknown as Db);
     const run = async (): Promise<DeletePlayerResult> => {
-      await lockEveryDivision(t);
-      const [player] = await t.select().from(players).where(eq(players.id, playerId)).for('update');
+      const tournamentId = options.tournamentId ?? (await currentTournamentId(t));
+      await lockEveryDivision(t, tournamentId);
+      // ADM-011 item 4: a player of another tournament is not found.
+      const [player] = await t.select().from(players).where(and(eq(players.id, playerId), eq(players.tournamentId, tournamentId))).for('update');
       if (!player || player.personalTokenHash === DELETED_TOKEN_HASH) throw new AppError(404, ERROR_CODES.NOT_FOUND);
       if (playerVersion(player.updatedAt) !== version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
 
@@ -86,7 +88,7 @@ export async function deletePlayerData(
       const mode: DeletePlayerMode = own.length === 0 && !place && player.finalPlacing === null ? 'removed' : 'anonymised';
 
       // Records flagged as possible duplicates of this one: their flags are recomputed afterwards.
-      const lookAlikes = (await findPossibleDuplicates(tx as unknown as Db, { name: player.name, age: player.age, sex: player.sex })).filter(
+      const lookAlikes = (await findPossibleDuplicates(tx as unknown as Db, { name: player.name, age: player.age, sex: player.sex }, tournamentId)).filter(
         (id) => id !== playerId,
       );
 
@@ -130,7 +132,6 @@ export async function deletePlayerData(
 
       // Live events (same transaction): screens that show the name refresh.
       if (mode === 'anonymised') {
-        const tournamentId = await currentTournamentId(t);
         const tablesOf = (list: typeof own) => [...new Set(list.map((m) => m.tableId).filter((x): x is string => !!x))].sort();
         const shown = tablesOf(own);
         if (shown.length > 0) await emitRefresh(t, shown, 'match');
