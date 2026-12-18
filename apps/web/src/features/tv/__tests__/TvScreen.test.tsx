@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys, type LiveTableEntry } from '@/lib/live';
@@ -11,6 +12,14 @@ const tablesGet = vi.fn();
 const standingsGet = vi.fn();
 const tournamentGet = vi.fn();
 const bracketGet = vi.fn();
+
+/** No router here: the exit link is drawn as a plain anchor; its navigation is checked in TvExit.test.tsx (#1000). */
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({ to, className, children }: { to: string; className?: string; children?: ReactNode }) => (
+    <a href={to} className={className}>{children}</a>
+  ),
+}));
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -152,8 +161,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls', () => {
-  it('DSH-007 AC1: shows one card per table and nothing a viewer could press or type into', async () => {
+describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls but the exit link', () => {
+  it('DSH-007 AC1: shows one card per table and nothing a viewer could press or type into but the exit link', async () => {
     const { container } = renderTab(<TvScreen />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Práve pri stole' })).toBeTruthy();
     const cards = await screen.findAllByRole('article');
@@ -163,8 +172,8 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls', (
     expect(within(cards[1]).getByText('Stôl je voľný')).toBeTruthy();
     expect(within(cards[2]).getByText('Stôl je mimo prevádzky')).toBeTruthy();
     expect((await screen.findAllByText(/RALLY — SLOVENSKÝ POHÁR/)).length).toBeGreaterThan(0);
-    expect(container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')).toHaveLength(0);
-    expect(screen.queryByText('Späť na turnaj')).toBeNull();
+    expect(container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Späť na turnaj' }).getAttribute('href')).toBe('/tables');
   });
 
   it('DSH-007 AC1: shows a loading line until the tables arrive', async () => {
@@ -493,7 +502,8 @@ describe('DSH-007 AC6, LIV-006 AC3: with no connection the TV keeps the last dat
     expect(badge.getAttribute('data-state')).toBe('offline');
     expect(badge.querySelector('.sync-dot')).toBeTruthy();
     expect(screen.queryByText('NAŽIVO')).toBeNull();
-    expect(container.querySelectorAll('button, a, [role="button"]')).toHaveLength(0);
+    expect(container.querySelectorAll('button, [role="button"]')).toHaveLength(0);
+    expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Späť na turnaj']);
   });
 
   it('LIV-006 AC3: DSH-007 AC6: while offline the cards keep the last data, even when the 3 s reads fail', async () => {

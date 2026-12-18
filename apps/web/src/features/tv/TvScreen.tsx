@@ -3,6 +3,8 @@ import './tv.css';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
+import { X } from 'lucide-react';
 import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
@@ -15,7 +17,7 @@ import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 import { tvClockOffset } from './tv-clock';
 
-/** While a read fails the TV asks again this often: it has no controls, so nobody can press "retry" (DSH-007 item 1). */
+/** While a read fails the TV asks again this often: it has no retry button, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
 /** How often the screen looks at the clock to move the rotation on. */
 export const TV_TICK_MS = 1_000;
@@ -147,6 +149,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
       <footer className="tv-footer">
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span> {t('brand.series')}</span>
         {tournament && <span>{upper(tournament.name)} {t('separator')} {year}</span>}
+        <Link className="tv-exit" to="/tables">
+          <X aria-hidden="true" />
+          {t('exit')}
+        </Link>
       </footer>
     </main>
   );

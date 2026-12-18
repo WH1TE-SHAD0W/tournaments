@@ -106,6 +106,13 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/tournaments_test
 
+      # load/ is not a workspace package, so the command above does not reach its
+      # unit tests (the delay report: LIV-008, LIV-010). They need no database.
+      # The load run itself (pnpm load run) needs a server and stays out of CI.
+      - name: Load test unit tests
+        if: matrix.name == 'rules and web'
+        run: pnpm exec vitest run --dir load
+
   # One check to look at before a merge: green only when every job above passed.
   # `always()` is needed, or a failed job would leave this one skipped, not failed.
   # playwright-webkit runs on pull requests only, so `skipped` is accepted for it;
