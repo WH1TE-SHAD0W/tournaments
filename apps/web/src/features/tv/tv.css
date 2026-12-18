@@ -1,0 +1,62 @@
+/*
+ * TV mode (DSH-007, #319). Ported from the v0 prototype's app/globals.css (.tv-mode … .tv-footer, with its 900 px
+ * and 620 px rules); the card's set history and timer rules are in styles/tv-mode.css. The prototype's fixed hex
+ * colours are the dark theme's values, written here as the theme variables (PLT-012). The idle-table line and
+ * the standings cards are composed from the card and the Groups tab's standings columns.
+ */
+.tv-mode { min-height: 100vh; display: flex; flex-direction: column; padding: clamp(24px, 4vw, 58px) clamp(28px, 7vw, 100px) 24px; color: var(--foreground); background: var(--background); }
+.tv-header { min-height: 55px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 19px; }
+.tv-event-name { color: var(--muted-foreground); font: 600 clamp(10px, 1.1vw, 14px) 'Geist Mono', monospace; letter-spacing: .1em; }
+.tv-event-name span { color: var(--primary); padding: 0 5px; }
+.tv-live { display: flex; align-items: center; gap: 9px; color: var(--primary); font: 700 11px 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-title { margin: 31px 0 24px; }
+.tv-title h1 { margin: 8px 0 1px; font-size: clamp(38px, 5vw, 64px); font-weight: 760; letter-spacing: -.055em; line-height: 1.1; }
+.tv-title p { margin: 7px 0 0; color: var(--muted-foreground); font-size: clamp(14px, 1.5vw, 18px); }
+.tv-courts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.tv-court-card { min-height: 206px; border: 1px solid var(--border); border-radius: 10px; padding: 20px 23px; background: var(--surface); }
+.tv-court-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--muted-foreground); font: 700 11px 'Geist Mono', monospace; letter-spacing: .1em; }
+.tv-game-pill { border-radius: 4px; padding: 5px 8px; color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 90%); font-size: 9px; }
+.tv-player-row { min-height: 59px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); }
+.tv-player-name { font-size: clamp(21px, 2.2vw, 30px); font-weight: 650; letter-spacing: -.035em; }
+.tv-player-row strong { min-width: 49px; text-align: right; color: var(--foreground); font: 750 clamp(29px, 3.2vw, 43px) 'Geist Mono', monospace; }
+.tv-footer { min-height: 52px; display: flex; align-items: end; gap: 25px; margin-top: auto; padding-top: 24px; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .04em; }
+.tv-footer > span:first-child { color: var(--foreground); }
+
+/* Composed: a free or out-of-service table, and the loading, error and empty lines. */
+.tv-table-idle { color: var(--muted-foreground); font-size: clamp(16px, 1.6vw, 21px); font-weight: 550; }
+.tv-state { margin: 0; border: 1px solid var(--border); border-radius: 10px; padding: 28px 23px; color: var(--muted-foreground); background: var(--surface); font-size: clamp(16px, 1.6vw, 21px); }
+
+/* Composed: the group standings, one TV card per group with the Groups tab's columns. */
+.tv-standings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 15px; }
+.tv-group-card { min-height: 0; padding-block: 16px; }
+.tv-standings-head, .tv-standings-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 64px 48px; align-items: center; gap: 8px; }
+.tv-standings-head { padding-bottom: 6px; color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-standings-head > span:not(:first-child), .tv-standings-row > :not(:first-child) { text-align: right; }
+.tv-standings-row { min-height: 42px; border-top: 1px solid var(--border); font-size: clamp(15px, 1.4vw, 20px); font-weight: 600; }
+.tv-standings-row > span:not(:first-child) { color: var(--muted-foreground); font-family: 'Geist Mono', monospace; }
+.tv-standings-row > strong { color: var(--primary); font: 750 clamp(17px, 1.6vw, 22px) 'Geist Mono', monospace; }
+.tv-standings-player { min-width: 0; display: flex; gap: 12px; overflow-wrap: anywhere; }
+.tv-standings-player b { min-width: 18px; color: var(--muted-foreground); font-family: 'Geist Mono', monospace; }
+
+@media (max-width: 900px) { .tv-mode { padding-inline: 5vw; } }
+@media (max-width: 620px) {
+  .tv-mode { padding: 19px 15px 14px; }
+  .tv-header { min-height: 43px; gap: 8px; padding-bottom: 12px; }
+  .tv-header .brand { gap: 4px; font-size: 14px; }
+  .tv-header .brand-mark { width: 20px; height: 20px; }
+  .tv-event-name { font-size: 7px; letter-spacing: .04em; }
+  .tv-live { gap: 5px; font-size: 7px; letter-spacing: 0; }
+  .tv-live .live-pulse { width: 6px; height: 6px; }
+  .tv-title { margin: 22px 0 15px; }
+  .tv-title h1 { font-size: 37px; }
+  .tv-title p { font-size: 13px; }
+  .tv-courts { grid-template-columns: 1fr; gap: 8px; }
+  .tv-court-card { min-height: 163px; padding: 13px 15px; }
+  .tv-court-top { margin-bottom: 5px; font-size: 9px; }
+  .tv-player-row { min-height: 47px; }
+  .tv-player-name { font-size: 23px; }
+  .tv-player-row strong { min-width: 37px; font-size: 31px; }
+  .tv-standings { gap: 8px; }
+  .tv-footer { min-height: 39px; gap: 8px; font-size: 7px; }
+  .tv-footer > span:nth-child(2) { display: none; }
+}

@@ -1,1 +1,37 @@
-{}
+{
+  "brand": {
+    "name": "RALLY",
+    "period": ".",
+    "series": "TURNAJOVÁ SÉRIA"
+  },
+  "live": "NAŽIVO",
+  "separator": "·",
+  "title": {
+    "tables": "Práve pri stole",
+    "standings": "Tabuľky skupín"
+  },
+  "subtitle": "Živé skóre turnaja v reálnom čase",
+  "tables": {
+    "label": "Stoly",
+    "loading": "Načítavame stoly…",
+    "error": "Stoly sa nepodarilo načítať. Skúšame to znova.",
+    "empty": "Zatiaľ nie sú pridané žiadne stoly."
+  },
+  "table": {
+    "label": "STÔL {{label}}",
+    "bestOf3": "NAJLEPŠÍ Z 3",
+    "bestOf5": "NAJLEPŠÍ Z 5",
+    "bestOf7": "NAJLEPŠÍ ZO 7",
+    "free": "Stôl je voľný",
+    "outOfService": "Stôl je mimo prevádzky",
+    "unknownPlayer": "Neurčený hráč"
+  },
+  "standings": {
+    "label": "Tabuľka: {{division}}, {{name}}",
+    "player": "HRÁČ",
+    "won": "VÝHRY",
+    "sets": "SETY",
+    "points": "BODY",
+    "setsValue": "{{won}}–{{lost}}"
+  }
+}
