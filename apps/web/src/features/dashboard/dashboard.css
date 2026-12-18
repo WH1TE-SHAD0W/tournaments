@@ -77,3 +77,128 @@
   .tabs-row { display: flex; gap: 24px; padding: 0 17px; }
   .tab-button { padding-inline: 4px; }
 }
+
+/*
+ * Matches tab (DSH-003, #320). Ported from the prototype (app/globals.css: .filter-row, .filter-chip,
+ * .division-select, .matches-view, .list-summary, .match-row ...), phone first: the prototype's 620 px rules are
+ * the base and its desktop rules come at 621 px. Chips, select and search are 44 px tall (tap targets).
+ * Composed from the same parts: .match-tools, .match-search, .list-more and .tab-state (loading, empty, error).
+ */
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; border-bottom: 1px solid var(--border); padding: 10px 11px; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; }
+.filter-chip { min-height: 44px; border: 1px solid var(--border); border-radius: 5px; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 10px; cursor: pointer; }
+.filter-chip.selected { border-color: color-mix(in srgb, var(--primary) 40%, transparent); color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.match-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding: 10px 11px; }
+.division-select { min-width: 130px; height: 44px; position: relative; display: flex; align-items: center; }
+.division-select select { width: 100%; height: 100%; appearance: none; border: 1px solid var(--border); border-radius: 6px; padding: 0 34px 0 9px; color: var(--foreground); background: var(--surface); font-size: 10px; }
+.division-select > svg { width: 14px; height: 14px; position: absolute; right: 12px; pointer-events: none; color: var(--muted-foreground); }
+.match-search { min-width: 0; height: 44px; flex: 1 1 160px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; color: var(--muted-foreground); background: var(--surface); }
+.match-search:focus-within { border-color: var(--primary); }
+.match-search svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.match-search input { min-width: 0; flex: 1; height: 100%; border: 0; outline: 0; color: var(--foreground); background: transparent; font-size: 11px; }
+.matches-view { padding: 0 11px 13px; }
+.list-summary { height: 42px; display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .06em; }
+.match-row { min-height: 77px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--border); padding: 9px 0; }
+.match-row.match-live { border-left: 2px solid var(--primary); padding-left: 7px; }
+.match-main { min-width: 0; flex: 1; }
+.match-kicker { display: flex; align-items: center; gap: 5px; color: var(--muted-foreground); font: 500 8px 'Geist Mono', monospace; }
+.match-status { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 7px; font-weight: 700; letter-spacing: .04em; }
+.match-status.in-play { color: var(--primary); }
+.match-status.in-play .live-pulse { width: 6px; height: 6px; }
+.match-status.scheduled { color: var(--warning); }
+.match-round { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-players { display: grid; grid-template-columns: minmax(77px, 1fr) minmax(65px, auto); align-items: center; gap: 4px; margin-top: 4px; font-size: 10px; font-weight: 600; }
+.match-players > span:first-child { overflow-wrap: anywhere; }
+.second-player { color: var(--muted-foreground); }
+.match-game-scores { display: flex; gap: 2px; }
+.match-game-scores b { min-width: 13px; text-align: center; color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; }
+.match-game-scores b.current-game { color: var(--primary); }
+.match-game-scores i { color: var(--muted-foreground); font-style: normal; }
+.match-winner { color: var(--foreground); }
+.match-side { min-width: 65px; display: flex; align-items: end; flex-direction: column; gap: 5px; }
+.table-label { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .07em; }
+.match-time { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
+.match-live .match-time { color: var(--primary); }
+.list-more { display: flex; flex-direction: column; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 13px; color: var(--muted-foreground); font-size: 11px; }
+.tab-state { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; color: var(--muted-foreground); font-size: 12px; text-align: center; }
+.tab-state strong { color: var(--foreground); font-size: 14px; }
+.tab-state > svg { width: 20px; height: 20px; }
+.tab-error > svg { color: var(--warning); }
+
+@media (min-width: 621px) {
+  .filter-row, .match-tools { padding-inline: 17px; }
+  .division-select { min-width: 152px; }
+  .division-select select { padding-left: 12px; font-size: 11px; }
+  .matches-view { padding-inline: 17px; }
+  .match-row { gap: 15px; }
+  .match-row.match-live { padding-left: 12px; }
+  .match-kicker { gap: 9px; font-size: 9px; }
+  .match-status { font-size: 8px; }
+  .match-round { display: inline; }
+  .match-players { grid-template-columns: minmax(90px, 1fr) minmax(90px, auto); gap: 8px; font-size: 12px; }
+  .match-game-scores { gap: 5px; }
+  .match-game-scores b { min-width: 17px; font-size: 11px; }
+  .match-side { min-width: 82px; }
+  .match-time { font-size: 9px; }
+}
+
+/*
+ * Groups tab (DSH-004, #377). Ported from the prototype (app/globals.css: .groups-grid, .group-card, .division-tag,
+ * .standings-table, .standings-row, .group-progress), phone first. The fixtures inside a card (.group-fixtures)
+ * are composed from the prototype's match rows.
+ */
+.groups-grid { display: grid; grid-template-columns: 1fr; gap: 9px; padding: 10px; }
+.group-card { overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
+.group-card-head { display: flex; align-items: start; justify-content: space-between; padding: 10px 11px 7px; }
+.division-tag { color: var(--primary); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+.group-card-head h3 { margin: 3px 0 0; font-size: 15px; letter-spacing: -.02em; }
+.standings-table { padding: 0 11px; }
+.standings-head, .standings-row { display: grid; grid-template-columns: 1fr 34px 34px 32px; align-items: center; gap: 7px; }
+.standings-head { height: 25px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; }
+.standings-head span:not(:first-child), .standings-row > span:not(:first-child), .standings-row strong { text-align: center; }
+.standings-row { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); color: var(--muted-foreground); font: 500 10px 'Geist Mono', monospace; }
+.standings-player { min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--foreground); font: 550 10px 'Geist', sans-serif; overflow-wrap: anywhere; }
+.standings-player b { width: 17px; height: 17px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 8px 'Geist Mono', monospace; }
+.standings-row:first-of-type .standings-player b { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.standings-row strong { color: var(--foreground); }
+.group-fixtures { padding: 12px 11px 0; }
+.group-fixtures > .eyebrow { display: block; padding-bottom: 6px; font-size: 8px; }
+.group-fixtures > p { margin: 0; padding-bottom: 8px; color: var(--muted-foreground); font-size: 11px; }
+.group-fixtures .match-row { min-height: 64px; }
+.group-progress { min-height: 33px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding: 0 11px; color: var(--muted-foreground); font: 500 8px 'Geist Mono', monospace; }
+.group-progress span:first-child { letter-spacing: .07em; }
+
+@media (min-width: 621px) {
+  .groups-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .group-card-head { padding: 13px 14px 9px; }
+  .standings-table, .group-fixtures, .group-progress { padding-inline: 14px; }
+}
+
+/*
+ * Player view tab (DSH-001 item 1, DSH-006, #351). No v0 design (ADR 0015): composed from the prototype's
+ * .group-card, .division-tag, .group-fixtures and .group-progress, the .tab-state panel, and the warm accent
+ * of the live match row for the called banner.
+ */
+.player-tab { display: flex; flex-direction: column; gap: 9px; padding: 10px; }
+.player-tab .tab-state { min-height: 0; }
+.player-tab-called { display: flex; flex-direction: column; gap: 4px; border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); border-left: 2px solid var(--primary); border-radius: 7px; padding: 12px 14px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.player-tab-called .eyebrow { color: var(--primary); }
+.player-tab-called strong { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; }
+.player-tab-called strong svg { width: 16px; height: 16px; color: var(--primary); }
+.player-tab-called > span:last-child { color: var(--muted-foreground); font-size: 12px; }
+.player-tab-facts { margin: 0; padding: 0 11px; }
+.player-tab-facts > div { min-height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 2px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); padding: 6px 0; }
+.player-tab-facts dt { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .07em; text-transform: uppercase; }
+.player-tab-facts dd { margin: 0; color: var(--foreground); font-size: 12px; font-weight: 600; }
+.player-tab-note { margin: 0; padding: 0 11px 10px; color: var(--muted-foreground); font-size: 12px; }
+.player-tab-matches { margin: 0; padding: 0; list-style: none; }
+.player-tab-matches li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; border-top: 1px solid var(--border); padding: 6px 0; font-size: 11px; font-weight: 600; }
+.player-tab-result { color: var(--muted-foreground); font: 500 9px 'Geist Mono', monospace; }
+.player-tab .group-progress { min-height: 60px; justify-content: flex-end; }
+.tab-state h2 { margin: 6px 0 0; color: var(--foreground); font-size: 16px; font-weight: 700; }
+.tab-state p { margin: 0; max-width: 40ch; }
+
+@media (min-width: 621px) {
+  .player-tab { padding: 16px; }
+  .player-tab-facts { padding-inline: 14px; }
+  .player-tab-note { padding-inline: 14px; }
+}
