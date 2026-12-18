@@ -20,7 +20,7 @@ import { createTablesRoutes } from './routes.js';
 type Status = 'scheduled' | 'called' | 'in_play' | 'completed';
 
 /** Three tables, one locked group of 16 synthetic players; `mk` adds a match, queued or in the pool (no table). */
-async function world(db: Db, settings: Record<string, unknown> = { tapToConfirm: true, queueDepth: 2 }) {
+async function world(db: Db, settings: Record<string, unknown> = { tapToConfirm: true, queueDepth: 2 }, groupTableId: string | null = null) {
   await db.insert(tournaments).values({
     id: 'current', name: 'Slovak Open 2026', date: '2026-12-29', venue: 'Bratislava', status: 'Running', refereePinHash: 'dummyhash',
     settings: JSON.stringify(settings),
@@ -29,7 +29,7 @@ async function world(db: Db, settings: Record<string, unknown> = { tapToConfirm:
   const divId = randomUUID();
   await db.insert(divisions).values({ id: divId, tournamentId: 'current', name: 'Divízia', stage: 'group_stage' });
   const groupId = randomUUID();
-  await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A', locked: true });
+  await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A', locked: true, tableId: groupTableId });
   const pids: string[] = [];
   for (let i = 0; i < 16; i++) {
     const id = randomUUID();
@@ -159,17 +159,21 @@ describe('TAB-003 AC4: tap-to-confirm holds refills and swaps for the admin', ()
   it('TAB-003 AC4 & PLT-001: the admin confirms the list; refills and swaps are applied, audited with the admin, events sent, new heads called', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const w = await world(db);
+      const w = await world(db, undefined, 't1'); // the group is played on t1, and on t2 while its match is in play there
       await w.mk(0, 2, 't2', 0, 'in_play');
       const blocked = await w.mk(0, 1, 't1', 1);
-      const head3 = await w.mk(8, 9, 't3', 1); // t3's head: called by the held refill, so it stays
-      const ready = await w.mk(10, 11, 't3', 2); // the ready match the swap takes
+      await w.mk(0, 3, 't1', 2); // t1's queue is full (depth 2) and has no ready match of its own
+      const head2 = await w.mk(2, 14, 't2', 1); // t2's head: it waits for player 2, who is in play there
+      const ready = await w.mk(10, 11, 't2', 2); // the ready match the swap takes (a table of the group, RUL-013 item 4)
       const pooled = await w.mk(12, 13, null, null);
+      // The ready match is of a later round, so free t3 takes the pooled match first and then leaves t2's
+      // queue as it is (RUL-012 item 6: it never takes another table's queue below its own).
+      await db.update(matches).set({ round: 2 }).where(eq(matches.id, ready));
       await tablesService.dealQueues(db); // held: t3's head is called
       const app = routes(db);
       const listed = await call(app, 'GET', '/pending-moves');
-      expect(listed.body.swaps).toEqual([{ blockedMatchId: blocked, readyMatchId: ready, tableId: 't1', fromTableId: 't3' }]);
-      expect((await row(db, head3)).status).toBe('called');
+      expect(listed.body.swaps).toEqual([{ blockedMatchId: blocked, readyMatchId: ready, tableId: 't1', fromTableId: 't2' }]);
+      expect((await row(db, head2)).status).toBe('scheduled');
       expect(listed.body.refills).toHaveLength(1);
       const seqBefore = await seqOf(db);
 
@@ -188,7 +192,8 @@ describe('TAB-003 AC4: tap-to-confirm holds refills and swaps for the admin', ()
       const confirmEntry = audit.filter((e) => e.what === 'queue.confirm_pending');
       expect(confirmEntry).toHaveLength(1);
       expect(confirmEntry[0].who).toBe('admin1@example.test');
-      const perMatch = audit.filter((e) => e.what === 'queue.swap_blocked_head' || e.what === 'table.deal_queues');
+      // The pooled match goes to free t3, which shares the started group (RUL-012 item 6): `table.share_group`.
+      const perMatch = audit.filter((e) => ['queue.swap_blocked_head', 'table.deal_queues', 'table.share_group', 'table.take_group'].includes(e.what));
       expect(perMatch.length).toBeGreaterThanOrEqual(3);
       expect(perMatch.every((e) => e.who === 'admin1@example.test')).toBe(true);
       // Every table whose queue changed got its events (a `queue` event, and a `match` event where a head was called).
