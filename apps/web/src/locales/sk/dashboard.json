@@ -100,5 +100,15 @@
     "retry": "Skúsiť znova",
     "empty": "Žiadne skupiny",
     "emptyText": "Skupiny sa zobrazia, keď ich organizátori uzamknú."
+  },
+  "playerView": {
+    "eyebrow": "MOJA KARTA",
+    "loading": "Načítavame tvoju kartu…",
+    "open": "Otvoriť kartu hráča",
+    "position": "Poradie v skupine",
+    "next": "Ďalší zápas",
+    "matches": "Moje zápasy",
+    "goneTitle": "Odkaz už nie je platný",
+    "goneText": "Uložený osobný odkaz sme zabudli. Ak ho máš inde, otvor ho znova. Inak sa spýtaj organizátorov."
   }
 }

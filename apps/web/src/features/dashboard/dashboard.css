@@ -172,3 +172,33 @@
   .group-card-head { padding: 13px 14px 9px; }
   .standings-table, .group-fixtures, .group-progress { padding-inline: 14px; }
 }
+
+/*
+ * Player view tab (DSH-001 item 1, DSH-006, #351). No v0 design (ADR 0015): composed from the prototype's
+ * .group-card, .division-tag, .group-fixtures and .group-progress, the .tab-state panel, and the warm accent
+ * of the live match row for the called banner.
+ */
+.player-tab { display: flex; flex-direction: column; gap: 9px; padding: 10px; }
+.player-tab .tab-state { min-height: 0; }
+.player-tab-called { display: flex; flex-direction: column; gap: 4px; border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); border-left: 2px solid var(--primary); border-radius: 7px; padding: 12px 14px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.player-tab-called .eyebrow { color: var(--primary); }
+.player-tab-called strong { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; }
+.player-tab-called strong svg { width: 16px; height: 16px; color: var(--primary); }
+.player-tab-called > span:last-child { color: var(--muted-foreground); font-size: 12px; }
+.player-tab-facts { margin: 0; padding: 0 11px; }
+.player-tab-facts > div { min-height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 2px; border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%); padding: 6px 0; }
+.player-tab-facts dt { color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .07em; text-transform: uppercase; }
+.player-tab-facts dd { margin: 0; color: var(--foreground); font-size: 12px; font-weight: 600; }
+.player-tab-note { margin: 0; padding: 0 11px 10px; color: var(--muted-foreground); font-size: 12px; }
+.player-tab-matches { margin: 0; padding: 0; list-style: none; }
+.player-tab-matches li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; border-top: 1px solid var(--border); padding: 6px 0; font-size: 11px; font-weight: 600; }
+.player-tab-result { color: var(--muted-foreground); font: 500 9px 'Geist Mono', monospace; }
+.player-tab .group-progress { min-height: 60px; justify-content: flex-end; }
+.tab-state h2 { margin: 6px 0 0; color: var(--foreground); font-size: 16px; font-weight: 700; }
+.tab-state p { margin: 0; max-width: 40ch; }
+
+@media (min-width: 621px) {
+  .player-tab { padding: 16px; }
+  .player-tab-facts { padding-inline: 14px; }
+  .player-tab-note { padding-inline: 14px; }
+}
