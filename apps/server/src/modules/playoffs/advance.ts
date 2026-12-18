@@ -85,9 +85,9 @@ function plan(rows: readonly Row[]): AdvanceOutcome {
  * (`refillTableQueues`, TAB-002), which sends its own `queue` and `match` events.
  *
  * Runs in the caller's transaction, so the slots are filled in the same transaction as the finish, walkover or
- * retirement that decided the match. It is called from the `bracket` refresh (`emitBracketChanged` in
- * live/service.ts), which every way of ending a playoff match already sends in its transaction after the final
- * status is written; that event is the bracket refresh of this change.
+ * retirement that decided the match. The scoring end paths call it (#903: `closeLiveMatch` for a finish or a
+ * retirement, `recordWalkoverInTx`, `recordWithdrawalWalkovers`, a correction; and a duplicate merge) after the final
+ * status is written and before their `bracket` refresh (`emitBracketChanged`, which only sends the event).
  *
  * Safe to repeat: the rule fills only empty slots, so a second call changes nothing and writes nothing. With nothing to
  * fill it takes no lock and writes nothing. Otherwise it takes the queue lock (`lockTableQueues`, the lock the finish

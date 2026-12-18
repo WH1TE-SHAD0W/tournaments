@@ -9,6 +9,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { lockDivisions } from '../divisions/service.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
+import { advanceBracket } from './advance-bracket.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, runStoredMatchMutation, updateMatchGuarded, type StoredReplyScope } from './match-version.js';
 import { games, matches } from './schema.js';
 
@@ -137,8 +138,10 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
   // The result changed: the table's match refresh (when it had one) and the standings or bracket, as a finish sends them.
   const target = m.tableId ? m.tableId : { tournamentId: div.tournamentId };
   if (m.tableId) await emitMatchFinished(tx, m.tableId);
-  if (m.stage === 'playoff') await emitBracketChanged(tx, target);
-  else await emitStandingsChanged(tx, target);
+  if (m.stage === 'playoff') {
+    await advanceBracket(tx, div.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
+    await emitBracketChanged(tx, target);
+  } else await emitStandingsChanged(tx, target);
 
   const storedGames = sets.map((s, i) => ({ index: i + 1, pointsA: s.player1Points, pointsB: s.player2Points }));
   await auditService.record(tx as unknown as Db, {
