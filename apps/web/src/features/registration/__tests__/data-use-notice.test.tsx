@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { PlayerRegistration } from '../PlayerRegistration';
+import registrationSk from '@/locales/sk/registration.json';
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
@@ -93,5 +94,24 @@ describe('REG-002 AC2 and PRV-002 AC1: the data-use notice on the registration f
     await renderWith({ phone: false, email: false });
     const link = screen.getByText('deletionLink').closest('a') as HTMLAnchorElement;
     expect(link.className).toContain('min-h-11');
+  });
+});
+
+describe('REG-002 AC2 and PRV-002 AC1: the retention sentence in the Slovak locale', () => {
+  const retention = registrationSk.retentionNote.toLowerCase();
+
+  it('REG-002 AC2: the retention sentence says the name and results are kept until deletion', () => {
+    expect(retention).toContain('meno');
+    expect(retention).toContain('výsledk');
+    expect(retention).toContain('histórii turnajov');
+  });
+
+  it('PRV-002 AC1: the retention sentence names the age, sex, phone and e-mail as removed after the event', () => {
+    expect(retention).toContain('vek');
+    expect(retention).toContain('pohlavie');
+    expect(retention).toContain('telefón');
+    expect(retention).toContain('e-mail');
+    expect(retention).toContain('odstránia');
+    expect(retention).toContain('po skončení turnaja');
   });
 });

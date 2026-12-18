@@ -172,7 +172,7 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window 
   // REG-001 AC2: a phone opens the address from the QR; the form loads and accepts a submission with that key.
   await phone.goto(addressText);
   await expect(phone.getByLabel('Meno a priezvisko')).toBeVisible();
-  // REG-002 AC2 / PRV-002 AC1: the data-use notice with the deletion link is on the form, before the submit.
+  // REG-002 AC2 / PRV-002 AC1: the data-use notice with the deletion link is on the form, after the submit button.
   await expect(phone.locator('.registration-data-notice').getByRole('link', { name: 'skstvo.sk' })).toBeVisible();
   await phone.getByLabel('Meno a priezvisko').fill(PLAYER_NAME);
   await phone.getByLabel('Vek').fill(String(PLAYER_AGE));
