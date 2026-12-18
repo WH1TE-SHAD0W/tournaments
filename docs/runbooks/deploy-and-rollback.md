@@ -105,7 +105,7 @@ On a later good deploy, line 3 is `Backing up the database to ...`, and two more
 | You see | What to do |
 |---|---|
 | `DEPLOY FAILED: the migrations failed. The app was not started.` | Read the `Migration failed: ...` line in the output above. `dc logs migrate` shows nothing useful: `dc run --rm` removes the container. Fix the cause, deploy again. |
-| `DEPLOY FAILED: the stack did not start (cloudflared waits for a healthy app)` **or** `DEPLOY FAILED: the app is not healthy` | Run `dc logs --tail 50 app` first. A crashing app stops the tunnel from starting. Usual causes: a half-filled admin pair, or a wrong `.env` value (2.4, server-setup step 7). Fix it, deploy again. |
+| `DEPLOY FAILED: the stack did not start (cloudflared waits for a healthy app)` **or** `DEPLOY FAILED: the app is not healthy` | Run `dc logs --tail 50 app` first. A crashing app stops the tunnel from starting. Usual causes: a half-filled admin pair, or a wrong `.env` value (2.4, server-setup step 7). An app that runs but is not healthy answers `503` on `/health`: the database does not answer, a migration is missing, or the LISTEN connection is down (section 3). Fix it, deploy again. |
 | `the backup failed` or `the backup cannot be read back` | `Nothing was changed.` The running version is the same as before. Run `dc ps -a`: is `postgres` healthy, and is the disk full (`df -h`)? Fix that, deploy again. |
 | `pull failed. Nothing was changed.` | The tag does not exist, or the VM cannot pull it ([server-setup 2.2](server-setup.md#22-the-image-in-ghcr)). |
 | `This was the first deploy: there is no healthy tag to go back to.` | Normal after a first deploy. Fix the cause, deploy the same SHA again. |
@@ -171,9 +171,11 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<staging-host>/health
 
 The expected output is `200`.
 
-**The Compose health check still asks `GET /`** (`compose/compose.yml:64-75`, #820), which passes for any answer below 500.
-So `deploy.sh` can print `The app is healthy.` while `/health` gives `503`. The owner must check `/health` after each
-deploy; a `503` means the deploy is not healthy, whatever the script said.
+The Compose health check of `app` asks the same `GET /health` inside the container and passes only on `200`
+(`compose/compose.yml`, `staging.yml`, `production.yml`; #820). It runs every 10 seconds; failures in the first
+30 seconds after a start do not count, and the first `200` ends that wait at once. Five failures in a row make
+`app` `unhealthy` (about 50 seconds after the database goes away), so `deploy.sh` stops with
+`DEPLOY FAILED: the app is not healthy` and prints the way back. The check from outside above still proves the tunnel.
 
 ---
 
@@ -274,7 +276,6 @@ Problems in the scripts are reported, not changed here.
 | What you will see or risk | Where | Issue |
 |---|---|---|
 | `previous` after a failed pull or backup goes one version too far. Use the SHA instead (section 5). | `compose/deploy.sh:162`, `:283`, `:286` | none yet |
-| The Compose health check is `GET /`, so a broken database can still pass the script's check. Check `/health` by hand (section 3). | `compose/compose.yml:64-75` | #820 |
 | Restore steps are not written and not tested, and there is no restore command. | `docs/development.md`, Event day | #748 (command), #228 (write), #252 (test) |
 | Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
 | The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |
