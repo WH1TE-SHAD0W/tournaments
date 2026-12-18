@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys, type LiveScore, type LiveTableEntry } from '@/lib/live';
@@ -11,6 +12,14 @@ import '@/lib/i18n';
 const tablesGet = vi.fn();
 const standingsGet = vi.fn();
 const tournamentGet = vi.fn();
+
+/** No router here: the exit link is drawn as a plain anchor; its navigation is checked in TvExit.test.tsx (#1000). */
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({ to, className, children }: { to: string; className?: string; children?: ReactNode }) => (
+    <a href={to} className={className}>{children}</a>
+  ),
+}));
 
 vi.mock('@/lib/api', () => ({
   api: {

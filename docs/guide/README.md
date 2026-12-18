@@ -61,7 +61,7 @@ Pages:
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
 - `public-dashboard.md`: the public site's Zápasy, Skupiny, Play-off and Hráč tabs: filters and search, group tables, fixtures and the cut line, the bracket diagram with the third-place match, the match in play and the finalists' paths, the player's own view (DSH-001, DSH-003, DSH-004, DSH-005, DSH-006).
-- `tv-mode.md`: the TV screen for the projector: what it shows, the finished sets with their times and the running set and match time, the rotation, no controls, the time-out countdown (DSH-007 items 1 to 6; LIV-006 item 3; SCO-009 item 1; SCO-014 item 2).
+- `tv-mode.md`: the TV screen for the projector: what it shows, the finished sets with their times and the running set and match time, the rotation, no controls but the **Späť na turnaj** link, the time-out countdown (DSH-007 items 1 to 6; LIV-006 item 3; SCO-009 item 1; SCO-014 item 2).
 - `load-test.md`: the load test for 250 viewers and 10 referees, and the tap-to-screen delay it reports (LIV-010, LIV-008); details in `load/README.md`.
 - `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002 item 1).
 - `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
