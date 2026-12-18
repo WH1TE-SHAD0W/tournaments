@@ -8,7 +8,8 @@
  * keyed by the match (division, group, round, both names; hashed, never printed), so the same seed on the same seeded
  * tournament plays the same scores whatever order the tables happen to run in.
  *
- * Safety (PLT-011 AC3): it refuses production through the guard of the seed script (#151) unless `--allow-prod` is
+ * Safety (PLT-011 AC3): through the guard of the seed script (#151, #1007) it runs only against localhost or with
+ * `ALLOW_SEED=1` (never with `NODE_ENV=production`), unless `--allow-prod` is
  * given. It never prints the PIN, the session cookie or player data; progress lines carry match ids only.
  *
  * Usage (see docs/workflow.md):
