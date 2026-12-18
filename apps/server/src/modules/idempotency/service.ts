@@ -379,7 +379,7 @@ async function runClaimed(
  * reply is {code, match} and carries playerAId, playerBId and winnerId, so it is still opened. Each
  * entry is a route ending; add one only if its successful reply has no player id or name.
  */
-export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap', '/timeout/start', '/timeout/cancel'] as const;
+export const ROUTE_ENDINGS_WITHOUT_PLAYERS = ['/tap', '/timeout/start', '/timeout/cancel', '/timeout/remove'] as const;
 
 /**
  * Clears every stored reply (at most REPLY_RETENTION_MS old, since older ones are pruned) that

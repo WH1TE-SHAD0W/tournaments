@@ -15,20 +15,30 @@ import { matches } from './schema.js';
 /** The countdown of a timeout (SCO-009 AC1, Product Spec §7.1): one minute from its start. */
 export const TIMEOUT_DURATION_MS = 60_000;
 
-/** Body of `POST /matches/:id/timeout/start` and `/timeout/cancel` (SCO-009, PLT-001 AC1). Same shape as an undo. */
+/** Body of `POST /matches/:id/timeout/cancel` (SCO-009, PLT-001 AC1). Same shape as an undo. */
 export const timeoutBodySchema = z.object({
   version: matchVersionSchema,
   seq: z.number().int().min(1).max(2147483647),
   deviceId: deviceIdSchema,
 });
-export type TimeoutInput = z.infer<typeof timeoutBodySchema>;
 
-export type TimeoutAction = 'start' | 'cancel';
+/** Body of `/timeout/start` and `/timeout/remove`: the cancel's body plus the player side (SCO-009 item 4 Default). */
+export const timeoutPlayerBodySchema = timeoutBodySchema.extend({ player: z.enum(['A', 'B']) });
+export type TimeoutInput = z.infer<typeof timeoutBodySchema> & { player?: 'A' | 'B' };
 
-/** The reply: the sequence number and the end time of the countdown (null once cancelled). No names, no device id. */
+export type TimeoutAction = 'start' | 'cancel' | 'remove';
+
+/** Which player has used their one timeout of the match (SCO-009 item 4). */
+export interface TimeoutUsed {
+  A: boolean;
+  B: boolean;
+}
+
+/** The reply: the sequence number, the end time of the countdown (null when none runs) and the used timeouts. No names, no device id. */
 export interface TimeoutReply {
   seq: number;
   timeoutEndsAt: string | null;
+  timeoutUsed: TimeoutUsed;
 }
 
 /**
@@ -58,21 +68,41 @@ export async function applyTimeout(
     const now = options.now ?? new Date();
     const previous = m.timeout_end === null ? null : new Date(m.timeout_end);
     const running = previous !== null && previous.getTime() > now.getTime();
+    const [flags] = await tx
+      .select({ a: matches.timeoutUsedA, b: matches.timeoutUsedB })
+      .from(matches)
+      .where(eq(matches.id, matchId));
+    const usedBefore: TimeoutUsed = { A: flags?.a ?? false, B: flags?.b ?? false };
+    const used: TimeoutUsed = { ...usedBefore };
+    const player = input.player;
 
     let timeoutEnd: Date | null;
     if (action === 'start') {
-      if (running) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      // One timeout per player per match, and one countdown at a time (SCO-009 items 1, 4).
+      if (!player || running || usedBefore[player]) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       timeoutEnd = new Date(now.getTime() + TIMEOUT_DURATION_MS);
-    } else {
+      used[player] = true;
+    } else if (action === 'cancel') {
+      // A cancelled timeout stays used (SCO-009 item 4).
       if (previous === null) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       timeoutEnd = null;
+    } else {
+      // Taking back a mis-tapped timeout (SCO-009 item 5): only a used one. A running countdown is that player's when
+      // the other player has not used theirs; then it ends too. With both used, the countdown is left as it is.
+      if (!player || !usedBefore[player]) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+      used[player] = false;
+      const other = player === 'A' ? 'B' : 'A';
+      timeoutEnd = running && !usedBefore[other] ? null : previous;
     }
 
     await tx
       .update(liveMatchStates)
       .set({ timeoutEnd, lastTapSeq: input.seq, updatedAt: now })
       .where(eq(liveMatchStates.matchId, matchId));
-    await tx.update(matches).set({ lockExpiry: lockExpirySql() }).where(eq(matches.id, matchId));
+    await tx
+      .update(matches)
+      .set({ lockExpiry: lockExpirySql(), timeoutUsedA: used.A, timeoutUsedB: used.B })
+      .where(eq(matches.id, matchId));
 
     const wins = (s: MatchScoreState): [number, number] => [
       s.sets.filter((x) => x.player1Points > x.player2Points).length,
@@ -89,17 +119,19 @@ export async function applyTimeout(
       setIndex: before.setIndex,
       timeoutEndsAt,
     });
+    // The used timeouts are a public field of the table snapshot (SCO-009 item 6): public screens reload it.
+    await events.emit(tx as DbTransaction, tableId, { kind: 'refresh', what: 'match' });
 
     await auditService.record(tx as unknown as Db, {
       who: `referee: ${m.referee_name ?? ''} (${input.deviceId})`,
-      what: action === 'start' ? 'timeout.start' : 'timeout.cancel',
+      what: `timeout.${action}`,
       matchId,
-      before: { timeoutEndsAt: previous ? previous.toISOString() : null },
-      after: { timeoutEndsAt },
+      before: { timeoutEndsAt: previous ? previous.toISOString() : null, timeoutUsed: usedBefore },
+      after: { timeoutEndsAt, timeoutUsed: used, ...(player ? { player } : {}) },
     });
 
     // The body of the HTTP answer: a repeat of the request id replays exactly these bytes (PLT-001 AC2).
-    return { timeout: { seq: input.seq, timeoutEndsAt } };
+    return { timeout: { seq: input.seq, timeoutEndsAt, timeoutUsed: used } };
   };
 
   try {
