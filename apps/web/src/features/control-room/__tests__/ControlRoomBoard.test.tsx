@@ -30,9 +30,10 @@ function makeBoard(): BoardTable[] {
         setIndex: 1,
         server: 'A',
         timeoutEndsAt: null,
+        version: 1,
       },
       queue: [
-        { matchId: 'm2', position: 1, called: true, playerA: 'Mária Kováčová', playerB: 'Lucia Szabová' },
+        { matchId: 'm2', position: 1, called: true, playerA: 'Mária Kováčová', playerB: 'Lucia Szabová', version: 1 },
       ],
     },
     {
@@ -42,8 +43,8 @@ function makeBoard(): BoardTable[] {
       seq: 4,
       current: null,
       queue: [
-        { matchId: 'm3', position: 1, called: false, playerA: 'Ján Varga', playerB: 'Tomáš Baláž' },
-        { matchId: 'm4', position: 2, called: false, playerA: 'Eva Tóthová', playerB: 'Zuzana Kollárová' },
+        { matchId: 'm3', position: 1, called: false, playerA: 'Ján Varga', playerB: 'Tomáš Baláž', version: 1 },
+        { matchId: 'm4', position: 2, called: false, playerA: 'Eva Tóthová', playerB: 'Zuzana Kollárová', version: 1 },
       ],
     },
     { id: 't3', label: '3', status: 'free', seq: 1, current: null, queue: [] },
@@ -262,7 +263,7 @@ describe('TAB-006 AC1: the control room board', () => {
         ? {
             ...t,
             seq: 2,
-            queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Martin Kováč', playerB: 'Andrej Lukáč' }],
+            queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Martin Kováč', playerB: 'Andrej Lukáč', version: 1 }],
           }
         : t,
     );
