@@ -1,0 +1,126 @@
+---
+# Registers an outbound-only runner as the deploy user. The runner must never run pull request
+# code: the workflow that uses it (deploy-staging.yml) triggers only from main.
+
+- name: Refuse any host that is not the staging stack
+  ansible.builtin.assert:
+    that: stack == 'staging'
+    fail_msg: "The deploy runner is for the staging VM only. Nothing was changed."
+
+- name: Refuse any system that is not Ubuntu 22.04 or 24.04 LTS on x86_64 or arm64
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] in supported_ubuntu_versions
+      - ansible_facts['architecture'] in github_runner_sha256
+    fail_msg: "Supported: Ubuntu 22.04 and 24.04 LTS on x86_64 or arm64. Nothing was changed."
+
+- name: Refuse a repository URL that is not a GitHub https URL
+  ansible.builtin.assert:
+    that: repo_url is match('^https://github.com/[^/]+/[^/]+$')
+    fail_msg: "repo_url must look like https://github.com/<owner>/tournaments.git. Nothing was changed."
+
+- name: Check whether the runner is already configured
+  ansible.builtin.stat:
+    path: "{{ github_runner_dir }}/.runner"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: github_runner_configured
+
+- name: Refuse a first install without a registration token
+  ansible.builtin.assert:
+    that: github_runner_token is defined and (github_runner_token | length > 0)
+    fail_msg: "Give -e github_runner_token=<token> (from the repository's Runners page). Nothing was changed."
+  when: not github_runner_configured.stat.exists
+
+- name: Install the packages the workflow needs (Python virtual environments, curl, git)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - git
+      - python3-pip
+      - python3-venv
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the runner folder, owned by the deploy user
+  ansible.builtin.file:
+    path: "{{ github_runner_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Download the pinned runner release (checksum checked)
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/actions/runner/releases/download/v{{ github_runner_version }}/actions-runner-linux-{{
+      'x64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}-{{ github_runner_version }}.tar.gz
+    dest: "{{ github_runner_dir }}/runner-{{ github_runner_version }}.tar.gz"
+    checksum: "sha256:{{ github_runner_sha256[ansible_facts['architecture']] }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+  when: not github_runner_configured.stat.exists
+
+- name: Unpack the runner
+  ansible.builtin.unarchive:
+    src: "{{ github_runner_dir }}/runner-{{ github_runner_version }}.tar.gz"
+    dest: "{{ github_runner_dir }}"
+    remote_src: true
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    creates: "{{ github_runner_dir }}/config.sh"
+  when: not github_runner_configured.stat.exists
+
+- name: Install the runner's system libraries
+  ansible.builtin.command:
+    argv: ["{{ github_runner_dir }}/bin/installdependencies.sh"]
+    chdir: "{{ github_runner_dir }}"
+  when: not github_runner_configured.stat.exists
+  changed_when: true
+
+# The token travels in the environment, not in the arguments, so it is not in the process list.
+- name: Register the runner with the labels self-hosted and staging
+  ansible.builtin.command:
+    argv:
+      - "{{ github_runner_dir }}/config.sh"
+      - --unattended
+      - --replace
+      - --ephemeral=false
+      - --name
+      - "{{ inventory_hostname }}"
+      - --labels
+      - "{{ github_runner_labels }}"
+    chdir: "{{ github_runner_dir }}"
+    creates: "{{ github_runner_dir }}/.runner"
+  environment:
+    ACTIONS_RUNNER_INPUT_URL: "{{ repo_url | regex_replace('\\.git$', '') }}"
+    ACTIONS_RUNNER_INPUT_TOKEN: "{{ github_runner_token | default('') }}"
+  become_user: "{{ deploy_user }}"
+  no_log: true
+  when: not github_runner_configured.stat.exists
+
+- name: Install the runner as a systemd service that runs as the deploy user
+  ansible.builtin.command:
+    argv: ["{{ github_runner_dir }}/svc.sh", install, "{{ deploy_user }}"]
+    chdir: "{{ github_runner_dir }}"
+    creates: "{{ github_runner_dir }}/.service"
+
+- name: Read the service name the runner chose
+  ansible.builtin.slurp:
+    src: "{{ github_runner_dir }}/.service"
+  register: github_runner_service_file
+
+- name: Start the runner now and at every boot
+  ansible.builtin.systemd_service:
+    name: "{{ (github_runner_service_file.content | b64decode) | trim }}"
+    state: started
+    enabled: true
+
+- name: Remove the downloaded archive
+  ansible.builtin.file:
+    path: "{{ github_runner_dir }}/runner-{{ github_runner_version }}.tar.gz"
+    state: absent

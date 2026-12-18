@@ -1,0 +1,70 @@
+name: Deploy to staging
+
+# Continuous delivery to STAGING only. Runs on the self-hosted runner on the staging VM (labels
+# self-hosted, staging; installed by compose/ansible/runner.yml), which only connects out to GitHub.
+#
+# Safety: this repository is public, so the runner must never run pull request code. The only
+# triggers are a finished image build for a push to main (workflow_run always uses the workflow file
+# from the default branch) and a manual run, which needs write access. Production has no runner and
+# no workflow: it is deployed by hand (docs/runbooks/deploy-and-rollback.md).
+
+on:
+  workflow_run:
+    workflows: ['Push Docker Image to GHCR']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit SHA of an image already pushed to GHCR (default is the head of main)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy (staging)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: [self-hosted, staging]
+    timeout-minutes: 30
+
+    steps:
+      - name: Work out the commit to deploy
+        id: sha
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+          REF_SHA: ${{ github.sha }}
+        run: |
+          sha="${RUN_SHA:-${INPUT_SHA:-$REF_SHA}}"
+          case "$sha" in
+            *[!0-9a-f]* | '') echo "Not a lowercase hex SHA" >&2; exit 1 ;;
+          esac
+          [ "${#sha}" -eq 40 ] || { echo "SHA must be 40 characters" >&2; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+          persist-credentials: false
+
+      - name: Install the pinned Ansible
+        run: |
+          python3 -m venv "$HOME/.venvs/tournaments-ansible"
+          "$HOME/.venvs/tournaments-ansible/bin/pip" install --quiet -r compose/ansible/requirements.txt
+
+      - name: Deploy to staging (backup, migrate, start, health check)
+        env:
+          RELEASE_SHA: ${{ steps.sha.outputs.sha }}
+        working-directory: compose/ansible
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          "$HOME/.venvs/tournaments-ansible/bin/ansible-playbook" deploy-local.yml \
+            -e "release_sha=$RELEASE_SHA" -e "app_image=$image"
