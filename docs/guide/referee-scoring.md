@@ -1,0 +1,53 @@
+# Referee scoring
+
+**What it is for.** Scoring every match on a phone by tapping. About 10 referees share one PIN and have no accounts;
+each types their name on the match they score. The app counts the points, shows who serves, asks to confirm each set
+and the match, and sends every point live to the board, the public site and the TV.
+
+Every screen, label and message in detail: [referee-matches.md](referee-matches.md). This page is the short version
+to hand to the referees.
+
+## Before the event (admin)
+1. Set the PIN on **Nastavenie** ([event-setup.md](event-setup.md)) and give it to the referees in person.
+2. Give them the address of the referee pages: `<event-address>/referee`. The admin console also links it
+   (**Konzola rozhodcu**).
+3. At the rehearsal, run a real phone through the steps below.
+
+## Scoring a match, step by step
+1. **Sign in.** Open `/referee`. Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
+   signed in for 12 hours, or until the admin changes the PIN.
+2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
+3. **Start it.** Tap the match, type your name, choose who serves first and tap **Začať zápas**.
+4. **Tap the panel of the player who won the point.** The **PODÁVA** mark shows who serves. **Späť** takes back the
+   last point.
+5. **Confirm each set.** When a set is won, **Potvrdiť ukončenie setu** opens by itself. Confirm it, or press
+   **Pokračovať v hre** to fix a point first.
+6. **Confirm the match.** When the sets are won, **Potvrdiť výsledok zápasu** opens. **Potvrdiť výsledok** stores it
+   and goes back to the list. The next match on the table is called by itself.
+
+## Other things a referee can do
+| Situation | What to tap |
+|---|---|
+| A player asks for a time-out | **Time-out** on the scoring screen (one minute) |
+| A player does not come | **Kontumácia** on the start sheet, or wait for **ČASOVAČ NEDOSTAVENIA** to run out and tap **Zaznamenať kontumáciu** |
+| A player retires injured | **Zaznamenať odstúpenie** |
+| Injury, dispute or a table problem | **Nahlásiť problém**; the admins see it on the board |
+| Another phone holds the match (dead battery) | **Prevziať zápas** on the list or the scoring screen |
+| A finished match has a wrong score | **Opraviť skóre** under **Dokončené zápasy**, while its stage is open |
+
+## When something goes wrong
+- **PIN nesúhlasí. Skontrolujte zadaný PIN.** Wrong PIN. After too many tries: **Príliš veľa nesprávnych pokusov. Skúste
+  znova o 10 minút.**
+- **A point shows "+1 čaká".** It waits for the server. Do not tap again to fix it: it is sent again by itself and
+  counts once. After 30 seconds without an answer the screen asks you to call the desk.
+- **Offline · bez synchronizácie.** The phone lost the connection. Keep scoring: the taps are kept on the phone, even
+  over a reload, and sent in order when the connection is back.
+- **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
+  and carry on.
+- **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.
+- **The wrong player got the point.** Tap **Späť**, then the right panel.
+
+## Not built yet
+- The time-out countdown on the TV card (#384); the referee's name on the TV card (DSH-007 item 2; see
+  [dashboard-and-tv.md](dashboard-and-tv.md)).
+- Before a correction that changes who advances, the knock-on effect is not shown (#415).

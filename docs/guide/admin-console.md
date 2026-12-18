@@ -1,0 +1,62 @@
+# The admin console and the audit log
+
+**What it is for.** Running the tournament. The two admin accounts sign in to one console at `<event-address>/admin`;
+both can do everything, at the same time, from a laptop or a phone. Every change is written to the audit log with who
+made it and when.
+
+## Sign in
+1. Open `/admin`. Signed out, you are sent to `/admin/sign-in`.
+2. Enter the e-mail and password of your account and press **Prihlásiť sa**.
+3. Forgotten password: **Zabudli ste heslo?** sends a link valid for one hour.
+
+The accounts and their first passwords are set in the server's `.env`; there is no sign-up. Details:
+[admin-sign-in.md](admin-sign-in.md).
+
+## The sections
+The console opens on **Nastavenie**. The menu (a sidebar on a laptop, a bar on a phone) has:
+
+| Section | Address | What you do there | Guide |
+|---|---|---|---|
+| **Nastavenie** | `/admin/setup` | Details, tables, referee PIN, registration, points, match format, start and complete the tournament | [event-setup.md](event-setup.md) |
+| **Kategórie** | `/admin/divisions` | Divisions, the suggested split, the stage moves | [divisions-and-groups.md](divisions-and-groups.md) |
+| **Hráči** | `/admin/players` | Players: add, import, review, merge, withdraw, delete | [registration.md](registration.md) |
+| **Skupiny** | `/admin/groups` | Draw, adjust and lock the groups | [divisions-and-groups.md](divisions-and-groups.md) |
+| **Pavúk** | `/admin/bracket` | Qualifiers, tie deciders, the bracket, final places | [playoffs.md](playoffs.md) |
+| **Živá réžia** | `/admin/control` | The tables board, queues, issue flags | [tables-and-control-room.md](tables-and-control-room.md) |
+| **Hlásenia** | `/admin/issues` | Not built yet: a placeholder. Use the flags on **Živá réžia**. | |
+| **Záznam zmien** | `/admin/audit` | The audit log | below |
+| **Export** | `/admin/export` | Results files and diplomas | [exports-and-diplomas.md](exports-and-diplomas.md) |
+
+**Konzola rozhodcu** in the console opens the referee pages; **Odhlásiť sa** signs you out.
+
+## The audit log
+**Záznam zmien** lists every change, newest first, 50 to a page: the kind of change, who made it (an admin's e-mail, or
+a referee with the name typed on the match), the match and the player it names, and the time.
+
+1. To find what happened to one match, pick it in **Filtrovať podľa zápasu**.
+2. To find what happened to one player, pick them in **Filtrovať podľa hráča**.
+3. To see one kind of change (for example walkovers), pick it in **Filtrovať podľa druhu zmeny**.
+4. **Zrušiť filtre** shows everything again.
+
+The log never holds a PIN, a token or the registration key. It does not search text and does not show the values before
+and after a change. Details: [admin-audit-log.md](admin-audit-log.md).
+
+## Two admins at once
+Both admins can work at the same time. When the other admin changed the same thing first, the screen says so (for
+example **Údaje medzitým zmenil iný správca.**), saves nothing of yours, and shows the current state: check it and try
+again.
+
+## When something goes wrong
+- **Relácia skončila. Prihláste sa znova.** or you land on the sign-in screen: the session ended. Sign in; you come back to
+  the same page.
+- **A wrong e-mail or password** gives the same message on purpose. After too many tries the screen says how long to wait.
+- **No password reset mail.** The server's mail sending may not be set up; see
+  [server-setup](../runbooks/server-setup.md).
+- **An answer was lost** (no connection): press the same button again. Every change carries a request id, so the server
+  applies it once.
+- **Záznam sa nepodarilo načítať.**: press **Skúsiť znova**.
+
+## Not built yet
+- Editing any match's score from the console (ADM-006: #197, #427).
+- The **Hlásenia** section (the flags are on the board).
+- Taking over a match from the board (#403).
