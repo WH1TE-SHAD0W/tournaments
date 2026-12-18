@@ -21,6 +21,7 @@ import {
   type ExportDivision,
   type ServerFile,
 } from './exports-api';
+import { EventDataCard } from './EventDataCard';
 
 /** The screen's own texts for the codes an export can answer; any other code gets the shared error text. */
 const SCREEN_ERRORS = ['INVALID_STATE', 'NOT_FOUND'] as const;
@@ -114,6 +115,7 @@ export function ExportsScreen() {
       <div className="admin-export-grid">
         <MatchesCard />
         {body}
+        <EventDataCard />
       </div>
     </div>
   );
