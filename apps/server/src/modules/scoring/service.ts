@@ -95,6 +95,8 @@ export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js
 export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
 export { applyTimeout, timeoutBodySchema, TIMEOUT_DURATION_MS, type TimeoutInput, type TimeoutReply, type TimeoutAction } from './timeout.js';
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
+export { retireMatch, retireBodySchema, type RetireBody, type RetireResult } from './retire.js';
+export { correctMatch, correctionBodySchema, correctMatchInTx, type CorrectionBody, type CorrectionResult } from './correct.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';
 export { isLockTimeout } from './live-guard.js';
