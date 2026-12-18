@@ -14,6 +14,17 @@ import { createLogger } from '../../lib/logger.js';
 import { getClientIp } from '../rate-limit/service.js';
 import { DEVICE_ID_HEADER } from './device-id.js';
 import type { Context, MiddlewareHandler } from 'hono';
+import { routeTournament, scopePublicToTournament, TOURNAMENT_PARAM } from '../../lib/tournament-scope.js';
+import type { tournaments } from '../tournament/schema.js';
+
+/**
+ * The tournament a referee request is about (SCO-001 item 6, #1029): the route's under
+ * `/api/referee/t/:tournamentId/…` (an unknown id is answered 404 before this runs), else, on the old
+ * fixed mount, the current one.
+ */
+async function refereeTournament(c: Context, db: Db): Promise<typeof tournaments.$inferSelect> {
+  return routeTournament(c) ?? (await getOrCreateTournament(db));
+}
 
 const scryptAsync = promisify(scrypt);
 
@@ -61,6 +72,11 @@ export async function verifyPin(storedHash: string, candidatePin: string): Promi
 }
 
 export interface RefereeSessionData {
+  /**
+   * The tournament the PIN was entered for (SCO-001 item 6). A cookie signed before #1029 has none: it is
+   * read as the current tournament's, which was the only one it could be for.
+   */
+  tournament: string;
   pinVersion: number;
   exp: number;
 }
@@ -98,8 +114,12 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
     }
 
     try {
-      const sessionData = JSON.parse(unsignedRaw) as RefereeSessionData;
-      if (typeof sessionData.pinVersion !== 'number' || typeof sessionData.exp !== 'number') {
+      const sessionData = JSON.parse(unsignedRaw) as Partial<RefereeSessionData>;
+      if (
+        typeof sessionData.pinVersion !== 'number' ||
+        typeof sessionData.exp !== 'number' ||
+        (sessionData.tournament !== undefined && typeof sessionData.tournament !== 'string')
+      ) {
         clearAppCookie(c, COOKIE_NAME);
         return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
       }
@@ -109,13 +129,19 @@ export function createRefereeAuthMiddleware(db: Db): MiddlewareHandler {
         return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
       }
 
-      const tournament = await getOrCreateTournament(db);
+      const tournament = await refereeTournament(c, db);
+      const sessionTournament = sessionData.tournament ?? (await getOrCreateTournament(db)).id;
+      if (sessionTournament !== tournament.id) {
+        // Signed in to another tournament: back to this one's PIN screen. The cookie stays, it is still good there.
+        return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+      }
+      // Only this tournament's PIN version counts: a PIN change elsewhere signs nobody out here (SCO-001 item 6).
       if (sessionData.pinVersion !== tournament.pinVersion) {
         clearAppCookie(c, COOKIE_NAME);
         return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
       }
 
-      c.set('refereeSession', sessionData);
+      c.set('refereeSession', { tournament: tournament.id, pinVersion: sessionData.pinVersion, exp: sessionData.exp });
       return next();
     } catch {
       clearAppCookie(c, COOKIE_NAME);
@@ -153,64 +179,80 @@ export function createRefereeAuthRoutes(db: Db, options: { slowDownMs?: number }
     slowDownMs: options.slowDownMs,
   });
 
-  // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
-  const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
-    .use('*', createRefereeAuthMiddleware(db))
-    .get('/session', (c) => {
-      const session = c.get('refereeSession');
-      return c.json({ success: true, session });
-    })
-    .route('/matches', createRefereeMatchRoutes(db));
+  // The sign-in, sign-out, session and match routes; mounted twice below, once per tournament and once on the
+  // old fixed mount (the current tournament), so each mount gets its own copy.
+  const refereeRoutes = () => {
+    // Protected referee sub-router requiring valid session & matching pinVersion (SCO-001 AC1, AC2)
+    const protectedRouter = new Hono<{ Variables: { refereeSession: RefereeSessionData } }>()
+      .use('*', createRefereeAuthMiddleware(db))
+      .get('/session', (c) => {
+        const session = c.get('refereeSession');
+        return c.json({ success: true, session });
+      })
+      .route('/matches', createRefereeMatchRoutes(db));
 
-  // Chained, so the route types reach the Hono RPC client (PLT-001 AC5).
+    // Chained, so the route types reach the Hono RPC client (PLT-001 AC5).
+    return new Hono()
+      .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
+        // Count first, then check the PIN (SCO-001 AC3, PLT-004). The PIN has no account: one constant subject per
+        // tournament. The tournament and its PIN version are part of the subject, so a device's old counter does not
+        // carry over after a PIN change, and wrong tries at one tournament do not lock its PIN screen at another.
+        const tournament = await refereeTournament(c, db);
+        const attempt = await limiter.begin(c, `pin:${tournament.id}:v${tournament.pinVersion}`);
+        if (attempt.busy) {
+          // Not a lock: the queue for an address that guesses is full or slow, and the next try may work.
+          c.header('Retry-After', String(attempt.busy.retryAfterSeconds));
+          return c.json({ code: ERROR_CODES.SERVER_BUSY }, 503);
+        }
+        if (attempt.refused) {
+          const seconds = String(attempt.refused.retryAfterSeconds);
+          c.header('Retry-After', seconds);
+          c.header('X-Retry-After', seconds);
+          return c.json({ code: ERROR_CODES.RATE_LIMITED, retryAfter: attempt.refused.retryAfterSeconds }, 429);
+        }
+
+        let isValid: boolean;
+        try {
+          const body = await c.req.json();
+          // Only this tournament's PIN (SCO-001 item 6).
+          isValid = await verifyPin(tournament.refereePinHash, body.pin);
+        } catch (err) {
+          attempt.release();
+          throw err;
+        }
+
+        if (!isValid) {
+          return attempt.finish(errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED));
+        }
+
+        // The cookie names its tournament (SCO-001 item 6); signing in to another tournament replaces it.
+        const payload: RefereeSessionData = {
+          tournament: tournament.id,
+          pinVersion: tournament.pinVersion,
+          exp: Date.now() + 12 * 60 * 60 * 1000, // 12 hours
+        };
+        const signedPayload = signCookieValue(JSON.stringify(payload));
+
+        setAppCookie(c, COOKIE_NAME, signedPayload, {
+          maxAge: 12 * 60 * 60, // 12 hours
+        });
+
+        return attempt.finish(c.json({ success: true, pinVersion: tournament.pinVersion }));
+      })
+      .post('/signout', async (c) => {
+        clearAppCookie(c, COOKIE_NAME);
+        return c.json({ success: true });
+      })
+      .route('/', protectedRouter);
+  };
+
+  // `/api/referee/t/:tournamentId/…` (#1029) first: an unknown tournament is 404 before any PIN or cookie check.
   const router = new Hono()
-  .post('/signin', validateRequest({ body: pinSigninSchema }), async (c) => {
-    // Count first, then check the PIN (SCO-001 AC3, PLT-004). The PIN has no account: one constant subject.
-    // The PIN version is part of the subject, so a device's old counter does not carry over after a PIN change.
-    const tournament = await getOrCreateTournament(db);
-    const attempt = await limiter.begin(c, `pin:v${tournament.pinVersion}`);
-    if (attempt.busy) {
-      // Not a lock: the queue for an address that guesses is full or slow, and the next try may work.
-      c.header('Retry-After', String(attempt.busy.retryAfterSeconds));
-      return c.json({ code: ERROR_CODES.SERVER_BUSY }, 503);
-    }
-    if (attempt.refused) {
-      const seconds = String(attempt.refused.retryAfterSeconds);
-      c.header('Retry-After', seconds);
-      c.header('X-Retry-After', seconds);
-      return c.json({ code: ERROR_CODES.RATE_LIMITED, retryAfter: attempt.refused.retryAfterSeconds }, 429);
-    }
-
-    let isValid: boolean;
-    try {
-      const body = await c.req.json();
-      isValid = await verifyPin(tournament.refereePinHash, body.pin);
-    } catch (err) {
-      attempt.release();
-      throw err;
-    }
-
-    if (!isValid) {
-      return attempt.finish(errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED));
-    }
-
-    const payload: RefereeSessionData = {
-      pinVersion: tournament.pinVersion,
-      exp: Date.now() + 12 * 60 * 60 * 1000, // 12 hours
-    };
-    const signedPayload = signCookieValue(JSON.stringify(payload));
-
-    setAppCookie(c, COOKIE_NAME, signedPayload, {
-      maxAge: 12 * 60 * 60, // 12 hours
-    });
-
-    return attempt.finish(c.json({ success: true, pinVersion: tournament.pinVersion }));
-  })
-  .post('/signout', async (c) => {
-    clearAppCookie(c, COOKIE_NAME);
-    return c.json({ success: true });
-  })
-  .route('/', protectedRouter);
+    .route(
+      `/t/:${TOURNAMENT_PARAM}`,
+      new Hono().use('*', scopePublicToTournament(db)).route('/', refereeRoutes()),
+    )
+    .route('/', refereeRoutes());
 
   return router;
 }

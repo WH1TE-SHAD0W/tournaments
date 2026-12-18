@@ -66,7 +66,7 @@ and manage every tournament.
 
 ### ADM-004 Referee PIN
 - **Status:** implemented
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`)
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).

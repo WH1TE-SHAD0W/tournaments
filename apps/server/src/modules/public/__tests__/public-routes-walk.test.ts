@@ -29,7 +29,15 @@ type App = ReturnType<typeof createApp>;
 const GUARDED_PREFIXES = ['/api/admin/', '/api/referee/', '/api/auth/'] as const;
 
 /** Public routes that write (registration and the PIN sign-in). A new one fails the walk until it is reviewed. */
-const KNOWN_PUBLIC_WRITES = ['POST /api/register', 'POST /api/public/t/:tournamentId/register', 'POST /api/referee/signin', 'POST /api/referee/signout'];
+const KNOWN_PUBLIC_WRITES = [
+  'POST /api/register',
+  'POST /api/public/t/:tournamentId/register',
+  'POST /api/referee/signin',
+  'POST /api/referee/signout',
+  // #1029: the same PIN sign-in and sign-out for one tournament (SCO-001 item 6).
+  'POST /api/referee/t/:tournamentId/signin',
+  'POST /api/referee/t/:tournamentId/signout',
+];
 
 const REG_KEY = 'test-reg-key-not-real-431';
 const REG_KEY_HASH = createHash('sha256').update(REG_KEY).digest('hex');
@@ -281,7 +289,8 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
     const guardedGets = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && isGuarded(r.path)).map((r) => r.path))];
     expect(guardedGets.length).toBeGreaterThan(0);
     for (const route of guardedGets) {
-      const url = route.replace(/:([A-Za-z0-9_]+)/g, 'x');
+      // The seeded tournament for a tournament id (an unknown one is 404 before any credential check, #1029).
+      const url = route.replace(/:tournamentId\b/g, 'current').replace(/:([A-Za-z0-9_]+)/g, 'x');
       const res = await app.request(url);
       expect([401, 403], `${url} answered ${res.status} without credentials`).toContain(res.status);
       const text = await res.text();
@@ -292,7 +301,8 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
   it('PRV-001 AC2: no public route writes data unseen: every non-GET route outside the admin and auth APIs is a reviewed one', () => withSeed(async ({ app }) => {
     const writes = [...new Set(app.routes
       .filter((r) => r.method !== 'GET' && r.method !== 'ALL' && isConcrete(r.path) && !r.path.startsWith('/api/admin/') && !r.path.startsWith('/api/auth/'))
-      .filter((r) => !r.path.startsWith('/api/referee/matches/')) // behind the referee session middleware (checked above for GET)
+      // behind the referee session middleware (checked above for GET), also per tournament (#1029)
+      .filter((r) => !r.path.startsWith('/api/referee/matches/') && !r.path.startsWith('/api/referee/t/:tournamentId/matches/'))
       .map((r) => `${r.method} ${r.path}`))];
     expect(writes.sort()).toEqual([...KNOWN_PUBLIC_WRITES].sort());
   }));

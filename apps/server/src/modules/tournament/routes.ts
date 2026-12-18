@@ -15,6 +15,7 @@ import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { ERROR_CODES, registerErrorHandlers } from '../../lib/errors.js';
+import { routeTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 
 /** The admin who made the request (the admin middleware puts the signed-in user on the context). */
 function actorOf(c: Context): string {
@@ -42,7 +43,8 @@ function view(row: typeof tournaments.$inferSelect) {
 
 /**
  * Tournament router (ADM-002, ADM-004). It has NO admin check of its own: it must be mounted only under `adminApi`
- * (app.ts), which guards every route, reads included (the settings are not public: the public details are
+ * (app.ts) or the tournament-scoped router (`/api/admin/t/:tournamentId/tournament`, which acts on the route's
+ * tournament, #1029), which guard every route, reads included (the settings are not public: the public details are
  * `/api/public/tournament`).
  */
 export function createTournamentRoutes(db: Db) {
@@ -51,7 +53,8 @@ export function createTournamentRoutes(db: Db) {
   const app = new Hono()
     // Admin read of the details and settings
     .get('/', async (c) => {
-      return c.json(view(await getOrCreateTournament(db)));
+      // #1029: under `/api/admin/t/:tournamentId/tournament` the checked row of the route's tournament.
+      return c.json(view(routeTournament(c) ?? (await getOrCreateTournament(db))));
     })
 
     // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)
@@ -59,7 +62,7 @@ export function createTournamentRoutes(db: Db) {
       // The validated body, not the raw one: only the listed keys, settings as an object.
       const input = updateTournamentSchema.parse(await c.req.json());
       try {
-        const updated = await updateTournamentDetails(db, input, actorOf(c));
+        const updated = await updateTournamentDetails(db, input, actorOf(c), routeTournamentId(c));
         const body = view(updated);
         // The key is shown once, to the admin who opened the window (REG-001); it is in no audit entry and not stored.
         if (typeof updated.rawRegistrationKey === 'string' && updated.rawRegistrationKey) {
@@ -77,13 +80,13 @@ export function createTournamentRoutes(db: Db) {
 
     // Start tournament (Draft -> Running)
     .post('/start', idempotency, async (c) => {
-      const updated = await startTournament(db, actorOf(c));
+      const updated = await startTournament(db, actorOf(c), routeTournamentId(c));
       return c.json({ ...view(updated), changes: updated.changes });
     })
 
     // Complete tournament (Running -> Completed)
     .post('/complete', idempotency, async (c) => {
-      const updated = await completeTournament(db, actorOf(c));
+      const updated = await completeTournament(db, actorOf(c), routeTournamentId(c));
       return c.json({ ...view(updated), changes: updated.changes });
     });
 
