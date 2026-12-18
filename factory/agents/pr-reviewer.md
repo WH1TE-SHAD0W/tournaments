@@ -23,9 +23,11 @@ the reviewer's recommendation. Resolve `owner/repo` from `git remote get-url ori
 ## Checks
 1. **PR facts:** `gh pr view N --repo owner/repo --json title,body,baseRefName,headRefName,state,isDraft,files,commits,url`.
    Open, not draft, base as expected (normally `main`), head is the issue branch.
-2. **Body follows the template** (`.agents/skills/git-pr-summary/template.md`): What, a `Closes #N` line for
-   every delivered issue, Tests with the summary line that matches the tester's report exactly,
-   Checklist, and the tool's attribution line at the end if it adds one.
+2. **Body follows the template** (`.agents/skills/git-pr-summary/template.md`): Problem, Approach,
+   Tests (a line per cited requirement ID and the summary line that matches the tester's report
+   exactly), Risk, Exclusions, Questions, Lessons; a `Closes #N` line for every delivered issue
+   (or, on a `docs/<N>-…` branch whose issue stays open, `Refs #<N>` for that N); and the tool's
+   attribution line at the end if it adds one. The `pr-body` CI check must be passing.
 3. **Linked issues exist and match:** `gh issue view N --repo owner/repo --json title,state` for each
    `Closes #N`.
 4. **Diff matches the description:** `gh pr diff N --repo owner/repo --name-only`; no unrelated
