@@ -20,7 +20,7 @@ describe('DSH-007 item 2: the playoff round code', () => {
     expect(playoffRoundCode(3, 3, true)).toBe('thirdPlace');
   });
 
-  it('DSH-007 Default: a round of more than 16 is `round`; round 0 is the play-in', () => {
+  it('DSH-007 Default: a round of more than 16 is `round`; round 0 is the play-in (settled by default, 2026-12-18)', () => {
     expect([1, 2, 3, 4, 5].map((r) => playoffRoundCode(r, 5, false))).toEqual([
       'round',
       'eighth',

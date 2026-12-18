@@ -43,12 +43,17 @@ function TvNextGames({ queue }: { queue: QueueItem[] }) {
               {item.playerA ?? t('table.unknownPlayer')} <i>{t('table.next.versus')}</i>{' '}
               {item.playerB ?? t('table.unknownPlayer')}
             </span>
-            {stageText(item.stage) && <span className="tv-queue-meta">{stageText(item.stage)}</span>}
+            <TvQueueStage text={stageText(item.stage)} />
           </div>
         ))
       )}
     </section>
   );
+}
+
+/** The queued game's stage line in the prototype's `tv-queue-meta` slot (DSH-007 item 2, #1102); nothing when it has none. */
+function TvQueueStage({ text }: { text: string | null }) {
+  return text ? <span className="tv-queue-meta">{text}</span> : null;
 }
 
 /**
@@ -139,6 +144,8 @@ export function TvTableCard({
   const label = t('table.label', { label: table.label });
   const queue = [...table.queue].sort((a, b) => a.position - b.position);
   const called = !current && table.status !== 'out_of_service' && queue[0]?.called ? queue[0] : null;
+  // DSH-007 item 2 (#1102): the stage line of the card's own match (in play, or else the called one).
+  const stage = stageText(current ? current.stage : called?.stage);
   // The called head is the card's own match, so the next games start after it.
   const nextGames = table.status === 'out_of_service' ? null : <TvNextGames queue={called ? queue.slice(1) : queue} />;
 
@@ -156,9 +163,9 @@ export function TvTableCard({
             <div className="tv-player-row">
               <span className="tv-player-name">{called.playerB ?? t('table.unknownPlayer')}</span>
             </div>
-            {stageText(called.stage) && (
+            {stage && (
               <div className="tv-court-footer">
-                <span className="tv-court-stage">{stageText(called.stage)}</span>
+                <span className="tv-court-stage">{stage}</span>
               </div>
             )}
             <div className="tv-duration tv-card-status">
@@ -238,11 +245,7 @@ export function TvTableCard({
         <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
       </div>
       <div className="tv-court-footer">
-        {stageText(current.stage) && (
-          <>
-            <span className="tv-court-stage">{stageText(current.stage)}</span> <i>{t('separator')}</i>{' '}
-          </>
-        )}
+        {stage && <span className="tv-court-stage">{stage}</span>}
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>
       </div>
       {timeoutLeft !== null && <TvTimeout leftMs={timeoutLeft} />}

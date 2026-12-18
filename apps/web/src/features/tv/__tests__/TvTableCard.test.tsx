@@ -340,14 +340,14 @@ describe('DSH-007 AC2 on the TV screen: live from the table channel, errors hand
 });
 
 describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)', () => {
-  const footer = (el: HTMLElement) => (el.querySelector('.tv-court-footer')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const footer = (el: HTMLElement) => Array.from(el.querySelectorAll('.tv-court-footer > span')).map((s) => s.textContent);
 
   it('DSH-007 item 2: a group match in play shows its group before the referee', () => {
     const el = card(inPlay({ stage: { kind: 'group', groupId: 'g-b', groupName: 'B' }, refereeName: 'Martin Tóth' }));
-    expect(footer(el)).toBe('Skupina B · ROZHODCA: Martin Tóth');
+    expect(footer(el)).toEqual(['Skupina B', 'ROZHODCA: Martin Tóth']);
   });
 
-  it('DSH-007 item 2: a playoff match shows the round being played', () => {
+  it('DSH-007 item 2, Default: a playoff match shows the round being played; a play-in, a big early round, a decider', () => {
     const cases = [
       [{ kind: 'playoff', round: 'quarter', number: 2 }, 'Štvrťfinále'],
       [{ kind: 'playoff', round: 'semi', number: 3 }, 'Semifinále'],
@@ -358,6 +358,7 @@ describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)
       [{ kind: 'playoff', round: 'round', number: 1 }, 'Kolo 1'],
       [{ kind: 'decider' }, 'Rozhodujúci zápas'],
     ] as const;
+    // Play-in, an early round of a big bracket and a decider: DSH-007 Default (settled by default, 2026-12-18).
     for (const [stage, text] of cases) {
       const el = card(inPlay({ stage }));
       expect(el.querySelector('.tv-court-stage')?.textContent).toBe(text);
@@ -379,7 +380,7 @@ describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)
 
   it('DSH-007 item 2: a read without a stage line (an older server, or none) shows the card as before', () => {
     const el = card(inPlay({ stage: null, refereeName: 'Martin Tóth' }));
-    expect(footer(el)).toBe('ROZHODCA: Martin Tóth');
+    expect(footer(el)).toEqual(['ROZHODCA: Martin Tóth']);
     expect(el.querySelector('.tv-court-stage')).toBeNull();
   });
 });

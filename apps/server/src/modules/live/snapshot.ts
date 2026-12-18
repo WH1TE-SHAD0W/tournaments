@@ -113,8 +113,9 @@ export const setRowColumns = {
 /**
  * The columns of the stage line (DSH-007 item 2, #1102), read in the same matches query (no query more): the stage,
  * the group's id and name, the round, the division's last playoff round (the bracket size) and whether this match is
- * the third-place match (another match sends its loser here). The two subqueries use the matches indexes by division
- * and are evaluated only for the few open matches on the tables.
+ * the third-place match (another match sends its loser here). The two correlated subqueries run only for the few open
+ * matches on the tables (a small scan of a few hundred matches each). They refer to the outer, unaliased `matches` row
+ * (`"matches"."division_id"`, `"matches"."id"`); the inner rows are `m2` and `m3`, so keep the outer table unaliased.
  */
 export const stageColumns = {
   stage: matches.stage,
