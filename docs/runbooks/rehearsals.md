@@ -346,7 +346,7 @@ a big screen with the TV page, and a phone.
    matches leave the tables; the next match is called; the standings fill on **Skupiny** and on the TV page.
 4. Rehearse by hand on the phone while auto-play runs: open `https://<staging-host>/referee`, sign in, take
    one match over with **Prevziať zápas**. Auto-play prints `left match … MATCH_LOCKED` and leaves it. Score it
-   to the end, with one **Späť** and one **Time-out**.
+   to the end, with one **Späť** and one **Oddychový čas**.
 5. When a division's group matches are done, confirm its bracket on **Pavúk**
    ([playoffs.md](../guide/playoffs.md)). Auto-play, still following, plays the bracket.
 6. When the final and the third-place match are decided, **Dokončiť kategóriu**, then on **Export** download
@@ -395,7 +395,7 @@ registrations. On production you only open pages. Staging and production run the
    Wi-Fi name and whether it needs a login page.
 3. **Mobile network.** Turn Wi-Fi off on the phones and do step 2 again.
 4. **iPhone referee flow.** On the iPhone in Safari, no install: `https://<staging-host>/referee`, the PIN, pick a
-   match, type a name, **Začať zápas**, tap points for both players, **Späť** once, **Time-out** once, confirm a
+   match, type a name, **Začať zápas**, tap points for both players, **Späť** once, **Oddychový čas** once, confirm a
    set, confirm the match ([referee-scoring.md](../guide/referee-scoring.md)). Watch the TV follow each point.
 5. **Offline taps.** During a match on the iPhone, turn on flight mode, tap three points
    (**Offline · bez synchronizácie**), turn it off. The points arrive once, in order, and the TV shows them.

@@ -28,7 +28,7 @@ to hand to the referees.
 ## Other things a referee can do
 | Situation | What to tap |
 |---|---|
-| A player asks for a time-out | **Time-out** on the scoring screen (one minute) |
+| A player asks for a time-out | **Oddychový čas** on the scoring screen (one minute) |
 | A player does not come | **Kontumácia** on the start sheet, or wait for **ČASOVAČ NEDOSTAVENIA** to run out and tap **Zaznamenať kontumáciu** |
 | A player retires injured | **Zaznamenať odstúpenie** |
 | Injury, dispute or a table problem | **Nahlásiť problém**; the admins see it on the board |

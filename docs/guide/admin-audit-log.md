@@ -4,7 +4,7 @@ The log records every change made in the tournament: what changed, who made it a
 
 ## What you see
 - **Záznam zmien** with the number of entries. The newest entry is first.
-- Each row shows the kind of change (for example **Hráč prijatý do turnaja** or **Kontumácia zápasu**), who made it (the admin's email, or **referee** with the name typed on the match), the match and the player when the entry names them, and the date and time.
+- Each row shows the kind of change (for example **Hráč prijatý do turnaja** or **Kontumácia zápasu**), who made it (the admin's email, **Rozhodca:** with the name typed on the match and the phone's id, or **Systém** for a change the app made by itself), the match and the player when the entry names them, and the date and time.
 - **Strana X z Y** under the list. **Novšie** goes to the newer entries, **Staršie** to the older ones. A page holds 50 entries.
 
 ## Filter the log
@@ -17,6 +17,7 @@ The log records every change made in the tournament: what changed, who made it a
 ## What the log does not show
 - The log does not search text: the three filters above are the search.
 - Values before and after a change are not shown on this screen.
+- The internal code of a kind (such as `match.start`) is not shown: only its Slovak name.
 - Tokens, the referee PIN and the registration key are never written to the log, so they never appear on it.
 
 ## When it does not load
