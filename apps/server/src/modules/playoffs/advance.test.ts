@@ -89,7 +89,7 @@ async function onlyThisAtTable(db: Db, id: string) {
 }
 
 describe('BRK-005 AC1: a finished bracket match sends its winner to the next match', () => {
-  it('BRK-005 AC1: finishing a semi-final through the referee route fills the final\'s linked slot in the same request; the final waits for its other player', async () => {
+  it('BRK-005 AC1, PLT-001: finishing a semi-final through the referee route fills the final\'s linked slot in the same request, raises its version and audits it with ids only; the final waits for its other player', async () => {
     await withApp(async (ctx) => {
       const { semis, final } = await confirmedBracket(ctx);
       expect(final.playerAId).toBeNull();
