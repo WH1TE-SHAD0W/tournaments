@@ -17,7 +17,7 @@ describe('PLT-010 AC2 / PLT-008: cache rules for the built app', () => {
     writeFileSync(join(staticDir, 'index.html'), '<!doctype html><html></html>');
     writeFileSync(join(staticDir, 'sw.js'), "console.log('sw');");
     writeFileSync(join(staticDir, 'manifest.webmanifest'), '{}');
-    writeFileSync(join(staticDir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    writeFileSync(join(staticDir, 'fixture.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     mkdirSync(join(staticDir, 'assets'));
     writeFileSync(join(staticDir, 'assets', 'index-abc123.js'), "console.log('ok');");
     app = createApp({ staticDir });
@@ -60,7 +60,7 @@ describe('PLT-010 AC2 / PLT-008: cache rules for the built app', () => {
   });
 
   it('PLT-010 AC2: other static files get no cache header and the API is untouched', async () => {
-    const icon = await app.request('/icon.svg');
+    const icon = await app.request('/fixture.svg');
     assert.equal(icon.status, 200);
     assert.equal(icon.headers.get('cache-control'), null);
     const api = await app.request('/api/unknown');
