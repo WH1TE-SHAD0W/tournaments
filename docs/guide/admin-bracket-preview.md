@@ -1,7 +1,7 @@
 # Admin: the bracket preview
 
 The bracket preview shows who goes through to the playoffs, the bracket in both modes, and lets you confirm it. Open it
-from the console section **Pavúk** (`/admin/bracket`). Pick the division in the filter at the top; each division has
+from the console section **Pavúk** (`/admin/t/<id>/bracket`). Pick the division in the filter at the top; each division has
 its own preview and its own confirmation.
 
 ## How many go through

@@ -6,7 +6,7 @@ names and results only, never a player's age, sex, phone or e-mail. The whole to
 fourth file, `zapasy.csv`.
 
 ## In the console
-Open **Export** in the admin console (`/admin/export`).
+Open **Export** in the admin console (`/admin/t/<id>/export`).
 - The note at the top says the files are made by the server from the database and hold names and results only.
 - **Rozpis zápasov**: **Stiahnuť CSV** saves `zapasy.csv`, every match of the tournament.
 - One card per division. Once its placings are fixed the card says **Konečné poradie je určené** and offers:

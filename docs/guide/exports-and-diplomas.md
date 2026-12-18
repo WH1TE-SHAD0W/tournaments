@@ -4,7 +4,7 @@
 places, a printable results page, and an A4 diploma for each of the top three, plus one spreadsheet of every match of
 the tournament. The files are in Slovak and hold names and results only, never age, sex, phone or e-mail.
 
-Everything is on the console section **Export** (`/admin/export`). Every file, column and page in detail:
+Everything is on the console section **Export** (`/admin/t/<id>/export`). Every file, column and page in detail:
 [admin-exports.md](admin-exports.md).
 
 ## Step by step, for each division
