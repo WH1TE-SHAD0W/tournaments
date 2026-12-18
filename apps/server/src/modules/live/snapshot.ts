@@ -7,6 +7,7 @@ import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
+import type { AdminTableSnapshot } from './admin-board-schema.js';
 
 // ADR 0011 exceptions, listed on purpose: this read-only snapshot queries other modules' tables
 // directly (one transaction, three queries, so the sequence number matches the data) instead of
@@ -89,6 +90,8 @@ export interface TableRow {
 /** One open match of a table with its names and live state (null when no live state exists yet). */
 export interface TableMatchRow {
   id: string;
+  /** The match's optimistic-lock version; only the admin board shows it (`buildAdminTableSnapshot`). */
+  version?: number;
   status: string;
   position: number | null;
   bestOf: number;
@@ -157,6 +160,24 @@ export function buildTableSnapshot(
         playerA: r.nameA,
         playerB: r.nameB,
       })),
+  };
+}
+
+/**
+ * One table on the admin board (#902): the public shape with each match's `version` added, for the queue change
+ * route's optimistic lock (TAB-004). The public shape is built first and left as it is, so both stay in step.
+ */
+export function buildAdminTableSnapshot(
+  table: TableRow,
+  rows: readonly TableMatchRow[],
+  finished: readonly FinishedSet[],
+): AdminTableSnapshot {
+  const base = buildTableSnapshot(table, rows, finished);
+  const versionOf = new Map(rows.map((r) => [r.id, r.version ?? 1]));
+  return {
+    ...base,
+    current: base.current ? { ...base.current, version: versionOf.get(base.current.matchId) ?? 1 } : null,
+    queue: base.queue.map((item) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
   };
 }
 
