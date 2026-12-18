@@ -222,8 +222,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
 
 ### SCO-015 The referee sets the players' sides at the start, and the screens follow them
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1070)
+- **Status:** implemented
+- **Delivered by:** #1070
 - **Acceptance:**
   1. The start dialog (SCO-003 item 1) shows the two players in two columns, as they stand at the
      table from the referee's point of view: the left column is the player on the referee's left. At
@@ -257,3 +257,4 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   migration before the 27 Dec freeze); the sides swap automatically after each finished set; no first
   server is preselected; the left player is player A at the start. The defaults above settled by
   default (2026-12-18).
+  2026-12-18: implemented by #1070 (migration 0018 adds `matches.start_left`).
