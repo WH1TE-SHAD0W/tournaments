@@ -85,7 +85,7 @@ describe('SCO-011 AC2: the minutes line has its Slovak plural forms (ADR 0008)',
     const forms = referee.no_show as Record<string, string>;
     expect(forms.elapsed_one).toContain('Uplynula {{count}} minúta');
     expect(forms.elapsed_few).toContain('Uplynuli {{count}} minúty');
-    expect(forms.elapsed_other).toContain('Uplynulo {{count}} minút');
+    expect(forms.elapsed).toContain('Uplynulo {{count}} minút');
     const rules = new Intl.PluralRules('sk');
     expect(rules.select(1)).toBe('one');
     expect(rules.select(3)).toBe('few');

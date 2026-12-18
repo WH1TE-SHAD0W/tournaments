@@ -203,7 +203,7 @@
     "waiting": "Čaká sa, kým sa hráč dostaví k stolu.",
     "elapsed_one": "Uplynula {{count}} minúta · môžeš zaznamenať kontumáciu.",
     "elapsed_few": "Uplynuli {{count}} minúty · môžeš zaznamenať kontumáciu.",
-    "elapsed_other": "Uplynulo {{count}} minút · môžeš zaznamenať kontumáciu.",
+    "elapsed": "Uplynulo {{count}} minút · môžeš zaznamenať kontumáciu.",
     "record": "Zaznamenať kontumáciu"
   },
   "issue": {
