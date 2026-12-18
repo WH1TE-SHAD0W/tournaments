@@ -76,9 +76,10 @@ and `/turnaje` lists the tournaments.
 
 ### DSH-007 TV mode
 - **Status:** accepted
-- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the rest of the card (item 2: finished sets with durations, timers) remains
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of the card (item 2: finished sets with durations, timers) remains
 - **Acceptance:**
-  1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls.
+  1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except one: the footer's
+     "Späť na turnaj" link back to the public dashboard's Tables tab.
   2. One card per table: label, status, the players, the referee name once started, sets won, points
      in the current set, every finished set's score and duration, a running set timer and total match
      time (from server timestamps, SCO-014), a timeout countdown (SCO-009), and the next few games of
@@ -93,6 +94,7 @@ and `/turnaje` lists the tournaments.
   owner's answer to `context.md` §8 item 12 (#47, option b): tables, group standings, then the
   bracket, with the proposed timings. Item 4 changed.
   2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
+  2026-12-18: owner decision (#1000): the TV footer keeps the prototype's "Späť na turnaj" exit link to the dashboard. Item 1 changed.
 
 ### DSH-008 The start page explains the app
 - **Status:** accepted

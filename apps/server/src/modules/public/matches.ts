@@ -86,7 +86,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
     .where(where);
 
   const gameRows = pageRows.length === 0 ? [] : await db
-    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB, endedAt: games.endedAt })
     .from(games)
     .where(inArray(games.matchId, pageRows.map((m) => m.id)));
   const gamesByMatch = groupGames(gameRows);
@@ -146,7 +146,7 @@ export async function getPlayerFixtures(db: Db, playerId: string): Promise<Playe
       asc(matches.id),
     );
   const gameRows = rows.length === 0 ? [] : await db
-    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB, endedAt: games.endedAt })
     .from(games)
     .where(inArray(games.matchId, rows.map((m) => m.id)));
   const gamesByMatch = groupGames(gameRows);

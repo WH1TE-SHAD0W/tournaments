@@ -87,7 +87,7 @@ export async function getPublicBracket(db: Db, query: BracketQuery): Promise<Pub
     .where(and(inArray(matches.divisionId, divisionRows.map((d) => d.id)), eq(matches.stage, 'playoff')));
 
   const gameRows = rows.length === 0 ? [] : await db
-    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB, endedAt: games.endedAt })
     .from(games)
     .where(inArray(games.matchId, rows.map((m) => m.id)));
   const gamesByMatch = groupGames(gameRows);

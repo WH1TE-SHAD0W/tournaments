@@ -6,6 +6,11 @@ export interface GameRow {
   index: number;
   pointsA: number;
   pointsB: number;
+  /**
+   * When the set was confirmed. Null for the set in play: starting a match or a set stores its open row (start-match.ts,
+   * confirm-set.ts) and only finished sets are results (ADR 0006). Left out by readers of final matches only.
+   */
+  endedAt?: Date | null;
 }
 
 export interface MatchRow {
@@ -52,14 +57,24 @@ export function toFinishedMatch(match: MatchRow, games: readonly GameRow[]): Fin
   };
 }
 
+/**
+ * The stored sets that are results: the open set of a match in play is left out (#999), so a public match lists only
+ * its finished sets and the live points of the set in play come from the live feed. A retirement keeps its unfinished
+ * set, which is part of its result.
+ */
+export function resultGames(match: MatchRow, games: readonly GameRow[]): readonly GameRow[] {
+  if (match.status === 'retired') return games;
+  return games.filter((g) => g.endedAt !== null);
+}
+
 /** Sets won by A and B, counted by the one shared helper (lib/match-sets.ts, DSH-003, RUL-014): a deleted player does not blank the other side. */
 export function setsWon(match: MatchRow, games: readonly GameRow[]): { a: number | null; b: number | null } {
-  return setsWonBySide(match, games.map((g) => ({ pointsA: g.pointsA, pointsB: g.pointsB })));
+  return setsWonBySide(match, resultGames(match, games).map((g) => ({ pointsA: g.pointsA, pointsB: g.pointsB })));
 }
 
 /** Points to show per set: a flagged walkover has none (RUL-014 AC3), so its 0:0 sets are not listed. */
 export function setsToShow(match: MatchRow, games: readonly GameRow[]): Array<{ pointsA: number; pointsB: number }> {
-  const list = [...games].sort((x, y) => x.index - y.index).map((g) => ({ pointsA: g.pointsA, pointsB: g.pointsB }));
+  const list = [...resultGames(match, games)].sort((x, y) => x.index - y.index).map((g) => ({ pointsA: g.pointsA, pointsB: g.pointsB }));
   if (match.status === 'walkover' && list.every((s) => s.pointsA === 0 && s.pointsB === 0)) return [];
   return list;
 }
