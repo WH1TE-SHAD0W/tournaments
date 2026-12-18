@@ -142,7 +142,7 @@ describe('DSH-007 AC2 / SCO-014 AC1: finished sets and start times on the public
     try {
       await seed(db);
       const app = appFor(db);
-      expect((await (await app.request('/api/public/tables/t2')).json()).current).toBeNull();
+      expect(((await (await app.request('/api/public/tables/t2')).json()) as PublicTableSnapshot).current).toBeNull();
       const all = (await (await app.request('/api/public/tables')).json()) as PublicTables;
       expect(all.tables.find((t) => t.id === 't2')?.current).toBeNull();
     } finally {
@@ -156,7 +156,7 @@ describe('DSH-007 AC2 / SCO-014 AC1: finished sets and start times on the public
       await seed(db);
       await finishSet(db, 1, 11, 7, 8);
       const app = appFor(db);
-      const one = await (await app.request('/api/public/tables/t1')).json();
+      const one = (await (await app.request('/api/public/tables/t1')).json()) as PublicTableSnapshot & { current: NonNullable<PublicTableSnapshot['current']> };
       expectPublicResponse(one, publicTableSnapshotSchema);
       const all = await (await app.request('/api/public/tables')).json();
       expectPublicResponse(all, publicTablesSchema);
