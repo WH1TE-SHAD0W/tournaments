@@ -33,6 +33,10 @@
     "noFinishedSet": "Zatiaľ bez ukončeného setu",
     "referee": "ROZHODCA: {{name}}",
     "noReferee": "—",
+    "timeout": {
+      "title": "TIME-OUT",
+      "label": "Time-out, zostáva {{left}}"
+    },
     "status": {
       "inPlay": "SET PREBIEHA",
       "finished": "ZÁPAS UKONČENÝ",

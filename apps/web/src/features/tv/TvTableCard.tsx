@@ -1,5 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { setsNeededToWin } from '@tournaments/rules';
+import { TimerReset } from 'lucide-react';
+import { formatElapsed } from '../referee/server-clock';
+import { timeoutLeftMs } from './tv-clock';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
 
@@ -43,16 +46,42 @@ function TvNextGames({ queue }: { queue: QueueItem[] }) {
 }
 
 /**
+ * The timeout countdown on the card (#384), composed from the prototype's `tv-duration` row ("TRVANIE SETU"), which has
+ * no timeout state: the same icon, label and mono figure, with the referee screen's "Time-out" as its label.
+ */
+function TvTimeout({ leftMs }: { leftMs: number }) {
+  const { t } = useTranslation('tv');
+  const left = formatElapsed(leftMs);
+  return (
+    <div className="tv-duration tv-card-timeout" role="timer" aria-label={t('table.timeout.label', { left })}>
+      <TimerReset aria-hidden="true" />
+      <span>{t('table.timeout.title')}</span>
+      <strong>{left}</strong>
+    </div>
+  );
+}
+
+/**
  * One table on the TV (DSH-007 item 2), ported from the prototype's `LiveTvMode` card: the label and the match
  * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
  * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
  * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
  * service. Under the sets, the prototype's footer with the referee's typed name once the match has started
  * ("ROZHODCA: …", "—" when none was typed; #358); the footer's division, group and round are left out, as the public
- * table read does not carry them. Below, the next games of the table's own queue (#357). Only public fields reach it:
- * names, scores, the label, statuses and the referee's typed name (PRV-001, #971).
+ * table read does not carry them. While a timeout runs, its countdown (#384). Below, the next games of the table's own
+ * queue (#357). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
+ * #971).
  */
-export function TvTableCard({ table, live }: { table: PublicTable; live: LiveScore | undefined }) {
+export function TvTableCard({
+  table,
+  live,
+  now,
+}: {
+  table: PublicTable;
+  live: LiveScore | undefined;
+  /** The TV's clock in server time (ms), ticked by the screen; without it no countdown is shown. */
+  now?: number;
+}) {
   const { t } = useTranslation('tv');
   const current = table.current;
   const label = t('table.label', { label: table.label });
@@ -94,6 +123,7 @@ export function TvTableCard({ table, live }: { table: PublicTable; live: LiveSco
   const [setsA, setsB] = score.sets;
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
   const finished = format !== null && Math.max(setsA, setsB) >= setsNeededToWin(format);
+  const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
   const pill =
     current.bestOf === 3
       ? t('table.bestOf3')
@@ -129,6 +159,7 @@ export function TvTableCard({ table, live }: { table: PublicTable; live: LiveSco
       <div className="tv-court-footer">
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>
       </div>
+      {timeoutLeft !== null && <TvTimeout leftMs={timeoutLeft} />}
       <div className="tv-duration tv-card-status">
         <small>{finished ? t('table.status.finished') : t('table.status.inPlay')}</small>
       </div>

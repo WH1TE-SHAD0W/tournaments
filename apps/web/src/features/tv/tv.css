@@ -80,6 +80,13 @@
 @media (max-width: 620px) { .tv-court-footer { margin-top: 5px; font-size: 8px; } }
 
 /*
+ * DSH-007 item 2, SCO-009 item 1 (#384): the timeout countdown is the same "TRVANIE SETU" row (no timeout state in the
+ * prototype) with its label and figure grown for the hall and the figure in the accent, so a paused table stands out.
+ */
+.tv-card-timeout > span { font-size: clamp(8px, .8vw, 15px); }
+.tv-card-timeout > strong { color: var(--primary); font-size: clamp(15px, 1.6vw, 30px); }
+
+/*
  * DSH-007 item 2 (#357): the table's next games, the prototype's "NASLEDUJÚCE ZÁPASY" rules (.tv-upnext …
  * .tv-queue-players, with its 620 px rules) in the theme variables, placed inside the card for that table's own
  * queue. The queue meta (table and time) is not built: the table is the card's own and the queue has no times.

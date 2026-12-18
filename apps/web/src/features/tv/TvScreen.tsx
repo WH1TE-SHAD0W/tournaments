@@ -13,6 +13,7 @@ import { tvBracketZoom } from './bracket-zoom';
 import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
+import { tvClockOffset } from './tv-clock';
 
 /** While a read fails the TV asks again this often: it has no controls, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
@@ -26,15 +27,15 @@ export interface TvScreenProps {
 
 const retryOnError = (query: { state: { status: string } }) => (query.state.status === 'error' ? TV_RETRY_MS : false);
 
-/** The time since the screen opened, read from the injected clock once a second. */
-function useElapsed(now: () => number): number {
+/** The injected clock, read once a second: the time since the screen opened and the latest reading. */
+function useClock(now: () => number): { elapsed: number; at: number } {
   const [start] = useState(now);
-  const [elapsed, setElapsed] = useState(0);
+  const [at, setAt] = useState(start);
   useEffect(() => {
-    const id = setInterval(() => setElapsed(now() - start), TV_TICK_MS);
+    const id = setInterval(() => setAt(now()), TV_TICK_MS);
     return () => clearInterval(id);
-  }, [now, start]);
-  return elapsed;
+  }, [now]);
+  return { elapsed: at - start, at };
 }
 
 /**
@@ -54,7 +55,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const tournament = useTournament().data;
   const tables = useQuery({
     queryKey: liveKeys.tables(),
-    queryFn: ({ signal }) => fetchTables(signal),
+    queryFn: ({ signal }) => fetchTables(signal, now),
     refetchInterval: retryOnError,
   });
   const standings = useQuery({
@@ -82,7 +83,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   // A division has playoffs once its bracket has matches (the same test as the Playoffs tab, DSH-005).
   const brackets = (bracket.data?.divisions ?? []).filter((d) => d.rounds.some((r) => r.matches.length > 0));
   const pages = tvTablePages(tables.data?.tables ?? []);
-  const elapsed = useElapsed(now);
+  const clock = useClock(now);
+  const elapsed = clock.elapsed;
+  // The cards' countdowns tick in server time: the injected clock plus the offset from the tables read (tv-clock.ts).
+  const serverNow = clock.at + tvClockOffset();
   const rotation = { standings: groups.length > 0, bracket: brackets.length > 0, pages: pages.length };
   const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
@@ -137,7 +141,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
       ) : view === 'bracket' && shownBracket ? (
         <TvBracket division={shownBracket} live={live} />
       ) : (
-        <TvTables query={tables} tables={pages[page] ?? []} live={live} />
+        <TvTables query={tables} tables={pages[page] ?? []} live={live} now={serverNow} />
       )}
 
       <footer className="tv-footer">
@@ -152,11 +156,14 @@ function TvTables({
   query,
   tables,
   live,
+  now,
 }: {
   query: { data?: { tables: PublicTable[] }; isPending: boolean; isError: boolean };
   /** The tables of the page on screen. */
   tables: PublicTable[];
   live: Map<string, LiveScore>;
+  /** The TV's clock in server time, for the timeout countdowns. */
+  now: number;
 }) {
   const { t } = useTranslation('tv');
   if (query.isPending) return <p className="tv-state" role="status">{t('tables.loading')}</p>;
@@ -165,7 +172,7 @@ function TvTables({
   return (
     <section className="tv-courts" aria-label={t('tables.label')}>
       {tables.map((table) => (
-        <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} />
+        <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} now={now} />
       ))}
     </section>
   );

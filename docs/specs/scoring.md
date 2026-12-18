@@ -144,8 +144,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   rules of item 1 settled by default (2026-12-17).
 
 ### SCO-009 Timeout
-- **Status:** accepted
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); the countdown on the TV card waits for its TV issue
+- **Status:** implemented
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`)
 - **Acceptance:**
   1. The Timeout button starts a one-minute countdown shown full-screen on the referee's phone and on
      that table's TV card.
