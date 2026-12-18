@@ -46,7 +46,7 @@ projector.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); the diagram on the Playoffs tab and the TV waits for its issue
 - **Acceptance:**
   1. One bracket per division, drawn as a diagram: rounds as columns, connector lines from each match
      to the match its winner goes to. Never a list of cards.
