@@ -38,14 +38,16 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen still refuse create, rename, split and merge, and the bulk move works until the lock
+- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock
 - **Acceptance:**
-  1. The admin can create, rename, split and merge divisions, and move players one by one or in bulk,
-     while that division's groups are not locked.
+  1. The admin can create, split and merge divisions while the division is in stage `pool`, and rename
+     a division while its groups are not locked (stage `pool` or `started`); the admin can move players
+     one by one or in bulk while that division's groups are not locked. A started division is not split
+     or merged, like its drawn groups.
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups; rename stays allowed until the lock.
 - **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of.
 
 ### DIV-004 Each division moves through its stages independently
