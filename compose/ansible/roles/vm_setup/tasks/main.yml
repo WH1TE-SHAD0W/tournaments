@@ -18,15 +18,25 @@
     that: timezone is match('^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$')
     fail_msg: "timezone must look like Etc/UTC or Europe/Bratislava. Nothing was changed."
 
+# Ansible's apt modules import python3-apt from the VM's own Python. Plain Ubuntu server images
+# have it; if not, install it first. raw runs before any Python module, so it is the only option here.
+- name: Install python3-apt when it is missing (needed by Ansible's apt modules)
+  ansible.builtin.raw: >-
+    dpkg -s python3-apt >/dev/null 2>&1 && echo present ||
+    (apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-apt >/dev/null && echo installed)
+  register: vm_setup_bootstrap
+  changed_when: "'installed' in vm_setup_bootstrap.stdout"
+
 - name: Find the Ubuntu Docker packages that clash with Docker's own
-  ansible.builtin.package_facts:
-    manager: apt
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, "-f=${Package} ${Status}\n", docker.io, podman-docker]
+  register: vm_setup_clash
+  failed_when: false
+  changed_when: false
 
 - name: Refuse to continue while Ubuntu's Docker packages are installed
   ansible.builtin.assert:
-    that:
-      - "'docker.io' not in ansible_facts.packages"
-      - "'podman-docker' not in ansible_facts.packages"
+    that: "'install ok installed' not in vm_setup_clash.stdout"
     fail_msg: >-
       docker.io or podman-docker is installed. Remove it first, as Docker's guide says
       (docs/runbooks/server-setup.md, section 2.1). Nothing was changed.
@@ -46,6 +56,8 @@
       - git
       - needrestart
       - openssl
+      - python3-debian
+      - tzdata
       - unattended-upgrades
     state: present
 
@@ -75,6 +87,13 @@
     architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}"
     signed_by: /etc/apt/keyrings/docker.asc
     state: present
+
+# Always, not only when the repository changed: a run that stopped after adding it must not leave
+# the index without Docker's packages. The refresh is not reported as a change.
+- name: Refresh the apt index so Docker's packages are visible
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
 
 - name: Install Docker Engine and the Compose plugin
   ansible.builtin.apt:

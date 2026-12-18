@@ -41,23 +41,6 @@
     msg: "{{ repo_dir }}/compose/deploy.sh is missing. Run setup.yml first. Nothing was changed."
   when: not release_deploy_script.stat.exists
 
-# Only the existence is checked. get_checksum and get_mime are off so that Ansible never opens the file.
-- name: Check that the .env exists (its contents are never read)
-  ansible.builtin.stat:
-    path: "{{ app_root }}/.env"
-    get_checksum: false
-    get_mime: false
-    get_attributes: false
-  register: release_env_file
-
-- name: Stop before the stack is touched when the .env is missing
-  ansible.builtin.fail:
-    msg: >-
-      The .env is missing on this VM, so nothing was changed. It holds secrets, so Ansible does not
-      create it. Run this on the VM, as the deploy user, by hand:
-      sh {{ repo_dir }}/compose/init-env.sh
-  when: not release_env_file.stat.exists
-
 - name: Check that the clone has no local changes (they are never discarded)
   ansible.builtin.command:
     argv: [git, -C, "{{ repo_dir }}", status, --porcelain]
@@ -87,6 +70,23 @@
   ansible.builtin.fail:
     msg: "The commit {{ release_sha }} is not on origin. Nothing was changed."
   when: release_sha_exists.rc != 0
+
+# Only the existence is checked. get_checksum and get_mime are off so that Ansible never opens the file.
+- name: Check that the .env exists (its contents are never read)
+  ansible.builtin.stat:
+    path: "{{ app_root }}/.env"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: release_env_file
+
+- name: Stop before the stack is touched when the .env is missing
+  ansible.builtin.fail:
+    msg: >-
+      The .env is missing on this VM, so nothing was changed. It holds secrets, so Ansible does not
+      create it. Run this on the VM, as the deploy user, by hand:
+      sh {{ repo_dir }}/compose/init-env.sh
+  when: not release_env_file.stat.exists
 
 - name: Read the commit the clone has checked out
   ansible.builtin.command:
@@ -124,7 +124,7 @@
 - name: Stop with the script's own output when the deploy failed
   ansible.builtin.fail:
     msg: |
-      deploy.sh failed (exit code {{ release_deploy_result.rc }}). Its output follows; it ends with the way back.
+      deploy.sh failed (exit code {{ release_deploy_result.rc }}). Its output follows, with its own way back when it has one.
       {{ release_deploy_result.stdout }}
       {{ release_deploy_result.stderr }}
   when: release_deploy_result.rc != 0
