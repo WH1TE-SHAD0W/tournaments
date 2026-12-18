@@ -24,7 +24,15 @@
     "bestOf7": "NAJLEPŠÍ ZO 7",
     "free": "Stôl je voľný",
     "outOfService": "Stôl je mimo prevádzky",
-    "unknownPlayer": "Neurčený hráč"
+    "unknownPlayer": "Neurčený hráč",
+    "sets": "SETY",
+    "setsValue": "{{a}} : {{b}}",
+    "noFinishedSet": "Zatiaľ bez ukončeného setu",
+    "status": {
+      "inPlay": "SET PREBIEHA",
+      "finished": "ZÁPAS UKONČENÝ",
+      "called": "VYHLÁSENÝ"
+    }
   },
   "standings": {
     "label": "Tabuľka: {{division}}, {{name}}",
