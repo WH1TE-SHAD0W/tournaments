@@ -21,6 +21,7 @@ A closed line, **Hráči s rovnakým menom**, counts the players who share a nam
 ## Edit a player
 Press **Upraviť** in the row, change what you need and press **Uložiť zmeny**. Only changed fields are saved.
 Editing never changes the division, and a given age or sex cannot be cleared. Lowering the age under 16 asks for no new consent.
+A player whose age and sex were removed after the event can still be edited (for example renamed); a phone or email left as it is is never refused, even with spaces around it. The audit log names the admin who saved the change.
 
 ## Closing and failures
 - **Zrušiť**, **Zavrieť formulár** or Escape close the form; unsaved changes ask first.

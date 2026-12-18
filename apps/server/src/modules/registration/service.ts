@@ -365,23 +365,41 @@ export async function addPlayerByHand(db: Db, input: AddPlayerInput, actorWho = 
   });
 }
 
+/** The sex values an edit can set: the add form's (`addPlayerSchema`). */
+const EDIT_SEX_VALUES: readonly string[] = ['M', 'F', 'other'];
+
 export async function editPlayer(db: Db, playerId: string, input: EditPlayerInput, actorWho = 'admin@tournaments.sk') {
   return await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
+    // REG-005: lock the row first, so an edit read before a withdrawal or an accept made at the same moment cannot
+    // write its stale view over them; it waits for them and then checks the status they left.
+    const [existing] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1).for('update');
     if (!existing) {
       return null;
     }
 
     // An empty phone or email clears it (as in the add form); a stored value is the trimmed one.
     const blankToNull = (v: string | null | undefined) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim());
-    const phone = blankToNull(input.phone);
-    const email = blankToNull(input.email);
+    const trimmedOrNull = (v: string | null) => (v === null || v.trim() === '' ? null : v.trim());
+    // A value equal to the stored one (outer spaces ignored) is unchanged: it is neither checked nor written.
+    const changedOnly = (v: string | null | undefined, stored: string | null) => (v === undefined || v === trimmedOrNull(stored) ? undefined : v);
+    const phone = changedOnly(blankToNull(input.phone), existing.phone);
+    const email = changedOnly(blankToNull(input.email), existing.email);
     // REG-002 AC1 limits apply to a phone or email that changes, not to unchanged older data.
-    if (phone !== undefined && phone !== null && phone !== existing.phone && !phoneValueSchema.safeParse(phone).success) {
+    if (phone !== undefined && phone !== null && !phoneValueSchema.safeParse(phone).success) {
       throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'phone');
     }
-    if (email !== undefined && email !== null && email !== existing.email && !emailValueSchema.safeParse(email).success) {
+    if (email !== undefined && email !== null && !emailValueSchema.safeParse(email).success) {
       throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'email');
+    }
+    // PRV-003: an age or sex sent back as stored (empty after the event included) is left alone. A change must meet the
+    // add form's limits; it cannot empty a stored value (removing them is PRV-003's own action).
+    const age = input.age === undefined || input.age === existing.age ? undefined : input.age;
+    const sex = input.sex === undefined || input.sex === trimmedOrNull(existing.sex) ? undefined : input.sex;
+    if (age !== undefined && (age === null || age < 4 || age > 100)) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'age');
+    }
+    if (sex !== undefined && (sex === null || !EDIT_SEX_VALUES.includes(sex))) {
+      throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'sex');
     }
     // DIV-003 AC2: an edit cannot move a player; moving has its own endpoints with all the checks.
     if (input.divisionId !== undefined && input.divisionId !== existing.divisionId) {
@@ -403,8 +421,8 @@ export async function editPlayer(db: Db, playerId: string, input: EditPlayerInpu
 
     const updateData: Record<string, unknown> = {};
     if (input.name !== undefined) updateData.name = input.name;
-    if (input.age !== undefined) updateData.age = input.age;
-    if (input.sex !== undefined) updateData.sex = input.sex;
+    if (age !== undefined) updateData.age = age;
+    if (sex !== undefined) updateData.sex = sex;
     if (phone !== undefined) updateData.phone = phone;
     if (email !== undefined) updateData.email = email;
     if (input.status !== undefined) updateData.status = input.status;
