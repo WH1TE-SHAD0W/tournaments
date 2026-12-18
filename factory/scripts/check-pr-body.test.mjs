@@ -132,6 +132,42 @@ describe("check-pr-body (FAC-013)", () => {
     assert.match(result.errors.join("\n"), /Missing `Closes #<N>`/);
   });
 
+  it("FAC-013 AC2: a docs/<N>-… branch may end with Refs #<N> for its own issue, which stays open and needs no test lines", () => {
+    const issuesByNumber = new Map([[1107, { body: "Epic. Implements DIV-001 and RUL-006." }]]);
+    const body = [
+      "## Tests",
+      "Docs only.",
+      "",
+      "## Lessons",
+      "none",
+      "",
+      "Refs #1107",
+    ].join("\n");
+
+    const result = validatePrBody({ body, headRef: "docs/1107-roadmap", issuesByNumber });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.docsRefsIssue, 1107);
+    assert.deepEqual(result.closingIssues, []);
+    assert.deepEqual(result.requiredIds, []);
+  });
+
+  it("FAC-013 AC2: Refs #N does not stand in for Closes on another branch type, for another issue, or inside a comment", () => {
+    const lessons = ["## Lessons", "none", ""];
+    const cases = [
+      { headRef: "feat/1107-timeline", body: [...lessons, "Refs #1107"] },
+      { headRef: "docs/1107-roadmap", body: [...lessons, "Refs #1104"] },
+      { headRef: "docs/1107-roadmap", body: [...lessons, "<!-- Refs #1107 -->"] },
+      { headRef: "docs/roadmap", body: [...lessons, "Refs #1107"] },
+    ];
+    for (const { headRef, body } of cases) {
+      const result = validatePrBody({ body: body.join("\n"), headRef, issuesByNumber: new Map() });
+      assert.equal(result.ok, false, headRef + " / " + body.at(-1));
+      assert.equal(result.docsRefsIssue, null);
+      assert.match(result.errors.join("\n"), /Missing `Closes #<N>`/);
+    }
+  });
+
   it("FAC-013 AC2: fails when ## Tests is missing or omits a requirement ID cited by the linked issue", () => {
     const issuesByNumber = new Map([
       [92, { body: "Implements FAC-013 and FAC-008." }],

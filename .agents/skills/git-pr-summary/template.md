@@ -20,4 +20,6 @@
 <!-- What the factory should learn (or "none"): retries, re-asked questions, wrong assumptions,
      hook/CI/tool friction, and the fix you would suggest. No personal data. ADR 0003 -->
 
+<!-- One "Closes #N" per issue this PR delivers. A docs/<N>-… PR whose issue stays open
+     (an epic, or a feature built later) ends "Refs #<N>" for its branch's issue instead. -->
 Closes #

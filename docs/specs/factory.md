@@ -99,7 +99,7 @@ answers (ADR 0013).
 | Script / check | Step (FAC-013) | What it does |
 |---|---|---|
 | `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
-| `factory/scripts/check-pr-body.mjs` (`.github/workflows/pr-body.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6), or a test line in `## Tests` for every requirement ID its linked issue cites |
+| `factory/scripts/check-pr-body.mjs` (`.github/workflows/pr-body.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6, and `Refs #N` for the branch's own issue on a `docs/<N>-…` branch), or a test line in `## Tests` for every requirement ID its linked issue cites |
 | `factory/scripts/refresh-roadmap.mjs` (`.github/workflows/roadmap-refresh.yml`) | FAC-015 (roadmap refresh) | Generates and checks the roadmap status view between `<!-- roadmap-status:start -->` and `<!-- roadmap-status:end -->` in `docs/roadmap.md` from live GitHub Issues and spec **Open:** lines |
 | `factory/scripts/run-tests.mjs` (`.github/workflows/factory.yml`) | #772 (test record) | Runs one package's Vitest suite (`server`, `web`, `rules`) on a clean worktree and writes a record for its HEAD commit into the worktree's git folder. Repeats only the test files named after the known Windows worker crash (exit code 3221226505) when the run had no other failure; any other failure is `failed`, and a crashed file that crashes again alone is `not-proven` |
 | `factory/scripts/check-branch.mjs` (`.github/workflows/factory.yml` tests) | #772 (test record gate) | Before review, refuses a branch that changes `apps/` or `packages/` unless its record is a `passed` record for exactly the branch's tip commit |
@@ -244,12 +244,16 @@ answers (ADR 0013).
      requirement that is not `accepted` or still has an **Open:** line. It fails when the issue
      cannot be fetched. Its output is handed to the later steps, so the issue is read once per run.
   2. A CI check fails a pull request whose body has no **Lessons** section, no `Closes #N` line, or
-     no test line for a requirement ID its issue cites.
+     no test line for a requirement ID its issue cites. A docs or spec PR whose issue stays open (an
+     epic, or a feature whose code comes later) may end `Refs #N` instead, only on a `docs/<N>-…`
+     branch and for that same N; it then needs no test lines.
   3. The `status:*` label of an issue follows its pull request without an agent: in review when a
      pull request that closes it is open, and cleared when it closes.
   4. This file names the script or check that does each of these steps.
   5. Agents set `status:in-progress` and `status:blocked`; the workflow sets only
      `status:in-review`, and clears the status labels when the work closes.
+- **History:** 2026-12-18: item 2 accepts `Refs #N` on a `docs/<N>-…` branch, so a spec or
+  roadmap PR need not close an epic or a feature still to be built (owner, #1120).
 
 ### FAC-014 The factory files describe this repository
 - **Status:** implemented
