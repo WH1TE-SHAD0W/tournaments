@@ -88,7 +88,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-005 Winners advance
 - **Status:** accepted
-- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part of items 1 and 2 by #422 (`apps/server/src/modules/playoffs/advance.ts`, run from the bracket refresh in the finishing transaction); the confirm and reset steps of item 3 wait for their issues
+- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part of items 1 and 2 by #422 (`apps/server/src/modules/playoffs/advance.ts`, run in the finishing transaction; since #903 called by the scoring end paths before the bracket refresh, `apps/server/src/modules/scoring/advance-bracket.ts`); the confirm and reset steps of item 3 wait for their issues
 - **Acceptance:**
   1. When a bracket match completes, its winner fills the linked slot of the next match; a match whose
      two players are known becomes `scheduled` and enters the dealing order.
@@ -105,7 +105,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008)
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run with the advance in the finishing transaction (#903), stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008)
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.
