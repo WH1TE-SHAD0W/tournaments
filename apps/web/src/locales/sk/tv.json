@@ -29,6 +29,10 @@
     "sets": "SETY",
     "setsValue": "{{a}} : {{b}}",
     "noFinishedSet": "Zatiaľ bez ukončeného setu",
+    "timeout": {
+      "title": "TIME-OUT",
+      "label": "Time-out, zostáva {{left}}"
+    },
     "status": {
       "inPlay": "SET PREBIEHA",
       "finished": "ZÁPAS UKONČENÝ",
