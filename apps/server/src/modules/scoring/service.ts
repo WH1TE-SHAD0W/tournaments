@@ -97,8 +97,9 @@ export { applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, type TimeoutU
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
 export { retireMatch, retireBodySchema, type RetireBody, type RetireResult } from './retire.js';
 export { applyCard, cardBodySchema, cardRemoveBodySchema, cardsOf, type CardInput, type CardRemoveInput, type CardReply, type MatchCards } from './card.js';
-export { correctMatch, correctionBodySchema, correctMatchInTx, type CorrectionBody, type CorrectionResult } from './correct.js';
-export { editMatchAsAdmin, editMatchAsAdminInTx, adminEditBodySchema, type AdminEditBody, type AdminEditResult } from './admin-edit.js';
+export { correctMatch, correctionBodySchema, correctMatchInTx, previewCorrection, previewCorrectionInTx, type CorrectionBody, type CorrectionResult } from './correct.js';
+export { editMatchAsAdmin, editMatchAsAdminInTx, previewAdminEdit, previewAdminEditInTx, adminEditBodySchema, type AdminEditBody, type AdminEditResult } from './admin-edit.js';
+export type { KnockOnPreview } from '../playoffs/service.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';
 export { isLockTimeout } from './live-guard.js';

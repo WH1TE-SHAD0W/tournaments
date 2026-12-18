@@ -204,7 +204,16 @@
     "not_possible": "Opravu teraz nie je možné uložiť: etapa sa skončila alebo zápas už nie je dokončený. Zoznam sa obnovil.",
     "winner_blocked": "Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.",
     "other": "Opravu sa nepodarilo uložiť. Skús to znova.",
-    "done": "Oprava je uložená. Set {{n}} je {{a}}–{{b}}."
+    "done": "Oprava je uložená. Set {{n}} je {{a}}–{{b}}.",
+    "knock_on_title": "Táto oprava mení, kto postupuje",
+    "knock_on_hint": "Skontroluj, čo sa zmení, a potvrď opravu.",
+    "knock_on_advances": "Postupuje {{name}}.",
+    "knock_on_drops": "Nepostupuje {{name}}.",
+    "knock_on_seeds": "Mení sa nasadenie do pavúka.",
+    "knock_on_group": "Nové poradie – {{group}}: {{order}}",
+    "knock_on_placing": "Mení sa víťaz zápasu pavúka a umiestnenie.",
+    "knock_on_confirm": "Potvrdiť opravu",
+    "knock_on_failed": "Dôsledky opravy sa nepodarilo načítať. Skús to znova."
   },
   "walkover": {
     "open": "Kontumácia",

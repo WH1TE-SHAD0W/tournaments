@@ -9,7 +9,7 @@ import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, previewCorrection, previewAdminEdit, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -200,6 +200,22 @@ export function createRefereeMatchRoutes(db: Db) {
         return c.json(result.value, 200);
       },
     )
+    // SCO-012 item 3 (#415): what a correction would change (standings, qualifiers, the bracket), before it is sent. Writes nothing.
+    .post(
+      '/:id/correct/preview',
+      validateRequest({ body: correctionBodySchema }),
+      async (c) => {
+        const input = correctionBodySchema.parse(await c.req.json());
+        try {
+          const result = await previewCorrection(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
     // SCO-009 AC2, AC3: start the one-minute timeout, or cancel it early. Same order and busy handling as the tap.
     .post(
       '/:id/timeout/start',
@@ -315,6 +331,24 @@ export function createAdminMatchRoutes(db: Db) {
         const result = await takeOverMatchAsAdmin(db, c.req.param('id'), { ...input, email });
         if (!result.ok) return c.json(result.body, result.status);
         return c.json({ takeover: result.value }, 200);
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  )
+  // ADM-006 item 2 (#415): what an edit would change (standings, qualifiers, the bracket), before it is made. Writes nothing.
+  .post(
+    '/:id/edit/preview',
+    requireAdmin,
+    requireInTournament(db, 'match', 'id'),
+    validateRequest({ body: adminEditBodySchema }),
+    async (c) => {
+      const input = adminEditBodySchema.parse(await c.req.json());
+      try {
+        const result = await previewAdminEdit(db, c.req.param('id'), input);
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value, 200);
       } catch (err) {
         if (err instanceof MatchBusyError) c.header('Retry-After', '1');
         throw err;
