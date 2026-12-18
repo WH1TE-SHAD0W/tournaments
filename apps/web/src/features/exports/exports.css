@@ -4,7 +4,7 @@
  * phone reader can read them (as in the audit port): text 12–13 px, buttons 44 px high (a finger hits them).
  * The composed parts (the waiting state, the error line, the row of three buttons) reuse the same variables.
  */
-.exports-screen { min-width: 0; }
+.exports-screen { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
 .admin-export-note { display: flex; align-items: center; gap: 9px; border: 1px solid color-mix(in srgb, var(--primary), transparent 75%); border-radius: 5px; padding: 10px; background: color-mix(in srgb, var(--primary), transparent 95%); }
 .admin-export-note > svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--primary); }
 .admin-export-note > span { display: flex; flex-direction: column; gap: 2px; }
@@ -28,6 +28,7 @@
 .exports-status strong { color: var(--foreground); }
 .admin-export-grid > .admin-empty-state { grid-column: 1 / -1; }
 @media (max-width: 760px) {
+  .exports-screen { gap: 9px; }
   .admin-export-grid { grid-template-columns: 1fr; gap: 8px; }
   .admin-export-card { min-height: 135px; }
   .admin-export-note { align-items: start; }
