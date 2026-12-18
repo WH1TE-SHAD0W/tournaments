@@ -29,6 +29,8 @@ function actorOf(c: Context): string {
  */
 function view(row: typeof tournaments.$inferSelect) {
   return {
+    /** #1030: the admin console builds the tournament's public, referee and registration addresses from it. */
+    id: row.id,
     name: row.name,
     date: row.date,
     venue: row.venue,

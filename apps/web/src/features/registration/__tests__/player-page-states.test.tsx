@@ -107,7 +107,7 @@ describe('REG-003 AC4: /player shows the neutral "link not valid" page and only 
     const { rerender } = renderPlaceholder(<PlayerPlaceholder />);
     // Without an address token the stored link is opened once, by the redirect.
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/player', search: { token: TOKEN }, replace: true });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/player', params: { tournamentId: '' }, search: { token: TOKEN }, replace: true });
 
     rerender(<PlayerPlaceholder searchToken={TOKEN} />);
     expect(await screen.findByRole('heading', { name: 'notValidTitle' })).toBeTruthy();

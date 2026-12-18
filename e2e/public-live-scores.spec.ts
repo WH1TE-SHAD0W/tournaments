@@ -376,7 +376,7 @@ async function openTabs(context: BrowserContext, web: string, expectSocket: bool
     }
     return { page, state: { closed: false } };
   };
-  const [tables, matches, groups] = [await open('/tables'), await open('/matches'), await open('/groups')];
+  const [tables, matches, groups] = [await open('/t/current/tables'), await open('/t/current/matches'), await open('/t/current/groups')];
   return { tables, matches, groups };
 }
 
@@ -519,7 +519,7 @@ test.describe('DSH-001, DSH-002 and DSH-004: live scores on the public tabs at p
     try {
       const scorer = await startFirstMatch(context.request, s);
       const page = await context.newPage();
-      await page.goto(`${s.web}/matches`);
+      await page.goto(`${s.web}/t/current/matches`);
       const row = page.locator(`.match-row[data-match-id="${scorer.match.id}"]`);
       await expect(row).toHaveAttribute('data-status', 'in_play', { timeout: 30_000 });
       const scores = (side: 0 | 1) => row.locator('.match-players').nth(side).locator('.match-game-scores b');

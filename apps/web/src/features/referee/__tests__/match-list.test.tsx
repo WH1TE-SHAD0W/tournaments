@@ -84,7 +84,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     renderList();
     const open = await screen.findByText('list.own_open');
     fireEvent.click(open.closest('button')!);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'mine' } });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: 'mine' } });
     expect(screen.queryByRole('dialog')).toBeNull();
     // It is not listed a second time under its table.
     expect(screen.getAllByText(/Jozef Horváth/)).toHaveLength(2);
@@ -109,7 +109,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
   it('SCO-002 AC1: without a session (401) the screen goes back to the PIN', async () => {
     mockGet.mockRejectedValue(new RpcError(401, 'UNAUTHORIZED'));
     renderList();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/pin', params: { tournamentId: '' }, replace: true }));
   });
 
   it('SCO-002 AC1: with no connection the last list stays and an offline badge shows', async () => {
@@ -141,7 +141,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     expect(arg.param).toEqual({ id: 'm1' });
     expect(arg.json).toMatchObject({ version: 3, refereeName: 'Dušan Hudák', firstServer: 'B' });
     expect(typeof arg.json.deviceId).toBe('string');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: 'm1' } }));
   });
 
   it('SCO-003 AC1: a name over 40 characters is refused before sending', async () => {
@@ -242,7 +242,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
     fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
     fireEvent.click(screen.getByText('start.button'));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/pin', params: { tournamentId: '' }, replace: true }));
   });
   it('SCO-002 AC1: with the browser offline the request waits (fetch paused) and the offline badge shows', async () => {
     onlineManager.setOnline(false);
@@ -342,7 +342,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     expect(mockNavigate).not.toHaveBeenCalled();
     await waitFor(() => expect(mockGet.mock.calls.length).toBeGreaterThan(1));
     answer(reply(list([table('t1', '1', [match({ status: 'in_play', lock: 'own', refereeName: 'Dušan Hudák' })], 'in_play')])));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: 'm1' } }));
   });
 
   it('SCO-003 AC2: a successful start opens the match at once, without waiting for the list to be fetched again', async () => {
@@ -354,6 +354,6 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
     fireEvent.click(within(screen.getByRole('group')).getByText('Jozef Horváth'));
     fireEvent.click(screen.getByText('start.button'));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: 'm1' } }));
   });
 });

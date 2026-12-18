@@ -44,7 +44,9 @@ function okJson(body: unknown) {
 /** A router with the public layout and the five tab routes (the real routes are checked on the real server). */
 function makeRouter(path: string) {
   const root = createRootRoute({ component: () => <Outlet /> });
-  const publicLayout = createRoute({ getParentRoute: () => root, id: '_public', component: PublicShell });
+  // #1030: the site of one tournament, `/t/<id>/…`, as in the app's route tree.
+  const site = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId', component: () => <Outlet /> });
+  const publicLayout = createRoute({ getParentRoute: () => site, id: '_public', component: PublicShell });
   const tabs = [
     { path: '/tables', component: TablesTab },
     { path: '/matches', component: MatchesTab },
@@ -52,11 +54,14 @@ function makeRouter(path: string) {
     { path: '/playoffs', component: PlayoffsTab },
     { path: '/player-view', component: PlayerViewTab },
   ].map((tab) => createRoute({ getParentRoute: () => publicLayout, path: tab.path, component: tab.component }));
-  const tree = root.addChildren([publicLayout.addChildren(tabs)]);
+  const tree = root.addChildren([site.addChildren([publicLayout.addChildren(tabs)])]);
   return createRouter({ routeTree: tree, history: createMemoryHistory({ initialEntries: [path] }) });
 }
 
-function renderShell(path = '/tables') {
+function renderShell(tab = '/tables') {
+  const path = `/t/t1${tab}`;
+  // The page's tournament is read from the address (lib/tournament-path.ts), as in the browser.
+  window.history.replaceState(null, '', path);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = makeRouter(path);
   return render(
@@ -103,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('DSH-001 AC1: the public site has no login and the five tabs', () => {

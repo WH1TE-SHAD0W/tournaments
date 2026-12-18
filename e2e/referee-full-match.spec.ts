@@ -234,7 +234,7 @@ async function stubMatch(page: Page): Promise<FakeServer> {
     completed: false,
     log: [],
   };
-  await page.route((url) => url.pathname === '/api/referee/signin', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/signin', async (route) => {
     const body = route.request().postDataJSON() as { pin?: string };
     if (body.pin === PIN) {
       s.signedIn = true;
@@ -243,7 +243,7 @@ async function stubMatch(page: Page): Promise<FakeServer> {
     }
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
   });
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     if (!s.signedIn) {
       await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
       return;
@@ -259,7 +259,7 @@ async function stubMatch(page: Page): Promise<FakeServer> {
       }),
     });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/(start|tap|undo|confirm-set|finish)$/.test(url.pathname), async (route: Route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/(start|tap|undo|confirm-set|finish)$/.test(url.pathname), async (route: Route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop() ?? '';
     const requestId = await route.request().headerValue('x-request-id');
     const raw = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
@@ -321,7 +321,7 @@ const setList = (page: Page) => finishDialog(page).locator('.ref-finish-match-se
 
 /** Sign in with the PIN, start the called match with the referee's name and Jozef Horváth serving first. */
 async function signInAndStart(page: Page) {
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
   await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();

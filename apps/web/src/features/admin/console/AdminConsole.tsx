@@ -108,9 +108,12 @@ export function AdminConsole() {
         </div>
         <div className="admin-header-actions">
           {user.data && <span className="admin-user">{user.data}</span>}
-          <Link to="/referee" className="admin-referee-link">
-            {t('console.refereeLink')} <ArrowRight aria-hidden="true" />
-          </Link>
+          {/* #1030: the referee link goes to the chosen tournament's referee site, so it shows once one is chosen. */}
+          {chosen && (
+            <Link to="/t/$tournamentId/referee" params={{ tournamentId: chosen.tournamentId }} className="admin-referee-link">
+              {t('console.refereeLink')} <ArrowRight aria-hidden="true" />
+            </Link>
+          )}
           <button type="button" className="admin-signout" onClick={() => void handleSignOut()} disabled={signingOut}>
             {t('console.signOut')}
           </button>

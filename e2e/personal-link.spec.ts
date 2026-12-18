@@ -4,9 +4,9 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
   page,
 }) => {
   const token = 'e2e_personal_token_1234';
-  const expectedPath = `/player?token=${token}`;
+  const expectedPath = `/t/e2e/player?token=${token}`;
 
-  await page.route('**/api/public/tournament', async (route) => {
+  await page.route('**/api/public/t/e2e/tournament', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -22,7 +22,7 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
     });
   });
 
-  await page.route('**/api/register', async (route) => {
+  await page.route('**/api/public/t/e2e/register', async (route) => {
     if (route.request().method() === 'POST') {
       await route.fulfill({
         status: 201,
@@ -38,7 +38,7 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
   });
 
   // 1. Register and land on confirmation page with stored link
-  await page.goto('/register');
+  await page.goto('/t/e2e/register');
   await page.locator('#player-name').fill('Jakub Kováč');
   await page.locator('#player-age').fill('25');
   await page.locator('#player-sex').selectOption('Muž');
@@ -48,14 +48,14 @@ test('REG-003 AC1: stores personal link in localStorage and reads it on confirma
   await expect(page.locator('code')).toContainText(expectedPath);
   await expect(page.locator('svg[aria-label]')).toBeVisible();
 
-  const storedLink = await page.evaluate(() => localStorage.getItem('rally_player_link'));
+  const storedLink = await page.evaluate(() => localStorage.getItem('rally_player_link:e2e'));
   expect(storedLink).toBe(expectedPath);
 
   // 2. Confirmation page without token param reads from localStorage
-  await page.goto('/register/confirmation');
+  await page.goto('/t/e2e/register/confirmation');
   await expect(page.locator('code')).toContainText(expectedPath);
 
   // 3. /player without ?token= reads stored link from localStorage and resolves ?token=
-  await page.goto('/player');
-  await expect(page).toHaveURL(new RegExp(`/player\\?token=${token}$`));
+  await page.goto('/t/e2e/player');
+  await expect(page).toHaveURL(new RegExp(`/t/e2e/player\\?token=${token}$`));
 });

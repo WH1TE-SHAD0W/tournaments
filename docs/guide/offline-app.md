@@ -10,7 +10,7 @@ network. Nothing is shown or asked: there is no install prompt and no "new versi
   public screens retry).
 - Live data is never stored. Scores, tables, standings, the bracket and every other answer from
   `/api/…` always come from the server, and so does the live connection (`/ws`).
-- The personal link (`/player?token=…`) and the admin's e-mailed links (password reset, e-mail check)
+- The personal link (`/t/<id>/player?token=…`) and the admin's e-mailed links (password reset, e-mail check)
   are never stored and are never answered by the phone: without signal the browser shows its own
   offline page. No token and no name is ever kept by the service worker.
 

@@ -1,4 +1,5 @@
 import { hc } from 'hono/client';
+import { scopeApiUrlToPage } from './tournament-path';
 import type { AppType } from '@tournaments/server/rpc';
 import { AppError, type ErrorCode } from '@tournaments/server/lib/errors';
 import { currentConsoleTournamentId, scopeConsoleUrl } from './console-scope';
@@ -146,9 +147,12 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
   /** Attempts that got no answer, keyed by the content of the request (never by address alone). */
   const unanswered = new Map<string, string>();
 
-  const customFetch: typeof fetch = async (target, init) => {
-    // ADM-011 item 3: on a chosen tournament's console address, admin requests go to that tournament (console-scope.ts).
-    const input = typeof target === 'string' ? scopeConsoleUrl(target, currentConsoleTournamentId()) : target;
+  const customFetch: typeof fetch = async (requested, init) => {
+    // A page under `/t/<id>/` calls that tournament's endpoints (#1030, DSH-001 item 4), and on a chosen tournament's
+    // console address admin requests go to that tournament (ADM-011 item 3, console-scope.ts): one rewrite for every route.
+    const scope = (url: string) => scopeConsoleUrl(scopeApiUrlToPage(url), currentConsoleTournamentId());
+    const input: Parameters<typeof fetch>[0] =
+      typeof requested === 'string' ? scope(requested) : requested instanceof URL ? new URL(scope(requested.toString())) : requested;
     const method = (init?.method ?? 'GET').toUpperCase();
     const isMutation = MUTATIONS.has(method);
 

@@ -117,7 +117,7 @@ export function RegistrationPanel({ record, busy, onPendingChange, onSaved }: Re
   }, [open, queryClient]);
 
   // While a request has no answer, the screen shows no code: whatever the request did, the code on screen cannot be trusted.
-  const address = !lost && shownKey !== null ? registrationAddress(window.location.origin, shownKey) : null;
+  const address = !lost && shownKey !== null ? registrationAddress(window.location.origin, record.id, shownKey) : null;
   const busyAll = busy || sending !== null;
   const localHost = LOCAL_HOSTS.has(window.location.hostname);
 

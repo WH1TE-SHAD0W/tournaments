@@ -291,7 +291,7 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     // The TV at 1920x1080 shows the table's card with the match in play at 0:0.
     // The TV follows the live socket (LIV-004), not the 3 s polling of a dropped socket: one is open to /ws.
     const socket = page.waitForEvent('websocket', { predicate: (ws) => new URL(ws.url()).pathname === '/ws', timeout: 30_000 });
-    await page.goto(`${s.web}/tv`);
+    await page.goto(`${s.web}/t/current/tv`);
     const ws = await socket;
     let socketClosed = false;
     ws.on('close', () => (socketClosed = true));
@@ -331,6 +331,6 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     const exit = page.locator('footer.tv-footer').getByRole('link', { name: 'Späť na turnaj' });
     await expect(exit).toBeVisible();
     await exit.click();
-    await expect(page).toHaveURL(`${s.web}/tables`);
+    await expect(page).toHaveURL(`${s.web}/t/current/tables`);
   });
 });

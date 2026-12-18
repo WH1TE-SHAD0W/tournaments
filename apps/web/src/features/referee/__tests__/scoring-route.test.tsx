@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiveProvider } from '@/lib/live/provider';
 import { makeLiveClient } from './live-client';
-import { Route } from '../../../routes/referee.match.$id';
+import { Route } from '../../../routes/t.$tournamentId.referee.match.$id';
 
 // The route file is mounted through its real component; only the router's own hooks are replaced.
 const routeParams = vi.hoisted(() => ({ id: 'm1' }));

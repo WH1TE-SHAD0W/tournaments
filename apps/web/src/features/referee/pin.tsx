@@ -7,11 +7,13 @@ import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { getDeviceId } from "../../lib/device"
 import { useTournament } from "../dashboard/useTournament"
+import { scopeApiUrlToPage, useTournamentId } from "@/lib/tournament-path"
 
 export function RefereePinScreen() {
   const { t } = useTranslation("referee")
   const commonT = useTranslation("common")
   const navigate = useNavigate()
+  const tournamentId = useTournamentId();
   // The tournament's name from the public endpoint, as the dashboard and TV headers show it (#1020 F2).
   const tournamentName = useTournament().data?.name.toLocaleUpperCase("sk") ?? ""
   const eventPrefix = tournamentName ? <>{tournamentName} {t("pin.dot", "·")} </> : null
@@ -30,7 +32,7 @@ export function RefereePinScreen() {
     setError("")
 
     try {
-      const res = await fetch("/api/referee/signin", {
+      const res = await fetch(scopeApiUrlToPage("/api/referee/signin"), {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Device-Id": getDeviceId() },
         body: JSON.stringify({ pin }),
@@ -54,7 +56,7 @@ export function RefereePinScreen() {
         return
       }
 
-      navigate({ to: "/referee" })
+      navigate({ to: "/t/$tournamentId/referee", params: { tournamentId } })
     } catch {
       setError(t("pin.error_general", "Pri prihlásení došlo k chybe. Skúste to znova."))
       setIsLoading(false)

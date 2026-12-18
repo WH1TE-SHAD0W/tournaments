@@ -33,7 +33,7 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
     vi.clearAllMocks();
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.endsWith('/api/referee/signin')) return new Response('{}', { status: 200 });
+      if (url.endsWith('/api/referee/t/t1/signin')) return new Response('{}', { status: 200 });
       return new Response('{}', { status: 404 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -41,6 +41,7 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
   });
 
   it('SCO-002 AC1: after a PIN change the list goes to the PIN page once (replacing the entry), and the correct PIN lands on the list again', async () => {
@@ -48,11 +49,13 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
     mockGet.mockResolvedValue({ json: async () => list });
 
     const rootRoute = createRootRoute({ component: Outlet });
-    const listRoute = createRoute({ getParentRoute: () => rootRoute, path: '/referee', component: RefereeMatchList });
-    const pinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/referee/pin', component: RefereePinScreen });
+    const listRoute = createRoute({ getParentRoute: () => rootRoute, path: '/t/$tournamentId/referee', component: RefereeMatchList });
+    const pinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/t/$tournamentId/referee/pin', component: RefereePinScreen });
+    // #1030: the referee site of tournament t1; the page's tournament is read from the address, as in the browser.
+    window.history.replaceState(null, '', '/t/t1/referee');
     const router = createRouter({
       routeTree: rootRoute.addChildren([listRoute, pinRoute]),
-      history: createMemoryHistory({ initialEntries: ['/referee'] }),
+      history: createMemoryHistory({ initialEntries: ['/t/t1/referee'] }),
     });
     const visits: string[] = [];
     router.subscribe('onResolved', (e) => { visits.push(e.toLocation.pathname); });
@@ -70,19 +73,19 @@ describe('SCO-002 AC1: the list, a PIN change, the PIN again, the list', () => {
     // The PIN changed: the next answer is 401, so the list sends the referee to the PIN page.
     mockGet.mockRejectedValueOnce(new RpcError(401, 'UNAUTHORIZED'));
     await queryClient.invalidateQueries({ queryKey: ['referee', 'matches'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/referee/pin'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/t/t1/referee/pin'));
     expect(queryClient.getQueryData(['referee', 'matches'])).toBeUndefined();
 
     // The correct PIN: the sign-in is sent and the router goes back to the list.
     fireEvent.change(document.getElementById('ref-pin')!, { target: { value: '1234' } });
     fireEvent.click(screen.getByRole('button', { name: /pin\.submit/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/referee'));
-    expect(fetchMock).toHaveBeenCalledWith('/api/referee/signin', expect.objectContaining({ method: 'POST' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/t/t1/referee'));
+    expect(fetchMock).toHaveBeenCalledWith('/api/referee/t/t1/signin', expect.objectContaining({ method: 'POST' }));
     await screen.findByText(/Jozef Horváth/);
 
     // It stays on the list: no second trip to the PIN page. The visits are the list, the PIN page, the list.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(router.state.location.pathname).toBe('/referee');
-    expect(visits).toEqual(['/referee', '/referee/pin', '/referee']);
+    expect(router.state.location.pathname).toBe('/t/t1/referee');
+    expect(visits).toEqual(['/t/t1/referee', '/t/t1/referee/pin', '/t/t1/referee']);
   });
 });

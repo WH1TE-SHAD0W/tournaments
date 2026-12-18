@@ -1,4 +1,5 @@
 "use client";
+import { useTournamentId } from "@/lib/tournament-path";
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -27,6 +28,7 @@ type PlayerInfo = {
 
 export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
   const { t } = useTranslation("confirmation");
+  const tournamentId = useTournamentId();
   const [copied, setCopied] = useState(false);
 
   // REG-003 item 1: personal link carries ?token=<token> and is persisted/read from localStorage
@@ -73,14 +75,14 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
   return (
     <main className="player-flow-shell confirmation-shell min-h-screen bg-background text-foreground p-6 flex flex-col justify-between">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-6">
-        <Link className="brand flex items-center gap-2 font-bold text-lg min-h-11 -my-2" to="/" aria-label={t("backLink")}>
+        <Link className="brand flex items-center gap-2 font-bold text-lg min-h-11 -my-2" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t("backLink")}>
           <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
         <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
           <span className={`registration-complete-mark w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> {status === "active" ? t("completeMark") : t("recordedMark")}
         </div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/register">
+        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
           <ArrowLeft className="w-4 h-4" /> {t("backLink")}
         </Link>
       </header>
@@ -126,12 +128,13 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               className="confirmation-profile-link py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors text-sm"
-              to="/player"
+              to="/t/$tournamentId/player"
+              params={{ tournamentId }}
               search={effectiveToken ? { token: effectiveToken } : undefined}
             >
               {t("openProfileLink")} <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link className="confirmation-dashboard-link py-3 px-4 rounded-lg border font-semibold flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors text-sm" to="/">
+            <Link className="confirmation-dashboard-link py-3 px-4 rounded-lg border font-semibold flex items-center justify-center gap-2 hover:bg-muted/50 transition-colors text-sm" to="/t/$tournamentId/tables" params={{ tournamentId }}>
               {t("dashboardLink")}
             </Link>
           </div>

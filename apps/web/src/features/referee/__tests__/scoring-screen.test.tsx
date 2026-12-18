@@ -184,7 +184,7 @@ describe('SCO-005 AC2, AC4, SCO-004 AC4: the score, Undo, and every refusal says
     expect(await screen.findByText('score.locked')).toBeTruthy();
     expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('score.notice_locked'))).toBe(true);
     expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(document.querySelector('a[href="/referee"]')).not.toBeNull();
+    expect(document.querySelector('a[href="/t/$tournamentId/referee"]')).not.toBeNull();
   });
 
   it('MATCH_LOCKED with three taps waiting: the notice says three did not count', async () => {
@@ -205,7 +205,7 @@ describe('SCO-005 AC2, AC4, SCO-004 AC4: the score, Undo, and every refusal says
     expect(await screen.findByText('score.notice_session')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'score.notice_ok' }));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/pin', params: { tournamentId: '' }, replace: true });
   });
 
   it('SCO-005 AC4: a finished set takes no more taps and says confirming the set is not available here yet', async () => {
@@ -445,7 +445,7 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
     expect(await screen.findByText('score.notice_session')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'score.notice_ok' }));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/pin', params: { tournamentId: '' }, replace: true });
   });
 
   it('SCO-005 AC4: a 404 on Undo says the match is no longer in the list', async () => {
