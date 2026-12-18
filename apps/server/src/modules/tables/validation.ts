@@ -55,6 +55,18 @@ export const queueChangeSchema = z.discriminatedUnion('kind', [
 
 export type QueueChangeInput = z.infer<typeof queueChangeSchema>;
 
+/**
+ * The admin moves a whole group to another table (TAB-007 item 3). `fromTableId` is the table the admin saw the group
+ * on (null when it had none): a group that moved since is refused with 409 STALE_VERSION.
+ */
+export const groupMoveSchema = z.object({
+  groupId: idSchema,
+  fromTableId: idSchema.nullable(),
+  toTableId: idSchema,
+});
+
+export type GroupMoveInput = z.infer<typeof groupMoveSchema>;
+
 /** The admin confirms the pending refills and swaps (TAB-003 item 4): the `version` of the list they saw. */
 export const confirmPendingSchema = z.object({
   version: z.string().regex(/^[0-9a-f]{64}$/),
