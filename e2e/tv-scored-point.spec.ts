@@ -301,7 +301,7 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     await expect(rows.nth(1)).toContainText(head!.playerB.name);
     await expect(rows.nth(0).locator('strong')).toHaveText('0');
     await expect(rows.nth(1).locator('strong')).toHaveText('0');
-    // Full names in large type, and no controls on the TV (DSH-007 AC1, AC5).
+    // Full names in large type, and no buttons on the TV (DSH-007 AC1, AC5).
     await expect(page.locator('main.tv-mode').getByRole('button')).toHaveCount(0);
     const size = page.viewportSize();
     expect(size).toEqual({ width: 1920, height: 1080 });
@@ -324,5 +324,11 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
       await expect(rows.nth(1).locator('strong')).toHaveText(wantB, { timeout: 2_000 });
     }
     expect(socketClosed, 'the live socket stayed open').toBe(false);
+
+    // The one control: the footer's exit link leads back to the dashboard's Tables tab (DSH-007 AC1, #1000).
+    const exit = page.locator('footer.tv-footer').getByRole('link', { name: 'Späť na turnaj' });
+    await expect(exit).toBeVisible();
+    await exit.click();
+    await expect(page).toHaveURL(`${s.web}/tables`);
   });
 });
