@@ -31,7 +31,7 @@ async function seed(db: Db, groupSizes: number[], tableCount = 4) {
     await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A' });
     for (let i = 0; i < size; i++) {
       const pid = randomUUID();
-      await db.insert(players).values({ id: pid, name: `${NAMES[i]} ${d + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
+      await db.insert(players).values({ tournamentId: 'current', id: pid, name: `${NAMES[i]} ${d + 1}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId: pid, position: i + 1 });
     }
   }

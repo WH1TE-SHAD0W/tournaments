@@ -26,6 +26,7 @@ let DuplicatePairs: typeof import('../DuplicatePairs').DuplicatePairs;
 let registeredText: typeof import('../duplicates-model').registeredText;
 let oldDbUrl: string | undefined;
 let divisionId: string;
+let tournamentId: string;
 
 const fireEvent = new Proxy({}, { get: (_t, k) => (rtl.fireEvent as never)[k] }) as typeof import('@testing-library/react').fireEvent;
 const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as typeof import('@testing-library/react').screen;
@@ -46,6 +47,7 @@ const T1_AT = '2026-12-03T08:00:00Z';
 
 const row = (id: string, name: string, age: number, createdAt: string) => ({
   id,
+  tournamentId,
   name,
   age,
   sex: 'F' as const,
@@ -104,7 +106,7 @@ describe('REG-004 AC2: the duplicates section merges on the real server', () => 
     ({ matches } = await import('../../../../../server/src/modules/scoring/schema'));
     database = await createTestDatabase();
     process.env.DATABASE_URL = database.connectionString;
-    await getOrCreateTournament(database.db);
+    tournamentId = (await getOrCreateTournament(database.db)).id;
     divisionId = (await database.db.select().from(divisions))[0].id;
     // The admin routes as the app mounts them, without the sign-in middleware (the server's own tests do the same).
     admin = new Hono().route('/api/admin/players', createRegistrationRoutes(database.db));

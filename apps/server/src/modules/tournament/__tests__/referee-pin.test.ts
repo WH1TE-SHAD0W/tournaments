@@ -18,7 +18,7 @@ import { eq } from 'drizzle-orm';
 async function signInAdmin(db: Parameters<typeof createTournamentRoutes>[0], email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }

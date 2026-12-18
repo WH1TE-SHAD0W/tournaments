@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 
@@ -20,20 +21,20 @@ const ADMIN = 'admin@example.test';
 async function world(db: TestDb) {
   await getOrCreateTournament(db);
   await db.insert(divisions).values([
-    { id: 'div-a', tournamentId: 'current', name: 'Muži A', stage: 'group_stage' },
-    { id: 'div-b', tournamentId: 'current', name: 'Muži B', stage: 'pool' },
+    { id: 'div-a', tournamentId: theTournamentId, name: 'Muži A', stage: 'group_stage' },
+    { id: 'div-b', tournamentId: theTournamentId, name: 'Muži B', stage: 'pool' },
   ]);
   await db.insert(groups).values([
     { id: 'grp-a', divisionId: 'div-a', name: 'A', locked: true },
     { id: 'grp-b', divisionId: 'div-b', name: 'B', locked: false },
   ]);
-  await db.insert(tables).values([{ id: 't1', tournamentId: 'current', label: '1' }]);
+  await db.insert(tables).values([{ id: 't1', tournamentId: theTournamentId, label: '1' }]);
   let n = 0;
   const mk = async (name: string, divisionId: string, group: string) => {
     n += 1;
     const [p] = await db
       .insert(players)
-      .values({ name, age: 30, sex: 'M', email: `mv${n}@example.test`, personalTokenHash: `test-hash-not-real-mv-${n}`, divisionId, status: 'active' })
+      .values({ tournamentId: theTournamentId, name, age: 30, sex: 'M', email: `mv${n}@example.test`, personalTokenHash: `test-hash-not-real-mv-${n}`, divisionId, status: 'active' })
       .returning();
     await db.insert(groupMemberships).values({ id: randomUUID(), groupId: group, playerId: p.id, position: n });
     return p.id;

@@ -37,7 +37,7 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       ]);
 
       const playerId = randomUUID();
-      await db.insert(players).values({
+      await db.insert(players).values({ tournamentId: 'current',
         id: playerId,
         name: 'Ján Novák',
         age: 25,
@@ -100,9 +100,9 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const player2Id = randomUUID();
       const player3Id = randomUUID();
       await db.insert(players).values([
-        { id: player1Id, name: 'Peter Hraško', age: 25, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-1' },
-        { id: player2Id, name: 'Marek Malý', age: 26, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-2' },
-        { id: player3Id, name: 'Ivan Nehratý', age: 27, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-3' },
+        { tournamentId: 'current', id: player1Id, name: 'Peter Hraško', age: 25, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-1' },
+        { tournamentId: 'current', id: player2Id, name: 'Marek Malý', age: 26, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-2' },
+        { tournamentId: 'current', id: player3Id, name: 'Ivan Nehratý', age: 27, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-3' },
       ]);
 
       const groupId = randomUUID();
@@ -193,8 +193,8 @@ describe('DIV-003 & PLT-001: Move players between divisions', () => {
       const p1Id = randomUUID();
       const p2Id = randomUUID();
       await db.insert(players).values([
-        { id: p1Id, name: 'Hráč Jedna', age: 20, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-p1' },
-        { id: p2Id, name: 'Hráč Dva', age: 22, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-p2' },
+        { tournamentId: 'current', id: p1Id, name: 'Hráč Jedna', age: 20, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-p1' },
+        { tournamentId: 'current', id: p2Id, name: 'Hráč Dva', age: 22, sex: 'male', divisionId: divAId, status: 'active', source: 'admin', personalTokenHash: 'hash-p2' },
       ]);
 
       const res = await app.request('/api/divisions/move-players', {

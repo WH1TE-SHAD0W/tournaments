@@ -26,7 +26,7 @@ export function createDivisionsRoutes(db: Db) {
   return new Hono()
     // List divisions (admin only: the router is mounted under /api/admin)
     .get('/', async (c) => {
-    const tournamentId = c.req.query('tournamentId') || 'current';
+    const tournamentId = c.req.query('tournamentId') || undefined;
     const list = await service.listDivisions(db, tournamentId);
     return c.json(
       list.map((div) => ({
@@ -182,7 +182,7 @@ export function createDivisionsRoutes(db: Db) {
     .get(
     '/suggestion',
     async (c) => {
-      const tournamentId = c.req.query('tournamentId') || 'current';
+      const tournamentId = c.req.query('tournamentId') || undefined;
       const includeAssigned = c.req.query('includeAssigned') === 'true';
       const suggestion = await service.getDivisionSuggestion(db, tournamentId, { includeAssigned });
       return c.json(suggestion);

@@ -57,7 +57,7 @@ describe('ADM-007 items 1 and 3: the final placings of a division as CSV', () =>
   it('ADM-007 AC1: admin only; no session or a non-admin session gets 401', async () => {
     await withExports(async ({ db, get }) => {
       expect((await get('d-m/placings.csv', '')).status).toBe(401);
-      const referee = await signIn(db, 'referee@example.test', 'referee');
+      const referee = await signIn(db, 'referee@example.test', 'organiser');
       expect((await get('d-m/placings.csv', referee)).status).toBe(401);
     });
   });

@@ -20,7 +20,7 @@ export const bestOfOverridesField = z.union([
 
 export const createDivisionSchema = z.object({
   id: z.string().min(1),
-  tournamentId: z.string().min(1).default('current'),
+  tournamentId: z.string().min(1).optional(),
   name: z.string().min(1),
   minAge: z.number().int().min(0).optional().default(0),
   maxAge: z.number().int().max(120).optional().default(120),
@@ -133,7 +133,7 @@ export const acceptSplitAssignmentSchema = z.object({
 });
 
 export const acceptSplitSchema = z.object({
-  tournamentId: z.string().min(1).optional().default('current'),
+  tournamentId: z.string().min(1).optional(),
   assignments: z.array(acceptSplitAssignmentSchema).optional(),
   includeAssigned: z.boolean().optional().default(false),
 });

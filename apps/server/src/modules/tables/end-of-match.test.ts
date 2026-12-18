@@ -25,7 +25,7 @@ async function world(db: Db, tableCount = 2) {
   for (let i = 0; i < 16; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   const mk = async (a: number, b: number, tableId: string | null, pos: number | null, status: Status = 'scheduled') => {
     const id = randomUUID();
@@ -151,7 +151,7 @@ describe('TAB-003 AC2: when a table finishes a match its queue moves up and the 
       const holder = await pool.connect();
       try {
         await holder.query('BEGIN');
-        await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+        await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
         const pending = tablesService.endMatch(db, done);
         for (let i = 0; i < 200; i++) {
           const { rows } = await holder.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");

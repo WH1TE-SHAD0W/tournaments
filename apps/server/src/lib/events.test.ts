@@ -22,7 +22,7 @@ async function seedLiveMatchFixture(
 ) {
   const [tournament] = await db
     .insert(tournaments)
-    .values({
+    .values({ id: 'current',
       name: 'Vianočný turnaj',
       date: '2026-12-29',
       venue: 'Bratislava',

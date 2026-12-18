@@ -14,6 +14,7 @@ import { lockTableQueues } from '../tables/service.js';
 import { emitBracketChanged, emitQueueChanged, emitRefresh, emitStandingsChanged } from '../live/service.js';
 import { players } from './schema.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 /** Why a merge was refused (REG-004 AC2); `matchIds` are the matches that stand in the way. */
 export type MergeRefusalReason =
@@ -45,14 +46,13 @@ export interface MergePlayersResult {
   movedMembership: boolean;
 }
 
-const TOURNAMENT_ID = 'current';
 const UNPLAYED = ['scheduled', 'called'];
 /** Replaces the removed player's own copies (before/after of an entry about him). Ids and counts stay elsewhere. */
 const REMOVED_MARKER = '{"removedByMerge":true}';
 
 /** The tournament's division ids, sorted. Structural only: no player, group or match is read this way. */
 async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
-  const rows = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
+  const rows = await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, await currentTournamentId(tx)));
   return rows.map((d) => d.id).sort();
 }
 
@@ -115,8 +115,9 @@ export async function mergePlayers(
     await lockRegistrations(tx as unknown as Db);
     const merge = async (): Promise<MergePlayersResult> => {
       // Locks first: every division of the tournament, then the queue lock. See the LOCK ORDER note.
+      const tournamentId = await currentTournamentId(t);
       await lockEveryDivision(t);
-      await lockTableQueues(t, TOURNAMENT_ID);
+      await lockTableQueues(t, tournamentId);
 
       // Rows last: both players in id order, then every match of either, in id order.
       const both = await t.select().from(players).where(inArray(players.id, [keepId, removeId])).orderBy(players.id).for('update');
@@ -230,7 +231,7 @@ export async function mergePlayers(
       await t
         .update(divisions)
         .set({ tieDraw: null })
-        .where(and(eq(divisions.tournamentId, TOURNAMENT_ID), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
+        .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
 
       // Deleting the record also removes its personal-link hash: that link stops working.
       await t.delete(players).where(eq(players.id, removeId));
@@ -278,8 +279,8 @@ export async function mergePlayers(
       if (movedTables.length > 0) await emitRefresh(t, movedTables, 'match');
       const queued = tablesOf(removeMatches.filter((m) => UNPLAYED.includes(m.status)));
       if (queued.length > 0) await emitQueueChanged(t, queued);
-      if (removeMem || removeMatches.some((m) => m.stage === 'group')) await emitStandingsChanged(t, { tournamentId: TOURNAMENT_ID });
-      if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: TOURNAMENT_ID });
+      if (removeMem || removeMatches.some((m) => m.stage === 'group')) await emitStandingsChanged(t, { tournamentId: tournamentId });
+      if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: tournamentId });
 
       return { keptId: keepId, movedMatches: removeMatches.length, movedMembership: !!removeMem };
     };

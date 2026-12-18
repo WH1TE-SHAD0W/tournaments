@@ -143,7 +143,7 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
     try {
       await seedBase(t.db);
       const app = createApp({ db: t.db });
-      const refereeCookie = await signIn(t.db, 'referee@example.test', 'referee');
+      const refereeCookie = await signIn(t.db, 'referee@example.test', 'organiser');
       for (const cookie of [undefined, refereeCookie]) {
         const res = await app.request('/api/admin/playoffs/d1/group-stage', { headers: cookie ? { Cookie: cookie } : {} });
         expect(res.status).toBe(401);

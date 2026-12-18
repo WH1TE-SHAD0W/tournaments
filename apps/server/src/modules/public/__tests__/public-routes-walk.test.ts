@@ -67,7 +67,7 @@ async function addPlayer(
   const tokenHash = hashPersonalToken(token);
   const phone = `+421${nextPhone++}`;
   const email = `${key}@example.test`;
-  const [row] = await db.insert(players).values({
+  const [row] = await db.insert(players).values({ tournamentId: 'current',
     name, age: opts.age, sex: opts.sex, phone, email, personalTokenHash: tokenHash,
     divisionId: opts.divisionId, status: opts.status ?? 'active', source: 'qr',
   }).returning();
@@ -83,7 +83,7 @@ async function addPlayer(
  */
 async function seed(ctx: Ctx, cookie: string) {
   const { db, app } = ctx;
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{"contactFields":{"phone":true,"email":true}}',
     registrationKeyHash: REG_KEY_HASH, refereePinHash: PIN_HASH, pinVersion: 4,
   });
@@ -217,7 +217,7 @@ async function withSeed(fn: (ctx: Ctx) => Promise<void>) {
       db: t.db, app: createApp({ db: t.db, listener: connected }), seeded: {},
       privateValues: [REG_KEY, REG_KEY_HASH, PIN_HASH, DEVICE, FLAG_REFEREE, ADMIN_EMAIL, 'example.test', '+421'],
     };
-    await seed(ctx, await signIn(t.db, ADMIN_EMAIL, 'admin'));
+    await seed(ctx, await signIn(t.db, ADMIN_EMAIL, 'platform_admin'));
     await fn(ctx);
   } finally {
     await t.cleanup();

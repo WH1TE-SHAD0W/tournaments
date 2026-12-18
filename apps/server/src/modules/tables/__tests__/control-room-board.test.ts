@@ -19,7 +19,7 @@ import { changeQueue } from '../queue-service.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
-async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -33,13 +33,13 @@ const C = '00000000-0000-4000-8000-00000000000c';
 
 /** Two tables: t01 plays a live set with a called match behind it, t02 is free and empty. Synthetic data only. */
 async function seed(db: Db) {
-  await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
+  await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
   await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži' });
   await db.insert(tables).values([
     { id: 't01', tournamentId: 'current', label: 'Stôl 1', status: 'in_play', eventSeq: 5 },
     { id: 't02', tournamentId: 'current', label: 'Stôl 2' },
   ]);
-  const person = (id: string, name: string) => ({
+  const person = (id: string, name: string) => ({ tournamentId: 'current',
     id, name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret',
   });
   await db.insert(players).values([person(A, 'Jozef Horváth'), person(B, 'Mária Nováková'), person(C, 'Ján Kováč')]);
@@ -57,7 +57,7 @@ describe('TAB-006 AC1: the control room board', () => {
     try {
       const app = createApp({ db });
       expect((await app.request('/api/admin/tables/board')).status).toBe(401);
-      const cookie = await signIn(db, 'referee@example.test', 'referee');
+      const cookie = await signIn(db, 'referee@example.test', 'organiser');
       expect(cookie).not.toBe('');
       expect((await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).status).toBe(401);
     } finally {
@@ -70,7 +70,7 @@ describe('TAB-006 AC1: the control room board', () => {
     try {
       await seed(db);
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const res = await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { tables: PublicTableSnapshot[] };
@@ -92,7 +92,7 @@ describe('TAB-006 AC1: the control room board', () => {
     try {
       await seed(db);
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const read = async () => (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: PublicTableSnapshot[] };
       const before = (await read()).tables[0]!;
       await db.update(liveMatchStates).set({ pointsA: 4, pointsB: 4 }).where(eq(liveMatchStates.matchId, 'm-live'));
@@ -111,7 +111,7 @@ describe('TAB-006 AC1: the control room board', () => {
     try {
       await seed(db);
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const body = (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: PublicTableSnapshot[] };
       // The admin shape is the public one plus each match's version (#902): strict, and no private-data key.
       expectPublicResponse(body, adminBoardSchema);
@@ -132,7 +132,7 @@ describe('TAB-006 AC1: the control room board', () => {
       await db.update(matches).set({ version: 4 }).where(eq(matches.id, 'm-live'));
       await db.update(matches).set({ version: 7 }).where(eq(matches.id, 'm-called'));
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const body = (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: AdminTableSnapshot[] };
       expect(adminBoardSchema.safeParse(body).success).toBe(true);
       expect(body.tables[0]!.current?.version).toBe(4);
@@ -149,12 +149,12 @@ describe('TAB-006 AC1: the control room board', () => {
       const D = '00000000-0000-4000-8000-00000000000d';
       const E = '00000000-0000-4000-8000-00000000000e';
       await db.insert(players).values([
-        { id: D, name: 'Peter Szabó', age: 30, sex: 'M', personalTokenHash: 'hash-d' },
-        { id: E, name: 'Tomáš Baláž', age: 31, sex: 'M', personalTokenHash: 'hash-e' },
+        { tournamentId: 'current', id: D, name: 'Peter Szabó', age: 30, sex: 'M', personalTokenHash: 'hash-d' },
+        { tournamentId: 'current', id: E, name: 'Tomáš Baláž', age: 31, sex: 'M', personalTokenHash: 'hash-e' },
       ]);
       await db.insert(matches).values({ id: '00000000-0000-4000-8000-0000000000f1', divisionId: 'd1', round: 3, playerAId: D, playerBId: E, tableId: 't02', queuePosition: 1, status: 'scheduled' });
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const read = async () => (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: AdminTableSnapshot[] };
       const before = await read();
       const called = before.tables[0]!.queue[0]!;

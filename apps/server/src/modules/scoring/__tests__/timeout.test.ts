@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -36,7 +37,7 @@ async function setup(db: TestDb): Promise<Fx> {
   await db.insert(divisions).values({ id: 'div-a', tournamentId: t.id, name: 'Muži', stage: 'group_stage' });
   await db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1', status: 'in_play' });
   const ps = await db.insert(players).values(
-    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+    ['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ tournamentId: theTournamentId, name, age: 20, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
   ).returning();
   const id = randomUUID();
   await db.insert(matches).values({

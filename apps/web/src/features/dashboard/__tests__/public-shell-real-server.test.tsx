@@ -20,7 +20,7 @@ beforeAll(async () => {
   const { tournaments } = await import('../../../../../server/src/modules/tournament/schema');
   database = await createTestDatabase();
   process.env.DATABASE_URL = database.connectionString;
-  await database.db.insert(tournaments).values({
+  await database.db.insert(tournaments).values({ id: 'current',
     name: 'Rally — Slovenský pohár',
     date: '2026-12-29',
     venue: 'Bratislava',

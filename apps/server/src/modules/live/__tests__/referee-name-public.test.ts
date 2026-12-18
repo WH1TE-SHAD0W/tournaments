@@ -33,10 +33,10 @@ function appFor(db: Db) {
 
 /** A called match at the head of table 1 and a queued one behind it (synthetic names, docs/05-slovak.md). */
 async function seed(db: Db) {
-  await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
+  await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
   await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži', stage: 'group_stage' });
   await db.insert(tables).values({ id: 'table-1', tournamentId: 'current', label: 'Stôl 1' });
-  const person = (id: string, name: string) => ({
+  const person = (id: string, name: string) => ({ tournamentId: 'current',
     id, name, age: 15, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret',
   });
   await db.insert(players).values([

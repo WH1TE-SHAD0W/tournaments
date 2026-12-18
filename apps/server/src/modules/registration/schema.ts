@@ -1,11 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, text, integer, boolean, timestamp, pgEnum, uuid, check } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, pgEnum, uuid, check, index } from 'drizzle-orm/pg-core';
+import { tournaments } from '../tournament/schema.js';
 
 export const playerStatusEnum = pgEnum('player_status', ['active', 'withdrawn', 'waitlist', 'pending']);
 export const playerSourceEnum = pgEnum('player_source', ['qr', 'admin']);
 
 export const players = pgTable('players', {
   id: uuid('id').primaryKey().defaultRandom(),
+  // ADM-011 item 7: every player belongs to one tournament, even in the pool without a division.
+  tournamentId: text('tournament_id').notNull().references(() => tournaments.id, { onDelete: 'restrict' }),
   name: text('name').notNull(), // ICU sk collation applied at database migration level or collation property if supported
   age: integer('age'), // nullable: removed after the event (PRV-003)
   sex: text('sex'), // 'M', 'F', etc. as per spec
@@ -21,6 +24,7 @@ export const players = pgTable('players', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
+  tournamentIdIdx: index('players_tournament_id_idx').on(table.tournamentId),
   finalPlacingRange: check('players_final_placing_range', sql`${table.finalPlacing} IS NULL OR ${table.finalPlacing} BETWEEN 1 AND 4`),
 }));
 

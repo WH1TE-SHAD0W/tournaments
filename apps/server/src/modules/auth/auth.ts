@@ -102,7 +102,7 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
         role: {
           type: 'string',
           required: true,
-          defaultValue: 'admin',
+          defaultValue: 'organiser',
           input: false,
         },
       },

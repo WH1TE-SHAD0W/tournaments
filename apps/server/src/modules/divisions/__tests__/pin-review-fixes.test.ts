@@ -28,7 +28,7 @@ async function setup(playerCount: number, divisionIds: string[] = ['div-a']) {
 
 async function addPlayer(db: Db, i: number, divisionId: string) {
   const id = randomUUID();
-  await db.insert(players).values({ id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
+  await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
   return id;
 }
 

@@ -42,13 +42,14 @@ async function createInTransaction(db: Db, normalizedEmail: string, passwordHash
         name: displayName,
         email: normalizedEmail,
         emailVerified: true,
-        role: 'admin',
+        role: 'platform_admin',
+        approvalStatus: 'approved',
         createdAt: now,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: user.email,
-        set: { role: 'admin', emailVerified: true, updatedAt: now },
+        set: { role: 'platform_admin', approvalStatus: 'approved', emailVerified: true, updatedAt: now },
       })
       .returning({ id: user.id });
 

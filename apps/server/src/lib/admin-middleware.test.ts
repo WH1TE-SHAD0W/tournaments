@@ -35,7 +35,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
 
       await db
         .update(user)
-        .set({ role: 'referee', emailVerified: true })
+        .set({ role: 'organiser', emailVerified: true })
         .where(eq(user.email, 'nonadmin@example.test'));
 
       const signInRefRes = await testAuth.api.signInEmail({
@@ -83,7 +83,7 @@ describe('Admin Auth Middleware (ADM-001 AC2)', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({

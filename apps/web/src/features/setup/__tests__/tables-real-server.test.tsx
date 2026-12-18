@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { eq } from '../../../../../server/node_modules/drizzle-orm';
 import type { createApp as CreateApp } from '../../../../../server/src/app';
@@ -71,7 +73,7 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     const auth = createAuth(database.db);
     const email = 'admin.tables@example.test';
     await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Správca Test' }, asResponse: false });
-    await database.db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+    await database.db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
     const signin = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
     cookie = (signin.headers.get('set-cookie') || '').split(';')[0];
     expect(cookie).not.toBe('');
@@ -85,8 +87,8 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     const ps = await database.db
       .insert(players)
       .values([
-        { name: 'Jozef Horváth', age: 12, sex: 'M', phone: '+421 900 000 001', email: 'p1@example.test', personalTokenHash: 'test-hash-tab-1' },
-        { name: 'Mária Kováčová', age: 13, sex: 'F', phone: '+421 900 000 002', email: 'p2@example.test', personalTokenHash: 'test-hash-tab-2' },
+        { tournamentId: theTournamentId, name: 'Jozef Horváth', age: 12, sex: 'M', phone: '+421 900 000 001', email: 'p1@example.test', personalTokenHash: 'test-hash-tab-1' },
+        { tournamentId: theTournamentId, name: 'Mária Kováčová', age: 13, sex: 'F', phone: '+421 900 000 002', email: 'p2@example.test', personalTokenHash: 'test-hash-tab-2' },
       ])
       .returning();
     matchesRef = matches;

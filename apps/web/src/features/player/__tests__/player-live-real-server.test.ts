@@ -55,7 +55,7 @@ beforeAll(async () => {
   const db = database.db;
 
   // Synthetic names from docs/05-slovak.md; the contact fields are fake and never leave the server.
-  await db.insert(schemas.tournaments).values({
+  await db.insert(schemas.tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -65,7 +65,7 @@ beforeAll(async () => {
     { id: 't2', tournamentId: 'current', label: '2', status: 'free' },
   ]);
   const add = async (name: string, token = `test-token-not-real-live-${name.length}`) => {
-    const [row] = await db.insert(registration.players).values({
+    const [row] = await db.insert(registration.players).values({ tournamentId: 'current',
       name, age: 31, sex: 'M', phone: '+421900111333', email: 'player@example.test',
       personalTokenHash: registrationService.hashPersonalToken(token),
       status: 'active', divisionId: 'd-m',

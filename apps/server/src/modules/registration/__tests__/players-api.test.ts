@@ -1,3 +1,5 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
+import { getOrCreateTournament } from '../../tournament/service.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
@@ -9,16 +11,17 @@ import { eq } from 'drizzle-orm';
 describe('Admin Players API (ADM-003, I18N-005, PLT-001)', () => {
   it('ADM-003 AC1 & I18N-005 AC1: GET /api/admin/players returns players sorted with Slovak ICU collation, with status and division filters', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    await getOrCreateTournament(db); // players need a tournament since #1024
     try {
       const oldDbUrl = process.env.DATABASE_URL;
       process.env.DATABASE_URL = connectionString;
 
       // Insert test players with Slovak names
       await db.insert(players).values([
-        { name: 'Cyril', age: 20, sex: 'M', status: 'active', personalTokenHash: 'h1' },
-        { name: 'Čierny', age: 22, sex: 'M', status: 'active', personalTokenHash: 'h2' },
-        { name: 'Hudák', age: 25, sex: 'M', status: 'withdrawn', personalTokenHash: 'h3' },
-        { name: 'Chovan', age: 23, sex: 'M', status: 'active', personalTokenHash: 'h4' },
+        { tournamentId: theTournamentId, name: 'Cyril', age: 20, sex: 'M', status: 'active', personalTokenHash: 'h1' },
+        { tournamentId: theTournamentId, name: 'Čierny', age: 22, sex: 'M', status: 'active', personalTokenHash: 'h2' },
+        { tournamentId: theTournamentId, name: 'Hudák', age: 25, sex: 'M', status: 'withdrawn', personalTokenHash: 'h3' },
+        { tournamentId: theTournamentId, name: 'Chovan', age: 23, sex: 'M', status: 'active', personalTokenHash: 'h4' },
       ]);
 
       const testAuth = createAuth(db);
@@ -34,7 +37,7 @@ describe('Admin Players API (ADM-003, I18N-005, PLT-001)', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({
@@ -80,8 +83,8 @@ describe('Admin Players API (ADM-003, I18N-005, PLT-001)', () => {
 
       // Test name search ignoring diacritics and case (I18N-006 AC1, ADM-003 AC2)
       await db.insert(players).values([
-        { name: 'Kováčová', age: 30, sex: 'F', status: 'active', personalTokenHash: 'h5' },
-        { name: 'Horváth', age: 35, sex: 'M', status: 'active', personalTokenHash: 'h6' },
+        { tournamentId: theTournamentId, name: 'Kováčová', age: 30, sex: 'F', status: 'active', personalTokenHash: 'h5' },
+        { tournamentId: theTournamentId, name: 'Horváth', age: 35, sex: 'M', status: 'active', personalTokenHash: 'h6' },
       ]);
 
       const resSearchKovac = await app.request('/api/admin/players?q=kovac', {

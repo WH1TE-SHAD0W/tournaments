@@ -115,7 +115,7 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       // an admin who signs in
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, name: 'Admin Test' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, ADMIN_EMAIL));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, ADMIN_EMAIL));
       const signIn = await auth.api.signInEmail({ body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') ?? '';
       expect(cookie).not.toBe('');

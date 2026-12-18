@@ -30,7 +30,7 @@ function appFor(db: Db) {
 }
 
 async function seed(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret',
   });
   await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži' });
@@ -38,7 +38,7 @@ async function seed(db: Db) {
     { id: 'table-1', tournamentId: 'current', label: 'Stôl 1', status: 'in_play', eventSeq: 7 },
     { id: 'table-2', tournamentId: 'current', label: 'Stôl 2' },
   ]);
-  const person = (id: string, name: string) => ({
+  const person = (id: string, name: string) => ({ tournamentId: 'current',
     id, name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret',
   });
   await db.insert(players).values([

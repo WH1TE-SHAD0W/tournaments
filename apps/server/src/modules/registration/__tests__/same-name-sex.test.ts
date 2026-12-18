@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { getOrCreateTournament } from '../../tournament/service.js';
@@ -46,8 +47,8 @@ describe('REG-004 AC1: a possible duplicate needs the same name, age and sex', (
       await getOrCreateTournament(db);
       const created = new Date('2026-12-01T08:00:00Z');
       await db.insert(players).values([
-        { id: '55555555-5555-4555-8555-555555555551', name: 'Eva Kráľová', age: 28, sex: null, status: 'active', source: 'admin', personalTokenHash: 'hash-not-real', createdAt: created, updatedAt: created },
-        { id: '55555555-5555-4555-8555-555555555552', name: 'Eva Kráľová', age: 28, sex: null, status: 'active', source: 'admin', personalTokenHash: 'hash-not-real', createdAt: created, updatedAt: created },
+        { tournamentId: theTournamentId, id: '55555555-5555-4555-8555-555555555551', name: 'Eva Kráľová', age: 28, sex: null, status: 'active', source: 'admin', personalTokenHash: 'hash-not-real', createdAt: created, updatedAt: created },
+        { tournamentId: theTournamentId, id: '55555555-5555-4555-8555-555555555552', name: 'Eva Kráľová', age: 28, sex: null, status: 'active', source: 'admin', personalTokenHash: 'hash-not-real', createdAt: created, updatedAt: created },
       ]);
       expect(await findPossibleDuplicates(db, { name: 'Eva Kráľová', age: 28, sex: null })).toEqual([]);
       expect(await listDuplicatePairs(db)).toEqual([]);

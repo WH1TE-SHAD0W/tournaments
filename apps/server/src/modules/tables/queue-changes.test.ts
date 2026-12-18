@@ -29,7 +29,7 @@ async function world(db: Db, stage: 'pool' | 'group_stage' = 'pool', tableCount 
   for (let i = 0; i < 20; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `${NAMES[i % NAMES.length]} ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `${NAMES[i % NAMES.length]} ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   /** Inserts a match between two player indexes; table null = not queued. */
   const mk = async (a: number, b: number, tableId: string | null, pos: number | null, status: Status = 'scheduled') => {

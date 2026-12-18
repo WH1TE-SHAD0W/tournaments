@@ -12,12 +12,12 @@ describe('PLT-002: public routes through the real app', () => {
   it('PLT-002 AC1/AC2: GET /api/public/tournament answers without a sign-in, with public fields only and no-store; nothing admin lives under /api/public', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await db.insert(tournaments).values({
+      await db.insert(tournaments).values({ id: 'current',
         name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{"s":1}',
         registrationKeyHash: 'reg-hash-secret', refereePinHash: 'pin-hash-secret', pinVersion: 3,
       });
       await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži', stage: 'group_stage' });
-      const [p] = await db.insert(players).values({
+      const [p] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Ján Mrkvička', age: 31, sex: 'M', phone: '+421900111222', email: 'jan@example.test', personalTokenHash: 'token-hash-secret',
       }).returning();
       await db.insert(matches).values({

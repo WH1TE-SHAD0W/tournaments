@@ -36,7 +36,7 @@ async function setup(db: TestDb) {
 }
 
 async function seed(db: TestDb) {
-  const [t] = await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' }).returning();
+  const [t] = await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' }).returning();
   await db.insert(divisions).values([
     { id: 'div-a', tournamentId: t.id, name: 'Muži 18-35', stage: 'group_stage' },
     { id: 'div-pool', tournamentId: t.id, name: 'Deti', stage: 'pool' },
@@ -50,7 +50,7 @@ async function seed(db: TestDb) {
     { id: 'tx', tournamentId: t.id, label: '5', status: 'out_of_service' },
   ]);
   const ps = await db.insert(players).values(
-    NAMES.map((name, i) => ({ name, age: 20 + i, sex: 'M', phone: '+421900000000', email: `p${i}@example.test`, personalTokenHash: `h${i}` })),
+    NAMES.map((name, i) => ({ tournamentId: 'current', name, age: 20 + i, sex: 'M', phone: '+421900000000', email: `p${i}@example.test`, personalTokenHash: `h${i}` })),
   ).returning();
   const [p0, p1, p2, p3, p4, p5, p6, p7] = ps.map((p) => p.id);
   const base = { divisionId: 'div-a', groupId: 'grp-a', round: 1 };

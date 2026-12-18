@@ -28,7 +28,7 @@ async function world(db: Db, tableCount = 3) {
   for (let i = 0; i < 12; i++) {
     const id = randomUUID();
     pids.push(id);
-    await db.insert(players).values({ id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
+    await db.insert(players).values({ tournamentId: 'current', id, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${id}` });
   }
   const mk = async (a: number, b: number, tableId: string | null, pos: number | null, status: Status = 'scheduled') => {
     const id = randomUUID();
@@ -74,7 +74,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A' });
       for (let i = 0; i < 4; i++) {
         const pid = randomUUID();
-        await db.insert(players).values({ id: pid, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
+        await db.insert(players).values({ tournamentId: 'current', id: pid, name: `Hráč ${i}`, age: 30, sex: 'M', divisionId: divId, personalTokenHash: `h-${pid}` });
         await db.insert(groupMemberships).values({ id: randomUUID(), groupId, playerId: pid, position: i + 1 });
       }
       await createDivisionsService().lockDivisionGroupsAndGenerateFixtures(db, divId);

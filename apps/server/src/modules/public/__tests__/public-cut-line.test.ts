@@ -16,7 +16,7 @@ type Rule = { qualifiersMode?: 'per_group' | 'total'; qualifiersCount?: number; 
 const NAMES = ['Jozef Horváth', 'Mária Kováčová', 'Peter Novák', 'Lucia Szabová', 'Martin Tóth', 'Zuzana Balážová', 'Ján Varga', 'Katarína Molnárová'];
 
 async function seed(db: Db, rule: Rule) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
   });
@@ -31,7 +31,7 @@ async function addGroups(db: Db, groupCount: number, size: number): Promise<stri
   const out: string[][] = [];
   for (let g = 0; g < groupCount; g++) {
     const letter = String.fromCharCode(65 + g);
-    const rows = await db.insert(players).values(Array.from({ length: size }, (_, i) => ({
+    const rows = await db.insert(players).values(Array.from({ length: size }, (_, i) => ({ tournamentId: 'current',
       name: `${NAMES[i % NAMES.length]} ${letter}`, age: 30, sex: 'M', personalTokenHash: `token-${letter}-${i}`,
     }))).returning();
     const ids = rows.map((r) => r.id);

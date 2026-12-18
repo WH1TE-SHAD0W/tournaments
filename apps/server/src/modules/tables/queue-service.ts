@@ -17,6 +17,7 @@ import {
 import { tables } from './schema.js';
 import { lockTableQueues, refillTableQueues } from './service.js';
 import type { QueueChangeInput } from './validation.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 /** What a refused change tells the admin: codes and opaque ids only, never prose or names (TAB-004 AC2). */
 export type QueueChangeReason =
@@ -98,9 +99,9 @@ export async function changeQueue(
   db: Db,
   input: QueueChangeInput,
   actorWho = 'admin@tournaments.sk',
-  tournamentId = 'current',
+  tournamentId?: string,
 ): Promise<MatchMutationResult<QueueChangeResult>> {
-  return runMatchMutation(db, (tx) => applyChange(tx, input, actorWho, tournamentId));
+  return runMatchMutation(db, async (tx) => applyChange(tx, input, actorWho, tournamentId ?? (await currentTournamentId(tx))));
 }
 
 async function applyChange(

@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
@@ -316,7 +317,7 @@ describe('REG-001 AC2, AC3 & PLT-001: Public registration window key verificatio
       // Put a division into group_stage to confirm late registrants still land in the shared pool
       await db.insert(divisions).values({
         id: 'div-running-1',
-        tournamentId: 'current',
+        tournamentId: theTournamentId,
         name: 'Muži',
         stage: 'group_stage',
       });

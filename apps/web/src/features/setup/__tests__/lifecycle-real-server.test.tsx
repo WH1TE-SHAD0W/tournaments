@@ -24,6 +24,8 @@ let updateTournamentDetails: typeof import('../../../../../server/src/modules/to
 let tournaments: typeof import('../../../../../server/src/modules/tournament/schema').tournaments;
 let auditEntries: typeof import('../../../../../server/src/modules/audit/schema').auditEntries;
 let eq: typeof import('../../../../../server/node_modules/drizzle-orm').eq;
+/** The stored tournament's id, read in the query itself (generated since #1024). */
+let theTournamentId: typeof import('../../../../../server/src/lib/test-tournament').theTournamentId;
 let db: Server['db'];
 let cookie = '';
 let oldDbUrl: string | undefined;
@@ -58,7 +60,7 @@ async function renderScreen() {
 }
 
 async function statusInDb(): Promise<string> {
-  const [row] = await db.select().from(tournaments).where(eq(tournaments.id, 'current')).limit(1);
+  const [row] = await db.select().from(tournaments).where(eq(tournaments.id, theTournamentId)).limit(1);
   return row.status;
 }
 
@@ -86,6 +88,7 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
     ({ eq } = await import('../../../../../server/node_modules/drizzle-orm'));
     ({ updateTournamentDetails } = await import('../../../../../server/src/modules/tournament/service'));
     ({ tournaments } = await import('../../../../../server/src/modules/tournament/schema'));
+    ({ theTournamentId } = await import('../../../../../server/src/lib/test-tournament'));
     ({ auditEntries } = await import('../../../../../server/src/modules/audit/schema'));
     database = await createTestDatabase();
     db = database.db;
@@ -96,7 +99,7 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
     const auth = createAuth(database.db);
     const email = 'admin.lifecycle@example.test';
     await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Správca Test' }, asResponse: false });
-    await database.db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+    await database.db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
     const signin = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
     cookie = (signin.headers.get('set-cookie') || '').split(';')[0];
     expect(cookie).not.toBe('');
@@ -133,7 +136,7 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
   beforeEach(async () => {
     // Every test starts with a draft tournament and the window closed. The status is set directly: no route moves it back.
     await updateTournamentDetails(db, { registrationAction: 'close' }, 'admin.lifecycle@example.test');
-    await db.update(tournaments).set({ status: 'Draft' }).where(eq(tournaments.id, 'current'));
+    await db.update(tournaments).set({ status: 'Draft' }).where(eq(tournaments.id, theTournamentId));
     for (const what of ['tournament.start', 'tournament.complete']) baseline.set(what, await auditCount(what));
   });
 
@@ -159,7 +162,7 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
   });
 
   it30('ADM-002 AC2: complete moves Running to Completed, and the open registration window stays open (nothing is gated on the status)', async () => {
-    await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, 'current'));
+    await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, theTournamentId));
     const opened = await sendRegistrationAction('open', (await fetchSetup()).version, globalThis.crypto.randomUUID());
     expect(opened.registrationOpen).toBe(true);
     const client = await renderScreen();
@@ -175,9 +178,9 @@ describe('ADM-002 AC2: the tournament lifecycle against the real server', () => 
   });
 
   it30('ADM-002 AC2: refused twice: a start on a running tournament and a complete on a draft are both refused with INVALID_STATE and change nothing', async () => {
-    await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, 'current'));
+    await db.update(tournaments).set({ status: 'Running' }).where(eq(tournaments.id, theTournamentId));
     await expect(startTournament(globalThis.crypto.randomUUID())).rejects.toMatchObject({ status: 400, code: 'INVALID_STATE' });
-    await db.update(tournaments).set({ status: 'Draft' }).where(eq(tournaments.id, 'current'));
+    await db.update(tournaments).set({ status: 'Draft' }).where(eq(tournaments.id, theTournamentId));
     await expect(completeTournament(globalThis.crypto.randomUUID())).rejects.toMatchObject({ status: 400, code: 'INVALID_STATE' });
     expect(await statusInDb()).toBe('Draft');
     expect(await auditSince('tournament.start')).toBe(0);

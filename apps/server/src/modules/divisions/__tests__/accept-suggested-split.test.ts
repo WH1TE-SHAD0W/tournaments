@@ -31,7 +31,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       const p1Id = randomUUID();
       const p2Id = randomUUID();
       await db.insert(players).values([
-        {
+        { tournamentId: 'current',
           id: p1Id,
           name: 'Ján Kováč',
           age: 24,
@@ -41,7 +41,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           divisionId: null,
           personalTokenHash: 'tok-accept-1',
         },
-        {
+        { tournamentId: 'current',
           id: p2Id,
           name: 'Mária Horváthová',
           age: 28,
@@ -159,7 +159,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       const pEditedViaPlayerApiId = randomUUID();
 
       await db.insert(players).values([
-        {
+        { tournamentId: 'current',
           id: pAutoId,
           name: 'Peter Auto',
           age: 22,
@@ -169,7 +169,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           divisionId: null,
           personalTokenHash: 'tok-m-1',
         },
-        {
+        { tournamentId: 'current',
           id: pEditedId,
           name: 'Tomáš Upravený',
           age: 25,
@@ -179,7 +179,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           divisionId: null,
           personalTokenHash: 'tok-m-2',
         },
-        {
+        { tournamentId: 'current',
           id: pIgnoredId,
           name: 'Lukáš Ignorovaný',
           age: 27,
@@ -189,7 +189,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           divisionId: null,
           personalTokenHash: 'tok-m-3',
         },
-        {
+        { tournamentId: 'current',
           id: pManualMovedId,
           name: 'Marek Presunutý',
           age: 30,
@@ -199,7 +199,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           divisionId: null,
           personalTokenHash: 'tok-m-4',
         },
-        {
+        { tournamentId: 'current',
           id: pEditedViaPlayerApiId,
           name: 'Zuzana Upravená',
           age: 29,
@@ -379,7 +379,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
       const activeId = randomUUID();
       const withdrawnId = randomUUID();
       await db.insert(players).values([
-        {
+        { tournamentId: 'current',
           id: activeId,
           name: 'Adam Aktívny',
           age: 20,
@@ -388,7 +388,7 @@ describe('DIV-002 AC2-3 & PLT-001: Accept or edit the suggested division split',
           source: 'admin',
           personalTokenHash: 'tok-v-1',
         },
-        {
+        { tournamentId: 'current',
           id: withdrawnId,
           name: 'Filip Odhlásený',
           age: 20,

@@ -16,7 +16,7 @@ describe('ADM-001 AC2: the admin console frame against the real server', () => {
     expect(none.status).toBe(404);
     expect(Object.keys((await none.json()) as object)).toEqual(['code']);
 
-    await h.db.insert(tournaments).values({
+    await h.db.insert(tournaments).values({ id: 'current',
       name: 'Rally Open',
       date: '2026-12-29',
       venue: 'Bratislava',

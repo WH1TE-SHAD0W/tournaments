@@ -73,7 +73,7 @@ describe('Auth Schema (ADM-001)', () => {
     }
   });
 
-  it("ADM-001 AC2: user table has role column defaulting to 'admin' (non-null)", async () => {
+  it("ADM-001 AC2: user table has role column defaulting to 'organiser' (non-null; ADM-010 since #1024)", async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const now = new Date();
@@ -89,7 +89,8 @@ describe('Auth Schema (ADM-001)', () => {
         })
         .returning();
 
-      expect(insertedUser.role).toBe('admin');
+      expect(insertedUser.role).toBe('organiser');
+      expect(insertedUser.approvalStatus).toBe('pending');
 
       // Test explicit override if needed or verify non-null constraint
       const [customUser] = await db
@@ -99,13 +100,13 @@ describe('Auth Schema (ADM-001)', () => {
           name: 'Custom Admin',
           email: 'custom.admin@example.test',
           emailVerified: true,
-          role: 'admin',
+          role: 'platform_admin',
           createdAt: now,
           updatedAt: now,
         })
         .returning();
 
-      expect(customUser.role).toBe('admin');
+      expect(customUser.role).toBe('platform_admin');
     } finally {
       await cleanup();
     }

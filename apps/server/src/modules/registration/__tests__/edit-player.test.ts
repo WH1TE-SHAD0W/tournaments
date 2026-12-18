@@ -1,3 +1,5 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
+import { getOrCreateTournament } from '../../tournament/service.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
@@ -10,6 +12,7 @@ import { eq } from 'drizzle-orm';
 describe('REG-007, PLT-001: Edit player API', () => {
   it('REG-007 AC1 & AC3, PLT-001 AC1, AC2, AC4: Admin can edit any player field, validating input, writing audit entry with before/after state (minus secrets), and supporting idempotency', async () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
+    await getOrCreateTournament(db); // players need a tournament since #1024
     try {
       const oldDbUrl = process.env.DATABASE_URL;
       process.env.DATABASE_URL = connectionString;
@@ -26,7 +29,7 @@ describe('REG-007, PLT-001: Edit player API', () => {
 
       await db
         .update(user)
-        .set({ role: 'admin', emailVerified: true })
+        .set({ role: 'platform_admin', emailVerified: true })
         .where(eq(user.email, 'admin@example.test'));
 
       const signInAdminRes = await testAuth.api.signInEmail({
@@ -41,7 +44,7 @@ describe('REG-007, PLT-001: Edit player API', () => {
       const app = createApp({ db });
 
       // Insert test player
-      const [insertedPlayer] = await db.insert(players).values({
+      const [insertedPlayer] = await db.insert(players).values({ tournamentId: theTournamentId,
         name: 'Peter Malý',
         age: 22,
         sex: 'M',

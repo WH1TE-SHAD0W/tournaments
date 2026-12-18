@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Since #1024 a tournament's id is generated: fixtures read the stored one in the insert.
+import { theTournamentId } from '../../../../../server/src/lib/test-tournament';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import type { createApp as CreateApp } from '../../../../../server/src/app';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
@@ -112,7 +114,7 @@ describe('SCO-007 AC1 to AC3: a whole match from the scoring screen to the list,
     await database.db.insert(tables).values({ id: 't1', tournamentId: t.id, label: '1' });
     const ps = await database.db
       .insert(players)
-      .values(['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ name, age: 30 + i, sex: 'M', phone: '+421 900 000 000', email: `f${i}@example.test`, personalTokenHash: `test-hash-f${i}` })))
+      .values(['Jozef Horváth', 'Mária Kováčová'].map((name, i) => ({ tournamentId: theTournamentId, name, age: 30 + i, sex: 'M', phone: '+421 900 000 000', email: `f${i}@example.test`, personalTokenHash: `test-hash-f${i}` })))
       .returning();
     playerIds = [ps[0].id, ps[1].id];
     app = createApp({ db: database.db });

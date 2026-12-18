@@ -63,7 +63,7 @@ describe('ADM-008: printable diplomas for a division placed players', () => {
       expect((await get('d-k/diplomas.pdf')).status).toBe(409);
       expect((await get('nie-je/diplomas.pdf')).status).toBe(404);
       expect((await get('d-m/diplomas.pdf', '')).status).toBe(401);
-      const referee = await signIn(db, 'referee@example.test', 'referee');
+      const referee = await signIn(db, 'referee@example.test', 'organiser');
       expect((await get('d-m/diplomas.pdf', referee)).status).toBe(401);
     });
   });

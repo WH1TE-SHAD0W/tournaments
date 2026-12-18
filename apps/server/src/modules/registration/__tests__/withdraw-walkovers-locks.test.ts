@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import pkg from 'pg';
@@ -23,11 +24,11 @@ const ADMIN = 'admin@example.test';
 async function world(db: TestDb) {
   await getOrCreateTournament(db);
   await db.insert(divisions).values([
-    { id: 'div-a', tournamentId: 'current', name: 'Muži A', stage: 'group_stage' },
-    { id: 'div-b', tournamentId: 'current', name: 'Muži B', stage: 'pool' },
+    { id: 'div-a', tournamentId: theTournamentId, name: 'Muži A', stage: 'group_stage' },
+    { id: 'div-b', tournamentId: theTournamentId, name: 'Muži B', stage: 'pool' },
   ]);
   await db.insert(groups).values([{ id: 'grp-a', divisionId: 'div-a', name: 'A', locked: true }]);
-  await db.insert(tables).values([{ id: 't1', tournamentId: 'current', label: '1' }]);
+  await db.insert(tables).values([{ id: 't1', tournamentId: theTournamentId, label: '1' }]);
 }
 
 let n = 0;
@@ -35,7 +36,7 @@ async function player(db: TestDb, group?: string): Promise<string> {
   n += 1;
   const [p] = await db
     .insert(players)
-    .values({ name: 'Ján Varga', age: 30, sex: 'M', email: `lock${n}@example.test`, personalTokenHash: `test-hash-not-real-lock-${n}`, divisionId: 'div-a', status: 'active' })
+    .values({ tournamentId: theTournamentId, name: 'Ján Varga', age: 30, sex: 'M', email: `lock${n}@example.test`, personalTokenHash: `test-hash-not-real-lock-${n}`, divisionId: 'div-a', status: 'active' })
     .returning();
   if (group) await db.insert(groupMemberships).values({ id: randomUUID(), groupId: group, playerId: p.id, position: n });
   return p.id;
@@ -85,7 +86,7 @@ describe('DIV-009 AC2 / PLT-001 AC3: a withdrawal ordered against the other writ
       const P = await player(db, 'grp-a');
       const M = await addMatch(db, W, P);
       await holder.query('BEGIN');
-      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       await holder.query("UPDATE matches SET status = 'in_play', referee_name = 'Martin Tóth' WHERE id = $1", [M]);
       await holder.query("UPDATE tables SET status = 'in_play' WHERE id = 't1'");
       const pending = withdrawPlayer(db, W, ADMIN);
@@ -111,7 +112,7 @@ describe('DIV-009 AC2 / PLT-001 AC3: a withdrawal ordered against the other writ
       const P = await player(db, 'grp-a');
       const M = await addMatch(db, W, P, 'scheduled');
       await holder.query('BEGIN');
-      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       await holder.query("UPDATE matches SET status = 'completed', winner_id = $2 WHERE id = $1", [M, P]);
       const pending = withdrawPlayer(db, W, ADMIN);
       await waitUntil(db, WAITING_ADVISORY);
@@ -164,7 +165,7 @@ describe('DIV-009 AC2 / PLT-001 AC3: a withdrawal ordered against the other writ
     try {
       await world(db);
       const W = await player(db);
-      await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'Muži C', stage: 'pool' }).catch(() => undefined);
+      await db.insert(divisions).values({ id: 'div-c', tournamentId: theTournamentId, name: 'Muži C', stage: 'pool' }).catch(() => undefined);
       await holder.query('BEGIN');
       await holder.query("SELECT pg_advisory_xact_lock(hashtext('division-groups:div-a'))");
       const withdraw = withdrawPlayer(db, W, ADMIN);
@@ -247,7 +248,7 @@ describe('DIV-009 AC2 / PLT-001 AC3: a withdrawal ordered against the other writ
       const P = await player(db, 'grp-a');
       const M = await addMatch(db, W, P, 'scheduled', null, null);
       await holder.query('BEGIN');
-      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       const err = await withdrawPlayer(db, W, ADMIN).then(
         () => null,
         (e: unknown) => e as AppError,

@@ -16,7 +16,7 @@ import { z } from 'zod';
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function seed(db: TestDb) {
-  const [t] = await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' }).returning();
+  const [t] = await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'hash' }).returning();
   await db.insert(divisions).values({ id: 'div-1', tournamentId: t.id, name: 'Open' });
   await db.insert(matches).values({ id: 'match-1', divisionId: 'div-1', round: 1, status: 'in_play', lockDeviceId: 'device-secret-1', lockExpiry: new Date(Date.now() + 60000) });
 }

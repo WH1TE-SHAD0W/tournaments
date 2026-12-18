@@ -32,7 +32,7 @@ async function setup(aCount = 8, bCount = 8, groupSize = 4) {
     for (let i = 0; i < count; i++) {
       const id = randomUUID();
       ids[div].push(id);
-      await db.insert(players).values({ id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
+      await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i % NAMES.length], age: 25, sex: 'male', divisionId: div, status: 'active', source: 'admin', personalTokenHash: `hash-${id}` });
     }
     await service.runDivisionDraw(db, div, { seed: 1 });
     await service.lockDivisionGroupsAndGenerateFixtures(db, div);
@@ -263,7 +263,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
         const mover = target.playerAId!;
         // The start as SCO-003 does it: the table-queue lock first, then the match row, then the state change.
         const fakeStart = db.transaction(async (tx) => {
-          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))`);
           const [row] = await tx.select().from(matches).where(eq(matches.id, target.id)).for('update').limit(1);
           if (!row) return 'gone';
           await tx.update(matches).set({ status: 'in_play' }).where(eq(matches.id, target.id));
@@ -294,7 +294,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       const mover = (await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, g1.id)))[0].playerId;
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))`);
       let done = false;
       const pending = service.movePlayer(db, { playerId: mover, targetGroupId: g2.id }).then((r) => {
         done = true;
@@ -381,7 +381,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       // Pool source: no groups at all.
       await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 });
       const poolPlayer = randomUUID();
-      await db.insert(players).values({ id: poolPlayer, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-pool' });
+      await db.insert(players).values({ tournamentId: 'current', id: poolPlayer, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-pool' });
       expect(await failure(service.movePlayersDivision(db, { playerId: poolPlayer, targetDivisionId: 'div-b' }))).toMatchObject({ status: 400, field: 'targetGroupId' });
       await service.movePlayersDivision(db, { playerId: poolPlayer, targetDivisionId: 'div-b', targetGroupId: bg.id });
       expect(await groupOf(db, poolPlayer)).toBe(bg.id);
@@ -393,7 +393,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       for (let i = 0; i < 4; i++) {
         const id = randomUUID();
         drawn.push(id);
-        await db.insert(players).values({ id, name: NAMES[i], age: 30, sex: 'male', divisionId: 'div-d', status: 'active', source: 'admin', personalTokenHash: `h-d-${i}` });
+        await db.insert(players).values({ tournamentId: 'current', id, name: NAMES[i], age: 30, sex: 'male', divisionId: 'div-d', status: 'active', source: 'admin', personalTokenHash: `h-d-${i}` });
       }
       await service.runDivisionDraw(db, 'div-d', { seed: 1 });
       expect(await groupOf(db, drawn[0])).toBeDefined();
@@ -414,7 +414,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
       await db.insert(divisions).values({ id: 'div-c', tournamentId: 'current', name: 'div-c', groupSize: 4 });
       for (const status of ['withdrawn', 'waitlist', 'pending'] as const) {
         const id = randomUUID();
-        await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status, source: 'admin', personalTokenHash: `h-${status}` });
+        await db.insert(players).values({ tournamentId: 'current', id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status, source: 'admin', personalTokenHash: `h-${status}` });
         expect(await failure(service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-b', targetGroupId: bg.id }))).toMatchObject({ status: 400, field: 'playerId' });
         expect(await groupOf(db, id)).toBeUndefined();
       }
@@ -469,7 +469,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
         { id: 'div-d', tournamentId: 'current', name: 'div-d', groupSize: 4 },
       ]);
       const id = randomUUID();
-      await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-c' });
+      await db.insert(players).values({ tournamentId: 'current', id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: 'div-c', status: 'active', source: 'admin', personalTokenHash: 'h-c' });
       expect(await failure(service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-d', targetGroupId: 'some-group' }))).toMatchObject({ status: 400, field: 'targetGroupId' });
       expect((await db.select().from(players).where(eq(players.id, id)))[0].divisionId).toBe('div-c');
     } finally {
@@ -515,7 +515,7 @@ describe('DIV-003 AC2 & DIV-008 AC3: moving an unplayed player after the lock', 
     try {
       const [bg] = await db.select().from(groups).where(eq(groups.divisionId, 'div-b'));
       const id = randomUUID();
-      await db.insert(players).values({ id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: null, status: 'active', source: 'admin', personalTokenHash: 'h-pool-null' });
+      await db.insert(players).values({ tournamentId: 'current', id, name: 'Rastislav Šimko', age: 30, sex: 'male', divisionId: null, status: 'active', source: 'admin', personalTokenHash: 'h-pool-null' });
       await service.movePlayersDivision(db, { playerId: id, targetDivisionId: 'div-b', targetGroupId: bg.id });
       expect((await db.select().from(players).where(eq(players.id, id)))[0].divisionId).toBe('div-b');
       expect(await groupOf(db, id)).toBe(bg.id);

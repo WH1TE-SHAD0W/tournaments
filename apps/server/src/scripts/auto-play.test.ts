@@ -28,7 +28,7 @@ const GROUP_B = ['Lucia Szabová', 'Martin Tóth', 'Zuzana Balážová'];
 
 /** A tournament in its group stage: one division, two locked groups with their Berger fixtures dealt to two tables. */
 async function seedTournament(db: Db) {
-  await db.insert(tournaments).values({
+  await db.insert(tournaments).values({ id: 'current',
     name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{}',
     registrationKeyHash: 'test-reg-hash', refereePinHash: await hashPin(PIN), pinVersion: 1,
   });
@@ -43,7 +43,7 @@ async function seedTournament(db: Db) {
     await db.insert(groups).values({ id: g, divisionId: 'd1', name: g === 'ga' ? 'A' : 'B' });
     for (const [i, name] of names.entries()) {
       const id = randomUUID();
-      await db.insert(players).values({ id, name, age: 30, sex: 'M', divisionId: 'd1', personalTokenHash: `test-token-${id}` });
+      await db.insert(players).values({ tournamentId: 'current', id, name, age: 30, sex: 'M', divisionId: 'd1', personalTokenHash: `test-token-${id}` });
       await db.insert(groupMemberships).values({ id: randomUUID(), groupId: g, playerId: id, position: i + 1 });
     }
   }
@@ -90,7 +90,7 @@ function fastOptions(baseUrl: string, lines: string[], extra: Partial<AutoPlayOp
 async function adminCookie(db: Db): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
   const res = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') ?? '';
 }

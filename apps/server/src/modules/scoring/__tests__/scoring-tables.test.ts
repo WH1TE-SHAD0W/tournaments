@@ -12,7 +12,7 @@ describe('Match and Game Tables (DIV-008, DIV-010)', () => {
   it('DIV-008 AC1: should create matches in Berger order with group, stage, round, player references, and status', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Slovenský Turnaj',
         date: '2026-12-29',
         venue: 'Bratislava',
@@ -35,14 +35,14 @@ describe('Match and Game Tables (DIV-008, DIV-010)', () => {
         name: 'Skupina A',
       }).returning();
 
-      const [p1] = await db.insert(players).values({
+      const [p1] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Ján Mrkvicka',
         age: 25,
         sex: 'M',
         personalTokenHash: 'hash1',
       }).returning();
 
-      const [p2] = await db.insert(players).values({
+      const [p2] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Peter Novák',
         age: 30,
         sex: 'M',
@@ -86,7 +86,7 @@ describe('Match and Game Tables (DIV-008, DIV-010)', () => {
   it('DIV-010 AC3: should store game (set) points, matchId, index, and timestamps', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const [t] = await db.insert(tournaments).values({
+      const [t] = await db.insert(tournaments).values({ id: 'current',
         name: 'Slovenský Turnaj',
         date: '2026-12-29',
         venue: 'Bratislava',
@@ -103,14 +103,14 @@ describe('Match and Game Tables (DIV-008, DIV-010)', () => {
         name: 'Muži',
       }).returning();
 
-      const [p1] = await db.insert(players).values({
+      const [p1] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Ján Mrkvicka',
         age: 25,
         sex: 'M',
         personalTokenHash: 'hash1',
       }).returning();
 
-      const [p2] = await db.insert(players).values({
+      const [p2] = await db.insert(players).values({ tournamentId: 'current',
         name: 'Peter Novák',
         age: 30,
         sex: 'M',

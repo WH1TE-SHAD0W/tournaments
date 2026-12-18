@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
@@ -27,7 +28,7 @@ let n = 0;
 async function signInAdmin(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -51,7 +52,7 @@ async function world(db: Db) {
   await db.insert(groups).values({ id: 'grp-a', divisionId: 'div-a', name: 'A', locked: true });
   const ps = await db
     .insert(players)
-    .values(['Jozef Horváth', 'Mária Kováčová', 'Peter Novák', 'Lucia Szabová'].map((name, i) => ({ name, age: 30, sex: 'M', personalTokenHash: `h${i}` })))
+    .values(['Jozef Horváth', 'Mária Kováčová', 'Peter Novák', 'Lucia Szabová'].map((name, i) => ({ tournamentId: theTournamentId, name, age: 30, sex: 'M', personalTokenHash: `h${i}` })))
     .returning();
   const mk = async (tableId: string | null, status: 'scheduled' | 'called' | 'in_play' | 'completed' = 'called', a = 0, b = 1) => {
     const id = randomUUID();

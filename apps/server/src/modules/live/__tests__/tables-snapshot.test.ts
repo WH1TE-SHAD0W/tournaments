@@ -36,7 +36,7 @@ function appFor(db: Db) {
  * t02 only has a scheduled match, t03 is out of service, t04 to t10 are free and empty.
  */
 async function seed(db: Db, withTournament = true) {
-  if (withTournament) await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
+  if (withTournament) await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
   await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži' });
   await db.insert(tables).values(
     Array.from({ length: 10 }, (_, i) => {
@@ -49,7 +49,7 @@ async function seed(db: Db, withTournament = true) {
     }),
   );
   await db.insert(players).values(
-    NAMES.map((name, i) => ({ id: pid(i), name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret' })),
+    NAMES.map((name, i) => ({ tournamentId: 'current', id: pid(i), name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret' })),
   );
   await db.insert(matches).values([
     { id: 'm-live', divisionId: 'd1', round: 1, playerAId: pid(0), playerBId: pid(1), tableId: 't01', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Martin Tóth', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
@@ -110,7 +110,7 @@ describe('PLT-002 AC1, AC2 / DSH-002 AC1: GET /api/public/tables', () => {
   it('PLT-002 AC1: no tables at all answers an empty list; the same match shape as the single table', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'x' });
+      await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'x' });
       const app = appFor(db);
       expect(await (await app.request('/api/public/tables')).json()).toEqual({ tables: [] });
       await seed(db, false);

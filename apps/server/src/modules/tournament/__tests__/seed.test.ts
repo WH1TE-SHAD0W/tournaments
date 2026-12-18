@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { seedTournament, SEED_EXISTING_TOURNAMENT_MESSAGE } from '../seed.js';
@@ -10,7 +11,7 @@ describe('Tournament Seed Script (PLT-011)', () => {
     try {
       await seedTournament(connectionString);
 
-      const [stored] = await db.select().from(tournaments).where(eq(tournaments.id, 'current'));
+      const [stored] = await db.select().from(tournaments).where(eq(tournaments.id, theTournamentId));
 
       expect(stored).toBeDefined();
       expect(stored.name).toBe('Slovenský pohár 2026');
@@ -55,7 +56,7 @@ describe('Tournament Seed Script (PLT-011)', () => {
       await db
         .update(tournaments)
         .set({ name: 'Turnaj v behu', venue: 'Košice', status: 'Running' })
-        .where(eq(tournaments.id, 'current'));
+        .where(eq(tournaments.id, theTournamentId));
       const [before] = await db.select().from(tournaments);
 
       await expect(seedTournament(connectionString)).rejects.toThrow(SEED_EXISTING_TOURNAMENT_MESSAGE);
@@ -71,7 +72,7 @@ describe('Tournament Seed Script (PLT-011)', () => {
     const { connectionString, db, cleanup } = await createTestDatabase();
     try {
       await seedTournament(connectionString);
-      await db.update(tournaments).set({ name: 'Turnaj v behu' }).where(eq(tournaments.id, 'current'));
+      await db.update(tournaments).set({ name: 'Turnaj v behu' }).where(eq(tournaments.id, theTournamentId));
 
       await seedTournament(connectionString, { replace: true });
 

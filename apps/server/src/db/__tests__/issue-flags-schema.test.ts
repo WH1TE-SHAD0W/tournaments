@@ -10,7 +10,7 @@ describe('SCO-010 AC3: issue_flags table (migration 0013, #184)', () => {
   it('SCO-010 AC3: stores kind, referee name, table, match and times; a deleted table or match sets the link to null; open means resolved_at is null', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await db.insert(tournaments).values({
+      await db.insert(tournaments).values({ id: 'current',
         name: 'Rally', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', settings: '{}',
         registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
       });

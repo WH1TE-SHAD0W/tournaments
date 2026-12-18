@@ -17,7 +17,6 @@ describe('Tournament Table (ADM-002)', () => {
         registrationKeyHash: 'reg_hash_abc123',
         refereePinHash: 'pin_hash_xyz789',
         pinVersion: 1,
-        singletonKey: true as const,
       };
 
       await db.insert(tournaments).values(newTournament);
@@ -37,7 +36,7 @@ describe('Tournament Table (ADM-002)', () => {
     }
   });
 
-  it('ADM-002 AC3: enforces single-tournament-at-a-time constraint via unique singleton key', async () => {
+  it('ADM-002 AC3: many tournaments exist at once (no singleton key)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       await db.insert(tournaments).values({
@@ -48,21 +47,19 @@ describe('Tournament Table (ADM-002)', () => {
         status: 'Draft',
         settings: '{}',
         refereePinHash: 'hash1',
-        singletonKey: true,
       });
 
-      await expect(
-        db.insert(tournaments).values({
-          id: 'second',
-          name: 'Druhý turnaj',
-          date: '2026-12-30',
-          venue: 'Košice',
-          status: 'Draft',
-          settings: '{}',
-          refereePinHash: 'hash2',
-          singletonKey: true,
-        })
-      ).rejects.toThrow();
+      await db.insert(tournaments).values({
+        id: 'second',
+        name: 'Druhý turnaj',
+        date: '2026-12-30',
+        venue: 'Košice',
+        status: 'Draft',
+        settings: '{}',
+        refereePinHash: 'hash2',
+      });
+      const rows = await db.select({ id: tournaments.id }).from(tournaments);
+      expect(rows.map((r) => r.id).sort()).toEqual(['current', 'second']);
     } finally {
       await cleanup();
     }

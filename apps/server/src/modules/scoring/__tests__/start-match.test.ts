@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
@@ -51,7 +52,7 @@ async function setup(db: TestDb): Promise<Fixture> {
     { id: 'tx', tournamentId: t.id, label: '4', status: 'out_of_service' },
   ]);
   const ps = await db.insert(players).values(
-    NAMES.map((name, i) => ({ name, age: 20 + i, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
+    NAMES.map((name, i) => ({ tournamentId: theTournamentId, name, age: 20 + i, sex: 'M', email: `p${i}@example.test`, personalTokenHash: `test-hash-not-real-${i}` })),
   ).returning();
   const p = ps.map((x) => x.id);
   const m: Record<string, string> = {};
@@ -307,7 +308,7 @@ describe('SCO-003: starting a match', () => {
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
       // The tournament's queue lock (the one modules/tables takes), not a private lock.
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))`);
       let done = false;
       const pending = startMatch(db, f.m.called, startBody(), LONG_WAIT).then((r) => {
         done = true;
@@ -365,7 +366,7 @@ describe('SCO-003: starting a match', () => {
       // from a second connection; the start must then see the table out of service and refuse.
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))`);
       // Version 2: the first start took this match's call back and raised its version.
       const pending = startMatch(db, f.m['p0-other-table'], startBody({ deviceId: 'device-2', version: 2 }), LONG_WAIT);
       for (let i = 0; i < 200; i++) {
@@ -391,7 +392,7 @@ describe('SCO-003: starting a match', () => {
       const f = await setup(db);
       const holder = await db.$client.connect();
       await holder.query('BEGIN');
-      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:current'))`);
+      await holder.query(`SELECT pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))`);
       // Direct call with a short wait: a typed 503 error, nothing written.
       await expect(startMatch(db, f.m.called, startBody(), { lockTimeoutMs: 100 })).rejects.toMatchObject({ status: 503, code: 'SERVER_BUSY' });
       // Through the route (3 second default wait).

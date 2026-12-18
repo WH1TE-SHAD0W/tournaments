@@ -1,3 +1,4 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import pkg from 'pg';
@@ -22,7 +23,7 @@ type TestDb = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function fixture(db: TestDb) {
   await getOrCreateTournament(db);
   const all = await db.select().from(divisions);
-  await db.insert(tables).values({ id: 't1', tournamentId: 'current', label: '1' });
+  await db.insert(tables).values({ id: 't1', tournamentId: theTournamentId, label: '1' });
   const mk = (name: string, age = 30) => addPlayerByHand(db, { name, age, sex: 'M' });
   return { division: all[0], other: all[1], all, mk };
 }
@@ -199,7 +200,7 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       const { division, mk } = await fixture(db);
       const auth = createAuth(db);
       await auth.api.signUpEmail({ body: { email: 'admin@example.test', password: 'Password123!', name: 'Admin User' }, asResponse: false });
-      await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
+      await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, 'admin@example.test'));
       const signIn = await auth.api.signInEmail({ body: { email: 'admin@example.test', password: 'Password123!' }, asResponse: true });
       const cookie = signIn.headers.get('set-cookie') || '';
       const app = createApp({ db });
@@ -241,13 +242,13 @@ describe('REG-004 AC2: a merge refused or ordered against other writers', () => 
       const holdsDivisionLock = (pid: number, divisionId: string) =>
         `select 1 from pg_locks where locktype = 'advisory' and granted and pid = ${pid} and ${advisoryKey(`division-groups:${divisionId}`)}`;
       const holdsQueueLock = (pid: number) =>
-        `select 1 from pg_locks where locktype = 'advisory' and granted and pid = ${pid} and ${advisoryKey('deal-table-queues:current')}`;
+        `select 1 from pg_locks where locktype = 'advisory' and granted and pid = ${pid} and (((classid::bigint << 32) | objid::bigint) = hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1))::bigint)`;
 
       // 1. The queue lock is busy: the merge waits for it with all division locks already held.
       const queueHolder = await connect(connectionString);
       holders.push(queueHolder);
       await queueHolder.query('BEGIN');
-      await queueHolder.query("select pg_advisory_xact_lock(hashtext('deal-table-queues:current'))");
+      await queueHolder.query("select pg_advisory_xact_lock(hashtext('deal-table-queues:' || (select id from tournaments order by id limit 1)))");
       const first = mergePlayers(db, keep.player.id, dup.player.id);
       pending.push(first);
       const [{ pid }] = (await waitUntil(db, NOT_GRANTED)) as { pid: number }[];

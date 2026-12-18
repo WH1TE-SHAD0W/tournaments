@@ -15,6 +15,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import { type AddPlayerInput, type EditPlayerInput, phoneValueSchema, emailValueSchema } from './validation.js';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 export function sanitizePlayerRecord(p: typeof players.$inferSelect | null) {
   if (!p) return null;
@@ -40,7 +41,6 @@ export interface WithdrawPlayerResult extends WithdrawalWalkoverCounts {
   player: NonNullable<ReturnType<typeof sanitizePlayerRecord>>;
 }
 
-const TOURNAMENT_ID = 'current';
 
 /**
  * DIV-009 (REG-007 AC3): withdraws a player. Before the groups lock he is taken out of his group and his division
@@ -76,7 +76,7 @@ export async function withdrawPlayer(db: Db, playerId: string, actorWho = 'admin
 }
 
 async function tournamentDivisionIds(db: Db): Promise<string[]> {
-  const rows = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, TOURNAMENT_ID));
+  const rows = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, await currentTournamentId(db)));
   return rows.map((d) => d.id).sort();
 }
 
@@ -90,7 +90,7 @@ async function withdrawInTx(db: Db, playerId: string, actorWho: string): Promise
     if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
     divisionIds = again;
   }
-  await lockTableQueues(tx, TOURNAMENT_ID);
+  await lockTableQueues(tx);
 
   const [existing] = await db.select().from(players).where(eq(players.id, playerId)).for('update').limit(1);
   if (!existing) return null;
@@ -303,6 +303,7 @@ async function createPlayerInPool(
       email: input.email ?? null,
       status: assignedStatus,
       source: options.source,
+      tournamentId: tournament.id, // ADM-011 item 7
       divisionId: null, // REG-006 AC1: new players always enter the shared pool
       personalTokenHash,
       isDuplicate: possibleDuplicates.length > 0,
@@ -737,6 +738,7 @@ export async function executeBulkImport(
         }
 
         toInsert.push({
+          tournamentId: tournament.id, // ADM-011 item 7
           name: row.name,
           age: row.age!,
           sex: row.sex!,

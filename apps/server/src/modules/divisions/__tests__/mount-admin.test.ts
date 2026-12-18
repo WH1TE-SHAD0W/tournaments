@@ -11,7 +11,7 @@ import { divisions } from '../schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
-async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -26,11 +26,11 @@ describe('DIV-006 AC2: divisions router is mounted under the admin API', () => {
       await db.insert(tournaments).values({ id: 'current', name: 'Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'dummy-hash' });
       await db.insert(divisions).values({ id: 'div-a', tournamentId: 'current', name: 'div-a', groupSize: 4 });
       const playerId = randomUUID();
-      await db.insert(players).values({ id: playerId, name: 'Ján Novák', age: 25, sex: 'male', divisionId: 'div-a', status: 'active', source: 'admin', personalTokenHash: 'h1' });
+      await db.insert(players).values({ tournamentId: 'current', id: playerId, name: 'Ján Novák', age: 25, sex: 'male', divisionId: 'div-a', status: 'active', source: 'admin', personalTokenHash: 'h1' });
 
       const app = createApp({ db });
-      const refereeCookie = await signIn(db, 'referee@example.test', 'referee');
-      const adminCookie = await signIn(db, 'admin@example.test', 'admin');
+      const refereeCookie = await signIn(db, 'referee@example.test', 'organiser');
+      const adminCookie = await signIn(db, 'admin@example.test', 'platform_admin');
       expect(refereeCookie).not.toBe('');
 
       // Every route of the divisions router.

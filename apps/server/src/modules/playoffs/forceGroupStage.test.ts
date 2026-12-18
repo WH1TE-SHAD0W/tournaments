@@ -214,7 +214,7 @@ describe('BRK-001 AC2: the admin records an unplayed match as a walkover or canc
       await addGroup(t.db, 'ga', [p.a1!, p.a2!]);
       const id = await unplayed(t.db, 'ga', p.a1!, p.a2!, 'scheduled');
       const app = createApp({ db: t.db });
-      const refereeCookie = await signIn(t.db, 'referee@example.test', 'referee');
+      const refereeCookie = await signIn(t.db, 'referee@example.test', 'organiser');
       for (const cookie of [undefined, refereeCookie]) {
         const headers = { 'Content-Type': 'application/json', 'x-request-id': randomUUID(), ...(cookie ? { Cookie: cookie } : {}) };
         expect((await app.request('/api/admin/playoffs/d1/unplayed-matches', { headers })).status).toBe(401);

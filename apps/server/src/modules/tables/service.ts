@@ -16,6 +16,7 @@ import { groups, groupMemberships } from '../divisions/group-schema.js';
 import { bergerRounds, swapBlockedHeads } from '@tournaments/rules';
 import type { QueuedMatch, QueueTable } from '@tournaments/rules';
 import { planDeal, type PlanGroup, type PlanMatch } from './deal-plan.js';
+import { currentTournamentId } from '../../lib/current-tournament.js';
 
 const ASSUMED_MATCH_MINUTES = 15;
 
@@ -79,7 +80,8 @@ export interface CalledMatch {
  * (event sequence), so a caller that holds a row lock and then waits for the advisory lock can
  * deadlock with it. Taking it twice in one transaction is harmless.
  */
-export async function lockTableQueues(tx: DbTransaction, tournamentId = 'current'): Promise<void> {
+export async function lockTableQueues(tx: DbTransaction, tournamentIdInput?: string): Promise<void> {
+  const tournamentId = tournamentIdInput ?? (await currentTournamentId(tx));
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`deal-table-queues:${tournamentId}`}))`);
 }
 
@@ -101,7 +103,7 @@ export async function refillTableQueues(
   // (`confirmPendingMoves`); what would be done is listed by `listPendingMoves`. A queue's own first match is
   // still called, because moving up a queue is not a refill or a swap (TAB-003 item 2, TAB-005 item 1).
   if (!options.confirmed) {
-    const tournamentId = options.tournamentId ?? 'current';
+    const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
     await lockTableQueues(tx, tournamentId);
     const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
     if (resolveTapToConfirm(tournament?.settings)) {
@@ -165,7 +167,7 @@ export async function swapBlockedQueueHeads(
   tx: DbTransaction,
   options: { tournamentId?: string; actorWho?: string; announce?: boolean; keepMatchIds?: readonly string[] } = {},
 ): Promise<{ swapped: SwappedHead[]; blocked: BlockedHead[]; affectedTableIds: string[] }> {
-  const tournamentId = options.tournamentId ?? 'current';
+  const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   await lockTableQueues(tx, tournamentId);
   const none = { swapped: [], blocked: [], affectedTableIds: [] };
 
@@ -292,7 +294,7 @@ export async function callCurrentMatches(
   tx: DbTransaction,
   options: { tournamentId?: string; tableIds?: readonly string[]; actorWho?: string; announce?: boolean } = {},
 ): Promise<{ called: CalledMatch[] }> {
-  const tournamentId = options.tournamentId ?? 'current';
+  const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   await lockTableQueues(tx, tournamentId);
 
   const tableRows = (await tx.select().from(tables).where(eq(tables.tournamentId, tournamentId))).sort((a, b) =>
@@ -493,7 +495,7 @@ async function dealIntoQueues(
   tx: DbTransaction,
   options: DealTableQueuesOptions & { assignOnly?: boolean } = {},
 ): Promise<DealTableQueuesResult> {
-  const tournamentId = options.tournamentId ?? 'current';
+  const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   const actorWho = options.actorWho ?? 'system';
   const empty: DealTableQueuesResult = { assigned: [], affectedTableIds: [] };
 
@@ -699,7 +701,7 @@ class DryRun extends Error {
  * moves). Takes the queue lock, so the list is consistent with the queues at one moment.
  */
 export async function listPendingMoves(tx: DbTransaction, options: { tournamentId?: string } = {}): Promise<PendingMoves> {
-  const tournamentId = options.tournamentId ?? 'current';
+  const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   await lockTableQueues(tx, tournamentId);
   const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
   if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -738,7 +740,7 @@ export async function confirmPendingMoves(
   version: string,
   options: { tournamentId?: string; actorWho?: string } = {},
 ): Promise<ConfirmPendingResult> {
-  const tournamentId = options.tournamentId ?? 'current';
+  const tournamentId = options.tournamentId ?? (await currentTournamentId(tx));
   const actorWho = options.actorWho ?? 'system';
   await lockTableQueues(tx, tournamentId);
   const [tournament] = await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
@@ -818,13 +820,14 @@ export const tablesService = {
     return await db.transaction((tx) => refillTableQueues(tx, options));
   },
 
-  async listTables(db: Db, tournamentId = 'current'): Promise<Table[]> {
+  async listTables(db: Db, tournamentIdInput?: string): Promise<Table[]> {
+    const tournamentId = tournamentIdInput ?? (await currentTournamentId(db));
     return await db.select().from(tables).where(eq(tables.tournamentId, tournamentId));
   },
 
   async createTable(db: Db, input: CreateTableInput, actorWho = 'admin@tournaments.sk'): Promise<Table> {
     return await db.transaction(async (tx) => {
-      const tournId = input.tournamentId || 'current';
+      const tournId = input.tournamentId || (await currentTournamentId(tx));
       await lockTableQueues(tx, tournId);
       const [tournament] = await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, tournId)).limit(1);
       if (!tournament) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'tournamentId');

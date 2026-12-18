@@ -614,7 +614,7 @@ describe('BRK-002 AC1 / PLT-001: admin only, no private data', () => {
     try {
       await seedBase(t.db);
       const app = createApp({ db: t.db });
-      const refereeCookie = await signIn(t.db, 'referee@example.test', 'referee');
+      const refereeCookie = await signIn(t.db, 'referee@example.test', 'organiser');
       const calls = [
         { method: 'GET', path: '/api/admin/playoffs/d1/qualifiers' },
         { method: 'PUT', path: '/api/admin/playoffs/d1/qualifiers-rule', body: { mode: 'total', count: 2 } },

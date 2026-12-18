@@ -9,7 +9,7 @@ import { auditEntries } from '../schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
-async function signIn(db: Db, email: string, role: 'admin' | 'referee'): Promise<string> {
+async function signIn(db: Db, email: string, role: 'platform_admin' | 'organiser'): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test User' }, asResponse: false });
   await db.update(user).set({ role, emailVerified: true }).where(eq(user.email, email));
@@ -30,7 +30,7 @@ describe('ADM-005 AC2: audit log list', () => {
     try {
       const app = createApp({ db });
       expect((await app.request('/api/admin/audit')).status).toBe(401);
-      const cookie = await signIn(db, 'referee@example.test', 'referee');
+      const cookie = await signIn(db, 'referee@example.test', 'organiser');
       expect(cookie).not.toBe('');
       const res = await app.request('/api/admin/audit', { headers: { Cookie: cookie } });
       expect(res.status).toBe(401);
@@ -43,7 +43,7 @@ describe('ADM-005 AC2: audit log list', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       const matchId = randomUUID();
       const playerId = randomUUID();
       const same = new Date('2026-12-29T10:00:00Z');
@@ -84,7 +84,7 @@ describe('ADM-005 AC2: audit log list', () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const app = createApp({ db });
-      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
       for (const qs of ['?matchId=not-a-uuid', '?limit=0', '?limit=1000', '?offset=-1']) {
         const res = await app.request(`/api/admin/audit${qs}`, { headers: { Cookie: cookie } });
         expect(res.status).toBe(400);

@@ -14,7 +14,7 @@ type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 async function signIn(db: Db, email: string): Promise<string> {
   const auth = createAuth(db);
   await auth.api.signUpEmail({ body: { email, password: 'Password123!', name: 'Test Admin' }, asResponse: false });
-  await db.update(user).set({ role: 'admin', emailVerified: true }).where(eq(user.email, email));
+  await db.update(user).set({ role: 'platform_admin', emailVerified: true }).where(eq(user.email, email));
   const res = await auth.api.signInEmail({ body: { email, password: 'Password123!' }, asResponse: true });
   return res.headers.get('set-cookie') || '';
 }
@@ -30,11 +30,11 @@ describe('REG-007 AC3: admin routes write the signed-in admin as the audit actor
       const keepId = randomUUID();
       const removeId = randomUUID();
       await db.insert(players).values([
-        { id: editId, name: 'Jozef Horváth', age: 40, sex: 'M', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
-        { id: withdrawId, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
-        { id: pendingId, name: 'Peter Novák', age: 29, sex: 'M', status: 'pending', source: 'qr', personalTokenHash: 'test-token-not-real' },
-        { id: keepId, name: 'Lucia Szabová', age: 22, sex: 'F', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
-        { id: removeId, name: 'Lucia Szabová', age: 22, sex: 'F', status: 'active', source: 'qr', personalTokenHash: 'test-token-not-real' },
+        { tournamentId: 'current', id: editId, name: 'Jozef Horváth', age: 40, sex: 'M', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
+        { tournamentId: 'current', id: withdrawId, name: 'Mária Kováčová', age: 34, sex: 'F', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
+        { tournamentId: 'current', id: pendingId, name: 'Peter Novák', age: 29, sex: 'M', status: 'pending', source: 'qr', personalTokenHash: 'test-token-not-real' },
+        { tournamentId: 'current', id: keepId, name: 'Lucia Szabová', age: 22, sex: 'F', status: 'active', source: 'admin', personalTokenHash: 'test-token-not-real' },
+        { tournamentId: 'current', id: removeId, name: 'Lucia Szabová', age: 22, sex: 'F', status: 'active', source: 'qr', personalTokenHash: 'test-token-not-real' },
       ]);
 
       const app = createApp({ db });

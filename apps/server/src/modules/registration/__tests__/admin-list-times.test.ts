@@ -1,3 +1,5 @@
+import { theTournamentId } from '../../../lib/test-tournament.js';
+import { getOrCreateTournament } from '../../tournament/service.js';
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { getAdminPlayers } from '../service.js';
@@ -8,8 +10,9 @@ const ISO_MILLISECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 describe('REG-005 AC2: the admin list gives the registration time as ISO text', () => {
   it('REG-005 AC2: createdAt and updatedAt are ISO 8601 UTC text, so the review order and its date read the same in every browser', async () => {
     const { db, cleanup } = await createTestDatabase();
+    await getOrCreateTournament(db); // players need a tournament since #1024
     try {
-      await db.insert(players).values({
+      await db.insert(players).values({ tournamentId: theTournamentId,
         name: 'Ján Varga',
         age: 12,
         sex: 'M',

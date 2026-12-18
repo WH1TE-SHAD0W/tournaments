@@ -17,6 +17,7 @@ import { createDb, createPool, closeDb, type Db } from '../apps/server/src/lib/d
 import { ensureNotProduction } from '../apps/server/src/lib/prod-guard.js';
 import { tournaments } from '../apps/server/src/modules/tournament/schema.js';
 import { hashPin } from '../apps/server/src/modules/tournament/service.js';
+import { generateTournamentId } from '../apps/server/src/lib/current-tournament.js';
 import { divisions } from '../apps/server/src/modules/divisions/schema.js';
 import { groups, groupMemberships } from '../apps/server/src/modules/divisions/group-schema.js';
 import { createDivisionsService } from '../apps/server/src/modules/divisions/service.js';
@@ -85,7 +86,9 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
       );
     }
 
+    const tournamentId = generateTournamentId();
     await db.insert(tournaments).values({
+      id: tournamentId,
       name: 'Rally — Slovenský pohár (záťažový test)',
       date: '2026-12-29',
       venue: 'Bratislava',
@@ -102,7 +105,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
       .values(
         Array.from({ length: options.tables }, (_, i) => ({
           id: `load-table-${i + 1}`,
-          tournamentId: 'current',
+          tournamentId,
           label: `Stôl ${i + 1}`,
         })),
       );
@@ -118,7 +121,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
     for (const division of DIVISIONS) {
       await db.insert(divisions).values({
         id: division.id,
-        tournamentId: 'current',
+        tournamentId,
         name: division.name,
         stage: 'pool',
         qualifiersMode: 'per_group',
@@ -141,7 +144,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
           .slice(g * GROUP_SIZE, (g + 1) * GROUP_SIZE)
           .entries()) {
           const id = randomUUID();
-          await db.insert(players).values({
+          await db.insert(players).values({ tournamentId,
             id,
             name,
             age: division.age,

@@ -117,7 +117,7 @@ and manage every tournament.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); the sign-up waits for #1025
 - **Acceptance:**
   1. A sign-up page, reached from `/admin/sign-in`, lets anyone create an organiser account with
      email, password (ADM-001 item 4 limits) and name. The account must verify its email through the
@@ -140,7 +140,7 @@ and manage every tournament.
 
 ### ADM-010 Platform admins manage every tournament and approve organisers
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); the rest waits for its issues
 - **Acceptance:**
   1. A platform admin sees every tournament in the console's list (ADM-011), with its owner's email,
      and can open and manage any of them with everything its owner can do.
@@ -150,12 +150,14 @@ and manage every tournament.
   3. An organiser cannot see, approve or reject other accounts (`403`).
   4. Each approval and rejection is audited with the platform admin's email.
   5. Default: a platform admin can also create tournaments, owned by that platform admin's account.
+  6. Default: the accounts listed in the `.env` (ADM-001 item 3) are approved platform admins, and so
+     are the admin accounts that existed before the multi-tournament migration.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 5 settled by
-  default, 2026-12-18.
+  default, 2026-12-18. Item 6 settled by owner, 2026-12-18 (#1024).
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); the rest waits for its issues
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
@@ -184,7 +186,7 @@ and manage every tournament.
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1024 (schema only: the `Archived` tournament state); the actions wait for their issue
 - **Acceptance:**
   1. Only a Completed tournament can be archived; archiving one in any other state is refused
      (`409`, `INVALID_STATE`). An archived tournament no longer appears on `/turnaje` (DSH-009), but
@@ -199,12 +201,14 @@ and manage every tournament.
      refused (`404`, ADM-011 item 4).
   6. A platform admin can unarchive an archived tournament, which returns it to Completed and to
      `/turnaje`; an organiser cannot (`403`). Unarchiving writes an audit entry.
+  7. Default: Archived is a tournament state of its own, next to Draft, Running and Completed, so
+     the console list shows it as the tournament's state (ADM-011 item 1).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). 2026-12-18: owner's answer on #1001: items 5 and 6 added: the owner and any platform admin archive and
-  delete; only a platform admin unarchives, audited.
+  delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024).
 
 ### ADM-013 The existing tournament moves to a generated ID
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1024 (items 1 to 3 and 5: migration `apps/server/migrations/0017_serious_forge.sql`, the owner set in `apps/server/src/modules/auth/seed.ts`, test `apps/server/src/db/__tests__/multi-tournament-migration.test.ts`); item 4 waits for the per-tournament routes
 - **Acceptance:**
   1. A migration gives the existing tournament (ID `current`) a new generated ID (ADM-002 item 3) and
      keeps all its data: settings, divisions, players, groups, matches, tables, queues, audit
@@ -216,6 +220,11 @@ and manage every tournament.
   4. Default: the old routes without a tournament (`/tv`, `/register?t=<key>`, `/player?token=<token>`
      and the dashboard tabs at the root) show the not-found screen and are not redirected, because no
      real event has used them yet.
+  5. Default: the migration cannot read the `.env`, so the owner of item 2 is set when the server
+     next starts, by the step that creates the `.env` accounts; until then the tournament has no
+     owner. That step gives the first `.env` account every tournament without an owner and never
+     changes an owner already set.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
   default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).
   2026-12-18: owner's answer on #1001: item 2 changed: the owner is the first account listed in the `.env`.
+  Item 5 settled by owner, 2026-12-18 (#1024).

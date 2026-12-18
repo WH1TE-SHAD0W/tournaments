@@ -36,13 +36,13 @@ function appFor(db: Db) {
 
 /** Table t1 plays m-live (best of 5), its set 1 open since 09:00; table t2 is free. */
 async function seed(db: Db) {
-  await db.insert(tournaments).values({ name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
+  await db.insert(tournaments).values({ id: 'current', name: 'Rally', date: '2026-12-29', venue: 'Bratislava', refereePinHash: 'pin-hash-secret' });
   await db.insert(divisions).values({ id: 'd1', tournamentId: 'current', name: 'Muži' });
   await db.insert(tables).values([
     { id: 't1', tournamentId: 'current', label: 'Stôl 1', status: 'in_play', eventSeq: 4 },
     { id: 't2', tournamentId: 'current', label: 'Stôl 2' },
   ]);
-  const person = (id: string, name: string) => ({
+  const person = (id: string, name: string) => ({ tournamentId: 'current',
     id, name, age: 15, sex: 'F', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret',
   });
   await db.insert(players).values([person(A, 'Jozef Horváth'), person(B, 'Mária Nováková')]);
