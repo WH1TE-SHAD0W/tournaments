@@ -58,8 +58,8 @@ shared across divisions; the admin can rearrange anything at any time.
   2026-12-18: settled by default: item 4 waits only for filling a queue and swapping a blocked head, the queue still moves up and calls its next match; the admin confirms the whole waiting list at once, a list changed since is refused; switching the mode off applies what waits.
 
 ### TAB-004 The admin rearranges queues
-- **Status:** accepted
-- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the drag UI waits for its issue
+- **Status:** implemented
+- **Delivered by:** AC2 by #226 (`checkQueueChange`, `packages/rules/src/queueChange.ts`); AC1 to AC3 server side by #302 (`changeQueue` in `apps/server/src/modules/tables/queue-service.ts`, `POST /queue-changes` in the tables routes); the match versions on the admin board by #902 (`adminBoardSchema`, `apps/server/src/modules/live/admin-board-schema.ts`); the screen by #345 (moving by drag or by table, reordering, swapping and the refusal reason on the control room board, `apps/web/src/features/control-room/QueuePanel.tsx`, `useQueueChange.ts`, `queue-model.ts`); a match with no table yet is moved server side only, as the board lists queued matches
 - **Acceptance:**
   1. The admin can move a match to any table's queue (by drag), reorder a table's queue, and swap two
      matches, at any time.
@@ -97,7 +97,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-006 The live control room
 - **Status:** accepted
-- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004, blocked on #900 for the match versions) and taking over a locked match (SCO-004) wait for their issues
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) waits for its issue
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live.

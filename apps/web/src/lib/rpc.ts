@@ -20,8 +20,16 @@ export class RpcError extends AppError {
   /** A refusal's reason and the ids of the matches in the way (REG-004 AC2, merge.ts); only a 409 that names them. */
   readonly reason?: string;
   readonly matchIds?: string[];
+  /** A refusal whose reason is an object of codes and ids (a queue change, TAB-004 AC2): never prose. */
+  readonly refusal?: Readonly<Record<string, string>>;
 
-  constructor(status: number, code: ErrorCode, field?: string, retryAfter?: number, details?: { reason?: string; matchIds?: string[] }) {
+  constructor(
+    status: number,
+    code: ErrorCode,
+    field?: string,
+    retryAfter?: number,
+    details?: { reason?: string; matchIds?: string[]; refusal?: Record<string, string> },
+  ) {
     super(status as ConstructorParameters<typeof AppError>[0], code, field);
     this.name = 'RpcError';
     if (retryAfter !== undefined) {
@@ -29,6 +37,7 @@ export class RpcError extends AppError {
     }
     if (details?.reason !== undefined) this.reason = details.reason;
     if (details?.matchIds !== undefined) this.matchIds = details.matchIds;
+    if (details?.refusal !== undefined) this.refusal = details.refusal;
   }
 }
 
@@ -97,6 +106,14 @@ function fingerprintOf(method: string, url: string, body: BodyInit | null | unde
     // Not JSON: compare the text as it is.
   }
   return `${method} ${url} ${text}`;
+}
+
+/** A reason object with a string `code` (codes and ids only); its string fields are kept, anything else is dropped. */
+function readRefusal(reason: unknown): Record<string, string> | undefined {
+  if (!reason || typeof reason !== 'object' || Array.isArray(reason)) return undefined;
+  const entries = Object.entries(reason as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string');
+  const refusal = Object.fromEntries(entries);
+  return typeof refusal.code === 'string' ? refusal : undefined;
 }
 
 function readRetryAfter(response: Response, body: { retryAfter?: unknown }): number | undefined {
@@ -199,7 +216,8 @@ export function createTypedApiClient(baseUrl = '', options: RpcClientOptions = {
       const code = errorData.code ?? ('INTERNAL_ERROR' as ErrorCode);
       const matchIds = Array.isArray(errorData.matchIds) ? errorData.matchIds.filter((id): id is string => typeof id === 'string') : undefined;
       const reason = typeof errorData.reason === 'string' ? errorData.reason : undefined;
-      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), { reason, matchIds });
+      const refusal = readRefusal(errorData.reason);
+      throw new RpcError(response.status, code, errorData.field, readRetryAfter(response, errorData), { reason, matchIds, refusal });
     }
     if (fingerprint !== undefined) {
       unanswered.delete(fingerprint);

@@ -13,7 +13,7 @@ const table = (status: BoardTable['status']): BoardTable => ({
   status,
   seq: 4,
   current: null,
-  queue: [{ matchId: 'm3', position: 1, called: true, playerA: 'Ján Varga', playerB: 'Tomáš Baláž' }],
+  queue: [{ matchId: 'm3', position: 1, called: true, playerA: 'Ján Varga', playerB: 'Tomáš Baláž', version: 1 }],
 });
 
 const reply = (status: number, body: unknown) =>
