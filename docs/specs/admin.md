@@ -322,7 +322,10 @@ and manage every tournament.
   3. Deleting a template or the tournament (ADM-012) deletes its files from R2.
   4. Default: tests and CI use an in-memory or filesystem store and never call R2. Files are stored
      under `tournaments/<tournamentId>/diplomas/<place>-<sha256>`.
-- **Open:** the table shape (proposed: one `diploma_template` row per tournament, `tournament_id`
-  unique, with a `jsonb` holding the three places' key, sha256, content type, slot, colour and size,
-  and `updated_at`).
+  5. One `diploma_template` row per tournament: `tournament_id` (unique, deleted with the
+     tournament), `places` (`jsonb`, keyed by place 1 to 3, each with the file's storage key, sha256,
+     content type, slot box in mm, colour and font size; validated by the server before it is saved)
+     and `updated_at`. The three places are saved, replaced and deleted together in one row.
 - **History:** 2026-12-18: added by owner's decisions on #1105 (tables in Postgres, files in R2).
+  2026-12-18: item 5, the table shape, is the owner's answer on #1122 (option a, one row per
+  tournament; rejected: one row per place).
