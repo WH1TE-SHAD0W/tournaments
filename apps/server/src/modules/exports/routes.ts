@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { validateRequest } from '../../lib/validator.js';
-import { exportPlacingsCsv, exportResultsPdf, type ExportFile } from './service.js';
+import { exportDiplomasPdf, exportPlacingsCsv, exportResultsPdf, type ExportFile } from './service.js';
 import { divisionExportParamSchema } from './validation.js';
 import type { Db } from '../../lib/db.js';
 
@@ -25,5 +25,8 @@ export function createExportsRoutes(db: Db) {
       send(c, await exportPlacingsCsv(db, c.req.param('divisionId')), 'text/csv; charset=utf-8'))
     // ADM-007 items 2 and 3, I18N-004: the division's results as a PDF.
     .get('/divisions/:divisionId/results.pdf', param, async (c) =>
-      send(c, await exportResultsPdf(db, c.req.param('divisionId')), 'application/pdf'));
+      send(c, await exportResultsPdf(db, c.req.param('divisionId')), 'application/pdf'))
+    // ADM-008: the diplomas of the division's top three, one A4 page each.
+    .get('/divisions/:divisionId/diplomas.pdf', param, async (c) =>
+      send(c, await exportDiplomasPdf(db, c.req.param('divisionId')), 'application/pdf'));
 }

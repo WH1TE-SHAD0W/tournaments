@@ -27,6 +27,14 @@ const labelsSchema = z.object({
       /** The place as shown, with `{{place}}` (Slovak ordinal "1."). */
       place: text,
     }),
+    diplomas: z.object({
+      filename: baseName,
+      title: text,
+      /** The placing line, with `{{place}}` ("za 1. miesto"). */
+      place: text,
+      /** The division line, with `{{division}}` ("v kategórii Ženy"). */
+      division: text,
+    }),
   }),
 });
 

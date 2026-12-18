@@ -5,7 +5,7 @@ import { divisionsService } from '../divisions/service.js';
 import { playoffsService } from '../playoffs/service.js';
 import { getTournamentSummary } from '../tournament/service.js';
 import { loadDivisionExportLabels } from './labels.js';
-import { COLORS, FONT, createA4, drawBrand, fill, formatSlovakDate } from './pdf.js';
+import { COLORS, FONT, brandWidth, createA4, drawBrand, fill, formatSlovakDate } from './pdf.js';
 
 /** The export language is the only thing the server chooses; the strings come from locales/<language>/exports.json. */
 export const defaultExportLanguage = 'sk';
@@ -122,4 +122,51 @@ export async function exportResultsPdf(db: Db, divisionId: string, language: str
   return { filename: `${labels.results.filename}-${fileSlug(results.division.name)}.pdf`, body: await finish() };
 }
 
-export const exportsService = { loadDivisionResults, exportPlacingsCsv, exportResultsPdf };
+/** ADM-008 item 2: the places that get a diploma (the top three per division). */
+export const DIPLOMA_PLACES = 3;
+
+/**
+ * ADM-008, I18N-003 item 2, I18N-004: one A4 portrait diploma page per player placed 1 to 3 in the division, in
+ * Slovak, with the tournament name, date (and venue), division, placing and player name, in place order. No v0 design
+ * exists for a diploma, so it is composed from the prototype's parts (ADR 0015): the brand mark, Geist, the light
+ * theme's colours and the orange accent as a frame. Names and placings only (ADM-007 item 3).
+ */
+export async function exportDiplomasPdf(db: Db, divisionId: string, language: string = defaultExportLanguage): Promise<ExportFile> {
+  const labels = loadDivisionExportLabels(language);
+  const results = await loadDivisionResults(db, divisionId);
+  const placed = results.placings.filter((p) => p.place <= DIPLOMA_PLACES);
+  const { doc, finish } = createA4(`${labels.diplomas.title} — ${results.division.name}`);
+  const when = [formatSlovakDate(results.tournament.date), results.tournament.venue].filter(Boolean).join('  ·  ');
+
+  for (const p of placed) {
+    doc.addPage({ size: 'A4', layout: 'portrait', margin: 72 }); // options replace the document's, so the size is given again
+    const { width: pageWidth, height: pageHeight } = doc.page;
+    const left = 72;
+    const width = pageWidth - 2 * left;
+    const centred = { width, align: 'center' as const };
+
+    doc.rect(28, 28, pageWidth - 56, pageHeight - 56).lineWidth(3).strokeColor(COLORS.primary).stroke();
+    doc.rect(38, 38, pageWidth - 76, pageHeight - 76).lineWidth(0.75).strokeColor(COLORS.border).stroke();
+
+    const brandSize = 24;
+    drawBrand(doc, labels.document.brand, (pageWidth - brandWidth(doc, labels.document.brand, brandSize)) / 2, 96, brandSize);
+    doc.font(FONT.bold).fontSize(12).fillColor(COLORS.muted)
+      .text(results.tournament.name.toLocaleUpperCase('sk'), left, 160, { ...centred, characterSpacing: 1 });
+
+    doc.font(FONT.bold).fontSize(60).fillColor(COLORS.foreground)
+      .text(labels.diplomas.title.toLocaleUpperCase('sk'), left, 250, { ...centred, characterSpacing: 4 });
+    doc.font(FONT.bold).fontSize(28).fillColor(COLORS.primary)
+      .text(fill(labels.diplomas.place, { place: p.place }), left, doc.y + 18, centred);
+
+    doc.moveTo(pageWidth / 2 - 40, doc.y + 36).lineTo(pageWidth / 2 + 40, doc.y + 36).lineWidth(2).strokeColor(COLORS.primary).stroke();
+    doc.font(FONT.bold).fontSize(36).fillColor(COLORS.foreground).text(p.name, left, doc.y + 70, centred);
+    doc.font(FONT.regular).fontSize(16).fillColor(COLORS.muted)
+      .text(fill(labels.diplomas.division, { division: results.division.name }), left, doc.y + 14, centred);
+
+    doc.font(FONT.regular).fontSize(12).fillColor(COLORS.muted).text(when, left, pageHeight - 130, centred);
+  }
+
+  return { filename: `${labels.diplomas.filename}-${fileSlug(results.division.name)}.pdf`, body: await finish() };
+}
+
+export const exportsService = { loadDivisionResults, exportPlacingsCsv, exportResultsPdf, exportDiplomasPdf };

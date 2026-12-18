@@ -85,6 +85,12 @@ export function drawBrand(doc: PDFKit.PDFDocument, word: string, x: number, y: n
   doc.fillColor(COLORS.foreground);
 }
 
+/** The brand's width at `size`, for centring it (the mark, the gap, the word and the period). */
+export function brandWidth(doc: PDFKit.PDFDocument, word: string, size: number): number {
+  doc.font(FONT.bold).fontSize(size);
+  return (35 * size) / 19 + doc.widthOfString(word) + doc.widthOfString('.');
+}
+
 /** I18N-003 item 1: the tournament's date (`YYYY-MM-DD`) as Slovak `29. 12. 2026`; anything else as stored. */
 export function formatSlovakDate(date: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;

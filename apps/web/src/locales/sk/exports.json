@@ -52,6 +52,12 @@
         "name": "Meno"
       },
       "place": "{{place}}."
+    },
+    "diplomas": {
+      "filename": "diplomy",
+      "title": "Diplom",
+      "place": "za {{place}}. miesto",
+      "division": "v kategórii {{division}}"
     }
   }
 }
