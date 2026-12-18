@@ -248,7 +248,9 @@ server is the authority; the phone uses the same functions for prompts and offli
      table id of its table); the free table takes that group's next matches in Berger order, whether
      still waiting or in the other table's queue (never a called match or one in play), skipping a
      match whose player is in play, called, or will not be free by its slot (item 3), up to its depth;
-     a queue that loses a match refills. A group shared this way keeps its recorded table; from then on each of
+     from another table's queue it takes a match only while that table keeps at least as many waiting
+     matches as the free table has taken (so the two never take the same matches back and forth); a
+     queue that loses a match refills. A group shared this way keeps its recorded table; from then on each of
      its remaining matches goes to whichever of the two tables will be free soonest, as item 7 says.
      The same applies to a table that is new or comes back into service.
   7. Playoffs (bracket matches, the third-place match and tie deciders, BRK-003, BRK-004) are not
@@ -270,6 +272,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`. 2026-12-15: item 1 implemented via #160.
   2026-12-18: owner's decision, 2026-12-18: in the group stage a whole group plays all its matches on one table; the app assigns groups to tables balanced by match count and the admin can move a group (TAB-007); a table plays its groups one after another; a table that runs out takes an unstarted group from a busier table, otherwise ready matches from a group in play, which is then played on two tables; playoffs keep the table-free-soonest dealing. Replaces the master order of items 1, 2 and 6; items 1, 2, 5 to 9 rewritten; status back to accepted.
   2026-12-18: Defaults under items 1, 2 and 6: largest group first to the table with the lowest load; groups on a table in assignment order; "started" means a match in play or finished; which group or matches a table that runs out takes. (settled by default, 2026-12-18)
+  2026-12-18: Default under item 6: a table that runs out takes from another table's queue only while that table keeps at least as many waiting matches as it has taken, found while building the server dealing (#929): otherwise the emptied table runs out in turn and takes them back. (settled by default, 2026-12-18)
 
 ### RUL-013 A blocked queue head is swapped for a ready match
 - **Status:** accepted
