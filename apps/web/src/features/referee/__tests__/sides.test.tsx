@@ -35,12 +35,12 @@ function renderSheet(onStart = vi.fn(async () => null)) {
   return onStart;
 }
 
-const inPlay = (startLeft: 'A' | 'B' | null, currentSet: number, games: { index: number; pointsA: number; pointsB: number }[] = []) => ({
+const inPlay = (startLeft: 'A' | 'B' | null, currentSet: number, games: { index: number; pointsA: number; pointsB: number }[] = [], points: [number, number] = [0, 0]) => ({
   id: 'm1', version: 3, status: 'in_play', stage: 'group', round: 1, queuePosition: 0, divisionName: 'Muži 18-35', groupName: 'Skupina A',
   playerA: { id: 'a', name: 'Jozef Horváth' }, playerB: { id: 'b', name: 'Mária Kováčová' }, refereeName: 'Dušan Hudák', lock: 'own',
   calledAt: null, noShowAt: null, bestOf: 5,
   score: {
-    currentSet, pointsA: 0, pointsB: 0,
+    currentSet, pointsA: points[0], pointsB: points[1],
     setsA: games.filter((g) => g.pointsA > g.pointsB).length, setsB: games.filter((g) => g.pointsB > g.pointsA).length,
     lastTapSeq: 5, timeoutEnd: null, games, firstServer: 'A', startLeft, setStartedAt: null, matchStartedAt: null,
   },
@@ -143,6 +143,30 @@ describe('SCO-015: the scoring screen follows the sides', () => {
     cleanup();
     renderScoring(inPlay('B', 3, [{ index: 1, pointsA: 11, pointsB: 7 }, { index: 2, pointsA: 6, pointsB: 11 }]));
     expect(await panels()).toEqual(['B', 'A']);
+  });
+
+  it('SCO-015 AC5: in the deciding set the panels change ends once a player reaches 5 points, and back below it', async () => {
+    const four = [
+      { index: 1, pointsA: 11, pointsB: 7 }, { index: 2, pointsA: 6, pointsB: 11 },
+      { index: 3, pointsA: 11, pointsB: 9 }, { index: 4, pointsA: 8, pointsB: 11 },
+    ];
+    renderScoring(inPlay('A', 5, four, [4, 4]));
+    expect(await panels()).toEqual(['A', 'B']);
+    cleanup();
+    renderScoring(inPlay('A', 5, four, [3, 5]));
+    expect(await panels()).toEqual(['B', 'A']);
+    cleanup();
+    // Set 4 of a best of 5 is not the deciding set: 5 points change nothing there.
+    renderScoring(inPlay('A', 4, four.slice(0, 3), [5, 2]));
+    expect(await panels()).toEqual(['B', 'A']);
+  });
+
+  it('SCO-015 AC5: panelOrder changes ends at 5 points in the deciding set only', () => {
+    expect(panelOrder('A', 3, { bestOf: 3, points: [4, 2] })).toEqual(['A', 'B']);
+    expect(panelOrder('A', 3, { bestOf: 3, points: [5, 2] })).toEqual(['B', 'A']);
+    expect(panelOrder('B', 7, { bestOf: 7, points: [1, 5] })).toEqual(['A', 'B']);
+    expect(panelOrder('A', 2, { bestOf: 3, points: [5, 2] })).toEqual(['B', 'A']);
+    expect(panelOrder(null, 3, { bestOf: 3, points: [6, 2] })).toEqual(['A', 'B']);
   });
 
   it('SCO-015 AC7: a match with no side saved keeps player A on the left in every set', async () => {

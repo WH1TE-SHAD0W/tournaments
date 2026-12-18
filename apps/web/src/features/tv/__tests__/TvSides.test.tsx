@@ -48,6 +48,16 @@ describe('SCO-015 AC6: the TV card shows the players on the sides of the set in 
     expect(rows().map((r) => r[0])).toEqual(['Mária Kováčová', 'Lucia Szabová']);
   });
 
+  it('SCO-015 AC6: in the deciding set the rows change ends once a player reaches 5 points', () => {
+    // Best of 5, set 5 (index 4) is the deciding set; started with A on the left, so A is first at 4:4.
+    const deciding = { startLeft: 'A' as const, setIndex: 4, sets: [2, 2], games: [] };
+    render(<TvTableCard table={table({ ...deciding, points: [4, 4] })} live={undefined} />);
+    expect(rows().map((r) => r[0])).toEqual(['Mária Kováčová', 'Lucia Szabová']);
+    cleanup();
+    render(<TvTableCard table={table({ ...deciding, points: [5, 4] })} live={undefined} />);
+    expect(rows()).toEqual([['Lucia Szabová', '4'], ['Mária Kováčová', '5']]);
+  });
+
   it('SCO-015 AC7: a match with no side saved keeps player A first in every set', () => {
     render(<TvTableCard table={table({ startLeft: null, setIndex: 1 })} live={undefined} />);
     expect(rows()).toEqual([['Mária Kováčová', '7'], ['Lucia Szabová', '5']]);

@@ -18,7 +18,7 @@ to hand to the referees.
    signed in for 12 hours, or until the admin changes the PIN.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
 3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
-   serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set.
+   serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set, and at 5 points in the deciding set.
 4. **Tap the panel of the player who won the point.** The **PODÁVA** mark shows who serves. **Späť** takes back the
    last point.
 5. **Confirm each set.** When a set is won, **Potvrdiť ukončenie setu** opens by itself. Confirm it, or press

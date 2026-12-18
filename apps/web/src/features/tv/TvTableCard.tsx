@@ -162,8 +162,9 @@ export function TvTableCard({
 
   const score = live && live.match === current.matchId ? live : current;
   // SCO-015 AC6: the rows follow the sides of the set in play, the referee's left player first, as on the scoring screen;
-  // the ends change after each set. A read without a side (an older server) keeps player A first.
-  const leftIsB = panelOrder(current.startLeft, score.setIndex + 1)[0] === 'B';
+  // the ends change after each set and at 5 points in the deciding set. A read without a side (an older server) keeps
+  // player A first.
+  const leftIsB = panelOrder(current.startLeft, score.setIndex + 1, { bestOf: current.bestOf, points: score.points })[0] === 'B';
   const byAB = <T,>(pair: readonly [T, T] | readonly T[]): [T, T] => (leftIsB ? [pair[1]!, pair[0]!] : [pair[0]!, pair[1]!]);
   const [pointsFirst, pointsSecond] = byAB(score.points);
   const [setsFirst, setsSecond] = byAB(score.sets);

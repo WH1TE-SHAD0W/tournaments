@@ -28,7 +28,7 @@ The list updates by itself when a match changes on another phone. If the connect
    **Začať zápas** stays greyed out until one is.
 4. Tap **Začať zápas**. The sides are saved with the match: the scoring screen, the public site and the TV show
    the players on the same sides, and they change sides after every finished set (an undo that reopens a set
-   changes them back).
+   changes them back), and in the deciding set once more when a player reaches 5 points.
 
 If another phone has already started the match, or the table or a player is busy elsewhere, the
 match is not started, the sheet closes and the list says why. If the server's answer does not arrive,

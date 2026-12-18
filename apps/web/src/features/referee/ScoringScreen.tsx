@@ -115,8 +115,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
     ? servingIndex({ firstServer, setIndex: confirmed.currentSet - 1, points: shown.points, bestOf: toBestOf(match?.bestOf ?? 0) ?? 3 })
     : null;
   // SCO-015 AC5: the left panel is the player on the referee's left in this set; the ends change after each confirmed set
-  // (an undo that reopens one changes them back). Display only: taps, points and sets stay keyed by player A and B.
-  const order = panelOrder(match?.score?.startLeft, confirmed?.currentSet ?? 1);
+  // (an undo that reopens one changes them back), and in the deciding set once more at 5 points, from the shown score
+  // (an undo below 5 changes them back). Display only: taps, points and sets stay keyed by player A and B.
+  const order = panelOrder(match?.score?.startLeft, confirmed?.currentSet ?? 1, { bestOf: match?.bestOf, points: shown.points });
 
   return (
     <RefereeShell offline={s.offline}>
