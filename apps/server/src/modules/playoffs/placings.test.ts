@@ -11,6 +11,7 @@ import { liveMatchStates } from '../scoring/live-schema.js';
 import { tables } from '../tables/schema.js';
 import { hashPin, updateTournamentDetails } from '../tournament/service.js';
 import { createApp } from '../../app.js';
+import { advanceDecidedMatches } from './service.js';
 import { addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 const PIN = '4321';
@@ -51,6 +52,7 @@ async function decide(db: Db, id: string, side: 'A' | 'B', status: 'completed' |
   expect(winner).not.toBeNull();
   await db.transaction(async (tx) => {
     await tx.update(matches).set({ status, winnerId: winner, tableId: null, queuePosition: null }).where(eq(matches.id, id));
+    await advanceDecidedMatches(tx, 'current'); // as the finish paths do before the bracket refresh (#903)
     await emitBracketChanged(tx, { tournamentId: 'current' });
   });
   return winner!;
@@ -144,7 +146,10 @@ describe('BRK-006 AC1: the final placings are fixed when the final and the third
 
       await decide(ctx.db, third.id, 'A', 'retired');
       expect(Object.values(await stored(ctx.db)).sort()).toEqual([1, 2, 3, 4]);
-      await ctx.db.transaction((tx) => emitBracketChanged(tx, { tournamentId: 'current' }));
+      await ctx.db.transaction(async (tx) => {
+        await advanceDecidedMatches(tx, 'current');
+        await emitBracketChanged(tx, { tournamentId: 'current' });
+      });
       expect(await audits(ctx.db, 'playoffs.final_placings')).toHaveLength(1);
     });
   });

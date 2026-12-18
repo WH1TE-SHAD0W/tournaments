@@ -156,6 +156,7 @@ describe('BRK-005 AC1: a finished bracket match sends its winner to the next mat
       const [semi] = semis;
       await expect(ctx.db.transaction(async (tx) => {
         await tx.update(matches).set({ status: 'completed', winnerId: semi.playerAId }).where(eq(matches.id, semi.id));
+        await advanceDecidedMatches(tx, 'current'); // as the finish paths do before the bracket refresh (#903)
         await emitBracketChanged(tx, { tournamentId: 'current' });
         const inside = (await tx.select().from(matches).where(eq(matches.id, final.id)))[0]!;
         expect([inside.playerAId, inside.playerBId]).toContain(semi.playerAId);
@@ -176,6 +177,7 @@ describe('BRK-005 AC1: a finished bracket match sends its winner to the next mat
       });
       await ctx.db.transaction(async (tx) => {
         await tx.update(matches).set({ status: 'completed', winnerId: semi.playerAId }).where(eq(matches.id, semi.id));
+        await advanceDecidedMatches(tx, 'current'); // as the finish paths do before the bracket refresh (#903)
         await emitBracketChanged(tx, { tournamentId: 'current' });
       });
       expect(seen.length).toBeGreaterThan(0);

@@ -77,11 +77,13 @@ describe('DSH-005 / PLT-002 AC1: the public bracket per division (server part, #
       await confirmed(ctx);
       const rows = await ctx.db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, 'playoff'), eq(matches.round, 1)));
       const [done, playing] = rows as [typeof rows[number], typeof rows[number]];
-      // The first quarter-final is decided as the finish writes it; the bracket refresh advances its winner (BRK-005).
+      // The first quarter-final is decided as the finish writes it, and its winner advances (BRK-005) before the refresh.
       await ctx.db.transaction(async (tx) => {
         await tx.update(matches).set({ status: 'completed', winnerId: done.playerBId }).where(eq(matches.id, done.id));
         await tx.insert(games).values([[5, 11], [9, 11]].map(([a, b], i) => ({ id: randomUUID(), matchId: done.id, index: i + 1, pointsA: a!, pointsB: b!, endedAt: new Date() })));
         const { emitBracketChanged } = await import('../../live/service.js');
+        const { advanceDecidedMatches } = await import('../../playoffs/service.js');
+        await advanceDecidedMatches(tx, 'current'); // as the finish paths do before the bracket refresh (#903)
         await emitBracketChanged(tx, { tournamentId: 'current' });
       });
       await ctx.db.update(matches).set({ status: 'in_play', refereeName: 'Martin Tóth', lockDeviceId: 'device-secret' }).where(eq(matches.id, playing.id));

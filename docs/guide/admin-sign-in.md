@@ -18,6 +18,17 @@ with such an email becomes a platform admin). Organisers sign up themselves.
 `POST /api/admin/accounts/<id>/approve` or `/reject` (with an `x-request-id`) decides one; it is written to the
 audit log with your email. No email goes out about a new sign-up: check the list. The screen comes with #1032.
 
+## Your tournaments (server side; the screens come with #1033)
+- `GET /api/admin/tournaments` lists your tournaments (a platform admin sees all of them, with each owner's
+  email), newest date first, then by name; archived ones stay in the list with the state `Archived`.
+- `POST /api/admin/tournaments` with `name`, `date` (`YYYY-MM-DD`) and `venue` creates one in Draft, owned by
+  your account, with the default divisions. A pending or rejected account is refused.
+- `POST /api/admin/tournaments/<id>/archive` archives a Completed tournament: it leaves `/turnaje`, but its data
+  and links keep working. Only a platform admin can undo it with `/unarchive`.
+- `DELETE /api/admin/tournaments/<id>` deletes a Draft tournament that has no players at all; any other is refused.
+- Every one of these writes (with an `x-request-id`) goes to the audit log with your email. Another organiser's
+  tournament answers as if it did not exist.
+
 ## Sign in
 1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you
    back to the page you asked for after you sign in).
