@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Pencil, UserMinus } from 'lucide-react';
+import { Pencil, Trash2, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AdminPlayer } from './players-api';
 
@@ -64,7 +64,7 @@ function SelectAllBox({ label, checked, mixed, onChange, disabled }: { label: st
 
 /**
  * One row of the admin players list. The row's action cell is where the later row actions (ADM-003 AC3: withdraw,
- * merge, move, import, export, delete; #271, #290, #347, #371, #373) go; only edit is built here.
+ * merge, move, import, export, delete; #271, #290, #347, #371, #373, #397) go.
  */
 function PlayerRow({
   player,
@@ -72,6 +72,7 @@ function PlayerRow({
   onEdit,
   editDisabled,
   onWithdraw,
+  onDelete,
   selected,
   onToggle,
   selectionDisabled,
@@ -82,6 +83,8 @@ function PlayerRow({
   editDisabled: boolean;
   /** Opens the withdraw confirmation; not offered for a player who is already withdrawn (REG-007 AC1). */
   onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
+  /** Opens the delete confirmation (PRV-004 item 1); offered for every player whose version the list knows. */
+  onDelete: (player: AdminPlayer, opener: HTMLElement) => void;
   selected: boolean;
   onToggle: (id: string) => void;
   selectionDisabled: boolean;
@@ -128,6 +131,18 @@ function PlayerRow({
             {t('withdraw.row')}
           </button>
         )}
+        {typeof player.updatedAt === 'string' && (
+          <button
+            type="button"
+            className="admin-secondary-button"
+            aria-label={t('delete.rowLabel', { name: player.name })}
+            disabled={editDisabled || selectionDisabled}
+            onClick={(event) => onDelete(player, event.currentTarget)}
+          >
+            <Trash2 aria-hidden="true" />
+            {t('delete.row')}
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -139,6 +154,7 @@ export function PlayersTable({
   onEdit,
   editDisabled,
   onWithdraw,
+  onDelete,
   selectedIds,
   onToggle,
   onToggleAll,
@@ -150,6 +166,7 @@ export function PlayersTable({
   /** While a form is open the row buttons are off, so typed data cannot be lost by opening another player. */
   editDisabled: boolean;
   onWithdraw: (player: AdminPlayer, opener: HTMLElement) => void;
+  onDelete: (player: AdminPlayer, opener: HTMLElement) => void;
   /** The selection (DIV-003 AC1), by player id; it can hold players a filter hides. */
   selectedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
@@ -199,6 +216,7 @@ export function PlayersTable({
               onEdit={onEdit}
               editDisabled={editDisabled}
               onWithdraw={onWithdraw}
+              onDelete={onDelete}
               selected={selectedIds.has(player.id)}
               onToggle={onToggle}
               selectionDisabled={selectionDisabled}

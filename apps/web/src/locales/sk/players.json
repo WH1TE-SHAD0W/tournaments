@@ -200,6 +200,31 @@
       "submitting": "Neprijíma sa…"
     }
   },
+  "delete": {
+    "row": "Vymazať",
+    "rowLabel": "Vymazať údaje hráča {{name}}",
+    "dialog": {
+      "title": "Vymazať údaje hráča {{name}}?",
+      "what": "Vymaže sa meno, vek, pohlavie, telefón, e-mail a osobný odkaz hráča, aj v histórii zmien.",
+      "results": "Ak hráč už má miesto v skupine, zápas alebo umiestnenie, v zápasoch, tabuľkách, pavúku a exportoch sa namiesto mena zobrazí Anonymný hráč, aby výsledky zostali správne. Inak sa záznam hráča vymaže celý.",
+      "irreversible": "Vymazanie sa nedá vrátiť späť.",
+      "cancel": "Zrušiť",
+      "confirm": "Vymazať údaje",
+      "submitting": "Vymazáva sa…"
+    },
+    "done": {
+      "removed": "Údaje hráča sú vymazané. Záznam sa vymazal celý.",
+      "anonymised": "Údaje hráča sú vymazané. Vo výsledkoch sa zobrazuje ako Anonymný hráč."
+    },
+    "gone": "Hráč sa v turnaji nenašiel; jeho údaje už mohli byť vymazané. Zoznam sa obnovuje.",
+    "noAnswer": "Nie je isté, či sa údaje vymazali: odpoveď servera nedorazila alebo nie je úplná. Zoznam sa obnovuje. Vymazanie môžete odoslať znova; server ho vykoná iba raz.",
+    "refused": "Údaje hráča neboli vymazané.",
+    "errors": {
+      "STALE_VERSION": "Záznam hráča sa medzitým zmenil. Zoznam sa obnovil; skontrolujte hráča a potvrďte vymazanie znova.",
+      "VALIDATION_ERROR": "Server požiadavku neprijal. Obnovte stránku a skúste to znova.",
+      "INTERNAL_ERROR": "Nastala chyba servera. Nič sa nezmenilo; skúste to znova."
+    }
+  },
   "states": {
     "loading": "Načítavajú sa hráči…",
     "empty": {
