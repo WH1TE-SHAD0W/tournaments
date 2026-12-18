@@ -63,13 +63,14 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 2 by the server's draw, which sizes the groups from the current active players (`getDivisionGroupSizes`, `runDivisionDraw`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
   2. Sizes are recalculated when players join, leave or move, until the groups lock.
   3. A division with fewer than 6 players offers one group or going straight to the bracket.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893). 2026-12-18: item 1's input limits settled by default (#1116).
+- **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
@@ -128,7 +129,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-010 Match format per stage and round
 - **Status:** implemented
-- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`)
+- **Delivered by:** #266 (items 1 and 2: the setup screen; item 3: the server stamps the best-of when a match is created, `resolveMatchBestOf` and `createMatch`); item 2 also in the division's rules pop-up by #1116
 - **Acceptance:**
   1. In the tournament setup the admin sets best of 3, 5 or 7 for the group stage and for each playoff
      round; the default is best of 3.
