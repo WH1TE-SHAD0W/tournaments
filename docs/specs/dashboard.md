@@ -181,7 +181,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
-     each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-013).
+     each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014).
   2. At 390 px width the three collapse into one "Prihlásenie" menu holding the same three entries; the header does not
      overflow horizontally.
   3. The buttons are always shown, also when a session exists; a signed-in visitor opening the matching button lands on

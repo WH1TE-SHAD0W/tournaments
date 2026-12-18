@@ -50,7 +50,7 @@ field, a buffet report for organisers.
      The name is not shown in the buffet table and not returned by any public route.
   5. A buffet cookie is accepted only for the tournament it names; a request about another tournament is refused
      (`401`).
-  6. The sign-in endpoint and cookie live under `/api/buffet/t/<id>`; the page under `/t/<id>/buffet` (PLT-013).
+  6. The sign-in endpoint and cookie live under `/api/buffet/t/<id>`; the page under `/t/<id>/buffet` (PLT-014).
 - **History:** 2026-12-18: new, owner decision on epic #1088. Items 3 and 6 settled by default, 2026-12-18.
 
 ### BUF-003 Refreshments are stored one row per player per tournament

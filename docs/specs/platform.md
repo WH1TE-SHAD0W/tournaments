@@ -181,7 +181,7 @@ The conventions every module follows, and what it takes to run the app reliably 
   theme and toggle. Items 1 and 4 changed. 2026-12-18: owner decision (#988): the app icons are the
   owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed.
 
-### PLT-013 Every tournament has its own web routes for the public site and each sign-in
+### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted
 - **Delivered by:** waits for its issue (#1093)
 - **Acceptance:**
