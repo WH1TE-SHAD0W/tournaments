@@ -46,6 +46,7 @@ function inPlay(over: Partial<NonNullable<PublicTable['current']>> = {}): Public
       setIndex: 1,
       server: 'A',
       timeoutEndsAt: null,
+      refereeName: null,
       ...over,
     },
     queue: [],

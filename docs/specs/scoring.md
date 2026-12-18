@@ -58,7 +58,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; "shown wherever the match appears, including TV mode" (item 3) waits for the TV screen
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; of item 3's "shown wherever the match appears, including TV mode", the public table snapshot's `current.refereeName` by #971 (`apps/server/src/modules/live/snapshot.ts`); the TV card waits for #358
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.
@@ -75,6 +75,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   busy, so its no-show timer must not run); a call of either player at another table is taken back the same way (the player is busy now); the started match leaves
   its queue place and the queues refill at once.
   (settled by default, 2026-12-17)
+  2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** implemented
