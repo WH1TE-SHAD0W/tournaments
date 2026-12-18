@@ -191,7 +191,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-013 Taps survive a bad connection
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 to 3 by #392 (the stored queue and the not-synced badge: `tap-store.ts`, `tap-queue.ts` `restore`, `ScoringScreen.tsx`), #410 (the replay in order with the same request ids: `tap-send.ts`, `use-scoring.ts`) and #419 (the drop on a conflict or an admin version change: `tap-queue.ts` `list` and `refused`); item 4 waits for LIV-005
 - **Acceptance:**
   1. While offline, the phone queues taps and shows a visible "not synced" badge.
   2. On reconnect it replays them in order (LIV-003); the badge clears when all are applied.

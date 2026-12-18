@@ -259,6 +259,8 @@ export interface ListSeed {
 
 export type TapAction =
   | { type: 'list'; stop: Stop | null; seed: ListSeed | null; fetchedAt: number }
+  /** The taps stored before a reload (SCO-013 AC1), read with the first list (`seed`, null when no list shows the match). */
+  | { type: 'restore'; taps: PendingTap[]; version: number; seed: ListSeed | null }
   | { type: 'tap'; side: Side; requestId: string }
   | { type: 'sent' }
   | { type: 'confirmed'; reply: TapReply }
@@ -451,6 +453,20 @@ export function confirmedFromMatch(match: {
   };
 }
 
+/** The confirmed state a list gives (its seq is kept when the list carries none: another phone's list). */
+export function confirmedFromSeed(seed: ListSeed, previous: Confirmed | null): Confirmed {
+  return {
+    version: seed.version,
+    lastTapSeq: seed.lastTapSeq ?? previous?.lastTapSeq ?? 0,
+    points: seed.points,
+    sets: setsOf(seed.games, seed.sets),
+    games: seed.games,
+    currentSet: seed.currentSet,
+    bestOf: seed.bestOf,
+    matchWon: false,
+  };
+}
+
 /** Accept a list only if it is not older than the screen: a newer version, or the same version with no lower seq. */
 function listIsCurrent(seed: ListSeed, confirmed: Confirmed | null): boolean {
   if (confirmed === null) return true;
@@ -505,19 +521,26 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
           holdSince: clearHold(state.holdSince, action.fetchedAt),
         };
       }
-      let confirmed = state.confirmed;
       const seed = action.seed;
-      if (seed && state.queue.length === 0 && !state.sending && state.undo === null && state.confirm === null && state.finish === null && listIsCurrent(seed, state.confirmed)) {
-        confirmed = {
-          version: seed.version,
-          lastTapSeq: seed.lastTapSeq ?? state.confirmed?.lastTapSeq ?? 0,
-          points: seed.points,
-          sets: setsOf(seed.games, seed.sets),
-          games: seed.games,
-          currentSet: seed.currentSet,
-          bestOf: seed.bestOf,
-          matchWon: false,
+      // An admin edit while taps wait (SCO-013 AC3): a tap never raises the version, so a newer version is another writer's.
+      // The server's state wins and the waiting taps are dropped; the ones the list counts (seq at or below its last) stay in it.
+      // A tap that is in flight is left to its answer: the server refuses it as STALE_VERSION and the refusal says so.
+      if (seed && state.confirmed !== null && state.queue.length > 0 && !state.sending && seed.version > state.confirmed.version) {
+        const waiting = seed.lastTapSeq === null ? state.queue : state.queue.filter((tap) => tap.seq > (seed.lastTapSeq ?? 0));
+        return {
+          ...state,
+          confirmed: confirmedFromSeed(seed, state.confirmed),
+          queue: [],
+          attempts: 0,
+          retryAfterMs: null,
+          unansweredSince: null,
+          holdSince: clearHold(state.holdSince, action.fetchedAt),
+          notice: { kind: 'stale', dropped: waiting.length },
         };
+      }
+      let confirmed = state.confirmed;
+      if (seed && state.queue.length === 0 && !state.sending && state.undo === null && state.confirm === null && state.finish === null && listIsCurrent(seed, state.confirmed)) {
+        confirmed = confirmedFromSeed(seed, state.confirmed);
       }
       // A lock another phone took over, or a state the server calls invalid, stays stopped: a list that still
       // shows this phone as holder does not restart the panels by itself.
@@ -622,6 +645,19 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
         default:
           return { ...base, queue: [], holdSince: action.at, notice: { kind: ambiguous ? 'conflict-unknown' : 'unknown', dropped: waiting } };
       }
+    }
+
+    case 'restore': {
+      // The stored taps are put back once, before any tap or list has been applied on this screen (SCO-013 AC1).
+      if (state.confirmed !== null || state.queue.length > 0 || action.taps.length === 0) return state;
+      if (action.seed === null) return { ...state, queue: action.taps };
+      const { seed } = action;
+      // A tap whose seq the list counts was applied before the reload: only the rest still wait (LIV-003 AC3).
+      const waiting = seed.lastTapSeq === null ? action.taps : action.taps.filter((tap) => tap.seq > (seed.lastTapSeq ?? 0));
+      const confirmed = confirmedFromSeed(seed, null);
+      // A tap never raises the version, so a version other than the stored one is an admin edit: the server's state wins.
+      if (seed.version !== action.version) return { ...state, confirmed, queue: [], notice: { kind: 'stale', dropped: waiting.length } };
+      return { ...state, confirmed, queue: waiting };
     }
 
     case 'dismiss':

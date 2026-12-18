@@ -101,6 +101,7 @@
     "pending_few": "Čaká na potvrdenie servera: {{count}} body.",
     "pending_other": "Čaká na potvrdenie servera: {{count}} bodov.",
     "lost": "Odpoveď servera neprišla. Bod ešte nie je potvrdený, posielame ho znova.",
+    "not_synced": "Offline · bez synchronizácie",
     "announce": "Skóre {{a}} : {{b}}",
     "side_a": "HRÁČ A",
     "side_b": "HRÁČ B",
