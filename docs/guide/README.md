@@ -23,7 +23,7 @@ Pages:
 - `admin-bracket-preview.md`: the bracket preview: the qualifier rule (per group or a total), the qualifiers and the green cut line, the orange tie for the last spot with its flashing notice and decider choice, the seed draw, both bracket modes with the match counts, and confirming (BRK-002 item 2, BRK-003 item 1, BRK-004).
 - `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1); open issue flags with resolve (TAB-006 item 2); taking a table out of service and back (TAB-001 item 2); moving, reordering and swapping queued matches (TAB-004).
 - `admin-exports.md`: the division exports: the final placings CSV, the results PDF and the top three's diplomas; when they are ready, their columns and pages, the embedded font (ADM-007, ADM-008; the screens arrive with #442 and #444).
-- `admin-delete-player.md`: deleting a player's data on request: what is removed or anonymised, the placeholder name, the refusals (PRV-004 items 1 and 3; the screen arrives with #397).
+- `admin-delete-player.md`: deleting a player's data on request: the button and its confirmation on the players screen, what is removed or anonymised, the placeholder name, the refusals (PRV-004 items 1 and 3).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
 - `public-dashboard.md`: the public site's Zápasy, Skupiny, Play-off and Hráč tabs: filters and search, group tables, fixtures and the cut line, the bracket diagram with the third-place match, the player's own view (DSH-001, DSH-003, DSH-004, DSH-005, DSH-006).

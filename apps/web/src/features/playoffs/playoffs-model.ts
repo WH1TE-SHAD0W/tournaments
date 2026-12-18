@@ -155,3 +155,15 @@ export function ruleLimit(view: QualifiersView, mode: QualifiersView['rule']['mo
 export function ruleReadOnly(view: QualifiersView): boolean {
   return view.status === 'confirmed' || (view.lastSpotTie?.decider?.matchIds.length ?? 0) > 0;
 }
+
+/**
+ * BRK-002 item 1 Default (#899): the total suggested for a division, the largest power of two (2, 4, 8, 16, …) no bigger
+ * than `players`, so the bracket needs no byes or play-in. A suggestion, not a rule: any other total may be saved and the
+ * bracket modes (BRK-004, RUL-011) handle it. Fewer than 2 players have no suggestion (`null`): a bracket needs two.
+ */
+export function suggestedTotal(players: number): number | null {
+  if (!Number.isFinite(players) || players < 2) return null;
+  let total = 2;
+  while (total * 2 <= players) total *= 2;
+  return total;
+}

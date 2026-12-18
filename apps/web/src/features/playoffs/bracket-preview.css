@@ -70,6 +70,7 @@
 .bracket-screen .admin-field input[aria-invalid='true'] { border-color: var(--danger); }
 .bracket-rule-form fieldset:disabled select, .bracket-rule-form fieldset:disabled input { opacity: .7; cursor: not-allowed; }
 .bracket-rule-panel > .bracket-muted { margin-top: 8px; }
+.bracket-rule-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .bracket-rule-error { margin: 8px 0 0; color: var(--danger); font-size: 13px; font-weight: 650; }
 .bracket-rule-locked { display: flex; align-items: center; gap: 6px; }
 .bracket-rule-locked svg { width: 14px; height: 14px; flex: 0 0 auto; }

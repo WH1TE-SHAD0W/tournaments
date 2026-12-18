@@ -273,3 +273,79 @@ describe('BRK-002 item 1: the admin sets the qualifier rule on the bracket previ
     expect(countInput(panel)).toHaveValue(2);
   });
 });
+
+describe('BRK-002 item 1 Default (#899): a power-of-two total is suggested, not required', () => {
+  const suggestion = (panel: HTMLElement) =>
+    within(panel).queryByText('Odporúčané: 8 (mocnina dvoch, pavúk bez voľných žrebov a predkola). Uložiť môžete aj iný počet.');
+  const useButton = (panel: HTMLElement) => within(panel).queryByRole('button', { name: 'Použiť 8' });
+
+  it('BRK-002 AC1, RUL-009 AC1: switching 3 groups of 5 to a total prefills 8 and says it is the suggestion', async () => {
+    fakeServer();
+    renderScreen();
+    const panel = await rulePanel();
+    // Per group shows no suggestion.
+    expect(suggestion(panel)).not.toBeInTheDocument();
+    fireEvent.change(modeSelect(panel), { target: { value: 'total' } });
+    expect(countInput(panel)).toHaveValue(8);
+    expect(suggestion(panel)).toBeInTheDocument();
+    // The prefilled count already is the suggestion: nothing to apply.
+    expect(useButton(panel)).not.toBeInTheDocument();
+    expect(saveButton(panel)).toBeEnabled();
+  });
+
+  it('BRK-002 AC1: the suggestion is offered again while another total is typed, and applies with one tap', async () => {
+    const { calls } = fakeServer();
+    renderScreen();
+    const panel = await rulePanel();
+    fireEvent.change(modeSelect(panel), { target: { value: 'total' } });
+    fireEvent.change(countInput(panel), { target: { value: '10' } });
+    expect(suggestion(panel)).toBeInTheDocument();
+    fireEvent.click(useButton(panel)!);
+    expect(countInput(panel)).toHaveValue(8);
+    expect(useButton(panel)).not.toBeInTheDocument();
+    fireEvent.click(saveButton(panel));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.body).toEqual({ mode: 'total', count: 8 });
+  });
+
+  it('BRK-002 AC1, BRK-004 AC1, RUL-011 AC2: a total that is not a power of two (6) saves as typed, with no warning, and the bracket takes byes', async () => {
+    const { calls } = fakeServer({ afterSave: (body) => fifteenView({ mode: 'total', count: body.count }, [2, 2, 2]) });
+    renderScreen();
+    await setRule('total', '6');
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.body).toEqual({ mode: 'total', count: 6 });
+    expect(await screen.findByText('Pravidlo postupu je uložené.')).toBeInTheDocument();
+    const panel = await rulePanel();
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(countInput(panel)).toHaveValue(6);
+    expect(countInput(panel)).not.toHaveAttribute('aria-invalid', 'true');
+    // The bracket preview handles 6 as usual: the top seeds get the byes (RUL-011 item 2).
+    expect(await screen.findByText(/MUŽI · 6 POSTUPUJÚCICH/)).toBeInTheDocument();
+    expect(screen.getByText(/Voľný žreb: nasadenie/)).toBeInTheDocument();
+  });
+
+  it('BRK-002 AC1: an already saved total is not overwritten by the suggestion', async () => {
+    fakeServer({ view: fifteenView({ mode: 'total', count: 6 }, [2, 2, 2]) });
+    renderScreen();
+    const panel = await rulePanel();
+    expect(modeSelect(panel)).toHaveValue('total');
+    expect(countInput(panel)).toHaveValue(6);
+    expect(suggestion(panel)).toBeInTheDocument();
+    expect(useButton(panel)).toBeInTheDocument();
+    // Per group and back starts again from the saved total, not the suggestion.
+    fireEvent.change(modeSelect(panel), { target: { value: 'per_group' } });
+    fireEvent.change(countInput(panel), { target: { value: '3' } });
+    expect(suggestion(panel)).not.toBeInTheDocument();
+    fireEvent.change(modeSelect(panel), { target: { value: 'total' } });
+    expect(countInput(panel)).toHaveValue(6);
+    expect(saveButton(panel)).toBeDisabled();
+  });
+
+  it('BRK-002 AC1: a confirmed bracket shows no suggestion', async () => {
+    fakeServer({ view: { ...fifteenView({ mode: 'total', count: 6 }, [2, 2, 2]), status: 'confirmed' as const } });
+    renderScreen();
+    const panel = await rulePanel();
+    expect(suggestion(panel)).not.toBeInTheDocument();
+    expect(useButton(panel)).not.toBeInTheDocument();
+  });
+});
