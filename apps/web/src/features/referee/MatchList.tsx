@@ -11,6 +11,7 @@ import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./mat
 import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
 import { clearStoredResult, peekStoredResult } from "./finish-notice";
+import { clearVisitNotice, peekVisitNotice } from "./visit-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { WalkoverSheet } from "./WalkoverSheet";
@@ -62,8 +63,11 @@ export function RefereeMatchList() {
   const [notice, setNotice] = useState("");
   // The result of a match this referee just finished (SCO-007 AC3): shown once, on the visit that follows the finish.
   const [storedResult] = useState(() => peekStoredResult());
+  // The notice of the scoring screen (a retirement recorded, SCO-010 item 2): shown once, on the visit that follows.
+  const [visitNotice] = useState(() => peekVisitNotice());
   useEffect(() => {
     clearStoredResult();
+    clearVisitNotice();
   }, []);
   const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
@@ -205,6 +209,9 @@ export function RefereeMatchList() {
         {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
         {statusNotice && <p className="ref-list-note" role="status">{statusNotice}</p>}
+        {visitNotice && (visitNotice.tone === "status"
+          ? <p className="ref-list-note" role="status">{visitNotice.text}</p>
+          : <p className="ref-form-error" role="alert">{visitNotice.text}</p>)}
         {walkoverGone && !notice && <p className="ref-form-error" role="alert">{t("start.error_not_found")}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
         {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}

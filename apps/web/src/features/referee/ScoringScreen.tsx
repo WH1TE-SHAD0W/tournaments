@@ -15,6 +15,7 @@ import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
 import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
 import { TimeoutCountdown } from "./TimeoutCountdown";
+import { RetireSheet } from "./RetireSheet";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -85,6 +86,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   // SCO-010 item 3: the flag sheet, and the line that says a flag was sent or refused.
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
+  // SCO-010 item 2: the retirement sheet, with the sequence number and version it was opened with (fixed for its retries).
+  const [retireAt, setRetireAt] = useState<{ seq: number; version: number } | null>(null);
   // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
   const setToConfirm = isSetToConfirm(state);
   // A stored won match: no set is the current one any more.
@@ -213,6 +216,14 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               <button type="button" className="ref-flag-button" disabled={!s.actionIdle || tmo.busy !== null} onClick={tmo.start}>
                 {t("timeout.open")}
               </button>
+              <button
+                type="button"
+                className="ref-flag-button"
+                disabled={!s.actionIdle}
+                onClick={() => { if (confirmed) setRetireAt({ seq: s.nextSeq, version: confirmed.version }); }}
+              >
+                {t("retire.open")}
+              </button>
               {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
@@ -251,6 +262,11 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
             onCancel={s.cancelFinish}
             fallbackFocus={() => undoRef.current}
           />
+        )}
+
+        {/* One question at a time: the retirement sheet waits for the set, finish and leave questions (SCO-010 item 2). */}
+        {retireAt && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && (
+          <RetireSheet match={match} seq={retireAt.seq} version={retireAt.version} onClose={() => setRetireAt(null)} />
         )}
 
         {/* One question at a time: the flag sheet waits for the set, finish and leave questions. */}

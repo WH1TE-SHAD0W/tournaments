@@ -257,7 +257,8 @@
     "not_possible": "Odstúpenie teraz nie je možné zaznamenať: zápas už nie je v hre. Zoznam sa obnovil.",
     "locked": "Zápas medzitým prevzal iný telefón. Odstúpenie sa tu nedá zaznamenať.",
     "other": "Odstúpenie sa nepodarilo zaznamenať. Skús to znova.",
-    "done": "Odstúpenie je zaznamenané. Postupuje {{name}}."
+    "done": "Odstúpenie je zaznamenané. Postupuje {{name}}.",
+    "hint": "Odstupujúci hráč prehráva. Sety a body, ktoré sa odohrali, zostanú zapísané."
   },
   "takeover": {
     "open": "Prevziať zápas",
