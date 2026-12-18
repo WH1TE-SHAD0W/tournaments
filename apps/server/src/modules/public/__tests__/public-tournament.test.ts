@@ -7,7 +7,7 @@ import { createLogger } from '../../../lib/logger.js';
 import { createPublicRouter, publicRoute } from '../respond.js';
 import { validateRequest } from '../../../lib/validator.js';
 import { AppError, ERROR_CODES } from '../../../lib/errors.js';
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { registerErrorHandlers } from '../../../lib/errors.js';
 import { tournaments } from '../../tournament/schema.js';
@@ -53,8 +53,21 @@ describe('PLT-002 public tournament summary', () => {
           { id: 'd-h', name: 'Hudáci', stage: 'pool' },
           { id: 'd-ch', name: 'Chlapci', stage: 'playoffs' },
         ],
+        tvTimeoutIcon: true,
       });
       expect(res.headers.get('cache-control')).toBe('no-store');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 AC6 & ADM-002 AC1: the TV timeout icon is on when the setting is absent and off once the admin turns it off', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      expect(((await (await appFor(db).request(URL)).json()) as { tvTimeoutIcon: boolean }).tvTimeoutIcon).toBe(true);
+      await db.update(tournaments).set({ settings: '{"tvTimeoutIcon":false}' }).where(eq(tournaments.id, 'current'));
+      expect(((await (await appFor(db).request(URL)).json()) as { tvTimeoutIcon: boolean }).tvTimeoutIcon).toBe(false);
     } finally {
       await cleanup();
     }
@@ -87,14 +100,14 @@ describe('PLT-002 public tournament summary', () => {
       for (const secret of ['reg-hash-secret', 'pin-hash-secret', 'secretSetting', 'pinVersion', 'minAge', 'sexRule', 'status']) {
         expect(text).not.toContain(secret);
       }
-      expect(Object.keys(body as object).sort()).toEqual(['date', 'divisions', 'name', 'venue']);
+      expect(Object.keys(body as object).sort()).toEqual(['date', 'divisions', 'name', 'tvTimeoutIcon', 'venue']);
     } finally {
       await cleanup();
     }
   });
 
   it('PRV-001 AC2: the field check fails on an unknown field and on a private-looking key', () => {
-    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [] };
+    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true };
     expect(() => expectPublicResponse({ ...ok, settings: {} }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse({ ...ok, divisions: [{ id: 'x', name: 'y', stage: 'pool', age: 3 }] }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();

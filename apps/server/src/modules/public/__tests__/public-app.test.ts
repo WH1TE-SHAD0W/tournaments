@@ -33,6 +33,7 @@ describe('PLT-002: public routes through the real app', () => {
       expect(JSON.parse(text)).toEqual({
         name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava',
         divisions: [{ id: 'd1', name: 'Muži', stage: 'group_stage' }],
+        tvTimeoutIcon: true,
       });
       for (const secret of ['+421', 'example.test', 'token-hash', 'reg-hash', 'pin-hash', 'Rozhodca', 'device-secret', 'Mrkvička', '31']) {
         expect(text).not.toContain(secret);

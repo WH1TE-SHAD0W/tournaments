@@ -308,9 +308,12 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
  * Read-only: id, name, date and venue of tournament `tournamentId` (left out: the current one), or `null`. Never
  * inserts (unlike `getOrCreateTournament`).
  */
-export async function getTournamentSummary(db: Db, tournamentId?: string): Promise<{ id: string; name: string; date: string; venue: string } | null> {
+export async function getTournamentSummary(
+  db: Db,
+  tournamentId?: string,
+): Promise<{ id: string; name: string; date: string; venue: string; settings: string | null } | null> {
   const [row] = await db
-    .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue })
+    .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue, settings: tournaments.settings })
     .from(tournaments)
     .where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db))))
     .limit(1);

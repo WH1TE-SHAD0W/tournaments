@@ -328,4 +328,24 @@ describe('SCO-016: yellow and red cards', () => {
       await cleanup();
     }
   });
+
+  it('SCO-016 AC7 & SCO-009 AC6: the public table snapshots carry the cards and the used timeouts by side, and nothing else about the players', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addMatch(w, MID);
+      expect((await send(w, m.id, 'card', cardBody({ player: 'B' }))).status).toBe(200);
+      expect((await send(w, m.id, 'timeout/start', { version: 1, seq: 32, deviceId: 'device-1', player: 'A' })).status).toBe(200);
+      const one = (await (await w.app.request('/api/public/tables/t1')).json()) as { current: Record<string, unknown> };
+      const all = (await (await w.app.request('/api/public/tables')).json()) as { tables: { id: string; current: Record<string, unknown> | null }[] };
+      for (const current of [one.current, all.tables.find((t) => t.id === 't1')!.current!]) {
+        expect(current.cards).toEqual({ A: { yellow: false, red: false }, B: { yellow: true, red: false } });
+        expect(current.timeoutUsed).toEqual({ A: true, B: false });
+      }
+      const text = JSON.stringify(one);
+      expect(text).not.toMatch(/"(age|sex|email|phone)"/);
+    } finally {
+      await cleanup();
+    }
+  });
 });

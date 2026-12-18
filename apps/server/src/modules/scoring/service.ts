@@ -173,6 +173,10 @@ export interface RefereeListMatch {
      * saved (AC7: player A stays on the left). The phone puts the panels on their sides from it and the set number.
      */
     startLeft: 'A' | 'B' | null;
+    /** SCO-009 item 4: which player has used their one timeout (the phone greys that player's button). */
+    timeoutUsed: { A: boolean; B: boolean };
+    /** SCO-016 item 1: the cards given, by side (the phone shows them in colour). */
+    cards: { A: { yellow: boolean; red: boolean }; B: { yellow: boolean; red: boolean } };
     /** When the current set started (its game row's stamp, SCO-014); null when the row has no stamp. */
     setStartedAt: string | null;
     /** When the match started: the first set's stamp (SCO-014); null when no stamp exists. */
@@ -274,6 +278,12 @@ async function listRefereeMatchesIn(
       currentSet: liveMatchStates.currentSet,
       firstServer: liveMatchStates.firstServer,
       startLeft: matches.startLeft,
+      timeoutUsedA: matches.timeoutUsedA,
+      timeoutUsedB: matches.timeoutUsedB,
+      yellowCardA: matches.yellowCardA,
+      yellowCardB: matches.yellowCardB,
+      redCardA: matches.redCardA,
+      redCardB: matches.redCardB,
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
       lastTapSeq: liveMatchStates.lastTapSeq,
@@ -372,6 +382,8 @@ async function listRefereeMatchesIn(
               games: gamesByMatch.get(r.id) ?? [],
               firstServer: r.firstServer === 'B' ? 'B' : 'A',
               startLeft: r.startLeft === 'A' || r.startLeft === 'B' ? r.startLeft : null,
+              timeoutUsed: { A: r.timeoutUsedA, B: r.timeoutUsedB },
+              cards: { A: { yellow: r.yellowCardA, red: r.redCardA }, B: { yellow: r.yellowCardB, red: r.redCardB } },
               setStartedAt: startByMatch.get(r.id)?.current?.toISOString() ?? null,
               matchStartedAt: startByMatch.get(r.id)?.first?.toISOString() ?? null,
             }
