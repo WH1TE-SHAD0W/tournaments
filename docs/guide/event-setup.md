@@ -6,7 +6,7 @@ screen of the admin console, **Nastavenie** (`/admin/setup`), which is also the 
 
 ## Before you start
 - Sign in at `/admin/sign-in` with one of the two admin accounts set in the server's `.env`
-  ([admin-sign-in.md](admin-sign-in.md)). There is no sign-up.
+  ([admin-sign-in.md](admin-sign-in.md)). Organisers sign up and are approved by a platform admin.
 - On a development machine, follow the [quick start](quick-start.md) first.
 
 ## The setup, step by step

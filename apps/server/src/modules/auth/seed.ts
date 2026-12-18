@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { createLogger } from '../../lib/logger.js';
-import { account, user } from './schema.js';
+import { account, session, user } from './schema.js';
 import { tournaments } from '../tournament/schema.js';
 import {
   HASHED_PASSWORD_SQL_PATTERN,
@@ -48,7 +48,11 @@ export function readAdminSeeds(env: NodeJS.ProcessEnv = process.env): AdminSeed[
 /**
  * Creates the admin accounts from the environment that do not exist yet (ADM-001 AC3).
  * - Password hashed with Better Auth's own function; the account counts as verified.
- * - An existing account is never changed.
+ * - An existing account keeps its name and password but becomes an approved platform admin
+ *   (ADM-001 item 3, ADM-010 item 6), e.g. an organiser whose email the owner lists later.
+ * - An existing account that never verified its email did not prove it owns the mailbox (someone
+ *   may have signed up with that address first): it gets the `.env` password, counts as verified,
+ *   and its sessions end, so only the holder of the `.env` password gets the platform admin role.
  * - Two instances starting at once: the unique email index decides. The loser's insert waits for
  *   the winner's transaction and then does nothing, so each account is created once. No lock is
  *   taken before a read, because nothing is read first.
@@ -92,6 +96,7 @@ async function seedAdminsUnsafe(db: Db, seeds: AdminSeed[]): Promise<{ created: 
         .onConflictDoNothing({ target: user.email })
         .returning({ id: user.id });
       if (inserted.length === 0) {
+        await promoteExisting(tx as unknown as Db, seed.email, passwordHash, now);
         return false;
       }
       await tx.insert(account).values({
@@ -130,6 +135,33 @@ async function claimUnownedTournaments(db: Db, firstEmail: string): Promise<numb
     .where(isNull(tournaments.ownerId))
     .returning({ id: tournaments.id });
   return claimed.length;
+}
+
+async function promoteExisting(tx: Db, email: string, passwordHash: string, now: Date): Promise<void> {
+  const [existing] = await tx
+    .update(user)
+    .set({ role: 'platform_admin', approvalStatus: 'approved', updatedAt: now })
+    .where(eq(user.email, email))
+    .returning({ id: user.id, emailVerified: user.emailVerified });
+  if (!existing || existing.emailVerified) return;
+  await tx.update(user).set({ emailVerified: true }).where(eq(user.id, existing.id));
+  await tx.delete(session).where(eq(session.userId, existing.id));
+  const updated = await tx
+    .update(account)
+    .set({ password: passwordHash, updatedAt: now })
+    .where(and(eq(account.userId, existing.id), eq(account.providerId, 'credential')))
+    .returning({ id: account.id });
+  if (updated.length === 0) {
+    await tx.insert(account).values({
+      id: `acc-${globalThis.crypto.randomUUID()}`,
+      accountId: existing.id,
+      providerId: 'credential',
+      userId: existing.id,
+      password: passwordHash,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 }
 
 async function rehashUnhashedPasswords(db: Db): Promise<number> {
