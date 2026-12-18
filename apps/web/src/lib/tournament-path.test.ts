@@ -33,3 +33,16 @@ describe('DSH-001 item 4: a public page calls its own tournament\'s endpoints (#
     expect(scopeApiUrl('/api/public/tables', null)).toBe('/api/public/tables');
   });
 });
+
+describe('SCO-001 item 7: the referee screens of a tournament live under /t/<id>/referee (#1030)', () => {
+  it('SCO-001 AC7: a page under /t/<id>/referee signs in, lists and scores against that tournament only', () => {
+    expect(tournamentIdOfPath('/t/t1/referee')).toBe('t1');
+    expect(tournamentIdOfPath('/t/t1/referee/pin')).toBe('t1');
+    expect(tournamentIdOfPath('/t/t1/referee/match/m1')).toBe('t1');
+    expect(scopeApiUrl('/api/referee/signin', 't1')).toBe('/api/referee/t/t1/signin');
+    expect(scopeApiUrl('/api/referee/matches', 't1')).toBe('/api/referee/t/t1/matches');
+    expect(scopeApiUrl('/api/referee/matches/m1/start', 't1')).toBe('/api/referee/t/t1/matches/m1/start');
+    // The old root address is no tournament's referee screen.
+    expect(tournamentIdOfPath('/referee')).toBeNull();
+  });
+});
