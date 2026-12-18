@@ -68,12 +68,24 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Status:** accepted
 - **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; of item 3's "shown wherever the match appears, including TV mode", the public table snapshot's `current.refereeName` by #971 (`apps/server/src/modules/live/snapshot.ts`); the TV card by #358 (`apps/web/src/features/tv/TvTableCard.tsx`)
 - **Acceptance:**
-  1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
-     **Start match**.
+  1. To start, the referee types a name (required, 1–40 characters), sees the two players left and right
+     as they stand at the table, chooses the first server and taps **Start match** (items 4 to 6).
   2. The first device to start locks the match: the lock device id and expiry are set in one atomic
      update; a second device starting at the same time gets "already live" (`409`).
   3. The match becomes `in_play`, the referee name is saved on the match only and shown wherever the
      match appears, including TV mode, and the server stamps the first set's start.
+  4. The start dialog shows the two players in two columns, the left player on the referee's left and the
+     right player on the referee's right, with a swap button (an accessible name, at least 44×44 CSS pixels)
+     between them. At first the left player is the match's first-listed player; each tap on the swap
+     button exchanges the two sides.
+  5. Under each column, labelled **PODANIE**, is a circle: filled means this player serves first, empty
+     means not. The circles are a radio group (`role=radiogroup`, each labelled with the player's full
+     name); tapping a circle or its column selects that player and clears the other. No circle is filled
+     when the dialog opens, and **Start match** is disabled until one is filled.
+  6. The start request carries the chosen first server and the side order shown. The server saves the
+     side on the match (SCO-015) in the same update that locks it; a start without a first server, or
+     naming a player who is not in the match, is refused with `400`; a start from a device with no
+     referee session is refused with `401`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9 and `docs/04-live-system.md`.
   2026-12-17: Default: a `called` match, or a queued one on a table in service, can be started; a match with no table or
   without both players, on an out-of-service table, in a division that is not started, finished, or whose table or
@@ -84,6 +96,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   its queue place and the queues refill at once.
   (settled by default, 2026-12-17)
   2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
+  2026-12-18: owner decision (#1070): items 1, 4, 5 and 6 added or changed: the dialog mirrors what the referee sees at the table (left and right, a swap button) and the first server is picked with a filled circle, none preselected and Start disabled until one is filled; the left player at first is the first-listed player; the side is saved on the match (SCO-015). Defaults: the chosen first server is sent with the start request; a missing or foreign first server is `400` (settled by default, 2026-12-18).
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** implemented
@@ -101,7 +114,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-18: implemented; the admin takeover from the board (#382, #403).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
@@ -109,7 +122,10 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2. The screen shows the score, sets won, who serves (RUL-002), and an always-visible Undo button.
   3. Each tap is applied by the server as LIV-001 and LIV-003 describe.
   4. Tap targets are at least 44×44 CSS pixels; the panels fill most of the screen.
+  5. The two panels sit where the players stand (SCO-015), and the screen is laid out as SCO-017 says
+     (larger numbers, serve ball, per-player controls, a bigger Undo).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/02-flows.md`.
+  2026-12-18: owner decision (#1070, #1076): item 5 added, back to accepted so the new layout is built and tested.
   2026-12-17: Default: a tap writes no audit entry (an entry per point would be a point history, which LIV-001 item 3
   forbids); the version is checked but not raised by a tap, the sequence number orders taps; the holding device's tap
   renews the lock, also after it expired if nobody took the match over. (settled by default, 2026-12-17)
@@ -148,18 +164,37 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      Default: a reopened set gets its end stamp back and the Game row of the set the confirm opened is removed;
      the match's version rises (a Game row changed); an undo of one point does not raise it.
   2. Every undo writes an audit entry.
+  3. Undo needs no confirmation: one tap undoes. (Cards and timeouts do need one, SCO-009, SCO-016.)
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1. 2026-12-17: #363 delivered both items; the reopen
   rules of item 1 settled by default (2026-12-17).
+  2026-12-18: owner decision (#1076): item 3 added, Undo without confirmation (already so; now explicit). Undo does not remove a card or a timeout; those have their own confirmed removal (SCO-009, SCO-016) (settled by default, 2026-12-18).
 
 ### SCO-009 Timeout
-- **Status:** implemented
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`)
+- **Status:** accepted
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 4 to 9 wait for their issue (#1076)
 - **Acceptance:**
   1. The Timeout button starts a one-minute countdown shown full-screen on the referee's phone and on
      that table's TV card.
   2. The countdown can be cancelled early.
   3. The timeout's end time exists only in the live state, set from the server clock.
+  4. Each player has one timeout per match. The Timeout button sits in that player's control row
+     (SCO-017) and asks for a confirmation before it starts the countdown.
+  5. Once a player's timeout has been used the match stores it, and that player's button is greyed out and
+     cannot be tapped. A second start for the same player on the same match is refused by the server with
+     `409` `TIMEOUT_ALREADY_USED`, and no countdown starts.
+  6. Cancelling the countdown early (item 2) does not give the timeout back. Removing a used timeout (for
+     a mis-tap) is a separate action that asks for a confirmation and writes an audit entry; it greys the
+     button in again.
+  7. The button shows a generic table tennis timeout icon (a plain icon drawn for this app). It never uses the WTT name, logo or artwork.
+  8. The TV card shows the same icon on the side of each player whose timeout is used, when the
+     tournament setting `showTvTimeoutIcon` is on; the setting defaults to on, the organiser can turn it
+     off in the tournament setup (ADM-002), and when it is off the TV shows no icon (the countdown of
+     item 1 still shows).
+  9. Only a referee session that holds the match's lock (SCO-004) can start, cancel or remove a timeout;
+     any other call is refused as a refused tap is (SCO-004), and with no session with `401`. The public
+     table snapshot carries only whether each player's timeout is used, no lock or device id.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1.
+  2026-12-18: owner decision (#1076): items 4 to 9 added and the requirement set back to accepted. Timeout once per player per match, greyed after use, confirmation before it starts, a generic timeout icon on the phone and, per player, on the TV; the countdown stays one minute. Settled by default, 2026-12-18: the TV icon is governed by a tournament setting that defaults to on (the owner's "by params" read this way); cancelling a countdown does not return the timeout; removal is confirmed and audited; the refusal code is `TIMEOUT_ALREADY_USED`. The columns for the used state go on the match and must migrate before the 27 December freeze.
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
@@ -171,8 +206,12 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   3. The referee can flag an issue to the admin: injury, dispute or a table problem. There is no free
      text. The flag stores the referee's name, and it appears in the live control room (TAB-006).
   4. Each of these writes an audit entry.
+  5. A red card (SCO-016) ends the match with the opponent winning; it is recorded like a flagged walkover
+     (RUL-014 item 3) and writes its own audit entry. The Retirement and Report-a-problem buttons are
+     global, side by side at the bottom of the scoring screen (SCO-017).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.5, §9. 2026-12-16: owner's answer to the
   schema questions (#184): item 3 drops the optional note and stores the referee's name. 2026-12-17: settled by default: a flag on a match that is over is refused (see Default), since the referee's list no longer shows it. 2026-12-17: settled by default: no rate limit on flags; the open-flag rule (see Default) caps them.
+  2026-12-18: owner decision (#1076): item 5 added (the red-card result and the global buttons).
 
 ### SCO-011 The no-show timer prompts a walkover
 - **Status:** implemented
@@ -218,3 +257,74 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      to the last set's end.
   2. Screens compute running timers from these stamps, never from their own clocks.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
+
+### SCO-015 The screens show the players on the sides they stand at the table
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1070)
+- **Acceptance:**
+  1. When a match starts (SCO-003) the match stores which player stands on the referee's left; the other
+     is on the right. The value is set once at the start and never changes during the match. It is a new
+     column on the match and must migrate before the 27 December freeze.
+  2. In set 1 the scoring screen shows the left player's panel on the left and the right player's panel
+     on the right, so the tap buttons match the table.
+  3. After each finished set (confirmed, SCO-006) the screen swaps the sides, so in set 2 the players
+     are shown the other way round, in set 3 as at the start, and so on. The swap is display only: the
+     stored score, sets, serve, cards and timeouts stay keyed by player and move with the player's card.
+     An undo that reopens a set (SCO-008) restores that set's side order.
+  4. The TV card and the public table snapshot show the same left and right order as the scoring screen
+     for the set in play, from the stored side and the number of finished sets.
+  5. A match that has not started has no side; the public snapshot returns the players in their listed
+     order and no side. The side is a public field (names are public already); no age, sex or contact
+     detail is added to any public route.
+  6. A start that names an invalid side order is refused with `400` (SCO-003 item 6).
+- **History:** 2026-12-18: owner decision (#1070): sides are the physical table ends; the order carries on to the scoring screen and the TV card and is saved on the match; sides swap automatically after each finished set (display only). Settled by default, 2026-12-18: the TV and public table follow the swap too, the side is not changed after the start, and the number of finished sets, not a stored flag, gives the current side.
+
+### SCO-016 Yellow and red cards
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1076)
+- **Acceptance:**
+  1. Each player can be given at most one yellow and one red card in a match. The two cards sit in the
+     player's control row on the scoring screen (SCO-017), greyed while not given and shown in their real
+     colour (yellow, red) once given.
+  2. Giving a card asks for a confirmation first, then the server stores it on the match with the time,
+     and it shows on the phone, the TV card and the public table (DSH-002, DSH-007) at once. A second
+     card of the same colour for the same player is refused with `409` `CARD_ALREADY_GIVEN`; a card on a
+     match that is not `in_play` is refused with `409` `INVALID_STATE`.
+  3. A yellow card is a record only: it changes no score and ends nothing.
+  4. A red card ends the match at once and the opponent wins, as a flagged walkover: sets needed for a
+     win (2-0, 3-0 or 4-0), no points counted (RUL-014 item 3), the table is freed and its queue moves up
+     (SCO-007 item 2). The match shows as won by the opponent, with the red card visible.
+  5. Removing a yellow card asks for a confirmation and writes an audit entry; the card goes grey again.
+     A red card is removed only as a correction of the completed match (SCO-012), which also undoes
+     the result it caused.
+  6. Giving a card, removing a card and the red-card result each write an audit entry with the card's
+     colour and the player's id, with no names or other personal data. A card writes no point history
+     (LIV-001 item 3).
+  7. Only a referee session that holds the match's lock (SCO-004) can give or remove a card; another
+     device is refused as a refused tap is, and a call with no session gets `401`. The public routes
+     return only which cards each player has, nothing about the referee's device or lock.
+  8. A card is not a penalty by itself: no point is awarded or removed for a yellow card.
+- **History:** 2026-12-18: owner decision (#1076): cards move into scope for this event (the out-of-scope line in `context.md` §4 and `AGENTS.md` lists them; the owner overrides it on 2026-12-18 and the files are the owner's to update). One yellow and one red per player per match, greyed while unused, confirmation for giving, removal confirmed and audited, yellow record-only, red ends the match with the opponent winning, visible on the TV card and the public table. The columns for card state go on the match and must migrate before the 27 December freeze. Settled by default, 2026-12-18: the red-card result is recorded like a walkover (RUL-014 item 3); a red card is removed only through a correction (SCO-012); the refusal codes are `CARD_ALREADY_GIVEN` and `INVALID_STATE`.
+
+### SCO-017 The scoring screen is laid out like the table
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1076)
+- **Acceptance:**
+  1. Each player's card shows the name at the top and, much larger than before, the sets won and the
+     points of the current set; the numbers are at least twice the earlier size (the phone is
+     390×844) and readable at arm's length.
+  2. The serve indicator (RUL-002) is a ball: a filled circle in the card's bottom-right corner of the
+     player who serves, an empty circle on the other. The "PODÁVA" badge is gone. The ball is the same
+     circle as in the start dialog (SCO-003 item 5).
+  3. At the bottom of each card is that player's control row: the timeout button (SCO-009), then the
+     yellow and the red card (SCO-016), each at least 44×44 CSS pixels. Buttons already used are greyed.
+  4. Below the two cards the global buttons sit next to each other: **Retirement** ("Zaznamenať
+     odstúpenie", SCO-010 item 2) and **Report a problem** ("Nahlásiť problém", SCO-010 item 3). They
+     belong to the match, not a player.
+  5. The Undo button is bigger than the Retirement and Report-a-problem buttons and always visible
+     (SCO-005 item 2); one tap undoes, with no confirmation (SCO-008 item 3).
+  6. The cards are in the order of SCO-015, so the left card is the player on the referee's left in
+     every set; the grey, the card colours and the used timeout move with the player when the sides swap.
+  7. All text is Slovak, from the translation files, and the layout fits 390×844 without scrolling for a
+     match in play; with no session or lock the controls are disabled as SCO-004 says.
+- **History:** 2026-12-18: owner decision (#1076): rearranged screen from the owner's sketch: larger numbers, serve ball in the corner, a control row per player, global Retirement and Report-a-problem buttons side by side, bigger Undo. Settled by default, 2026-12-18: "at least twice the earlier size" is the measurable reading of "upscale the numbers"; the layout is composed from the prototype's existing parts (ADR 0015) since `design/v0/` has no such screen.
