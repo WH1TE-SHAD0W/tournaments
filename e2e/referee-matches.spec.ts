@@ -153,7 +153,7 @@ test("SCO-003 AC3: after a start, the match screen says the match has not starte
 test('SCO-015 AC1, AC2, AC3, AC4: the start dialog sets the sides with the swap button and starts only once a first server is circled', async ({ page }) => {
   await stubList(page, { tables: [{ id: 't2', label: '2', status: 'free', matches: [MATCH()] }], rest: [] });
   let sent: Record<string, unknown> | null = null;
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/start$/.test(url.pathname), async (route) => {
     sent = route.request().postDataJSON();
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
