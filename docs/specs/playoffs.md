@@ -86,7 +86,9 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      draw writes an audit entry, as the group draw does, and its order is placed by RUL-011: seed 1
      meets the lowest seed, byes or play-in as the admin chose. The third-place match exists as for
      any bracket (RUL-011 item 1): with 4 or 5 players there is one; with 2 or 3 there is none
-     (BRK-006 item 1).
+     (BRK-006 item 1). The drawn order is stored in the division's nullable column
+     `divisions.bracket_draw` (jsonb: the draw's RNG seed and the player ids in seed order; ids only,
+     no names), with its own migration (owner's answer, 2026-12-18).
      Default: the preview opens as soon as the division starts (there are no group matches to wait
      for, BRK-001 item 1). The flow is: pick the mode, draw, optionally move or swap (item 5), then
      confirm (item 3), which creates the matches as for any bracket. The draw can be re-run, each run
@@ -114,6 +116,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: Default under item 3: bracket matches are created `scheduled` and the known pairings are dealt ahead of waiting group matches. (settled by default, 2026-12-18)
   2026-12-18: Default under item 1: the match counts are hidden at first behind a toggle and shown once, with a note. (owner's answer, 2026-12-17 (#413))
   2026-12-18: items 4 to 6 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): with no group stage the seed order is an audited random draw placed by RUL-011, the admin chooses only the mode, the third-place match exists as for any bracket; after the draw the admin may move or swap players by hand, each change audited, while no bracket match is started or finished (409 `MATCH_LOCKED`), the lock lifting by itself; item 2 stays retired for brackets seeded from group results. The reset action is an **Open:** line. Status back to accepted so items 4 to 6 are built and tested.
+  2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
   2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused. (settled by default, 2026-12-18)
 
 ### BRK-005 Winners advance
