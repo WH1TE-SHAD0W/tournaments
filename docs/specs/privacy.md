@@ -71,8 +71,8 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13.
 
 ### PRV-006 The hosting is allowed to hold this data
-- **Status:** implemented
-- **Delivered by:** the owner's confirmation, recorded in `docs/development.md` (Approvals and accounts)
+- **Status:** accepted
+- **Delivered by:** the owner's confirmation of 2026-12-18, recorded in `docs/development.md` (Approvals and accounts); no test can name it, so the status stays `accepted`
 - **Acceptance:**
   1. Before real registrations open, DkIT's written confirmation that its IT policy allows hosting
      this event's personal data, including minors', on its cluster is recorded (date and who
