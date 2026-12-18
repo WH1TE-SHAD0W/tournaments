@@ -113,7 +113,7 @@ test.describe('a referee phone that reloads during a match', () => {
     await stub(page, state);
     await signIn(page);
     await page.goto('/referee/match/m1');
-    await expect(page.getByRole('dialog', { name: 'Time-out' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Oddychový čas' })).toBeVisible();
     await expect(page.getByTestId('timeout-clock')).toBeVisible();
   });
 });

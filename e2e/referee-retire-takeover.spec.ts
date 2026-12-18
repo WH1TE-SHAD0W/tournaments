@@ -158,21 +158,21 @@ test('SCO-009 AC1, AC2: the referee starts the timeout: a full-screen countdown 
   });
 
   await page.goto('/referee/match/m1');
-  const timeout = page.getByRole('button', { name: 'Time-out', exact: true });
+  const timeout = page.getByRole('button', { name: 'Oddychový čas', exact: true });
   await expect(timeout).toBeVisible();
   await timeout.click();
 
-  const countdown = page.getByRole('dialog', { name: 'Time-out', exact: true });
+  const countdown = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
   await expect(countdown).toBeVisible();
   await expect(countdown.getByTestId('timeout-clock')).toHaveText(/^0[01]:[0-5]\d$/);
-  const cancel = countdown.getByRole('button', { name: 'Ukončiť time-out', exact: true });
+  const cancel = countdown.getByRole('button', { name: 'Ukončiť oddychový čas', exact: true });
   const box = await cancel.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await noOverflow(page);
 
   await cancel.click();
   await expect(countdown).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Time-out', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Oddychový čas', exact: true })).toBeVisible();
   expect(sent.map((s) => s.path)).toEqual(['start', 'cancel']);
   expect(sent[0].body).toMatchObject({ version: 7, seq: 13 });
   expect(sent[1].body).toMatchObject({ version: 7, seq: 14 });
