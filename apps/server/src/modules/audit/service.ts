@@ -203,3 +203,68 @@ export async function anonymiseAuditEntries(
   }
   return changed;
 }
+
+/** A player whose age, sex, phone and email are removed after the event (PRV-003). */
+export interface EventDataSubject {
+  playerId: string;
+  phone: string | null;
+  email: string | null;
+}
+
+const EVENT_DATA_KEYS = new Set(['age', 'sex', 'phone', 'email']);
+
+/**
+ * Nulls age, sex, phone and email inside one JSON value. `everywhere`: in every object (the entry is about
+ * one of the subjects, so its copies are their records); otherwise only in an object whose `id` or
+ * `playerId` is a subject's. Any string equal to a subject's phone or email becomes null. Names stay.
+ */
+function stripEventData(value: unknown, ids: ReadonlySet<string>, contacts: ReadonlySet<string>, everywhere: boolean): unknown {
+  if (Array.isArray(value)) return value.map((v) => stripEventData(v, ids, contacts, everywhere));
+  if (value !== null && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const isSubject = everywhere || (typeof obj.id === 'string' && ids.has(obj.id)) || (typeof obj.playerId === 'string' && ids.has(obj.playerId));
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = isSubject && EVENT_DATA_KEYS.has(k) ? null : stripEventData(v, ids, contacts, everywhere);
+    }
+    return out;
+  }
+  if (typeof value === 'string' && contacts.has(value.trim().toLowerCase())) return null;
+  return value;
+}
+
+/**
+ * PRV-003 item 1 (#438): removes the subjects' age, sex, phone and email from every audit entry that holds
+ * them, in the caller's transaction: the entries about them (`player_id`) lose those keys anywhere in their
+ * before/after copies; any other entry that mentions a subject's id, phone or email loses that subject's
+ * part only. Names, who, what and when stay. Returns how many entries changed; never returns their content.
+ */
+export async function removeEventDataFromAuditEntries(tx: Db, subjects: readonly EventDataSubject[]): Promise<number> {
+  if (subjects.length === 0) return 0;
+  const ids = new Set(subjects.map((s) => s.playerId));
+  const contactValues = subjects
+    .flatMap((s) => [s.phone, s.email])
+    .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    .map((v) => v.trim());
+  const contacts = new Set(contactValues.map((v) => v.toLowerCase()));
+  const needles = [...ids, ...new Set(contactValues)];
+  const mentions = (col: SQLWrapper) => or(...needles.map((n) => sql`strpos(${col}::text, ${n}) > 0`));
+  const rows = await tx
+    .select()
+    .from(auditEntries)
+    .where(or(sql`${auditEntries.playerId} in ${[...ids]}`, mentions(auditEntries.before), mentions(auditEntries.after)));
+
+  let changed = 0;
+  for (const row of rows) {
+    const about = row.playerId !== null && ids.has(row.playerId);
+    const before = row.before === null ? null : stripEventData(row.before, ids, contacts, about);
+    const after = row.after === null ? null : stripEventData(row.after, ids, contacts, about);
+    if (JSON.stringify(before) === JSON.stringify(row.before) && JSON.stringify(after) === JSON.stringify(row.after)) continue;
+    await tx
+      .update(auditEntries)
+      .set({ before: before as AuditEntry['before'], after: after as AuditEntry['after'] })
+      .where(eq(auditEntries.id, row.id));
+    changed += 1;
+  }
+  return changed;
+}
