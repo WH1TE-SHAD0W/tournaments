@@ -38,12 +38,15 @@ Players tied for the last place are orange and marked "REMÍZA", and the line go
 still to play the line follows the table as it stands and the card says "PRIEBEŽNE".
 
 **Play-off (bracket).** One bracket per division whose playoffs the organisers have confirmed, drawn as a
-diagram (DSH-005 item 1): the rounds are columns from left to right ("Predkolo" for a play-in round, then for
-example "Štvrťfinále", "Semifinále", "Finále"), and a line runs from each match to the match its winner goes
-to. Each card shows the table once the match has one, its state, both full names (or "Neurčený hráč" while a
-slot waits for a winner) and the sets each player won; the winner is in bright text. A player who skips a round
-on a bye is marked "VOĽNÝ ŽREB". The third-place match is drawn under the final, labelled "Zápas o 3. miesto"
-(DSH-005 item 3). Before any bracket is confirmed the tab says "Pavúk zatiaľ nie je"; a bracket that cannot be
+tournament sheet (DSH-005 item 1, #1053): the rounds are columns from left to right ("Predkolo" for a play-in
+round, then for example "Štvrťfinále", "Semifinále", "Finále"). Every player has a square box; the two boxes of a
+match are joined by a bracket line, and an elbow line runs from it into the box the winner fills in the next
+round. The draw positions are numbered 1 to N down the left. Above each pair a small line shows the table once
+the match has one and its state; each box shows the full name (or "Neurčený hráč" while a slot waits for a
+winner) and the sets won, the winner in bright text. A player who skips a round on a bye is marked "VOĽNÝ ŽREB".
+Under the final, **Konečné poradie** lists "1. miesto" to "3. miesto"; each place is filled once the final or the
+third-place match is over (walkovers and retirements count), and shows "Neurčené" until then. The third-place
+match comes last, at the bottom of the board, labelled "Zápas o 3. miesto" (DSH-005 item 3). Before any bracket is confirmed the tab says "Pavúk zatiaľ nie je"; a bracket that cannot be
 loaded says so, with "Skúsiť znova", and never looks like an empty tab. On a phone the diagram scrolls
 sideways. The match in play has an orange border and says "NAŽIVO" with a pulsing dot instead of its state;
 it moves to the next match as soon as the scores change (DSH-005 item 2). Once a player has reached the final,

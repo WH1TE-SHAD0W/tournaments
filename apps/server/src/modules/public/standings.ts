@@ -27,10 +27,11 @@ type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][n
  * Eight queries in all (tournament, settings, divisions, groups, members, group matches, the divisions' decider and
  * playoff matches, sets), none per division, group or match. The cut line (DSH-004 AC2) is computed from the same rows.
  */
-export async function getPublicStandings(db: Db, query: StandingsQuery): Promise<PublicStandings | null> {
-  const tournament = await getTournamentSummary(db);
+export async function getPublicStandings(db: Db, query: StandingsQuery, tournamentId?: string): Promise<PublicStandings | null> {
+  // DSH-001 item 5: tournament `tournamentId` (left out: the current one) and its own settings.
+  const tournament = await getTournamentSummary(db, tournamentId);
   if (!tournament) return null;
-  const settings = await getStandingsSettings(db);
+  const settings = await getStandingsSettings(db, tournament.id);
 
   const allDivisions = await divisionsService.listDivisions(db, tournament.id);
   const divisionRows = allDivisions

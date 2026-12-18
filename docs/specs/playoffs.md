@@ -68,7 +68,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** implemented
-- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`)
+- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`); the preview's bracket drawn as the public tournament sheet by #1054 (`BracketBoard.tsx` on the shared `BracketSheet`)
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
      matches each player would play under each.

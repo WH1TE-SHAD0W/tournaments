@@ -11,8 +11,8 @@ const collator = new Intl.Collator('sk');
  * `null` when none exists. The tournament query selects only id, name, date and venue. The divisions
  * service returns whole division rows, but only id, name and stage are copied into the response.
  */
-export async function getPublicTournament(db: Db): Promise<PublicTournament | null> {
-  const row = await getTournamentSummary(db);
+export async function getPublicTournament(db: Db, tournamentId?: string): Promise<PublicTournament | null> {
+  const row = await getTournamentSummary(db, tournamentId);
   if (!row) return null;
 
   const divisionRows = await divisionsService.listDivisions(db, row.id);

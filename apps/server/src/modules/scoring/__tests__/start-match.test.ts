@@ -161,8 +161,8 @@ describe('SCO-003: starting a match', () => {
       expect(tbl).toMatchObject({ status: 'in_play', eventSeq: 2 });
       await new Promise((r) => setTimeout(r, 200));
       expect(notes.map((n) => JSON.parse(n))).toEqual([
-        { kind: 'refresh', table: 't3', seq: 1, what: 'match' },
-        { kind: 'refresh', table: 't3', seq: 2, what: 'queue' },
+        { kind: 'refresh', tournament: expect.any(String), table: 't3', seq: 1, what: 'match' },
+        { kind: 'refresh', tournament: expect.any(String), table: 't3', seq: 2, what: 'queue' },
       ]);
       listener.release();
     } finally {

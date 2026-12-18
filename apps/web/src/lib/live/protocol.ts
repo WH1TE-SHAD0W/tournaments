@@ -7,6 +7,8 @@
 
 export type LiveScoreEvent = {
   kind: 'score';
+  /** LIV-002 item 5: the tournament the table belongs to. */
+  tournament: string;
   table: string;
   seq: number;
   match: string;
@@ -19,6 +21,8 @@ export type LiveScoreEvent = {
 
 export type LiveRefreshEvent = {
   kind: 'refresh';
+  /** LIV-002 item 5: the tournament the table belongs to. */
+  tournament: string;
   table: string;
   seq: number;
   what: 'match' | 'queue' | 'table' | 'standings' | 'bracket' | 'stage';
@@ -53,11 +57,11 @@ const isPair = (v: unknown): v is [number, number] =>
   Array.isArray(v) && v.length === 2 && isInt(v[0]) && isInt(v[1]);
 
 export function parseLiveEvent(raw: unknown): LiveEvent | null {
-  if (!isRec(raw) || !isStr(raw.table) || !isInt(raw.seq)) return null;
+  if (!isRec(raw) || !isStr(raw.tournament) || !isStr(raw.table) || !isInt(raw.seq)) return null;
   if (raw.kind === 'refresh') {
     // An unknown `what` (a newer server) is treated as `stage`: the widest reload, never a silent drop.
     const what = REFRESH_WHAT.find((w) => w === raw.what) ?? 'stage';
-    return { kind: 'refresh', table: raw.table, seq: raw.seq, what };
+    return { kind: 'refresh', tournament: raw.tournament, table: raw.table, seq: raw.seq, what };
   }
   if (
     raw.kind === 'score' &&
@@ -70,6 +74,7 @@ export function parseLiveEvent(raw: unknown): LiveEvent | null {
   ) {
     return {
       kind: 'score',
+      tournament: raw.tournament,
       table: raw.table,
       seq: raw.seq,
       match: raw.match,

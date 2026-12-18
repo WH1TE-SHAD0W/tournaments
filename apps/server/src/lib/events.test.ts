@@ -146,6 +146,7 @@ describe('LIV-001: lib/events.emit transactional sequence bump and pg_notify', (
 
       expect(emittedScore).toEqual({
         kind: 'score',
+        tournament: expect.any(String),
         table: 'table-1',
         seq: 1,
         match: 'match-1',
@@ -157,12 +158,14 @@ describe('LIV-001: lib/events.emit transactional sequence bump and pg_notify', (
       });
       expect(emittedRefresh).toEqual({
         kind: 'refresh',
+        tournament: expect.any(String),
         table: 'table-1',
         seq: 2,
         what: 'queue',
       });
       expect(emittedTable2).toEqual({
         kind: 'refresh',
+        tournament: expect.any(String),
         table: 'table-2',
         seq: 1,
         what: 'match',
@@ -319,6 +322,33 @@ describe('LIV-001: lib/events.emit transactional sequence bump and pg_notify', (
 
       await flushNotifications(client);
       expect(received).toHaveLength(0);
+    } finally {
+      await client.end();
+      await cleanup();
+    }
+  });
+
+  it('LIV-002 AC5: every event names the tournament of its table; two tournaments keep their own per-table seq', async () => {
+    const { db, connectionString, cleanup } = await createTestDatabase();
+    const { client, received } = await createListenerClient(connectionString, [
+      getTableChannel('table-1'),
+      getTableChannel('table-j'),
+    ]);
+    try {
+      const { tournament } = await seedLiveMatchFixture(db, ['table-1']);
+      await db.insert(tournaments).values({ id: 'jarny', name: 'Jarný turnaj', date: '2027-04-10', venue: 'Košice', refereePinHash: 'hash' });
+      await db.insert(tables).values({ id: 'table-j', tournamentId: 'jarny', label: '1', eventSeq: 0 });
+
+      const mine = await db.transaction((tx) => events.emit(tx, 'table-1', { kind: 'refresh', what: 'queue' }));
+      const theirs = await db.transaction((tx) => events.emit(tx, 'table-j', { kind: 'refresh', what: 'queue' }));
+      await flushNotifications(client);
+
+      expect(mine).toEqual({ kind: 'refresh', tournament: tournament.id, table: 'table-1', seq: 1, what: 'queue' });
+      expect(theirs).toEqual({ kind: 'refresh', tournament: 'jarny', table: 'table-j', seq: 1, what: 'queue' });
+      expect(received.map((r) => [r.channel, r.payload.tournament, r.payload.seq])).toEqual([
+        [getTableChannel('table-1'), tournament.id, 1],
+        [getTableChannel('table-j'), 'jarny', 1],
+      ]);
     } finally {
       await client.end();
       await cleanup();

@@ -14,7 +14,7 @@ import { eq } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { tables as tablesTable } from '../../tables/schema.js';
 import { tournaments } from '../../tournament/schema.js';
-import { listTableIds } from '../service.js';
+import { listLiveTables, listTableIds } from '../service.js';
 import net from 'node:net';
 import { attachLiveHub, createLiveHub, type HubLimits, type LiveHub } from '../hub.js';
 import { createLiveListener, type LiveListener } from '../listener.js';
@@ -63,7 +63,7 @@ async function start(
     staticDir?: string;
     startListener?: boolean;
     listenerDelayMs?: number;
-    tableIds?: () => Promise<readonly string[]>;
+    tableIds?: () => Promise<ReadonlyArray<string | { id: string; tournamentId: string }>>;
   } = {},
 ): Promise<Running> {
   const logs: string[] = [];
@@ -146,6 +146,17 @@ async function waitFor(cond: () => boolean | Promise<boolean>, ms = 8000): Promi
 
 const tag = `hub${Date.now().toString(36)}`;
 let counter = 0;
+/** A real table of a second tournament (LIV-004 item 4). */
+async function newTableOf(tournamentId: string): Promise<string> {
+  await ctx.db
+    .insert(tournaments)
+    .values({ id: tournamentId, name: 'Jarný turnaj', date: '2027-04-10', venue: 'Košice', refereePinHash: 'hash' })
+    .onConflictDoNothing();
+  const id = `${tag}_t${counter++}`;
+  await ctx.db.insert(tablesTable).values({ id, tournamentId, label: String(counter) });
+  return id;
+}
+
 /** A real table row (the hub only listens to real tables). */
 async function newTable(): Promise<string> {
   await ctx.db
@@ -159,7 +170,7 @@ async function newTable(): Promise<string> {
 }
 
 function refresh(table: string, seq: number, extra: Record<string, unknown> = {}) {
-  return { kind: 'refresh', table, seq, what: 'queue', ...extra };
+  return { kind: 'refresh', tournament: 'trn1', table, seq, what: 'queue', ...extra };
 }
 async function notify(table: string, payload: unknown): Promise<void> {
   await ctx.pool.query('SELECT pg_notify($1, $2)', [getTableChannel(table), JSON.stringify(payload)]);
@@ -237,6 +248,7 @@ describe('LIV-004 AC1/AC3: subscribe, unsubscribe and forward by table', () => {
     await c.subscribe(a);
     const score = {
       kind: 'score',
+      tournament: 'trn1',
       table: a,
       seq: 7,
       match: 'm1',
@@ -259,9 +271,9 @@ describe('LIV-004: public and read-only, no personal data', () => {
     const c = await Client.open(r.url);
     await c.subscribe(a);
     await notify(a, refresh(a, 1, { name: 'Jana Nováková', token: 'test-token-not-real', email: 'jana@example.test' }));
-    await notify(a, { kind: 'refresh', table: 'other', seq: 2, what: 'queue' }); // wrong table for the channel
+    await notify(a, { kind: 'refresh', tournament: 'trn1', table: 'other', seq: 2, what: 'queue' }); // wrong table for the channel
     await notify(a, { kind: 'chat', table: a, seq: 3 }); // unknown kind
-    const score = { kind: 'score', table: a, seq: 5, sets: [0, 0], points: [0, 0], server: 'A', setIndex: 0 };
+    const score = { kind: 'score', tournament: 'trn1', table: a, seq: 5, sets: [0, 0], points: [0, 0], server: 'A', setIndex: 0 };
     await notify(a, { ...score, match: 'Jana Nováková', timeoutEndsAt: null }); // a match id is an id, not a name
     await notify(a, { ...score, match: 'm1', timeoutEndsAt: 'Jana Nováková' }); // a date, not text
     await notify(a, refresh(a, 4));
@@ -437,7 +449,7 @@ describe('LIV-004: slow and dead clients', () => {
     (slow as unknown as { _socket: { pause(): void } })._socket.pause();
     const channel = getTableChannel(a);
     await ctx.pool.query(
-      `SELECT pg_notify($1, format('{"kind":"refresh","table":"%s","seq":%s,"what":"queue"}', $2::text, i))
+      `SELECT pg_notify($1, format('{"kind":"refresh","tournament":"trn1","table":"%s","seq":%s,"what":"queue"}', $2::text, i))
        FROM generate_series(1, 400000) AS i`,
       [channel, a],
     );
@@ -838,3 +850,37 @@ describe('LIV-004: the LISTEN connection is checked again after each await', () 
   });
 });
 
+
+describe('LIV-004 AC4: a socket follows one tournament (#1028)', () => {
+  it('LIV-004 AC4: a socket opened for a tournament gets INVALID_TABLE for another tournament\'s table and only that tournament\'s events; the per-table seq is unchanged', async () => {
+    const r = await start({ tableIds: () => listLiveTables(ctx.db) });
+    const mine = await newTable();
+    const [own] = await ctx.db.select({ id: tablesTable.tournamentId }).from(tablesTable).where(eq(tablesTable.id, mine));
+    const theirs = await newTableOf('jarny');
+    const c = await Client.open(`${r.url}?tournament=${own!.id}`);
+    await c.subscribe(mine);
+    c.send({ action: 'subscribe', table: theirs });
+    await waitFor(() => errors(c).some((m) => m.code === 'INVALID_TABLE' && m.table === theirs));
+    expect(c.messages.some((m) => m.type === 'subscribed' && m.table === theirs)).toBe(false);
+    // An event naming another tournament never reaches it, even on its own table's channel.
+    await notify(mine, { ...refresh(mine, 1), tournament: 'jarny' });
+    await notify(mine, { ...refresh(mine, 2), tournament: own!.id });
+    await notify(theirs, { ...refresh(theirs, 1), tournament: 'jarny' });
+    await waitFor(() => c.events().length === 1);
+    await new Promise((res) => setTimeout(res, 100));
+    expect(c.events()).toEqual([{ ...refresh(mine, 2), tournament: own!.id }]);
+    // A socket for the other tournament follows its own table; one without a tournament may follow any (old screens).
+    const other = await Client.open(`${r.url}?tournament=jarny`);
+    await other.subscribe(theirs);
+    other.send({ action: 'subscribe', table: mine });
+    await waitFor(() => errors(other).some((m) => m.code === 'INVALID_TABLE' && m.table === mine));
+    const any = await Client.open(r.url);
+    await any.subscribe(theirs);
+    await any.subscribe(mine);
+  });
+
+  it('LIV-004 AC4: a malformed tournament in the socket URL is refused at the handshake', async () => {
+    const r = await start({ tableIds: () => listLiveTables(ctx.db) });
+    await expect(Client.open(`${r.url}?tournament=${encodeURIComponent('bad id;')}`)).rejects.toThrow('open failed');
+  });
+});

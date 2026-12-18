@@ -29,19 +29,21 @@ export function escapeLike(text: string): string {
  * Stable order with the Slovak collation: division, stage (group, decider, playoff), group, round, player A, match id.
  * Four queries (the tournament check, the page, its total, its sets), whatever the page size.
  */
-export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<PublicMatches | null> {
-  if (!(await getTournamentSummary(db))) return null;
+export async function getPublicMatches(db: Db, query: MatchesQuery, tournamentId?: string): Promise<PublicMatches | null> {
+  // DSH-001 item 5: the tournament's own matches only (left out: the current tournament).
+  const tournament = await getTournamentSummary(db, tournamentId);
+  if (!tournament) return null;
 
   const playerA = alias(players, 'player_a');
   const playerB = alias(players, 'player_b');
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(divisions.tournamentId, tournament.id)];
   if (query.filter) conditions.push(inArray(matches.status, [...FILTER_STATUSES[query.filter]]));
   if (query.divisionId) conditions.push(eq(matches.divisionId, query.divisionId));
   if (query.q) {
     const term = escapeLike(query.q);
     conditions.push(or(searchName(playerA.name, term), searchName(playerB.name, term)) as SQL);
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
 
   const pageRows = await db
     .select({
@@ -81,6 +83,7 @@ export async function getPublicMatches(db: Db, query: MatchesQuery): Promise<Pub
   const [totalRow] = await db
     .select({ n: count() })
     .from(matches)
+    .innerJoin(divisions, eq(matches.divisionId, divisions.id))
     .leftJoin(playerA, eq(matches.playerAId, playerA.id))
     .leftJoin(playerB, eq(matches.playerBId, playerB.id))
     .where(where);

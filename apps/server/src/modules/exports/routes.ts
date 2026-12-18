@@ -3,6 +3,7 @@ import { validateRequest } from '../../lib/validator.js';
 import { exportDiplomasPdf, exportPlacingsCsv, exportResultsPdf, type ExportFile } from './service.js';
 import { divisionExportParamSchema } from './validation.js';
 import type { Db } from '../../lib/db.js';
+import { requireInTournament } from '../../lib/tournament-scope.js';
 
 function send(c: Context, file: ExportFile, contentType: string) {
   return c.body(file.body, 200, {
@@ -20,6 +21,8 @@ function send(c: Context, file: ExportFile, contentType: string) {
 export function createExportsRoutes(db: Db) {
   const param = validateRequest({ param: divisionExportParamSchema });
   return new Hono()
+    // ADM-011 item 4: under a tournament, a division of another tournament is 404, as an unknown one.
+    .use('/divisions/:divisionId/*', requireInTournament(db, 'division', 'divisionId'))
     // ADM-007 items 1 and 3: the division's final placings as CSV.
     .get('/divisions/:divisionId/placings.csv', param, async (c) =>
       send(c, await exportPlacingsCsv(db, c.req.param('divisionId')), 'text/csv; charset=utf-8'))

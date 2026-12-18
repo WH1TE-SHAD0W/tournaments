@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { listAuditEntries } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import type { Db } from '../../lib/db.js';
+import { routeTournamentId } from '../../lib/tournament-scope.js';
 
 export const auditListQuerySchema = z.object({
   matchId: z.string().uuid().optional(),
@@ -16,6 +17,7 @@ export function createAuditRoutes(db: Db) {
   return new Hono().get('/', validateRequest({ query: auditListQuerySchema }), async (c) => {
     // An error goes on to the shared handler, which answers 500 and reports it (#756).
     const query = auditListQuerySchema.parse(c.req.query());
-    return c.json(await listAuditEntries(db, query));
+    // ADM-011 item 5: under a tournament only its entries; the old mount (platform admins) reads them all.
+    return c.json(await listAuditEntries(db, { ...query, tournamentId: routeTournamentId(c) }));
   });
 }

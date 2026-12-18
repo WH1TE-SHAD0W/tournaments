@@ -88,13 +88,13 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
 
       await flushNotifications(client);
 
-      expect(started).toEqual({ kind: 'refresh', table: 'table-1', seq: 1, what: 'match' });
-      expect(finished).toEqual({ kind: 'refresh', table: 'table-1', seq: 2, what: 'match' });
-      expect(tableStatus).toEqual({ kind: 'refresh', table: 'table-1', seq: 3, what: 'table' });
-      expect(standings).toEqual([{ kind: 'refresh', table: 'table-1', seq: 4, what: 'standings' }]);
-      expect(bracket).toEqual([{ kind: 'refresh', table: 'table-1', seq: 5, what: 'bracket' }]);
-      expect(stage).toEqual([{ kind: 'refresh', table: 'table-1', seq: 6, what: 'stage' }]);
-      expect(generic).toEqual([{ kind: 'refresh', table: 'table-2', seq: 1, what: 'table' }]);
+      expect(started).toEqual({ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 1, what: 'match' });
+      expect(finished).toEqual({ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 2, what: 'match' });
+      expect(tableStatus).toEqual({ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 3, what: 'table' });
+      expect(standings).toEqual([{ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 4, what: 'standings' }]);
+      expect(bracket).toEqual([{ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 5, what: 'bracket' }]);
+      expect(stage).toEqual([{ kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 6, what: 'stage' }]);
+      expect(generic).toEqual([{ kind: 'refresh', tournament: 'tourn-1', table: 'table-2', seq: 1, what: 'table' }]);
 
       expect(received).toEqual([
         { channel: 'table_table-1', payload: started },
@@ -134,8 +134,8 @@ describe('LIV-002: refresh event helpers for non-score changes', () => {
       await flushNotifications(client);
 
       expect(emitted).toEqual([
-        { kind: 'refresh', table: 'table-1', seq: 1, what: 'queue' },
-        { kind: 'refresh', table: 'table-3', seq: 1, what: 'queue' },
+        { kind: 'refresh', tournament: 'tourn-1', table: 'table-1', seq: 1, what: 'queue' },
+        { kind: 'refresh', tournament: 'tourn-1', table: 'table-3', seq: 1, what: 'queue' },
       ]);
       expect(received).toEqual([
         { channel: 'table_table-1', payload: emitted[0] },

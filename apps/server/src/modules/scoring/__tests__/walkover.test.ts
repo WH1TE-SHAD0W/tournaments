@@ -293,9 +293,9 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
       expect((await send(w, m.id, walkoverBody())).status).toBe(200);
       await settle();
       expect(listener.notes).toEqual([
-        { kind: 'refresh', what: 'match', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'queue', table: 't1', seq: 2 },
-        { kind: 'refresh', what: 'standings', table: 't1', seq: 3 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 1 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'queue', table: 't1', seq: 2 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't1', seq: 3 },
       ]);
     } finally {
       listener?.release();
@@ -313,9 +313,9 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
       expect((await send(w, m.id, walkoverBody())).status).toBe(200);
       await settle();
       expect(listener.notes).toEqual([
-        { kind: 'refresh', what: 'match', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'queue', table: 't1', seq: 2 },
-        { kind: 'refresh', what: 'bracket', table: 't1', seq: 3 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 1 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'queue', table: 't1', seq: 2 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'bracket', table: 't1', seq: 3 },
       ]);
     } finally {
       listener?.release();
@@ -334,8 +334,8 @@ describe('SCO-010 item 1 / TAB-003: walkover events and audit', () => {
       l2 = await listen(db, 't2');
       expect((await send(w, m.id, walkoverBody())).status).toBe(200);
       await settle();
-      expect(l1.notes).toEqual([{ kind: 'refresh', what: 'standings', table: 't1', seq: 1 }]);
-      expect(l2.notes).toEqual([{ kind: 'refresh', what: 'standings', table: 't2', seq: 1 }]);
+      expect(l1.notes).toEqual([{ kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't1', seq: 1 }]);
+      expect(l2.notes).toEqual([{ kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't2', seq: 1 }]);
     } finally {
       l1?.release();
       l2?.release();
@@ -634,8 +634,8 @@ describe('SCO-010 item 1 / PLT-001: the checks, the writes and the locks', () =>
       l2 = await listen(db, 't2');
       expect((await send(w, m.id, walkoverBody())).status).toBe(200);
       await settle();
-      expect(l1.notes).toEqual([{ kind: 'refresh', what: 'bracket', table: 't1', seq: 1 }]);
-      expect(l2.notes).toEqual([{ kind: 'refresh', what: 'bracket', table: 't2', seq: 1 }]);
+      expect(l1.notes).toEqual([{ kind: 'refresh', tournament: expect.any(String), what: 'bracket', table: 't1', seq: 1 }]);
+      expect(l2.notes).toEqual([{ kind: 'refresh', tournament: expect.any(String), what: 'bracket', table: 't2', seq: 1 }]);
     } finally {
       l1?.release();
       l2?.release();

@@ -175,6 +175,20 @@ export const liveService = {
 /** The database ends a table read that takes longer than this (a driver-side limit, not just a client timer). */
 export const TABLE_READ_TIMEOUT_MS = 5000;
 
+/** Every table with its tournament, for the hub's list of real channels (LIV-004 items 1 and 4). One cheap query, never per socket. */
+export async function listLiveTables(db: DbExecutor, timeoutMs = TABLE_READ_TIMEOUT_MS): Promise<LiveTable[]> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`);
+    return tx.select({ id: tables.id, tournamentId: tables.tournamentId }).from(tables).orderBy(asc(tables.id));
+  });
+}
+
+/** A table the hub listens on, with the tournament it belongs to (LIV-004 item 4). */
+export interface LiveTable {
+  id: string;
+  tournamentId: string;
+}
+
 /** Ids of every table, for the hub's list of real channels (LIV-004). One cheap query, never per socket. */
 export async function listTableIds(db: DbExecutor, timeoutMs = TABLE_READ_TIMEOUT_MS): Promise<string[]> {
   return db.transaction(async (tx) => {

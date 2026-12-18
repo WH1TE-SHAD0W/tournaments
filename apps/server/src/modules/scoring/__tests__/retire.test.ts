@@ -273,9 +273,9 @@ describe('SCO-010 AC2 / RUL-007 AC3: the retirement ends the match for the table
       const deadline = Date.now() + 5000;
       while (notes.length < 3 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
       expect(notes).toEqual([
-        { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
-        { kind: 'refresh', what: 'standings', table: 't1', seq: 3 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'table', table: 't1', seq: 1 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 2 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't1', seq: 3 },
       ]);
     } finally {
       client.release();
