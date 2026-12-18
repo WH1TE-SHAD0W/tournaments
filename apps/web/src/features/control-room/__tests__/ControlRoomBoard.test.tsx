@@ -165,6 +165,17 @@ describe('TAB-006 AC1: the control room board', () => {
     expect(rows[2]).toHaveTextContent('Eva Tóthová proti Zuzana Kollárová');
   });
 
+  it('TAB-001 AC2: every card offers the out-of-service control for its state (TAB-006 AC3)', async () => {
+    fakeServer(() => reply(200, { tables: makeBoard() }));
+    renderBoard();
+    await screen.findByRole('listitem', { name: 'Stôl 1' });
+    for (const label of ['1', '2', '3']) {
+      expect(within(card(label)).getByRole('button', { name: 'Mimo prevádzky' })).toBeInTheDocument();
+    }
+    expect(within(card('4')).getByRole('button', { name: 'Vrátiť do prevádzky' })).toBeInTheDocument();
+    expect(within(card('4')).queryByRole('button', { name: 'Mimo prevádzky' })).not.toBeInTheDocument();
+  });
+
   it('TAB-006 AC1: a board with no tables shows the empty state, not an error', async () => {
     fakeServer(() => reply(200, { tables: [] }));
     renderBoard();

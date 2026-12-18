@@ -81,5 +81,19 @@
       "title": "Žiadne hlásenia",
       "detail": "Rozhodcovia zatiaľ nič nenahlásili."
     }
+  },
+  "service": {
+    "out": "Mimo prevádzky",
+    "back": "Vrátiť do prevádzky",
+    "saving": "Ukladám…",
+    "refused": "Stav stola sa nepodarilo zmeniť.",
+    "noAnswer": "Nevieme, či sa stav stola zmenil. Tabuľa sa načíta znova; skontroluj stôl a ak treba, skús to znova.",
+    "dialog": {
+      "title": "Vyradiť stôl {{label}} z prevádzky?",
+      "queue": "Stôl nedostane nové zápasy. Zápasy v jeho rade sa vrátia medzi nepriradené a pridelia sa iným stolom; vyvolaní hráči prestanú byť vyvolaní.",
+      "playing": "Zápas, ktorý sa na stole práve hrá, sa dohrá.",
+      "cancel": "Zrušiť",
+      "confirm": "Vyradiť z prevádzky"
+    }
   }
 }

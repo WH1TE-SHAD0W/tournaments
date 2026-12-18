@@ -10,6 +10,7 @@ import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
 import { BoardFlagsSection } from './IssueFlagsPanel';
 import { flagsKey } from './flags-api';
+import { TableServiceControl } from './TableServiceControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 
@@ -247,6 +248,7 @@ function TableCard({ table, current }: { table: BoardTable; current: BoardMatch 
           <span>{t('card.free')}</span>
         </div>
       )}
+      <TableServiceControl table={table} />
     </li>
   );
 }

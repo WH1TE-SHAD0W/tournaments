@@ -52,6 +52,17 @@
 .control-room-error strong { color: var(--foreground); font-size: 14px; }
 
 /*
+ * Out of service and back (TAB-001 item 2), composed (ADR 0015) from the prototype's admin.css `admin-action-button`
+ * and `admin-division-actions` (the action row under a card, with its top border). 44 px tall for a phone tap.
+ */
+.admin-floor-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 9px; border-top: 1px solid var(--border); padding-top: 8px; }
+.control-room .admin-action-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; color: var(--muted-foreground); background: var(--background); font-size: 12px; font-weight: 600; }
+.control-room .admin-action-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.control-room .admin-action-button:disabled { cursor: not-allowed; opacity: .6; }
+.control-room .admin-action-button svg { width: 13px; height: 13px; }
+.admin-floor-actions .admin-form-error { font-size: 12px; }
+
+/*
  * The issue flags (TAB-006 item 2), from the prototype's admin.css issue rules (summary, issue list, issue card, icon,
  * meta, status label) and admin-polish.css; sizes as on the board. The cards are list items, so the list is reset above.
  */
