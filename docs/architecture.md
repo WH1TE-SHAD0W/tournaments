@@ -190,7 +190,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /divisions/:id/draw`, `…/place-player`, `…/pin-player`, `…/pin-group` | draw and pins (DIV-006) |
 | `POST /divisions/swap`, `POST /divisions/move` | swap or move players between groups (DIV-007) |
 | `POST /divisions/:id/lock` | lock groups and create the round-robin fixtures (DIV-008) |
-| `POST /divisions/:id/start`, `PATCH /divisions/:id/stage` | start a division; move its stage (DIV-004) |
+| `POST /divisions/:id/start`, `PATCH /divisions/:id/stage` | start a division, optionally with ordered `seedPlayerIds` (DIV-011); move its stage (DIV-004) |
 | `GET /tables`, `POST /tables`, `PATCH /tables/:id`, `DELETE /tables/:id` | tables (TAB-001) |
 | `GET /tables/board` | the control-room board (TAB-006) |
 | `GET /tables/pending-moves`, `POST /tables/pending-moves/confirm` | tap-to-confirm queue moves (TAB-003 item 4) |
