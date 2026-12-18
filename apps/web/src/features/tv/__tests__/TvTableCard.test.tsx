@@ -343,7 +343,7 @@ describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)
   const footer = (el: HTMLElement) => Array.from(el.querySelectorAll('.tv-court-footer > span')).map((s) => s.textContent);
 
   it('DSH-007 item 2: a group match in play shows its group before the referee', () => {
-    const el = card(inPlay({ stage: { kind: 'group', groupId: 'g-b', groupName: 'B' }, refereeName: 'Martin Tóth' }));
+    const el = card(inPlay({ stage: { kind: 'group', groupId: 'g-b', groupName: 'Skupina B' }, refereeName: 'Martin Tóth' }));
     expect(footer(el)).toEqual(['Skupina B', 'ROZHODCA: Martin Tóth']);
   });
 
@@ -367,9 +367,9 @@ describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)
   });
 
   it('DSH-007 item 2: each queued game and a called match show their stage line', () => {
-    const table = inPlay({ stage: { kind: 'group', groupId: 'g-a', groupName: 'A' } });
+    const table = inPlay({ stage: { kind: 'group', groupId: 'g-a', groupName: 'Skupina A' } });
     table.queue = [
-      { ...queued('q1', 2, 'Ján Kováč', 'Peter Horváth'), stage: { kind: 'group', groupId: 'g-c', groupName: 'C' } },
+      { ...queued('q1', 2, 'Ján Kováč', 'Peter Horváth'), stage: { kind: 'group', groupId: 'g-c', groupName: 'Skupina C' } },
       { ...queued('q2', 3, 'Jozef Novák', 'Martin Tóth'), stage: { kind: 'playoff', round: 'semi', number: 2 } },
     ];
     expect(nextGames(card(table))).toEqual(['01 Ján Kováč proti Peter Horváth Skupina C', '02 Jozef Novák proti Martin Tóth Semifinále']);

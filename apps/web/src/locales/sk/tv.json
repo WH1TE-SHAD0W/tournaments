@@ -57,7 +57,6 @@
       "empty": "Rad je prázdny"
     },
     "stage": {
-      "group": "Skupina {{name}}",
       "playIn": "Predkolo",
       "round": "Kolo {{number}}",
       "eighth": "Osemfinále",
