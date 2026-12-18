@@ -15,11 +15,12 @@ const NEXT_RANK: Record<string, number> = { in_play: 0, called: 1, scheduled: 2 
  * Read in one repeatable-read transaction: the lookup, the membership, the division and its standings (the
  * same `getPublicStandings` code the dashboard uses), and the player's matches. Names and results only.
  */
-export async function getPublicPlayerPage(db: Db, token: string): Promise<PublicPlayerPage | null> {
+export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: string): Promise<PublicPlayerPage | null> {
   return db.transaction(
     async (tx) => {
       const scope = tx as unknown as Db;
-      const player = await findPlayerByPersonalToken(scope, token);
+      // REG-003 item 5: under `/t/<id>/` a token of another tournament is the same not-found as an unknown one.
+      const player = await findPlayerByPersonalToken(scope, token, tournamentId);
       if (!player) return null;
 
       const [membership] = await scope

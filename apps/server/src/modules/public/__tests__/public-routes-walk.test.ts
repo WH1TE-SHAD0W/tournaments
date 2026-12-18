@@ -29,7 +29,7 @@ type App = ReturnType<typeof createApp>;
 const GUARDED_PREFIXES = ['/api/admin/', '/api/referee/', '/api/auth/'] as const;
 
 /** Public routes that write (registration and the PIN sign-in). A new one fails the walk until it is reviewed. */
-const KNOWN_PUBLIC_WRITES = ['POST /api/register', 'POST /api/referee/signin', 'POST /api/referee/signout'];
+const KNOWN_PUBLIC_WRITES = ['POST /api/register', 'POST /api/public/t/:tournamentId/register', 'POST /api/referee/signin', 'POST /api/referee/signout'];
 
 const REG_KEY = 'test-reg-key-not-real-431';
 const REG_KEY_HASH = createHash('sha256').update(REG_KEY).digest('hex');
@@ -166,6 +166,9 @@ function queries({ seeded }: Ctx): Record<string, string[]> {
     '/api/public/t/:tournamentId/bracket': ['?divisionId=d1', '?divisionId=k1'],
     '/api/player': Object.values(seeded).map((p) => `?token=${encodeURIComponent(p.token)}`),
     '/api/register': [`?t=${REG_KEY}`],
+    // #1027: the same two routes under the tournament (REG-001 item 5, REG-003 item 5).
+    '/api/public/t/:tournamentId/player': Object.values(seeded).map((p) => `?token=${encodeURIComponent(p.token)}`),
+    '/api/public/t/:tournamentId/register': [`?t=${REG_KEY}`],
   };
 }
 
@@ -176,6 +179,8 @@ function queries({ seeded }: Ctx): Record<string, string[]> {
 const EXACT_SHAPES: Record<string, (body: unknown) => void> = {
   // REG-002 AC1: which optional contact fields the form shows (booleans), never a value.
   '/api/register': (body) => expect(body).toEqual({ open: expect.any(Boolean), valid: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
+  '/api/public/t/:tournamentId/register': (body) =>
+    expect(body).toEqual({ open: expect.any(Boolean), valid: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
   // PLT-002 AC3: the two public settings, each a text or null.
   '/api/config': (body) => {
     expect(Object.keys(body as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);

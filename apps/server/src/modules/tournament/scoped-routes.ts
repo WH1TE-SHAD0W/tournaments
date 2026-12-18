@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
+import { createDivisionsRoutes } from '../divisions/routes.js';
+import { createRegistrationRoutes } from '../registration/routes.js';
 import { requireTournamentAccess, type TournamentEnv } from '../../lib/tournament-access.js';
 import { createTablesRoutes } from '../tables/routes.js';
 import { createIssueFlagAdminRoutes } from '../issue-flags/routes.js';
@@ -21,6 +23,8 @@ export function createTournamentScopedRoutes(db: Db) {
   return (
     new Hono<TournamentEnv>()
       .use('*', requireTournamentAccess(db))
+      .route('/players', createRegistrationRoutes(db))
+      .route('/divisions', createDivisionsRoutes(db))
       // #1028: each router reads the route's tournament (lib/tournament-scope.ts) and answers 404 for a row of another.
       .route('/tables', createTablesRoutes(db))
       .route('/flags', createIssueFlagAdminRoutes(db))
