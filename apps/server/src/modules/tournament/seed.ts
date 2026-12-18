@@ -22,14 +22,32 @@ const DEFAULT_DIVISIONS = [
   { id: 'junior', name: 'Juniori', type: 'singles' },
 ];
 
-export async function seedTournament(connectionString?: string, options: { allowProd?: boolean } = {}) {
-  ensureNotProduction('seed', connectionString, options);
+export interface SeedTournamentOptions {
+  /** `--allow-prod`: the guard's one explicit override (PLT-011 AC3). */
+  allowProd?: boolean;
+  /** `--replace`: overwrite the name, date, venue and settings of a tournament that already exists (#1007). */
+  replace?: boolean;
+}
 
+export const SEED_EXISTING_TOURNAMENT_MESSAGE =
+  'seed: this database already holds a tournament; nothing was changed. Run with --replace to overwrite its name, date, venue and settings.';
+
+export async function seedTournament(connectionString?: string, options: SeedTournamentOptions = {}) {
   const connStr = connectionString || requireDatabaseUrl();
+  ensureNotProduction('seed', connStr, { allowProd: options.allowProd });
+
   const pool = createPool(connStr);
   const db = createDb(pool);
 
   try {
+    // #1007: like `pnpm load seed`, never change an existing tournament unless asked to.
+    if (!options.replace) {
+      const existing = await db.select({ id: tournaments.id }).from(tournaments).limit(1);
+      if (existing.length > 0) {
+        throw new Error(SEED_EXISTING_TOURNAMENT_MESSAGE);
+      }
+    }
+
     const divisionsWithPlayers = DEFAULT_DIVISIONS.map((div) => {
       const divisionPlayers = SLOVAK_NAMES.map((name, nameIndex) => ({
         id: `player-${div.id}-${nameIndex + 1}`,
@@ -90,7 +108,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     process.exit(1);
   }
   const allowProd = process.argv.includes('--allow-prod');
-  seedTournament(databaseUrl, { allowProd })
+  const replace = process.argv.includes('--replace');
+  seedTournament(databaseUrl, { allowProd, replace })
     .then(() => process.exit(0))
     .catch((err) => {
       console.error('Seed failed:', err.message);

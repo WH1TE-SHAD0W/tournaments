@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createTestDatabase } from '../../../lib/test-db.js';
-import { seedTournament } from '../seed.js';
+import { seedTournament, SEED_EXISTING_TOURNAMENT_MESSAGE } from '../seed.js';
 import { tournaments } from '../schema.js';
 import { eq } from 'drizzle-orm';
 
@@ -45,6 +45,40 @@ describe('Tournament Seed Script (PLT-011)', () => {
       );
     } finally {
       process.env.NODE_ENV = originalEnv;
+    }
+  });
+
+  it('PLT-011 AC3: pnpm seed refuses a database that already holds a tournament and changes nothing', async () => {
+    const { connectionString, db, cleanup } = await createTestDatabase();
+    try {
+      await seedTournament(connectionString);
+      await db
+        .update(tournaments)
+        .set({ name: 'Turnaj v behu', venue: 'Košice', status: 'Running' })
+        .where(eq(tournaments.id, 'current'));
+      const [before] = await db.select().from(tournaments);
+
+      await expect(seedTournament(connectionString)).rejects.toThrow(SEED_EXISTING_TOURNAMENT_MESSAGE);
+
+      const after = await db.select().from(tournaments);
+      expect(after).toEqual([before]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('PLT-011 AC3: --replace overwrites the existing tournament on purpose', async () => {
+    const { connectionString, db, cleanup } = await createTestDatabase();
+    try {
+      await seedTournament(connectionString);
+      await db.update(tournaments).set({ name: 'Turnaj v behu' }).where(eq(tournaments.id, 'current'));
+
+      await seedTournament(connectionString, { replace: true });
+
+      const [stored] = await db.select().from(tournaments);
+      expect(stored.name).toBe('Slovenský pohár 2026');
+    } finally {
+      await cleanup();
     }
   });
 });
