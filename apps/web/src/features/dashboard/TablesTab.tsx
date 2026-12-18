@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { tableDisplay } from '@/features/player/player-model';
 import { dashboardKeys, fetchTables } from './public-api';
 import { tableCardView, type TableCardView } from './tables-model';
+import { PlayerMarks } from './PlayerMarks';
 import { usePublicLive } from './usePublicLive';
 
 const STATE_CLASS = { in_play: 'live', free: 'available', out_of_service: 'out' } as const;
@@ -87,11 +88,17 @@ function TableCard({ view }: { view: TableCardView }) {
       {current ? (
         <div className="table-current" data-match-id={current.matchId}>
           <div className="table-match-player">
-            <span>{current.playerA ?? t('match.unknownPlayer')}</span>
+            <span>
+              {current.playerA ?? t('match.unknownPlayer')}
+              <PlayerMarks marks={current.marksA} />
+            </span>
             <strong>{current.setsA}</strong>
           </div>
           <div className="table-match-player muted-player">
-            <span>{current.playerB ?? t('match.unknownPlayer')}</span>
+            <span>
+              {current.playerB ?? t('match.unknownPlayer')}
+              <PlayerMarks marks={current.marksB} />
+            </span>
             <strong>{current.setsB}</strong>
           </div>
           <span className="table-set">

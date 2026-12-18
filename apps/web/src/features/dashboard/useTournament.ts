@@ -9,17 +9,19 @@ export interface PublicTournamentInfo {
   name: string;
   date: string;
   venue: string;
+  /** ADM-002 item 1: whether the TV shows a player's used timeout (SCO-009 item 6); on when the setting is absent. */
+  tvTimeoutIcon: boolean;
 }
 
-/** Name, date and place of the tournament from `GET /api/public/tournament` (PLT-002), nothing else. */
+/** Name, date and place of the tournament, and the TV's timeout-icon setting, from `GET /api/public/tournament` (PLT-002), nothing else. */
 export function useTournament() {
   return useQuery<PublicTournamentInfo>({
     queryKey: publicKeys.tournament,
     queryFn: async () => {
       const res = await api.api.public.tournament.$get();
       if (!res.ok) throw new Error('tournament');
-      const { name, date, venue } = (await res.json()) as PublicTournamentInfo;
-      return { name, date, venue };
+      const { name, date, venue, tvTimeoutIcon } = (await res.json()) as PublicTournamentInfo;
+      return { name, date, venue, tvTimeoutIcon: tvTimeoutIcon !== false };
     },
     staleTime: 60_000,
   });

@@ -295,8 +295,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-18: Default: following the owner's decision, 2026-12-18 (a group plays on one table, RUL-012), the swap looks in the table's own queue first and swaps with another table's queue only for playoff matches or a group already shared by both tables; item 1 changed, item 4 added; status back to accepted. (settled by default, 2026-12-18)
 
 ### RUL-014 Walkovers and retirements produce a result
-- **Status:** accepted
-- **Delivered by:** #176, #177
+- **Status:** implemented
+- **Delivered by:** #176, #177; item 4 (a red card ends the match as a walkover) by #1076 (`walkoverResult` from `closeLiveMatch` in `apps/server/src/modules/scoring/card.ts`)
 - **Acceptance:**
   1. A walkover is recorded either as 11-0 for every set needed or as a flagged win without points,
      as configured; the default is a flagged win.
@@ -309,4 +309,4 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-14: owner's answer to `context.md` §8 item 14 (#49, option a): item 3 confirmed for best of
   5 and 7.
   2026-12-18: owner decision on #1076 (a red card ends the match and the opponent wins); item 4 added,
-  recorded like a walkover, settled by default (2026-12-18).
+  recorded like a walkover, settled by default (2026-12-18). 2026-12-18: implemented by #1076.

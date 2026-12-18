@@ -1,5 +1,6 @@
 import type { Db } from '../../lib/db.js';
 import { getTournamentSummary } from '../tournament/service.js';
+import { resolveTvTimeoutIcon } from '../tournament/validation.js';
 import { divisionsService } from '../divisions/service.js';
 import type { PublicTournament } from './schemas.js';
 
@@ -24,6 +25,7 @@ export async function getPublicTournament(db: Db, tournamentId?: string): Promis
     date: row.date,
     venue: row.venue,
     divisions: sorted.map((d) => ({ id: d.id, name: d.name, stage: d.stage })),
+    tvTimeoutIcon: resolveTvTimeoutIcon(row.settings),
   };
 }
 

@@ -1,7 +1,7 @@
 import { theTournamentId } from '../../../lib/test-tournament.js';
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { createTestDatabase } from '../../../lib/test-db.js';
 import { createApp } from '../../../app.js';
 import { updateTournamentDetails, hashPin } from '../../tournament/service.js';
@@ -49,9 +49,9 @@ async function setup(db: TestDb): Promise<Fx> {
   return { app, cookie, id, db };
 }
 
-const body = (over: Partial<TimeoutInput> = {}): TimeoutInput => ({ version: 1, seq: 1, deviceId: 'device-1', ...over });
+const body = (over: Partial<TimeoutInput> = {}): TimeoutInput => ({ version: 1, seq: 1, deviceId: 'device-1', player: 'A', ...over });
 
-function send(f: Fx, action: 'start' | 'cancel', payload: unknown, requestId: string): Promise<Response> {
+function send(f: Fx, action: 'start' | 'cancel' | 'remove', payload: unknown, requestId: string): Promise<Response> {
   return Promise.resolve(
     f.app.request(`/api/referee/matches/${f.id}/timeout/${action}`, {
       method: 'POST',
@@ -113,7 +113,7 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
       expect((await send(f, 'start', body(), 'req-365-start')).status).toBe(200);
       const res = await send(f, 'cancel', body({ seq: 2 }), 'req-365-cancel');
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ timeout: { seq: 2, timeoutEndsAt: null } });
+      expect(await res.json()).toEqual({ timeout: { seq: 2, timeoutEndsAt: null, timeoutUsed: { A: true, B: false } } });
       expect(await live(f)).toMatchObject({ timeoutEnd: null, lastTapSeq: 2 });
     } finally {
       await cleanup();
@@ -133,17 +133,17 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
     }
   });
 
-  it('SCO-009 AC3 & PLT-001 AC1: a second start while the countdown runs is refused with INVALID_STATE; an expired countdown can be started again', async () => {
+  it('SCO-009 AC3 & PLT-001 AC1: the other player\'s start while the countdown runs is refused with INVALID_STATE; once it has expired, it is allowed', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
       expect((await send(f, 'start', body(), 'req-365-a')).status).toBe(200);
-      const again = await send(f, 'start', body({ seq: 2 }), 'req-365-b');
+      const again = await send(f, 'start', body({ seq: 2, player: 'B' }), 'req-365-b');
       expect(again.status).toBe(409);
       expect(await again.json()).toMatchObject({ code: 'INVALID_STATE' });
       // The countdown ended long ago (its end is in the past): it is no longer running, so a start is allowed.
       await db.update(liveMatchStates).set({ timeoutEnd: new Date('1999-01-01T00:01:00Z') }).where(eq(liveMatchStates.matchId, f.id));
-      const expired = await applyTimeout(db, f.id, 'start', body({ seq: 2 }), { now: new Date('2000-01-01T00:00:00Z') });
+      const expired = await applyTimeout(db, f.id, 'start', body({ seq: 2, player: 'B' }), { now: new Date('2000-01-01T00:00:00Z') });
       expect(expired.ok).toBe(true);
     } finally {
       await cleanup();
@@ -162,14 +162,16 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
         await send(f, 'start', body(), 'req-365-ev-1');
         await send(f, 'cancel', body({ seq: 2 }), 'req-365-ev-2');
         await new Promise((r) => setTimeout(r, 200));
-        expect(notes.map((n) => n.kind)).toEqual(['score', 'score']);
+        // Each also sends the table's `match` refresh, so public screens reload the used timeouts (SCO-009 Default).
+        expect(notes.map((n) => n.kind)).toEqual(['score', 'refresh', 'score', 'refresh']);
         expect(notes[0]).toMatchObject({ kind: 'score', match: f.id, seq: 1 });
         expect(typeof notes[0].timeoutEndsAt).toBe('string');
-        expect(notes[1]).toMatchObject({ kind: 'score', match: f.id, seq: 2, timeoutEndsAt: null });
+        expect(notes[1]).toMatchObject({ kind: 'refresh', what: 'match', seq: 2 });
+        expect(notes[2]).toMatchObject({ kind: 'score', match: f.id, seq: 3, timeoutEndsAt: null });
       } finally {
         listener.release();
       }
-      expect(await tableSeq(f)).toBe(2);
+      expect(await tableSeq(f)).toBe(4);
     } finally {
       await cleanup();
     }
@@ -215,7 +217,7 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
       expect(again.headers.get('X-Idempotent-Replay')).toBe('true');
       expect(await again.text()).toBe(firstText);
       expect((await live(f)).timeoutEnd!.getTime()).toBe(endFirst);
-      expect(await tableSeq(f)).toBe(1);
+      expect(await tableSeq(f)).toBe(2);
     } finally {
       await cleanup();
     }
@@ -230,6 +232,106 @@ describe('SCO-009 AC2 & AC3 & PLT-001: a one-minute timeout is started and cance
       await send(f, 'cancel', body({ seq: 2 }), 'req-365-audit-2');
       const entries = await db.select().from(auditEntries).where(eq(auditEntries.matchId, f.id));
       expect(entries.map((e) => e.what).sort()).toEqual(['timeout.cancel', 'timeout.start']);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-009 items 4 to 7: one timeout per player, taken back on a mis-tap, never by Undo', () => {
+  async function used(f: Fx) {
+    const [m] = await f.db.select({ a: matches.timeoutUsedA, b: matches.timeoutUsedB, version: matches.version }).from(matches).where(eq(matches.id, f.id));
+    return m;
+  }
+
+  it('SCO-009 AC4: a start without the player is refused with 400 VALIDATION_ERROR and changes nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await send(f, 'start', { version: 1, seq: 1, deviceId: 'device-1' }, 'req-1076-noplayer');
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(await used(f)).toMatchObject({ a: false, b: false });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 AC4: a start marks that player\'s timeout used without raising the version; a second one for the same player is 409 INVALID_STATE, even after a cancel', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await send(f, 'start', body(), 'req-1076-a1');
+      expect(await res.json()).toMatchObject({ timeout: { seq: 1, timeoutUsed: { A: true, B: false } } });
+      expect(await used(f)).toEqual({ a: true, b: false, version: 1 });
+      expect((await send(f, 'cancel', body({ seq: 2 }), 'req-1076-a2')).status).toBe(200);
+      // A cancelled timeout is still used.
+      expect(await used(f)).toMatchObject({ a: true });
+      const again = await send(f, 'start', body({ seq: 3 }), 'req-1076-a3');
+      expect(again.status).toBe(409);
+      expect(await again.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(await live(f)).toMatchObject({ timeoutEnd: null, lastTapSeq: 2 });
+      // The other player still has theirs.
+      expect((await send(f, 'start', body({ seq: 3, player: 'B' }), 'req-1076-b1')).status).toBe(200);
+      expect(await used(f)).toEqual({ a: true, b: true, version: 1 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 AC5: taking back a used timeout makes it available again, ends its running countdown and writes timeout.remove with the side and no names', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await send(f, 'start', body(), 'req-1076-r1')).status).toBe(200);
+      const res = await send(f, 'remove', body({ seq: 2 }), 'req-1076-r2');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ timeout: { seq: 2, timeoutEndsAt: null, timeoutUsed: { A: false, B: false } } });
+      expect(await used(f)).toEqual({ a: false, b: false, version: 1 });
+      expect(await live(f)).toMatchObject({ timeoutEnd: null, lastTapSeq: 2 });
+      const [entry] = await db.select().from(auditEntries).where(and(eq(auditEntries.matchId, f.id), eq(auditEntries.what, 'timeout.remove')));
+      expect(entry.after).toMatchObject({ player: 'A', timeoutUsed: { A: false, B: false } });
+      expect(JSON.stringify([entry.before, entry.after])).not.toMatch(/Jozef|Mária/);
+      // Available again: the player can start it once more.
+      expect((await send(f, 'start', body({ seq: 3 }), 'req-1076-r3')).status).toBe(200);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 AC5: taking back a timeout that is not used is 409 INVALID_STATE; one without the player is 400', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const res = await send(f, 'remove', body({ player: 'B' }), 'req-1076-n1');
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect((await send(f, 'remove', { version: 1, seq: 1, deviceId: 'device-1' }, 'req-1076-n2')).status).toBe(400);
+      expect(await live(f)).toMatchObject({ lastTapSeq: 0 });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 AC7: Undo takes back points only; a used timeout stays used', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      const tap = await f.app.request(`/api/referee/matches/${f.id}/tap`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: f.cookie, 'x-request-id': 'req-1076-u1' },
+        body: JSON.stringify({ version: 1, seq: 1, deviceId: 'device-1', player: 'A' }),
+      });
+      expect(tap.status).toBe(200);
+      expect((await send(f, 'start', body({ seq: 2 }), 'req-1076-u2')).status).toBe(200);
+      const undo = await f.app.request(`/api/referee/matches/${f.id}/undo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: f.cookie, 'x-request-id': 'req-1076-u3' },
+        body: JSON.stringify({ version: 1, seq: 3, deviceId: 'device-1' }),
+      });
+      expect(undo.status).toBe(200);
+      expect(await used(f)).toMatchObject({ a: true });
+      expect(await live(f)).toMatchObject({ pointsA: 0 });
     } finally {
       await cleanup();
     }

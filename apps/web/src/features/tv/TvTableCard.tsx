@@ -6,6 +6,8 @@ import { panelOrder } from '../referee/sides';
 import { timeoutLeftMs } from './tv-clock';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
+import { PlayerMarks } from '../dashboard/PlayerMarks';
+import { marksOf } from '../dashboard/player-marks';
 
 /** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
 export const TV_NEXT_GAMES = 3;
@@ -111,18 +113,22 @@ function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
  * its duration, and the prototype's "TRVANIE SETU" row runs the set time beside the status, with a "TRVANIE ZÁPASU" row
  * composed from it for the match time (#409): both tick on the TV's server-corrected clock from the server's stamps
  * (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below, the next games of the
- * table's own queue (#357). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
+ * table's own queue (#357). Beside each name, that player's cards and, when the tournament's setting is on, the used-timeout
+ * icon (#1076). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
  * #971).
  */
 export function TvTableCard({
   table,
   live,
   now,
+  showTimeoutIcon = true,
 }: {
   table: PublicTable;
   live: LiveScore | undefined;
   /** The TV's clock in server time (ms), ticked by the screen; without it no countdown and no running time is shown. */
   now?: number;
+  /** ADM-002 item 1: the tournament's TV timeout-icon setting; the used-timeout icon shows only when it is on. */
+  showTimeoutIcon?: boolean;
 }) {
   const { t } = useTranslation('tv');
   const current = table.current;
@@ -169,6 +175,8 @@ export function TvTableCard({
   const [pointsFirst, pointsSecond] = byAB(score.points);
   const [setsFirst, setsSecond] = byAB(score.sets);
   const [nameFirst, nameSecond] = byAB([current.playerA, current.playerB]);
+  // DSH-007 item 2: each player's cards and used timeout, on that player's row.
+  const [marksFirst, marksSecond] = byAB([marksOf(current, 'A'), marksOf(current, 'B')]);
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
   const finished = format !== null && Math.max(setsFirst, setsSecond) >= setsNeededToWin(format);
   const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
@@ -201,11 +209,17 @@ export function TvTableCard({
         {pill && <span className="tv-game-pill">{pill}</span>}
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{nameFirst ?? t('table.unknownPlayer')}</span>
+        <span className="tv-player-name">
+          {nameFirst ?? t('table.unknownPlayer')}
+          <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
+        </span>
         <strong>{pointsFirst}</strong>
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{nameSecond ?? t('table.unknownPlayer')}</span>
+        <span className="tv-player-name">
+          {nameSecond ?? t('table.unknownPlayer')}
+          <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
+        </span>
         <strong>{pointsSecond}</strong>
       </div>
       <div className="tv-set-history">

@@ -587,8 +587,8 @@
     "queueSettings": {
       "eyebrow": "RADY ZÁPASOV · POTVRDZOVANIE",
       "title": "Rady zápasov pri stoloch",
-      "tapToConfirm": "Potvrdzovať doplnenie a výmeny radov",
-      "tapToConfirmHint": "Rady sa nedoplnia ani nevymenia samy: zmeny čakajú na potvrdenie správcom na tabuli stolov. Odohraný zápas aj tak posunie rad a vyvolá ďalší zápas. Po vypnutí sa všetko, čo čaká, hneď použije.",
+      "label": "Potvrdzovať doplnenie a výmeny radov",
+      "hint": "Rady sa nedoplnia ani nevymenia samy: zmeny čakajú na potvrdenie správcom na tabuli stolov. Odohraný zápas aj tak posunie rad a vyvolá ďalší zápas. Po vypnutí sa všetko, čo čaká, hneď použije.",
       "save": "Uložiť rady",
       "saving": "Ukladá sa…",
       "retry": "Skúsiť znova",
@@ -596,6 +596,19 @@
       "unchanged": "Nastavenie radov sa nezmenilo.",
       "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
       "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova."
+    },
+    "tvSettings": {
+      "eyebrow": "TV REŽIM · ODDYCHOVÝ ČAS",
+      "title": "TV režim",
+      "label": "Ukazovať na TV využitý oddychový čas",
+      "hint": "Pri mene hráča, ktorý už využil svoj oddychový čas, sa na TV ukáže ikona. Karty sa ukazujú vždy.",
+      "save": "Uložiť TV režim",
+      "saving": "Ukladá sa…",
+      "retry": "Skúsiť znova",
+      "saved": "Nastavenie TV režimu je uložené.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova.",
+      "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
+      "unchanged": "Nastavenie TV režimu sa nezmenilo."
     }
   },
   "signUp": {
