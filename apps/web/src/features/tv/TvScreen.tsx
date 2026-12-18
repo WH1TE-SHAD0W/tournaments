@@ -172,13 +172,15 @@ function TvTables({
   now: number;
 }) {
   const { t } = useTranslation('tv');
+  // ADM-002 item 1: the used-timeout icon follows the tournament's setting, on until the read says otherwise.
+  const showTimeoutIcon = useTournament().data?.tvTimeoutIcon ?? true;
   if (query.isPending) return <p className="tv-state" role="status">{t('tables.loading')}</p>;
   if (query.isError && !query.data) return <p className="tv-state" role="alert">{t('tables.error')}</p>;
   if (tables.length === 0) return <p className="tv-state" role="status">{t('tables.empty')}</p>;
   return (
     <section className="tv-courts" aria-label={t('tables.label')}>
       {tables.map((table) => (
-        <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} now={now} />
+        <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} now={now} showTimeoutIcon={showTimeoutIcon} />
       ))}
     </section>
   );

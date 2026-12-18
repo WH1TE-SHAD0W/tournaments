@@ -188,3 +188,28 @@ describe('DSH-002 AC1: one card per table with its status, the match in play and
     expect(text).not.toMatch(/\bvek\b|pohlavie|rokov|\b\d{4}\b/i);
   });
 });
+
+describe('DSH-002 AC2: the cards and used timeouts of the match in play', () => {
+  it('DSH-002 AC2: each card given and each timeout used shows beside that player\'s name', async () => {
+    const marked = {
+      ...playing,
+      cards: { A: { yellow: true, red: false }, B: { yellow: false, red: false } },
+      timeoutUsed: { A: false, B: true },
+    };
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: marked })] }));
+    renderTab(<TablesTab />);
+    const el = await card('Stôl 1');
+    const [a, b] = Array.from(el.querySelectorAll('.table-match-player'));
+    expect(within(a as HTMLElement).getByRole('img', { name: 'Žltá karta' })).toBeTruthy();
+    expect(within(a as HTMLElement).queryByRole('img', { name: 'Oddychový čas využitý' })).toBeNull();
+    expect(within(b as HTMLElement).getByRole('img', { name: 'Oddychový čas využitý' })).toBeTruthy();
+    expect(within(b as HTMLElement).queryByRole('img', { name: 'Žltá karta' })).toBeNull();
+  });
+
+  it('DSH-002 AC2: a match with no card and no timeout used shows no marks', async () => {
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: playing })] }));
+    renderTab(<TablesTab />);
+    const el = await card('Stôl 1');
+    expect(el.querySelectorAll('.player-marks')).toHaveLength(0);
+  });
+});

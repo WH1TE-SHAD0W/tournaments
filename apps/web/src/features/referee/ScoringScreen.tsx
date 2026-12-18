@@ -18,7 +18,8 @@ import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
 import { TimeoutCountdown } from "./TimeoutCountdown";
 import { RetireSheet } from "./RetireSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
-import { ControlSheet, NO_CARDS, type ControlKind, type MatchCards } from "./ControlSheet";
+import { ControlSheet } from "./ControlSheet";
+import { NO_CARDS, type ControlKind, type MatchCards } from "./control-model";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",

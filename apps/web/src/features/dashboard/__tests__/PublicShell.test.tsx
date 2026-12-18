@@ -158,7 +158,7 @@ describe('DSH-001 AC2: the live connection is shown in the header', () => {
 });
 
 describe('DSH-001 AC3: public fields only', () => {
-  it('DSH-001 AC3: the tournament read keeps name, date and venue and drops any other field', async () => {
+  it('DSH-001 AC3: the tournament read keeps name, date, venue and the TV timeout-icon setting and drops any other field', async () => {
     fetchMock.mockResolvedValue(
       okJson({
         name: 'Rally — Slovenský pohár',
@@ -175,7 +175,9 @@ describe('DSH-001 AC3: public fields only', () => {
     );
     const { result } = renderHook(() => useTournament(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'venue']);
+    // The TV timeout-icon setting (ADM-002 item 1) is not personal; absent from the answer, it reads as on.
+    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'tvTimeoutIcon', 'venue']);
+    expect(result.current.data?.tvTimeoutIcon).toBe(true);
   });
 
   it('DSH-001 AC3: the header shows the event place and date and no age or sex', async () => {
