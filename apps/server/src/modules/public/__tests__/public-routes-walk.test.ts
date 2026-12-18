@@ -152,7 +152,7 @@ async function seed(ctx: Ctx, cookie: string) {
 }
 
 /** Values for path parameters, by name; a route whose parameter is not here (or never answers 200) fails the walk. */
-const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'] };
+const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'], tournamentId: ['current'] };
 
 /** Extra query strings per public route, on top of the bare request; filled in once the players are seeded. */
 function queries({ seeded }: Ctx): Record<string, string[]> {
