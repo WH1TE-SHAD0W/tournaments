@@ -16,7 +16,25 @@ Above the division cards, the **Časová os veku** shows every division as a blo
 - **Max. vek** (60, 80, 90, 100 or 120) only changes how much of the axis is shown; a range that goes on past it reads
   "18–100+". Nothing is saved.
 - Press a block (or focus it and press Enter) to go to its card. On a phone the axis scrolls sideways.
-Editing the divisions on the timeline comes later (#1112, #1114).
+
+### Editing on the timeline
+Only divisions that have not started can be changed here; a started division keeps its edges, and an edge it shares
+with a neighbour does not move either (#1112):
+- **Drag an edge** of a block to change its age range. The age is shown above the track while you drag, and the range
+  is saved when you let go. Neighbours that touch the same edge (the same sex, or a division for any sex) move with it,
+  so divisions stay edge to edge. With the keyboard, focus an edge (**… od veku** / **… do veku**) and press ← or → to
+  move it by one year; each press is saved.
+- **Click a gap** to create a division over exactly those ages, for that sex ("Muži 36–39"; "Kategória 18–20" with one row).
+- **Opraviť medzery** (shown while an age is uncovered) gives every gap to the division just below it; a gap at the
+  bottom goes to the division just above it.
+- **Rozdeliť vek** cuts the range in half: the older half becomes a new division with the same sex and takes the
+  players older than the cut. A division named after its range ("Muži 36–65") is renamed to its new range.
+- **Rozdeliť M/Ž** (a division for any sex) turns it into "… · Muži" and a new "… · Ženy" that takes its women.
+- The round button on the seam between two neighbours of the same sex, and **Zlúčiť M+Ž** between a men's and a
+  women's division, merge them after a confirmation: every player of one moves into the other, which then covers both
+  ranges, and the emptied division is removed. No undo.
+The buttons show when you point at a block or focus it; on a touch screen they are always shown. Free ranges that
+overlap come later (#1114).
 
 ## Create
 1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.

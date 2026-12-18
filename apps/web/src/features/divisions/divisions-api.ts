@@ -74,6 +74,15 @@ export async function saveSmallDivisionChoice(id: string, choice: SmallDivisionC
   return res.json();
 }
 
+/**
+ * DIV-001 AC2, DIV-003 AC1: saves part of an edit made on the age timeline (#1112): a new range, sex rule or name in one
+ * PATCH. Only the given fields are sent; the server refuses a division that has left the pool (MATCH_LOCKED).
+ */
+export async function patchDivision(id: string, change: RuleChange & { name?: string }) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
+  return res.json();
+}
+
 /** DIV-003 AC1: renames a division that has not locked its groups. */
 export async function renameDivision(id: string, name: string) {
   const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: { name } });

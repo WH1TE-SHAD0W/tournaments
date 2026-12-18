@@ -77,7 +77,7 @@ test('DIV-003 AC1: a started division is drawn locked on the timeline', async ({
   await page.goto('/admin/t/t1/divisions');
   const started = page.getByTestId('age-timeline-block-d-muzi');
   await expect(started).toHaveAttribute('data-locked', 'true');
-  await expect(started).toHaveAccessibleName(/kategória už začala, je zamknutá$/);
+  await expect(started.locator('.age-timeline-block-main')).toHaveAccessibleName(/kategória už začala, je zamknutá$/);
   await expect(page.getByTestId('age-timeline-block-d-deti')).not.toHaveAttribute('data-locked', 'true');
 });
 
@@ -156,7 +156,8 @@ test('DIV-001 AC4: the max-age select changes only the visible axis', async ({ p
 test('DIV-001 AC4: a block takes the admin to its division card, and the track scrolls sideways on a phone', async ({ page }) => {
   await fakeAdmin(page, state());
   await page.goto('/admin/t/t1/divisions');
-  await page.getByTestId('age-timeline-block-d-zeny').click();
+  // The block's own button (its top left corner, clear of the split chips and edge handles) opens the card.
+  await page.getByTestId('age-timeline-block-d-zeny').locator('.age-timeline-block-main').click({ position: { x: 40, y: 12 } });
   await expect(page.getByRole('region', { name: 'Ženy', exact: true })).toBeFocused();
 
   const scroll = page.locator('.age-timeline-scroll');
