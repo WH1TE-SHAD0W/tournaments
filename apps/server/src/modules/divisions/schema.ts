@@ -23,6 +23,8 @@ export const divisions = pgTable('divisions', {
   bestOfOverrides: text('best_of_overrides').notNull().default('{}'), // Stored JSON configuration for stage/round best-of overrides
   stage: text('stage', { enum: ['pool', 'started', 'group_stage', 'playoffs', 'completed'] }).notNull().default('pool'),
   startTime: timestamp('start_time', { withTimezone: true }),
+  // DIV-005 item 3: the admin's choice for a division under 6 players (null = not chosen yet). No default, no index.
+  smallDivisionChoice: text('small_division_choice', { enum: ['one_group', 'straight_to_bracket'] }),
 });
 
 export type Division = typeof divisions.$inferSelect;

@@ -247,13 +247,14 @@ async function generateDivisionGroupsAndDraw(
   if (playerIds.length === 0) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'divisionId');
   }
+  refuseStraightToBracket(div, playerIds.length);
 
   // Keep-and-fill never changes the number of groups: zero base sizes let fitGroupSizes spread the
   // unplaced players evenly over the existing groups, on top of the places that stay.
   const groupingSizes: readonly number[] =
     keepAll && existingGroups.length > 0
       ? existingGroups.map(() => 0)
-      : rules.groupSizes(playerIds.length, { targetSize: div.groupSize, groupCount: div.groupCount ?? undefined });
+      : rules.groupSizes(playerIds.length, { targetSize: div.groupSize, groupCount: effectiveGroupCount(div, playerIds.length) });
 
   const existingMemberships = await tx
     .select({
@@ -382,6 +383,28 @@ async function generateDivisionGroupsAndDraw(
     playerCount: playerIds.length,
     unevenWarning,
   };
+}
+
+/** DIV-005 item 3: a division with fewer than this many active players may choose its small-division layout. */
+export const SMALL_DIVISION_LIMIT = 6;
+
+/**
+ * The group count a draw uses (DIV-005 item 3). Under the limit, `one_group` means one group with every player;
+ * otherwise the division's stored group count (or the target size) decides, as before.
+ */
+function effectiveGroupCount(div: Pick<Division, 'groupCount' | 'smallDivisionChoice'>, playerCount: number): number | undefined {
+  if (div.smallDivisionChoice === 'one_group' && playerCount < SMALL_DIVISION_LIMIT) return 1;
+  return div.groupCount ?? undefined;
+}
+
+/**
+ * `straight_to_bracket` has no group stage and the bracket seeding from group results is not built yet (BRK-004):
+ * group generation refuses cleanly instead of guessing a seeding rule.
+ */
+function refuseStraightToBracket(div: Pick<Division, 'smallDivisionChoice'>, playerCount: number): void {
+  if (div.smallDivisionChoice === 'straight_to_bracket' && playerCount < SMALL_DIVISION_LIMIT) {
+    throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
+  }
 }
 
 /** Loads a division for a group/pin change and refuses when its groups are locked (DIV-006 AC2). */
@@ -524,6 +547,21 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, input.minAge !== undefined ? 'minAge' : 'maxAge');
         }
 
+        if (input.smallDivisionChoice !== undefined) {
+          // DIV-005 item 3: the choice is offered only under the limit, and not from the group lock on.
+          const activeRows = await tx
+            .select({ id: players.id })
+            .from(players)
+            .where(and(eq(players.divisionId, id), eq(players.status, 'active')));
+          if (activeRows.length >= SMALL_DIVISION_LIMIT) {
+            throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
+          }
+          const lockedGroups = await tx.select({ id: groups.id }).from(groups).where(and(eq(groups.divisionId, id), eq(groups.locked, true)));
+          if (lockedGroups.length > 0) {
+            throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+          }
+        }
+
         const updateData: Record<string, unknown> = {};
         if (input.name !== undefined) updateData.name = input.name;
         if (input.minAge !== undefined) updateData.minAge = input.minAge;
@@ -536,6 +574,7 @@ export function createDivisionsService(): DivisionsService {
         if (input.tieDecider !== undefined) updateData.tieDecider = input.tieDecider;
         if (input.bestOfOverrides !== undefined) updateData.bestOfOverrides = input.bestOfOverrides;
         if (input.stage !== undefined) updateData.stage = input.stage;
+        if (input.smallDivisionChoice !== undefined) updateData.smallDivisionChoice = input.smallDivisionChoice;
 
         await tx.update(divisions).set(updateData).where(eq(divisions.id, id));
 
@@ -547,6 +586,14 @@ export function createDivisionsService(): DivisionsService {
           before: current as unknown as Record<string, unknown>,
           after: afterState as unknown as Record<string, unknown>,
         });
+        if (input.smallDivisionChoice !== undefined) {
+          await auditService.record(tx as unknown as Db, {
+            who: actorWho,
+            what: 'division.small_choice',
+            before: { smallDivisionChoice: current.smallDivisionChoice },
+            after: { smallDivisionChoice: afterState.smallDivisionChoice },
+          });
+        }
 
         return afterState;
       });
@@ -1042,7 +1089,7 @@ export function createDivisionsService(): DivisionsService {
 
       const groupSizesResult = rules.groupSizes(playerCount, {
         targetSize: div.groupSize,
-        groupCount: div.groupCount ?? undefined,
+        groupCount: effectiveGroupCount(div, playerCount),
       });
 
       const smallDivisionOptions = rules.getSmallDivisionOptions(playerCount);
@@ -1051,6 +1098,7 @@ export function createDivisionsService(): DivisionsService {
         playerCount,
         groupSizes: groupSizesResult,
         smallDivisionOptions,
+        smallDivisionChoice: div.smallDivisionChoice,
       };
     },
     async runDivisionDraw(db, divisionId, input = {}, actorWho = 'admin@tournaments.sk') {
@@ -1379,7 +1427,8 @@ export function createDivisionsService(): DivisionsService {
           // Until a draw has run, create every group the current player count needs that is still missing.
           if (!(await isDivisionDrawn(txDb, div))) {
             const activeCount = (await getAdminPlayers(txDb, { status: 'active' })).filter((p) => p.divisionId === div.id).length;
-            const sizes = rules.groupSizes(activeCount, { targetSize: div.groupSize, groupCount: div.groupCount ?? undefined });
+            refuseStraightToBracket(div, activeCount);
+            const sizes = rules.groupSizes(activeCount, { targetSize: div.groupSize, groupCount: effectiveGroupCount(div, activeCount) });
             for (let i = 0; i < sizes.length; i++) {
               const name = `Skupina ${String.fromCharCode(65 + i)}`;
               if (!divGroups.some((g) => g.name === name)) {
