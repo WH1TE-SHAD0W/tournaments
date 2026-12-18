@@ -46,6 +46,11 @@ export const mergePlayersSchema = z.object({
   removeId: z.string().uuid('Invalid player ID format'),
 });
 
+/** PRV-004: the record's `updatedAt` (ISO, to the millisecond) as the admin's confirmation screen read it. */
+export const deletePlayerSchema = z.strictObject({
+  version: z.iso.datetime(),
+});
+
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
 export const playerIdParamSchema = z.object({
