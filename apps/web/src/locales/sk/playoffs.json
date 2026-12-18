@@ -176,5 +176,48 @@
     "errorNetwork": "Server neodpovedal. Pravidlo sa možno neuložilo, skúste to znova.",
     "readOnly": "Pavúk je potvrdený, pravidlo postupu už nemožno zmeniť.",
     "readOnlyDecider": "Hrajú sa rozhodujúce zápasy o posledné miesto, pravidlo postupu už nemožno zmeniť."
+  },
+  "placings": {
+    "eyebrow": "{{division}} · KONEČNÉ PORADIE",
+    "title": "Konečné umiestnenia",
+    "listLabel": "Umiestnenia kategórie",
+    "loading": "Načítavam umiestnenia…",
+    "errorTitle": "Umiestnenia sa nepodarilo načítať",
+    "errorDetail": "Neznamená to, že ešte nie sú určené. Skúste to znova.",
+    "status": {
+      "no_bracket": "BEZ PAVÚKA",
+      "waiting": "ČAKÁ NA VÝSLEDKY",
+      "fixed": "UMIESTNENIA SÚ URČENÉ",
+      "completed": "KATEGÓRIA DOKONČENÁ"
+    },
+    "noBracket": "Umiestnenia sa určia, keď sa odohrá pavúk kategórie.",
+    "waiting": {
+      "final_not_decided": "Finále ešte nie je dohraté. Umiestnenia sa určia po jeho skončení.",
+      "third_place_not_decided": "Zápas o 3. miesto ešte nie je dohratý. Umiestnenia sa určia po jeho skončení.",
+      "no_final": "Pavúk kategórie nemá finále, umiestnenia sa nedajú určiť. Obnovte stránku.",
+      "winner_not_in_match": "Víťaz niektorého zápasu pavúka nie je jeho hráčom. Skontrolujte výsledky pavúka.",
+      "other": "Umiestnenia ešte nie sú určené."
+    },
+    "pill": "{{place}}.",
+    "place": "{{place}}. miesto",
+    "noThirdPlace": "Bez zápasu o 3. miesto: 3. miesto má porazený zápasu pred finále, 4. miesto sa neudeľuje.",
+    "finalOnly": "Hralo sa len finále: udeľuje sa 1. a 2. miesto.",
+    "completedTitle": "Kategória je dokončená",
+    "completedDetail": "Umiestnenia sú uzavreté a použijú sa vo výsledkoch a na diplomoch.",
+    "complete": {
+      "button": "Dokončiť kategóriu",
+      "hint": "Po dokončení sa umiestnenia kategórie už nezmenia.",
+      "blocked": "Kategóriu možno dokončiť až po dohratí finále a zápasu o 3. miesto.",
+      "dialogTitle": "Dokončiť kategóriu {{division}}?",
+      "dialogPlaces": "Umiestnenia 1 až {{n}} sa uzavrú a použijú vo výsledkoch a na diplomoch.",
+      "dialogFinal": "Kategória sa potom už nevráti do play-off a umiestnenia sa nezmenia.",
+      "cancel": "Zrušiť",
+      "submit": "Dokončiť",
+      "saving": "Dokončujem…",
+      "done": "Kategória {{division}} je dokončená.",
+      "stale": "Výsledok pavúka sa medzitým zmenil. Skontrolujte umiestnenia a dokončite znova.",
+      "stage": "Kategória nie je v play-off alebo je už dokončená. Obnovte stránku.",
+      "notFound": "Kategória sa nenašla. Obnovte stránku."
+    }
   }
 }
