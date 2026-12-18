@@ -50,6 +50,18 @@ async function databaseBeforeMigration(): Promise<{ t: TestDatabase; folder: str
 
 const ADMIN_EMAIL = 'spravca@example.test';
 const OTHER_EMAIL = 'druhy.spravca@example.test';
+// One sign-in secret per account, made per run: nothing secret-like is stored in the repository.
+const secrets = new Map([ADMIN_EMAIL, OTHER_EMAIL].map((email) => [email, `t-${randomUUID()}`]));
+
+/** The `.env` admin slots (ADMIN_<n>_EMAIL and its secret), in the order given. */
+function adminEnv(emails: string[]): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    emails.flatMap((email, i) => [
+      [`ADMIN_${i + 1}_EMAIL`, email],
+      [`ADMIN_${i + 1}_PASSWORD`, secrets.get(email)],
+    ]),
+  );
+}
 const P_DIV = '11111111-1111-4111-8111-111111111111';
 const P_DIV2 = '22222222-2222-4222-8222-222222222222';
 const P_POOL = '33333333-3333-4333-8333-333333333333';
@@ -173,23 +185,13 @@ describe('#1024 migration: the `current` tournament moves to a generated id', ()
       await migrate(t.db, { migrationsFolder: realFolder });
       const [moved] = await t.db.select().from(tournaments);
       expect(moved.ownerId).toBeNull(); // the migration cannot read the `.env`
-      // Made per run, so no password-like value is stored in the repository.
-      const firstPassword = `t-${randomUUID()}`;
-      const otherPassword = `t-${randomUUID()}`;
-
-      await seedAdmins(t.db, {
-        ADMIN_1_EMAIL: ADMIN_EMAIL, ADMIN_1_PASSWORD: firstPassword,
-        ADMIN_2_EMAIL: OTHER_EMAIL, ADMIN_2_PASSWORD: otherPassword,
-      });
+      await seedAdmins(t.db, adminEnv([ADMIN_EMAIL, OTHER_EMAIL]));
       const [owned] = await t.db.select().from(tournaments);
       const [first] = await t.db.select().from(user).where(eq(user.email, ADMIN_EMAIL));
       expect(owned.ownerId).toBe(first.id);
 
       // A later start with the accounts listed the other way round changes nothing: the owner stays.
-      await seedAdmins(t.db, {
-        ADMIN_1_EMAIL: OTHER_EMAIL, ADMIN_1_PASSWORD: otherPassword,
-        ADMIN_2_EMAIL: ADMIN_EMAIL, ADMIN_2_PASSWORD: firstPassword,
-      });
+      await seedAdmins(t.db, adminEnv([OTHER_EMAIL, ADMIN_EMAIL]));
       expect((await t.db.select().from(tournaments))[0].ownerId).toBe(first.id);
       // The owner cannot be deleted while it owns a tournament.
       await expect(t.pool.query(`DELETE FROM "user" WHERE id = $1`, [first.id])).rejects.toMatchObject({ code: '23503' });
