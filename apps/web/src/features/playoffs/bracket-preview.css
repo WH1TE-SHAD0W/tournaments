@@ -64,6 +64,7 @@
    number input side by side, and the save button; at 44 px, wrapping on a phone. */
 .bracket-rule-form fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; padding: 0; border: 0; }
 .bracket-screen .admin-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font: 650 11px var(--font-mono); letter-spacing: .05em; }
+.bracket-screen .admin-field select { font: 500 16px var(--font-sans); letter-spacing: 0; }
 .bracket-screen .admin-field input { width: 120px; min-height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font: 500 16px var(--font-sans); letter-spacing: 0; }
 .bracket-screen .admin-field input:focus-visible { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
 .bracket-screen .admin-field input[aria-invalid='true'] { border-color: var(--danger); }
