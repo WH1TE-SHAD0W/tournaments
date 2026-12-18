@@ -11,12 +11,12 @@ async function fakeServer(page: Page) {
   const removals: unknown[] = [];
   await page.route('**/api/auth/get-session', (route) => route.fulfill(json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } })));
   await page.route('**/api/public/tournament', (route) => route.fulfill(json({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] })));
-  await page.route('**/api/admin/tournament', (route) =>
+  await page.route('**/api/admin/t/*/tournament', (route) =>
     route.fulfill(json({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', status: 'Completed', refereePinSet: true, version: 'v1' })),
   );
-  await page.route('**/api/admin/divisions**', (route) => route.fulfill(json([])));
-  await page.route('**/api/admin/players/event-data', (route) => route.fulfill(json({ available: true, reason: null, playersWithData: left })));
-  await page.route('**/api/admin/players/event-data/remove', (route) => {
+  await page.route('**/api/admin/t/*/divisions**', (route) => route.fulfill(json([])));
+  await page.route('**/api/admin/t/*/players/event-data', (route) => route.fulfill(json({ available: true, reason: null, playersWithData: left })));
+  await page.route('**/api/admin/t/*/players/event-data/remove', (route) => {
     removals.push(route.request().postDataJSON());
     left = 0;
     return route.fulfill(json({ players: 3, auditEntries: 5, storedReplies: 1 }));
@@ -26,7 +26,7 @@ async function fakeServer(page: Page) {
 
 test('PRV-003 AC1 (#443): the export screen offers the removal after the event, asks first, and sends it only once confirmed', async ({ page }) => {
   const { removals } = await fakeServer(page);
-  await page.goto('/admin/export');
+  await page.goto('/admin/t/t1/export');
   const card = page.getByRole('article', { name: 'Údaje hráčov po turnaji' });
   await expect(card.getByText('Tieto údaje majú uložené 3 hráči.')).toBeVisible();
   const open = card.getByRole('button', { name: 'Odstrániť údaje' });
