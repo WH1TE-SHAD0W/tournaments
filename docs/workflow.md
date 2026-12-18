@@ -121,6 +121,7 @@ pnpm install
 pnpm db:up                       # local Postgres in Docker
 pnpm --filter server db:migrate  # apply migrations locally
 pnpm seed                        # Slovak sample data
+REFEREE_PIN=… pnpm auto-play -- --seed 7   # rehearsal: plays the called matches through the referee endpoints (PLT-011)
 pnpm dev                         # server on :3000, Vite on :5173 (proxies /api and /ws)
 ```
 

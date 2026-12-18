@@ -129,10 +129,10 @@ full acceptance criteria.
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
 - **Implemented:**
+  - `PLT-011`: Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`, item 1); the rehearsal auto-player `pnpm auto-play`, which signs in with the referee PIN and starts, taps, confirms sets and finishes the called matches through the real referee endpoints with a seeded RNG and a configurable pace (`apps/server/src/scripts/auto-play.ts`, item 2, guide: `docs/guide/rehearsal-auto-play.md`); both refuse production unless `--allow-prod` is given (`apps/server/src/lib/prod-guard.ts`, item 3).
   - `PLT-002`: Public read endpoints with public fields only and no login: the tournament summary, tables with live state, matches, standings, the bracket per division (`GET /api/public/bracket`), the player by token, and `GET /api/config` (`apps/server/src/modules/public/`, `apps/server/src/modules/config/`).
 - **Partially delivered (remaining items await their issues):**
   - `PLT-009` (item 2): Playwright WebKit e2e setup at phone (`390×844`) and TV (`1920×1080`) viewports (`e2e/`).
-  - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
 The remaining application modules (`SCO` beyond the items listed, `LIV` beyond the items listed, `TAB` beyond `TAB-001` and `TAB-005` item 2, `BRK`, `DSH` beyond `DSH-001`, `DSH-003`, `DSH-004` and `DSH-006`, `PRV` beyond `PRV-002` and `PRV-004` items 1 and 3, `DIV` beyond `DIV-001`, `DIV-002`, `DIV-006`, `DIV-007`, `DIV-008`, `DIV-009` and `DIV-010`, and `ADM` beyond `ADM-001`, `ADM-004` and `ADM-005`) await Wave 1+.

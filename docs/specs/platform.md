@@ -142,8 +142,8 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-14: imported from Product Spec v0.3 §3, §13.
 
 ### PLT-011 Slovak sample data and an auto-played rehearsal
-- **Status:** accepted
-- **Delivered by:** `apps/server/src/modules/tournament/seed.ts` (item 1 — #121); rehearsal script (item 2) waits for its issue
+- **Status:** implemented
+- **Delivered by:** `apps/server/src/modules/tournament/seed.ts` (item 1 — #121); `apps/server/src/scripts/auto-play.ts`, `pnpm auto-play` (item 2 — #424); `apps/server/src/lib/prod-guard.ts` (item 3 — #151)
 - **Acceptance:**
   1. One seed script creates a tournament with synthetic players with Slovak names in every default
      division, for development, tests and the rehearsal.
