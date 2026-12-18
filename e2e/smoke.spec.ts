@@ -30,6 +30,8 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ json: { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] } }),
   );
+  // The Tables tab (DSH-002) reads every table at start-up; with no tables there is nothing more to load.
+  await page.route(/\/api\/public\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
 
   const response = await page.goto('/');
   expect(response?.ok()).toBe(true);
