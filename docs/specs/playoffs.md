@@ -22,7 +22,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); the suggested power-of-two total under item 1 by #899 (`suggestedTotal` in `apps/web/src/features/playoffs/playoffs-model.ts`); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
@@ -31,6 +31,10 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      for a total). A withdrawn player still counts for the size of the group and for who is last-placed (RUL-009
      item 2), and every result played against him, walkovers included, stands (DIV-009 item 2). After the
      confirmation the bracket decides: the place stands and the opponent advances by walkover.
+     Default: for a total the admin screen suggests the largest power of two (2, 4, 8, 16, 32, …) not above the
+     players in the division's groups, and fills it in when the admin switches to a total that is not already the
+     saved rule (15 players in 3 groups of 5 get 8: 3, 3 and 2). It is a suggestion, not a rule: the admin may save any
+     other total, with no warning, and the bracket modes (BRK-004, RUL-011) handle it.
   2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
      the admin preview.
      Default: players who go through are marked green (`--success`) with a green cut line after the last of them;
@@ -39,6 +43,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
   2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))
+  2026-12-18: Default under item 1: a power-of-two total is suggested, not required. (owner's answer, 2026-12-18 (#899))
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
