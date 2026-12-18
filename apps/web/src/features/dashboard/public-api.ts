@@ -3,10 +3,11 @@ import type {
   PublicMatches,
   PublicStandings,
 } from '../../../../server/src/modules/public/schemas';
+import type { PublicTableSnapshot } from '../../../../server/src/modules/live/snapshot-schema';
 import { api } from '@/lib/api';
 
 /** The public shapes the tabs read (PLT-002, PRV-001): names, results, statuses and table labels only. */
-export type { PublicFixture, PublicMatches, PublicStandings };
+export type { PublicFixture, PublicMatches, PublicStandings, PublicTableSnapshot };
 export type PublicMatch = PublicMatches['matches'][number];
 export type MatchFilter = 'playing' | 'upcoming' | 'finished';
 
@@ -22,6 +23,7 @@ export const dashboardKeys = {
     ['public', 'matches', params] as const,
   matchesAll: ['public', 'matches'] as const,
   tableIds: ['public', 'tables', 'ids'] as const,
+  tables: ['public', 'tables', 'list'] as const,
 };
 
 /** Matches per page of the list (the server allows up to 100). */
@@ -63,4 +65,15 @@ export async function fetchTableIds(signal?: AbortSignal): Promise<string[]> {
   if (!res.ok) throw new Error('tables');
   const body = (await res.json()) as { tables: Array<{ id: string }> };
   return body.tables.map((table) => table.id);
+}
+
+/**
+ * `GET /api/public/tables` (DSH-002): every table with its status, the match in play (names, sets, points) and its
+ * queue (names and the called flag). Public fields only: full names, never age or sex (PRV-001).
+ */
+export async function fetchTables(signal?: AbortSignal): Promise<PublicTableSnapshot[]> {
+  const res = await api.api.public.tables.$get({}, { init: { signal } });
+  if (!res.ok) throw new Error('tables');
+  const body = (await res.json()) as { tables: PublicTableSnapshot[] };
+  return body.tables;
 }
