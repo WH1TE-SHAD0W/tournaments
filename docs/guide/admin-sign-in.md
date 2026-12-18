@@ -4,19 +4,31 @@ For organisers and the platform admins (ADM-001, ADM-009, ADM-010). The platform
 first passwords are set in the server's `.env`, and the server creates them when it starts (an existing account
 with such an email becomes a platform admin). Organisers sign up themselves.
 
-## Sign up as an organiser (server side; the screen comes with #1032)
-1. Send email, password (12 to 128 characters) and name to `POST /api/auth/sign-up/email`. The answer is the
-   same whether or not the email already has an account; a new account gets a verification email.
-2. Open the link in the email; only then can the account sign in.
-3. The account is **pending**: it can sign in, but creating a tournament is refused until a platform admin
-   approves it. A rejected account can still sign in but never creates a tournament, and its email cannot sign
-   up again.
-4. One address can try 10 sign-ups per hour (`SIGNUP_RATE_LIMIT`), failed tries included; then it waits.
+## Sign up as an organiser
+1. On `/admin/sign-in` press **Nemáte účet? Zaregistrujte sa ako organizátor** (or open `/admin/sign-up`).
+2. Enter your name, email and a password (12 to 128 characters) twice, and press **Vytvoriť účet**. The page
+   then always says to check your email, whether or not the email already has an account.
+3. Open the link in the email (valid for 24 hours). It ends on `/admin/email-verified`, which says the email is
+   verified (or that the link is bad, with a form for a new one). Only then can the account sign in.
+4. The account is **pending**: after signing in it sees **Účet čaká na schválenie** instead of the console, with
+   **Skontrolovať znova** and **Odhlásiť sa**. The page checks by itself every minute and opens the console once a
+   platform admin approves the account. A rejected account sees **Účet nebol schválený**, never creates a
+   tournament, and its email cannot sign up again.
+5. One address can try 10 sign-ups per hour (`SIGNUP_RATE_LIMIT`), failed tries included; then the page says how
+   long to wait.
+
+The server side is `POST /api/auth/sign-up/email` (email, password, name, `callbackURL`).
 
 ## Approve organisers (platform admins)
-`GET /api/admin/accounts/pending` lists the verified accounts waiting, oldest first (email, name, sign-up date).
-`POST /api/admin/accounts/<id>/approve` or `/reject` (with an `x-request-id`) decides one; it is written to the
-audit log with your email. No email goes out about a new sign-up: check the list. The screen comes with #1032.
+Platform admins see the section **Účty** (title **Schvaľovanie účtov**) in the console; organisers do not, and
+the address `/admin/accounts` tells them it is for platform admins only. It lists the verified accounts that
+wait, oldest first, with name, email and sign-up date. **Schváliť** or **Zamietnuť** asks for a confirmation
+first; a rejection cannot be undone. After the decision the line above the list says what happened, and the
+account leaves the list. If another platform admin decided first, the screen says so and reads the list again.
+No email goes out about a new sign-up: check the list. Each decision is written to the audit log with your email.
+
+The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accounts/<id>/approve` or `/reject`
+(with an `x-request-id`).
 
 ## Sign in
 1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you

@@ -52,7 +52,8 @@
     "forgot": "Zabudli ste heslo?",
     "passwordChanged": "Heslo je zmenené. Prihláste sa novým heslom.",
     "verifyAgain": "Poslať overovací odkaz znova",
-    "sessionEnded": "Vaše prihlásenie vypršalo. Prihláste sa znova."
+    "sessionEnded": "Vaše prihlásenie vypršalo. Prihláste sa znova.",
+    "signUp": "Nemáte účet? Zaregistrujte sa ako organizátor"
   },
   "forgot": {
     "kicker": "SPRÁVA TURNAJA",
@@ -212,6 +213,13 @@
         "title": "Export údajov",
         "description": "Stiahni CSV súbory z aktuálnych údajov turnaja.",
         "help": "Výsledky a zoznamy na stiahnutie ako CSV a diplomy na tlač pre prvé tri miesta v každej kategórii."
+      },
+      "accounts": {
+        "label": "Účty",
+        "eyebrow": "SPRÁVA PLATFORMY",
+        "title": "Schvaľovanie účtov",
+        "description": "Noví organizátori čakajúci na schválenie.",
+        "help": "Organizátor po registrácii a overení e-mailu čaká tu. Schválený účet môže vytvárať turnaje, zamietnutý nie. Každé rozhodnutie sa zapíše do záznamu zmien."
       }
     },
     "help": {
@@ -581,6 +589,50 @@
       "unchanged": "Nastavenie radov sa nezmenilo.",
       "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
       "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova."
+    }
+  },
+  "signUp": {
+    "kicker": "SPRÁVA TURNAJA",
+    "title": "Registrácia organizátora",
+    "subtitle": "Vytvorte si účet a organizujte vlastné turnaje.",
+    "note": "Nový účet schvaľuje správca platformy",
+    "heading": "Nový účet",
+    "description": "Zadajte meno, e-mail a heslo. Heslo musí mať najmenej {{min}} znakov.",
+    "name": {
+      "label": "MENO"
+    },
+    "repeat": {
+      "label": "HESLO ZNOVA"
+    },
+    "submit": "Vytvoriť účet",
+    "submitting": "Vytvára sa...",
+    "haveAccount": "Už máte účet? Prihláste sa",
+    "sentTitle": "Skontrolujte e-mail",
+    "sentText": "Ak sa účet dá vytvoriť, pošleme vám odkaz na overenie e-mailu. Odkaz platí 24 hodín.",
+    "sentNext": "Po overení e-mailu sa prihláste. Turnaje môžete vytvárať, keď váš účet schváli správca platformy.",
+    "error": {
+      "nameEmpty": "Zadajte meno.",
+      "nameLong_one": "Meno môže mať najviac {{count}} znak.",
+      "nameLong_few": "Meno môže mať najviac {{count}} znaky.",
+      "nameLong_many": "Meno môže mať najviac {{count}} znaku.",
+      "nameLong_other": "Meno môže mať najviac {{count}} znakov.",
+      "nameLong": "Meno môže mať najviac {{count}} znakov.",
+      "general": "Účet sa nepodarilo vytvoriť. Skúste to znova."
+    }
+  },
+  "account": {
+    "pending": {
+      "title": "Účet čaká na schválenie",
+      "subtitle": "Nový účet organizátora schvaľuje správca platformy.",
+      "heading": "Čaká sa na schválenie",
+      "text": "Stránka sa po schválení otvorí sama. Môžete to skontrolovať aj hneď.",
+      "check": "Skontrolovať znova"
+    },
+    "rejected": {
+      "title": "Účet nebol schválený",
+      "subtitle": "Správca platformy tento účet neschválil.",
+      "heading": "Účet nebol schválený",
+      "text": "S otázkami sa obráťte na správcu platformy."
     }
   }
 }

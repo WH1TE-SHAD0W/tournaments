@@ -22,6 +22,7 @@ import { Route as PublicPlayerViewRouteImport } from './routes/_public.player-vi
 import { Route as PublicPlayoffsRouteImport } from './routes/_public.playoffs'
 import { Route as PublicTablesRouteImport } from './routes/_public.tables'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAccountsRouteImport } from './routes/admin.accounts'
 import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminBracketRouteImport } from './routes/admin.bracket'
 import { Route as AdminControlRouteImport } from './routes/admin.control'
@@ -31,9 +32,11 @@ import { Route as AdminGroupsRouteImport } from './routes/admin.groups'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
 import { Route as AdminPlayersRouteImport } from './routes/admin.players'
 import { Route as AdminSetupRouteImport } from './routes/admin.setup'
+import { Route as AdminEmailVerifiedRouteImport } from './routes/admin_.email-verified'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin_.forgot-password'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
 import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
+import { Route as AdminSignUpRouteImport } from './routes/admin_.sign-up'
 import { Route as AdminVerifyEmailRouteImport } from './routes/admin_.verify-email'
 import { Route as RefereeIndexRouteImport } from './routes/referee.index'
 import { Route as RefereePinRouteImport } from './routes/referee.pin'
@@ -106,6 +109,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAccountsRoute = AdminAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAuditRoute = AdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -151,6 +159,11 @@ const AdminSetupRoute = AdminSetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEmailVerifiedRoute = AdminEmailVerifiedRouteImport.update({
+  id: '/admin_/email-verified',
+  path: '/admin/email-verified',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
   id: '/admin_/forgot-password',
   path: '/admin/forgot-password',
@@ -164,6 +177,11 @@ const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
 const AdminSignInRoute = AdminSignInRouteImport.update({
   id: '/admin_/sign-in',
   path: '/admin/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSignUpRoute = AdminSignUpRouteImport.update({
+  id: '/admin_/sign-up',
+  path: '/admin/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminVerifyEmailRoute = AdminVerifyEmailRouteImport.update({
@@ -216,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/player-view': typeof PublicPlayerViewRoute
   '/playoffs': typeof PublicPlayoffsRoute
   '/tables': typeof PublicTablesRoute
+  '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -225,9 +244,11 @@ export interface FileRoutesByFullPath {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/players': typeof AdminPlayersRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/admin/email-verified': typeof AdminEmailVerifiedRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/sign-up': typeof AdminSignUpRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/referee/pin': typeof RefereePinRoute
   '/admin/': typeof AdminIndexRoute
@@ -246,6 +267,7 @@ export interface FileRoutesByTo {
   '/player-view': typeof PublicPlayerViewRoute
   '/playoffs': typeof PublicPlayoffsRoute
   '/tables': typeof PublicTablesRoute
+  '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -255,9 +277,11 @@ export interface FileRoutesByTo {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/players': typeof AdminPlayersRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/admin/email-verified': typeof AdminEmailVerifiedRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/sign-up': typeof AdminSignUpRoute
   '/admin/verify-email': typeof AdminVerifyEmailRoute
   '/referee/pin': typeof RefereePinRoute
   '/admin': typeof AdminIndexRoute
@@ -281,6 +305,7 @@ export interface FileRoutesById {
   '/_public/player-view': typeof PublicPlayerViewRoute
   '/_public/playoffs': typeof PublicPlayoffsRoute
   '/_public/tables': typeof PublicTablesRoute
+  '/admin/accounts': typeof AdminAccountsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/bracket': typeof AdminBracketRoute
   '/admin/control': typeof AdminControlRoute
@@ -290,9 +315,11 @@ export interface FileRoutesById {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/players': typeof AdminPlayersRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/admin_/email-verified': typeof AdminEmailVerifiedRoute
   '/admin_/forgot-password': typeof AdminForgotPasswordRoute
   '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/admin_/sign-in': typeof AdminSignInRoute
+  '/admin_/sign-up': typeof AdminSignUpRoute
   '/admin_/verify-email': typeof AdminVerifyEmailRoute
   '/referee/pin': typeof RefereePinRoute
   '/admin/': typeof AdminIndexRoute
@@ -316,6 +343,7 @@ export interface FileRouteTypes {
     | '/player-view'
     | '/playoffs'
     | '/tables'
+    | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -325,9 +353,11 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/players'
     | '/admin/setup'
+    | '/admin/email-verified'
     | '/admin/forgot-password'
     | '/admin/reset-password'
     | '/admin/sign-in'
+    | '/admin/sign-up'
     | '/admin/verify-email'
     | '/referee/pin'
     | '/admin/'
@@ -346,6 +376,7 @@ export interface FileRouteTypes {
     | '/player-view'
     | '/playoffs'
     | '/tables'
+    | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -355,9 +386,11 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/players'
     | '/admin/setup'
+    | '/admin/email-verified'
     | '/admin/forgot-password'
     | '/admin/reset-password'
     | '/admin/sign-in'
+    | '/admin/sign-up'
     | '/admin/verify-email'
     | '/referee/pin'
     | '/admin'
@@ -380,6 +413,7 @@ export interface FileRouteTypes {
     | '/_public/player-view'
     | '/_public/playoffs'
     | '/_public/tables'
+    | '/admin/accounts'
     | '/admin/audit'
     | '/admin/bracket'
     | '/admin/control'
@@ -389,9 +423,11 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/players'
     | '/admin/setup'
+    | '/admin_/email-verified'
     | '/admin_/forgot-password'
     | '/admin_/reset-password'
     | '/admin_/sign-in'
+    | '/admin_/sign-up'
     | '/admin_/verify-email'
     | '/referee/pin'
     | '/admin/'
@@ -410,9 +446,11 @@ export interface RootRouteChildren {
   RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
   TvRoute: typeof TvRoute
+  AdminEmailVerifiedRoute: typeof AdminEmailVerifiedRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSignInRoute: typeof AdminSignInRoute
+  AdminSignUpRoute: typeof AdminSignUpRoute
   AdminVerifyEmailRoute: typeof AdminVerifyEmailRoute
 }
 
@@ -509,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/accounts': {
+      id: '/admin/accounts'
+      path: '/accounts'
+      fullPath: '/admin/accounts'
+      preLoaderRoute: typeof AdminAccountsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/audit': {
       id: '/admin/audit'
       path: '/audit'
@@ -572,6 +617,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSetupRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/email-verified': {
+      id: '/admin_/email-verified'
+      path: '/admin/email-verified'
+      fullPath: '/admin/email-verified'
+      preLoaderRoute: typeof AdminEmailVerifiedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/forgot-password': {
       id: '/admin_/forgot-password'
       path: '/admin/forgot-password'
@@ -591,6 +643,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/sign-in'
       fullPath: '/admin/sign-in'
       preLoaderRoute: typeof AdminSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/sign-up': {
+      id: '/admin_/sign-up'
+      path: '/admin/sign-up'
+      fullPath: '/admin/sign-up'
+      preLoaderRoute: typeof AdminSignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/verify-email': {
@@ -665,6 +724,7 @@ const PublicRouteWithChildren =
   PublicRoute._addFileChildren(PublicRouteChildren)
 
 interface AdminRouteChildren {
+  AdminAccountsRoute: typeof AdminAccountsRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminBracketRoute: typeof AdminBracketRoute
   AdminControlRoute: typeof AdminControlRoute
@@ -678,6 +738,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAccountsRoute: AdminAccountsRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminBracketRoute: AdminBracketRoute,
   AdminControlRoute: AdminControlRoute,
@@ -731,9 +792,11 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
   TvRoute: TvRoute,
+  AdminEmailVerifiedRoute: AdminEmailVerifiedRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSignInRoute: AdminSignInRoute,
+  AdminSignUpRoute: AdminSignUpRoute,
   AdminVerifyEmailRoute: AdminVerifyEmailRoute,
 }
 export const routeTree = rootRouteImport

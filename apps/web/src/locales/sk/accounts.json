@@ -1,0 +1,40 @@
+{
+  "eyebrow": "ČAKAJÚ NA SCHVÁLENIE",
+  "title": "Nové účty organizátorov",
+  "intro": "Organizátor môže vytvárať turnaje až po schválení. Zobrazujú sa len účty s overeným e-mailom, najstaršie prvé.",
+  "count_one": "{{count}} účet",
+  "count_few": "{{count}} účty",
+  "count_many": "{{count}} účtu",
+  "count_other": "{{count}} účtov",
+  "count": "{{count}} účtov",
+  "loading": "Načítavajú sa účty...",
+  "loadFailed": "Účty sa nepodarilo načítať.",
+  "forbidden": "Tento zoznam je len pre správcov platformy.",
+  "retry": "Skúsiť znova",
+  "listLabel": "Účty čakajúce na schválenie",
+  "signedUp": "Registrácia {{when}}",
+  "approve": "Schváliť",
+  "reject": "Zamietnuť",
+  "approveLabel": "Schváliť účet {{email}}",
+  "rejectLabel": "Zamietnuť účet {{email}}",
+  "empty": {
+    "title": "Žiadne účty nečakajú",
+    "detail": "Nové účty sa tu zobrazia po overení e-mailu."
+  },
+  "confirm": {
+    "approveTitle": "Schváliť účet?",
+    "approveText": "{{name}} ({{email}}) bude môcť vytvárať a spravovať vlastné turnaje.",
+    "rejectTitle": "Zamietnuť účet?",
+    "rejectText": "{{name}} ({{email}}) nebude môcť vytvárať turnaje a s týmto e-mailom sa už nezaregistruje. Rozhodnutie sa nedá vrátiť.",
+    "busy": "Ukladá sa...",
+    "cancel": "Zrušiť"
+  },
+  "outcome": {
+    "approved": "Účet {{email}} je schválený.",
+    "rejected": "Účet {{email}} je zamietnutý.",
+    "decided": "O účte {{email}} už bolo rozhodnuté. Zoznam je obnovený.",
+    "gone": "Účet {{email}} sa nenašiel. Zoznam je obnovený.",
+    "unknown": "Nie je isté, či sa rozhodnutie o účte {{email}} uložilo. Skontrolujte zoznam a skúste to znova.",
+    "failed": "Rozhodnutie o účte {{email}} sa nepodarilo uložiť."
+  }
+}

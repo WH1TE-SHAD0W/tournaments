@@ -1,0 +1,5 @@
+/* The approvals list (ADM-010 item 2): composed from the players screen's waiting list (players.css). */
+.accounts-screen .admin-review-person { flex: 1 1 220px; }
+.accounts-name, .accounts-email { overflow-wrap: anywhere; }
+.accounts-outcome { color: var(--foreground); }
+.accounts-outcome:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
