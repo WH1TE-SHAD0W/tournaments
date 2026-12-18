@@ -33,7 +33,7 @@ a busier table, or else shares a group already in play. Deleting a table gives i
 The board's answer lists each table's groups in that order, and the admin can move a whole group to another in-service
 table until its first match goes in play: it waits behind the groups already there, and its queued matches leave the old
 table. A group that has started stays where it is; its single matches can still be moved one by one. (The control for
-this on the board comes with #932; the server answers `POST /api/admin/tables/group-moves`.)
+this is the **Skupiny** panel, below: the server answers `POST /api/admin/tables/group-moves`.)
 
 ## Taking a table out of service
 Every table card has a button under it.
@@ -56,6 +56,19 @@ A card with a match being played has **Prevziať zápas** (SCO-004 item 3), whet
 - **Zápas sa medzitým zmenil.**: the match changed since the board was read; the board is read again, so try again.
   **Zápas sa už nedá prevziať**: it is no longer in play. **Nevieme, či sa zápas prevzal.**: no answer arrived;
   confirming again sends the same request, so the match is taken over once.
+
+## Moving a whole group
+Each table card names its groups (**Skupiny: Skupina A, Skupina B**), in the order the table plays them. The
+**Skupiny** panel lists them table by table, with the division, the matches left, **Rozohraná** once a match of the
+group has been played or is in play, and **Hrá sa na viacerých stoloch** for a group shared with another table (it is
+listed under each of them).
+- **Move a group**: pick the table in the group's row (**Stôl …**). The whole group goes to that table, behind the groups
+  already there; its waiting matches leave the old table's queue and both queues fill again.
+- A group that has started shows a lock and cannot be moved whole; move its matches one by one in **Rad zápasov**. A
+  table out of service cannot be picked.
+- **Skupina sa už začala hrať, celá sa presunúť nedá.** or **Stôl … je mimo prevádzky a nedostane zápasy.**: the move
+  was refused and nothing changed. **Skupina sa medzitým presunula.**: someone else moved it; the board is read again.
+  **Nevieme, či sa skupina presunula.**: no answer arrived; check the board and try again if needed.
 
 ## Moving, reordering and swapping queued matches
 In **Rad zápasov** every waiting match can be put elsewhere at any time. Each change is sent at once (tap-to-confirm
@@ -96,4 +109,5 @@ Tap-to-confirm and taking over a match come with their own issues.
 
 (TAB-006 items 1 to 3, TAB-001 item 2, TAB-004: `apps/web/src/features/control-room/`; the server answers
 `GET /api/admin/tables/board` (with each match's version), `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`,
-`PATCH /api/admin/tables/:id` and `POST /api/admin/tables/queue-changes`.)
+`PATCH /api/admin/tables/:id`, `POST /api/admin/tables/queue-changes` and `POST /api/admin/tables/group-moves`; TAB-007
+items 2 to 4: `GroupsPanel.tsx`.)
