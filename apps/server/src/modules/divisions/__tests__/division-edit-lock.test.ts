@@ -7,6 +7,7 @@ import { getOrCreateTournament } from '../../tournament/service.js';
 import { addPlayerByHand } from '../../registration/service.js';
 import { players } from '../../registration/schema.js';
 import { auditEntries } from '../../audit/schema.js';
+import { groups } from '../group-schema.js';
 
 describe('DIV-001 AC2, DIV-003 AC1: a division edit holds the division lock', () => {
   it('DIV-001 AC2: two partial edits of one division at once cannot store a lowest age above the highest', async () => {
@@ -136,6 +137,77 @@ describe('DIV-003 AC1: rename works in stage started until the groups lock; spli
         );
 
       expect(result?.status).toBe(409);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('DIV-003 AC1: a started division takes only a rename (#794)', () => {
+  const refusedStatus = async (promise: Promise<unknown>) =>
+    promise.then(
+      () => null,
+      (err: unknown) => (err as { status?: number }).status ?? null,
+    );
+
+  it('DIV-003 AC1: a non-name field (minAge, sexRule or bestOfOverrides) in stage started answers 409 and stores nothing', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      const [before] = await db.select().from(divisions).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const minAge = await refusedStatus(service.updateDivision(db, id, { minAge: 20 }));
+      const sexRule = await refusedStatus(service.updateDivision(db, id, { sexRule: 'female' }));
+      const bestOf = await refusedStatus(service.updateDivision(db, id, { bestOfOverrides: '{"groups":5}' }));
+
+      expect([minAge, sexRule, bestOf]).toEqual([409, 409, 409]);
+      const [after] = await db.select().from(divisions).where(eq(divisions.id, id));
+      expect(after.minAge).toBe(before.minAge);
+      expect(after.sexRule).toBe(before.sexRule);
+      expect(after.bestOfOverrides).toBe(before.bestOfOverrides);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1: a patch that mixes name and minAge in stage started answers 409 and the name is not stored', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      const [before] = await db.select().from(divisions).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const status = await refusedStatus(service.updateDivision(db, id, { name: 'Nové meno', minAge: 20 }));
+
+      expect(status).toBe(409);
+      const [after] = await db.select().from(divisions).where(eq(divisions.id, id));
+      expect(after.name).toBe(before.name);
+      expect(after.minAge).toBe(before.minAge);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-003 AC1: a rename in stage started answers 409 when one of its groups is locked', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const tourn = await getOrCreateTournament(db);
+      const id = `${tourn.id}-men-18-35`;
+      await db.update(divisions).set({ stage: 'started' }).where(eq(divisions.id, id));
+      await db.insert(groups).values({ id: `${id}-g1`, divisionId: id, name: 'Skupina 1', pinned: false, locked: true });
+      const [before] = await db.select().from(divisions).where(eq(divisions.id, id));
+      const service = createDivisionsService();
+
+      const status = await refusedStatus(service.updateDivision(db, id, { name: 'Po zamknutí skupiny' }));
+
+      expect(status).toBe(409);
+      const [after] = await db.select().from(divisions).where(eq(divisions.id, id));
+      expect(after.name).toBe(before.name);
     } finally {
       await cleanup();
     }
