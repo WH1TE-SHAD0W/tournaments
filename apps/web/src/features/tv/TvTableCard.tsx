@@ -61,6 +61,44 @@ function TvTimeout({ leftMs }: { leftMs: number }) {
   );
 }
 
+type CurrentMatch = NonNullable<PublicTable['current']>;
+
+/** ms from an ISO stamp to `to`, or null when the stamp is missing or unreadable. */
+function sinceStamp(stamp: string | null, to: number): number | null {
+  if (!stamp) return null;
+  const start = Date.parse(stamp);
+  return Number.isNaN(start) ? null : to - start;
+}
+
+/**
+ * The finished sets (DSH-007 item 2, #409), the prototype's set chips (`tv-set-history > b`, "11–7") in set order, each
+ * with its duration from the server's stamps (SCO-014): its end minus its start. A set whose row has no start stamp
+ * shows the score with a dash for the time.
+ */
+function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
+  const { t } = useTranslation('tv');
+  return (
+    <>
+      {games.map((game) => {
+        const took = sinceStamp(game.startedAt, Date.parse(game.endedAt));
+        const duration = took === null || Number.isNaN(took) ? t('table.duration.unknown') : formatElapsed(took);
+        const points = t('table.setScore', { a: game.pointsA, b: game.pointsB });
+        return (
+          <b
+            key={game.index}
+            className="tv-set-chip"
+            data-set-index={game.index}
+            aria-label={t('table.setLabel', { index: game.index, points, duration })}
+          >
+            {points}
+            <small className="tv-set-chip-time">{duration}</small>
+          </b>
+        );
+      })}
+    </>
+  );
+}
+
 /**
  * One table on the TV (DSH-007 item 2), ported from the prototype's `LiveTvMode` card: the label and the match
  * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
@@ -68,8 +106,11 @@ function TvTimeout({ leftMs }: { leftMs: number }) {
  * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
  * service. Under the sets, the prototype's footer with the referee's typed name once the match has started
  * ("ROZHODCA: …", "—" when none was typed; #358); the footer's division, group and round are left out, as the public
- * table read does not carry them. While a timeout runs, its countdown (#384). Below, the next games of the table's own
- * queue (#357). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
+ * table read does not carry them. While a timeout runs, its countdown (#384). The sets row lists each finished set with
+ * its duration, and the prototype's "TRVANIE SETU" row runs the set time beside the status, with a "TRVANIE ZÁPASU" row
+ * composed from it for the match time (#409): both tick on the TV's server-corrected clock from the server's stamps
+ * (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below, the next games of the
+ * table's own queue (#357). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
  * #971).
  */
 export function TvTableCard({
@@ -79,7 +120,7 @@ export function TvTableCard({
 }: {
   table: PublicTable;
   live: LiveScore | undefined;
-  /** The TV's clock in server time (ms), ticked by the screen; without it no countdown is shown. */
+  /** The TV's clock in server time (ms), ticked by the screen; without it no countdown and no running time is shown. */
   now?: number;
 }) {
   const { t } = useTranslation('tv');
@@ -124,6 +165,15 @@ export function TvTableCard({
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
   const finished = format !== null && Math.max(setsA, setsB) >= setsNeededToWin(format);
   const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
+  // The running times (SCO-014 item 2): only while the match runs and the screen has a clock. A live score already in
+  // a later set than the read means the read's set stamp is an earlier set's, so it shows a dash until the re-read.
+  // A read without these fields (an older server during a deploy) shows no chips and dashes, as for a missing stamp.
+  const games = current.games ?? [];
+  const running = !finished && now !== undefined;
+  const setStamp = score.setIndex === current.setIndex ? (current.setStartedAt ?? null) : null;
+  const setElapsed = running ? sinceStamp(setStamp, now) : null;
+  const matchElapsed = running ? sinceStamp(current.matchStartedAt ?? null, now) : null;
+  const unknown = t('table.duration.unknown');
   const pill =
     current.bestOf === 3
       ? t('table.bestOf3')
@@ -153,7 +203,8 @@ export function TvTableCard({
       </div>
       <div className="tv-set-history">
         <span>{t('table.sets')}</span>
-        {setsA + setsB === 0 && <i>{t('table.noFinishedSet')}</i>}
+        <TvFinishedSets games={games} />
+        {games.length === 0 && setsA + setsB === 0 && <i>{t('table.noFinishedSet')}</i>}
         <strong>{t('table.setsValue', { a: setsA, b: setsB })}</strong>
       </div>
       <div className="tv-court-footer">
@@ -161,8 +212,21 @@ export function TvTableCard({
       </div>
       {timeoutLeft !== null && <TvTimeout leftMs={timeoutLeft} />}
       <div className="tv-duration tv-card-status">
+        {running && (
+          <>
+            <TimerReset aria-hidden="true" />
+            <span>{t('table.duration.set')}</span>
+            <strong className="tv-set-time">{setElapsed === null ? unknown : formatElapsed(setElapsed)}</strong>
+          </>
+        )}
         <small>{finished ? t('table.status.finished') : t('table.status.inPlay')}</small>
       </div>
+      {running && (
+        <div className="tv-duration tv-card-match-time">
+          <span>{t('table.duration.match')}</span>
+          <strong className="tv-match-time">{matchElapsed === null ? unknown : formatElapsed(matchElapsed)}</strong>
+        </div>
+      )}
       {nextGames}
     </article>
   );

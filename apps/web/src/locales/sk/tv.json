@@ -32,6 +32,13 @@
     "sets": "SETY",
     "setsValue": "{{a}} : {{b}}",
     "noFinishedSet": "Zatiaľ bez ukončeného setu",
+    "setScore": "{{a}}–{{b}}",
+    "setLabel": "{{index}}. set {{points}}, trvanie {{duration}}",
+    "duration": {
+      "set": "TRVANIE SETU",
+      "match": "TRVANIE ZÁPASU",
+      "unknown": "—"
+    },
     "referee": "ROZHODCA: {{name}}",
     "noReferee": "—",
     "timeout": {

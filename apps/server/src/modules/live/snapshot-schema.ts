@@ -27,6 +27,23 @@ export const publicTableMatchSchema = z.strictObject({
   timeoutEndsAt: z.string().nullable(),
   /** The referee's typed name saved on the match (start or the latest referee takeover); null when none was typed. */
   refereeName: z.string().nullable(),
+  /**
+   * The finished sets in order with their stamps (DSH-007 item 2, SCO-014 item 1): `startedAt` is null when the
+   * set's row has no start stamp; `endedAt` is always set. ISO 8601 with an offset, like `timeoutEndsAt`.
+   */
+  games: z.array(
+    z.strictObject({
+      index: z.number().int(),
+      pointsA: z.number().int(),
+      pointsB: z.number().int(),
+      startedAt: z.string().nullable(),
+      endedAt: z.string(),
+    }),
+  ),
+  /** When the set in play started (its game row's stamp, SCO-014); null when the row has no stamp. */
+  setStartedAt: z.string().nullable(),
+  /** When the match started: the first set's stamp (SCO-014); null when it has no stamp. */
+  matchStartedAt: z.string().nullable(),
 });
 
 export const publicTableQueueItemSchema = z.strictObject({

@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { currentServer, type FinishedSet } from '@tournaments/rules';
+import { currentServer } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
@@ -21,7 +21,7 @@ import type { AdminTableSnapshot } from './admin-board-schema.js';
  * Everything is read in ONE repeatable-read transaction, so the sequence number is never newer
  * than the data: a tap commits its data and the table's `event_seq` increment together (LIV-001),
  * and this snapshot sees either both or neither. Three queries (table, matches with names and live
- * state, finished sets of the match in play), none per player or per queue row.
+ * state, the set rows of the match in play with their stamps), none per player or per queue row.
  */
 export async function readTableSnapshot(
   db: Db,
@@ -64,21 +64,41 @@ export async function readTableSnapshot(
         .orderBy(asc(matches.queuePosition), asc(matches.id));
 
       const playing = rows.find((r) => r.status === 'in_play') ?? null;
-      let finished: FinishedSet[] = [];
+      let sets: SetRow[] = [];
       if (playing) {
-        const sets = await tx
-          .select({ a: games.pointsA, b: games.pointsB })
+        sets = await tx
+          .select(setRowColumns)
           .from(games)
-          .where(and(eq(games.matchId, playing.id), isNotNull(games.endedAt)))
+          .where(eq(games.matchId, playing.id))
           .orderBy(asc(games.index));
-        finished = sets.map((g) => ({ player1Points: g.a, player2Points: g.b }));
       }
 
-      return buildTableSnapshot(table, rows, finished);
+      return buildTableSnapshot(table, rows, sets);
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
 }
+
+/**
+ * One set row of the match in play (finished or the open one) with its stamps (SCO-014 item 1): the finished sets
+ * (`endedAt` set) give the sets won, the serve and `games`; the open one gives `setStartedAt`; set 1 gives `matchStartedAt`.
+ */
+export interface SetRow {
+  index: number;
+  pointsA: number;
+  pointsB: number;
+  startedAt: Date | null;
+  endedAt: Date | null;
+}
+
+/** The columns of `SetRow`, for the one query that reads them (single table or all tables). */
+export const setRowColumns = {
+  index: games.index,
+  pointsA: games.pointsA,
+  pointsB: games.pointsB,
+  startedAt: games.startedAt,
+  endedAt: games.endedAt,
+};
 
 /** One table's row as the snapshot reads it. */
 export interface TableRow {
@@ -109,16 +129,20 @@ export interface TableMatchRow {
 
 /**
  * One table's public shape from its already read rows (shared by the single-table and the all-tables read,
- * so both answer the same shape). `finished` are the finished sets of the match in play, if there is one.
+ * so both answer the same shape). `sets` are the set rows of the match in play in set order, if there is one.
  */
 export function buildTableSnapshot(
   table: TableRow,
   rows: readonly TableMatchRow[],
-  finished: readonly FinishedSet[],
+  sets: readonly SetRow[],
 ): PublicTableSnapshot {
   const playing = rows.find((r) => r.status === 'in_play') ?? null;
   let current: PublicTableSnapshot['current'] = null;
   if (playing) {
+    const done = sets.filter((s) => s.endedAt !== null);
+    const finished = done.map((s) => ({ player1Points: s.pointsA, player2Points: s.pointsB }));
+    const open = sets.find((s) => s.endedAt === null) ?? null;
+    const first = sets.find((s) => s.index === 1) ?? null;
     const pointsA = playing.pointsA ?? 0;
     const pointsB = playing.pointsB ?? 0;
     const setIndex = Math.max(0, (playing.currentSet ?? 1) - 1);
@@ -146,6 +170,15 @@ export function buildTableSnapshot(
       server: server === 1 ? 'A' : 'B',
       timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
       refereeName: playing.refereeName ?? null,
+      games: done.map((s) => ({
+        index: s.index,
+        pointsA: s.pointsA,
+        pointsB: s.pointsB,
+        startedAt: s.startedAt ? s.startedAt.toISOString() : null,
+        endedAt: (s.endedAt as Date).toISOString(),
+      })),
+      setStartedAt: open?.startedAt ? open.startedAt.toISOString() : null,
+      matchStartedAt: first?.startedAt ? first.startedAt.toISOString() : null,
     };
   }
 
@@ -174,22 +207,26 @@ export function buildTableSnapshot(
 export function buildAdminTableSnapshot(
   table: TableRow,
   rows: readonly TableMatchRow[],
-  finished: readonly FinishedSet[],
+  sets: readonly SetRow[],
 ): AdminTableSnapshot {
-  const base = buildTableSnapshot(table, rows, finished);
+  const base = buildTableSnapshot(table, rows, sets);
   const versionOf = new Map(rows.map((r) => [r.id, r.version ?? 1]));
   return {
     ...base,
-    current: base.current ? withoutRefereeName({ ...base.current, version: versionOf.get(base.current.matchId) ?? 1 }) : null,
+    current: base.current ? adminMatch({ ...base.current, version: versionOf.get(base.current.matchId) ?? 1 }) : null,
     queue: base.queue.map((item) => ({ ...item, version: versionOf.get(item.matchId) ?? 1 })),
   };
 }
 
-/** The admin board keeps its shape without the referee's name (see `adminTableMatchSchema`). */
-function withoutRefereeName<T extends { refereeName: string | null }>(match: T): Omit<T, 'refereeName'> {
-  const { refereeName: _omitted, ...rest } = match;
+/** The admin board keeps its shape without the referee's name and the TV card's set stamps (see `adminTableMatchSchema`). */
+function adminMatch<T extends PublicTableMatch>(
+  match: T,
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, ...rest } = match;
   return rest;
 }
+
+type PublicTableMatch = NonNullable<PublicTableSnapshot['current']>;
 
 /** How long a table's answer is reused (LIV-005 Default): never older than this when it is handed out. */
 export const SNAPSHOT_KEEP_MS = 1000;

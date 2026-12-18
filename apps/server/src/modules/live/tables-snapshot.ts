@@ -1,12 +1,11 @@
-import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { FinishedSet } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
-import { buildAdminTableSnapshot, buildTableSnapshot, type TableMatchRow, type TableRow } from './snapshot.js';
+import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
 
@@ -14,7 +13,7 @@ import type { AdminTableSnapshot } from './admin-board-schema.js';
  * Every table in the shape of `getTableSnapshot` (DSH-002 AC1, PLT-002 AC1), each with its own sequence
  * number, in ONE repeatable-read read-only transaction: a tap that commits during the read is seen by none
  * of the queries. Three queries however many tables there are (the tables, the open matches of all of them
- * with names and live state, the finished sets of the matches in play). Tables are listed by label in the
+ * with names and live state, the set rows of the matches in play with their stamps). Tables are listed by label in the
  * Slovak collation, then by id.
  */
 export function readTablesSnapshot(
@@ -39,7 +38,7 @@ export function readAdminTablesBoard(
 
 async function readTables<T>(
   db: Db,
-  build: (table: TableRow, rows: readonly TableMatchRow[], finished: readonly FinishedSet[]) => T,
+  build: (table: TableRow, rows: readonly TableMatchRow[], sets: readonly SetRow[]) => T,
   betweenReads?: () => Promise<void>,
 ): Promise<{ tables: T[] }> {
   return db.transaction(
@@ -91,17 +90,17 @@ async function readTables<T>(
       }
 
       const playingIds = rows.filter((r) => r.status === 'in_play').map((r) => r.id);
-      const finishedByMatch = new Map<string, FinishedSet[]>();
+      const setsByMatch = new Map<string, SetRow[]>();
       if (playingIds.length > 0) {
         const sets = await tx
-          .select({ matchId: games.matchId, a: games.pointsA, b: games.pointsB })
+          .select({ matchId: games.matchId, ...setRowColumns })
           .from(games)
-          .where(and(inArray(games.matchId, playingIds), isNotNull(games.endedAt)))
+          .where(inArray(games.matchId, playingIds))
           .orderBy(asc(games.matchId), asc(games.index));
-        for (const g of sets) {
-          const list = finishedByMatch.get(g.matchId) ?? [];
-          list.push({ player1Points: g.a, player2Points: g.b });
-          finishedByMatch.set(g.matchId, list);
+        for (const { matchId, ...g } of sets) {
+          const list = setsByMatch.get(matchId) ?? [];
+          list.push(g);
+          setsByMatch.set(matchId, list);
         }
       }
 
@@ -109,7 +108,7 @@ async function readTables<T>(
         tables: tableRows.map((t) => {
           const own = byTable.get(t.id) ?? [];
           const playing = own.find((r) => r.status === 'in_play');
-          return build(t, own, playing ? (finishedByMatch.get(playing.id) ?? []) : []);
+          return build(t, own, playing ? (setsByMatch.get(playing.id) ?? []) : []);
         }),
       };
     },

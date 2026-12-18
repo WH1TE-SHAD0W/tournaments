@@ -68,12 +68,24 @@
 /*
  * DSH-007 item 2 (#337): the card's sets row and status line keep the prototype's rules (styles/tv-mode.css); at
  * TV width the sets won and the status grow with the screen so they read from across the hall. The status line is
- * the prototype's "TRVANIE SETU" row with only its status (the timer comes with #409).
+ * the prototype's "TRVANIE SETU" row: its status, and from #409 its running set time.
  */
 .tv-set-history > strong { font-size: clamp(15px, 1.6vw, 30px); }
 .tv-card-status > small { font-size: clamp(8px, .8vw, 15px); }
 .tv-card-status > small:only-child { margin-left: 0; }
 [data-state='called'] .tv-card-status > small { color: var(--primary); }
+
+/*
+ * DSH-007 item 2, SCO-014 item 2 (#409): each finished set is the prototype's set chip (.tv-set-history > b) with its
+ * duration under the score in the muted mono of the "TRVANIE SETU" label; a best of 7 wraps rather than overflow. The
+ * set and match times keep the prototype's row figure, grown for the hall like the sets won.
+ */
+.tv-set-history { flex-wrap: wrap; }
+.tv-set-history > b.tv-set-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: clamp(10px, .9vw, 17px); }
+.tv-set-chip-time { color: var(--muted-foreground); font: 600 clamp(8px, .65vw, 12px) 'Geist Mono', monospace; letter-spacing: .04em; }
+.tv-card-status > span, .tv-card-match-time > span { font-size: clamp(8px, .8vw, 15px); }
+.tv-duration > strong.tv-set-time, .tv-duration > strong.tv-match-time { font-size: clamp(15px, 1.6vw, 30px); }
+.tv-card-match-time { margin-top: 4px; border-top: 0; padding-top: 0; }
 
 /*
  * DSH-007 item 2 (#358): the referee's name, the prototype's footer rules (.tv-court-footer, with its 620 px rule) in
