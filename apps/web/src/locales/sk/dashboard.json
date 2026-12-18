@@ -34,5 +34,54 @@
   "comingSoon": {
     "title": "Pripravujeme",
     "text": "Táto časť sa objaví čoskoro."
+  },
+  "match": {
+    "status": {
+      "in_play": "PRÁVE SA HRÁ",
+      "scheduled": "NASLEDUJE",
+      "called": "VYHLÁSENÝ",
+      "completed": "KONEČNÝ VÝSLEDOK",
+      "walkover": "KONTUMÁCIA",
+      "retired": "VZDANIE",
+      "cancelled": "ZRUŠENÝ"
+    },
+    "stage": {
+      "group": "Skupinová fáza",
+      "decider": "Rozhodujúci zápas",
+      "playoff": "Play-off"
+    },
+    "round": "{{round}}. kolo",
+    "set": "SET {{set}}",
+    "table": "STÔL {{label}}",
+    "noScore": "—",
+    "unknownPlayer": "Neurčený hráč",
+    "separator": "·"
+  },
+  "matches": {
+    "filters": "Filtre zápasov",
+    "show": "ZOBRAZIŤ:",
+    "filter": {
+      "all": "Všetky",
+      "playing": "Práve sa hrá",
+      "upcoming": "Nasleduje",
+      "finished": "Odohrané"
+    },
+    "division": "Filtrovať kategóriu",
+    "allDivisions": "Všetky kategórie",
+    "search": "Hľadať hráča",
+    "searchPlaceholder": "Meno hráča",
+    "count": "{{count}} ZÁPASOV",
+    "count_one": "{{count}} ZÁPAS",
+    "count_few": "{{count}} ZÁPASY",
+    "count_many": "{{count}} ZÁPASOV",
+    "count_other": "{{count}} ZÁPASOV",
+    "loading": "Načítavame zápasy…",
+    "error": "Zápasy sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "empty": "Žiadne zápasy",
+    "emptyFiltered": "Filtru ani hľadaniu nezodpovedá žiadny zápas.",
+    "emptyAll": "Zápasy sa objavia po vytvorení skupín.",
+    "more": "Zobraziť ďalšie zápasy",
+    "moreError": "Ďalšie zápasy sa nepodarilo načítať."
   }
 }
