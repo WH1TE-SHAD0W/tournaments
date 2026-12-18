@@ -11,7 +11,7 @@ supersede it with a new record.
 | [0004](0004-self-host-on-dkit-behind-cloudflare-tunnel.md) | Self-host in Docker Compose on the DkIT cluster behind Cloudflare Tunnel; Workers later | Accepted |
 | [0005](0005-pnpm-typescript-monorepo-react-hono-rules.md) | One pnpm TypeScript monorepo: React SPA, Hono on Node, pure rules package | Accepted |
 | [0006](0006-postgres-is-the-source-of-truth-for-live-play.md) | Postgres is the single source of truth for live play; NOTIFY in the write's transaction | Accepted |
-| [0007](0007-admins-use-better-auth-referees-share-a-pin.md) | Admins sign in with Better Auth; referees share one PIN and have no records | Accepted |
+| [0007](0007-admins-use-better-auth-referees-share-a-pin.md) | Admins sign in with Better Auth; referees share one PIN and have no records | Accepted, partly superseded by 0016 |
 | [0008](0008-slovak-only-through-i18next.md) | The whole UI is Slovak, every string in i18next translation files | Accepted |
 | [0009](0009-player-data-is-deleted-on-request.md) | Player data is kept for the history, deleted on request; age and sex removed after the event | Accepted |
 | [0010](0010-drizzle-sql-migrations-none-after-the-freeze.md) | Drizzle with SQL migrations; never edit an applied one; none after the freeze | Accepted |
@@ -20,3 +20,4 @@ supersede it with a new record.
 | [0013](0013-the-factory-is-tool-neutral.md) | The factory is tool-neutral: one source in `factory/`, generated configs per coding tool | Accepted |
 | [0014](0014-roadmap-refresh-writes-status-to-main.md) | The roadmap refresh workflow writes only its generated status markers directly to `main` | Accepted |
 | [0015](0015-missing-screens-are-built-from-the-prototype.md) | Screens the v0 design lacks are built from the prototype's existing parts | Accepted |
+| [0016](0016-organisers-sign-up-and-platform-admins-approve-them.md) | Organisers sign up and platform admins approve them; each tournament has its own referee PIN | Accepted |

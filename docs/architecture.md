@@ -1,7 +1,7 @@
 # Architecture
 
 How the code is laid out and how a request travels, **as built on `main`** (checked against the code on
-18 December 2026, #684). Decisions: ADRs 0004–0011. Behaviour: `docs/specs/`. The database is described
+18 December 2026, #684). Decisions: ADRs 0004–0011 and 0016. Behaviour: `docs/specs/`. The database is described
 in [data-model.md](data-model.md). `documenter` keeps this page true as code lands.
 
 ## The pieces
@@ -26,7 +26,8 @@ Every screen is the React SPA in `apps/web`. The rules both sides need live in `
 (`@tournaments/rules`) and are imported by both.
 
 Start-up (`apps/server/src/index.ts`): check the environment (`lib/env.ts`), open one pg pool, create the
-admin accounts named in the environment that do not exist yet (`modules/auth/seed.ts`), start the
+admin accounts named in the environment that do not exist yet (`modules/auth/seed.ts`; under ADR 0016
+these become the platform admins, and organisers sign up beside them), start the
 dedicated LISTEN connection, build the app (`app.ts`), listen on `PORT`, and attach the WebSocket hub to
 the HTTP server's `upgrade` event. On `SIGTERM`/`SIGINT` the hub closes every socket with 1012, then the
 listener stops and the server closes.
@@ -105,7 +106,7 @@ module copies.
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
-| Admin | Better Auth session whose user has role `admin` (`lib/admin-middleware.ts`), else `401`; one middleware guards all of `/api/admin/*` |
+| Admin | Better Auth session whose user has role `admin` (`lib/admin-middleware.ts`), else `401`; one middleware guards all of `/api/admin/*`. As built, the only accounts are the `.env` admins; ADR 0016 adds organisers who sign up and wait for a platform admin's approval, each limited to the tournaments they own (ADM-009 to ADM-011, built by #1024, #1025) |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
