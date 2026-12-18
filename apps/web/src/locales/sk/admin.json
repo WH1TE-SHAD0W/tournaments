@@ -154,56 +154,68 @@
         "label": "Nastavenie",
         "eyebrow": "OVLÁDANIE PODUJATIA",
         "title": "Nastavenie turnaja",
-        "description": "Uprav údaje turnaja a priprav podujatie pred prvým zápasom."
+        "description": "Uprav údaje turnaja a priprav podujatie pred prvým zápasom.",
+        "help": "Názov, miesto a dátum turnaja, PIN rozhodcov a spustenie či ukončenie turnaja. Začni tu ešte pred registráciou."
       },
       "divisions": {
         "label": "Kategórie",
         "eyebrow": "ŠTRUKTÚRA ŽREBU",
         "title": "Vekové kategórie",
-        "description": "Vytváraj kategórie, vyvažuj skupiny a spravuj hráčov."
+        "description": "Vytváraj kategórie, vyvažuj skupiny a spravuj hráčov.",
+        "help": "Kategórie (deti, muži podľa veku, ženy), ich formát zápasov a rozdelenie hráčov. Každá kategória sa spúšťa a končí samostatne."
       },
       "players": {
         "label": "Hráči",
         "eyebrow": "ZOZNAM HRÁČOV",
         "title": "Hráči",
-        "description": "Vyhľadaj prihlášky a uprav kategóriu hráča."
+        "description": "Vyhľadaj prihlášky a uprav kategóriu hráča.",
+        "help": "Všetci prihlásení hráči. Hľadaj podľa mena, pridaj hráča ručne, zmeň mu kategóriu alebo vyrieš duplicitné prihlášky."
       },
       "groups": {
         "label": "Skupiny",
         "eyebrow": "SKUPINOVÁ FÁZA",
         "title": "Náhľad skupín",
-        "description": "Rozdeľ hráčov do skupín a priprav spravodlivý rozpis."
+        "description": "Rozdeľ hráčov do skupín a priprav spravodlivý rozpis.",
+        "help": "Rozdelenie hráčov kategórie do vyrovnaných skupín. Môžeš ich premiešať, hráča pripnúť alebo vymeniť a potom skupiny zamknúť."
       },
       "bracket": {
         "label": "Pavúk",
         "eyebrow": "PLAY-OFF",
         "title": "Náhľad pavúka",
-        "description": "Skontroluj postupujúcich, porovnaj režimy pavúka a potvrď ho."
+        "description": "Skontroluj postupujúcich, porovnaj režimy pavúka a potvrď ho.",
+        "help": "Postupujúci zo skupín, rozhodnutie zhôd a vyraďovací pavúk so zápasom o 3. miesto. Skontroluj ho a potvrď."
       },
       "control": {
         "label": "Živá réžia",
         "eyebrow": "TURNAJOVÁ HALA",
         "title": "Živá réžia",
-        "description": "Sleduj stoly, automaticky rozdeľ zápasy a uprav priradenia."
+        "description": "Sleduj stoly, automaticky rozdeľ zápasy a uprav priradenia.",
+        "help": "Stoly a ich rady zápasov počas turnaja. Zápasy sa rozdeľujú automaticky; tu ich môžeš presunúť na iný stôl a sledovať vlajky od rozhodcov."
       },
       "issues": {
         "label": "Hlásenia",
         "eyebrow": "ROZHODCOVSKÝ PULT",
         "title": "Hlásenia rozhodcov",
-        "description": "Skontroluj nahlásené problémy a uzavri vyriešené prípady."
+        "description": "Skontroluj nahlásené problémy a uzavri vyriešené prípady.",
+        "help": "Problémy, ktoré rozhodcovia nahlásili pri zápasoch. Kým táto časť nie je hotová, nájdeš ich ako vlajky v Živej réžii."
       },
       "audit": {
         "label": "Záznam zmien",
         "eyebrow": "HISTÓRIA AKTIVÍT",
         "title": "Záznam zmien",
-        "description": "Prehľad zmien vykonaných v správe turnaja."
+        "description": "Prehľad zmien vykonaných v správe turnaja.",
+        "help": "Kto, čo a kedy zmenil v správe turnaja: nastavenia, výsledky, prevzatia zápasov a PIN. Záznamy sa nedajú upraviť."
       },
       "export": {
         "label": "Export",
         "eyebrow": "EXPORT",
         "title": "Export údajov",
-        "description": "Stiahni CSV súbory z aktuálnych údajov turnaja."
+        "description": "Stiahni CSV súbory z aktuálnych údajov turnaja.",
+        "help": "Výsledky a zoznamy na stiahnutie ako CSV a diplomy na tlač pre prvé tri miesta v každej kategórii."
       }
+    },
+    "help": {
+      "label": "Nápoveda: {{section}}"
     }
   },
   "setup": {

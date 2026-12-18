@@ -319,12 +319,12 @@ export function PlayerRegistration({
   return (
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col justify-between p-4 md:p-8">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-8">
-        <Link className="brand flex items-center gap-2 font-bold text-xl" to="/">
+        <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/">
           <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>
         <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground"><span className="register-live-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline" to="/"><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
+        <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/"><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
       </header>
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">
@@ -389,7 +389,7 @@ export function PlayerRegistration({
                 onChange={(event) => { setName(event.target.value); setErrors((current) => ({ ...current, name: undefined })) }}
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? "player-name-error" : "player-name-hint"}
-                className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
               {errors.name ? <span className="field-error text-xs text-destructive" id="player-name-error">{errors.name}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-name-hint">{t("nameHint")}</span>}
             </div>
@@ -412,7 +412,7 @@ export function PlayerRegistration({
                   onChange={(event) => { setAge(event.target.value); setErrors((current) => ({ ...current, age: undefined, parentConsent: undefined })) }}
                   aria-invalid={Boolean(errors.age)}
                   aria-describedby={errors.age ? "player-age-error" : "player-age-hint"}
-                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 {errors.age ? <span className="field-error text-xs text-destructive" id="player-age-error">{errors.age}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-age-hint">{t("ageHint")}</span>}
               </div>
@@ -430,7 +430,7 @@ export function PlayerRegistration({
                     onChange={(event) => { setSex(event.target.value); setErrors((current) => ({ ...current, sex: undefined })) }}
                     aria-invalid={Boolean(errors.sex)}
                     aria-describedby={errors.sex ? "player-sex-error" : undefined}
-                    className="w-full px-3 py-2 rounded-lg border bg-background text-foreground appearance-none focus:outline-none focus:ring-2 focus:ring-primary pr-10"
+                    className="w-full min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground appearance-none focus:outline-none focus:ring-2 focus:ring-primary pr-10"
                   >
                     <option value="" disabled>{t("sexSelect")}</option>
                     <option value="Muž">{t("sexMale")}</option>
@@ -462,7 +462,7 @@ export function PlayerRegistration({
                   onChange={(event) => { setPhone(event.target.value); setErrors((current) => ({ ...current, phone: undefined })) }}
                   aria-invalid={Boolean(errors.phone)}
                   aria-describedby={errors.phone ? "player-phone-error" : "player-phone-hint"}
-                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 {errors.phone ? <span className="field-error text-xs text-destructive" id="player-phone-error" role="alert">{errors.phone}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-phone-hint">{t("phoneHint")}</span>}
               </div>
@@ -485,7 +485,7 @@ export function PlayerRegistration({
                   onChange={(event) => { setEmail(event.target.value); setErrors((current) => ({ ...current, email: undefined })) }}
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "player-email-error" : "player-email-hint"}
-                  className="px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="min-h-11 px-3 py-2 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 {errors.email ? <span className="field-error text-xs text-destructive" id="player-email-error" role="alert">{errors.email}</span> : <span className="field-hint text-xs text-muted-foreground" id="player-email-hint">{t("emailHint")}</span>}
               </div>
@@ -495,7 +495,7 @@ export function PlayerRegistration({
 
             {isUnder16 && (
               <div className="player-form-field flex flex-col gap-1.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer min-h-11 -my-3">
                   <input
                     type="checkbox"
                     checked={parentConsent}
