@@ -108,6 +108,29 @@ describe('LIV-004 AC2: a phone follows only the tables on its screen', () => {
     expect(loads).toEqual(['t1', 't1']);
   });
 
+  it('LIV-004 AC2: on return from a hidden tab the snapshot is loaded before events are applied', async () => {
+    let resolve!: (e: LiveTableEntry) => void;
+    make({ loadTable: () => new Promise((r) => (resolve = r)) });
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    visibility.set(false);
+    await tick();
+    visibility.set(true);
+    await tick();
+    const ws2 = last();
+    expect(ws2).not.toBe(ws);
+    ws2.open();
+    ws2.event(score('t1', 9)); // before `subscribed` on the new socket: not applied
+    ws2.ack('t1');
+    await tick();
+    ws2.event(score('t1', 11)); // while the snapshot loads: waits for it
+    expect(entry('t1')).toBeUndefined();
+    resolve({ seq: 10, score: null });
+    await tick();
+    expect(entry('t1')?.seq).toBe(11);
+  });
+
   it('LIV-004 AC2: mount, unmount, mount in one go opens one socket', async () => {
     make();
     const first = client.watch(['t1']);
@@ -209,6 +232,28 @@ describe('LIV-005: loading, order and gaps', () => {
     resolve({ seq: 3, score: null });
     await tick();
     expect(entry('t1')?.seq).toBe(5);
+  });
+
+  it('LIV-005 AC1: a reconnecting screen loads the current state and continues from the next sequence number', async () => {
+    loaded.t1 = { seq: 4, score: null };
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    expect(entry('t1')?.seq).toBe(4);
+    ws.serverClose(1006);
+    await tick(6_000);
+    const ws2 = last();
+    expect(ws2).not.toBe(ws);
+    loaded.t1 = { seq: 9, score: null };
+    ws2.open();
+    ws2.ack('t1');
+    await tick();
+    expect(entry('t1')?.seq).toBe(9);
+    ws2.event(score('t1', 9)); // already in the loaded state: ignored
+    expect(entry('t1')?.seq).toBe(9);
+    ws2.event(score('t1', 10)); // the next one: applied
+    expect(entry('t1')?.seq).toBe(10);
   });
 
   it('LIV-005 AC2: a gap in seq reloads the table', async () => {
