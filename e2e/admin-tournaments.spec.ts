@@ -84,9 +84,12 @@ test('ADM-011 AC1 AC2 AC3: the console opens on the list; a new tournament opens
   expect(server.seen.some((s) => s === 'GET /api/admin/tournament')).toBe(false);
 
   // Another section stays on the same tournament; the link back returns to the list, which now has both.
-  await page.goto(`/admin/t/${B}/divisions`);
+  // In-app navigation, as an admin would: a full reload here raced the router's own
+  // navigation to the new tournament's setup on WebKit.
+  await page.getByRole('link', { name: 'Kategórie', exact: true }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/admin/t/${B}/divisions$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Vekové kategórie' })).toBeVisible();
-  expect(server.seen).toContain(`GET /api/admin/t/${B}/divisions`);
+  await expect.poll(() => server.seen).toContain(`GET /api/admin/t/${B}/divisions`);
   await page.getByRole('link', { name: 'Všetky turnaje' }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(list.getByRole('listitem')).toHaveCount(2);
