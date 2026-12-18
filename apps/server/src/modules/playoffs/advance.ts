@@ -6,6 +6,7 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { matches } from '../scoring/schema.js';
 import { lockTableQueues, refillTableQueues } from '../tables/service.js';
+import { storeDivisionPlacings } from './placings.js';
 
 /** A decided bracket match: its result counts for the next round (a cancelled match decides nothing). */
 const DECIDED = ['completed', 'walkover', 'retired'] as const;
@@ -15,6 +16,17 @@ export interface AdvanceOutcome {
   filled: { matchId: string; slot: 'A' | 'B'; playerId: string; as: 'winner' | 'loser'; fromMatchId: string }[];
   /** Matches whose two players became known by this call (they are now dealt like any scheduled match). */
   ready: string[];
+}
+
+/**
+ * BRK-006 item 1 (#430): fixes the placings of every division in its playoffs from its bracket rows, in the same
+ * transaction as the result that decided the final or the third-place match (`storeDivisionPlacings`; writes nothing
+ * when the stored places already match). A division that has moved to `completed` is not loaded, so its places stay.
+ */
+async function fixPlacings(tx: DbTransaction, rows: readonly Row[], actor: string): Promise<void> {
+  const byDivision = new Map<string, Row[]>();
+  for (const r of rows) byDivision.set(r.divisionId, [...(byDivision.get(r.divisionId) ?? []), r]);
+  for (const [divisionId, list] of byDivision) await storeDivisionPlacings(tx, divisionId, list, actor);
 }
 
 type Row = typeof matches.$inferSelect;
@@ -82,13 +94,20 @@ function plan(rows: readonly Row[]): AdvanceOutcome {
  * already holds) before it updates any match row, re-reads the rows and fills each empty slot with a guarded update
  * (the slot must still be empty), raising the match version (a referee holding the old version must reload). One audit
  * entry `playoffs.advance` per filled slot, ids only.
+ *
+ * Then, in the same transaction, the placings of each division in its playoffs are fixed from its bracket (BRK-006
+ * item 1, `fixPlacings`): once the final and the third-place match are decided, places 1 to 4 are stored.
  */
 export async function advanceDecidedMatches(
   tx: DbTransaction,
   tournamentId: string,
   actor = 'system',
 ): Promise<AdvanceOutcome> {
-  if (plan(await loadBracketRows(tx, tournamentId)).filled.length === 0) return { filled: [], ready: [] };
+  const first = await loadBracketRows(tx, tournamentId);
+  if (plan(first).filled.length === 0) {
+    await fixPlacings(tx, first, actor);
+    return { filled: [], ready: [] };
+  }
 
   await lockTableQueues(tx, tournamentId);
   const outcome = plan(await loadBracketRows(tx, tournamentId));
@@ -114,5 +133,6 @@ export async function advanceDecidedMatches(
   const appliedIds = new Set(applied.map((f) => f.matchId));
   const ready = outcome.ready.filter((id) => appliedIds.has(id));
   if (ready.length > 0) await refillTableQueues(tx, { tournamentId, actorWho: actor });
+  await fixPlacings(tx, await loadBracketRows(tx, tournamentId), actor);
   return { filled: applied, ready };
 }

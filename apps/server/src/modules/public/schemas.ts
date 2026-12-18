@@ -88,6 +88,17 @@ export const publicStandingsSchema = z.strictObject({
     id: z.string(),
     name: z.string(),
     stage: divisionStageSchema,
+    /**
+     * DSH-004 AC2, BRK-002 item 2: the division's qualifier rule and who goes through (`qualified`) or waits on a
+     * tie for the last spot (`tied`), as player ids of its groups' standings. Public facts only: no seeds, draws or deciders.
+     */
+    qualifiers: z.strictObject({
+      mode: z.enum(['per_group', 'total']),
+      count: z.number().int(),
+      status: z.enum(['none', 'provisional', 'tie', 'final']),
+      qualified: z.array(z.string()),
+      tied: z.array(z.string()),
+    }),
     groups: z.array(publicGroupSchema),
   })),
 });
