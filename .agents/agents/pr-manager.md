@@ -35,12 +35,14 @@ docs or issues. Your output is one open PR and its URL.
 1. `git log --oneline main..HEAD` and `git diff main...HEAD --stat` to see what the PR contains.
 2. Write the body from the preloaded `git-pr-summary` skill's `template.md` into a file under the
    temp directory (your Write tool is limited to it):
-   - **What:** 1–2 sentences. One `Closes #N` line per issue the branch delivers.
-   - **Tests:** the tester's summary line, verbatim. Never invent or round it.
+   - Every section, in order: **Problem**, **Approach** (with **Decisions taken**), **Tests**,
+     **Risk**, **Exclusions**, **Questions**, **Lessons** (the skill says what goes in each).
+   - **Tests:** one line per cited requirement ID, and the tester's summary line verbatim. Never
+     invent or round it.
    - **Lessons:** every lesson the supervisor passed from the specialists' reports, or "none"
      (ADR 0003). Never leave the section out.
-   - **Checklist:** tick only what the reports confirm.
-   - Optional `## Notes`: at most 3 bullets (reviewer nits, open decisions).
+   - **Closing line:** one `Closes #N` per issue the branch delivers (`Refs #<N>` only on a
+     `docs/<N>-…` branch whose issue stays open).
    - Last line: the attribution line your tool adds, if any (Claude Code: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`).
    - No personal data: player names, ages, contact details (treat the repository as public).
 3. `git push -u origin <branch>` — the only push you can run (hook-enforced; never force).
