@@ -31,6 +31,8 @@
     "sets": "SETY",
     "setsValue": "{{a}} : {{b}}",
     "noFinishedSet": "Zatiaľ bez ukončeného setu",
+    "referee": "ROZHODCA: {{name}}",
+    "noReferee": "—",
     "timeout": {
       "title": "TIME-OUT",
       "label": "Time-out, zostáva {{left}}"

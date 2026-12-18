@@ -26,6 +26,10 @@ two pages (7 tables: 4 and 3; 10 tables: 5 and 5) and the pages alternate every 
 pill under the title says which page is on screen. Both pages stay live while the other one shows (DSH-007
 item 3). At full HD width the cards sit three to a row.
 
+**The referee.** Once a match has started, its card shows **ROZHODCA:** and the name the referee typed on their phone,
+under the sets (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
+name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
+
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
 table (place, wins, sets, points) for 20 seconds; then, once a division has playoffs, **Pavúk play-off** shows
 its bracket for 20 seconds: the same diagram as the **Play-off** tab (rounds as columns, connector lines, the match
@@ -44,5 +48,4 @@ data it had (tables, standings and bracket) and the **NAŽIVO** in the top right
 **NAŽIVO** returns and the screen reads everything again by itself (DSH-007 item 6, LIV-006 item 3). Nothing needs
 to be pressed; if the badge stays, check the venue computer's network.
 
-**Not yet on the screen.** The score of each finished set with its time, the running timers and the referee's name on
-each card. Each comes with its own issue.
+**Not yet on the screen.** The score of each finished set with its time, and the running timers on each card. Each comes with its own issue.

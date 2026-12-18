@@ -72,6 +72,14 @@
 [data-state='called'] .tv-card-status > small { color: var(--primary); }
 
 /*
+ * DSH-007 item 2 (#358): the referee's name, the prototype's footer rules (.tv-court-footer, with its 620 px rule) in
+ * the theme variables; at TV width the line grows with the screen like the status line.
+ */
+.tv-court-footer { margin-top: 8px; color: var(--muted-foreground); font: 600 clamp(9px, .8vw, 15px) 'Geist Mono', monospace; letter-spacing: .08em; }
+.tv-court-footer span { color: var(--primary); padding: 0 4px; }
+@media (max-width: 620px) { .tv-court-footer { margin-top: 5px; font-size: 8px; } }
+
+/*
  * DSH-007 item 2, SCO-009 item 1 (#384): the timeout countdown is the same "TRVANIE SETU" row (no timeout state in the
  * prototype) with its label and figure grown for the hall and the figure in the accent, so a paused table stands out.
  */
