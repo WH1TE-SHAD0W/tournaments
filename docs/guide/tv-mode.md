@@ -16,6 +16,13 @@ lists **NASLEDUJÚCE ZÁPASY**: the next three games of that table's own queue, 
 says **Rad je prázdny**; a table out of service shows no list (DSH-007 item 2). Names are always full; age and
 sex are never shown (PRV-001).
 
+**Sets and times.** In the **SETY** row, each finished set shows its score (**11–7**) with how long it took under
+it (**08:12**), in the order played. Under the referee, **TRVANIE SETU** runs the time of the set in play beside the
+status, and **TRVANIE ZÁPASU** the time since the match's first set started, second by second (DSH-007 item 2). Both
+come from the times the server stamped, on the server's clock (SCO-014), so every screen shows the same time whatever
+the venue computer's clock says. A set or match without a stamped start shows **—** for its time; once the match is
+over, the running times stop and the finished sets stay until the table moves on.
+
 **Time-out.** When a referee starts a time-out, that table's card shows **TIME-OUT** with a countdown from
 **01:00** in orange, second by second; it disappears when the minute is over or the referee ends the time-out
 early (SCO-009 item 1). The end time comes from the server, and the screen reads the server's clock from each
@@ -48,4 +55,3 @@ data it had (tables, standings and bracket) and the **NAŽIVO** in the top right
 **NAŽIVO** returns and the screen reads everything again by itself (DSH-007 item 6, LIV-006 item 3). Nothing needs
 to be pressed; if the badge stays, check the venue computer's network.
 
-**Not yet on the screen.** The score of each finished set with its time, and the running timers on each card. Each comes with its own issue.

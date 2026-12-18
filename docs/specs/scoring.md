@@ -204,7 +204,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the screen timers (item 2) by #390 (`match-timers.tsx`, `server-clock.ts`); the total time shows the running match, not a finished one
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the screen timers (item 2) by #390 (`match-timers.tsx`, `server-clock.ts`) on the referee's phone and by #993 and #409 on the TV card (each finished set's duration from its stamps, the running set and match time; `TvTableCard.tsx`); the total time shows the running match, not a finished one
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.
