@@ -1,5 +1,6 @@
 import type { Bracket, BracketMatch, MatchCount, SlotSource } from '@tournaments/rules';
 import type { BracketPreviewView, QualifiersView } from './playoffs-api';
+import type { LayoutMatch } from '../dashboard/playoffs/bracket-layout';
 
 /**
  * Pure helpers of the admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3). They only read the
@@ -203,4 +204,23 @@ export function completeFailure(code: string, field: string | undefined): { key:
   if (code === 'NOT_FOUND') return { key: 'placings.complete.notFound', code };
   if (code === 'INVALID_STATE') return { key: field === 'stage' ? 'placings.complete.stage' : waitingKey(field ?? null), code };
   return { key: null, code };
+}
+
+/** A match of the rules package's bracket as the sheet layout reads it (#1054). */
+export interface SheetMatch extends LayoutMatch {
+  source: BracketMatch;
+  number: number;
+}
+
+/** The bracket's matches as the sheet's rounds: play-in round 0 first, the final last; the third-place match apart. */
+export function sheetRounds(bracket: Bracket, numberOf: Map<string, number>): Array<{ round: number; matches: SheetMatch[] }> {
+  const rounds = new Map<number, SheetMatch[]>();
+  for (const match of bracket.matches) {
+    if (match.stage === 'third_place') continue;
+    const round = match.stage === 'play_in' ? 0 : match.round;
+    const list = rounds.get(round) ?? [];
+    list.push({ id: match.key, round, nextMatchId: match.nextMatchKey, nextSlot: match.nextSlot, source: match, number: numberOf.get(match.key) ?? 0 });
+    rounds.set(round, list);
+  }
+  return [...rounds.entries()].sort(([a], [b]) => a - b).map(([round, matches]) => ({ round, matches }));
 }

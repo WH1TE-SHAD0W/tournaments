@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { liveKeys } from '@/lib/live';
@@ -115,13 +117,17 @@ describe('DSH-005 AC1: one bracket per division, drawn as a diagram', () => {
   it('DSH-005 AC1: a connector line runs from each match to the match its winner goes to', async () => {
     const { container } = renderTab(<PlayoffsTab />);
     await screen.findAllByRole('region');
-    const lines = [...container.querySelectorAll('.bracket-lines path')].map(
+    const lines = [...container.querySelectorAll('.bracket-lines path[data-from]')].map(
       (p) => `${p.getAttribute('data-from')}>${p.getAttribute('data-to')}:${p.getAttribute('data-slot')}`,
     );
     expect(lines.sort()).toEqual(['r1>s1:B', 's1>f:A', 's2>f:B']);
-    for (const path of container.querySelectorAll('.bracket-lines path')) {
+    for (const path of container.querySelectorAll('.bracket-lines path[data-from]')) {
       expect(path.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+H[\d.]+V[\d.]+H[\d.]+$/);
     }
+    // #1053 AC1: each feeding pair gets its bracket, an elbow from both boxes (one per connector, never for the final).
+    const pairs = [...container.querySelectorAll('.bracket-lines path.bracket-pair:not(.bracket-pair-path)')];
+    expect(pairs).toHaveLength(3);
+    for (const pair of pairs) expect(pair.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+H[\d.]+V[\d.]+H[\d.]+$/);
   });
 
   it('DSH-005 AC1: names, set scores and the winner; a bye is marked; an open slot says so', async () => {
@@ -259,5 +265,92 @@ describe('DSH-001 AC3 / PRV-001: the Playoffs tab shows names and never age or s
     expect(text).not.toContain('2011');
     expect(text).not.toContain('example.test');
     expect(text).not.toMatch(/\bF\b|Žena|Muž\b/);
+  });
+});
+
+describe('DSH-005 AC1, AC3 (#1053): the bracket is drawn as a tournament sheet', () => {
+  it('DSH-005 AC1: one square box per player slot with the full name and the sets won at the right', async () => {
+    const { container } = renderTab(<PlayoffsTab />);
+    await screen.findAllByRole('region');
+    const r1 = container.querySelector('[data-match-id="r1"]') as HTMLElement;
+    const boxes = [...r1.querySelectorAll('.sheet-box')] as HTMLElement[];
+    expect(boxes.map((b) => b.getAttribute('data-slot'))).toEqual(['A', 'B']);
+    expect(boxes.map((b) => [b.querySelector('span')?.textContent, b.querySelector('strong')?.textContent])).toEqual([
+      ['Zuzana Balážová', '2'],
+      ['Martin Tóth', '0'],
+    ]);
+    // the two boxes of a later pair are apart, each level with the pair that feeds it
+    const s1 = container.querySelector('[data-match-id="s1"]') as HTMLElement;
+    const [a, b] = [...s1.querySelectorAll('.sheet-box')] as HTMLElement[];
+    expect(parseFloat(b!.style.top) - parseFloat(a!.style.top)).toBeGreaterThan(26);
+  });
+
+  it('DSH-005 AC1: the draw numbers 1 to N run down the left of the entry slots', async () => {
+    const { container } = renderTab(<PlayoffsTab />);
+    await screen.findAllByRole('region');
+    const numbers = [...container.querySelectorAll('.sheet-draw')].map((n) => n.textContent);
+    // five players: one round 1 match and three seeds on byes in the semi-finals
+    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+    const tops = [...container.querySelectorAll<HTMLElement>('.sheet-draw')].map((n) => parseFloat(n.style.top));
+    expect([...tops].sort((x, y) => x - y)).toEqual(tops);
+  });
+
+  it('DSH-005 AC3: a podium under the final shows 1st to 3rd place, open until the final and the third-place match are final', async () => {
+    const { container } = renderTab(<PlayoffsTab />);
+    const section = (await screen.findAllByRole('region'))[0]!;
+    const places = [...section.querySelectorAll('.bracket-podium-place')].map((p) => p.textContent);
+    expect(places).toEqual(['1. miestoNeurčené', '2. miestoNeurčené', '3. miestoNeurčené']);
+    expect(within(section).getByText('Konečné poradie')).toBeTruthy();
+    const podium = section.querySelector('.bracket-podium') as HTMLElement;
+    const final = container.querySelector('[data-match-id="f"]') as HTMLElement;
+    expect(parseFloat(podium.style.marginLeft)).toBe(parseFloat(final.style.left));
+    // the third-place match comes after the podium, at the bottom of the board
+    const third = section.querySelector('.bracket-third') as HTMLElement;
+    expect(podium.compareDocumentPosition(third) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('DSH-005 AC3: once the final and the third-place match are final the podium names the players', async () => {
+    bracketGet.mockResolvedValue(
+      okJson({
+        divisions: [
+          {
+            id: 'd1',
+            name: 'Ženy',
+            stage: 'playoffs',
+            rounds: [
+              {
+                round: 1,
+                matches: [
+                  bm('s1', 1, { playerA: P.p1, playerB: P.p2, status: 'completed', setsWonA: 3, setsWonB: 1, winnerId: 'p1', nextMatchId: 'f', nextSlot: 'A' }),
+                  bm('s2', 1, { playerA: P.p3, playerB: P.p4, status: 'completed', setsWonA: 3, setsWonB: 0, winnerId: 'p3', nextMatchId: 'f', nextSlot: 'B' }),
+                ],
+              },
+              { round: 2, matches: [bm('f', 2, { playerA: P.p1, playerB: P.p3, status: 'walkover', setsWonA: 0, setsWonB: 3, winnerId: 'p3' })] },
+            ],
+            thirdPlace: bm('t', 2, { playerA: P.p2, playerB: P.p4, status: 'retired', setsWonA: 1, setsWonB: 2, winnerId: 'p4' }),
+          },
+        ],
+      }),
+    );
+    const { container } = renderTab(<PlayoffsTab />);
+    await screen.findAllByRole('region');
+    expect([...container.querySelectorAll('.bracket-podium-place')].map((p) => p.textContent)).toEqual([
+      '1. miestoLucia Szabová',
+      '2. miestoMária Kováčová',
+      '3. miestoZuzana Balážová',
+    ]);
+    expect(container.querySelectorAll('.bracket-podium-filled')).toHaveLength(3);
+  });
+});
+
+describe('DSH-005 AC1 (#1053 AC7): the sheet uses the theme variables only, in dark and light', () => {
+  it('DSH-005 AC1: no colour of its own in the bracket styles; lines, boxes and the path come from the theme', () => {
+    for (const file of ['../playoffs.css', '../bracket-sheet.css']) {
+      const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?<![-\w])(white|black)(?![-\w])/i);
+    }
+    const sheet = readFileSync(resolve(__dirname, '../bracket-sheet.css'), 'utf8');
+    expect(sheet).toMatch(/\.sheet-box \{[^}]*border: 1px solid var\(--border\)[^}]*border-radius: 0/);
+    expect(sheet).toMatch(/path\.bracket-path,\s*\.sheet-board \.bracket-lines path\.bracket-pair-path \{[^}]*var\(--primary\)/);
   });
 });

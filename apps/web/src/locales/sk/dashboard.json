@@ -129,6 +129,13 @@
     "thirdPlace": "Zápas o 3. miesto",
     "bye": "VOĽNÝ ŽREB",
     "finalistPath": "Cesta do finále",
+    "podium": {
+      "title": "Konečné poradie",
+      "place1": "1. miesto",
+      "place2": "2. miesto",
+      "place3": "3. miesto",
+      "open": "Neurčené"
+    },
     "round": {
       "playIn": "Predkolo",
       "eighth": "Osemfinále",

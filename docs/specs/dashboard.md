@@ -56,13 +56,15 @@ and `/turnaje` lists the tournaments.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** implemented
-- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); items 1 and 3 on the Playoffs tab by #432 (`apps/web/src/features/dashboard/playoffs/`: rounds as columns with connector lines, the third-place match under the final); item 2 by #440 (the match in play highlighted with its `NAŽIVO` label, each finalist's path to the final from `bracket-paths.ts`); the bracket on the TV is DSH-007 item 4 (#439)
+- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); items 1 and 3 on the Playoffs tab by #432 (`apps/web/src/features/dashboard/playoffs/`: rounds as columns with connector lines, the third-place match under the final); item 2 by #440 (the match in play highlighted with its `NAŽIVO` label, each finalist's path to the final from `bracket-paths.ts`); the bracket on the TV is DSH-007 item 4 (#439); redrawn as a tournament sheet by #1053 (`bracket-sheet.ts`, `BracketSheet.tsx`: a box per slot, elbow lines, draw numbers, the podium from `bracket-podium.ts`), shared with the admin preview (#1054)
 - **Acceptance:**
   1. One bracket per division, drawn as a diagram: rounds as columns, connector lines from each match
      to the match its winner goes to. Never a list of cards.
   2. Live results; the match in play is highlighted, and so is each finalist's path to the final.
   3. The third-place match is shown with the bracket.
+- **Default:** the bracket is drawn as a tournament sheet in the app theme: one square box per player slot, an elbow line from each pair into the winner's box, draw numbers 1 to N down the left. Under the final a podium shows 1st to 3rd place, each filled once the final or the third-place match is final (completed, walkover or retired), a placeholder until then; the third-place match sits under the podium, at the bottom of the board.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11 and `docs/02-flows.md`.
+  2026-12-18: settled by default (#1053): the sheet layout, the podium derived from the final and third-place results, and the third place at the bottom (the defaults in the Default line above).
 
 ### DSH-006 Player view
 - **Status:** implemented

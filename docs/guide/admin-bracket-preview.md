@@ -50,8 +50,11 @@ Press **Vylosovať nasadenie**: the server draws their order and writes it to th
 ## The two modes
 - **Voľné žreby** (the default): the best seeds skip the first round. The seeds with a bye are listed under the bracket.
 - **Predkolo**: the lowest seeds play a preliminary round; the main bracket is smaller.
-- Each match card shows its number, the seeds and names, or **Víťaz zápasu N** for a slot a winner fills. The third-place
-  match is **O 3. MIESTO**; the final has the trophy.
+- The bracket is drawn as the same tournament sheet the public **Play-off** tab and the TV show (#1054): a box per slot,
+  elbow lines into the next round, the draw positions numbered 1 to N down the left. Above each pair is its match
+  number (**ZÁPAS N**; the final is **O TITUL** with the trophy); each box shows the seed and name, or **Víťaz zápasu N**
+  for a slot a winner fills. The third-place match, **O 3. MIESTO**, is at the bottom, under the final. On a phone the
+  sheet scrolls sideways.
 - **Zobraziť počet zápasov** shows how many matches each player would play (fewest to most). The counts are the same in
   both modes, so they are shown once, with a note saying so.
 
