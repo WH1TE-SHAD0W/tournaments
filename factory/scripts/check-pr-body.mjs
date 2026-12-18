@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Validates pull request bodies for a non-empty Lessons section, a Closes #N line
-// (with FAC-012 item 6 exception for chore/roadmap-refresh), and test lines for every
-// requirement ID cited by linked issues (FAC-013 item 2). Zero external npm dependencies.
+// (with FAC-012 item 6 exception for chore/roadmap-refresh, and a `Refs #N` line for the
+// branch's own issue on a docs/<N>-… branch), and test lines for every requirement ID cited
+// by linked issues (FAC-013 item 2). Zero external npm dependencies.
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CLOSING_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi;
 const CLOSING_LINE_RE = /^\s*(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(?:\d+|<N>)?\s*$/i;
+const REFS_RE = /^\s*refs:?\s+#(\d+)\s*$/gim;
+const DOCS_BRANCH_RE = /^docs\/(\d+)-/;
 const REQ_ID_RE = /\b[A-Z][A-Z0-9]{2,3}-\d{3}\b/g;
 
 /**
@@ -138,6 +141,24 @@ export function extractRequirementIds(text) {
   return ordered;
 }
 
+/**
+ * The issue a docs or spec PR serves without closing it: on a `docs/<N>-…` branch, a line
+ * `Refs #<N>` for that same N (FAC-013 item 2). Returns the number, or null.
+ * @param {string} body
+ * @param {string | null | undefined} headRef
+ * @returns {number | null}
+ */
+export function extractDocsRefsIssue(body, headRef) {
+  const branch = DOCS_BRANCH_RE.exec(typeof headRef === "string" ? headRef : "");
+  if (!branch) return null;
+  const branchIssue = Number(branch[1]);
+  const clean = stripCommentsAndFences(body);
+  for (const match of clean.matchAll(REFS_RE)) {
+    if (Number(match[1]) === branchIssue) return branchIssue;
+  }
+  return null;
+}
+
 function lookupIssue(issuesByNumber, issueNumber) {
   if (!issuesByNumber) return undefined;
   if (issuesByNumber instanceof Map) {
@@ -186,10 +207,16 @@ export function validatePrBody({ body, headRef, issuesByNumber } = {}) {
 
   // 2. Check Closes #<N> (or Fixes/Resolves #<N>), unless FAC-012 item 6 roadmap-refresh exception applies.
   const closingIssues = extractClosingIssues(normalizedBody);
-  const skipClosingAndReqs = isRoadmapRefresh && closingIssues.length === 0;
+  // A docs or spec PR may serve an issue that stays open (an epic, a feature built later) with
+  // `Refs #<N>` for its branch's issue; it implements nothing, so no test lines are required.
+  const docsRefsIssue = closingIssues.length === 0 ? extractDocsRefsIssue(normalizedBody, headRef) : null;
+  const skipClosingAndReqs = (isRoadmapRefresh || docsRefsIssue !== null) && closingIssues.length === 0;
 
-  if (closingIssues.length === 0 && !isRoadmapRefresh) {
-    errors.push("Missing `Closes #<N>` (or `Fixes #<N>` / `Resolves #<N>`) line in PR body.");
+  if (closingIssues.length === 0 && !isRoadmapRefresh && docsRefsIssue === null) {
+    errors.push(
+      "Missing `Closes #<N>` (or `Fixes #<N>` / `Resolves #<N>`) line in PR body " +
+        "(a docs/<N>-… branch whose issue stays open may end with `Refs #<N>` instead).",
+    );
   }
 
   // 3. Verify every requirement ID cited in linked issue(s) appears in ## Tests.
@@ -237,6 +264,7 @@ export function validatePrBody({ body, headRef, issuesByNumber } = {}) {
     ok: errors.length === 0,
     errors,
     isRoadmapRefresh,
+    docsRefsIssue,
     closingIssues,
     requiredIds,
     missingTestIds,
