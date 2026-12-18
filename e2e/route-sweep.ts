@@ -1,0 +1,531 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createServer as createNetServer } from 'node:net';
+import { resolve } from 'node:path';
+import { expect, request as playwrightRequest, type Page } from '@playwright/test';
+
+// The shared route list and stack of the route sweep (#338 route-sweep.spec.ts, #162 untranslated-strings.spec.ts,
+// #393 tap-targets.spec.ts). Nothing of the app's own server is faked (factory lesson #733): `startSweepStack` starts the
+// real server (Hono, live hub on /ws) against a fresh, migrated Postgres database of its own (`createTestDatabase`,
+// PLT-009), and a Vite dev server whose /api and /ws proxy points at it. Only the third-party Turnstile script is
+// answered locally. The seed is synthetic (docs/05-slovak.md); the PIN, the registration key, the personal token, the
+// admin password and the secrets are made here for this run only and never printed.
+
+const ROOT = resolve(__dirname, '..');
+
+/** Who opens a route: nobody, a referee with the shared PIN, or a signed-in admin. */
+export type Audience = 'public' | 'player' | 'referee' | 'admin';
+
+export interface SweepFixture {
+  web: string;
+  /** The raw registration key of the open window (`/register?t=<key>`). */
+  registrationKey: string;
+  /** The raw personal token of the first seeded player (`/player?token=<token>`). */
+  playerToken: string;
+  /** A match this run's referee device has started (`/referee/match/<id>`). */
+  matchId: string;
+}
+
+export interface SweepRoute {
+  /** The route's full path as the router's generated tree names it (`FileRoutesByFullPath`, trailing `/` dropped). */
+  path: string;
+  audience: Audience;
+  /** The address to open; the fixture fills in keys, tokens and ids. */
+  url: (f: SweepFixture) => string;
+  /** The path the page settles on, when the route redirects. */
+  landsOn?: RegExp;
+  /** PLT-010 item 3 (#393): the screen is one of the referee, registration or player screens. */
+  phoneTapScreen?: boolean;
+  /** Something that is on screen once the route has loaded its data. */
+  ready?: (page: Page) => ReturnType<Page['locator']>;
+}
+
+/**
+ * Every route the sweep opens. A route the router adds and this list does not name, nor `SKIPPED_ROUTES`, fails
+ * `routeTreeCoverage()` (and with it the first test of each sweep spec), so a new screen is never silently missed.
+ */
+export const SWEEP_ROUTES: SweepRoute[] = [
+  // Public dashboard (DSH) and TV.
+  { path: '/', audience: 'public', url: () => '/', landsOn: /\/tables$/ },
+  { path: '/tables', audience: 'public', url: () => '/tables', ready: (p) => p.locator('h1') },
+  { path: '/groups', audience: 'public', url: () => '/groups', ready: (p) => p.locator('h1') },
+  { path: '/matches', audience: 'public', url: () => '/matches', ready: (p) => p.locator('h1') },
+  { path: '/playoffs', audience: 'public', url: () => '/playoffs', ready: (p) => p.locator('h1') },
+  {
+    path: '/player-view',
+    audience: 'public',
+    url: () => '/player-view',
+    ready: (p) => p.locator('h1'),
+  },
+  { path: '/tv', audience: 'public', url: () => '/tv', ready: (p) => p.locator('main.tv-mode') },
+  {
+    path: '/fonts-test',
+    audience: 'public',
+    url: () => '/fonts-test',
+    ready: (p) => p.locator('h1'),
+  },
+  // Player: registration form, confirmation and personal page (REG, DSH-006).
+  {
+    path: '/register',
+    audience: 'player',
+    url: (f) => `/register?t=${encodeURIComponent(f.registrationKey)}`,
+    phoneTapScreen: true,
+    ready: (p) => p.locator('form'),
+  },
+  {
+    path: '/register/confirmation',
+    audience: 'player',
+    url: () => '/register/confirmation',
+    phoneTapScreen: true,
+  },
+  {
+    path: '/register/confirmation/$',
+    audience: 'player',
+    url: () => '/register/confirmation/old-link',
+    landsOn: /\/register$/,
+    phoneTapScreen: true,
+  },
+  {
+    path: '/player',
+    audience: 'player',
+    url: (f) => `/player?token=${encodeURIComponent(f.playerToken)}`,
+    phoneTapScreen: true,
+  },
+  // Referee (SCO): PIN screen without a session; list and match with one.
+  {
+    path: '/referee/pin',
+    audience: 'public',
+    url: () => '/referee/pin',
+    phoneTapScreen: true,
+    ready: (p) => p.locator('input').first(),
+  },
+  { path: '/referee', audience: 'referee', url: () => '/referee', phoneTapScreen: true },
+  {
+    path: '/referee/match/$id',
+    audience: 'referee',
+    url: (f) => `/referee/match/${encodeURIComponent(f.matchId)}`,
+    phoneTapScreen: true,
+  },
+  // Admin console (ADM): the open sign-in screens, then every guarded section.
+  {
+    path: '/admin/sign-in',
+    audience: 'public',
+    url: () => '/admin/sign-in',
+    ready: (p) => p.locator('form'),
+  },
+  {
+    path: '/admin/forgot-password',
+    audience: 'public',
+    url: () => '/admin/forgot-password',
+    ready: (p) => p.locator('form'),
+  },
+  { path: '/admin/reset-password', audience: 'public', url: () => '/admin/reset-password' },
+  { path: '/admin/verify-email', audience: 'public', url: () => '/admin/verify-email' },
+  { path: '/admin', audience: 'admin', url: () => '/admin', landsOn: /\/admin\/setup$/ },
+  ...(
+    [
+      'setup',
+      'divisions',
+      'players',
+      'groups',
+      'bracket',
+      'control',
+      'issues',
+      'audit',
+      'export',
+    ] as const
+  ).map((id): SweepRoute => ({
+    path: `/admin/${id}`,
+    audience: 'admin',
+    url: () => `/admin/${id}`,
+    ready: (p) => p.locator('h1'),
+  })),
+];
+
+/** Paths of the tree that are not screens of their own, each with the reason. */
+// Empty today. `/admin`, `/referee` and `/register` are each a layout and an index route on one path (the tree's
+// `/x` and `/x/`): `routeTreePaths()` folds the two into one path, swept once above.
+export const SKIPPED_ROUTES: Record<string, string> = {};
+
+/** The full paths in the router's generated tree (`apps/web/src/routeTree.gen.ts`, `FileRoutesByFullPath`). */
+export function routeTreePaths(): string[] {
+  const source = readFileSync(resolve(ROOT, 'apps/web/src/routeTree.gen.ts'), 'utf8');
+  const block = /export interface FileRoutesByFullPath \{([\s\S]*?)\n\}/.exec(source);
+  if (!block) throw new Error('FileRoutesByFullPath not found in routeTree.gen.ts');
+  const paths = [...block[1]!.matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]!);
+  const normal = paths.map((p) => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p));
+  return [...new Set(normal)].sort();
+}
+
+/** Paths of the tree that are neither swept nor skipped with a reason, and listed paths the tree no longer has. */
+export function routeTreeCoverage(): { missing: string[]; twice: string[]; stale: string[] } {
+  const tree = routeTreePaths();
+  const listed = new Set(SWEEP_ROUTES.map((r) => r.path));
+  const skipped = new Set(Object.keys(SKIPPED_ROUTES));
+  return {
+    missing: tree.filter((p) => !listed.has(p) && !skipped.has(p)),
+    twice: [...listed].filter(
+      (p) => skipped.has(p) || SWEEP_ROUTES.filter((r) => r.path === p).length > 1,
+    ),
+    stale: [...listed, ...skipped].filter((p) => !tree.includes(p)),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The stack: database, real server, Vite dev server.
+
+const PIN = String(100000 + (randomBytes(3).readUIntBE(0, 3) % 900000));
+const ADMIN_EMAIL = 'spravca-sweep@example.test';
+const ADMIN_PASSWORD = randomBytes(18).toString('hex');
+const REGISTRATION_KEY = randomBytes(16).toString('hex');
+const PLAYER_TOKEN = randomBytes(24).toString('base64url');
+/** The device id the referee pages run as; it holds the lock of the started match. */
+export const SWEEP_DEVICE = `sweep-${randomUUID()}`;
+const DIVISION = 'sweep-muzi';
+const TABLE = 'sweep-tbl-1';
+const NAMES = ['Jozef Horváth', 'Peter Novák', 'Martin Tóth', 'Ján Varga'];
+
+interface ViteModule {
+  createServer: (
+    config: Record<string, unknown>,
+  ) => Promise<{ listen: () => Promise<unknown>; close: () => Promise<void> }>;
+}
+
+export interface SweepStack {
+  fixture: SweepFixture;
+  stop: () => Promise<void>;
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = createNetServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      probe.close(() =>
+        typeof address === 'object' && address ? done(address.port) : fail(new Error('no port')),
+      );
+    });
+  });
+}
+
+async function waitFor(url: string, child: ChildProcess, what: string): Promise<void> {
+  const until = Date.now() + 90_000;
+  while (Date.now() < until) {
+    if (child.exitCode !== null) throw new Error(`${what} stopped (exit ${child.exitCode})`);
+    try {
+      const res = await fetch(url);
+      if (res.status < 500) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${what} did not answer in time`);
+}
+
+function stopChild(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null) return Promise.resolve();
+  return new Promise((done) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      done();
+    }, 5000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      done();
+    });
+    child.kill('SIGTERM');
+  });
+}
+
+/**
+ * Runs under tsx in apps/server (its sources are ES modules): a fresh migrated database with the repository's own
+ * `createTestDatabase`, the seed with the real hashes, the connection string on one line; dropped when stdin closes.
+ */
+const DATABASE_SCRIPT = `
+import { createTestDatabase } from './src/lib/test-db.js';
+import { hashPin, hashRegistrationKey } from './src/modules/tournament/service.js';
+import { hashPersonalToken } from './src/modules/registration/service.js';
+import { tournaments } from './src/modules/tournament/schema.js';
+import { divisions } from './src/modules/divisions/schema.js';
+import { players } from './src/modules/registration/schema.js';
+import { tables } from './src/modules/tables/schema.js';
+const seed = JSON.parse(process.env.E2E_SEED);
+const t = await createTestDatabase();
+const done = new Promise((resolve) => { process.stdin.on('end', resolve); process.stdin.resume(); });
+try {
+  await t.db.insert(tournaments).values({
+    ...seed.tournament,
+    refereePinHash: await hashPin(process.env.E2E_PIN),
+    registrationKeyHash: await hashRegistrationKey(process.env.E2E_REG_KEY),
+  });
+  await t.db.insert(divisions).values(seed.divisions);
+  await t.db.insert(players).values(seed.players.map((p, i) => ({
+    ...p,
+    personalTokenHash: hashPersonalToken(i === 0 ? process.env.E2E_PLAYER_TOKEN : 'sweep-unused-token-' + i),
+  })));
+  await t.db.insert(tables).values(seed.tables);
+  process.stdout.write(JSON.stringify({ url: t.connectionString }) + '\\n');
+  await done;
+} finally {
+  await t.cleanup();
+}
+process.exit(0);
+`;
+
+/** One running tournament with the registration window open, one division of four players and one table. */
+function seedRows() {
+  return {
+    tournament: {
+      name: 'Rally — Slovenský pohár',
+      date: '2026-12-29',
+      venue: 'Športová hala',
+      status: 'Running',
+      pinVersion: 1,
+    },
+    divisions: [
+      {
+        id: DIVISION,
+        tournamentId: 'current',
+        name: 'Muži 18–35',
+        groupSize: 4,
+        qualifiersCount: 2,
+      },
+    ],
+    players: NAMES.map((name, i) => ({
+      name,
+      age: 25 + i,
+      sex: 'M',
+      divisionId: DIVISION,
+      status: 'active',
+      source: 'admin',
+    })),
+    tables: [{ id: TABLE, tournamentId: 'current', label: '1' }],
+  };
+}
+
+async function startDatabase(): Promise<{ url: string; child: ChildProcess }> {
+  const child = spawn(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '-e', DATABASE_SCRIPT],
+    {
+      cwd: resolve(ROOT, 'apps/server'),
+      env: {
+        ...process.env,
+        E2E_SEED: JSON.stringify(seedRows()),
+        E2E_PIN: PIN,
+        E2E_REG_KEY: REGISTRATION_KEY,
+        E2E_PLAYER_TOKEN: PLAYER_TOKEN,
+      },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  );
+  const url = await new Promise<string>((done, fail) => {
+    let buffer = '';
+    child.stdout!.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString();
+      const line = buffer.split('\n').find((l) => l.startsWith('{'));
+      if (line) done((JSON.parse(line) as { url: string }).url);
+    });
+    child.once('exit', (code) => fail(new Error(`the database setup stopped (exit ${code})`)));
+  });
+  return { url, child };
+}
+
+/** Starts the division (fixtures dealt to the table) and has this run's referee device start the head of the queue. */
+async function playInto(web: string): Promise<string> {
+  const api = await playwrightRequest.newContext({
+    baseURL: web,
+    extraHTTPHeaders: { origin: web },
+  });
+  try {
+    const signIn = await api.post('/api/auth/sign-in/email', {
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    });
+    expect(signIn.status(), 'admin sign-in').toBe(200);
+    for (const step of ['start', 'lock']) {
+      const res = await api.post(`/api/admin/divisions/${DIVISION}/${step}`, {
+        headers: { 'x-request-id': randomUUID() },
+        data: {},
+      });
+      expect(res.status(), `division ${step}`).toBeLessThan(300);
+    }
+    const pin = await api.post('/api/referee/signin', {
+      headers: { 'x-device-id': SWEEP_DEVICE },
+      data: { pin: PIN },
+    });
+    expect(pin.status(), 'referee sign-in').toBe(200);
+    const list = (await (
+      await api.get('/api/referee/matches', { headers: { 'x-device-id': SWEEP_DEVICE } })
+    ).json()) as {
+      tables: {
+        id: string;
+        matches: { id: string; version: number; queuePosition: number | null }[];
+      }[];
+    };
+    const queue = list.tables.find((t) => t.id === TABLE)?.matches ?? [];
+    const head = [...queue].sort((a, b) => (a.queuePosition ?? 99) - (b.queuePosition ?? 99))[0];
+    expect(head, 'a match is dealt to the table').toBeTruthy();
+    const start = await api.post(`/api/referee/matches/${head!.id}/start`, {
+      headers: { 'x-request-id': randomUUID(), 'x-device-id': SWEEP_DEVICE },
+      data: {
+        version: head!.version,
+        refereeName: 'Dušan Hudák',
+        firstServer: 'A',
+        deviceId: SWEEP_DEVICE,
+      },
+    });
+    expect(start.status(), 'match start').toBe(200);
+    return head!.id;
+  } finally {
+    await api.dispose();
+  }
+}
+
+/** A fresh migrated database, the real server on a free port, a Vite dev server proxying /api and /ws, and the seed. */
+export async function startSweepStack(): Promise<SweepStack> {
+  const stops: Array<() => Promise<void>> = [];
+  const stop = async () => {
+    for (const s of stops.reverse()) await s().catch(() => undefined);
+  };
+  try {
+    const database = await startDatabase();
+    stops.push(
+      () =>
+        new Promise<void>((done) => {
+          if (database.child.exitCode !== null) return done();
+          database.child.once('exit', () => done());
+          database.child.stdin!.end();
+        }),
+    );
+    const [apiPort, webPort] = [await freePort(), await freePort()];
+    const api = `http://127.0.0.1:${apiPort}`;
+    const web = `http://127.0.0.1:${webPort}`;
+    const server = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+      cwd: resolve(ROOT, 'apps/server'),
+      env: {
+        ...process.env,
+        NODE_ENV: 'test',
+        PORT: String(apiPort),
+        DATABASE_URL: database.url,
+        APP_ORIGIN: web,
+        BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+        REFEREE_COOKIE_SECRET: randomBytes(32).toString('hex'),
+        ADMIN_1_EMAIL: ADMIN_EMAIL,
+        ADMIN_1_PASSWORD: ADMIN_PASSWORD,
+        ADMIN_1_NAME: 'Správca Test',
+        ADMIN_2_EMAIL: '',
+        ADMIN_2_PASSWORD: '',
+      },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    stops.push(() => stopChild(server));
+    await waitFor(`${api}/health`, server, 'the server');
+
+    const vitePath = require.resolve('vite', { paths: [resolve(ROOT, 'apps/web')] });
+    const vite = (await import(vitePath)) as ViteModule;
+    const dev = await vite.createServer({
+      configFile: resolve(ROOT, 'apps/web/vite.config.ts'),
+      root: resolve(ROOT, 'apps/web'),
+      logLevel: 'error',
+      clearScreen: false,
+      server: {
+        host: '127.0.0.1',
+        port: webPort,
+        strictPort: true,
+        proxy: {
+          '/api': { target: api, changeOrigin: false },
+          '/ws': { target: api, ws: true, changeOrigin: false },
+        },
+      },
+    });
+    stops.push(() => dev.close());
+    await dev.listen();
+    const matchId = await playInto(web);
+    return {
+      fixture: { web, registrationKey: REGISTRATION_KEY, playerToken: PLAYER_TOKEN, matchId },
+      stop,
+    };
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Opening a route.
+
+/** What went wrong while a route loaded: console errors, uncaught errors, failed or refused requests. */
+export interface LoadProblems {
+  console: string[];
+  page: string[];
+  requests: string[];
+}
+
+/** Opens `route` as its audience on a fresh page and waits until it has loaded; returns everything that went wrong. */
+export async function openRoute(
+  page: Page,
+  route: SweepRoute,
+  f: SweepFixture,
+): Promise<LoadProblems> {
+  const problems: LoadProblems = { console: [], page: [], requests: [] };
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') problems.console.push(msg.text());
+  });
+  page.on('pageerror', (err) => problems.page.push(err.message));
+  page.on('requestfailed', (req) => {
+    // A navigation away cancels the requests still running; that is not a failure of the route.
+    const reason = req.failure()?.errorText ?? '';
+    if (/cancel|abort/i.test(reason)) return;
+    problems.requests.push(`${req.method()} ${new URL(req.url()).pathname}: ${reason}`);
+  });
+  page.on('response', (res) => {
+    const url = new URL(res.url());
+    if (url.origin === new URL(f.web).origin && res.status() >= 400)
+      problems.requests.push(`${res.request().method()} ${url.pathname}: ${res.status()}`);
+  });
+
+  // Turnstile is Cloudflare's, not ours: the registration form loads its script in a dev build. Answer it locally.
+  await page.route('https://challenges.cloudflare.com/**', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `window.turnstile = { render: function(_c, o) { o.callback('sweep-turnstile-token'); return 'w1'; }, reset: function() {}, remove: function() {} };`,
+    }),
+  );
+
+  if (route.audience === 'referee') {
+    await page.addInitScript(
+      (device) => window.localStorage.setItem('tournaments:device_id', device),
+      SWEEP_DEVICE,
+    );
+    const res = await page.context().request.post(`${f.web}/api/referee/signin`, {
+      headers: { 'x-device-id': SWEEP_DEVICE, origin: f.web },
+      data: { pin: PIN },
+    });
+    expect(res.status(), 'referee sign-in').toBe(200);
+  }
+  if (route.audience === 'admin') {
+    const res = await page.context().request.post(`${f.web}/api/auth/sign-in/email`, {
+      headers: { origin: f.web },
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    });
+    expect(res.status(), 'admin sign-in').toBe(200);
+  }
+
+  const response = await page.goto(`${f.web}${route.url(f)}`);
+  expect(response?.ok(), `${route.path}: the page answers`).toBe(true);
+  if (route.landsOn) await expect(page).toHaveURL(route.landsOn, { timeout: 15_000 });
+  await expect(page.locator('#root > *').first()).toBeVisible({ timeout: 15_000 });
+  if (route.ready) await expect(route.ready(page).first()).toBeVisible({ timeout: 15_000 });
+  // Live pages poll and hold a socket; "network idle" is the quiet moment between polls.
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+  return problems;
+}
+
+/** The test title suffix: the route and the size it ran at. */
+export function sizeName(projectName: string): string {
+  return projectName === 'phone-webkit' ? '390x844' : '1920x1080';
+}
