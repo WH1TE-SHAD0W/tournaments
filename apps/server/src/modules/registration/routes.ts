@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
 import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
@@ -51,6 +52,29 @@ export function createRegistrationRoutes(db: Db) {
         const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
         return c.json({ players: playersList });
       } catch (_err) {
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // PRV-003 item 1 (#438): whether removing age, sex, phone and email is offered, and how many players hold them.
+    .get('/event-data', async (c) => {
+      try {
+        return c.json(await getEventDataStatus(db, routeTournamentId(c)));
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // PRV-003 items 1 and 2: the removal itself, with a request id and `{ confirm: true }`; answers counts only.
+    .post('/event-data/remove', idempotency, validateRequest({ body: removeEventDataSchema }), async (c) => {
+      try {
+        const result = await removeEventData(db, actorOf(c), {
+          tournamentId: routeTournamentId(c),
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
+        return c.json(result);
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
