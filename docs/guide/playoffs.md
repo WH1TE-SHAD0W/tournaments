@@ -42,8 +42,10 @@ the final placings. The public **Play-off** tab draws the same bracket for spect
   walkover or a cancellation has no screen yet (#428); a withdrawal turns the player's unplayed matches into walkovers
   ([admin-withdraw-player.md](admin-withdraw-player.md)).
 - **A playoff score was wrong.** The referee corrects it with **Opraviť skóre** before the division is completed. If the
-  winner changes, the later matches that depend on it are not reset by the app yet (BRK-005 item 3; its preview is
-  #415): check the next bracket match by hand and tell the desk.
+  winner changes, the sheet first shows the change and asks to confirm it. On confirm the later bracket matches that
+  have not started get the new players (a called match leaves its table and is dealt again). When a later match has
+  already started or finished, the referee's correction is refused: the admin makes it, and on confirm that match is
+  played again (its sets are removed, its row stays) and the final places are cleared until it is replayed.
 - **Výsledok pavúka sa medzitým zmenil.** A result was corrected before you completed the division. Check the places and
   complete again.
 - **Náhľad pavúka sa nepodarilo načítať** or **Umiestnenia sa nepodarilo načítať**: press **Skúsiť znova**.

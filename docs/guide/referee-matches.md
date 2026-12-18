@@ -21,8 +21,14 @@ The list updates by itself when a match changes on another phone. If the connect
 1. Type your name (1 to 40 characters). The name is saved on the match and remembered on this phone. Once the
    match has started, the name is public: the public site's table data and the TV show it with the match (SCO-003
    item 3). Before the start, and for matches still waiting in a queue, no referee name is shown.
-2. Choose who serves first.
-3. Tap **Začať zápas**.
+2. Set the sides as the players stand at the table: the left column is your left (**VĽAVO**), the right
+   column your right (**VPRAVO**). Player A starts on the left; **Vymeniť strany hráčov** (the arrows between
+   the columns) swaps them (SCO-015).
+3. Circle who serves first: tap the **PODANIE** circle under that player. Neither circle is filled at first, and
+   **Začať zápas** stays greyed out until one is.
+4. Tap **Začať zápas**. The sides are saved with the match: the scoring screen, the public site and the TV show
+   the players on the same sides, and they change sides after every finished set (an undo that reopens a set
+   changes them back), and in the deciding set once more when a player reaches 5 points.
 
 If another phone has already started the match, or the table or a player is busy elsewhere, the
 match is not started, the sheet closes and the list says why. If the server's answer does not arrive,
@@ -98,10 +104,15 @@ of every set, the deciding one included.
 - **Nahlásiť problém** (on the scoring screen): choose injury, dispute or table problem, check the name, and send it to
   the organisers. There is no note field. A match that is over cannot be flagged.
 
-- **Oddychový čas** (on the scoring screen, when no point waits): starts a one-minute countdown that fills the phone.
-  **Ukončiť oddychový čas** ends it early. When the minute is over the screen goes back to scoring by itself. The
-  countdown runs on the server's clock, so a phone clock that is minutes off does not change it. Another start while
-  one runs shows the running countdown; a cancel with nothing running says so.
+- **Oddychový čas** (in each player's row under their panel, when no point waits): asks **Spustiť oddychový čas** for
+  that player, then starts a one-minute countdown that fills the phone. **Ukončiť oddychový čas** ends it early. When
+  the minute is over the screen goes back to scoring by itself. The countdown runs on the server's clock, so a phone
+  clock that is minutes off does not change it. Each player has one timeout per match: once used, their button is
+  greyed (**Oddychový čas využitý**), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
+- **Žltá karta** and **Červená karta** (in the same row): each asks a confirmation naming the player. A yellow card
+  changes nothing but shows in colour on the phone, the Tables tab and the TV; tapping it again takes it back. A red
+  card ends the match at once as a walkover for the opponent, whom the confirmation names, and returns to the list
+  (SCO-016). A red card cannot be taken back here; an admin corrects the result if needed.
 - **Zaznamenať odstúpenie** (on the scoring screen, in play): choose the player who retires. The other player is
   shown as the winner before you confirm; the sets and points so far stay recorded. On success the list says the
   retirement is recorded. If the send gets no answer, the choice stays and **Odoslať znova** sends the same record again.

@@ -1,6 +1,6 @@
 # Spec: divisions and groups
 
-- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** #19, #20, #14
+- **Module:** divisions, the group stage set-up and match formats; `apps/server/src/modules/divisions`, `apps/web/src/features/divisions` · **Prefix:** DIV · **Epic:** #19, #20, #14, #1107
 - **Intent:** `context.md` §4 items 2–3 · **ADRs:** 0011 · **Design:** `docs/01-rules.md` (Divisions, Groups)
 
 ## Purpose
@@ -10,21 +10,31 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`)
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
   2. Every age boundary and sex rule is editable per tournament.
   3. Age is taken as typed; there is no cut-off date and no birth date.
+  4. The divisions screen shows the age ranges per sex on a timeline. In linked mode (the default)
+     moving one division's edge moves its neighbour's edge with it, so they stay edge to edge. In free
+     mode the admin may set two divisions of the same sex to overlapping age ranges; the save is
+     accepted and the timeline shows the overlap hatched with a warning.
+  5. Default: the timeline shows every age of a sex that no division covers as a gap, and one
+     "close gaps" action gives each gap to the division just below it (its upper age is raised);
+     a gap below the lowest division goes to the division just above it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-14: owner's answer to
   `context.md` §8 item 1 (#39, option a): kids are everyone under 18, women are one division.
   2026-12-17: men 65+ starts at 66 (settled by default, #272), so that 65 belongs only to men 36–65 and the two do not overlap.
   2026-12-17: the default divisions are named in Slovak (#272).
-- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the two must not overlap (settled by default, 2026-12-17, #272).
+  2026-12-18: owner's decision on #1104, 2026-12-18: divisions of the same sex may overlap when the
+  admin sets them in free mode (item 4); the defaults still do not overlap. Item 5 settled by
+  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested.
+- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272).
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #113 (suggestion), #289 (review screen)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
@@ -33,8 +43,13 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   3. A later suggestion never overwrites a manual move.
   4. A division with too few players for a group stage (fewer than 3) is flagged so the admin can
      merge it into another.
+  5. Default: a player who fits more than one division (overlapping ranges, DIV-001 item 4) is
+     suggested to the one with the narrowest age range (tie: the one listed first) and is flagged
+     "fits two divisions" so the admin can change it; as in item 2, nothing is assigned until accepted.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
-  default from RUL-005. 2026-12-15: implemented via #113.
+  default from RUL-005. 2026-12-15: implemented via #113. 2026-12-18: item 5 added for overlapping
+  divisions (owner's decision on #1104, 2026-12-18); the narrowest-range rule settled by default,
+  2026-12-18, #1104. Status back to accepted.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
@@ -46,7 +61,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2. After groups lock, a player who has not played a match can still be moved to another division
      or group; a player who has played cannot.
   3. Every change writes an audit entry.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.1. 2026-12-17: moving after the lock settled by default (#283, #735). 2026-12-18: owner's answer on #794: a started division is not split or merged, like its drawn groups. Rename stays allowed until the lock, as item 1 already said. 2026-12-18: owner's decision on #1104, 2026-12-18: the age timeline (DIV-001 item 4) shows a started division locked, so its edges cannot be dragged; no change to the rule.
 - **Default:** After the lock, a player whose match is only `called` can still move (a called match is not played); a walkover win counts as played and stops the move. The source group keeps at least 2 players. Only an active player can be moved into a group, and a player who is not active (withdrawn, waitlist, pending) cannot be moved out of a locked group; a target group is refused when neither division is locked. When the target division's groups are locked a target group is required and used, also from the pool or an unlocked division. Only the moved player's unplayed matches are deleted and only his new matches against the target group are created; each new match takes the lowest round in which neither player has a match, otherwise a new round after the last (in an odd group these are the byes); every other match keeps its id, table, status, round and best-of.
 
 ### DIV-004 Each division moves through its stages independently
@@ -84,7 +99,9 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-14: owner's answer to
   `context.md` §8 item 13 (#48, option b): no seeds; pre-assigned players stay locked in their group
   and only the others are shuffled. Item 1 is random only; item 3 retired. 2026-12-17: pinned-group fill, tiny-group warning and
-  placing before the draw settled by default (#230).
+  placing before the draw settled by default (#230). 2026-12-18: owner's decision on #1104, 2026-12-18:
+  DIV-011 brings seeds back for the players the admin picks when starting a division; item 3 stays
+  retired. `context.md` §8 item 13 is now out of date for the group draw; the owner updates it.
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
@@ -136,3 +153,31 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   3. Each match stores its best-of when it is created; a later settings change does not alter a
      match already started.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default.
+
+### DIV-011 Seeds picked when a division starts
+- **Status:** accepted
+- **Delivered by:** #1109, items 2 to 8 on the server (`seedPlayerIds` on `POST /api/admin/divisions/:id/start`, `startDivision` and `generateDivisionGroupsAndDraw` in `apps/server/src/modules/divisions/service.ts`) with #1108 (the seeded draw); item 1, the picker in the start confirmation, waits for #1113, so the status stays `accepted`.
+- **Acceptance:**
+  1. The start confirmation of a division (DIV-004 items 2 and 3) lists the division's players, and
+     the admin may pick some of them, in order, as seeds. Picking none starts the division as before.
+  2. Only picked players are seeded; everyone else is drawn at random (RUL-006).
+  3. Default: seeds are spread in snake order (seed 1 to group A, 2 to B, … to the last group, then
+     back), so each group gets at most one seed per round of the snake.
+  4. Default: a pinned or pre-assigned player cannot be picked as a seed; the pin wins and the start
+     request naming one is refused (400 `VALIDATION_ERROR`, field `seeds`).
+  5. Default: the seed order is not stored in a column; it travels with the start request, is used
+     once for the first draw, and is written to the start's audit entry.
+  6. Default: a later re-shuffle (DIV-006 item 1) keeps the seeded players in their groups, like
+     pinned players.
+  7. Default: within its group, a seeded player takes position 1, 2, … in the Berger numbering
+     (RUL-004 item 1) by seed order; the other players follow in draw order.
+  8. A start with seeds draws the groups again, also when they were drawn before: pinned, pre-assigned
+     and pinned-group players stay, the seeds go first in snake order and everyone else is drawn
+     again around them; the start confirmation warns that the earlier draw is replaced. A start
+     without seeds keeps every place (DIV-004 item 3).
+- **History:** 2026-12-18: added on the owner's decision on #1104, 2026-12-18: seeds for the group
+  draw, for picked players only. This reverses `context.md` §8 item 13 (#48) for the group draw only;
+  `context.md` §8 item 13 is now out of date and the owner updates it. Bracket seeds still come only
+  from group results (BRK-004 unchanged). Items 3–7 settled by default, 2026-12-18, #1104.
+  2026-12-18: item 8 is the owner's answer of 2026-12-18 (asked from #1109, option a): a seeded start
+  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109.

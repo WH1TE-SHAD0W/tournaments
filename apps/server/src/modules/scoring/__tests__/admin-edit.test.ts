@@ -15,8 +15,8 @@ import { liveMatchStates } from '../live-schema.js';
 
 /**
  * #197 (ADM-006 items 1 and 3): the admin sets any match's result through
- * `POST /api/admin/t/:tournamentId/matches/:id/edit`. Item 2 (the knock-on preview) is #415: until then an edit that
- * could change who advances is refused, which these tests pin too.
+ * `POST /api/admin/t/:tournamentId/matches/:id/edit`. Item 2 (the knock-on preview, #415) is tested in
+ * `knock-on.test.ts`; the confirm and the refusal of a change that needs a reset (#429) are pinned here too.
  */
 
 type Db = TestDatabase['db'];
@@ -205,26 +205,32 @@ describe('ADM-006 AC1: the admin can edit any match within RUL-001', () => {
     expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
   });
 
-  it('ADM-006 AC5: a group match may change winner before the playoffs; once a playoff match exists, edits that could change who advances are refused (until #415)', async () => {
+  it('ADM-006 AC5: a group match may change winner before the playoffs; once a playoff match exists, new scores are allowed and a new winner is refused (the reset is #429)', async () => {
     const id = await finishedMatch();
     const flip = await edit(id, { version: 1, status: 'completed', sets: [{ pointsA: 5, pointsB: 11 }, { pointsA: 7, pointsB: 11 }] });
     expect(flip.status).toBe(200);
     expect((await row(id)).winnerId).toBe(pB);
 
     await t.db.insert(matches).values({ id: randomUUID(), divisionId: 'd-a', round: 1, stage: 'playoff', playerAId: pA, playerBId: pB, status: 'scheduled', bestOf: 3 });
-    const blocked = await edit(id, { version: 2, status: 'completed', sets: [{ pointsA: 9, pointsB: 11 }, { pointsA: 7, pointsB: 11 }] });
+    const scores = await edit(id, { version: 2, status: 'completed', sets: [{ pointsA: 9, pointsB: 11 }, { pointsA: 7, pointsB: 11 }] });
+    expect(scores.status).toBe(200);
+    const blocked = await edit(id, { version: 3, status: 'completed', confirm: true, sets: [{ pointsA: 11, pointsB: 9 }, { pointsA: 11, pointsB: 7 }] });
     expect(blocked.status).toBe(409);
     expect(await blocked.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
-    expect((await row(id)).version).toBe(2);
+    expect((await row(id))).toMatchObject({ version: 3, winnerId: pB });
   });
 
-  it('ADM-006 AC5: a playoff match keeps its winner: new scores are allowed, a new winner is refused until #415', async () => {
+  it('ADM-006 AC2 / AC5: a final keeps its scores freely; a new winner needs confirm, then is stored', async () => {
     const id = await finishedMatch({ stage: 'playoff' });
     const same = await edit(id, { version: 1, status: 'completed', sets: [{ pointsA: 11, pointsB: 9 }, { pointsA: 11, pointsB: 9 }] });
     expect(same.status).toBe(200);
     const flip = await edit(id, { version: 2, status: 'walkover', winner: 'B', sets: [] });
     expect(flip.status).toBe(409);
-    expect(await flip.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
+    expect(await flip.json()).toMatchObject({ code: 'KNOCK_ON_CONFIRM_REQUIRED' });
+    expect((await row(id))).toMatchObject({ version: 2, winnerId: pA });
+    const confirmed = await edit(id, { version: 2, status: 'walkover', winner: 'B', sets: [], confirm: true });
+    expect(confirmed.status).toBe(200);
+    expect((await row(id))).toMatchObject({ version: 3, winnerId: pB, status: 'walkover' });
   });
 });
 

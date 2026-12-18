@@ -54,7 +54,14 @@ export async function readTableSnapshot(
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,
           firstServer: liveMatchStates.firstServer,
+          startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
+          timeoutUsedA: matches.timeoutUsedA,
+          timeoutUsedB: matches.timeoutUsedB,
+          yellowCardA: matches.yellowCardA,
+          yellowCardB: matches.yellowCardB,
+          redCardA: matches.redCardA,
+          redCardB: matches.redCardB,
         })
         .from(matches)
         .leftJoin(playerA, eq(playerA.id, matches.playerAId))
@@ -124,7 +131,16 @@ export interface TableMatchRow {
   pointsB: number | null;
   currentSet: number | null;
   firstServer: string | null;
+  /** SCO-015: the player on the referee's left at the start; null before the start (read as 'A'). */
+  startLeft?: string | null;
   timeoutEnd: Date | null;
+  /** SCO-009 item 6, SCO-016 item 7: the used timeouts and the cards given, by side (public; read as false when absent). */
+  timeoutUsedA?: boolean;
+  timeoutUsedB?: boolean;
+  yellowCardA?: boolean;
+  yellowCardB?: boolean;
+  redCardA?: boolean;
+  redCardB?: boolean;
 }
 
 /**
@@ -170,6 +186,12 @@ export function buildTableSnapshot(
       server: server === 1 ? 'A' : 'B',
       timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
       refereeName: playing.refereeName ?? null,
+      startLeft: playing.startLeft === 'A' || playing.startLeft === 'B' ? playing.startLeft : null,
+      timeoutUsed: { A: playing.timeoutUsedA === true, B: playing.timeoutUsedB === true },
+      cards: {
+        A: { yellow: playing.yellowCardA === true, red: playing.redCardA === true },
+        B: { yellow: playing.yellowCardB === true, red: playing.redCardB === true },
+      },
       games: done.map((s) => ({
         index: s.index,
         pointsA: s.pointsA,
@@ -218,11 +240,12 @@ export function buildAdminTableSnapshot(
   };
 }
 
-/** The admin board keeps its shape without the referee's name and the TV card's set stamps (see `adminTableMatchSchema`). */
+/** The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see `adminTableMatchSchema`). */
 function adminMatch<T extends PublicTableMatch>(
   match: T,
-): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt'> {
-  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, ...rest } = match;
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, ...rest } =
+    match;
   return rest;
 }
 

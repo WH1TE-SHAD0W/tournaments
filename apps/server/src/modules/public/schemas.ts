@@ -20,6 +20,8 @@ export const publicTournamentSchema = z.strictObject({
   date: z.string(),
   venue: z.string(),
   divisions: z.array(publicDivisionSchema),
+  /** SCO-009 item 6, ADM-002 item 1: whether the TV card shows the used-timeout icon (on unless the admin turned it off). */
+  tvTimeoutIcon: z.boolean(),
 });
 
 export type PublicTournament = z.infer<typeof publicTournamentSchema>;

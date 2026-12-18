@@ -124,7 +124,7 @@ describe('PLT-001 AC3: optimistic locking by match version', () => {
       expect(Object.keys(body).sort()).toEqual(['code', 'match']);
       expect(Object.keys(body.match).sort()).toEqual([
         'bestOf', 'games', 'id', 'live', 'locked', 'playerAId', 'playerBId', 'queuePosition',
-        'round', 'stage', 'status', 'tableId', 'version', 'winnerId',
+        'round', 'stage', 'startLeft', 'status', 'tableId', 'version', 'winnerId',
       ]);
     } finally {
       await cleanup();

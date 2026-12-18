@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { isSetFinished, setsNeededToWin, validateScore, type FinishedSet } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -14,8 +15,11 @@ import { advanceBracket } from './advance-bracket.js';
 import { isLockTimeout } from './live-guard.js';
 import { liveMatchStates } from './live-schema.js';
 import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
+import { applyKnockOn, guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
+import type { KnockOnPreview } from '../playoffs/service.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, runStoredMatchMutation, updateMatchGuarded, type StoredReplyScope } from './match-version.js';
 import { games, matches } from './schema.js';
+import { players } from '../registration/schema.js';
 
 /** The points of one set: whole numbers, far above any real set (RUL-001 AC3 checks the rest). */
 const setSchema = z.object({
@@ -36,6 +40,8 @@ export const adminEditBodySchema = z.object({
   status: z.enum(['completed', 'walkover', 'retired']),
   winner: z.enum(['A', 'B']).optional(),
   sets: z.array(setSchema).max(7),
+  /** ADM-006 item 2 (#415): the admin has seen the knock-on preview and applies a change that alters who advances. */
+  confirm: z.boolean().optional(),
 });
 export type AdminEditBody = z.infer<typeof adminEditBodySchema>;
 
@@ -96,29 +102,8 @@ function resolveResult(input: AdminEditBody, bestOf: 3 | 5 | 7): { winner: 'A' |
   return { winner: input.winner, stored: sets, unfinishedLast };
 }
 
-/**
- * The admin sets any match's result (ADM-006 items 1 and 3). Runs in the caller's transaction.
- *
- * Lock order, as a withdrawal takes them (`withdrawPlayer`): the division lock (`lockDivisions`, the one a stage change
- * takes), then the tournament's queue lock (`lockTableQueues`), then the match row `FOR UPDATE`. The division and the
- * tournament are found with an unlocked read first (a match's division never changes).
- *
- * Checks, before the first write: the match exists (404); its version is the one sent (409 STALE_VERSION); it has both
- * players, a best-of of 3, 5 or 7 and is not `cancelled` (409 INVALID_STATE); a match that has not ended (`scheduled`,
- * `called`, `in_play`) belongs to a division at `group_stage` or `playoffs` (409 INVALID_STATE otherwise); the result is
- * valid (400 VALIDATION_ERROR with the field). Until the knock-on preview exists (ADM-006 item 2, SCO-012 item 3, #415),
- * an edit that could change who advances is refused with 409 CORRECTION_WINNER_BLOCKED: a new winner of a playoff or
- * decider match that already had one, a new winner of a group match once its division has a decider or playoff match,
- * and any change to a group match once its division has a playoff match (the group ranking decides who advances).
- *
- * Writes: the set rows are replaced (old start and end stamps kept by index; an unfinished last set has no end), the
- * match gets the status, the winner, no lock holder and the raised version (one guarded UPDATE), and any live row is
- * removed, so a referee's phone that still scores it is refused by the new version (SCO-013 item 3). A match that had
- * not ended leaves its table and queue (`endMatchAtTable`). Then the table's `match` refresh (and a `queue` refresh the
- * refill did not send), the bracket (after `advanceBracket`) or standings refresh, and one audit entry `match.edit` with
- * the admin, the old and the new values. The audit entry holds no player names.
- */
-export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, input: AdminEditBody, admin: string): Promise<AdminEditResult> {
+/** The checks of an admin edit, in the lock order `editMatchAsAdminInTx` describes, and the result it would store. Writes nothing. */
+async function planAdminEdit(tx: DbTransaction, matchId: string, input: AdminEditBody) {
   const [scope] = await tx
     .select({ divisionId: matches.divisionId, tournamentId: divisions.tournamentId })
     .from(matches)
@@ -141,18 +126,52 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
   const result = resolveResult(input, m.bestOf);
   const winnerId = result.winner === 'A' ? m.playerAId : m.playerBId;
 
-  // ADM-006 item 2 is not built (#415): refuse what could change who advances.
-  const winnerChanged = m.winnerId !== null && m.winnerId !== winnerId;
-  if (m.stage !== 'group') {
-    if (winnerChanged) throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
-  } else {
-    const later = await tx
-      .select({ stage: matches.stage })
-      .from(matches)
-      .where(and(eq(matches.divisionId, m.divisionId), ne(matches.stage, 'group')));
-    if (later.some((x) => x.stage === 'playoff')) throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
-    if (winnerChanged && later.length > 0) throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
-  }
+  const change = {
+    matchId,
+    status: input.status,
+    winnerId,
+    games: result.stored.map((g, i) => ({ index: i + 1, pointsA: g.player1Points, pointsB: g.player2Points })),
+  };
+  const bestOf = m.bestOf as 3 | 5 | 7; // checked above
+  return { scope, m, bestOf, wasOpen, result, winnerId, change };
+}
+
+/**
+ * ADM-006 item 2, SCO-012 item 3 (#415): the knock-on effect of an edit, before it is made. The same checks as the edit
+ * (404, 409 STALE_VERSION and INVALID_STATE, 400 for a result outside RUL-001) and the same locks, then a read-only
+ * preview; nothing is written.
+ */
+export async function previewAdminEditInTx(tx: DbTransaction, matchId: string, input: AdminEditBody): Promise<KnockOnPreview> {
+  const plan = await planAdminEdit(tx, matchId, input);
+  return previewKnockOn(tx, plan.change);
+}
+
+/**
+ * The admin sets any match's result (ADM-006 items 1 and 3). Runs in the caller's transaction.
+ *
+ * Lock order, as a withdrawal takes them (`withdrawPlayer`): the division lock (`lockDivisions`, the one a stage change
+ * takes), then the tournament's queue lock (`lockTableQueues`), then the match row `FOR UPDATE`. The division and the
+ * tournament are found with an unlocked read first (a match's division never changes).
+ *
+ * Checks, before the first write: the match exists (404); its version is the one sent (409 STALE_VERSION); it has both
+ * players, a best-of of 3, 5 or 7 and is not `cancelled` (409 INVALID_STATE); a match that has not ended (`scheduled`,
+ * `called`, `in_play`) belongs to a division at `group_stage` or `playoffs` (409 INVALID_STATE otherwise); the result is
+ * valid (400 VALIDATION_ERROR with the field). Then the knock-on (ADM-006 item 2, #415, `guardKnockOn`): a change that
+ * alters who advances needs `confirm` (409 KNOCK_ON_CONFIRM_REQUIRED), and one that needs later matches reset or replayed
+ * is refused with 409 CORRECTION_WINNER_BLOCKED until the reset exists (BRK-005 item 3, #429).
+ *
+ * Writes: the set rows are replaced (old start and end stamps kept by index; an unfinished last set has no end), the
+ * match gets the status, the winner, no lock holder and the raised version (one guarded UPDATE), and any live row is
+ * removed, so a referee's phone that still scores it is refused by the new version (SCO-013 item 3). A match that had
+ * not ended leaves its table and queue (`endMatchAtTable`). Then the table's `match` refresh (and a `queue` refresh the
+ * refill did not send), the bracket (after `advanceBracket`) or standings refresh, and one audit entry `match.edit` with
+ * the admin, the old and the new values (and, when it was confirmed, the qualifiers it moved, as ids). The audit entry holds no player names.
+ */
+export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, input: AdminEditBody, admin: string): Promise<AdminEditResult> {
+  const { scope, m, bestOf, wasOpen, result, winnerId, change } = await planAdminEdit(tx, matchId, input);
+  // ADM-006 item 2 (#415): a change that alters who advances needs `confirm`; one that needs later matches reset is
+  // refused until the reset exists (#429). Raised before the first write.
+  const knock = await guardKnockOn(tx, change, input.confirm, 'admin');
 
   // Writes from here on. The old sets and live row are kept for the audit.
   const oldGames = await tx.select().from(games).where(eq(games.matchId, matchId));
@@ -193,12 +212,14 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
   }
   const target = m.tableId ? m.tableId : { tournamentId: scope.tournamentId };
   if (m.stage === 'playoff') {
+    // BRK-005 item 3 (#429): the later matches a new winner affects are reset first, then the bracket moves on.
+    await applyKnockOn(tx, knock, { matchId, tournamentId: scope.tournamentId, actor: admin });
     await advanceBracket(tx, scope.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
     await emitBracketChanged(tx, target);
   } else await emitStandingsChanged(tx, target);
 
   // The sets each side won: a walkover counts the sets needed (RUL-014 AC3), otherwise the stored sets that ended.
-  const needed = setsNeededToWin(m.bestOf);
+  const needed = setsNeededToWin(bestOf);
   const ended = result.unfinishedLast ? result.stored.slice(0, -1) : result.stored;
   const sets: [number, number] =
     input.status === 'walkover'
@@ -219,7 +240,7 @@ export async function editMatchAsAdminInTx(tx: DbTransaction, matchId: string, i
       games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
       live: oldLive ? { currentSet: oldLive.currentSet, pointsA: oldLive.pointsA, pointsB: oldLive.pointsB } : null,
     },
-    after: { version: updated.version, status: input.status, winnerId, winner: result.winner, sets, games: storedGames, tableFreed: end.freed },
+    after: { version: updated.version, status: input.status, winnerId, winner: result.winner, sets, games: storedGames, tableFreed: end.freed, knockOn: knockOnAudit(knock) },
   });
 
   return { version: updated.version, status: input.status, winner: result.winner, sets, games: storedGames };
@@ -241,4 +262,58 @@ export async function editMatchAsAdmin(db: Db, matchId: string, input: AdminEdit
     if (isLockTimeout(err)) throw new MatchBusyError();
     throw err;
   }
+}
+
+/**
+ * The knock-on preview of an admin edit (ADM-006 item 2, #415), in its own transaction with the edit's bounded lock
+ * waits. Read only: a conflict answers 409 with the match's current state, as the edit would.
+ */
+export async function previewAdminEdit(db: Db, matchId: string, input: AdminEditBody) {
+  const read = async (tx: DbTransaction): Promise<{ preview: KnockOnPreview }> => {
+    await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
+    return { preview: await previewAdminEditInTx(tx, matchId, input) };
+  };
+  try {
+    return await runMatchMutation(db, read);
+  } catch (err) {
+    if (isLockTimeout(err)) throw new MatchBusyError();
+    throw err;
+  }
+}
+
+/** What the admin's match editor shows (ADM-006, #427): the match as it is, its players' ids and full names and its stored sets. */
+export interface AdminMatchView {
+  id: string;
+  version: number;
+  stage: 'group' | 'playoff' | 'decider';
+  status: string;
+  bestOf: number;
+  playerA: { id: string; name: string } | null;
+  playerB: { id: string; name: string } | null;
+  winner: 'A' | 'B' | null;
+  sets: { pointsA: number; pointsB: number }[];
+}
+
+/** `GET /api/admin/t/:tournamentId/matches/:id` (ADM-006, #427): one match for the editor, or null when unknown. No age, sex or contact. */
+export async function readMatchForEdit(db: Db, matchId: string): Promise<AdminMatchView | null> {
+  const pa = alias(players, 'player_a');
+  const pb = alias(players, 'player_b');
+  const [row] = await db
+    .select({
+      id: matches.id, version: matches.version, stage: matches.stage, status: matches.status, bestOf: matches.bestOf, winnerId: matches.winnerId,
+      aId: matches.playerAId, aName: pa.name, bId: matches.playerBId, bName: pb.name,
+    })
+    .from(matches)
+    .leftJoin(pa, eq(pa.id, matches.playerAId))
+    .leftJoin(pb, eq(pb.id, matches.playerBId))
+    .where(eq(matches.id, matchId));
+  if (!row) return null;
+  const sets = await db.select({ pointsA: games.pointsA, pointsB: games.pointsB }).from(games).where(eq(games.matchId, matchId)).orderBy(asc(games.index));
+  const winner = row.winnerId === null ? null : row.winnerId === row.aId ? 'A' : row.winnerId === row.bId ? 'B' : null;
+  return {
+    id: row.id, version: row.version, stage: row.stage, status: row.status, bestOf: row.bestOf,
+    playerA: row.aId && row.aName !== null ? { id: row.aId, name: row.aName } : null,
+    playerB: row.bId && row.bName !== null ? { id: row.bId, name: row.bName } : null,
+    winner, sets,
+  };
 }

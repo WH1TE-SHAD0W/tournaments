@@ -2,9 +2,12 @@ import { useTranslation } from 'react-i18next';
 import { setsNeededToWin } from '@tournaments/rules';
 import { TimerReset } from 'lucide-react';
 import { formatElapsed } from '../referee/server-clock';
+import { panelOrder } from '../referee/sides';
 import { timeoutLeftMs } from './tv-clock';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
+import { PlayerMarks } from '../dashboard/PlayerMarks';
+import { marksOf } from '../dashboard/player-marks';
 
 /** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
 export const TV_NEXT_GAMES = 3;
@@ -110,18 +113,22 @@ function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
  * its duration, and the prototype's "TRVANIE SETU" row runs the set time beside the status, with a "TRVANIE ZÁPASU" row
  * composed from it for the match time (#409): both tick on the TV's server-corrected clock from the server's stamps
  * (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below, the next games of the
- * table's own queue (#357). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
+ * table's own queue (#357). Beside each name, that player's cards and, when the tournament's setting is on, the used-timeout
+ * icon (#1076). Only public fields reach it: names, scores, the label, statuses and the referee's typed name (PRV-001,
  * #971).
  */
 export function TvTableCard({
   table,
   live,
   now,
+  showTimeoutIcon = true,
 }: {
   table: PublicTable;
   live: LiveScore | undefined;
   /** The TV's clock in server time (ms), ticked by the screen; without it no countdown and no running time is shown. */
   now?: number;
+  /** ADM-002 item 1: the tournament's TV timeout-icon setting; the used-timeout icon shows only when it is on. */
+  showTimeoutIcon?: boolean;
 }) {
   const { t } = useTranslation('tv');
   const current = table.current;
@@ -160,15 +167,23 @@ export function TvTableCard({
   }
 
   const score = live && live.match === current.matchId ? live : current;
-  const [pointsA, pointsB] = score.points;
-  const [setsA, setsB] = score.sets;
+  // SCO-015 AC6: the rows follow the sides of the set in play, the referee's left player first, as on the scoring screen;
+  // the ends change after each set and at 5 points in the deciding set. A read without a side (an older server) keeps
+  // player A first.
+  const leftIsB = panelOrder(current.startLeft, score.setIndex + 1, { bestOf: current.bestOf, points: score.points })[0] === 'B';
+  const byAB = <T,>(pair: readonly [T, T] | readonly T[]): [T, T] => (leftIsB ? [pair[1]!, pair[0]!] : [pair[0]!, pair[1]!]);
+  const [pointsFirst, pointsSecond] = byAB(score.points);
+  const [setsFirst, setsSecond] = byAB(score.sets);
+  const [nameFirst, nameSecond] = byAB([current.playerA, current.playerB]);
+  // DSH-007 item 2: each player's cards and used timeout, on that player's row.
+  const [marksFirst, marksSecond] = byAB([marksOf(current, 'A'), marksOf(current, 'B')]);
   const format = current.bestOf === 3 || current.bestOf === 5 || current.bestOf === 7 ? current.bestOf : null;
-  const finished = format !== null && Math.max(setsA, setsB) >= setsNeededToWin(format);
+  const finished = format !== null && Math.max(setsFirst, setsSecond) >= setsNeededToWin(format);
   const timeoutLeft = finished ? null : timeoutLeftMs(score.timeoutEndsAt, now);
   // The running times (SCO-014 item 2): only while the match runs and the screen has a clock. A live score already in
   // a later set than the read means the read's set stamp is an earlier set's, so it shows a dash until the re-read.
   // A read without these fields (an older server during a deploy) shows no chips and dashes, as for a missing stamp.
-  const games = current.games ?? [];
+  const games = (current.games ?? []).map((g) => (leftIsB ? { ...g, pointsA: g.pointsB, pointsB: g.pointsA } : g));
   const running = !finished && now !== undefined;
   const setStamp = score.setIndex === current.setIndex ? (current.setStartedAt ?? null) : null;
   const setElapsed = running ? sinceStamp(setStamp, now) : null;
@@ -194,18 +209,24 @@ export function TvTableCard({
         {pill && <span className="tv-game-pill">{pill}</span>}
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{current.playerA ?? t('table.unknownPlayer')}</span>
-        <strong>{pointsA}</strong>
+        <span className="tv-player-name">
+          {nameFirst ?? t('table.unknownPlayer')}
+          <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
+        </span>
+        <strong>{pointsFirst}</strong>
       </div>
       <div className="tv-player-row">
-        <span className="tv-player-name">{current.playerB ?? t('table.unknownPlayer')}</span>
-        <strong>{pointsB}</strong>
+        <span className="tv-player-name">
+          {nameSecond ?? t('table.unknownPlayer')}
+          <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
+        </span>
+        <strong>{pointsSecond}</strong>
       </div>
       <div className="tv-set-history">
         <span>{t('table.sets')}</span>
         <TvFinishedSets games={games} />
-        {games.length === 0 && setsA + setsB === 0 && <i>{t('table.noFinishedSet')}</i>}
-        <strong>{t('table.setsValue', { a: setsA, b: setsB })}</strong>
+        {games.length === 0 && setsFirst + setsSecond === 0 && <i>{t('table.noFinishedSet')}</i>}
+        <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
       </div>
       <div className="tv-court-footer">
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>

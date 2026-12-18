@@ -80,15 +80,16 @@
 }
 
 /* The two panels fill the screen: stacked on a phone, side by side on a wider screen. */
+/* SCO-015 AC5: the panels stand side by side on every screen, left and right as the players stand at the table. */
 .ref-player-panels {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 8px;
 }
 
 .ref-score-player {
-  min-height: max(150px, calc((100dvh - 330px) / 2));
+  min-height: max(220px, calc(100dvh - 330px));
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -409,3 +410,147 @@
   margin: 8px 0;
 }
 
+
+/* #1076 (SCO-005 items 5 to 7, SCO-009, SCO-016): each player's card holds the tap panel, then its control row. */
+.ref-player-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ref-player-card .ref-score-player {
+  position: relative;
+  flex: 1;
+  min-height: max(220px, calc(100dvh - 400px));
+  justify-content: flex-start;
+}
+
+.ref-player-card .ref-score-player > strong {
+  margin-top: 0;
+  font-size: clamp(20px, 5vw, 30px);
+}
+
+.ref-player-card .ref-game-points {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ref-sets-won {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ref-player-card .ref-sets-won > b {
+  color: var(--foreground);
+  font: 700 clamp(30px, 8vw, 44px) "Geist Mono", monospace;
+}
+
+.ref-sets-won > i {
+  color: var(--muted-foreground);
+  font: 600 9px "Geist Mono", monospace;
+  font-style: normal;
+}
+
+.ref-player-card .ref-game-points > b.ref-current-points {
+  font-size: clamp(72px, 22vw, 140px);
+  line-height: 1;
+}
+
+/* The serve ball (the start sheet's PODANIE circle): filled for the server, empty for the other. */
+.ref-panel-ball {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--muted-foreground);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.ref-panel-ball.ball-serving {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--primary), white 25%);
+}
+
+.ref-control-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 6px;
+}
+
+.ref-control-button {
+  min-height: 48px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 8px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ref-control-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ref-control-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* A used timeout is greyed (SCO-009 item 4); a tap on it asks to take it back. */
+.ref-control-timeout.control-used {
+  color: var(--muted-foreground);
+  background: var(--muted, var(--surface));
+  text-decoration: line-through;
+}
+
+/* A card not given is grey; a given one shows its colour (SCO-016 item 1). */
+.ref-card-shape {
+  width: 18px;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--muted-foreground);
+  opacity: 0.5;
+}
+
+.ref-card-yellow.card-given .ref-card-shape {
+  background: var(--warning);
+  opacity: 1;
+}
+
+.ref-card-red.card-given .ref-card-shape {
+  background: var(--danger);
+  opacity: 1;
+}
+
+/* SCO-005 item 6: a bigger Undo; item 7: retirement and the issue flag side by side. */
+.ref-score-footer .ref-undo-button.ref-undo-large {
+  width: 100%;
+  min-height: 60px;
+  font-size: 16px;
+}
+
+.ref-score-footer .ref-undo-button.ref-undo-large svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ref-score-bottom-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}

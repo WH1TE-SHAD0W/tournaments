@@ -112,6 +112,75 @@ describe('SCO-012 AC1: a correction after the stage is finished is refused and t
   });
 });
 
+describe('SCO-012 AC3: a correction that changes who advances shows its knock-on effect before it is confirmed', () => {
+  const preview = {
+    advancesChange: true,
+    needsReset: false,
+    standings: [{ groupId: 'g1', groupName: 'Skupina A', before: [], after: [{ playerId: 'b', name: 'Mária Kováčová' }, { playerId: 'a', name: 'Jozef Horváth' }] }],
+    qualifiers: { added: [{ playerId: 'b', name: 'Mária Kováčová' }], removed: [{ playerId: 'a', name: 'Jozef Horváth' }], seedsChanged: false },
+    bracket: { notStarted: [], started: [] },
+  };
+  const body = (call: number) => JSON.parse(fetchMock.mock.calls[call]![1].body as string);
+  const url = (call: number) => String(fetchMock.mock.calls[call]![0]);
+  const requestId = (call: number) => (fetchMock.mock.calls[call]![1].headers as Record<string, string>)['X-Request-ID'];
+
+  it('SCO-012 AC3: KNOCK_ON_CONFIRM_REQUIRED reads the preview and shows who advances, who no longer does and the group\'s new order', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    fetchMock.mockResolvedValueOnce(json(200, { preview }));
+    const onDone = vi.fn();
+    renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
+    fireEvent.change(scoreA(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    expect(await screen.findByText('correction.knock_on_title')).toBeTruthy();
+    expect(url(1)).toContain('/matches/m1/correct/preview');
+    expect(body(1)).toMatchObject({ version: 3, sets: [{ pointsA: 5, pointsB: 7 }, { pointsA: 11, pointsB: 5 }] });
+    expect(body(1).confirm).toBeUndefined();
+    expect(screen.getByText('correction.knock_on_advances{"name":"Mária Kováčová"}')).toBeTruthy();
+    expect(screen.getByText('correction.knock_on_drops{"name":"Jozef Horváth"}')).toBeTruthy();
+    expect(screen.getByText('correction.knock_on_group{"group":"Skupina A","order":"1. Mária Kováčová, 2. Jozef Horváth"}')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'correction.knock_on_confirm' })).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('SCO-012 AC3: confirming sends the same correction with confirm and a new request id; the sheet closes with the result', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    fetchMock.mockResolvedValueOnce(json(200, { preview }));
+    fetchMock.mockResolvedValueOnce(json(200, { correct: { version: 4, status: 'completed', winner: 'B', sets: [1, 1], games: [] } }));
+    const onDone = vi.fn();
+    renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
+    fireEvent.change(scoreA(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'correction.knock_on_confirm' }));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(url(2)).toMatch(/\/matches\/m1\/correct$/);
+    expect(body(2)).toMatchObject({ version: 3, confirm: true, sets: [{ pointsA: 5, pointsB: 7 }, { pointsA: 11, pointsB: 5 }] });
+    expect(requestId(2)).not.toBe(requestId(0));
+  });
+
+  it('SCO-012 AC3: changing a score drops the shown effect, so the next save asks again without confirm', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    fetchMock.mockResolvedValueOnce(json(200, { preview }));
+    renderWithClient(<CorrectionSheet match={completed} onDone={() => undefined} onClose={() => undefined} />);
+    fireEvent.change(scoreA(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    expect(await screen.findByText('correction.knock_on_title')).toBeTruthy();
+    fireEvent.change(scoreA(), { target: { value: '6' } });
+    expect(screen.queryByText('correction.knock_on_title')).toBeNull();
+    expect(screen.getByRole('button', { name: 'correction.confirm' })).toBeTruthy();
+  });
+
+  it('SCO-012 AC3: a preview that cannot be read says so and keeps the input; nothing is confirmed', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'KNOCK_ON_CONFIRM_REQUIRED' }));
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'STALE_VERSION' }));
+    renderWithClient(<CorrectionSheet match={completed} onDone={() => undefined} onClose={() => undefined} />);
+    fireEvent.change(scoreA(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    expect(await screen.findByText('correction.knock_on_failed')).toBeTruthy();
+    expect(scoreA().value).toBe('5');
+    expect(screen.queryByText('correction.knock_on_title')).toBeNull();
+  });
+});
+
 describe('SCO-012 AC2: a failed send keeps the input and a retry is the same request', () => {
   it('SCO-012 AC2: after no answer the same request id is sent again and the typed values are kept', async () => {
     fetchMock.mockResolvedValueOnce(json(503, { code: 'SERVER_BUSY' }));

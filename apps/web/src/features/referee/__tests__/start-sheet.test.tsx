@@ -34,7 +34,7 @@ describe('SCO-003: the start sheet keeps focus and ignores closing while a start
     const onClose = vi.fn();
     render(<Harness onStart={onStart} onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: 'Dušan Hudák' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Jozef Horváth' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Jozef Horváth' }));
     fireEvent.click(screen.getByText('start.button'));
     await screen.findByText('start.starting');
 

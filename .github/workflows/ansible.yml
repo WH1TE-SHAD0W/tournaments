@@ -29,11 +29,11 @@ jobs:
 
       - name: Lint the playbooks and roles (explicit paths, only compose/ansible)
         working-directory: compose/ansible
-        run: ansible-lint setup.yml deploy.yml rollback.yml roles/
+        run: ansible-lint setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml roles/
 
       - name: Syntax check each playbook against the example inventory
         working-directory: compose/ansible
         run: |
-          for playbook in setup.yml deploy.yml rollback.yml; do
+          for playbook in setup.yml deploy.yml deploy-local.yml rollback.yml runner.yml; do
             ansible-playbook -i inventory.example.yml "$playbook" --syntax-check
           done

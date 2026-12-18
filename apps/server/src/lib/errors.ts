@@ -27,8 +27,13 @@ export const ERROR_CODES = {
   MATCH_LOCKED: 'MATCH_LOCKED',
   STALE_VERSION: 'STALE_VERSION',
   INVALID_STATE: 'INVALID_STATE',
-  /** A correction that would change the winner of a match later matches depend on (SCO-012 item 3 is not built): not the stage-over refusal. */
+  /**
+   * A result change that needs later matches reset or replayed (BRK-005 item 3, #429 not built yet): not the stage-over
+   * refusal. The knock-on preview (SCO-012 item 3) lists those matches.
+   */
   CORRECTION_WINNER_BLOCKED: 'CORRECTION_WINNER_BLOCKED',
+  /** A result change that alters who advances, sent without `confirm` (SCO-012 item 3, ADM-006 item 2): preview it first. */
+  KNOCK_ON_CONFIRM_REQUIRED: 'KNOCK_ON_CONFIRM_REQUIRED',
   NOTHING_TO_UNDO: 'NOTHING_TO_UNDO',
   ORDER_UNKNOWN: 'ORDER_UNKNOWN',
   RATE_LIMITED: 'RATE_LIMITED',

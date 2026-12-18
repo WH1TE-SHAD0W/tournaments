@@ -28,6 +28,20 @@ export const publicTableMatchSchema = z.strictObject({
   /** The referee's typed name saved on the match (start or the latest referee takeover); null when none was typed. */
   refereeName: z.string().nullable(),
   /**
+   * SCO-015 AC6: the player on the referee's left when the match started; null for a match started before sides were
+   * saved (AC7: player A stays first in every set, as when the field is left out). With `setIndex`, a screen puts the players on the sides of the set in play (`playerOnLeft`). Public: not personal.
+   */
+  startLeft: z.enum(['A', 'B']).nullable().optional(),
+  /** SCO-009 item 6: which player has used their one timeout of the match. Public: not personal. */
+  timeoutUsed: z.strictObject({ A: z.boolean(), B: z.boolean() }).optional(),
+  /** SCO-016 item 7: the cards given, by side. Public: not personal. */
+  cards: z
+    .strictObject({
+      A: z.strictObject({ yellow: z.boolean(), red: z.boolean() }),
+      B: z.strictObject({ yellow: z.boolean(), red: z.boolean() }),
+    })
+    .optional(),
+  /**
    * The finished sets in order with their stamps (DSH-007 item 2, SCO-014 item 1): `startedAt` is null when the
    * set's row has no start stamp; `endedAt` is always set. ISO 8601 with an offset, like `timeoutEndsAt`.
    */

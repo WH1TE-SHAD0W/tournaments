@@ -86,8 +86,8 @@ server is the authority; the phone uses the same functions for prompts and offli
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-15: implemented via #112; items 2-3 refined via #134.
 
 ### RUL-006 The group draw fills the places that are not pinned
-- **Status:** accepted
-- **Delivered by:** #110 (item 1), #135
+- **Status:** implemented
+- **Delivered by:** #110 (item 1), #135, #1108 (item 5: `drawGroups` with `seeds`, `packages/rules/src/draw.ts`)
 - **Acceptance:**
   1. A random draw places every unpinned player; with the same random seed it gives the same result.
   2. Retired: there is no seeded draw.
@@ -95,10 +95,17 @@ server is the authority; the phone uses the same functions for prompts and offli
      places.
   4. Pre-assigned players (placed on purpose, for example two players in the same group) stay where
      they were placed.
+  5. Seeded players given to the draw are placed first, in snake order across the groups; then
+     pinned and pre-assigned players stay; the draw fills the rest at random.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. Snake order in item 2 settled by
   default as the usual way to spread seeds. 2026-12-14: owner's answer to `context.md` §8 item 13
   (#48, option b): no seeds; pre-assigned and pinned players stay, only the others are shuffled.
   Item 2 retired. 2026-12-15: item 1 implemented via `Rng` interface and Mulberry32 PRNG in #110.
+  2026-12-18: item 5 added on the owner's decision on #1104, 2026-12-18: seeds come back for the
+  players picked at division start only (DIV-011), using the snake order settled on 2026-12-14;
+  item 2 stays retired. `context.md` §8 item 13 is now out of date; the owner updates it.
+  2026-12-18: item 5 implemented via #1108; a full group skipped by the snake settled by default, 2026-12-18, #1108.
+- **Default:** In item 5 a group whose places are all taken by pinned or pre-assigned players is skipped, and the seed goes to the next group along the snake (settled by default, 2026-12-18, #1108).
 
 ### RUL-007 Standings points
 - **Status:** implemented
@@ -296,12 +303,17 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-014 Walkovers and retirements produce a result
 - **Status:** implemented
-- **Delivered by:** #176, #177
+- **Delivered by:** #176, #177; item 4 (a red card ends the match as a walkover) by #1076 (`walkoverResult` from `closeLiveMatch` in `apps/server/src/modules/scoring/card.ts`)
 - **Acceptance:**
   1. A walkover is recorded either as 11-0 for every set needed or as a flagged win without points,
      as configured; the default is a flagged win.
   2. A retirement keeps the sets and points played and awards the match to the opponent.
   3. Default: a flagged walkover counts the sets needed to win (2-0, 3-0 or 4-0) and no points.
+  4. A red card (SCO-016 item 3) awards the match to the opponent, recorded like a flagged walkover:
+     the sets needed to win and no points. The sets and points played before the red card do not
+     count.
 - **History:** 2026-12-14: imported from `docs/01-rules.md` (Match format). Item 3 settled by default.
   2026-12-14: owner's answer to `context.md` §8 item 14 (#49, option a): item 3 confirmed for best of
   5 and 7.
+  2026-12-18: owner decision on #1076 (a red card ends the match and the opponent wins); item 4 added,
+  recorded like a walkover, settled by default (2026-12-18). 2026-12-18: implemented by #1076.

@@ -17,9 +17,10 @@ to hand to the referees.
 1. **Sign in.** Open `/t/<id>/referee` (the admin console's referee link). Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
    signed in for 12 hours, or until the admin changes the PIN.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
-3. **Start it.** Tap the match, type your name, choose who serves first and tap **Začať zápas**.
-4. **Tap the panel of the player who won the point.** The **PODÁVA** mark shows who serves. **Späť** takes back the
-   last point.
+3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
+   serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set, and at 5 points in the deciding set.
+4. **Tap the panel of the player who won the point.** The filled ball on a panel shows who serves (**PODÁVA**). The
+   big **Späť** takes back the last point; **Zaznamenať odstúpenie** and **Nahlásiť problém** sit side by side under it.
 5. **Confirm each set.** When a set is won, **Potvrdiť ukončenie setu** opens by itself. Confirm it, or press
    **Pokračovať v hre** to fix a point first.
 6. **Confirm the match.** When the sets are won, **Potvrdiť výsledok zápasu** opens. **Potvrdiť výsledok** stores it
@@ -28,7 +29,9 @@ to hand to the referees.
 ## Other things a referee can do
 | Situation | What to tap |
 |---|---|
-| A player asks for a time-out | **Oddychový čas** on the scoring screen (one minute) |
+| A player asks for a time-out | **Oddychový čas** in that player's row (one minute, once per match; tap it again to give it back) |
+| A warning | **Žltá karta** in that player's row; tap it again to take it back |
+| A player is sent off | **Červená karta** in that player's row: the match ends as a walkover for the opponent |
 | A player does not come | **Kontumácia** on the start sheet, or wait for **ČASOVAČ NEDOSTAVENIA** to run out and tap **Zaznamenať kontumáciu** |
 | A player retires injured | **Zaznamenať odstúpenie** |
 | Injury, dispute or a table problem | **Nahlásiť problém**; the admins see it on the board |
@@ -42,6 +45,12 @@ to hand to the referees.
   counts once. After 30 seconds without an answer the screen asks you to call the desk.
 - **Offline · bez synchronizácie.** The phone lost the connection. Keep scoring: the taps are kept on the phone, even
   over a reload, and sent in order when the connection is back.
+- **Táto oprava mení, kto postupuje.** The correction changes who goes on to the playoffs (or a seed or a bracket
+  placing). The sheet lists who advances, who no longer does and the group's new order. Check it with the players, then
+  tap **Potvrdiť opravu**; changing a score first asks again.
+- **Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.** Later matches already rest on this
+  result (a tie decider, or a bracket match that has started or finished). Send the players to the desk: the admin
+  makes the change, and a started bracket match is played again.
 - **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
   and carry on.
 - **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.
@@ -49,4 +58,3 @@ to hand to the referees.
 
 ## Not built yet
 - The time-out countdown on the TV card (#384; see [dashboard-and-tv.md](dashboard-and-tv.md)).
-- Before a correction that changes who advances, the knock-on effect is not shown (#415).

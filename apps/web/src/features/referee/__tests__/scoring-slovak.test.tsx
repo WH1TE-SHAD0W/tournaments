@@ -70,7 +70,8 @@ describe('I18N-001 AC1: the scoring screen says "oddychový čas"', () => {
         </LiveProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('button', { name: 'Oddychový čas' })).toBeInTheDocument();
+    // One timeout button per player (SCO-009 item 1).
+    expect(await screen.findAllByRole('button', { name: 'Oddychový čas' })).toHaveLength(2);
     expect(document.body.textContent ?? '').not.toMatch(/time-?out/i);
   });
 

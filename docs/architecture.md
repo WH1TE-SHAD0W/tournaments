@@ -166,7 +166,8 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /matches/:id/timeout/start`, `…/cancel` | yes | timeout (SCO-009) |
 | `POST /matches/:id/walkover` | yes | walkover, also after the no-show timer (SCO-010 item 1, SCO-011) |
 | `POST /matches/:id/retire` | yes | retirement (SCO-010 item 2) |
-| `POST /matches/:id/correct` | yes | correct a finished set or match (SCO-012) |
+| `POST /matches/:id/correct` | yes | correct a finished set or match; `confirm` when it changes who advances (SCO-012) |
+| `POST /matches/:id/correct/preview` | yes | what a correction would change (standings, qualifiers, bracket); writes nothing (SCO-012 item 3) |
 | `POST /matches/:id/takeover` | yes | take a match over from another phone (SCO-004) |
 | `POST /matches/:id/flag` | yes | raise an issue flag (SCO-010 item 3) |
 
@@ -189,14 +190,16 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /divisions/:id/draw`, `…/place-player`, `…/pin-player`, `…/pin-group` | draw and pins (DIV-006) |
 | `POST /divisions/swap`, `POST /divisions/move` | swap or move players between groups (DIV-007) |
 | `POST /divisions/:id/lock` | lock groups and create the round-robin fixtures (DIV-008) |
-| `POST /divisions/:id/start`, `PATCH /divisions/:id/stage` | start a division; move its stage (DIV-004) |
+| `POST /divisions/:id/start`, `PATCH /divisions/:id/stage` | start a division, optionally with ordered `seedPlayerIds` (DIV-011); move its stage (DIV-004) |
 | `GET /tables`, `POST /tables`, `PATCH /tables/:id`, `DELETE /tables/:id` | tables (TAB-001) |
 | `GET /tables/board` | the control-room board (TAB-006) |
 | `GET /tables/pending-moves`, `POST /tables/pending-moves/confirm` | tap-to-confirm queue moves (TAB-003 item 4) |
 | `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
 | `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
 | `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
-| `POST /matches/:id/edit` | set any match's result: sets, status, winner; versioned and audited (ADM-006 items 1, 3) |
+| `GET /matches/:id` | one match for the admin's editor: version, status, players, winner side, sets (ADM-006, #427) |
+| `POST /matches/:id/edit` | set any match's result: sets, status, winner; `confirm` when it changes who advances; a new bracket winner resets the later matches (BRK-005 item 3, audit `playoffs.reset`); versioned and audited (ADM-006 items 1 to 3) |
+| `POST /matches/:id/edit/preview` | what an edit would change (standings, qualifiers, bracket); writes nothing (ADM-006 item 2) |
 | `GET /flags`, `POST /flags/:id/resolve` | open issue flags and resolving one (TAB-006 item 2) |
 | `GET /playoffs/:divisionId/qualifiers`, `PUT …/qualifiers-rule` | qualifiers and how many advance (BRK-002) |
 | `POST /playoffs/:divisionId/seed-draw`, `POST …/tie-decider` | draws and tie deciders (RUL-010, BRK-003) |

@@ -1,5 +1,6 @@
 import type { LiveScore } from '@/lib/live';
 import type { PublicTableSnapshot } from './public-api';
+import { marksOf, type PlayerMarksView } from './player-marks';
 
 /** The match in play on a table: names, sets won, the set in play (1-based) and its points. Pure, no text. */
 export interface TableCurrentView {
@@ -11,6 +12,9 @@ export interface TableCurrentView {
   pointsA: number;
   pointsB: number;
   setNumber: number;
+  /** DSH-002 item 2: each player's cards and used timeout, from the read (a card or timeout sends a table refresh). */
+  marksA: PlayerMarksView;
+  marksB: PlayerMarksView;
 }
 
 /** The next match of the table's own queue (the first row the server lists, never the match in play). */
@@ -51,6 +55,8 @@ export function tableCardView(table: PublicTableSnapshot, liveScore: LiveScore |
       pointsA: points[0],
       pointsB: points[1],
       setNumber: setIndex + 1,
+      marksA: marksOf(playing, 'A'),
+      marksB: marksOf(playing, 'B'),
     };
   }
   const first = table.queue[0];

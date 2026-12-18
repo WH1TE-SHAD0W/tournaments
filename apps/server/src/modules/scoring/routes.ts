@@ -9,7 +9,7 @@ import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, previewCorrection, previewAdminEdit, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, readMatchForEdit, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -154,6 +154,40 @@ export function createRefereeMatchRoutes(db: Db) {
         }
       },
     )
+    // SCO-016: give a yellow or a red card (a red one ends the match). Same order and busy handling as the tap.
+    .post(
+      '/:id/card',
+      idempotent,
+      validateRequest({ body: cardBodySchema }),
+      async (c) => {
+        const input = cardBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyCard(db, c.req.param('id'), 'give', input, { stored: storedReplyScope(c) });
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-016: take back a yellow card. Same order and busy handling as the tap.
+    .post(
+      '/:id/card/remove',
+      idempotent,
+      validateRequest({ body: cardRemoveBodySchema }),
+      async (c) => {
+        const input = cardRemoveBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyCard(db, c.req.param('id'), 'remove', input, { stored: storedReplyScope(c) });
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
     // SCO-012 AC1, AC2: a referee corrects a completed match's sets while its stage is open. Same order and busy handling as the tap.
     .post(
       '/:id/correct',
@@ -166,13 +200,29 @@ export function createRefereeMatchRoutes(db: Db) {
         return c.json(result.value, 200);
       },
     )
+    // SCO-012 item 3 (#415): what a correction would change (standings, qualifiers, the bracket), before it is sent. Writes nothing.
+    .post(
+      '/:id/correct/preview',
+      validateRequest({ body: correctionBodySchema }),
+      async (c) => {
+        const input = correctionBodySchema.parse(await c.req.json());
+        try {
+          const result = await previewCorrection(db, c.req.param('id'), input);
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
     // SCO-009 AC2, AC3: start the one-minute timeout, or cancel it early. Same order and busy handling as the tap.
     .post(
       '/:id/timeout/start',
       idempotent,
-      validateRequest({ body: timeoutBodySchema }),
+      validateRequest({ body: timeoutPlayerBodySchema }),
       async (c) => {
-        const input = timeoutBodySchema.parse(await c.req.json());
+        const input = timeoutPlayerBodySchema.parse(await c.req.json());
         try {
           const result = await applyTimeout(db, c.req.param('id'), 'start', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -191,6 +241,23 @@ export function createRefereeMatchRoutes(db: Db) {
         const input = timeoutBodySchema.parse(await c.req.json());
         try {
           const result = await applyTimeout(db, c.req.param('id'), 'cancel', input, { stored: storedReplyScope(c) });
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-009 item 5: take back a mis-tapped timeout of one player. Same order and busy handling as the tap.
+    .post(
+      '/:id/timeout/remove',
+      idempotent,
+      validateRequest({ body: timeoutPlayerBodySchema }),
+      async (c) => {
+        const input = timeoutPlayerBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyTimeout(db, c.req.param('id'), 'remove', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
           return c.json(result.value, 200);
         } catch (err) {
@@ -264,6 +331,30 @@ export function createAdminMatchRoutes(db: Db) {
         const result = await takeOverMatchAsAdmin(db, c.req.param('id'), { ...input, email });
         if (!result.ok) return c.json(result.body, result.status);
         return c.json({ takeover: result.value }, 200);
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  )
+  // ADM-006 (#427): one match as the admin's editor shows it (players, status, stored sets, version). Read only.
+  .get('/:id', requireAdmin, requireInTournament(db, 'match', 'id'), async (c) => {
+    const match = await readMatchForEdit(db, c.req.param('id'));
+    if (!match) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+    return c.json({ match }, 200);
+  })
+  // ADM-006 item 2 (#415): what an edit would change (standings, qualifiers, the bracket), before it is made. Writes nothing.
+  .post(
+    '/:id/edit/preview',
+    requireAdmin,
+    requireInTournament(db, 'match', 'id'),
+    validateRequest({ body: adminEditBodySchema }),
+    async (c) => {
+      const input = adminEditBodySchema.parse(await c.req.json());
+      try {
+        const result = await previewAdminEdit(db, c.req.param('id'), input);
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value, 200);
       } catch (err) {
         if (err instanceof MatchBusyError) c.header('Retry-After', '1');
         throw err;

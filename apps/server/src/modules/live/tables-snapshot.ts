@@ -73,7 +73,14 @@ async function readTables<T>(
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,
           firstServer: liveMatchStates.firstServer,
+          startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
+          timeoutUsedA: matches.timeoutUsedA,
+          timeoutUsedB: matches.timeoutUsedB,
+          yellowCardA: matches.yellowCardA,
+          yellowCardB: matches.yellowCardB,
+          redCardA: matches.redCardA,
+          redCardB: matches.redCardB,
         })
         .from(matches)
         .leftJoin(playerA, eq(playerA.id, matches.playerAId))

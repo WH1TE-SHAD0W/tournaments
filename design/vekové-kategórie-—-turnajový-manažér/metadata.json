@@ -1,0 +1,6 @@
+{
+  "name": "Vekové kategórie — Turnajový manažér",
+  "description": "Interaktívna správa vekových kategórií pre turnaj so 120 hráčmi a priamym posúvaním hraníc na časovej osi veku.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

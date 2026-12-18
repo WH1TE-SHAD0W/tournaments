@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, uuid, boolean } from 'drizzle-orm/pg-core';
 import { divisions } from '../divisions/schema.js';
 import { groups } from '../divisions/group-schema.js';
 import { players } from '../registration/schema.js';
@@ -15,6 +15,20 @@ export const matches = pgTable('matches', {
   tableId: text('table_id').references(() => tables.id, { onDelete: 'set null' }),
   queuePosition: integer('queue_position'),
   refereeName: text('referee_name'),
+  /**
+   * SCO-015 AC4: which player stood on the referee's left when the match started ('A' or 'B'); null until it starts,
+   * and read as 'A' for a match started before the column existed (AC7). The side of the set in play is computed from
+   * it and the set number (`playerOnLeft` in @tournaments/rules), never stored.
+   */
+  startLeft: text('start_left', { enum: ['A', 'B'] }),
+  /** SCO-009 item 4: whether player A / B has used their one timeout of the match (a cancelled one counts as used). */
+  timeoutUsedA: boolean('timeout_used_a').notNull().default(false),
+  timeoutUsedB: boolean('timeout_used_b').notNull().default(false),
+  /** SCO-016 items 1, 5: the one yellow and one red card per player per match; a red card ended the match (RUL-014 item 4). */
+  yellowCardA: boolean('yellow_card_a').notNull().default(false),
+  yellowCardB: boolean('yellow_card_b').notNull().default(false),
+  redCardA: boolean('red_card_a').notNull().default(false),
+  redCardB: boolean('red_card_b').notNull().default(false),
   status: text('status', { enum: ['scheduled', 'called', 'in_play', 'completed', 'walkover', 'retired', 'cancelled'] }).notNull().default('scheduled'),
   bestOf: integer('best_of').notNull().default(3),
   nextMatchId: text('next_match_id'),

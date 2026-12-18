@@ -46,7 +46,7 @@ export interface CloseMatchInput {
   tableId: string;
   stage: string;
   version: number;
-  status: 'completed' | 'retired';
+  status: 'completed' | 'retired' | 'walkover';
   winnerId: string;
   winner: 'A' | 'B';
   sets: [number, number];
@@ -54,8 +54,10 @@ export interface CloseMatchInput {
   actor: string;
   /** The match as it was before the change (audit `before`). */
   before: { version: number; status: string; setsConfirmed: number };
-  /** The audit `what`: `match.finish` or `match.retire`. */
-  auditWhat: 'match.finish' | 'match.retire';
+  /** The audit `what`: `match.finish`, `match.retire` or `match.red_card` (SCO-016 item 6). */
+  auditWhat: 'match.finish' | 'match.retire' | 'match.red_card';
+  /** The red card that ends the match (SCO-016 item 3): its column is set in the same guarded UPDATE, and the audit names the side. */
+  redCard?: 'A' | 'B';
 }
 
 /**
@@ -71,6 +73,7 @@ export async function closeLiveMatch(tx: DbTransaction, c: CloseMatchInput) {
     winnerId: c.winnerId,
     lockDeviceId: null,
     lockExpiry: null,
+    ...(c.redCard === 'A' ? { redCardA: true } : c.redCard === 'B' ? { redCardB: true } : {}),
   });
   await tx.delete(liveMatchStates).where(eq(liveMatchStates.matchId, c.matchId));
 
@@ -91,7 +94,14 @@ export async function closeLiveMatch(tx: DbTransaction, c: CloseMatchInput) {
     matchId: c.matchId,
     playerId: c.winnerId,
     before: c.before,
-    after: { version: updated.version, status: c.status, winner: c.winner, sets: c.sets, tableFreed: end.freed },
+    after: {
+      version: updated.version,
+      status: c.status,
+      winner: c.winner,
+      sets: c.sets,
+      tableFreed: end.freed,
+      ...(c.redCard ? { redCard: c.redCard } : {}),
+    },
   });
   return { updated };
 }

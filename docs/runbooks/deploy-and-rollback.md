@@ -70,6 +70,27 @@ the way back. The table in section 2.2 says what each message means.
 
 The manual route (2.1 and 2.2) does the same by hand and is the fallback.
 
+### 2.0a Automatic deploys to staging (self-hosted runner)
+
+Every push to `main` is deployed to **staging only**, after `image.yml` has pushed the image. The workflow
+`.github/workflows/deploy-staging.yml` runs on a self-hosted runner on the staging VM (labels `self-hosted`,
+`staging`) and calls `compose/ansible/deploy-local.yml`, which does the same checks and the same
+`compose/deploy.sh` run as 2.0, on the VM itself. The runner only connects out to GitHub, so no inbound port is
+opened. Production has no runner and no workflow: promote by hand (section 4).
+
+One-time install, from WSL, after the VM is set up (server-setup steps 1 to 7). Create a registration token on
+GitHub (repository Settings, Actions, Runners, New self-hosted runner) and pass it once; it is never stored:
+
+```
+~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml runner.yml \
+  -e github_runner_token=<token> --ask-become-pass
+```
+
+Rules: the runner must never run pull request code (the workflow runs only from `main` or by hand), the runner
+group should be limited to this repository, and the staging VM's `.env` stays by hand. A deploy that fails
+stops with the script's own output and its way back; deploys queue one at a time. To redeploy or go back by
+hand, run the workflow from the Actions tab with a full SHA, or use 2.0.
+
 ### 2.1 Check out the SHA
 
 ```

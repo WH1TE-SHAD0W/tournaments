@@ -71,6 +71,18 @@ Both admins can work at the same time. When the other admin changed the same thi
 example **Údaje medzitým zmenil iný správca.**), saves nothing of yours, and shows the current state: check it and try
 again.
 
+## Editing a match's result
+Any match's result can be set or changed (ADM-006): in **Skupiny**, open a group's schedule and press **Upraviť
+výsledok** on the match; for the playoffs, the **Zápasy pavúka** list under a confirmed bracket has the same button.
+- Choose the result (**Dohraný**, **Kontumácia**, **Skreč**), the winner where the sets do not decide it, and the set
+  scores (**Pridať set**, **Odobrať posledný set**). A walkover takes no points.
+- **Táto zmena mení, kto postupuje.** The change moves a qualifier, a group's order, a seed or a bracket slot. The list
+  shows each change; a bracket match marked *(zápas sa odohrá znova)* has already started or finished. Check it, then
+  press **Potvrdiť zmenu**. Changing a value first asks again.
+- **Túto zmenu nie je možné urobiť: pavúk by sa musel vyžrebovať znova.** The change would need a new bracket draw.
+- **Zápas sa medzitým zmenil.** Someone else changed the match: it is read again; check it and save once more.
+- Every edit is in the audit log with the old and new values.
+
 ## When something goes wrong
 - **Relácia skončila. Prihláste sa znova.** or you land on the sign-in screen: the session ended. Sign in; you come back to
   the same page.
@@ -82,6 +94,5 @@ again.
 - **Záznam sa nepodarilo načítať.**: press **Skúsiť znova**.
 
 ## Not built yet
-- Editing any match's score from the console (ADM-006: #197, #427).
 - The **Hlásenia** section (the flags are on the board).
 - Taking over a match from the board (#403).

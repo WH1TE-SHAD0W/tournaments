@@ -37,11 +37,12 @@ and manage every tournament.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
-- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`)
+- **Delivered by:** #242 (item 1 in part: the name, venue and date form, `apps/server/src/modules/tournament/routes.ts` behind `/api/admin/tournament`, `apps/web/src/features/setup/`, `apps/web/src/routes/admin.setup.tsx`, `apps/server/src/modules/tournament/__tests__/tournament-setup-route.test.ts`); divisions, match formats, tables, tiebreakers and registration settings wait for their issues; item 2 (start and complete, each with its confirmation) by #243 (`apps/web/src/features/setup/LifecyclePanel.tsx`, `lifecycle-api.ts`, `lifecycle-model.ts`, `SetupConfirmDialog.tsx`; server unchanged: `apps/server/src/modules/tournament/routes.ts` `/start` and `/complete`); item 1 for the registration settings (cap, waitlist, approval mode, contact fields): #245 (`RegistrationSettingsPanel.tsx`); item 1 for the TV timeout icon (`tvTimeoutIcon`) by #1076 (`TvSettingsPanel.tsx`, `resolveTvTimeoutIcon`)
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
-     settings (REG-001, REG-005, optional phone or email fields).
+     settings (REG-001, REG-005, optional phone or email fields), and whether the TV card shows the
+     used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
   3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
@@ -52,6 +53,8 @@ and manage every tournament.
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
   2026-12-18: owner's answer on #1001: item 4 added: the ID is 10 random lowercase letters and digits.
+  2026-12-18: owner decisions on #1076: item 1 adds the TV timeout-icon setting, on by default
+  (settled by default, 2026-12-18). 2026-12-18: the TV timeout icon of item 1 delivered by #1076.
 
 ### ADM-003 Players list
 - **Status:** accepted
@@ -65,13 +68,40 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** implemented
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament)
+- **Status:** accepted
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 wait for #1067
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
   3. Each change writes an audit entry without the PIN.
+  4. Item 1 changed: besides the hash (used to check a PIN) an encrypted copy of the PIN is stored, made
+     with authenticated encryption (AES-256-GCM, a fresh random nonce per copy) under a key read from the
+     server's `.env` (PLT-013). Setting or changing the PIN writes the hash and the copy together and
+     bumps the version in one transaction; a refused change (not 4 to 8 digits, `400`) leaves hash, copy
+     and version as they were.
+  5. The setup screen of a tournament has a "Show PIN" action. Only after it is pressed does the screen ask
+     `GET /api/admin/t/<id>/tournament/pin`, which answers `200` with the current PIN of that tournament
+     (never another tournament's) and the header `Cache-Control: no-store`. The PIN is not part of the
+     setup screen's ordinary response and is not shown on load.
+  6. Default: the PIN may be shown by a platform admin and by the organiser who owns that tournament (the
+     same people who may change it). A signed-in organiser of another tournament gets `403`; a request
+     with no console session gets `401`; a referee cookie or a public request gets `401` or `403` and
+     never the PIN.
+  7. Each press of "Show PIN" writes an audit entry (who, which tournament, when) that does not contain
+     the PIN.
+  8. The PIN appears in no other response, no log line, no error report and no audit entry (PRV-005).
+  9. If the tournament has a PIN set but no readable copy (it was set before the copy existed, or the
+     key in `.env` changed so the copy cannot be decrypted), the endpoint answers `409` with the code
+     `PIN_COPY_UNAVAILABLE`, the screen shows a clear message (not an empty field) and the fix is to set a
+     new PIN, which replaces hash and copy. Referees' own sign-in with the old PIN keeps working until
+     then. A tournament with no PIN set answers `404` `PIN_NOT_SET`.
+  10. Changing the PIN replaces the encrypted copy and the hash and bumps the version; the previous
+      copy is not kept, and SCO-001 is unchanged.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
+  2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
+  item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
+  settled by default, 2026-12-18; the error codes in item 9 settled by default, 2026-12-18. Back to
+  `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
 
 ### ADM-005 Audit log
 - **Status:** accepted
@@ -86,19 +116,23 @@ and manage every tournament.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
-- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); item 2 waits for #415
+- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); #415 (item 2 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit/preview` and the edit's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`, `apps/server/src/modules/scoring/knock-on-guard.ts`); the reset of later matches by #429 (BRK-005 item 3, `apps/server/src/modules/playoffs/reset.ts`); #427 (the console's editor: `MatchEditorDialog.tsx` in `apps/web/src/features/match-editor/`, opened from a group's schedule and the confirmed bracket's match list, with the knock-on preview and its confirm; it reads the match with `GET /api/admin/t/:tournamentId/matches/:id`)
 - **Acceptance:**
   1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
   2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
   3. Every edit is audited with the old and new values.
   4. Default: an edit sets one of the result statuses (completed, walkover, retired); a match that had not
      ended (scheduled, called, in play) is ended by the edit, leaves its table and its queue moves on.
-  5. Default: until item 2 is built, an edit that could change who advances is refused (409
-     `CORRECTION_WINNER_BLOCKED`): a new winner of a playoff or decider match, a new winner of a group
-     match once its division has a decider or playoff match, and any change to a group match once its
-     division has a playoff match.
+  5. Default: an edit that changes who advances, a seed order once a later match exists, or a bracket
+     match's winner is applied only with `confirm` (409 `KNOCK_ON_CONFIRM_REQUIRED` without it). A new
+     bracket winner resets the later matches on confirm (BRK-005 item 3). A group or decider change that
+     moves the qualifiers, their seeds or the group's order once a decider or bracket match exists would
+     need the bracket drawn again and is refused even when confirmed (409 `CORRECTION_WINNER_BLOCKED`).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10. Items 4 and 5 settled by default,
-  2026-12-18 (#197); item 5 lapses when item 2 lands (#415).
+  2026-12-18 (#197); item 5 lapses when item 2 lands (#415). Item 5 changed by default with item 2's
+  server part, 2026-12-18 (#415): confirm instead of a refusal, a refusal only where a reset is needed.
+  Item 5 changed by default with BRK-005 item 3's reset, 2026-12-18 (#429): a new bracket winner resets
+  the later matches on confirm; only a change that would need the bracket drawn again is refused.
 
 ### ADM-007 Exports
 - **Status:** implemented
