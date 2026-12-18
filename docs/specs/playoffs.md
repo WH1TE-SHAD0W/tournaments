@@ -99,6 +99,8 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      (bye) slot, or swap the players of two slots. Each change writes an audit entry (DIV-003 item 3).
      This applies only to a bracket drawn under item 4; item 2 stays retired for a bracket seeded from
      group results, where a manual change is refused (409 `INVALID_STATE`) and nothing changes.
+     Default: a move into an empty (bye) slot is made as a swap with the seed whose slot it is: the byes
+     stay where RUL-011 puts them (the top seeds), so moving a player there gives that player the bye.
      Default: a move or swap changes only which player stands in which slot; the byes and the play-in
      pairings follow the slots in the chosen mode, and nobody is seeded again. Before the
      confirmation the change is part of the preview; after it, the change updates the players of the
@@ -117,7 +119,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: Default under item 1: the match counts are hidden at first behind a toggle and shown once, with a note. (owner's answer, 2026-12-17 (#413))
   2026-12-18: items 4 to 6 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): with no group stage the seed order is an audited random draw placed by RUL-011, the admin chooses only the mode, the third-place match exists as for any bracket; after the draw the admin may move or swap players by hand, each change audited, while no bracket match is started or finished (409 `MATCH_LOCKED`), the lock lifting by itself; item 2 stays retired for brackets seeded from group results. The reset action is an **Open:** line. Status back to accepted so items 4 to 6 are built and tested.
   2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
-  2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused. (settled by default, 2026-12-18)
+  2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused; a move into an empty (bye) slot is a swap with the seed whose slot it is. (settled by default, 2026-12-18)
 
 ### BRK-005 Winners advance
 - **Status:** accepted
