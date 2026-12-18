@@ -41,7 +41,8 @@ and manage every tournament.
 - **Acceptance:**
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
-     settings (REG-001, REG-005, optional phone or email fields).
+     settings (REG-001, REG-005, optional phone or email fields), and whether the TV card shows the
+     used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
   3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
@@ -52,6 +53,8 @@ and manage every tournament.
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
   2026-12-18: owner's answer on #1001: item 4 added: the ID is 10 random lowercase letters and digits.
+  2026-12-18: owner decisions on #1076: item 1 adds the TV timeout-icon setting, on by default
+  (settled by default, 2026-12-18).
 
 ### ADM-003 Players list
 - **Status:** accepted
