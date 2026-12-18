@@ -63,6 +63,26 @@ Press **Vylosovať nasadenie**: the server draws their order and writes it to th
 - **Postupujúci alebo nasadenie sa medzitým zmenili.** Something changed since you opened the preview. Check it and
   confirm again.
 
+## Unplayed group matches
+The bracket opens only when every group match of the division is finished. Until then **Ukončenie skupinovej fázy**
+appears under the notice, with **NEDOHRATÉ ZÁPASY SKUPÍN** and how many are left, and lists each unplayed match: its
+group, round, the two players, its state (**NAPLÁNOVANÝ**, **VYVOLANÝ** or **HRÁ SA**) and its table.
+- **Kontumácia · vyhráva …** records the match as a walkover for that player (the sets needed, no points). The dialog
+  **Zaznamenať kontumáciu?** names the winner and the opponent; **Potvrdiť kontumáciu** saves it.
+- **Zrušiť zápas** cancels the match; it counts for neither player. The dialog **Zrušiť zápas?** asks first.
+- **Späť** closes either dialog without saving.
+- A match in play has no buttons (**Hrá sa: ukončí ho rozhodca alebo prevzatie.**): its referee finishes it, or you take
+  it over first.
+- **Zápas sa medzitým zmenil.** Someone changed the match since the list was read; the list reloads, check it and try
+  again. **Zápas sa už začal alebo skončil …** means it can no longer be forced; the list reloads.
+- If the answer does not arrive, the dialog stays open; pressing the button again sends the same request, and the server
+  does not apply it twice.
+- After the last one, **Všetky zápasy skupín sú ukončené. Náhľad pavúka je otvorený.** The list disappears and the
+  qualifiers and the bracket follow the group results.
+
+(BRK-001 items 1 and 2: `apps/web/src/features/playoffs/UnplayedMatchesPanel.tsx`; the server answers
+`GET .../unplayed-matches`, `POST .../unplayed-matches/:matchId/walkover` and `POST .../unplayed-matches/:matchId/cancel`.)
+
 ## States
 - **Predbežné poradie**: group matches are unfinished (the count is shown); the list may still change and the bracket is
   not shown yet.
