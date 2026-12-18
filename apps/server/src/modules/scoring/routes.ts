@@ -7,7 +7,7 @@ import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -139,6 +139,18 @@ export function createRefereeMatchRoutes(db: Db) {
           if (err instanceof MatchBusyError) c.header('Retry-After', '1');
           throw err;
         }
+      },
+    )
+    // SCO-012 AC1, AC2: a referee corrects a completed match's sets while its stage is open. Same order and busy handling as the tap.
+    .post(
+      '/:id/correct',
+      idempotent,
+      validateRequest({ body: correctionBodySchema }),
+      async (c) => {
+        const input = correctionBodySchema.parse(await c.req.json());
+        const result = await correctMatch(db, c.req.param('id'), input, { stored: storedReplyScope(c) });
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value, 200);
       },
     )
     // SCO-009 AC2, AC3: start the one-minute timeout, or cancel it early. Same order and busy handling as the tap.

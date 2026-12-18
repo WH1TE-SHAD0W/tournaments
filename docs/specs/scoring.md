@@ -181,7 +181,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`); item 3 (the knock-on preview) waits for #415
 - **Acceptance:**
   1. A referee can edit a completed match until the admin finishes that stage; after that, only the
      admin can.
