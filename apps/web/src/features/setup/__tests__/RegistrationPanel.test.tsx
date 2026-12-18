@@ -176,6 +176,19 @@ describe('REG-001: the registration window panel', () => {
     expect(qrImage().length).toBeGreaterThan(0);
   });
 
+  it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id and then opens', async () => {
+    const state = closedState();
+    const { patches, refuseNext } = fakeServer(state);
+    renderPanel(state);
+    refuseNext(521, 'INTERNAL_ERROR');
+    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
+    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    expect(patches).toHaveLength(2);
+    expect(patches[1].requestId).toBe(patches[0].requestId);
+    expect(state.keys).toBe(1);
+  });
+
   it("REG-001 AC1: the address is this site's origin with /register?t=<key>", async () => {
     const state = closedState();
     fakeServer(state);

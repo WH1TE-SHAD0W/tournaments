@@ -19,6 +19,18 @@ venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 - **Spojenie zlyhalo.** The answer did not arrive. Your values stay in the form; press the button again.
 - **Nevieme, či sa PIN uložil.** The answer was lost, so the screen cannot tell whether the change went through. Save the PIN again; if one was already set, referees may have to sign in once more.
 
+## Registration settings
+- **Limit počtu hráčov**: the most players the tournament takes. Leave it empty for no limit. Only a whole number from 1 is accepted.
+- **Čakacia listina, keď je limit naplnený**: players past the limit go on the waiting list; without it, the registration is refused as full.
+- **Schvaľovať nových hráčov**: a new player waits for your approval before joining the pool.
+- **Telefónne číslo** and **E-mail**: optional fields on the registration form. They are never shown publicly.
+
+## Points and tiebreak order
+- **Výhra**, **Prehra v zápase** and **Prehra kontumáciou**: the points for a win, a played loss and a walkover loss (whole numbers from 0; defaults 2, 1 and 0). Saving recalculates the standings.
+- **Poradie kritérií pri rovnosti bodov**: the order in which tied players are ranked, moved up or down one place at a time. The admin's decision or a draw always comes last.
+
+Each save changes only the values you changed. If the screen says **Údaje medzitým zmenil iný správca**, another admin saved first: your typed values stay, so check them and save again.
+
 ## Limits
 - Name and venue: at most 120 characters each; neither can be empty. The date must be a real calendar day.
 - The lifecycle (draft, running, completed) is changed on the same screen; see [admin-lifecycle.md](admin-lifecycle.md). The registration window is in [admin-registration.md](admin-registration.md).
