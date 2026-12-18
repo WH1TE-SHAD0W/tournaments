@@ -47,7 +47,7 @@ function TvNextGames({ queue }: { queue: QueueItem[] }) {
 
 /**
  * The timeout countdown on the card (#384), composed from the prototype's `tv-duration` row ("TRVANIE SETU"), which has
- * no timeout state: the same icon, label and mono figure, with the referee screen's "Time-out" as its label.
+ * no timeout state: the same icon, label and mono figure, with the referee screen's "Oddychový čas" as its label.
  */
 function TvTimeout({ leftMs }: { leftMs: number }) {
   const { t } = useTranslation('tv');

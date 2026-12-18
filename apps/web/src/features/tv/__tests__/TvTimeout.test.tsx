@@ -97,9 +97,15 @@ describe('DSH-007 AC2, SCO-009 AC1: the timeout countdown on the table card (#38
   it('DSH-007 AC2: SCO-009 AC1: a running timeout shows a one-minute countdown on the card', () => {
     render(<TvTableCard table={inPlay({ timeoutEndsAt: iso(T0 + 60_000) })} live={undefined} now={T0} />);
     expect(countdown()).toBeTruthy();
-    expect(countdown()?.textContent).toContain('TIME-OUT');
     expect(left()).toBe('01:00');
-    expect(countdown()?.getAttribute('aria-label')).toBe('Time-out, zostáva 01:00');
+  });
+
+  it('I18N-001 AC1: the countdown reads the glossary’s "oddychový čas", never the English "Time-out" (#1046)', () => {
+    render(<TvTableCard table={inPlay({ timeoutEndsAt: iso(T0 + 60_000) })} live={undefined} now={T0} />);
+    expect(countdown()?.querySelector('span')?.textContent).toBe('ODDYCHOVÝ ČAS');
+    expect(countdown()?.getAttribute('aria-label')).toBe('Oddychový čas, zostáva 01:00');
+    expect(countdown()?.textContent).not.toMatch(/time-?out/i);
+    expect(countdown()?.getAttribute('aria-label')).not.toMatch(/time-?out/i);
   });
 
   it('DSH-007 AC2: SCO-009 AC1: the countdown counts down with the clock it is given and is gone once it ends', () => {
