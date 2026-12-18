@@ -13,7 +13,7 @@ import {
 
 /**
  * Real defects this sweep found, by route path: the test is marked `test.fail()` so CI stays green while the defect
- * stays visible, and turns red once the defect is fixed (remove the entry then). Each names the issue to file.
+ * stays visible, and turns red once the defect is fixed (remove the entry then). Each names its issue.
  */
 const KNOWN_DEFECTS: Record<string, string> = {};
 

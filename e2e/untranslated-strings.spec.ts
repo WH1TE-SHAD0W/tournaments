@@ -16,21 +16,21 @@ import {
 
 /**
  * Real defects this check found, by route path: marked `test.fail()` so CI stays green while the defect stays visible;
- * the test turns red once the defect is fixed (remove the entry then). Each names the issue to file.
+ * the test turns red once the defect is fixed (remove the entry then). Each names its issue.
  */
 const KNOWN_DEFECTS: Record<string, string> = {
-  // Finding F1 (issue to be filed, see the PR's Questions): the font test page is all English ("Verifying self-hosted
+  // Finding F1 (#1009): the font test page is all English ("Verifying self-hosted
   // Geist and Geist Mono fonts with Slovak diacritics…", "Light", "Normal / Regular") and is a public route.
-  '/fonts-test': 'F1: /fonts-test is an English developer page on a public route',
-  // Finding F2 (issue to be filed): the PIN screen shows the prototype's mock event name "RIVERSIDE OPEN"
+  '/fonts-test': '#1009 F1: /fonts-test is an English developer page on a public route',
+  // Finding F2 (#1010): the PIN screen shows the prototype's mock event name "RIVERSIDE OPEN"
   // (locales/sk/referee.json pin.event_prefix) instead of a Slovak label or the tournament's name.
-  '/referee/pin': 'F2: /referee/pin shows "RIVERSIDE OPEN"',
-  // Finding F3 (issue to be filed): the scoring screen's timeout button reads "Time-out"; the glossary
+  '/referee/pin': '#1010 F2: /referee/pin shows "RIVERSIDE OPEN"',
+  // Finding F3 (#1011): the scoring screen's timeout button reads "Time-out"; the glossary
   // (docs/05-slovak.md) says "oddychový čas".
-  '/referee/match/$id': 'F3: the scoring screen says "Time-out"',
-  // Finding F4 (issue to be filed): each audit row shows the raw kind code (`match.start`, `division.lock_groups`) in a
+  '/referee/match/$id': '#1011 F3: the scoring screen says "Time-out"',
+  // Finding F4 (#1012): each audit row shows the raw kind code (`match.start`, `division.lock_groups`) in a
   // <code> next to its Slovak label, and a referee's "who" starts with the English "referee:".
-  '/admin/audit': 'F4: /admin/audit shows raw kind codes and "referee:"',
+  '/admin/audit': '#1012 F4: /admin/audit shows raw kind codes and "referee:"',
 };
 
 /**
