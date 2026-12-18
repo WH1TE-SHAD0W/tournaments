@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { describe, it, expect, vi } from 'vitest';
@@ -11,6 +12,8 @@ import { auditEntries } from '../audit/schema.js';
 import { readStoredDraws } from './drawStore.js';
 import { addGroup, addPlayers, beat, pendingMatch, seedBase, signIn, symmetricGroup, withApp, type Db, type Sets } from './helpers.test-util.js';
 
+/** Set while the request under test runs (BRK-002 AC1 query count). */
+const inRequest = new AsyncLocalStorage<true>();
 const ids = (qs: Array<{ playerId: string }>) => qs.map((q) => q.playerId);
 const seeds = (body: { qualifiers: Array<{ seed: number }> }) => body.qualifiers.map((q) => q.seed);
 const storedDraws = async (db: Db) => {
@@ -214,14 +217,23 @@ describe('BRK-002 AC1: provisional until the group stage ends', () => {
           const p = await addPlayers(db, [`a${g}1`, `a${g}2`, `a${g}3`]);
           await symmetricGroup(db, `g${g}`, [p[`a${g}1`]!, p[`a${g}2`]!, p[`a${g}3`]!]);
         }
-        const spy = vi.spyOn(t.pool, 'query');
-        const { res, body } = await get('d1/qualifiers');
+        // Count only the queries this request makes. The pool is shared with work the app starts on its own
+        // (the idempotency prune runs 1 s after createApp), and on a slow runner that work can land while the
+        // request runs (#953). A timer started outside `inRequest.run` carries no store, so it is not counted.
+        const query = t.pool.query;
+        let requestQueries = 0;
+        const spy = vi.spyOn(t.pool, 'query').mockImplementation(function (this: unknown, ...args: unknown[]) {
+          if (inRequest.getStore()) requestQueries++;
+          return (query as (...a: unknown[]) => unknown).apply(this, args);
+        } as typeof query);
+        const { res, body } = await inRequest.run(true, () => get('d1/qualifiers'));
+        spy.mockRestore();
         expect(res.status).toBe(200);
         expect(body.cutLine.groups).toHaveLength(groupCount);
-        counts.push(spy.mock.calls.length);
-        spy.mockRestore();
+        counts.push(requestQueries);
       });
     }
+    expect(counts[0]).toBeGreaterThan(0);
     expect(counts[0]).toBe(counts[1]);
   });
 });
