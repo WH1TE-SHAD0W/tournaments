@@ -6,6 +6,9 @@ import '@testing-library/jest-dom/vitest';
 import '@/lib/i18n';
 import { SmallDivisionChoice } from '../SmallDivisionChoice';
 import type { AdminDivision } from '../divisions-model';
+import { isSmallChoiceRefusal } from '../divisions-model';
+import { moveFailureOf } from '../stage-model';
+import { RpcError } from '@/lib/rpc';
 
 afterEach(() => {
   cleanup();
@@ -55,6 +58,43 @@ describe('DIV-005 item 3: small-division choice panel', () => {
     expect(straight).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Jedna skupina' })).toHaveAttribute('aria-pressed', 'false');
     expect(straight.className).toContain('small-division-choice-button');
+  });
+
+  it('DIV-005 item 3: "Rovno do pavúka" is disabled with a hint until a bracket without groups exists', async () => {
+    fakeFetch({ playerCount: 5, saved: 'straight_to_bracket' });
+    renderPanel();
+    const straight = await screen.findByRole('button', { name: 'Rovno do pavúka' });
+    expect(straight).toBeDisabled();
+    expect(screen.getByText('Rovno do pavúka zatiaľ nejde žrebovať ani spustiť, kým nie je hotový pavúk bez skupín. Vyberte Jedna skupina.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jedna skupina' })).toBeEnabled();
+  });
+
+  it('DIV-005 item 3: a 520 answer is retried with the same request id', async () => {
+    const { patches } = fakeFetch({
+      playerCount: 5,
+      patchAnswer: (() => {
+        let calls = 0;
+        return () => {
+          calls += 1;
+          return calls === 1 ? json(520, { code: 'INTERNAL_ERROR' }) : json(200, { id: 'div-a', smallDivisionChoice: 'one_group' });
+        };
+      })(),
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Jedna skupina' }));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Jedna skupina' }));
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1].body).toEqual({ smallDivisionChoice: 'one_group' });
+    expect(patches[1].requestId).toBeTruthy();
+    expect(patches[1].requestId).toBe(patches[0].requestId);
+  });
+
+  it('DIV-005 item 3: the server refusal maps to its own message on the draw and start paths', () => {
+    const refusal = new RpcError(409, 'INVALID_STATE', 'smallDivisionChoice');
+    expect(isSmallChoiceRefusal(refusal)).toBe(true);
+    expect(isSmallChoiceRefusal(new RpcError(409, 'INVALID_STATE', 'playerId'))).toBe(false);
+    expect(moveFailureOf('start', refusal).failure).toBe('smallChoice');
   });
 
   it('DIV-005 AC3: shows nothing at 6 players', async () => {

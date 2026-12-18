@@ -196,7 +196,8 @@
         "session": "Relácia správcu skončila. Prihláste sa znova.",
         "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
         "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",
-        "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny."
+        "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny.",
+        "smallChoice": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné spustiť. Vyberte Jedna skupina."
       },
       "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}."
     }
@@ -292,6 +293,8 @@
     "loadError": "Voľbu sa nepodarilo načítať. Skúste to znova.",
     "saveError": "Voľbu sa nepodarilo uložiť. Voľba zostáva bez zmeny.",
     "noAnswer": "Odpoveď nepríšla. Voľba zostáva bez zmeny; skúste to znova.",
-    "saving": "Ukladá sa…"
+    "saving": "Ukladá sa…",
+    "straightHint": "Rovno do pavúka zatiaľ nejde žrebovať ani spustiť, kým nie je hotový pavúk bez skupín. Vyberte Jedna skupina.",
+    "refused": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné rozdeliť do skupín ani spustiť. Vyberte Jedna skupina."
   }
 }

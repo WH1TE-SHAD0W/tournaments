@@ -35,6 +35,7 @@ export function SmallDivisionChoice({ division }: { division: AdminDivision }) {
     mutationFn: (choice: Choice) => adminRequest(queryClient, () => saveSmallDivisionChoice(division.id, choice)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
+      void queryClient.invalidateQueries({ queryKey: adminKey('groups') });
     },
   });
 
@@ -64,13 +65,17 @@ export function SmallDivisionChoice({ division }: { division: AdminDivision }) {
             type="button"
             className={saved === choice ? 'admin-primary-button small-division-choice-button' : 'admin-secondary-button small-division-choice-button'}
             aria-pressed={saved === choice}
-            disabled={pending !== null}
+            aria-describedby={choice === 'straight_to_bracket' ? 'small-choice-straight-hint' : undefined}
+            disabled={pending !== null || choice === 'straight_to_bracket'}
             onClick={() => save.mutate(choice)}
           >
             {choice === 'one_group' ? t('smallChoice.oneGroup') : t('smallChoice.straight')}
           </button>
         ))}
       </div>
+      <p id="small-choice-straight-hint" className="small-division-choice-hint">
+        {t('smallChoice.straightHint')}
+      </p>
       <p className="small-division-choice-state" aria-live="polite">
         {pending !== null
           ? t('smallChoice.saving')

@@ -10,6 +10,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { SmallDivisionChoice } from '../divisions/SmallDivisionChoice';
+import { isSmallChoiceRefusal } from '../divisions/divisions-model';
 import { StageDialog } from '../divisions/StageDialog';
 import { nextStageMove } from '../divisions/stage-model';
 import { useStageMove } from '../divisions/use-stage-move';
@@ -146,6 +147,7 @@ export function GroupsScreen() {
   /** What a failed change says. A missing answer is not a failure we know about, so the board is read again. */
   const failureNotice = (error: unknown): Notice => {
     if (error instanceof RpcNetworkError) return { tone: 'error', text: t('noAnswer') };
+    if (isSmallChoiceRefusal(error)) return { tone: 'error', text: tDivisions('smallChoice.refused') };
     const code = error instanceof RpcError ? error.code : 'INTERNAL_ERROR';
     if (code === 'MATCH_LOCKED') return { tone: 'error', text: t('lockedMeanwhile'), detail: t('stale') };
     if (code === 'CONFLICT') return { tone: 'error', text: t('resultUnknown') };

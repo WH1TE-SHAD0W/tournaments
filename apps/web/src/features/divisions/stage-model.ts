@@ -72,6 +72,7 @@ export type MoveFailure =
   | 'notDrawn' // lock: the groups do not exist yet (400, no field)
   | 'empty' // start: the division has no players (400, field divisionId)
   | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
+  | 'smallChoice' // start: the small-division choice is straight to the bracket, which cannot start yet (DIV-005 item 3)
   | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
   | 'session' // 401: the admin session ended
   | 'noAnswer' // no answer: the move may or may not have happened
@@ -97,6 +98,7 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.status === 401) return { failure: 'session', refresh: false, keepDialog: false };
   if (error.code === 'MATCH_LOCKED') return { failure: 'moved', refresh: true, keepDialog: false };
   if (error.status === 404) return { failure: 'gone', refresh: true, keepDialog: false };
+  if (error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice') return { failure: 'smallChoice', refresh: false, keepDialog: false };
   if (error.status === 409 && error.code === 'INVALID_STATE') return { failure: 'playerGroup', refresh: true, keepDialog: false };
   if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
     if (move === 'start' && error.field === 'divisionId') return { failure: 'empty', refresh: true, keepDialog: false };
