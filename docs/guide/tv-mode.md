@@ -40,8 +40,9 @@ name shows **ROZHODCA: —**. Before the start, a free or called table shows no 
 
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
 table (place, wins, sets, points) for 20 seconds; then, once a division has playoffs, **Pavúk play-off** shows
-its bracket for 20 seconds: the same diagram as the **Play-off** tab (rounds as columns, connector lines, the match
-in play marked **NAŽIVO**, the third-place match under the final), scaled to fill the screen. With brackets in
+its bracket for 20 seconds: the same tournament sheet as the **Play-off** tab (rounds as columns, a box per player,
+elbow lines, the match in play marked **NAŽIVO**, the final placings and the third-place match under the final),
+scaled to fill the screen. With brackets in
 several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
 item 4). Before any group is locked and with no bracket, the tables stay on screen all the time.
 

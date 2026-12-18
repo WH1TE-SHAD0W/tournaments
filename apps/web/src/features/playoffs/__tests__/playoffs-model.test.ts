@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBracket } from '@tournaments/rules';
-import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen, suggestedTotal } from '../playoffs-model';
+import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen, sheetRounds, suggestedTotal } from '../playoffs-model';
+import { sheetGeometry } from '../../dashboard/playoffs/bracket-sheet';
 import { previewFor, settledView, tiedView } from './fixtures';
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => ({ seed: i + 1, playerId: `p-${i + 1}`, groupId: i % 2 ? 'g-b' : 'g-a' }));
@@ -12,6 +13,25 @@ describe('playoffs-model', () => {
     expect(numberOf.get('P1')).toBe(1);
     const byes = bracketColumns(buildBracket(seeds(6), 'byes')).columns;
     expect(byes.map((c) => c.name.key)).toEqual(['quarter', 'semi', 'final', 'thirdPlace']);
+  });
+
+  it('BRK-004 AC1 (#1054): the bracket becomes the sheet\'s rounds: play-in as round 0, the links from each match to the next, the third place left out', () => {
+    const bracket = buildBracket(seeds(6), 'play_in');
+    const { numberOf } = bracketColumns(bracket);
+    const rounds = sheetRounds(bracket, numberOf);
+    expect(rounds.map((r) => r.round)).toEqual([0, 1, 2]);
+    const all = rounds.flatMap((r) => r.matches);
+    expect(all.some((m) => m.source.stage === 'third_place')).toBe(false);
+    const p1 = bracket.matches.find((m) => m.key === 'P1')!;
+    expect(all.find((m) => m.id === 'P1')).toMatchObject({ round: 0, nextMatchId: p1.nextMatchKey, nextSlot: p1.nextSlot, number: 1 });
+    expect(p1.nextMatchKey).toMatch(/^R1M/);
+    // The shared geometry draws one connector per link and numbers the six draw positions.
+    const geometry = sheetGeometry(rounds);
+    expect(geometry.connectors).toHaveLength(all.filter((m) => m.nextMatchId).length);
+    expect(geometry.entries.map((e) => e.number)).toEqual([1, 2, 3, 4, 5, 6]);
+    // Byes mode: seeds 1 and 2 stand straight in their semi-final boxes, so they are draw positions too.
+    const byes = buildBracket(seeds(6), 'byes');
+    expect(sheetGeometry(sheetRounds(byes, bracketColumns(byes).numberOf)).entries).toHaveLength(6);
   });
 
   it('BRK-004 AC1: a count is one number when fewest and most agree, else a range', () => {

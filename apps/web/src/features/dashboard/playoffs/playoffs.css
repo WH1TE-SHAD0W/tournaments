@@ -1,8 +1,8 @@
 /*
  * Playoffs tab (DSH-005, #432). Ported from the prototype (app/globals.css: .playoffs-view, .bracket-head,
  * .bracket-match, .bracket-match-head, .bracket-player, .bracket-note). The prototype draws a grid of cards; the
- * spec asks for rounds as columns with connector lines, so the cards are placed on a board (composed: the column
- * labels reuse the .eyebrow type, the lines the theme's border colour). Colours only from the theme variables.
+ * spec asks for rounds as columns with connector lines, and the owner's decision of 2026-12-18 (#1053) for a
+ * tournament sheet: the board, its boxes and lines are in bracket-sheet.css. Colours only from the theme variables.
  */
 .playoffs-list { display: flex; flex-direction: column; }
 .playoffs-view { padding: 13px; }
@@ -10,30 +10,30 @@
 .bracket-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
 .bracket-head h3 { margin: 5px 0 0; font-size: 14px; }
 .bracket-scroll { overflow-x: auto; padding-bottom: 6px; }
-.bracket-board { position: relative; }
-.bracket-columns { position: relative; height: 22px; }
-.bracket-column { position: absolute; top: 0; }
 .bracket-round-name { display: block; color: var(--muted-foreground); font: 600 9px/1.4 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
-.bracket-canvas { position: relative; }
-.bracket-lines { position: absolute; inset: 0; overflow: visible; }
-.bracket-lines path { fill: none; stroke: var(--muted-foreground); stroke-opacity: .45; stroke-width: 1.5; }
-.bracket-match { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; background: var(--background); }
-.bracket-match-third { position: relative; margin-top: 6px; }
-.bracket-match-head { min-height: 21px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
-.bracket-player { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 11px; font-weight: 550; }
-.bracket-player > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bracket-player strong { color: var(--muted-foreground); font: 650 12px 'Geist Mono', monospace; }
+/* #1053: the match is a frame for its two slot boxes (bracket-sheet.css); the tag line above them carries the table,
+   the live label or the result's state. */
+.bracket-match-third { position: relative; margin-top: 4px; }
+.bracket-match-head { position: absolute; top: 0; left: 0; right: 0; height: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-foreground); font: 600 8px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+.bracket-player strong { color: var(--muted-foreground); }
 .bracket-winner, .bracket-winner strong { color: var(--foreground); }
+.bracket-winner { font-weight: 700; }
 .bracket-bye { margin-left: 6px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; font-style: normal; letter-spacing: .06em; }
-.bracket-third { margin-top: 18px; }
-/* DSH-005 item 2 (#440). Live: the prototype's .bracket-match-live and .bracket-live-label with its .live-pulse. The
-   finalists' paths are composed from the same accent: the line and card edge of .match-row.match-live, plus a trophy
-   (the icon of .bracket-note) on each finalist's row, so the path never relies on colour alone. */
-.bracket-match-live { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.bracket-third, .bracket-podium { margin-top: 18px; }
+/* #1053 item 4: the podium under the final, three boxes of the sheet one under the other. */
+.bracket-podium ol { margin: 4px 0 0; padding: 0; list-style: none; }
+.bracket-podium .sheet-box { position: relative; justify-content: flex-start; }
+.bracket-podium .sheet-box + .sheet-box { border-top: 0; }
+.bracket-podium .sheet-box b { flex: 0 0 auto; color: var(--muted-foreground); font: 650 10px 'Geist Mono', monospace; }
+.bracket-podium-filled { color: var(--foreground); }
+.bracket-podium-filled[data-place='1'] b { color: var(--primary); }
+/* DSH-005 item 2 (#440). Live: the prototype's .bracket-match-live and .bracket-live-label with its .live-pulse, on the
+   pair's boxes. The finalists' paths in the same accent: the boxes' left edge and the lines, plus a trophy (the icon of
+   .bracket-note) on each finalist's box, so the path never relies on colour alone. */
+.bracket-match-live .sheet-box { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
 .bracket-live-label { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
 .bracket-live-label .live-pulse { width: 6px; height: 6px; }
-.bracket-match-path { border-left: 2px solid var(--primary); }
-.bracket-lines path.bracket-path { stroke: var(--primary); stroke-opacity: 1; stroke-width: 2.5; }
+.bracket-finalist { border-left: 2px solid var(--primary); }
 .bracket-finalist, .bracket-finalist strong { color: var(--foreground); }
 .bracket-path-mark { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--primary); }
 .bracket-path-mark svg { width: 12px; height: 12px; }
