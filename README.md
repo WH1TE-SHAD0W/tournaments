@@ -50,6 +50,7 @@ full acceptance criteria.
 #### Registration ([`docs/specs/registration.md`](docs/specs/registration.md))
 - **Implemented:**
   - `REG-001`: The admin opens and closes registration on the setup screen: a new key for each opening, the QR code and the full address to print or project, copy, and a full-screen view. A closed window and an old key are refused (`apps/web/src/features/setup/RegistrationPanel.tsx`, `registration-api.ts`; server: `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/registration/routes.ts`).
+  - `REG-002` (items 1 to 6) and `PRV-002` (item 1): the registration form asks only for name, age and sex (phone and e-mail only when the admin enables them) and shows the data-use notice near the submit button: the purpose of each field, that names and results are kept for the tournament history, and the deletion link to skstvo.sk (`apps/web/src/features/registration/PlayerRegistration.tsx`, `apps/web/src/locales/sk/registration.json`; guide: `docs/guide/player-registration.md`).
   - `REG-007` (items 1, 2, 3): the admin adds, edits and withdraws players, and imports them from a pasted list or a CSV or text file: a preview of every row (valid, invalid with the reason, or a possible duplicate), the confirmed save with the parent or guardian confirmation for the whole import, and the counts of the answer (`apps/web/src/features/players/ImportDialog.tsx`, `import-api.ts`, `import-model.ts`; server: `apps/server/src/modules/registration/service.ts` `previewBulkImport`, `executeBulkImport`).
   - `REG-003` (items 1 to 4): the personal link opens `/player?token=`. A working link shows the player page (item 3, `apps/web/src/features/player/`); an unknown or deleted link shows the neutral "link not valid" page (item 4). A stored link is forgotten only when the server answers 404 with the code NOT_FOUND for that very token; any other failure keeps it (`apps/web/src/features/registration/PlayerPlaceholder.tsx`, `apps/server/src/modules/public/player-routes.ts`).
 - **Partially delivered (other requirements are listed in their specs and await their entries here):**
@@ -113,7 +114,7 @@ full acceptance criteria.
   - `PLT-011` (item 1): Tournament seed script with synthetic Slovak names (`apps/server/src/modules/tournament/seed.ts`).
   - `PLT-005` (item 1): `GET /health` answers `200` when Postgres, the migrations and the LISTEN connection are up, otherwise `503`, with no personal data (`apps/server/src/modules/health/`). The Compose check still asks `GET /`; the uptime monitor (item 2) awaits its issue.
 
-The remaining application modules (`SCO` beyond the items listed, `LIV` beyond the items listed, `TAB` beyond `TAB-001` and `TAB-005` item 2, `BRK`, `DSH` beyond `DSH-006`, `PRV`, `DIV` beyond `DIV-001`, `DIV-002`, `DIV-006`, `DIV-007`, `DIV-008`, `DIV-009` and `DIV-010`, and `ADM` beyond `ADM-001`, `ADM-004` and `ADM-005`) await Wave 1+.
+The remaining application modules (`SCO` beyond the items listed, `LIV` beyond the items listed, `TAB` beyond `TAB-001` and `TAB-005` item 2, `BRK`, `DSH` beyond `DSH-006`, `PRV` beyond `PRV-002`, `DIV` beyond `DIV-001`, `DIV-002`, `DIV-006`, `DIV-007`, `DIV-008`, `DIV-009` and `DIV-010`, and `ADM` beyond `ADM-001`, `ADM-004` and `ADM-005`) await Wave 1+.
 
 ### Factory ([`docs/specs/factory.md`](docs/specs/factory.md))
 - **Implemented:**
