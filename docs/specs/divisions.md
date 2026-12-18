@@ -11,7 +11,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-001 Default divisions with editable rules
 - **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`)
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the save of an overlapping range, by #1110 (`__tests__/overlapping-divisions.test.ts`); the timeline waits for #1114
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -35,7 +35,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** accepted
-- **Delivered by:** #113 (suggestion), #289 (review screen)
+- **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen waits for its issue
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
