@@ -47,8 +47,8 @@ projector.
   2026-12-18: owner's answer (#895): the server marks the qualifiers; green for going through, orange for a tie for the last spot with a popup, the line below a tied block.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
-- **Status:** accepted
-- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); items 1 and 3 on the Playoffs tab by #432 (`apps/web/src/features/dashboard/playoffs/`: rounds as columns with connector lines, the third-place match under the final); item 2 (live highlight and finalists' paths) and the bracket on the TV wait for #440 and #439
+- **Status:** implemented
+- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); items 1 and 3 on the Playoffs tab by #432 (`apps/web/src/features/dashboard/playoffs/`: rounds as columns with connector lines, the third-place match under the final); item 2 by #440 (the match in play highlighted with its `NAŽIVO` label, each finalist's path to the final from `bracket-paths.ts`); the bracket on the TV is DSH-007 item 4 (#439)
 - **Acceptance:**
   1. One bracket per division, drawn as a diagram: rounds as columns, connector lines from each match
      to the match its winner goes to. Never a list of cards.
