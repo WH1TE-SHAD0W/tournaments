@@ -134,7 +134,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-010 Works on ordinary phones as a PWA
 - **Status:** accepted
-- **Delivered by:** manifest and icons by #174; the service worker for the shell waits for #196
+- **Delivered by:** item 2: manifest and icons by #174; the service worker for the shell by #196 (`apps/web/src/sw.ts`); items 1 and 3 wait for their issues
 - **Acceptance:**
   1. Every screen works on current iOS Safari and Android Chrome with no install.
   2. The app is installable to the home screen (web manifest, icons, service worker for the shell).

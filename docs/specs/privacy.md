@@ -40,8 +40,8 @@ everything else is kept to the minimum and removed when no longer needed.
   sex, phone and email, as written.
 
 ### PRV-004 "Delete this player" removes everything about them
-- **Status:** accepted
-- **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 waits for #396
+- **Status:** implemented
+- **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation that names the player by #397 (`apps/web/src/features/players/DeleteDialog.tsx`); item 2 by #396 (a `pg_dump` taken after a deletion holds no trace of the player, `apps/server/src/modules/registration/__tests__/deletion-dump.test.ts`)
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
      them: the player record, their personal-link hash, their name in matches, standings and exports
