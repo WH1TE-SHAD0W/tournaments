@@ -150,7 +150,10 @@ describe('REG-001 items 1-4: the registration window against the real server', (
 
   it30('REG-001 AC1 & AC2: the shown address opens the public form on the real server, and a wrong key is refused the same way as a closed window', async () => {
     const address = await openFromPanel();
-    expect(address).toBe(`${window.location.origin}/register?t=${keyOf(address)}`);
+    // #1030: the address is the tournament's own form, `/t/<id>/register?t=<key>`.
+    const { id: tournamentId } = await fetchSetup();
+    expect(tournamentId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    expect(address).toBe(`${window.location.origin}/t/${tournamentId}/register?t=${keyOf(address)}`);
     expect(await publicCheck(keyOf(address))).toMatchObject({ open: true, valid: true });
     expect(await publicCheck('test-key-not-real-0000')).toMatchObject({ open: true, valid: false });
   });

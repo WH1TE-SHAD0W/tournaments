@@ -1,3 +1,4 @@
+import { useTournamentId } from '@/lib/tournament-path';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
   const { t } = useTranslation('player');
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const { token: storedToken } = useStoredPersonalLink();
   const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<AnswerState | null>(null);
@@ -42,12 +44,13 @@ export function PlayerPlaceholder({ searchToken }: { searchToken?: string }) {
   useEffect(() => {
     if (!searchToken && storedToken) {
       void navigate({
-        to: '/player',
+        to: '/t/$tournamentId/player',
+        params: { tournamentId },
         search: { token: storedToken },
         replace: true,
       });
     }
-  }, [navigate, searchToken, storedToken]);
+  }, [navigate, searchToken, storedToken, tournamentId]);
 
   useEffect(() => {
     if (!searchToken) return;

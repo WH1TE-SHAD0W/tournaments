@@ -10,6 +10,12 @@ date, newest first (DSH-009). Tapping a row opens that tournament's public site 
 (`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
 the page opens; reload it to see a new tournament.
 
+**Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
+(`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
+tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to
+**Zoznam turnajov** (DSH-010). The old addresses without a tournament (`/tables`, `/tv`, `/register`,
+`/player`, `/referee`) show the same screen; they are not redirected (ADM-013).
+
 **The "How to use it" page.** **Návod na použitie** on the start page opens `/navod` (DSH-011): three numbered
 walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.

@@ -173,7 +173,7 @@ describe('DSH-007 AC1: TV mode at 1920×1080 with large type and no controls but
     expect(within(cards[2]).getByText('Stôl je mimo prevádzky')).toBeTruthy();
     expect((await screen.findAllByText(/RALLY — SLOVENSKÝ POHÁR/)).length).toBeGreaterThan(0);
     expect(container.querySelectorAll('button, a, input, select, textarea, [tabindex], [role="button"], [role="link"]')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Späť na turnaj' }).getAttribute('href')).toBe('/tables');
+    expect(screen.getByRole('link', { name: 'Späť na turnaj' }).getAttribute('href')).toBe('/t/$tournamentId/tables');
   });
 
   it('DSH-007 AC1: shows a loading line until the tables arrive', async () => {

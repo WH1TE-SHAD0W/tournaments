@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/format';
 import { ConnectionBadge } from './ConnectionBadge';
 import { useTheme } from './theme';
+import { useTournamentId } from '@/lib/tournament-path';
 import { eventDateLabel, useTournament } from './useTournament';
 
 const TABS = [
-  { to: '/tables', key: 'tables' },
-  { to: '/matches', key: 'matches' },
-  { to: '/groups', key: 'groups' },
-  { to: '/playoffs', key: 'playoffs' },
-  { to: '/player-view', key: 'player' },
+  { to: '/t/$tournamentId/tables', key: 'tables' },
+  { to: '/t/$tournamentId/matches', key: 'matches' },
+  { to: '/t/$tournamentId/groups', key: 'groups' },
+  { to: '/t/$tournamentId/playoffs', key: 'playoffs' },
+  { to: '/t/$tournamentId/player-view', key: 'player' },
 ] as const;
 
 /**
@@ -24,19 +25,20 @@ export function PublicShell() {
   const { t } = useTranslation('dashboard');
   const { theme, toggle } = useTheme();
   const tournament = useTournament();
+  const tournamentId = useTournamentId();
   const info = tournament.data;
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link className="brand" to="/tables" aria-label={t('brand.home')}>
+          <Link className="brand" to="/t/$tournamentId/tables" params={{ tournamentId }} aria-label={t('brand.home')}>
             <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
             <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span></span>
           </Link>
           <nav className="main-nav" aria-label={t('nav.label')}>
-            <Link className="nav-active" to="/tables">{t('nav.live')}</Link>
-            <Link to="/register">{t('nav.register')}</Link>
+            <Link className="nav-active" to="/t/$tournamentId/tables" params={{ tournamentId }}>{t('nav.live')}</Link>
+            <Link to="/t/$tournamentId/register" params={{ tournamentId }}>{t('nav.register')}</Link>
           </nav>
           <div className="top-actions">
             {info && (
@@ -72,7 +74,7 @@ export function PublicShell() {
             {info?.date && <span>{formatDate(info.date)}</span>}
             <ConnectionBadge />
           </div>
-          <Link className="outline-action" to="/tv">
+          <Link className="outline-action" to="/t/$tournamentId/tv" params={{ tournamentId }}>
             <Expand aria-hidden="true" />
             {t('header.tv')}
           </Link>
@@ -86,6 +88,7 @@ export function PublicShell() {
               <Link
                 key={tab.to}
                 to={tab.to}
+                params={{ tournamentId }}
                 className="tab-button"
                 activeProps={{ className: 'tab-button tab-active', 'aria-current': 'page' }}
               >

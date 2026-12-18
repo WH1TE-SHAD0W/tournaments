@@ -75,16 +75,16 @@ function bracket(finished: boolean): Body {
 async function serve(page: Page, body: Body) {
   await page.routeWebSocket(/\/ws/, (ws) => ws.close());
   const json = (data: unknown) => (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
-  await page.route(/\/api\/public\/tournament/, json({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Športová hala', divisions: [] }));
-  await page.route(/\/api\/public\/bracket(\?|$)/, json(body));
-  await page.route(/\/api\/public\/tables(\?|$)/, json({ tables: [] }));
-  await page.route(/\/api\/public\/standings(\?|$)/, json({ divisions: [] }));
+  await page.route(/\/api\/public\/t\/e2e\/tournament/, json({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Športová hala', divisions: [] }));
+  await page.route(/\/api\/public\/t\/e2e\/bracket(\?|$)/, json(body));
+  await page.route(/\/api\/public\/t\/e2e\/tables(\?|$)/, json({ tables: [] }));
+  await page.route(/\/api\/public\/t\/e2e\/standings(\?|$)/, json({ divisions: [] }));
 }
 
 test.describe('#1053: the bracket drawn as a tournament sheet', () => {
   test('DSH-005 AC1 (#1053): the Playoffs tab draws square slot boxes, the pair brackets and connectors, the draw numbers and the podium', async ({ page }, testInfo) => {
     await serve(page, bracket(true));
-    await page.goto('/playoffs');
+    await page.goto('/t/e2e/playoffs');
 
     const sheet = page.locator('.playoffs-view .sheet-board');
     await expect(sheet).toBeVisible();
@@ -125,7 +125,7 @@ test.describe('#1053: the bracket drawn as a tournament sheet', () => {
 
   test('DSH-005 AC1 (#1053): until the final is played the podium shows the places open', async ({ page }) => {
     await serve(page, bracket(false));
-    await page.goto('/playoffs');
+    await page.goto('/t/e2e/playoffs');
     const podium = page.locator('.playoffs-view .bracket-podium');
     await expect(podium.locator('li')).toHaveText(['1. miestoNeurčené', '2. miestoNeurčené', '3. miestoNeurčené']);
     await expect(podium.locator('.bracket-podium-filled')).toHaveCount(0);
@@ -135,7 +135,7 @@ test.describe('#1053: the bracket drawn as a tournament sheet', () => {
     test.skip(testInfo.project.name !== 'tv-webkit', 'the TV is a 1920x1080 screen');
     await page.clock.install({ time: new Date('2026-12-29T09:00:00Z') });
     await serve(page, bracket(true));
-    await page.goto('/tv');
+    await page.goto('/t/e2e/tv');
     // The rotation's clock starts when the screen mounts; then the tables' 2 minutes pass (DSH-007 item 4).
     await expect(page.locator('main.tv-mode')).toHaveAttribute('data-view', 'tables');
     await page.clock.fastForward(121_000);
@@ -170,7 +170,7 @@ async function serveAdmin(page: Page) {
   const json = (data: unknown) => (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
   await page.routeWebSocket(/\/ws/, (ws) => ws.close());
   await page.route('**/api/auth/get-session', json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }));
-  await page.route('**/api/public/tournament', json({ name: 'Rally — Slovenský pohár', venue: 'Športová hala', date: '2026-12-29', divisions: [] }));
+  await page.route('**/api/public/t/e2e/tournament', json({ name: 'Rally — Slovenský pohár', venue: 'Športová hala', date: '2026-12-29', divisions: [] }));
   await page.route('**/api/admin/t/*/divisions', json([{ id: 'div-a', name: 'Muži' }]));
   await page.route('**/api/admin/t/*/playoffs/div-a/qualifiers', json({
     divisionId: 'div-a',

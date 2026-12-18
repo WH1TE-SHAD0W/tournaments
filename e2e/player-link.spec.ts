@@ -8,11 +8,11 @@ const STORED = 'e2e_personal_token_stored_2';
 const NOT_FOUND = JSON.stringify({ error: 'NOT_FOUND', code: 'NOT_FOUND' });
 
 test('REG-003 AC4: an unknown link shows the neutral "link not valid" page and reveals nothing', async ({ page }) => {
-  await page.route('**/api/player?*', async (route) => {
+  await page.route('**/api/public/t/e2e/player?*', async (route) => {
     await route.fulfill({ status: 404, contentType: 'application/json', body: NOT_FOUND });
   });
 
-  await page.goto(`/player?token=${UNKNOWN}`);
+  await page.goto(`/t/e2e/player?token=${UNKNOWN}`);
 
   const heading = page.getByRole('heading', { name: 'Odkaz nie je platný' });
   await expect(heading).toBeVisible();
@@ -22,10 +22,10 @@ test('REG-003 AC4: an unknown link shows the neutral "link not valid" page and r
 });
 
 test('REG-003 AC4: a proxy 404 page (HTML, no NOT_FOUND code) shows the retry page and keeps the stored link', async ({ page }) => {
-  await page.route('**/api/player?*', async (route) => {
+  await page.route('**/api/public/t/e2e/player?*', async (route) => {
     await route.fulfill({ status: 404, contentType: 'text/html', body: '<html><body>Not found</body></html>' });
   });
-  await page.goto('/player');
+  await page.goto('/t/e2e/player');
   await page.evaluate((link) => localStorage.setItem('rally_player_link', link), `/player?token=${STORED}`);
 
   await page.reload();
@@ -40,11 +40,11 @@ test('REG-003 AC4: a proxy 404 page (HTML, no NOT_FOUND code) shows the retry pa
 
 test('REG-003 AC4: a stored link answered 404 is forgotten and the page does not loop', async ({ page }) => {
   let requests = 0;
-  await page.route('**/api/player?*', async (route) => {
+  await page.route('**/api/public/t/e2e/player?*', async (route) => {
     requests += 1;
     await route.fulfill({ status: 404, contentType: 'application/json', body: NOT_FOUND });
   });
-  await page.goto('/player');
+  await page.goto('/t/e2e/player');
   await page.evaluate((link) => localStorage.setItem('rally_player_link', link), `/player?token=${STORED}`);
 
   await page.reload();
@@ -60,7 +60,7 @@ test('REG-003 AC4: a stored link answered 404 is forgotten and the page does not
 
 test('REG-003 AC4: a server failure shows "could not load" with a retry and keeps the stored link', async ({ page }) => {
   let attempts = 0;
-  await page.route('**/api/player?*', async (route) => {
+  await page.route('**/api/public/t/e2e/player?*', async (route) => {
     attempts += 1;
     if (attempts === 1) {
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR' }) });
@@ -68,7 +68,7 @@ test('REG-003 AC4: a server failure shows "could not load" with a retry and keep
     }
     await route.fulfill({ status: 404, contentType: 'application/json', body: NOT_FOUND });
   });
-  await page.goto('/player');
+  await page.goto('/t/e2e/player');
   await page.evaluate((link) => localStorage.setItem('rally_player_link', link), `/player?token=${STORED}`);
 
   await page.reload();

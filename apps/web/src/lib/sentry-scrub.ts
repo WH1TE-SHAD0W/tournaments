@@ -13,7 +13,7 @@ import type { Breadcrumb, ErrorEvent } from '@sentry/react';
 const REDACTED = '[redacted]';
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/g;
-/** `/register/confirmation/<token>` and the short `/p/<token>`, `/r/<token>` forms. */
+/** `/register/confirmation/<token>` (also under a tournament's `/t/<id>/`, #1030) and the short `/p/<token>`, `/r/<token>` forms. */
 const PATH_SECRET_RE = /(\/(?:register\/confirmation|p|r)\/)[^/?#\s]+/gi;
 /** A URL or path followed by `?query` or `#fragment`: keep only the part before. */
 const URL_QUERY_RE = /((?:\b[a-z][a-z0-9+.-]*:\/\/|\/)[^\s?#"'`<>]*)[?#][^\s"'`<>)]*/gi;

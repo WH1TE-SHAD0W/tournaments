@@ -1,4 +1,5 @@
 import { confirmedFromMatch, type Confirmed, type FinishedSet, type ConfirmReply, type FinishReply, type PendingTap, type Refusal, type TapReply, type UndoReply } from './tap-queue';
+import { scopeApiUrlToPage } from '@/lib/tournament-path';
 
 /**
  * Sends one tap to `POST /api/referee/matches/:id/tap` (SCO-005, LIV-003). It uses `fetch` and not the typed RPC
@@ -101,7 +102,7 @@ async function sendAction<T extends { seq: number }>(
 ): Promise<ActionOutcome<T>> {
   let response: Response;
   try {
-    response = await fetch(`/api/referee/matches/${encodeURIComponent(matchId)}/${path}`, {
+    response = await fetch(scopeApiUrlToPage(`/api/referee/matches/${encodeURIComponent(matchId)}/${path}`), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Request-ID': requestId },

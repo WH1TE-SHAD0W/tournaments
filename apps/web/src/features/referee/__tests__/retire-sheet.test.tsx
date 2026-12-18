@@ -57,7 +57,7 @@ describe('SCO-010 AC2: the referee records a retirement mid-match, after a confi
     expect(screen.getByText('retire.advances{"name":"Mária Kováčová"}')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'retire.confirm' }));
 
-    await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/retire');
     expect(JSON.parse(init.body as string)).toMatchObject({ version: 7, seq: 5, retiringSide: 'A' });
@@ -109,7 +109,7 @@ describe('SCO-010 AC2: the referee records a retirement mid-match, after a confi
     renderSheet();
     fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
     fireEvent.click(screen.getByRole('button', { name: 'retire.confirm' }));
-    await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }));
+    await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
     expect(peekVisitNotice()).toEqual({ text: 'retire.not_possible', tone: 'alert' });
   });
 });

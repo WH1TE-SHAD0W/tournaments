@@ -8,7 +8,7 @@ const MATCH = (over: Record<string, unknown> = {}) => ({
 });
 
 async function stubList(page: Page, body: unknown, status = 200) {
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }),
   );
 }
@@ -25,7 +25,7 @@ test('SCO-002 AC2: the list is grouped by table, a live match shows the referee 
     ],
     rest: [],
   });
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await expect(page.getByRole('region', { name: /Stôl 1/ })).toBeVisible();
   await expect(page.getByText(/Rozhodca: Dušan/)).toBeVisible();
   await expect(page.locator('.ref-table-queue-label', { hasText: 'PREBIEHA' }).first()).toBeVisible();
@@ -35,11 +35,11 @@ test('SCO-002 AC2: the list is grouped by table, a live match shows the referee 
 test('SCO-003 AC1: starting a match asks the name and the first server, with targets of at least 44 px, then opens the match', async ({ page }) => {
   await stubList(page, { tables: [{ id: 't2', label: '2', status: 'free', matches: [MATCH()] }], rest: [] });
   let sent: Record<string, unknown> | null = null;
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/start$/.test(url.pathname), async (route) => {
     sent = route.request().postDataJSON();
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await page.getByRole('button', { name: /Jozef Horváth/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -57,7 +57,7 @@ test('SCO-003 AC1: starting a match asks the name and the first server, with tar
 
 test('SCO-002 AC1: a session that ended sends the referee to the PIN screen', async ({ page }) => {
   await stubList(page, { code: 'UNAUTHORIZED' }, 401);
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
 });
 
@@ -66,7 +66,7 @@ test('SCO-002 AC3: a match whose lock expired is shown as expired and cannot be 
     tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH({ id: 'old', status: 'in_play', lock: 'expired', refereeName: 'Dušan', score: { currentSet: 1, pointsA: 1, pointsB: 0, setsA: 0, setsB: 0 } })] }],
     rest: [],
   });
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   const row = page.locator('li', { hasText: 'ZÁMOK VYPRŠAL' });
   await expect(row).toBeVisible();
   await expect(row.getByRole('button')).toHaveCount(1);
@@ -76,10 +76,10 @@ test('SCO-002 AC3: a match whose lock expired is shown as expired and cannot be 
 
 test('SCO-003 AC2: a start the server refuses as already live closes the sheet, says so in Slovak, and the list shows the match live', async ({ page }) => {
   await stubList(page, { tables: [{ id: 't2', label: '2', status: 'free', matches: [MATCH()] }], rest: [] });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
     route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'MATCH_ALREADY_LIVE', match: {} }) }),
   );
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await page.getByRole('button', { name: /Jozef Horváth/ }).click();
   await page.getByRole('dialog').getByLabel('MENO ROZHODCU').fill('Dušan Hudák');
   await page.getByRole('dialog').getByRole('radio', { name: 'Mária Kováčová' }).click();
@@ -111,7 +111,7 @@ test("SCO-002 AC1: every visible control on the list is at least 44 px, at phone
     tables: [{ id: "t1", label: "1", status: "free", matches: [MATCH()] }],
     rest: [],
   });
-  await page.goto("/referee");
+  await page.goto("/t/e2e/referee");
   await expect(page.getByRole("button", { name: /Jozef Horváth/ })).toBeVisible();
   await expectTargetsAtLeast44(page, "list");
   await page.getByRole("button", { name: /Jozef Horváth/ }).click();
@@ -121,7 +121,7 @@ test("SCO-002 AC1: every visible control on the list is at least 44 px, at phone
 
 test("SCO-003 AC1: the two names in the start sheet are on separate lines, not run together", async ({ page }) => {
   await stubList(page, { tables: [{ id: "t2", label: "2", status: "free", matches: [MATCH()] }], rest: [] });
-  await page.goto("/referee");
+  await page.goto("/t/e2e/referee");
   await page.getByRole("button", { name: /Jozef Horváth/ }).click();
   // The names stand in the two side columns (SCO-015 item 1).
   const names = page.getByRole("dialog").locator(".ref-side-name");
@@ -137,10 +137,10 @@ test("SCO-003 AC1: the two names in the start sheet are on separate lines, not r
 
 test("SCO-003 AC3: after a start, the match screen says the match has not started while the list still calls it, and never says in play", async ({ page }) => {
   await stubList(page, { tables: [{ id: "t2", label: "2", status: "free", matches: [MATCH()] }], rest: [] });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/start$/.test(url.pathname), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
   );
-  await page.goto("/referee");
+  await page.goto("/t/e2e/referee");
   await page.getByRole("button", { name: /Jozef Horváth/ }).click();
   await page.getByRole("dialog").getByLabel("MENO ROZHODCU").fill("Dušan Hudák");
   await page.getByRole("dialog").getByRole("radio", { name: "Mária Kováčová" }).click();
@@ -157,7 +157,7 @@ test('SCO-015 AC1, AC2, AC3, AC4: the start dialog sets the sides with the swap 
     sent = route.request().postDataJSON();
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await page.getByRole('button', { name: /Jozef Horváth/ }).click();
   const dialog = page.getByRole('dialog');
   const left = dialog.locator('[data-side="left"]');

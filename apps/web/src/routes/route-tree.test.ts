@@ -11,7 +11,7 @@ describe('I18N-001 AC1: no English developer page is a route', () => {
   it('I18N-001 AC1: the router has no /fonts-test route and the route file is gone', () => {
     const router = createRouter({ routeTree });
     expect(Object.keys(router.routesByPath)).not.toContain('/fonts-test');
-    expect(Object.keys(router.routesByPath)).toContain('/referee/pin');
+    expect(Object.keys(router.routesByPath)).toContain('/t/$tournamentId/referee/pin');
     expect(existsSync(resolve(__dirname, 'fonts-test.tsx'))).toBe(false);
   });
 });

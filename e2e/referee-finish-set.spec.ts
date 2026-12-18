@@ -108,10 +108,10 @@ async function stubScoring(page: Page, start: { points: [number, number]; lastSe
     loseConfirms: 0,
     refuseConfirm: null,
   };
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [matchOf(server)] }], rest: [] }) });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/(tap|undo|confirm-set)$/.test(url.pathname), async (route: Route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/(tap|undo|confirm-set)$/.test(url.pathname), async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
     const requestId = (await route.request().headerValue('x-request-id')) ?? '';
     const body = route.request().postDataJSON() as { seq: number; player?: 'A' | 'B' };
@@ -150,7 +150,7 @@ const undoButton = (page: Page) => page.getByRole('button', { name: 'Späť', ex
 
 test('SCO-006 AC1, AC3: the finishing point asks the set by itself; the question starts on the safe button, buttons are 44 px, and Cancel keeps the set open', async ({ page }) => {
   await stubScoring(page, { points: [10, 9], lastSeq: 20 });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panelA(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page)).toContainText('Set 1');
@@ -178,7 +178,7 @@ test('SCO-006 AC1, AC3: the finishing point asks the set by itself; the question
 test('SCO-006 AC2: Confirm stores the set and opens the next one at 0:0; a lost confirm answer is sent again with the same request id', async ({ page }) => {
   const server = await stubScoring(page, { points: [10, 9], lastSeq: 20 });
   server.loseConfirms = 1;
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panelA(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(confirmButton(page)).toBeEnabled();
@@ -194,7 +194,7 @@ test('SCO-006 AC2: Confirm stores the set and opens the next one at 0:0; a lost 
 
 test('SCO-006 AC3: Tab stays inside the question, Escape cancels it and focus goes back to Undo', async ({ page }) => {
   await stubScoring(page, { points: [10, 9], lastSeq: 20 });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panelA(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(confirmButton(page)).toBeEnabled();
@@ -214,7 +214,7 @@ test('SCO-006 AC3: Tab stays inside the question, Escape cancels it and focus go
 test('SCO-006 AC2: a refused confirm says the set was not stored, and the question waits for the visible button', async ({ page }) => {
   const server = await stubScoring(page, { points: [10, 9], lastSeq: 20 });
   server.refuseConfirm = 'STALE_VERSION';
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panelA(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(confirmButton(page)).toBeEnabled();

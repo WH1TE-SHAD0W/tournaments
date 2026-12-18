@@ -1,4 +1,5 @@
 "use client";
+import { useTournamentId } from "@/lib/tournament-path";
 
 import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -56,6 +57,7 @@ export function PlayerRegistration({
   testSiteKey = (import.meta as unknown as { env: { DEV?: boolean } }).env.DEV === true ? TURNSTILE_TEST_SITE_KEY : null,
 }: { testSiteKey?: string | null } = {}) {
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const { t } = useTranslation("registration");
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
@@ -252,9 +254,9 @@ export function PlayerRegistration({
         // It is also handed over in memory, so the confirmation page has it when the browser keeps nothing.
         handOverPersonalToken(token);
         storePersonalLink(token);
-        navigate({ to: "/register/confirmation" });
+        navigate({ to: "/t/$tournamentId/register/confirmation", params: { tournamentId } });
       } else {
-        navigate({ to: "/player" });
+        navigate({ to: "/t/$tournamentId/player", params: { tournamentId } });
       }
     } catch (err) {
       // No answer (connection lost, timeout, 429, 502 to 504): keep the token, so that trying again
@@ -319,12 +321,12 @@ export function PlayerRegistration({
   return (
     <main className="player-flow-shell min-h-screen bg-background text-foreground flex flex-col justify-between p-4 md:p-8">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-8">
-        <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/">
+        <Link className="brand flex items-center gap-2 font-bold text-xl min-h-11 -my-2" to="/t/$tournamentId/tables" params={{ tournamentId }}>
           <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
           <span>{t("brandName")}<span className="brand-period text-primary">{t("brandPeriod")}</span></span>
         </Link>
         <div className="register-top-label flex items-center gap-2 text-sm font-medium text-muted-foreground"><span className="register-live-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {t("title")}</div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/"><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
+        <Link className="register-back-link flex items-center gap-1 text-sm text-primary hover:underline min-h-11 -my-3" to="/t/$tournamentId/tables" params={{ tournamentId }}><ArrowLeft className="w-4 h-4" /> {t("liveTourney")}</Link>
       </header>
       <div className="registration-layout grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto w-full items-center">
         <section className="registration-intro flex flex-col gap-6">

@@ -68,7 +68,7 @@ function applyOnce(server: FakeServer, action: 'tap' | 'undo', body: { seq: numb
 
 async function stubScoring(page: Page, faults: Fault[] = [], listDelayMs = 0) {
   const server: FakeServer = { points: [0, 0], lastSeq: 0, version: 3, history: [], answers: new Map(), taps: 0, undos: 0, faults: [...faults], listDelayMs };
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     if (server.listDelayMs > 0) {
       const delay = server.listDelayMs;
       server.listDelayMs = 0;
@@ -76,7 +76,7 @@ async function stubScoring(page: Page, faults: Fault[] = [], listDelayMs = 0) {
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH(server)] }], rest: [] }) });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/(tap|undo)$/.test(url.pathname), async (route: Route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/(tap|undo)$/.test(url.pathname), async (route: Route) => {
     const action = new URL(route.request().url()).pathname.endsWith('/undo') ? 'undo' : 'tap';
     const requestId = (await route.request().headerValue('x-request-id')) ?? '';
     const body = route.request().postDataJSON() as { seq: number; player?: 'A' | 'B' };
@@ -116,7 +116,7 @@ const undoButton = (page: Page) => page.getByRole('button', { name: 'Späť', ex
 
 test('SCO-005 AC1, AC4: three quick taps count three points in order, targets are at least 44 px, and the long name wraps', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(panel(page)).toBeVisible();
   const box = await panel(page).boundingBox();
   // Layout rounds sub-pixels (a 44 px target can measure 43.9999): compare to two decimals.
@@ -133,7 +133,7 @@ test('SCO-005 AC1, AC4: three quick taps count three points in order, targets ar
 
 test('LIV-003 AC1: after a reload the list gives the server\'s score and sequence, and the next tap continues from it', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await panel(page).click();
   await expect(panel(page)).toHaveAccessibleName(/body 2/);
@@ -146,7 +146,7 @@ test('LIV-003 AC1: after a reload the list gives the server\'s score and sequenc
 
 test('LIV-003 AC3: a lost answer is said to be not confirmed yet, the point is sent again once and counted once', async ({ page }) => {
   const server = await stubScoring(page, [{ kind: 'abort', apply: true }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
   await expect(page.getByText(/Čaká na potvrdenie servera/)).toBeVisible();
@@ -159,7 +159,7 @@ test('LIV-003 AC3: a lost answer is said to be not confirmed yet, the point is s
 
 test('LIV-003 AC3: a 520 from a gateway is no answer: the point is sent again with the same request id and counted once', async ({ page }) => {
   const server = await stubScoring(page, [{ kind: 'status', status: 520, apply: false }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName(/body 1/);
@@ -169,7 +169,7 @@ test('LIV-003 AC3: a 520 from a gateway is no answer: the point is sent again wi
 
 test('LIV-003 AC3: a 503 with Retry-After is waited for and the point is sent again, counted once', async ({ page }) => {
   const server = await stubScoring(page, [{ kind: 'status', status: 503, headers: { 'Retry-After': '1' }, apply: false }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByText(/Odpoveď servera neprišla/)).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName(/body 1/);
@@ -179,7 +179,7 @@ test('LIV-003 AC3: a 503 with Retry-After is waited for and the point is sent ag
 
 test('LIV-003 AC2: a CONFLICT says the point did not count, and the screen shows the server\'s score', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   // The list is loaded first; then another tab takes the sequence number 1 without this page refetching.
   await expect(panel(page)).toBeVisible();
   server.lastSeq = 1;
@@ -191,14 +191,14 @@ test('LIV-003 AC2: a CONFLICT says the point did not count, and the screen shows
 
 test('SCO-004 AC4: a STALE_VERSION says the match changed and the taps did not count', async ({ page }) => {
   await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'STALE_VERSION', match: { version: 4, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByText(/Zápas sa medzitým zmenil/)).toBeVisible();
 });
 
 test('LIV-003 AC2: an INVALID_STATE stops the panels and says the point could not be entered', async ({ page }) => {
   await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'INVALID_STATE', match: { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByRole("alert").first()).toContainText("Bod sa nedal zapísať");
   await expect(panel(page)).toBeDisabled();
@@ -206,7 +206,7 @@ test('LIV-003 AC2: an INVALID_STATE stops the panels and says the point could no
 
 test('SCO-004 AC4: a 401 on a tap shows the session notice; the PIN page comes only after "Rozumiem"', async ({ page }) => {
   await stubScoring(page, [{ kind: 'status', status: 401, body: { code: 'UNAUTHORIZED' }, apply: false }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(page.getByRole("alert").first()).toContainText("Relácia rozhodcu skončila");
   await expect(page).toHaveURL(/\/referee\/match\/m1$/);
@@ -219,7 +219,7 @@ test('SCO-004 AC4: MATCH_LOCKED with three taps waiting says three did not count
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   const server = await stubScoring(page, [{ kind: 'status', status: 409, body: { code: 'MATCH_LOCKED', match: { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 0, pointsB: 0, lastTapSeq: 0 }, games: [] } }, apply: false, hold: held }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await panel(page).click();
   await panel(page).click();
@@ -232,7 +232,7 @@ test('SCO-004 AC4: MATCH_LOCKED with three taps waiting says three did not count
 
 test('SCO-003 AC3: opening right after a start shows the loading state, never a stale "not started"', async ({ page }) => {
   await stubScoring(page, [], 800);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(page.getByText('Načítavajú sa zápasy...')).toBeVisible();
   await expect(page.getByText(/Zápas ešte nebol spustený/)).toHaveCount(0);
   await expect(panel(page)).toBeVisible({ timeout: 10_000 });
@@ -242,7 +242,7 @@ test('SCO-005 AC4: leaving with a tap waiting asks first; "Zostať" stays, "Odí
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => (release = resolve));
   await stubScoring(page, [{ kind: 'hold', release: released }]);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await page.getByRole('link', { name: /Späť na zápasy/ }).click();
   await expect(page.getByText('Odísť z obrazovky?')).toBeVisible();
@@ -259,7 +259,7 @@ test.describe('TV size', () => {
 
   test('SCO-005 AC1, AC4 at TV size: the two panels sit side by side and fill the screen', async ({ page }) => {
     await stubScoring(page);
-    await page.goto('/referee/match/m1');
+    await page.goto('/t/e2e/referee/match/m1');
     const a = await panel(page).boundingBox();
     const b = await page.getByRole('button', { name: /Mária Kováčová/ }).boundingBox();
     expect(a!.y).toBeCloseTo(b!.y, 0);
@@ -273,7 +273,7 @@ test('SCO-005 AC4: a finished set takes no more taps and says confirming the set
   const server = await stubScoring(page);
   server.points = [11, 4];
   server.lastSeq = 15;
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(page.getByText(/Set je ukončený/)).toBeVisible();
   await expect(panel(page)).toBeDisabled();
   await noOverflow(page);
@@ -281,7 +281,7 @@ test('SCO-005 AC4: a finished set takes no more taps and says confirming the set
 
 test('SCO-008 AC1: Undo takes back the last point; the screen says so and the server counts one less', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await panel(page).click();
   await expect(panel(page)).toHaveAccessibleName(/body 2/);
@@ -296,7 +296,7 @@ test('SCO-008 AC1: while an undo is out the panels and Undo are off and the scre
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => (release = resolve));
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect(panel(page)).toHaveAccessibleName(/body 1/);
   await expect.poll(() => server.points).toEqual([1, 0]);
@@ -312,7 +312,7 @@ test('SCO-008 AC1: while an undo is out the panels and Undo are off and the scre
 
 test('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same request id and counted once', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect.poll(() => server.points).toEqual([1, 0]);
   server.faults.push({ kind: 'abort', apply: true });
@@ -325,7 +325,7 @@ test('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same r
 test('SCO-008 AC1: Undo is a 44 px target at phone size', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 900, 'the TV project checks the layout at TV size');
   await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   const box = await undoButton(page).boundingBox();
   expect(Math.round(box!.height * 100) / 100).toBeGreaterThanOrEqual(44);
   expect(Math.round(box!.width * 100) / 100).toBeGreaterThanOrEqual(44);
@@ -335,7 +335,7 @@ test('SCO-008 AC1, SCO-005 AC4: with an undo waiting, "Späť na zápasy" asks f
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => (release = resolve));
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panel(page).click();
   await expect.poll(() => server.points).toEqual([1, 0]);
   server.faults.push({ kind: 'hold', release: released });
@@ -352,7 +352,7 @@ test('SCO-008 AC1, SCO-005 AC4: with an undo waiting, "Späť na zápasy" asks f
 
 test('SCO-008 AC1: Undo at the start says there is nothing to take back, and the screen carries on', async ({ page }) => {
   const server = await stubScoring(page);
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await undoButton(page).click();
   await expect(page.getByText('Nie je čo vrátiť.')).toBeVisible();
   await expect(undoButton(page)).toBeEnabled();
@@ -366,7 +366,7 @@ test.describe('SCO-008 AC1 at TV size', () => {
 
   test('SCO-008 AC1 at TV size: Undo sits below the panels on the same screen and takes back a point', async ({ page }) => {
     const server = await stubScoring(page);
-    await page.goto('/referee/match/m1');
+    await page.goto('/t/e2e/referee/match/m1');
     await panel(page).click();
     await expect.poll(() => server.points).toEqual([1, 0]);
     await undoButton(page).click();

@@ -12,7 +12,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-001 One public site per tournament, with tabs
 - **Status:** accepted
-- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; the Tables and Playoffs tabs remain
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); items 5 and 6, server side (`/api/public/t/<id>/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` in `apps/server/src/modules/public/routes.ts`; an unknown id is `404`; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`): #1028; item 4, the site under `/t/<id>/` (the tabs, TV, registration and the personal link in `apps/web/src/routes/t.$tournamentId.*`, every API call scoped by `apps/web/src/lib/tournament-path.ts`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `apps/web/src/lib/tournament-path.test.ts`): #1030; the Tables and Playoffs tabs remain
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
@@ -24,7 +24,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   6. Default: the public read endpoints of a tournament live under `/api/public/t/<id>/…`.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: owner's decision
   (multi-tournament platform): items 4 and 5 added; the site moves under `/t/<id>/`.
-  2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028.
+  2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
 
 ### DSH-002 Tables tab
 - **Status:** implemented
@@ -126,15 +126,15 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   default, 2026-12-18.
 
 ### DSH-010 An unknown tournament shows a not-found screen
-- **Status:** accepted
-- **Delivered by:** #1026 (items 1 and 2, API side for the tournament itself: `GET /api/public/tournaments/:tournamentId` answers `404 NOT_FOUND` for an unknown or deleted id and keeps answering for an archived one); the per-tournament public endpoints (#1027, #1028) and the screen (#1030) wait for their issues
+- **Status:** implemented
+- **Delivered by:** #1026 (items 1 and 2, API side for the tournament itself: `GET /api/public/tournaments/:tournamentId` answers `404 NOT_FOUND` for an unknown or deleted id and keeps answering for an archived one); the per-tournament public endpoints by #1027 and #1028; the screen by #1030 (`apps/web/src/features/tournament-site/NotFoundScreen.tsx`, `TournamentGate.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/tournament-not-found.spec.ts`)
 - **Acceptance:**
   1. Any `/t/<id>/…` page whose ID is unknown or belongs to a deleted tournament shows a not-found
      screen that reveals nothing else, and the public endpoints answer `404` (`NOT_FOUND`).
   2. An archived tournament is not "not found": its pages keep working (ADM-012 item 1).
   3. Default: the not-found screen links to `/turnaje`.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 3 settled by
-  default, 2026-12-18.
+  default, 2026-12-18. 2026-12-18: the screen delivered by #1030; implemented.
 
 ### DSH-011 `/navod` walks the organiser, the player and the referee through the day
 - **Status:** implemented

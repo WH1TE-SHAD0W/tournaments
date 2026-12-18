@@ -189,7 +189,7 @@ describe('SCO-007 AC1 to AC3: a whole match from the scoring screen to the list,
     fireEvent.click(confirmFinish);
 
     // AC3: the answer is the stored result, and the screen goes back to the list.
-    await rtl.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee', ignoreBlocker: true }), { timeout: 15_000 });
+    await rtl.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }), { timeout: 15_000 });
     // AC2 (checked for the finish in the database): the match is completed with the winner, and its live row is gone.
     const [row] = await database.db.select().from(matchesTable).where(eq(matchesTable.id, matchId));
     expect(row).toMatchObject({ status: 'completed', winnerId: playerIds[0] });

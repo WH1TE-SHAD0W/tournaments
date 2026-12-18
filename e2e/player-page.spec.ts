@@ -38,7 +38,7 @@ function answer(over: Body = {}): Body {
 /** What the mock answers: `current` is the body and `status` its code; the test changes them to move the server on. */
 async function serve(page: Page, current: { body: Body; status?: number }) {
   let hits = 0;
-  await page.route(/\/api\/player\?/, async (route: Route) => {
+  await page.route(/\/api\/public\/t\/e2e\/player\?/, async (route: Route) => {
     hits += 1;
     await route.fulfill({ status: current.status ?? 200, contentType: 'application/json', body: JSON.stringify(current.body) });
   });
@@ -90,7 +90,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
     const current = { body: answer({ matches: Array.from({ length: 10 }, (_, i) => match(`m${i + 1}`, { round: i + 1, status: 'completed', winner: 'opponent', setsWon: 1, setsLost: 3, sets: [{ mine: 9, theirs: 11 }, { mine: 11, theirs: 4 }] })) }) };
     await serve(page, current);
 
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Jakub Kováč' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Zápasy' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Zápasy' }).locator('article')).toHaveCount(10);
@@ -105,7 +105,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
 
   test('DSH-006 AC1: the group name is printed as the server gives it, once; the own row is marked TY', async ({ page }) => {
     await serve(page, { body: answer() });
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Jakub Kováč' })).toBeVisible();
     await expect(page.getByText('Skupina A').first()).toBeVisible();
     await expect(page.getByText('Skupina Skupina')).toHaveCount(0);
@@ -116,7 +116,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
   test('DSH-006 AC1: before any match is played the place is not known yet, and no one is "tied"', async ({ page }) => {
     const standings = [1, 2, 3].map((p) => ({ ...standing(1, `p-${p}`, `Hráč ${p}`), tied: true, played: 0, won: 0, lost: 0, points: 0 }));
     await serve(page, { body: answer({ group: { id: 'g-a', name: 'Skupina A', position: 1, tied: true, standings }, matches: [] }) });
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     await expect(page.getByText('Poradie zatiaľ nie je známe.')).toBeVisible();
     await expect(page.getByText(/Delíš sa o/)).toHaveCount(0);
   });
@@ -126,7 +126,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
     const current = { body: answer({ player: { name: longName, withdrawn: false }, called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }) };
     await serve(page, current);
 
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     const banner = page.getByRole('region', { name: 'TVOJ ZÁPAS JE VYHLÁSENÝ' });
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Stôl 4');
@@ -145,7 +145,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
     const current = { body: answer({ matches: [match('m2', { status: 'scheduled', tableId: 't2', opponent: { id: 'p-eva', name: 'Eva Hudáková' } })] }) };
     await serve(page, current);
 
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Jakub Kováč' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'TVOJ ZÁPAS JE VYHLÁSENÝ' })).toHaveCount(0);
 
@@ -165,7 +165,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
     const current = { body: answer({ called: { matchId: 'm2', tableLabel: null, opponent: null } }) };
     await serve(page, current);
 
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     const banner = page.getByRole('region', { name: 'TVOJ ZÁPAS JE VYHLÁSENÝ' });
     await expect(banner).toContainText('Stôl ešte nie je určený');
     await expect(banner).toContainText('Súper ešte nie je známy');
@@ -174,7 +174,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
   test('DSH-006 AC2: when the refresh fails the banner says inside it that the call may be old', async ({ page }) => {
     const current: { body: Body; status?: number } = { body: answer({ called: { matchId: 'm2', tableLabel: '2', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }) };
     await serve(page, current);
-    await page.goto(`/player?token=${TOKEN}`);
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
     const banner = page.getByRole('region', { name: 'TVOJ ZÁPAS JE VYHLÁSENÝ' });
     await expect(banner).toBeVisible();
     await expect(banner).not.toContainText('Údaje môžu byť zastarané');
@@ -196,7 +196,7 @@ test.describe('the player page keeps its contrast in both themes', () => {
           matches: [match('m2', { status: 'called', called: true, tableId: 't2', tableLabel: '2' })],
         }),
       });
-      await page.goto(`/player?token=${TOKEN}`);
+      await page.goto(`/t/e2e/player?token=${TOKEN}`);
       await page.evaluate((t) => {
         document.documentElement.classList.remove('light', 'dark');
         document.documentElement.classList.add(t);

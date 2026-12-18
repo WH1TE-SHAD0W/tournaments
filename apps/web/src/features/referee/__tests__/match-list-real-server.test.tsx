@@ -146,7 +146,7 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
     fireEvent.click((await screen.findByText(/Jozef Horváth/)).closest('button')!);
     await screen.findByRole('dialog');
     await startFromSheet('Dušan Hudák', 'Mária Kováčová');
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: ids.called } }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: ids.called } }));
     const [row] = await database.db.select().from(matchesTable).where(eq(matchesTable.id, ids.called));
     expect(row.status).toBe('in_play');
     expect(row.refereeName).toBe('Dušan Hudák');
@@ -157,7 +157,7 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
     renderList();
     const open = await screen.findByText('list.own_open');
     fireEvent.click(open.closest('button')!);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: ids.called } });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/match/$id', params: { tournamentId: '', id: ids.called } });
     expect(screen.queryByRole('dialog')).toBeNull();
   }, 30_000);
 
@@ -188,6 +188,6 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
   it('SCO-002 AC1: without a referee session the real server answers 401 and the screen goes back to the PIN', async () => {
     cookie = '';
     renderList();
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/pin', replace: true }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee/pin', params: { tournamentId: '' }, replace: true }));
   }, 30_000);
 });

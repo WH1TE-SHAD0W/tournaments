@@ -25,15 +25,19 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   await page.route('**/api/config', (route) =>
     route.fulfill({ json: { turnstileSiteKey: null, sentryDsn: null } }),
   );
-  // `/tables` opens the public tables tab, whose header reads the tournament (`/` is the start page, DSH-008). Answer it too, or the dev
+  // `/t/e2e/tables` opens the public tables tab, whose header reads the tournament (`/` is the start page, DSH-008). Answer it too, or the dev
   // proxy's 500 (no API server here) lands in the console at a random moment.
-  await page.route('**/api/public/tournament', (route) =>
+  await page.route('**/api/public/t/e2e/tournament', (route) =>
     route.fulfill({ json: { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] } }),
   );
+  // The tournament's site first asks whether the tournament exists (DSH-010).
+  await page.route('**/api/public/tournaments/e2e', (route) =>
+    route.fulfill({ json: { id: 'e2e', name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' } }),
+  );
   // The Tables tab (DSH-002) reads every table at start-up; with no tables there is nothing more to load.
-  await page.route(/\/api\/public\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
+  await page.route(/\/api\/public\/t\/e2e\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
 
-  const response = await page.goto('/tables');
+  const response = await page.goto('/t/e2e/tables');
   expect(response?.ok()).toBe(true);
 
   await expect(page.locator('#root')).toBeAttached();

@@ -176,6 +176,8 @@ describe('PLT-010 AC2: API, WebSocket, auth and personal-link requests are never
     ['a password-reset link', `${ORIGIN}/admin/reset-password?token=synthetic-token`, 'navigate'],
     ['an e-mail check link', `${ORIGIN}/admin/verify-email?token=synthetic-token`, 'navigate'],
     ['an old confirmation link', `${ORIGIN}/register/confirmation/synthetic-token`, 'navigate'],
+    ["a tournament's personal link (#1030)", `${ORIGIN}/t/t1/player?token=synthetic-token`, 'navigate'],
+    ["a tournament's old confirmation link (#1030)", `${ORIGIN}/t/t1/register/confirmation/synthetic-token`, 'navigate'],
     ['the worker script', `${ORIGIN}/sw.js`, 'cors'],
   ] as const;
 

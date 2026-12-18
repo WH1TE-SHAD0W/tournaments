@@ -17,7 +17,7 @@ interface FakeState {
 
 async function stub(page: Page, state: FakeState): Promise<void> {
   let signedIn = false;
-  await page.route((url) => url.pathname === '/api/referee/signin', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/signin', async (route) => {
     const body = route.request().postDataJSON() as { pin?: string };
     if (body.pin === PIN) {
       signedIn = true;
@@ -26,7 +26,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
     }
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
   });
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     if (!signedIn) {
       await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
       return;
@@ -56,7 +56,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
       }),
     });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/correct$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/correct$/.test(url.pathname), async (route) => {
     const raw = (route.request().postDataJSON() ?? {}) as { sets: { pointsA: number; pointsB: number }[] };
     if (state.mode === 'stale') {
       await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'STALE_VERSION' }) });
@@ -72,7 +72,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
 }
 
 async function signInToList(page: Page): Promise<void> {
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
   await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
