@@ -26,8 +26,10 @@ export const addPlayerSchema = z.object({
 
 export const editPlayerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80, 'Name must be at most 80 characters').optional(),
-  age: z.number().int().min(4).max(100).optional(),
-  sex: z.string().min(1).optional(),
+  // PRV-003: after the event a player has no age or sex, and the form sends them back empty (null or a
+  // blank). editPlayer checks the add form's limits only for a value that CHANGES, as for phone and email.
+  age: z.preprocess(blankToNull, z.number().int().nullable().optional()),
+  sex: z.preprocess(blankToNull, z.string().trim().max(20).nullable().optional()),
   // Same limits as the add form, but enforced in editPlayer only for a value that CHANGES, so a
   // player with older data can still be edited when the form sends these fields back unchanged.
   phone: z.string().max(254).optional().nullable(),
