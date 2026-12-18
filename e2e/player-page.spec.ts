@@ -22,7 +22,7 @@ function match(id: string, over: Body = {}): Body {
 
 function answer(over: Body = {}): Body {
   return {
-    player: { name: 'Jakub Kováč', withdrawn: false },
+    player: { id: 'p-self', name: 'Jakub Kováč', withdrawn: false },
     division: { id: 'd-m', name: 'Muži', stage: 'group_stage' },
     group: {
       id: 'g-a', name: 'Skupina A', position: 2, tied: false,
@@ -123,7 +123,7 @@ test.describe('DSH-006 AC1, TAB-005 AC2: the player page', () => {
 
   test('TAB-005 AC2: a long name wraps and the called banner stays in the first screen of the page', async ({ page }, testInfo) => {
     const longName = 'Katarína Molnárová-Hudáčková Mária Kováčová-Szabová Zuzana Balážová';
-    const current = { body: answer({ player: { name: longName, withdrawn: false }, called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }) };
+    const current = { body: answer({ player: { id: 'p-self', name: longName, withdrawn: false }, called: { matchId: 'm2', tableLabel: '4', opponent: { id: 'p-eva', name: 'Eva Hudáková' } } }) };
     await serve(page, current);
 
     await page.goto(`/t/e2e/player?token=${TOKEN}`);
@@ -216,4 +216,23 @@ test.describe('the player page keeps its contrast in both themes', () => {
       }
     });
   }
+});
+
+test.describe('BUF-008: the QR card on the player page', () => {
+  test('BUF-008 AC1: "Tvoj QR kód" is large enough to scan on the phone, asks for brightness, with no sideways scrolling', async ({ page }) => {
+    await serve(page, { body: answer() });
+    await page.goto(`/t/e2e/player?token=${TOKEN}`);
+    const card = page.getByRole('region', { name: 'Tvoj QR kód' });
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeVisible();
+    const code = card.getByRole('img', { name: 'QR kód hráča pre bufet' });
+    await expect(code).toBeVisible();
+    const box = await code.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(200);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(200);
+    await expect(card.getByText('Pri skenovaní zvýš jas obrazovky.')).toBeVisible();
+    expect(await card.innerHTML()).not.toContain(TOKEN);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });

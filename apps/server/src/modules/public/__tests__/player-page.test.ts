@@ -137,14 +137,15 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
   it('REG-003 AC3 / DSH-006 AC1: the page shows name, division, group position and standings, and the player\'s matches with opponent, round, status, table, sets and winner', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      await seedJanScenario(db);
+      const { jan } = await seedJanScenario(db);
       const res = await createApp({ db }).request(`/api/player?token=${TOKEN}`);
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('no-store');
       const text = await res.text();
       const body = JSON.parse(text);
       expectPublicResponse(body, publicPlayerPageSchema);
-      expect(body.player).toEqual({ name: 'Ján Mrkvička', withdrawn: false });
+      // BUF-008 item 3: the page carries the player's own (already public) id, which the card draws as a QR.
+      expect(body.player).toEqual({ id: jan, name: 'Ján Mrkvička', withdrawn: false });
       expect(body.division).toEqual({ id: 'd-m', name: 'Muži', stage: 'group_stage' });
       expect(body.group.name).toBe('Skupina A');
       expect(body.group.position).toBe(1);
@@ -240,10 +241,10 @@ describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal lin
     const { db, cleanup } = await createTestDatabase();
     try {
       await seedBase(db);
-      await addPlayer(db, 'Ján Mrkvička', { token: TOKEN, divisionId: null });
+      const jan = await addPlayer(db, 'Ján Mrkvička', { token: TOKEN, divisionId: null });
       const body = await (await createApp({ db }).request(`/api/player?token=${TOKEN}`)).json() as PublicPlayerPage;
       expectPublicResponse(body, publicPlayerPageSchema);
-      expect(body).toEqual({ player: { name: 'Ján Mrkvička', withdrawn: false }, division: null, group: null, matches: [], nextMatch: null, called: null });
+      expect(body).toEqual({ player: { id: jan, name: 'Ján Mrkvička', withdrawn: false }, division: null, group: null, matches: [], nextMatch: null, called: null });
     } finally {
       await cleanup();
     }
