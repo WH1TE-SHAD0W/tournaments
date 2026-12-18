@@ -106,7 +106,7 @@ async function computeDivisionSuggestion(
   );
   const openDivisionIds = new Set(openDivisions.map((d) => d.id));
 
-  const allPlayers = await getAdminPlayers(db);
+  const allPlayers = await getAdminPlayers(db, {}, tournamentId);
   const activePlayers = allPlayers.filter((p) => p.status === 'active');
 
   const eligiblePlayers = activePlayers.filter((p) => {
@@ -241,7 +241,7 @@ async function generateDivisionGroupsAndDraw(
     throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
   }
 
-  const playersList = await getAdminPlayers(tx, { status: 'active' });
+  const playersList = await getAdminPlayers(tx, { status: 'active' }, div.tournamentId);
   const divisionPlayers = playersList.filter((p) => p.divisionId === div.id);
   const playerIds = divisionPlayers.map((p) => p.id);
 
@@ -636,7 +636,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // Find all players in source divisions
-        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const allPlayers = await getAdminPlayers(tx as unknown as Db, {}, targetDivision.tournamentId);
         const sourcePlayerIds = allPlayers
           .filter((p) => p.divisionId && uniqueSourceIds.includes(p.divisionId))
           .map((p) => p.id);
@@ -675,7 +675,7 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // Verify players belong to sourceDivisionId
-        const allPlayers = await getAdminPlayers(tx as unknown as Db);
+        const allPlayers = await getAdminPlayers(tx as unknown as Db, {}, sourceDivision.tournamentId);
         const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
         for (const pid of input.playerIds) {
           const p = playerMap.get(pid);
@@ -998,7 +998,7 @@ export function createDivisionsService(): DivisionsService {
         const now = isStarting ? new Date() : current.startTime;
 
         if (isStarting) {
-          const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' });
+          const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
           const divisionPlayers = playersList.filter((p) => p.divisionId === id);
           if (divisionPlayers.length > 0) {
             // Keep every existing place; only players without one are drawn in.
@@ -1100,7 +1100,7 @@ export function createDivisionsService(): DivisionsService {
         throw new AppError(404, ERROR_CODES.NOT_FOUND);
       }
 
-      const playersList = await getAdminPlayers(db, { status: 'active' });
+      const playersList = await getAdminPlayers(db, { status: 'active' }, div.tournamentId);
       const divisionPlayers = playersList.filter((p) => p.divisionId === divisionId);
       const playerCount = divisionPlayers.length;
 
@@ -1443,7 +1443,7 @@ export function createDivisionsService(): DivisionsService {
           // current active players, under the names the draw uses, so the draw reuses them.
           // Until a draw has run, create every group the current player count needs that is still missing.
           if (!(await isDivisionDrawn(txDb, div))) {
-            const activeCount = (await getAdminPlayers(txDb, { status: 'active' })).filter((p) => p.divisionId === div.id).length;
+            const activeCount = (await getAdminPlayers(txDb, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === div.id).length;
             refuseStraightToBracket(div, activeCount);
             const sizes = rules.groupSizes(activeCount, { targetSize: div.groupSize, groupCount: effectiveGroupCount(div, activeCount) });
             for (let i = 0; i < sizes.length; i++) {
@@ -1574,7 +1574,7 @@ export function createDivisionsService(): DivisionsService {
 
         // Every active player of the division needs a place before the groups lock: groups that exist
         // only because some players were placed must be completed by a draw or a start first.
-        const activeInDivision = (await getAdminPlayers(tx as unknown as Db, { status: 'active' })).filter((p) => p.divisionId === divisionId);
+        const activeInDivision = (await getAdminPlayers(tx as unknown as Db, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === divisionId);
         const placedRows = await tx
           .select({ playerId: groupMemberships.playerId })
           .from(groupMemberships)
