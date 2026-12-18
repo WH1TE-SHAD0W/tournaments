@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../../lib/errors.js';
 import type { DbTransaction } from '../../lib/events.js';
+import type { IdempotencyService } from '../idempotency/service.js';
 import { liveMatchStates } from './live-schema.js';
 import { games, matches, type Match } from './schema.js';
 
@@ -195,4 +196,45 @@ export async function runMatchMutation<T>(
     }
     throw err;
   }
+}
+
+/** Where a mutation's reply is stored: the request's idempotency service, its request id and its route (PLT-001 AC2). */
+export interface StoredReplyScope {
+  service: IdempotencyService;
+  requestId: string;
+  route: string;
+}
+
+/**
+ * `runMatchMutation`, but the reply is stored INSIDE the mutation's transaction (LIV-003 AC3, PLT-001 AC2, #362): the
+ * stored answer and the change commit together, so a repeat of the request id never finds a change without its answer.
+ * A conflict is an answer too: it is stored as the 409 with the committed state. `mutate` must therefore raise its
+ * conflicts before its first write, because a conflict keeps what was written before it. Any other error rolls
+ * everything back and stores nothing, so the phone can retry with the same request id.
+ */
+export async function runStoredMatchMutation<T>(
+  db: Db,
+  scope: StoredReplyScope,
+  mutate: (tx: DbTransaction) => Promise<T>,
+): Promise<MatchMutationResult<T>> {
+  return db.transaction(async (tx) => {
+    const txDb = tx as unknown as Db;
+    const answer = await scope.service.checkAndStore(
+      scope.requestId,
+      scope.route,
+      async () => {
+        try {
+          return { status: 200, body: await mutate(tx) };
+        } catch (err) {
+          if (!(err instanceof MatchConflictError)) throw err;
+          const match = await readRefereeMatchStateIn(txDb, err.matchId);
+          if (!match) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+          return { status: 409, body: { code: err.code, match } satisfies MatchConflictBody };
+        }
+      },
+      txDb,
+    );
+    if (answer.status === 409) return { ok: false, status: 409, body: answer.body as MatchConflictBody };
+    return { ok: true, value: answer.body as T };
+  });
 }

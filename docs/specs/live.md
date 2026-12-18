@@ -34,8 +34,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`.
 
 ### LIV-003 Taps are applied strictly in order, once
-- **Status:** accepted
-- **Delivered by:** items 1, 2 and 4 by #340 and #381 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`, the lock check in `live-guard.ts`); item 3 waits for the stored reply inside the transaction (#362)
+- **Status:** implemented
+- **Delivered by:** items 1, 2 and 4 by #340 and #381 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`, the lock check in `live-guard.ts`); item 3 by #362 (the reply is stored in the tap's own transaction, `runStoredMatchMutation` in `match-version.ts`)
 - **Acceptance:**
   1. Each tap carries the match id, a per-match sequence number and the device id.
   2. The server applies a tap only if its sequence number is the next one for that match; an

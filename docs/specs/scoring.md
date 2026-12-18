@@ -143,7 +143,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-009 Timeout
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 (the countdown on the phone and the TV card) waits for its issue
 - **Acceptance:**
   1. The Timeout button starts a one-minute countdown shown full-screen on the referee's phone and on
      that table's TV card.

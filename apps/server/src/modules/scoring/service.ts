@@ -93,6 +93,7 @@ export { confirmSetForMatch, confirmSetBodySchema, type ConfirmSetInput, type Co
 export { takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, adminTakeoverBodySchema, type TakeoverInput, type AdminTakeoverInput, type TakeoverResult } from './takeover.js';
 export { applyTap, tapBodySchema, type TapInput, type TapResult } from './tap.js';
 export { applyUndo, undoBodySchema, type UndoInput, type UndoReply } from './undo.js';
+export { applyTimeout, timeoutBodySchema, TIMEOUT_DURATION_MS, type TimeoutInput, type TimeoutReply, type TimeoutAction } from './timeout.js';
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';

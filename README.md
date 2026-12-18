@@ -77,10 +77,10 @@ full acceptance criteria.
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
+  - `LIV-003` (items 1 to 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); the reply for a repeated request id is stored in the tap's own transaction (`runStoredMatchMutation` in `apps/server/src/modules/scoring/match-version.ts`).
   - `LIV-007` (items 1, 2): Finishing a set writes its Game row and audit entry in one transaction with its events, and does not move the queue; finishing a match writes the winner and status, moves the queue up and removes the live row, in one transaction with its events. A match is finished under the tournament's queue lock (`apps/server/src/modules/scoring/confirm-set.ts`, `finish-match.ts`).
   - `LIV-009` (items 1, 2): Two server instances deliver every event; a reconnecting screen loads the table's snapshot and continues from the next event (`apps/server/src/modules/live/`, `apps/web/src/lib/live/`).
 - **Partially delivered (remaining items await their issues):**
-  - `LIV-003` (items 1, 2, 4): Taps are applied strictly in order, by device and sequence number (`apps/server/src/modules/scoring/tap.ts`); a device without the lock is refused with the state, and the lock runs out after 2 minutes (SCO-004: `live-guard.ts`, `takeover.ts`); item 3, the stored reply for a repeated request id, awaits #705.
   - `LIV-005` (items 1, 2): `GET /api/public/tables/:id` gives one table's state with the sequence number it reflects; the screen loads it after `subscribed` and reloads it after a gap or a resync (`apps/server/src/modules/live/snapshot.ts`, `apps/web/src/lib/live/snapshot-loader.ts`); item 3, the referee device, awaits its issue.
 
 #### Referee scoring ([`docs/specs/scoring.md`](docs/specs/scoring.md))
@@ -92,6 +92,7 @@ full acceptance criteria.
 - **Partially delivered (remaining items await their issues):**
   - `SCO-003` (items 1, 2): The start sheet (name, first server, "Začať zápas") and the refusals (`StartSheet.tsx`, `MatchList.tsx`); item 3, the referee name shown on TV, awaits the TV screen. The scoring screen itself (#368, with Undo from #387) is built, and so is the finish of a won match (SCO-007, #408); who serves is not on it yet.
   - `SCO-004` (items 1, 2, 4): a match lock runs out 2 minutes after the database's clock and every accepted action extends it; a takeover after confirmation (or of an expired lock) moves the lock and is audited; the old device is refused with `MATCH_LOCKED` and the state (`apps/server/src/modules/scoring/live-guard.ts`, `takeover.ts`). Item 3, the admin takeover, is mounted under `/api/admin/matches` (`createAdminMatchRoutes`); the confirmation screen awaits its web issue.
+  - `SCO-009` (items 2, 3, server part): `POST /api/referee/matches/:id/timeout/start` starts the one-minute timeout and `/timeout/cancel` cancels it early; the end time is set from the server clock and kept only in the live row, each action sends a score event and writes one audit entry (`apps/server/src/modules/scoring/timeout.ts`); the countdown on the referee's phone and the TV card (item 1) awaits its web issue.
   - `SCO-010` (item 1, server part): `POST /api/referee/matches/:id/walkover` records a walkover for either player on a match that has not started: status `walkover`, the flagged default (sets needed, no points), the table freed and its queue moved on, one audit entry (`apps/server/src/modules/scoring/walkover.ts`); the confirmation and the referee screen await their web issue, a retirement is item 2, and playoff progression is not part of it yet.
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))
