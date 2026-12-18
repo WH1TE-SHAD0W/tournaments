@@ -3,7 +3,7 @@ import '../players/players.css';
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, Download, FileText, Layers, Table2, Trophy } from 'lucide-react';
+import { CircleAlert, Download, FileText, Layers, Printer, Table2, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
@@ -19,6 +19,7 @@ import {
   saveFile,
   type DivisionFile,
   type ExportDivision,
+  type ServerFile,
 } from './exports-api';
 
 /** The screen's own texts for the codes an export can answer; any other code gets the shared error text. */
@@ -59,8 +60,8 @@ function useFileAction() {
 /**
  * The admin's exports (ADM-007) and diploma printing (ADM-008), ported from the prototype's `ExportView`
  * (admin-screens.tsx). The server builds every file from the database (the prototype built CSVs in the browser):
- * one card for the CSV of all matches, then one card per division with its placings CSV and its results PDF. A
- * division's files exist only once its final placings are fixed, so until then its card says so and
+ * one card for the CSV of all matches, then one card per division with its placings CSV, its results PDF and its
+ * diplomas. A division's files exist only once its final placings are fixed, so until then its card says so and
  * its buttons are off. The players, issues and audit CSVs of the prototype are not built (not in ADM-007; a players
  * file would hold age and sex).
  */
@@ -151,12 +152,38 @@ function MatchesCard() {
   );
 }
 
-/** One division: its placings CSV and results PDF (ADM-007 items 1 and 2). */
+/**
+ * ADM-008: show the diplomas PDF the server built, in a new tab, where the browser's viewer prints it. The tab is
+ * opened before the request (inside the click) so a pop-up blocker lets it through; if the browser still refuses it,
+ * the file is saved instead. On a refusal the empty tab is closed again.
+ */
+async function openForPrinting(load: () => Promise<ServerFile>): Promise<'opened' | 'saved'> {
+  const tab = window.open('', '_blank');
+  let file: ServerFile;
+  try {
+    file = await load();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  if (!tab) {
+    saveFile(file);
+    return 'saved';
+  }
+  const url = URL.createObjectURL(file.blob);
+  tab.location.href = url;
+  // The tab keeps the document it loaded; free the bytes once it has had time to read them.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'opened';
+}
+
+/** One division: its placings CSV and results PDF (ADM-007 items 1 and 2) and its diplomas (ADM-008). */
 function DivisionCard({ division }: { division: ExportDivision }) {
   const { t } = useTranslation('exports-screen');
   const queryClient = useQueryClient();
   const errorText = useErrorText();
   const { busy, error, run } = useFileAction();
+  const [saved, setSaved] = useState(false);
   const status = useQuery({
     queryKey: exportPlacingsKey(division.id),
     queryFn: () => fetchPlacingsStatus(queryClient, division.id),
@@ -167,6 +194,12 @@ function DivisionCard({ division }: { division: ExportDivision }) {
 
   const download = (file: Exclude<DivisionFile, 'diplomas'>) =>
     run(file, async () => saveFile(await fetchDivisionFile(queryClient, division.id, file)));
+  const printDiplomas = () =>
+    run('diplomas', async () => {
+      setSaved(false);
+      const outcome = await openForPrinting(() => fetchDivisionFile(queryClient, division.id, 'diplomas'));
+      setSaved(outcome === 'saved');
+    });
 
   const state = (() => {
     if (status.isPending) {
@@ -196,9 +229,15 @@ function DivisionCard({ division }: { division: ExportDivision }) {
       <span className="admin-export-type">{t('division.type')}</span>
       <h2>{name}</h2>
       {state}
+      {ready && <p className="exports-hint">{t('division.diplomasHint')}</p>}
       {error && (
         <p className="exports-error" role="alert">
           {error}
+        </p>
+      )}
+      {saved && (
+        <p className="exports-hint" role="status">
+          {t('division.diplomasSaved')}
         </p>
       )}
       <div className="exports-actions">
@@ -221,6 +260,16 @@ function DivisionCard({ division }: { division: ExportDivision }) {
         >
           <FileText aria-hidden="true" />
           {busy === 'results' ? t('division.busy') : t('division.results')}
+        </button>
+        <button
+          type="button"
+          className="admin-secondary-button"
+          disabled={disabled}
+          aria-label={t('division.diplomasLabel', { division: name })}
+          onClick={() => void printDiplomas()}
+        >
+          <Printer aria-hidden="true" />
+          {busy === 'diplomas' ? t('division.busy') : t('division.diplomas')}
         </button>
       </div>
     </article>
