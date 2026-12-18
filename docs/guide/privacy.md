@@ -26,6 +26,24 @@ For a player (or a parent) who asks for their data to be deleted.
 
 Refusals and the details: [admin-delete-player.md](admin-delete-player.md).
 
+## Removing age, sex, phone and e-mail after the event
+PRV-003: once the event is over, nobody needs these four fields any more. Names and results stay in the tournament
+history until a player asks for deletion (above).
+- **When:** only once the tournament is **Completed** (or archived) and every one of its divisions is completed.
+- **What it removes, for every player of that tournament:** age, sex, phone and e-mail on the player record, the copies
+  of them in the audit log (registration, adding by hand, edits, withdrawals, moves) and the stored answers of earlier
+  requests that mention the player. Other tournaments' players are not touched.
+- **What stays:** names, statuses, groups, matches, standings, the bracket and final placings, and who did what and when
+  in the audit log. One audit entry records the removal, with counts only.
+- **Confirmation:** it runs only when the request confirms it explicitly. The console button for it is #443, not built
+  yet; until then it is the server route below.
+- **Server routes** (owner of the tournament or a platform admin; anyone else gets "not found"):
+  `GET /api/admin/t/<id>/players/event-data` says whether it is offered (`available`, the `reason` when not:
+  `tournament_not_completed` or `divisions_not_completed`) and how many players still hold any of the four fields;
+  `POST /api/admin/t/<id>/players/event-data/remove` with a request id and `{ "confirm": true }` removes them and answers
+  the counts. Refused (`409`, `INVALID_STATE`) before the event is over. Sending it again is safe, and a later run
+  removes nothing more.
+
 Withdrawing a player is different: it keeps their record ([admin-withdraw-player.md](admin-withdraw-player.md)).
 
 ## When something goes wrong
@@ -37,6 +55,6 @@ Withdrawing a player is different: it keeps their record ([admin-withdraw-player
 - **A deletion cannot be undone.** Check the name in the dialog before you confirm.
 
 ## Not built yet
-- Removing age, sex, phone and e-mail of every player after the event (PRV-003: #438 on the server, #443 for the action).
+- The console button for removing age, sex, phone and e-mail after the event (PRV-003: #443); the server side is built.
 - Proving that backups taken after a deletion hold no trace of the player (PRV-004 item 2: #396). Backups themselves are
   not built yet either ([platform-operations.md](platform-operations.md)).

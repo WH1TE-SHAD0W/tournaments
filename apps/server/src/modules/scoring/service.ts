@@ -227,7 +227,7 @@ const STATUS_ORDER: Record<string, number> = { in_play: 0, called: 1, scheduled:
  */
 export async function listRefereeMatches(
   db: Db,
-  options: { deviceId?: string } = {},
+  options: { deviceId?: string; tournamentId?: string } = {},
 ): Promise<RefereeMatchList> {
   return db.transaction((tx) => listRefereeMatchesIn(tx as unknown as Db, options), {
     isolationLevel: 'repeatable read',
@@ -237,7 +237,7 @@ export async function listRefereeMatches(
 
 async function listRefereeMatchesIn(
   db: Db,
-  options: { deviceId?: string },
+  options: { deviceId?: string; tournamentId?: string },
 ): Promise<RefereeMatchList> {
   const pa = alias(players, 'player_a');
   const pb = alias(players, 'player_b');
@@ -286,6 +286,8 @@ async function listRefereeMatchesIn(
       and(
         inArray(matches.status, ['in_play', 'called', 'scheduled']),
         inArray(divisions.stage, ['group_stage', 'playoffs']),
+        // SCO-001 item 6: the signed-in tournament's matches only (left out: every tournament, as before #1029).
+        options.tournamentId === undefined ? undefined : eq(divisions.tournamentId, options.tournamentId),
         or(
           inArray(matches.status, ['in_play', 'called']),
           and(isNotNull(matches.tableId), ne(tables.status, 'out_of_service')),

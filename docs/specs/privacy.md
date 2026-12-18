@@ -34,15 +34,23 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-003 Age and sex are removed after the event
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 2 server side by #438 (`GET /api/admin/t/:tournamentId/players/event-data`, `POST …/event-data/remove`,
+  `apps/server/src/modules/registration/event-data.ts`, `removeEventDataFromAuditEntries` in `apps/server/src/modules/audit/service.ts`,
+  test `apps/server/src/modules/registration/__tests__/event-data.test.ts`); the console action with its confirmation waits for #443
 - **Acceptance:**
   1. When the tournament is completed and all its divisions are `completed`, the admin is offered an
      action that removes every player's age, sex, phone and email; it runs only with confirmation.
   2. Names and results stay until a player asks for deletion (PRV-004).
+- **Default:** the action is offered for a Completed tournament and for an Archived one (archiving only follows
+  Completed); a tournament with no divisions counts as having all of them completed. It removes the four fields for
+  every player of that tournament, whatever their status, together with their copies in audit entries and stored
+  request replies; other tournaments are untouched. Before that it is refused (`409`, `INVALID_STATE`). Running it again
+  removes nothing more.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. Phone and email added to item 1 by
   default (they have no use after the event); an admin action rather than an automatic job settled by
   default. 2026-12-14: owner's answer to `context.md` §8 item 8 (#46, option a): age is removed with
-  sex, phone and email, as written.
+  sex, phone and email, as written. 2026-12-18: settled by default (#438): offered for Completed and Archived
+  tournaments, per tournament, for every player whatever their status; audit copies and stored replies cleared too.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** implemented

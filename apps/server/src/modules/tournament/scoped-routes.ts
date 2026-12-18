@@ -10,6 +10,7 @@ import { createAuditRoutes } from '../audit/routes.js';
 import { createAdminExportRoutes } from '../admin/routes.js';
 import { createExportsRoutes } from '../exports/routes.js';
 import { createAdminMatchRoutes } from '../scoring/routes.js';
+import { createTournamentRoutes } from './routes.js';
 
 /**
  * `/api/admin/t/:tournamentId/*`: the console routes about one tournament (ADM-011 items 3 and 4,
@@ -17,7 +18,7 @@ import { createAdminMatchRoutes } from '../scoring/routes.js';
  * admin pass and anyone else gets `404 NOT_FOUND`; each handler reads the checked row with
  * `c.get('tournament')` and scopes every query by its id. The module routers are added here by the
  * issues that move them per tournament (#1027: players, divisions; #1028: tables, flags, playoffs,
- * audit, exports, matches); app.ts mounts this router once.
+ * audit, exports, matches; #1029: tournament settings and PIN); app.ts mounts this router once.
  */
 export function createTournamentScopedRoutes(db: Db) {
   return (
@@ -33,5 +34,7 @@ export function createTournamentScopedRoutes(db: Db) {
       .route('/export', createAdminExportRoutes(db))
       .route('/export', createExportsRoutes(db))
       .route('/matches', createAdminMatchRoutes(db))
+      // #1029: the details, settings, registration window and referee PIN of this tournament (ADM-002, ADM-004).
+      .route('/tournament', createTournamentRoutes(db))
   );
 }

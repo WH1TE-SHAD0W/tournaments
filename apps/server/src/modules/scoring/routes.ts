@@ -2,9 +2,10 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { Db } from '../../lib/db.js';
-import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
-import { requireInTournament } from '../../lib/tournament-scope.js';
+import { requireInTournament, tournamentOf } from '../../lib/tournament-scope.js';
+import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
@@ -25,6 +26,15 @@ export function createRefereeMatchRoutes(db: Db) {
       await next();
       c.header('Cache-Control', 'no-store');
     })
+    // SCO-001 item 6 (#1029): a match of another tournament than the one the referee signed in to is `401`, so the
+    // phone goes back to that tournament's PIN screen. An unknown match goes on to the handler's own 404.
+    .use('/:id/*', async (c, next) => {
+      const session = c.get('refereeSession' as never) as RefereeSessionData | undefined;
+      if (session === undefined) return next();
+      const owner = await tournamentOf(db, 'match', c.req.param('id'));
+      if (owner !== null && owner !== session.tournament) return errorResponse(c, 401, ERROR_CODES.UNAUTHORIZED);
+      return next();
+    })
     .get('/', async (c) => {
       // The device id comes in a header (a GET has no body); it is only compared, never echoed.
       const raw = c.req.header(DEVICE_ID_HEADER);
@@ -34,7 +44,9 @@ export function createRefereeMatchRoutes(db: Db) {
         if (!parsed.success) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'deviceId');
         deviceId = parsed.data;
       }
-      return c.json(await listRefereeMatches(db, { deviceId }));
+      // Only the signed-in tournament's matches (SCO-001 item 6).
+      const session = c.get('refereeSession' as never) as RefereeSessionData | undefined;
+      return c.json(await listRefereeMatches(db, { deviceId, tournamentId: session?.tournament }));
     })
     // SCO-003: the referee session middleware (outer router) comes first, then idempotency (a replay skips
     // everything after it), then validation, then the guarded start.

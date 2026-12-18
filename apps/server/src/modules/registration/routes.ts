@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema } from './validation.js';
+import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
 import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
@@ -47,20 +48,35 @@ export function createRegistrationRoutes(db: Db) {
       const status = c.req.query('status');
       const divisionId = c.req.query('divisionId');
       const q = c.req.query('q');
+      const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
+      return c.json({ players: playersList });
+    })
+    // PRV-003 item 1 (#438): whether removing age, sex, phone and email is offered, and how many players hold them.
+    .get('/event-data', async (c) => {
       try {
-        const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
-        return c.json({ players: playersList });
-      } catch (_err) {
+        return c.json(await getEventDataStatus(db, routeTournamentId(c)));
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+      }
+    })
+    // PRV-003 items 1 and 2: the removal itself, with a request id and `{ confirm: true }`; answers counts only.
+    .post('/event-data/remove', idempotency, validateRequest({ body: removeEventDataSchema }), async (c) => {
+      try {
+        const result = await removeEventData(db, actorOf(c), {
+          tournamentId: routeTournamentId(c),
+          requestId: c.req.header('x-request-id') || c.req.query('requestId'),
+          idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
+        });
+        return c.json(result);
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
         return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
       }
     })
     // REG-004 AC2: registered before '/:id' routes so 'duplicates' is never read as an id.
     .get('/duplicates', async (c) => {
-      try {
-        return c.json({ pairs: await listDuplicatePairs(db, routeTournamentId(c)) });
-      } catch (_err) {
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-      }
+      return c.json({ pairs: await listDuplicatePairs(db, routeTournamentId(c)) });
     })
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
@@ -73,7 +89,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .patch('/:id', idempotency, validateRequest({ body: editPlayerSchema }), async (c) => {
@@ -91,7 +108,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/:id/withdraw', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
@@ -116,7 +134,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
@@ -136,7 +155,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // PRV-004 items 1 and 3: delete a player's data. Admin-only (mounted under /api/admin/players), with a request id
@@ -154,7 +174,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/:id/accept', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
@@ -169,7 +190,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
@@ -183,7 +205,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/import/execute', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
@@ -202,7 +225,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     });
 }
@@ -244,14 +268,10 @@ export function createPublicRegistrationRoutes(db: Db) {
     .use('*', scopePublicToTournament(db))
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
       const t = c.req.query('t');
-      try {
-        const { open, valid } = await keyCheck(c, t);
-        // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
-        const fields = valid ? await fieldsOf(c) : { phone: false, email: false };
-        return c.json({ open, valid, fields });
-      } catch (_err) {
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-      }
+      const { open, valid } = await keyCheck(c, t);
+      // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
+      const fields = valid ? await fieldsOf(c) : { phone: false, email: false };
+      return c.json({ open, valid, fields });
     })
     .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
@@ -286,7 +306,8 @@ export function createPublicRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     });
 }

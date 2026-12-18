@@ -111,7 +111,7 @@ export async function fetchPlayers(filter: PlayersFilter): Promise<AdminPlayer[]
   if (filter.divisionId) query.divisionId = filter.divisionId;
   const res = await api.api.admin.players.$get({ query });
   const body = await res.json();
-  if (!('players' in body)) throw new RpcError(res.status, body.code, body.field);
+  // A non-2xx answer was already thrown as RpcError by the RPC client (lib/rpc.ts).
   return body.players.map(toAdminPlayer);
 }
 

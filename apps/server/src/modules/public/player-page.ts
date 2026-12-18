@@ -32,7 +32,8 @@ export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: 
         .limit(1);
 
       // A player without a division has no standings; the standings call returns the division and its groups.
-      const standings = player.divisionId ? await getPublicStandings(scope, { divisionId: player.divisionId }) : null;
+      // #1064: the standings of the player's own tournament, not the current one (DSH-001 item 5).
+      const standings = player.divisionId ? await getPublicStandings(scope, { divisionId: player.divisionId }, player.tournamentId) : null;
       const division = standings?.divisions[0] ?? null;
 
       // A group the admin has not locked stays hidden, as on the dashboard (DSH-004).
