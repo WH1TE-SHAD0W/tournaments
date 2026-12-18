@@ -1,0 +1,26 @@
+import { Hono, type Context } from 'hono';
+import { validateRequest } from '../../lib/validator.js';
+import { exportPlacingsCsv, type ExportFile } from './service.js';
+import { divisionExportParamSchema } from './validation.js';
+import type { Db } from '../../lib/db.js';
+
+function send(c: Context, file: ExportFile, contentType: string) {
+  return c.body(file.body as string, 200, {
+    'Content-Type': contentType,
+    'Content-Disposition': `attachment; filename="${file.filename}"`,
+    'Cache-Control': 'no-store',
+  });
+}
+
+/**
+ * Division exports (ADM-007, ADM-008), mounted under `/api/admin/export`: the admin middleware guards every route.
+ * Read only: no request id and no audit entry (PLT-001 applies to mutations only). Errors go to the app's handler
+ * as codes (404 unknown division, 409 `INVALID_STATE` before the placings are fixed).
+ */
+export function createExportsRoutes(db: Db) {
+  const param = validateRequest({ param: divisionExportParamSchema });
+  return new Hono()
+    // ADM-007 items 1 and 3: the division's final placings as CSV.
+    .get('/divisions/:divisionId/placings.csv', param, async (c) =>
+      send(c, await exportPlacingsCsv(db, c.req.param('divisionId')), 'text/csv; charset=utf-8'));
+}

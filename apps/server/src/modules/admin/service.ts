@@ -11,6 +11,9 @@ import { tables } from '../tables/schema.js';
 import { toCsv } from './csv.js';
 import { loadMatchesExportLabels, matchesHeaderOrder, type MatchesExportLabels } from './labels.js';
 
+/** The CSV writer, for other modules' exports (ADR 0011: through this service). */
+export { toCsv };
+
 /** The export language is the only thing the server chooses; the strings come from locales/<language>/exports.json. */
 export const defaultExportLanguage = 'sk';
 
