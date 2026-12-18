@@ -349,6 +349,8 @@ Slow-lead items, in parallel with wave 1:
 
 Moved while filing the issues (14 Dec): dealing matches into the table queues (RUL-012, TAB-002, TAB-003 items 1–2, TAB-005 item 1) is in **wave 3**, because the referee flow needs matches at tables; the public site shell, the Tables tab, the player view and its called banner (DSH-001, DSH-002, DSH-006, TAB-005 item 2) are in **wave 4**. The milestones follow the issues.
 
+Added on 18 Dec (owner's decision): the multi-tournament organiser platform, epic [#1018](https://github.com/WH1TE-SHAD0W/tournaments/issues/1018) (ADM-001, ADM-002, ADM-009–ADM-013, DSH-001, DSH-008–DSH-010, REG-001, REG-003, SCO-001, LIV-002, LIV-004, PRV-001, PLT-004). The spec is in wave 3; the migration, sign-up and server scoping in **wave 4**; the referee PIN, the public `/t/<id>` site, the start page and the console's tournament list in **wave 5**; the end-to-end check in **wave 6**. Its one migration must merge well before the freeze.
+
 ## Epics
 Each epic lists its tasks; each task cites the requirement IDs it implements and links what blocks it.
 
@@ -391,6 +393,7 @@ Each epic lists its tasks; each task cites the requirement IDs it implements and
 | [#36](https://github.com/WH1TE-SHAD0W/tournaments/issues/36) Slovak sample data and the rehearsals | 1, 7 | 5 | PLT |
 | [#37](https://github.com/WH1TE-SHAD0W/tournaments/issues/37) Load test: 250 viewers and 10 referees | 6 | 3 | LIV |
 | [#38](https://github.com/WH1TE-SHAD0W/tournaments/issues/38) Factory automation | 1, — | 13 | FAC |
+| [#1018](https://github.com/WH1TE-SHAD0W/tournaments/issues/1018) Multi-tournament organiser platform | 3, 4, 5, 6 | 13 | ADM, DSH, LIV, PLT, PRV, REG, SCO |
 
 ## Dependency graph
 Built from the issues' "blocked by" links on 14 December. A box is one epic's tasks in one wave, with the task count in brackets (`done/total` where any task is closed); boxes whose tasks depend on each other both ways are merged into one; an arrow means the box at its head has a task waiting for a task in the box at its tail (arrows implied by others are left out). Dotted arrows start at the owner's work. Click a box to open its epic.
