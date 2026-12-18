@@ -197,6 +197,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
 | `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
 | `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
+| `GET /matches/:id` | one match for the admin's editor: version, status, players, winner side, sets (ADM-006, #427) |
 | `POST /matches/:id/edit` | set any match's result: sets, status, winner; `confirm` when it changes who advances; versioned and audited (ADM-006 items 1 to 3) |
 | `POST /matches/:id/edit/preview` | what an edit would change (standings, qualifiers, bracket); writes nothing (ADM-006 item 2) |
 | `GET /flags`, `POST /flags/:id/resolve` | open issue flags and resolving one (TAB-006 item 2) |

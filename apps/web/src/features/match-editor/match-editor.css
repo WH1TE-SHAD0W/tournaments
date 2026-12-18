@@ -1,0 +1,27 @@
+/* ADM-006 (#427): the admin's match editor, composed from the admin dialog (admin-dialog.css), the players screen's fields
+   and buttons (players.css) and the referee sheet's knock-on notice (referee-outcome.css). Theme variables only. */
+.match-editor { width: min(560px, 100%); }
+.match-editor .admin-dialog-heading .admin-icon-button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
+.match-editor .admin-dialog-heading .admin-icon-button svg { color: var(--foreground); }
+.match-editor-form { gap: 12px; }
+.match-editor .admin-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.match-editor .admin-field select,
+.match-editor-set input { min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.match-editor .admin-field select:focus-visible,
+.match-editor-set input:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary), transparent 82%); outline-offset: 1px; }
+.match-editor-sets { display: grid; gap: 8px; margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.match-editor-sets legend { padding: 0 4px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.match-editor-set { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.match-editor-set span { color: var(--muted-foreground); font-size: 12px; }
+.match-editor-set i { font-style: normal; color: var(--muted-foreground); }
+.match-editor-set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.match-editor .admin-secondary-button,
+.match-editor .admin-small-primary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 4px; padding: 0 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.match-editor .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+.match-editor .admin-small-primary { border: 0; color: var(--primary-foreground); background: var(--primary-gradient); }
+.match-editor button:disabled { cursor: not-allowed; opacity: .5; }
+.match-editor button svg { width: 14px; height: 14px; }
+.match-editor-knock-on { display: grid; gap: 8px; border: 1px solid var(--warning); border-radius: 6px; padding: 10px 12px; }
+.match-editor-knock-on p { display: flex; gap: 8px; align-items: flex-start; color: var(--foreground); }
+.match-editor-knock-on p svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--warning); }
+.match-editor-knock-on ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--foreground); font-size: 13px; line-height: 1.5; }

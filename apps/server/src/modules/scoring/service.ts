@@ -97,7 +97,7 @@ export { applyTimeout, timeoutBodySchema, TIMEOUT_DURATION_MS, type TimeoutInput
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
 export { retireMatch, retireBodySchema, type RetireBody, type RetireResult } from './retire.js';
 export { correctMatch, correctionBodySchema, correctMatchInTx, previewCorrection, previewCorrectionInTx, type CorrectionBody, type CorrectionResult } from './correct.js';
-export { editMatchAsAdmin, editMatchAsAdminInTx, previewAdminEdit, previewAdminEditInTx, adminEditBodySchema, type AdminEditBody, type AdminEditResult } from './admin-edit.js';
+export { editMatchAsAdmin, editMatchAsAdminInTx, previewAdminEdit, previewAdminEditInTx, readMatchForEdit, adminEditBodySchema, type AdminMatchView, type AdminEditBody, type AdminEditResult } from './admin-edit.js';
 export type { KnockOnPreview } from '../playoffs/service.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';

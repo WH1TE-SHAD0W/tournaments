@@ -13,6 +13,7 @@ import { fetchDivisions } from '../groups/api';
 import { BracketBoard } from './BracketBoard';
 import { ConfirmBracketDialog } from './ConfirmBracketDialog';
 import { FinalPlacingsPanel } from './FinalPlacingsPanel';
+import { PlayoffMatchesPanel } from './PlayoffMatchesPanel';
 import { QualifierRuleForm } from './QualifierRuleForm';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
@@ -395,6 +396,15 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
       </section>
 
       {/* BRK-006 item 1: once the bracket is confirmed, its final placings and completing the division. */}
+      {view.status === 'confirmed' && (
+        <PlayoffMatchesPanel
+          divisionId={divisionId}
+          onSaved={(text) => {
+            setNotice({ tone: 'ok', text });
+            refresh();
+          }}
+        />
+      )}
       {view.status === 'confirmed' && <FinalPlacingsPanel divisionId={divisionId} divisionName={divisionName} />}
 
       {confirmOpen && preview.version && (
