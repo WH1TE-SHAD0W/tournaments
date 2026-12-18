@@ -11,7 +11,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-001 Default divisions with editable rules
 - **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`); item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`)
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`)
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -78,7 +78,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 2 by the server's draw, which sizes the groups from the current active players (`getDivisionGroupSizes`, `runDivisionDraw`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.

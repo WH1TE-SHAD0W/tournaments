@@ -217,7 +217,7 @@
         "count": "Počet skupín",
         "target": "Cieľová veľkosť",
         "exactCount": "Presný počet skupín",
-        "countHint": "Hráči sa rozdelia čo najrovnomernejšie. Pri nepárnych počtoch sa zobrazí upozornenie."
+        "countHint": "Hráči sa rozdelia čo najrovnomernejšie."
       },
       "validation": {
         "groupSize": "Zadajte celé číslo od {{min}} do {{max}}.",
