@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RefereeMatch } from "./matches-query";
 import { getRememberedRefereeName } from "./referee-name";
+import { NoShowTimer } from "./NoShowTimer";
 
 export type StartSheetProps = {
   match: RefereeMatch;
@@ -10,6 +11,8 @@ export type StartSheetProps = {
   /** Sends the start; resolves with the text of a refusal, or null when the match started or the sheet is closing. */
   onStart: (input: { refereeName: string; firstServer: "A" | "B" }) => Promise<string | null>;
   onClose: () => void;
+  /** Opens the walkover sheet for this match (SCO-010 item 1); the no-show prompt and the "Kontumácia" entry use it. */
+  onWalkover?: () => void;
 };
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
@@ -20,7 +23,7 @@ const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([di
  * way nothing closes the sheet (close, Escape, backdrop and Cancel are ignored), so the answer lands where it was asked.
  * Tab stays inside the sheet; Escape closes it from anywhere; focus goes back to the row that opened it.
  */
-export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetProps) {
+export function StartSheet({ match, tableLabel, onStart, onClose, onWalkover }: StartSheetProps) {
   const { t } = useTranslation("referee");
   const [name, setName] = useState(getRememberedRefereeName);
   const [server, setServer] = useState<"A" | "B" | "">("");
@@ -141,10 +144,18 @@ export function StartSheet({ match, tableLabel, onStart, onClose }: StartSheetPr
           </fieldset>
           {fieldError.server && <p id="ref-server-error" className="ref-form-error" role="alert">{fieldError.server}</p>}
           {error && <p className="ref-sheet-error" role="alert">{error}</p>}
+          {match.status === "called" && match.noShowAt && onWalkover && (
+            <NoShowTimer calledAt={match.calledAt} noShowAt={match.noShowAt} onWalkover={onWalkover} />
+          )}
           <button className="ref-start-button" type="submit" disabled={busy} aria-busy={busy}>
             {busy ? t("start.starting") : t("start.button")}
           </button>
           <button className="ref-sheet-text-button" type="button" disabled={busy} onClick={close}>{t("start.cancel")}</button>
+          {onWalkover && (
+            <button className="ref-sheet-text-button ref-outcome-action" type="button" disabled={busy} onClick={onWalkover}>
+              {t("walkover.open")}
+            </button>
+          )}
         </form>
       </section>
     </div>

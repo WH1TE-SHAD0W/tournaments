@@ -1,0 +1,15 @@
+/* The walkover, no-show timer and issue flag (SCO-010, SCO-011). Tap targets are at least 44 px with margin between them. */
+.ref-outcome-alert { display: flex; gap: 8px; align-items: flex-start; border: 1px solid color-mix(in srgb, var(--danger), transparent 60%); border-radius: 5px; padding: 10px; color: var(--foreground); font-size: 12px; line-height: 1.5; }
+.ref-outcome-alert svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--danger); }
+.ref-outcome-action { min-height: 48px; margin-top: 10px; }
+.ref-sheet-content .ref-sheet-text-button.ref-outcome-action { min-height: 44px; min-width: 44px; margin-top: 4px; }
+.ref-sheet-content .ref-outcome-action + .ref-outcome-action { margin-top: 6px; }
+.ref-no-show { display: grid; gap: 8px; margin: 12px 0; border: 1px dashed var(--border); border-radius: 6px; padding: 12px; background: var(--background); }
+.ref-no-show.ref-no-show-due { border-color: var(--danger); }
+.ref-no-show-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .08em; }
+.ref-no-show-head span { display: inline-flex; align-items: center; gap: 6px; }
+.ref-no-show-head svg { width: 14px; height: 14px; }
+.ref-no-show-head strong { color: var(--foreground); font-size: 18px; font-variant-numeric: tabular-nums; }
+.ref-no-show p { margin: 0; color: var(--foreground); font-size: 12px; line-height: 1.5; }
+.ref-no-show .ref-outcome-action { margin-top: 2px; }
+.ref-flag-button { min-height: 46px; min-width: 44px; margin: 6px 0; border: 1px solid var(--border); border-radius: 5px; padding: 0 12px; color: var(--foreground); background: var(--background); font-size: 10px; font-weight: 600; }

@@ -180,5 +180,50 @@
     "finish_unknown": "Nevieme, či sa výsledok uložil. Skontroluj zápas v zozname zápasov.",
     "finish_unsure": "Pri uložení výsledku nevieme, či prebehlo. Skontroluj zoznam zápasov.",
     "leave_finish": "Uloženie výsledku ešte nepotvrdil server."
+  },
+  "walkover": {
+    "open": "Kontumácia",
+    "open_hint": "Hráč sa nedostavil alebo nemôže nastúpiť",
+    "title": "Zaznamenať kontumáciu",
+    "alert": "Potvrď, že hráč neprišiel alebo nemôže nastúpiť.",
+    "absent_legend": "Hráč sa nedostavil",
+    "absent_hint": "Vyber hráča, ktorý sa nedostavil. Postupuje druhý hráč.",
+    "advances": "Postupuje {{name}}. Body sa nezapisujú.",
+    "confirm": "Potvrdiť kontumáciu",
+    "sending": "Odosiela sa...",
+    "retry": "Odoslať znova",
+    "cancel": "Zrušiť",
+    "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",
+    "stale": "Zápas sa medzitým zmenil. Skontroluj zápas a potvrď znova.",
+    "not_possible": "Kontumáciu teraz nie je možné zaznamenať: zápas už začal, skončil alebo neexistuje. Zoznam sa obnovil.",
+    "other": "Kontumáciu sa nepodarilo zaznamenať. Skús to znova.",
+    "done": "Kontumácia je zaznamenaná. Postupuje {{name}}."
+  },
+  "no_show": {
+    "title": "ČASOVAČ NEDOSTAVENIA",
+    "waiting": "Čaká sa, kým sa hráč dostaví k stolu.",
+    "elapsed": "Uplynulo {{minutes}} minút · môžeš zaznamenať kontumáciu.",
+    "record": "Zaznamenať kontumáciu"
+  },
+  "issue": {
+    "open": "Nahlásiť problém",
+    "title": "Nahlásiť problém",
+    "intro": "Hlásenie dostane pult spolu s tvojím menom. Bez poznámky.",
+    "kind_label": "TYP HLÁSENIA",
+    "kind_placeholder": "Vyber typ hlásenia",
+    "kind_injury": "Zranenie",
+    "kind_dispute": "Spor",
+    "kind_table_problem": "Problém so stolom",
+    "error_kind": "Vyber typ hlásenia.",
+    "submit": "Odoslať hlásenie organizátorom",
+    "sending": "Odosiela sa...",
+    "retry": "Odoslať znova",
+    "cancel": "Zrušiť",
+    "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",
+    "sent": "Hlásenie je odoslané organizátorom.",
+    "sent_already": "Hlásenie tohto typu už čaká na organizátorov.",
+    "refused": "Zápas už skončil, hlásenie sa nedá poslať.",
+    "not_found": "Zápas sa nenašiel.",
+    "other": "Hlásenie sa nepodarilo odoslať. Skús to znova."
   }
 }
