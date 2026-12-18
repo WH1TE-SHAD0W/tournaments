@@ -68,8 +68,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **Status:** accepted
 - **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; of item 3's "shown wherever the match appears, including TV mode", the public table snapshot's `current.refereeName` by #971 (`apps/server/src/modules/live/snapshot.ts`); the TV card by #358 (`apps/web/src/features/tv/TvTableCard.tsx`)
 - **Acceptance:**
-  1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
-     **Start match**.
+  1. To start, the referee types a name (required, 1–40 characters), sets the players' sides and
+     chooses the first server (SCO-015) and taps **Start match**.
   2. The first device to start locks the match: the lock device id and expiry are set in one atomic
      update; a second device starting at the same time gets "already live" (`409`).
   3. The match becomes `in_play`, the referee name is saved on the match only and shown wherever the
@@ -84,6 +84,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   its queue place and the queues refill at once.
   (settled by default, 2026-12-17)
   2026-12-18: owner decision (#971): the referee's typed name saved on the match is public once the match has started (`current.refereeName` on `GET /api/public/tables` and `/tables/:id`, null before the start or when no name was typed); queue items, the lock and device ids stay private.
+  2026-12-18: owner decision (#1070): item 1 also sets the players' sides; the dialog's layout and the
+  side's effect are SCO-015.
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** implemented
@@ -218,3 +220,39 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      to the last set's end.
   2. Screens compute running timers from these stamps, never from their own clocks.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
+
+### SCO-015 The referee sets the players' sides at the start, and the screens follow them
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1070)
+- **Acceptance:**
+  1. The start dialog (SCO-003 item 1) shows the two players in two columns, as they stand at the
+     table from the referee's point of view: the left column is the player on the referee's left. At
+     the start the left column is the match's first-listed player (player A).
+  2. A swap button between the columns, with an accessible name, exchanges the two players' columns.
+     It changes only the sides: who plays the match stays the same.
+  3. Under each column, labelled **PODANIE**, a circle chooses the first server: filled means this
+     player serves first, empty means not. The two circles are one radio group, each labelled with
+     the player's full name; tapping a circle or its column fills it and empties the other. Nothing is
+     filled when the dialog opens, and **Začať zápas** stays disabled until one circle is filled.
+     The circles and the swap button are at least 44×44 CSS pixels on the 390×844 phone.
+  4. Starting the match saves which player stood on the referee's left on the match itself (with the
+     first server, in the same start request). A start request without it, or with a value other than
+     player A or player B, is refused with `400` `VALIDATION_FAILED`.
+  5. The scoring screen (SCO-005) shows the player on the referee's left in the left panel and the
+     other in the right panel, so the tap panels match the table. After each confirmed set (SCO-006)
+     the panels swap sides automatically; an undo that reopens a set (SCO-008) swaps them back. The
+     swap is display only: points, sets and every stored score stay keyed by player A and player B.
+  6. The public table snapshot and the TV card (DSH-007 item 2) show the two players on the same sides
+     as the scoring screen for the set in play. The side is not personal data and is a public field.
+  7. A match started before this requirement, with no side saved, shows player A on the left.
+- **Default:** (item 5) the panels swap only between sets. There is no automatic swap inside the
+  deciding set when a player reaches 5 points; the referee keeps scoring on the same panels until the
+  set ends. (item 4) the side is stored on the match as `matches.start_left`, text `A` or `B`,
+  nullable with no default (null for a match not yet started, and read as `A`); the side for the set in
+  play is computed from it and the set number (odd sets as started, even sets swapped), never stored.
+  Starting a match writes the side in the existing `match.start` audit entry.
+- **History:** 2026-12-18: owner decisions on #1070: the screen mirrors what the referee sees at the
+  table; the sides carry on to the scoring screen and the TV card and are saved on the match (a
+  migration before the 27 Dec freeze); the sides swap automatically after each finished set; no first
+  server is preselected; the left player is player A at the start. The defaults above settled by
+  default (2026-12-18).
