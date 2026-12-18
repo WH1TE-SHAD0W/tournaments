@@ -178,6 +178,31 @@ describe('ADM-005 AC2: the audit log screen', () => {
     expect(screen.getByText('Hráč: Lucia Szabová')).toBeInTheDocument();
   });
 
+  it('I18N-001 AC1: a row shows only Slovak: no raw kind code, and the stored "referee:" and "system" translated', async () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute, 0)).toISOString();
+    const entry = (id: string, who: string, what: string, minute: number): FakeEntry => ({
+      id, who, what, before: null, after: null, matchId: null, playerId: null, createdAt: at(minute),
+    });
+    fakeServer({
+      entries: [
+        entry('r1', 'referee: Peter Novák (device-test-1)', 'match.start', 3),
+        entry('r2', 'system', 'table.deal_queues', 2),
+        entry('r3', 'admin@example.test', 'division.lock_groups', 1),
+      ],
+    });
+    renderScreen();
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const [referee, system, admin] = rows();
+    expect(referee).toHaveTextContent('Rozhodca: Peter Novák (device-test-1)');
+    expect(system).toHaveTextContent('Systém');
+    expect(admin).toHaveTextContent('admin@example.test');
+    const list = screen.getByRole('list', { name: 'Zoznam zmien' });
+    expect(list.querySelector('code')).toBeNull();
+    for (const code of ['match.start', 'table.deal_queues', 'division.lock_groups', 'referee:', 'system']) {
+      expect(list.textContent ?? '').not.toContain(code);
+    }
+  });
+
   it('ADM-005 AC2: asks for the first page of 50 entries from the newest', async () => {
     const { auditQueries } = fakeServer();
     renderScreen();
