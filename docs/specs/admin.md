@@ -86,19 +86,22 @@ and manage every tournament.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
-- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); item 2 waits for #415
+- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); #415 (item 2 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit/preview` and the edit's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`, `apps/server/src/modules/scoring/knock-on-guard.ts`); the console's editor waits for #427, the reset of later matches for #429 (BRK-005 item 3)
 - **Acceptance:**
   1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
   2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
   3. Every edit is audited with the old and new values.
   4. Default: an edit sets one of the result statuses (completed, walkover, retired); a match that had not
      ended (scheduled, called, in play) is ended by the edit, leaves its table and its queue moves on.
-  5. Default: until item 2 is built, an edit that could change who advances is refused (409
-     `CORRECTION_WINNER_BLOCKED`): a new winner of a playoff or decider match, a new winner of a group
-     match once its division has a decider or playoff match, and any change to a group match once its
-     division has a playoff match.
+  5. Default: an edit that changes who advances, a seed order once a later match exists, or a bracket
+     match's winner is applied only with `confirm` (409 `KNOCK_ON_CONFIRM_REQUIRED` without it). Until
+     BRK-005 item 3's reset is built (#429), an edit that needs later matches reset or replayed is refused
+     even when confirmed (409 `CORRECTION_WINNER_BLOCKED`): a new winner of a bracket match that a later
+     match rests on, and a group or decider change that moves the qualifiers, their seeds or the group's
+     order once a decider or bracket match exists.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10. Items 4 and 5 settled by default,
-  2026-12-18 (#197); item 5 lapses when item 2 lands (#415).
+  2026-12-18 (#197); item 5 lapses when item 2 lands (#415). Item 5 changed by default with item 2's
+  server part, 2026-12-18 (#415): confirm instead of a refusal, a refusal only where a reset is needed.
 
 ### ADM-007 Exports
 - **Status:** implemented

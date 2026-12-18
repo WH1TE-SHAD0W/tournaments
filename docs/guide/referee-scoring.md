@@ -42,6 +42,11 @@ to hand to the referees.
   counts once. After 30 seconds without an answer the screen asks you to call the desk.
 - **Offline · bez synchronizácie.** The phone lost the connection. Keep scoring: the taps are kept on the phone, even
   over a reload, and sent in order when the connection is back.
+- **Táto oprava mení, kto postupuje.** The correction changes who goes on to the playoffs (or a seed or a bracket
+  placing). The sheet lists who advances, who no longer does and the group's new order. Check it with the players, then
+  tap **Potvrdiť opravu**; changing a score first asks again.
+- **Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.** Later matches already rest on this
+  result (a tie decider or a bracket match). Send the players to the desk; resetting those matches is not built yet (#429).
 - **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
   and carry on.
 - **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.
@@ -49,4 +54,3 @@ to hand to the referees.
 
 ## Not built yet
 - The time-out countdown on the TV card (#384; see [dashboard-and-tv.md](dashboard-and-tv.md)).
-- Before a correction that changes who advances, the knock-on effect is not shown (#415).
