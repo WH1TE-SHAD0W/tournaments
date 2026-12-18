@@ -91,6 +91,13 @@ export const ADMIN_PASSWORD_MAX_LENGTH = 128;
 /** PLT-004 AC1: attempts per address per 10 minutes; empty is absent (600); 0, text and decimals are refused. */
 export const registrationRateLimitSchema = z.preprocess(emptyAsAbsent, z.coerce.number().int().min(1).default(600));
 
+/**
+ * PLT-004 item 4: organiser sign-ups per address per hour (SIGNUP_RATE_LIMIT); empty is absent (10); 0, text
+ * and decimals are refused. Read by the auth routes when they are built, not part of `envSchema` until the
+ * Compose files pass the variable on (infrastructure, its own issue).
+ */
+export const signUpRateLimitSchema = z.preprocess(emptyAsAbsent, z.coerce.number().int().min(1).default(10));
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,

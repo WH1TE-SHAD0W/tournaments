@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -100,25 +101,18 @@ describe('Admin sign-in through the app (ADM-001)', () => {
     };
   }
 
-  it('ADM-001 AC3: there is no public sign-up, also with a role in the body', async () => {
+  it('ADM-001 AC3: a public sign-up makes only a pending organiser, also with a role in the body', async () => {
     const before = await counts();
-    const body = { email: 'intruder@example.test', password: 'test-password-not-real-9', name: 'Intruder', role: 'platform_admin' };
+    const body = { email: 'intruder@example.test', password: `pw-${randomUUID()}`, name: 'Intruder', role: 'platform_admin' };
 
     const viaApp = await post('/api/auth/sign-up/email', body);
-    expect(viaApp.status).toBe(404);
+    expect(viaApp.status).toBe(200);
 
-    // Even if the route were forwarded, Better Auth's handler refuses a sign-up that arrives over HTTP.
-    const handler = await createAuth(db, { appOrigin: ORIGIN }).handler(
-      new Request(`${ORIGIN}/api/auth/sign-up/email`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
-        body: JSON.stringify(body),
-      }),
-    );
-    expect(handler.status).toBe(403);
-
-    expect(await counts()).toEqual(before);
-    expect(await db.select().from(user).where(eq(user.email, 'intruder@example.test'))).toHaveLength(0);
+    const rows = await db.select().from(user).where(eq(user.email, 'intruder@example.test'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ role: 'organiser', approvalStatus: 'pending', emailVerified: false });
+    expect((await counts()).users).toBe(before.users + 1);
+    expect((await counts()).sessions).toBe(before.sessions);
   });
 
   it('ADM-001 AC3: no other route can create or promote a user or change an email address', async () => {

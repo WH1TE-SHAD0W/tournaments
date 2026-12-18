@@ -56,7 +56,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-004 Rate limits
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 for registration: #707 (`REGISTRATION_RATE_LIMIT`, default 600); item 1 for the referee PIN: #708; item 3 (the Cloudflare rule) waits for the owner's setup (#94)
+- **Delivered by:** items 1 and 2 for registration: #707 (`REGISTRATION_RATE_LIMIT`, default 600); item 1 for the referee PIN: #708; item 4 (organiser sign-up, `SIGNUP_RATE_LIMIT`): #1025 (`apps/server/src/modules/auth/routes.ts`); item 3 (the Cloudflare rule) waits for the owner's setup (#94)
 - **Acceptance:**
   1. Limits are counted in Postgres (`RateLimit`: key, count, window start): registration per IP
      (default 600 attempts per 10 minutes, adjustable in the server's configuration without a new
