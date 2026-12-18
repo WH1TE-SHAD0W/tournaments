@@ -41,7 +41,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-004 "Delete this player" removes everything about them
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 3 server side by #372 (`POST /api/admin/players/:id/delete`, `apps/server/src/modules/registration/delete.ts`, `anonymiseAuditEntries` in `apps/server/src/modules/audit/service.ts`); the confirmation screen waits for #397; item 2 waits for #396
 - **Acceptance:**
   1. After a confirmation that names the player, the action removes or anonymises everything about
      them: the player record, their personal-link hash, their name in matches, standings and exports
@@ -49,7 +49,11 @@ everything else is kept to the minimum and removed when no longer needed.
      their data.
   2. Backups taken afterwards do not contain the player's data.
   3. The action writes an audit entry that names no personal data.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §13.
+- **Default:** a player with results (a group place, a match or a final placing) keeps their record's id with the name
+  "Anonymný hráč", no age, sex, phone or e-mail and no working personal link, so matches, standings, the bracket and
+  exports stay consistent; a player with none of these is deleted outright. A deleted player cannot be deleted again
+  (not found), and a delete sent from a screen that read an older version of the record is refused (stale version).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: the Default line settled by default (#372).
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted

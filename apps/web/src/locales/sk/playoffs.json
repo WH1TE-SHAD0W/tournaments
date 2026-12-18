@@ -1,1 +1,156 @@
-{}
+{
+  "preview": {
+    "toolbarCount": "VYRAĎOVACÍ SYSTÉM",
+    "toolbarHint": "Poradie nasadenia určuje rozlosovanie pavúka.",
+    "divisionLabel": "Filtrovať kategóriu pavúka",
+    "refresh": "Obnoviť",
+    "eyebrow_one": "{{division}} · {{count}} POSTUPUJÚCI",
+    "eyebrow_few": "{{division}} · {{count}} POSTUPUJÚCI",
+    "eyebrow_many": "{{division}} · {{count}} POSTUPUJÚCICH",
+    "eyebrow_other": "{{division}} · {{count}} POSTUPUJÚCICH",
+    "eyebrow": "{{division}} · {{count}} POSTUPUJÚCICH",
+    "title": "Pavúk o titul",
+    "status": {
+      "no_groups": "BEZ ZAMKNUTÝCH SKUPÍN",
+      "provisional": "PREDBEŽNÉ PORADIE",
+      "ties_to_settle": "ČAKÁ NA ROZHODNUTIE ZHODY",
+      "seed_draw_pending": "ČAKÁ NA LOS NASADENIA",
+      "settled": "PRIPRAVENÉ NA POTVRDENIE",
+      "confirmed": "PAVÚK POTVRDENÝ"
+    },
+    "loading": "Načítavam náhľad pavúka…",
+    "errorTitle": "Náhľad pavúka sa nepodarilo načítať",
+    "errorDetail": "Skúste to znova alebo obnovte stránku.",
+    "retry": "Skúsiť znova",
+    "noDivisionTitle": "Zatiaľ nie sú žiadne kategórie",
+    "noDivisionDetail": "Kategórie vytvoríte v nastavení turnaja.",
+    "noGroupsTitle": "Kategória nemá zamknuté skupiny",
+    "noGroupsDetail": "Postupujúci sa ukážu, keď sa skupiny zamknú a začnú sa hrať zápasy.",
+    "provisionalTitle": "Predbežné poradie",
+    "provisionalDetail": "Nedohraté zápasy skupín: {{n}}. Postupujúci a nasadenie sa ešte môžu zmeniť.",
+    "confirmedTitle": "Pavúk je potvrdený",
+    "confirmedDetail": "Zápasy pavúka sú vytvorené a známe dvojice sú zaradené do radov stolov.",
+    "noAnswer": "Server neodpovedal. Skúste to znova."
+  },
+  "qualifiers": {
+    "eyebrow": "POSTUPUJÚCI · PORADIE NASADENIA",
+    "title": "Postupujúci a hranica postupu",
+    "rulePerGroup": "Postupujúci z každej skupiny: {{n}}",
+    "ruleTotal": "Postupujúci za kategóriu spolu: {{n}}",
+    "through": "Postupuje",
+    "cutLine": "Hranica postupu · postupujúci: {{n}}",
+    "tieLabel": "Zhoda o posledné miesto",
+    "tieBlock": "Nerozhodnutá zhoda · voľné miesta: {{spots}}",
+    "seed": "Nasadenie {{seed}}",
+    "seedRange": "Nasadenie {{from}}–{{to}} · rozhodne los",
+    "withdrawn": "odhlásený",
+    "groupLine": "{{group}}: postupujúci {{qualifying}} z {{size}}",
+    "groupUndecided": "nerozhodnutí: {{n}}",
+    "empty": "Zatiaľ nikto nepostupuje.",
+    "groupTieTitle": "Zhoda v skupine",
+    "groupTieLine": "{{group}}, miesta {{from}}–{{to}}: {{names}}",
+    "deciderResult": {
+      "draw": "Žreb o posledné miesto rozhodol: postupuje {{names}}.",
+      "play_in": "Zápas o postup rozhodol: postupuje {{names}}.",
+      "mini_round_robin": "Minikolo každý s každým rozhodlo: postupuje {{names}}."
+    }
+  },
+  "tie": {
+    "noticeTitle": "Zhoda o posledné miesto čaká na rozhodnutie",
+    "noticeDetail": "Ťuknite a vyberte, ako sa o postupe rozhodne. Pavúk sa dovtedy nedá potvrdiť.",
+    "noticeWaitingDetail": "Rozhodujúce zápasy sa hrajú. Ťuknite pre podrobnosti.",
+    "eyebrow": "ZHODA O POSLEDNÉ MIESTO",
+    "title": "Rozhodnutie zhody",
+    "players": "Hráči v zhode · voľné miesta: {{spots}}",
+    "chooseHint": "Kritérium kategórie ich nerozdelilo. Vyberte, ako sa rozhodne o postupe.",
+    "groupTieFirst": "Najprv treba rozhodnúť zhodu vnútri skupiny; potom sa dá vybrať rozhodnutie o poslednom mieste.",
+    "criterionOpen": "Kritérium kategórie ešte nerozhodlo o všetkých hráčoch. Rozhodnutie sa dá vybrať, keď ostanú v zhode len oni.",
+    "waiting": "Rozhodujúce zápasy sa hrajú ({{kind}}). Postup sa určí po ich dohratí.",
+    "stillTied": "Rozhodnutie ({{kind}}) hráčov nerozdelilo. Vyberte ďalšie.",
+    "optionsLabel": "Spôsob rozhodnutia",
+    "option": {
+      "play_in": {
+        "label": "Zápas o postup",
+        "detail": "Hráči v zhode odohrajú zápas; víťaz postupuje. Zápas sa zaradí do radu stolov."
+      },
+      "mini_round_robin": {
+        "label": "Minikolo každý s každým",
+        "detail": "Hráči v zhode odohrajú zápasy každý s každým; postupuje najlepší."
+      },
+      "draw": {
+        "label": "Žreb",
+        "detail": "Server hneď vyžrebuje, kto postupuje. Výsledok sa zapíše do záznamu zmien."
+      }
+    },
+    "choose": "Potvrdiť rozhodnutie",
+    "saving": "Ukladám…",
+    "saved": "Rozhodnutie je uložené.",
+    "close": "Zavrieť"
+  },
+  "seedDraw": {
+    "title": "Hráči z rôznych skupín majú rovnaké poradie",
+    "detail": "O ich nasadení rozhodne los. Los sa zapíše do záznamu zmien.",
+    "button": "Vylosovať nasadenie",
+    "done": "Nasadenie je vylosované."
+  },
+  "mode": {
+    "label": "Režim pavúka",
+    "byes": "Voľné žreby",
+    "byesDetail": "Najlepšie nasadení postupujú bez zápasu do ďalšieho kola.",
+    "play_in": "Predkolo",
+    "play_inDetail": "Najnižšie nasadení odohrajú predkolo; hlavný pavúk je menší.",
+    "default": "predvolený",
+    "byesList": "Voľný žreb: nasadenie {{seeds}}",
+    "notReady": "Pavúk sa ukáže, keď budú postupujúci a ich nasadenie konečné."
+  },
+  "round": {
+    "playIn": "PREDKOLO",
+    "final": "FINÁLE",
+    "thirdPlace": "O 3. MIESTO",
+    "semi": "SEMIFINÁLE",
+    "quarter": "ŠTVRŤFINÁLE",
+    "roundOf16": "OSEMFINÁLE",
+    "round": "{{round}}. KOLO"
+  },
+  "match": {
+    "number": "ZÁPAS {{number}}",
+    "final": "O TITUL",
+    "winner": "Víťaz zápasu {{number}}",
+    "loser": "Porazený zápasu {{number}}"
+  },
+  "counts": {
+    "show": "Zobraziť počet zápasov",
+    "hide": "Skryť počet zápasov",
+    "title": "Počet zápasov hráča",
+    "same": "Počet zápasov je v oboch režimoch rovnaký.",
+    "note": "Najmenej – najviac zápasov podľa toho, ako ďaleko hráč postúpi.",
+    "seed": "NAS.",
+    "player": "HRÁČ",
+    "matches": "ZÁPASY",
+    "byes": "VOĽNÉ ŽREBY",
+    "play_in": "PREDKOLO"
+  },
+  "confirm": {
+    "button": "Potvrdiť pavúk",
+    "blocked": {
+      "provisional": "Pavúk sa dá potvrdiť až po dohratí všetkých zápasov skupín.",
+      "noGroups": "Kategória nemá zamknuté skupiny.",
+      "tie": "Najprv rozhodnite zhodu o posledné miesto.",
+      "deciderWaiting": "Čaká sa na výsledok rozhodujúcich zápasov o posledné miesto.",
+      "groupTie": "Najprv treba rozhodnúť zhodu v skupine.",
+      "seedDraw": "Najprv vylosujte nasadenie hráčov s rovnakým poradím.",
+      "confirmed": "Pavúk je už potvrdený.",
+      "tooFew": "Na pavúk treba aspoň dvoch postupujúcich.",
+      "invalid": "Nasadenie nie je platné. Obnovte náhľad.",
+      "loading": "Náhľad sa ešte načítava."
+    },
+    "dialogTitle": "Potvrdiť pavúk v režime {{mode}}?",
+    "dialogMatches": "Vytvoria sa zápasy pavúka a známe dvojice sa hneď zaradia do radov stolov.",
+    "dialogFinal": "Postupujúcich, nasadenie ani režim potom už nemožno zmeniť.",
+    "cancel": "Zrušiť",
+    "submit": "Potvrdiť",
+    "saving": "Potvrdzujem…",
+    "done": "Pavúk je potvrdený.",
+    "stale": "Postupujúci alebo nasadenie sa medzitým zmenili. Skontrolujte náhľad a potvrďte znova."
+  }
+}
