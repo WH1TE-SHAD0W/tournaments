@@ -3,6 +3,13 @@
 For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
 (DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
 
+**The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
+needs no login (DSH-008). **Zoznam turnajov** opens `/turnaje`, and **Pre organizátorov** opens the organisers'
+sign-in (`/admin/sign-in`). `/turnaje` lists every tournament that is not archived, with its name, venue and
+date, newest first (DSH-009). Tapping a row opens that tournament's public site on its Stoly tab
+(`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
+the page opens; reload it to see a new tournament.
+
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
 "NAŽIVO" (in play) or "MIMO PREVÁDZKY" (out of service). A table in play shows both players with the sets
 they have won and the set in play with its points, live tap by tap. Under it, "ĎALŠÍ ZÁPAS" names the next

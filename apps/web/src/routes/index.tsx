@@ -1,8 +1,7 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
+import { StartPage } from '@/features/start/StartPage';
 
-/** The public site opens on its first tab; `replace` keeps the back button useful. */
+/** `/` is the platform's start page (DSH-008); it no longer redirects to a tournament's tabs. */
 export const Route = createFileRoute('/')({
-  beforeLoad: () => {
-    throw redirect({ to: '/tables', replace: true });
-  },
+  component: StartPage,
 });

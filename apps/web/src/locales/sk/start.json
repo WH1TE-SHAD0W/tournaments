@@ -1,0 +1,26 @@
+{
+  "home": {
+    "eyebrow": "STOLNÝ TENIS · TURNAJE",
+    "title": "Turnaje v stolnom tenise na jednom mieste",
+    "lead": "Rally vedie jednodňový turnaj od registrácie po finále: hráči sa prihlásia cez QR kód, rozhodcovia zapisujú skóre na mobile a výsledky, skupiny aj pavúk vidí každý naživo na mobile alebo na televízore v hale.",
+    "points": {
+      "label": "Čo Rally robí",
+      "register": "Registrácia cez QR kód a osobný odkaz pre každého hráča",
+      "score": "Zapisovanie skóre ťuknutím, so späť a oddychovým časom",
+      "live": "Živé stoly, zápasy, tabuľky skupín a pavúk play-off"
+    },
+    "tournaments": "Zoznam turnajov",
+    "organisers": "Pre organizátorov"
+  },
+  "list": {
+    "eyebrow": "VEREJNÉ TURNAJE",
+    "title": "Turnaje",
+    "label": "Zoznam turnajov",
+    "back": "Späť na úvod",
+    "empty": "Zatiaľ tu nie sú žiadne turnaje.",
+    "error": "Zoznam turnajov sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "loading": "Načítavam turnaje…",
+    "open": "Otvoriť turnaj {{name}}"
+  }
+}

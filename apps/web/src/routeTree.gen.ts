@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as TurnajeRouteImport } from './routes/turnaje'
 import { Route as TvRouteImport } from './routes/tv'
 import { Route as PublicGroupsRouteImport } from './routes/_public.groups'
 import { Route as PublicMatchesRouteImport } from './routes/_public.matches'
@@ -72,6 +73,11 @@ const RefereeRoute = RefereeRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TurnajeRoute = TurnajeRouteImport.update({
+  id: '/turnaje',
+  path: '/turnaje',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TvRoute = TvRouteImport.update({
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
+  '/turnaje': typeof TurnajeRoute
   '/tv': typeof TvRoute
   '/groups': typeof PublicGroupsRoute
   '/matches': typeof PublicMatchesRoute
@@ -261,6 +268,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/player': typeof PlayerRoute
+  '/turnaje': typeof TurnajeRoute
   '/tv': typeof TvRoute
   '/groups': typeof PublicGroupsRoute
   '/matches': typeof PublicMatchesRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
+  '/turnaje': typeof TurnajeRoute
   '/tv': typeof TvRoute
   '/_public/groups': typeof PublicGroupsRoute
   '/_public/matches': typeof PublicMatchesRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/player'
     | '/referee'
     | '/register'
+    | '/turnaje'
     | '/tv'
     | '/groups'
     | '/matches'
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/player'
+    | '/turnaje'
     | '/tv'
     | '/groups'
     | '/matches'
@@ -407,6 +418,7 @@ export interface FileRouteTypes {
     | '/player'
     | '/referee'
     | '/register'
+    | '/turnaje'
     | '/tv'
     | '/_public/groups'
     | '/_public/matches'
@@ -445,6 +457,7 @@ export interface RootRouteChildren {
   PlayerRoute: typeof PlayerRoute
   RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
+  TurnajeRoute: typeof TurnajeRoute
   TvRoute: typeof TvRoute
   AdminEmailVerifiedRoute: typeof AdminEmailVerifiedRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
@@ -496,6 +509,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/turnaje': {
+      id: '/turnaje'
+      path: '/turnaje'
+      fullPath: '/turnaje'
+      preLoaderRoute: typeof TurnajeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tv': {
@@ -791,6 +811,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayerRoute: PlayerRoute,
   RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
+  TurnajeRoute: TurnajeRoute,
   TvRoute: TvRoute,
   AdminEmailVerifiedRoute: AdminEmailVerifiedRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
