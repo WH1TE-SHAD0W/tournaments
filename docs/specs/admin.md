@@ -68,13 +68,40 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** implemented
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament)
+- **Status:** accepted
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 wait for #1067
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
   3. Each change writes an audit entry without the PIN.
+  4. Item 1 changed: besides the hash (used to check a PIN) an encrypted copy of the PIN is stored, made
+     with authenticated encryption (AES-256-GCM, a fresh random nonce per copy) under a key read from the
+     server's `.env` (PLT-013). Setting or changing the PIN writes the hash and the copy together and
+     bumps the version in one transaction; a refused change (not 4 to 8 digits, `400`) leaves hash, copy
+     and version as they were.
+  5. The setup screen of a tournament has a "Show PIN" action. Only after it is pressed does the screen ask
+     `GET /api/admin/t/<id>/tournament/pin`, which answers `200` with the current PIN of that tournament
+     (never another tournament's) and the header `Cache-Control: no-store`. The PIN is not part of the
+     setup screen's ordinary response and is not shown on load.
+  6. Default: the PIN may be shown by a platform admin and by the organiser who owns that tournament (the
+     same people who may change it). A signed-in organiser of another tournament gets `403`; a request
+     with no console session gets `401`; a referee cookie or a public request gets `401` or `403` and
+     never the PIN.
+  7. Each press of "Show PIN" writes an audit entry (who, which tournament, when) that does not contain
+     the PIN.
+  8. The PIN appears in no other response, no log line, no error report and no audit entry (PRV-005).
+  9. If the tournament has a PIN set but no readable copy (it was set before the copy existed, or the
+     key in `.env` changed so the copy cannot be decrypted), the endpoint answers `409` with the code
+     `PIN_COPY_UNAVAILABLE`, the screen shows a clear message (not an empty field) and the fix is to set a
+     new PIN, which replaces hash and copy. Referees' own sign-in with the old PIN keeps working until
+     then. A tournament with no PIN set answers `404` `PIN_NOT_SET`.
+  10. Changing the PIN replaces the encrypted copy and the hash and bumps the version; the previous
+      copy is not kept, and SCO-001 is unchanged.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §10. Length settled by default.
+  2026-12-18: owner decision on #1067 (option A): the admin can see the current PIN. Items 4 to 10 added,
+  item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
+  settled by default, 2026-12-18; the error codes in item 9 settled by default, 2026-12-18. Back to
+  `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
 
 ### ADM-005 Audit log
 - **Status:** accepted
