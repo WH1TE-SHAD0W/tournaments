@@ -96,6 +96,35 @@
       "confirm": "Vyradiť z prevádzky"
     }
   },
+  "groups": {
+    "eyebrow": "SKUPINY NA STOLOCH",
+    "title": "Skupiny",
+    "action": "PORADIE HRANIA",
+    "list": "Skupiny všetkých stolov v poradí hrania",
+    "name": "Skupina {{name}}",
+    "onCard": "Skupiny: {{names}}",
+    "left": "{{count}} zápasov zostáva",
+    "left_one": "{{count}} zápas zostáva",
+    "left_few": "{{count}} zápasy zostávajú",
+    "left_many": "{{count}} zápasov zostáva",
+    "left_other": "{{count}} zápasov zostáva",
+    "startedSuffix": " · Rozohraná",
+    "row": "{{name}} · {{division}}",
+    "detail": "Stôl {{label}} · {{left}}",
+    "sharedSuffix": " · Hrá sa na viacerých stoloch",
+    "tableLabel": "Presunúť skupinu {{group}} na stôl",
+    "hint": "Celú skupinu presunieš na iný stôl, kým sa nezačne. Zápasy rozohranej skupiny presúvaš po jednom v rade zápasov.",
+    "empty": {
+      "title": "Žiadne skupiny na stoloch",
+      "detail": "Skupiny dostanú stôl, keď sa divízia spustí."
+    },
+    "refused": "Skupinu sa nepodarilo presunúť.",
+    "stale": "Skupina sa medzitým presunula. Tabuľa sa načítala znova; skontroluj ju a skús to znova.",
+    "noAnswer": "Nevieme, či sa skupina presunula. Tabuľa sa načíta znova; skontroluj ju a ak treba, skús to znova.",
+    "reason": {
+      "started": "Skupina sa už začala hrať, celá sa presunúť nedá. Jej zápasy môžeš presúvať po jednom."
+    }
+  },
   "move": {
     "hint": "Potiahni zápas na iné miesto v rade alebo na kartu stola, alebo použi ovládacie prvky.",
     "saving": "Ukladám…",
