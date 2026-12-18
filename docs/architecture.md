@@ -107,7 +107,7 @@ module copies.
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
-| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). The routes that still act on one fixed tournament are platform admins only (`401`) until #1026 to #1028 move them under a tournament id |
+| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). The routes that still act on one fixed tournament are platform admins only (`401`) until #1026 to #1028 move them under a tournament id |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
@@ -122,6 +122,8 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /ws` (upgrade) | the WebSocket hub, read-only, `Origin` checked against `APP_ORIGIN` (LIV-004; below) |
 | `GET /api/config` | the Turnstile site key and the browser's Sentry address, nothing else (PLT-002 item 3) |
 | `GET /api/public/tournament` | the tournament summary |
+| `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
+| `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |
 | `GET /api/public/tables` | every table with its live state and sequence number |
 | `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
 | `GET /api/public/standings` | group standings (query: division) |

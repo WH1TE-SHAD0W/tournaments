@@ -111,7 +111,7 @@ and `/turnaje` lists the tournaments.
 
 ### DSH-009 `/turnaje` lists the public tournaments
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1026 (items 1, 3 and 4, server: `GET /api/public/tournaments`, `apps/server/src/modules/tournaments/public-routes.ts`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); the page (item 2, item 4's empty text) waits for #1031
 - **Acceptance:**
   1. `/turnaje` needs no login and lists every tournament that is neither archived (ADM-012) nor
      deleted, whatever its state.
@@ -125,7 +125,7 @@ and `/turnaje` lists the tournaments.
 
 ### DSH-010 An unknown tournament shows a not-found screen
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #1026 (items 1 and 2, API side for the tournament itself: `GET /api/public/tournaments/:tournamentId` answers `404 NOT_FOUND` for an unknown or deleted id and keeps answering for an archived one); the per-tournament public endpoints (#1027, #1028) and the screen (#1030) wait for their issues
 - **Acceptance:**
   1. Any `/t/<id>/…` page whose ID is unknown or belongs to a deleted tournament shows a not-found
      screen that reveals nothing else, and the public endpoints answer `404` (`NOT_FOUND`).

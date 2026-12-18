@@ -207,4 +207,18 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     expect(accepted.status).toBe(200);
     expect(await accepted.json()).toEqual({ player: { id: playerB.id, status: 'active' } });
   });
+
+  it('ADM-011 AC3, AC4: through the app\'s console mount (/api/admin/t/<id>/…) an organiser reaches the players and divisions of their own tournament only', async () => {
+    const at = (path: string, cookie: string) => app.request(path, { headers: { cookie } });
+    const own = await at(`/api/admin/t/${ids.a}/players`, ownerA);
+    expect(own.status).toBe(200);
+    expect(((await own.json()) as { players: Array<{ id: string }> }).players.map((p) => p.id)).toEqual([playerA.id]);
+    expect((await at(`/api/admin/t/${ids.a}/divisions`, ownerA)).status).toBe(200);
+    for (const path of [`/api/admin/t/${ids.b}/players`, `/api/admin/t/${ids.b}/divisions`]) {
+      const res = await at(path, ownerA);
+      expect(res.status, path).toBe(404);
+      expect(await res.json()).toEqual({ code: 'NOT_FOUND' });
+    }
+    expect((await at(`/api/admin/t/${ids.b}/players`, platformAdmin)).status).toBe(200);
+  });
 });
