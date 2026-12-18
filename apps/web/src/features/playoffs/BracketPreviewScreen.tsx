@@ -1,0 +1,377 @@
+import './bracket-preview.css';
+import '../admin/admin-dialog.css';
+
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { ChevronDown, CircleAlert, Dices, ListOrdered } from 'lucide-react';
+import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { translateErrorCode } from '@/lib/i18n';
+import { adminKey } from '../admin/admin-api';
+import { EmptyState } from '../admin/shared';
+import { fetchDivisions } from '../groups/api';
+import { BracketBoard } from './BracketBoard';
+import { ConfirmBracketDialog } from './ConfirmBracketDialog';
+import { QualifiersPanel } from './QualifiersPanel';
+import { TieNotice, TieResolution } from './TieResolution';
+import {
+  chooseTieDecider,
+  confirmBracket,
+  drawSeedTies,
+  fetchBracketPreview,
+  fetchQualifiers,
+  previewKey,
+  qualifiersKey,
+  type BracketMode,
+  type TieDecider,
+} from './playoffs-api';
+import { confirmBlock, countText, lastSpotTieOpen, seedLabel } from './playoffs-model';
+
+const MODES: readonly BracketMode[] = ['byes', 'play_in'];
+
+/**
+ * The admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
+ * `BracketView` (admin-screens.tsx): the toolbar with the division filter, then one division's section. The prototype's
+ * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results.
+ */
+export function BracketPreviewScreen() {
+  const { t } = useTranslation('playoffs');
+  const queryClient = useQueryClient();
+  const [chosenDivision, setChosenDivision] = useState<string | null>(null);
+
+  const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
+  const divisions = divisionsQuery.data ?? [];
+  const divisionId = divisions.some((d) => d.id === chosenDivision) ? chosenDivision : (divisions[0]?.id ?? null);
+  const division = divisions.find((d) => d.id === divisionId);
+
+  return (
+    <div className="admin-screen-content bracket-screen">
+      <section className="admin-bracket-toolbar">
+        <div>
+          <span className="admin-muted-count">{t('preview.toolbarCount')}</span>
+          <p>{t('preview.toolbarHint')}</p>
+        </div>
+        <div className="bracket-toolbar-tools">
+          <label className="admin-select-wrap">
+            <span className="sr-only">{t('preview.divisionLabel')}</span>
+            <select value={divisionId ?? ''} onChange={(event) => setChosenDivision(event.target.value)} disabled={divisions.length === 0}>
+              {divisions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+          <button
+            type="button"
+            className="admin-secondary-button"
+            disabled={divisionId === null}
+            onClick={() => {
+              void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
+              if (divisionId) void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', divisionId) });
+            }}
+          >
+            {t('preview.refresh')}
+          </button>
+        </div>
+      </section>
+
+      {divisionsQuery.isPending && (
+        <p className="bracket-muted" role="status">
+          {t('preview.loading')}
+        </p>
+      )}
+      {divisionsQuery.isError && <ErrorState onRetry={() => void divisionsQuery.refetch()} />}
+      {divisionsQuery.isSuccess && divisions.length === 0 && (
+        <EmptyState title={t('preview.noDivisionTitle')} detail={t('preview.noDivisionDetail')} />
+      )}
+      {divisionId !== null && division && <DivisionPreview key={divisionId} divisionId={divisionId} divisionName={division.name} />}
+    </div>
+  );
+}
+
+function ErrorState({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation('playoffs');
+  return (
+    <div className="bracket-error" role="alert">
+      <EmptyState title={t('preview.errorTitle')} detail={t('preview.errorDetail')} />
+      <button type="button" className="admin-secondary-button" onClick={onRetry}>
+        {t('preview.retry')}
+      </button>
+    </div>
+  );
+}
+
+/** What a failed action says: a lost answer, a stale preview, or the server's code translated. */
+function failureText(t: (key: 'preview.noAnswer' | 'confirm.stale') => string, error: unknown): string {
+  if (error instanceof RpcNetworkError) return t('preview.noAnswer');
+  const code = error instanceof RpcError ? error.code : 'INTERNAL_ERROR';
+  if (code === 'STALE_VERSION') return t('confirm.stale');
+  return translateErrorCode(code);
+}
+
+function DivisionPreview({ divisionId, divisionName }: { divisionId: string; divisionName: string }) {
+  const { t } = useTranslation('playoffs');
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<BracketMode | null>(null);
+  const [showCounts, setShowCounts] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resolutionOpen, setResolutionOpen] = useState(false);
+  const [focusTie, setFocusTie] = useState(0);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const tieHeading = useRef<HTMLHeadingElement>(null);
+
+  const qualifiersQuery = useQuery({ queryKey: qualifiersKey(divisionId), queryFn: () => fetchQualifiers(queryClient, divisionId) });
+  const previewQuery = useQuery({ queryKey: previewKey(divisionId), queryFn: () => fetchBracketPreview(queryClient, divisionId) });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', divisionId) });
+
+  const confirmMutation = useMutation({
+    mutationFn: (input: { mode: BracketMode; version: string }) => confirmBracket(queryClient, divisionId, input),
+    onSuccess: () => {
+      setConfirmOpen(false);
+      setNotice({ tone: 'ok', text: t('confirm.done') });
+      refresh();
+    },
+    onError: (error) => {
+      // A lost answer keeps the dialog open, so the same confirmation is sent again with the same request id.
+      if (error instanceof RpcNetworkError) return;
+      setConfirmOpen(false);
+      setNotice({ tone: 'error', text: failureText(t, error) });
+      refresh();
+    },
+  });
+  const deciderMutation = useMutation({
+    mutationFn: (decider: TieDecider) => chooseTieDecider(queryClient, divisionId, decider),
+    onSuccess: () => {
+      setNotice({ tone: 'ok', text: t('tie.saved') });
+      refresh();
+    },
+    onError: () => refresh(),
+  });
+  const seedDrawMutation = useMutation({
+    mutationFn: () => drawSeedTies(queryClient, divisionId),
+    onSuccess: () => {
+      setNotice({ tone: 'ok', text: t('seedDraw.done') });
+      refresh();
+    },
+    onError: (error) => {
+      setNotice({ tone: 'error', text: failureText(t, error) });
+      refresh();
+    },
+  });
+
+  // The notice opens the resolution, then brings it into view and moves the focus onto its heading.
+  useEffect(() => {
+    if (focusTie === 0 || !tieHeading.current) return;
+    tieHeading.current.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    tieHeading.current.focus();
+  }, [focusTie]);
+
+  if (qualifiersQuery.isError || previewQuery.isError) {
+    return (
+      <ErrorState
+        onRetry={() => {
+          void qualifiersQuery.refetch();
+          void previewQuery.refetch();
+        }}
+      />
+    );
+  }
+  if (qualifiersQuery.isPending || previewQuery.isPending) {
+    return (
+      <p className="bracket-muted" role="status">
+        {t('preview.loading')}
+      </p>
+    );
+  }
+
+  const view = qualifiersQuery.data;
+  const preview = previewQuery.data;
+  if (view.status === 'no_groups') return <EmptyState title={t('preview.noGroupsTitle')} detail={t('preview.noGroupsDetail')} />;
+
+  const tieOpen = lastSpotTieOpen(view);
+  const block = confirmBlock(view, preview);
+  const activeMode = mode ?? preview.defaultMode;
+  const brackets = preview.brackets;
+  const nameById = new Map(preview.qualifiers.map((q) => [q.playerId, q.name]));
+  const nameOf = (id: string) => nameById.get(id) ?? '';
+  const modeName = (m: BracketMode) => t(`mode.${m}`);
+  const qualifierCount = view.status === 'confirmed' ? preview.qualifiers.length : view.cutLine.total;
+
+  return (
+    <>
+      {notice && (
+        <div className={`bracket-notice bracket-notice-${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
+          <strong>{notice.text}</strong>
+        </div>
+      )}
+      {view.status === 'provisional' && (
+        <div className="bracket-notice bracket-notice-warn" role="status">
+          <strong>{t('preview.provisionalTitle')}</strong>
+          <span>{t('preview.provisionalDetail', { n: view.unfinishedMatches })}</span>
+        </div>
+      )}
+      {view.status === 'confirmed' && (
+        <div className="bracket-notice bracket-notice-ok" role="status">
+          <strong>{t('preview.confirmedTitle')}</strong>
+          <span>{t('preview.confirmedDetail')}</span>
+        </div>
+      )}
+      {tieOpen && (
+        <TieNotice
+          waiting={view.lastSpotTie?.decider?.status === 'waiting'}
+          onOpen={() => {
+            setResolutionOpen(true);
+            setFocusTie((n) => n + 1);
+          }}
+        />
+      )}
+
+      {view.status === 'seed_draw_pending' && (
+        <div className="admin-panel bracket-seed-draw">
+          <div>
+            <strong>{t('seedDraw.title')}</strong>
+            <span>{t('seedDraw.detail')}</span>
+          </div>
+          <button type="button" className="admin-small-primary" disabled={seedDrawMutation.isPending} onClick={() => seedDrawMutation.mutate()}>
+            <Dices aria-hidden="true" />
+            {t('seedDraw.button')}
+          </button>
+        </div>
+      )}
+
+      <QualifiersPanel view={view} />
+
+      {resolutionOpen && tieOpen && (
+        <TieResolution
+          ref={tieHeading}
+          view={view}
+          busy={deciderMutation.isPending}
+          error={deciderMutation.isError ? failureText(t, deciderMutation.error) : null}
+          onChoose={(decider) => deciderMutation.mutate(decider)}
+          onClose={() => setResolutionOpen(false)}
+        />
+      )}
+
+      <section className="admin-bracket-section" aria-labelledby="bracket-title">
+        <header>
+          <div>
+            <span className="admin-eyebrow">{t('preview.eyebrow', { division: divisionName.toUpperCase(), count: qualifierCount })}</span>
+            <h2 id="bracket-title">{t('preview.title')}</h2>
+          </div>
+          <span className={`admin-bracket-status bracket-status-${view.status}`}>
+            <i />
+            {t(`preview.status.${view.status}`)}
+          </span>
+        </header>
+
+        {view.status !== 'confirmed' && (
+          <>
+        <div className="bracket-modes" role="group" aria-label={t('mode.label')}>
+          {MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={m === activeMode ? 'admin-small-primary' : 'admin-secondary-button'}
+              aria-pressed={m === activeMode}
+              onClick={() => setMode(m)}
+            >
+              {modeName(m)}
+              {m === preview.defaultMode ? ` · ${t('mode.default')}` : ''}
+            </button>
+          ))}
+        </div>
+        <p className="bracket-muted">{activeMode === 'byes' ? t('mode.byesDetail') : t('mode.play_inDetail')}</p>
+
+        {brackets ? <BracketBoard bracket={brackets[activeMode]} nameOf={nameOf} /> : <p className="bracket-muted">{t('mode.notReady')}</p>}
+
+        {preview.players.length > 0 && (
+          <div className="bracket-counts">
+            <button type="button" className="admin-secondary-button" aria-expanded={showCounts} onClick={() => setShowCounts((s) => !s)}>
+              <ListOrdered aria-hidden="true" />
+              {showCounts ? t('counts.hide') : t('counts.show')}
+            </button>
+            {showCounts && (
+              <div className="admin-table-scroll">
+                <table className="admin-data-table bracket-counts-table">
+                  <caption>{t('counts.title')}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('counts.seed')}</th>
+                      <th scope="col">{t('counts.player')}</th>
+                      {preview.countsSameInBothModes ? (
+                        <th scope="col">{t('counts.matches')}</th>
+                      ) : (
+                        MODES.map((m) => (
+                          <th scope="col" key={m}>
+                            {t(`counts.${m}`)}
+                          </th>
+                        ))
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.players.map((p) => (
+                      <tr key={p.playerId}>
+                        <td>
+                          <span className="admin-seed-pill">{seedLabel(p.seed)}</span>
+                        </td>
+                        <td>{nameOf(p.playerId)}</td>
+                        {preview.countsSameInBothModes ? (
+                          <td>{countText(p.counts.byes)}</td>
+                        ) : (
+                          MODES.map((m) => <td key={m}>{countText(p.counts[m])}</td>)
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="bracket-muted">
+                  {preview.countsSameInBothModes ? `${t('counts.same')} ` : ''}
+                  {t('counts.note')}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+          </>
+        )}
+
+        {view.status !== 'confirmed' && (
+          <div className="bracket-confirm">
+            {block !== null && (
+              <p className="bracket-confirm-why" id="bracket-confirm-why">
+                <CircleAlert aria-hidden="true" />
+                {t(`confirm.blocked.${block}`)}
+              </p>
+            )}
+            <button
+              type="button"
+              className="admin-small-primary"
+              disabled={block !== null || confirmMutation.isPending}
+              aria-describedby={block !== null ? 'bracket-confirm-why' : undefined}
+              onClick={() => {
+                confirmMutation.reset();
+                setConfirmOpen(true);
+              }}
+            >
+              {t('confirm.button')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {confirmOpen && preview.version && (
+        <ConfirmBracketDialog
+          modeName={modeName(activeMode)}
+          busy={confirmMutation.isPending}
+          error={confirmMutation.isError ? failureText(t, confirmMutation.error) : null}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => confirmMutation.mutate({ mode: activeMode, version: preview.version ?? '' })}
+        />
+      )}
+    </>
+  );
+}

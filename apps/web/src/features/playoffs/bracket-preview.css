@@ -1,0 +1,151 @@
+/*
+ * The admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004), ported from the prototype's admin.css rules for
+ * `admin-bracket-*`, `admin-select-wrap`, `admin-group-player`, `admin-seed-pill` and `admin-info-strip`, scoped under
+ * .bracket-screen so no other screen picks them up. Font sizes are readable on a phone (the prototype's 6-8 px labels
+ * are not) and every control is at least 44 px high. Colours only from the theme's variables:
+ * green `--success` for players who go through and the cut line, orange `--primary` for a tie (owner's decision,
+ * 2026-12-18, #413).
+ */
+.bracket-screen { display: flex; flex-direction: column; gap: 12px; }
+.bracket-screen .admin-muted-count { color: var(--muted-foreground); font: 600 12px var(--font-mono); letter-spacing: .07em; }
+.bracket-screen .admin-eyebrow { color: var(--muted-foreground); font: 650 11px var(--font-mono); letter-spacing: .1em; }
+.bracket-muted { margin: 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.45; }
+
+/* Toolbar: the prototype's `admin-bracket-toolbar` with the division filter. */
+.bracket-screen .admin-bracket-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: var(--surface); }
+.bracket-screen .admin-bracket-toolbar > div > p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 13px; }
+.bracket-toolbar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bracket-screen .admin-select-wrap { position: relative; display: flex; align-items: center; }
+.bracket-screen .admin-select-wrap select { min-height: 44px; min-width: 170px; appearance: none; border: 1px solid var(--border); border-radius: 4px; padding: 0 30px 0 9px; color: var(--foreground); background: var(--background); font-size: 16px; }
+.bracket-screen .admin-select-wrap > svg { width: 12px; height: 12px; position: absolute; right: 9px; pointer-events: none; color: var(--muted-foreground); }
+
+/* Buttons: the prototype's `admin-small-primary` and `admin-secondary-button`, at 44 px. */
+.bracket-screen .admin-small-primary,
+.bracket-screen .admin-secondary-button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 4px; padding: 0 12px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.bracket-screen .admin-small-primary { border: 0; color: var(--primary-foreground); background: var(--primary-gradient); }
+.bracket-screen .admin-secondary-button { border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+.bracket-screen .admin-secondary-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.bracket-screen button:disabled { cursor: not-allowed; opacity: .5; }
+.bracket-screen button svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.bracket-screen button:focus-visible, .bracket-screen select:focus-visible, .bracket-screen [tabindex='-1']:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.light .bracket-screen .admin-small-primary, .light-mode .bracket-screen .admin-small-primary { color: var(--foreground); }
+
+/* Notices: the groups board's notice, with the theme's colours. */
+.bracket-notice { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--surface); font-size: 14px; }
+.bracket-notice span { color: var(--muted-foreground); font-size: 13px; }
+.bracket-notice-ok { border-color: var(--success); }
+.bracket-notice-warn { border-color: var(--warning); }
+.bracket-notice-error { border-color: var(--danger); color: var(--danger); }
+.bracket-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* The flashing tie notice: the prototype's info strip as a button, pulsing with the prototype's `live` animation. */
+.bracket-tie-notice { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--primary); border-radius: 6px; padding: 10px 12px; color: var(--foreground); background: color-mix(in srgb, var(--primary), transparent 90%); text-align: left; cursor: pointer; animation: bracket-tie-pulse 1.6s ease-out infinite; }
+.bracket-tie-notice > svg { width: 18px; height: 18px; color: var(--primary); }
+.bracket-tie-notice span { display: flex; flex-direction: column; gap: 2px; }
+.bracket-tie-notice strong { font-size: 15px; }
+.bracket-tie-notice small { color: var(--muted-foreground); font-size: 13px; }
+@keyframes bracket-tie-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary), transparent 50%); }
+  70% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--primary), transparent 100%); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary), transparent 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bracket-tie-notice { animation: none; }
+}
+
+/* Panels: the prototype's `admin-panel` and `PanelHeading`. */
+.bracket-screen .admin-panel { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.bracket-screen .admin-panel-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+.bracket-screen .admin-panel-heading > div > span { color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .09em; }
+.bracket-screen .admin-panel-heading h2 { margin: 4px 0 0; font-size: 16px; letter-spacing: -.03em; }
+.bracket-rule { margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
+
+/* Qualifiers: the prototype's group player rows with the seed pill; green marks, the cut line, the orange tie block. */
+.bracket-qualifier-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.bracket-screen .admin-group-player { min-height: 44px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding: 4px 0 4px 8px; }
+.bracket-screen .admin-seed-pill svg { width: 12px; height: 12px; color: var(--primary); }
+.bracket-screen .admin-seed-pill { display: inline-grid; min-width: 26px; height: 24px; place-items: center; border-radius: 4px; color: var(--muted-foreground); background: var(--surface-2); font: 600 11px var(--font-mono); }
+.bracket-screen .admin-group-player-name { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.bracket-screen .admin-group-player-name strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.bracket-screen .admin-group-player-name small { color: var(--muted-foreground); font-size: 12px; }
+.bracket-through { border-left: 3px solid var(--success); }
+.bracket-tied { border-left: 3px solid var(--primary); }
+.bracket-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.bracket-mark svg { width: 14px; height: 14px; }
+.bracket-mark-through { color: var(--success); }
+.bracket-mark-tie { color: var(--primary); }
+.bracket-cut-line { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--success); font: 650 11px var(--font-mono); letter-spacing: .06em; }
+.bracket-cut-line::before, .bracket-cut-line::after { content: ''; flex: 1; border-top: 2px solid var(--success); }
+.bracket-tie-block { border: 1px dashed var(--primary); border-radius: 6px; padding: 6px 8px; }
+.bracket-tie-heading { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--primary); font-size: 13px; font-weight: 650; }
+.bracket-tie-heading svg { width: 14px; height: 14px; }
+.bracket-group-ties { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: 13px; }
+.bracket-group-ties p { margin: 0; color: var(--muted-foreground); }
+.bracket-group-lines { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted-foreground); font-size: 12px; }
+
+/* The tie's resolution: the panel, the tied names and the decider choice (the prototype's setup checks as radio cards). */
+.bracket-tie-resolution { border-color: var(--primary); }
+.bracket-tie-resolution h2:focus { outline: none; }
+.bracket-tie-resolution h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.bracket-icon-button { padding: 0; width: 44px; }
+.bracket-tie-names { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; padding: 0; list-style: none; }
+.bracket-tie-names li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.bracket-tie-names svg { width: 14px; height: 14px; color: var(--primary); }
+.bracket-tie-names small { color: var(--muted-foreground); font-size: 12px; }
+.bracket-tie-hint { margin: 0 0 10px; font-size: 14px; }
+.bracket-decider-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; padding: 0; border: 0; }
+.bracket-screen .admin-setup-check { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; cursor: pointer; }
+.bracket-screen .admin-setup-check div { display: flex; flex-direction: column; gap: 2px; }
+.bracket-screen .admin-setup-check strong { font-size: 14px; }
+.bracket-screen .admin-setup-check small { color: var(--muted-foreground); font-size: 12px; line-height: 1.4; }
+.bracket-screen .admin-setup-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--primary); }
+.bracket-decider-chosen { border-color: var(--primary) !important; background: color-mix(in srgb, var(--primary), transparent 93%); }
+
+/* Seed draw. */
+.bracket-seed-draw { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bracket-seed-draw > div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.bracket-seed-draw span { color: var(--muted-foreground); font-size: 13px; }
+
+/* The bracket section and board: the prototype's `admin-bracket-*` rules, with one column per round. */
+.bracket-screen .admin-bracket-section { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 13px; background: var(--surface); }
+.bracket-screen .admin-bracket-section > header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.bracket-screen .admin-bracket-section > header h2 { margin: 4px 0 0; font-size: 18px; }
+.bracket-screen .admin-bracket-status { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 5px 7px; color: var(--muted-foreground); font: 600 11px var(--font-mono); }
+.bracket-screen .admin-bracket-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted-foreground); }
+.bracket-screen .bracket-status-settled i, .bracket-screen .bracket-status-confirmed i { background: var(--success); }
+.bracket-screen .bracket-status-ties_to_settle i { background: var(--primary); }
+.bracket-screen .bracket-status-provisional i, .bracket-screen .bracket-status-seed_draw_pending i { background: var(--warning); }
+.bracket-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.bracket-screen .admin-bracket-board { display: grid; grid-template-columns: repeat(var(--bracket-columns, 3), minmax(160px, 1fr)); gap: 11px; overflow-x: auto; }
+.bracket-screen .admin-bracket-round { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+.bracket-screen .admin-round-label { color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .08em; }
+.bracket-screen .admin-bracket-match { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--background); }
+.bracket-screen .admin-match-number { margin-bottom: 4px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .07em; }
+.bracket-screen .admin-bracket-competitor { min-height: 30px; display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); color: var(--foreground); font-size: 13px; }
+.bracket-screen .admin-bracket-competitor b { min-width: 22px; height: 20px; display: grid; place-items: center; border-radius: 3px; color: var(--muted-foreground); background: var(--surface-2); font: 600 10px var(--font-mono); }
+.bracket-screen .admin-final-match > svg { width: 15px; height: 15px; position: absolute; top: 8px; right: 8px; color: var(--primary); }
+.bracket-byes { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px; }
+
+/* Match counts (hidden at first, owner's answer of 2026-12-17) and Confirm. */
+.bracket-counts { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.bracket-screen .admin-table-scroll { width: 100%; overflow-x: auto; }
+.bracket-screen .admin-data-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.bracket-screen .admin-data-table caption { padding-bottom: 6px; text-align: left; font-size: 14px; font-weight: 650; }
+.bracket-screen .admin-data-table th { height: 34px; padding: 0 8px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .065em; }
+.bracket-screen .admin-data-table td { height: 44px; padding: 0 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.bracket-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.bracket-confirm-why { display: flex; flex: 1; align-items: center; gap: 6px; margin: 0; color: var(--muted-foreground); font-size: 13px; }
+.bracket-confirm-why svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
+
+@media (max-width: 760px) {
+  .bracket-screen .admin-bracket-toolbar { align-items: stretch; flex-direction: column; }
+  .bracket-toolbar-tools, .bracket-screen .admin-select-wrap, .bracket-screen .admin-select-wrap select { width: 100%; }
+  .bracket-screen .admin-bracket-section { padding: 10px; }
+  .bracket-screen .admin-bracket-board { grid-template-columns: 1fr; gap: 12px; }
+  .bracket-screen .admin-bracket-round { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .bracket-screen .admin-round-label { grid-column: 1 / -1; }
+  .bracket-screen .admin-later-round { grid-template-columns: 1fr; }
+  .bracket-decider-options { grid-template-columns: 1fr; }
+  .bracket-seed-draw { align-items: stretch; flex-direction: column; }
+  .bracket-confirm .admin-small-primary, .bracket-modes button { flex: 1; }
+}
