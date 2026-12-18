@@ -9,6 +9,7 @@ import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
 import { tvSlideAt, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
+import { TvTableCard } from './TvTableCard';
 
 /** While a read fails the TV asks again this often: it has no controls, so nobody can press "retry" (DSH-007 item 1). */
 export const TV_RETRY_MS = 3_000;
@@ -36,8 +37,8 @@ function useElapsed(now: () => number): number {
 /**
  * TV mode (DSH-007), ported from the prototype's `LiveTvMode` for a plain browser at 1920×1080: large type, high
  * contrast and no controls (no links, buttons or sound; the prototype's "Späť na turnaj" is not built). One card per
- * table with full names (item 5) and the points, live through the shared socket (`lib/live`). Every 2 minutes the
- * group standings show for 20 s (item 4). The card's other parts, two pages, the bracket and the offline badge come
+ * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
+ * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). The card's other parts, two pages, the bracket and the offline badge come
  * with their own issues.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
@@ -121,49 +122,6 @@ function TvTables({
         <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} />
       ))}
     </section>
-  );
-}
-
-/** One table: its label and, while a match is in play, both full names with the points of the set in play. */
-function TvTableCard({ table, live }: { table: PublicTable; live: LiveScore | undefined }) {
-  const { t } = useTranslation('tv');
-  const current = table.current;
-  const points = live && current && live.match === current.matchId ? live.points : current?.points;
-  const pill =
-    current?.bestOf === 3
-      ? t('table.bestOf3')
-      : current?.bestOf === 5
-        ? t('table.bestOf5')
-        : current?.bestOf === 7
-          ? t('table.bestOf7')
-          : null;
-  return (
-    <article
-      className={`tv-court-card ${current ? 'tv-active-session' : ''}`}
-      data-table-id={table.id}
-      aria-label={t('table.label', { label: table.label })}
-    >
-      <div className="tv-court-top">
-        <span>{t('table.label', { label: table.label })}</span>
-        {pill && <span className="tv-game-pill">{pill}</span>}
-      </div>
-      {current ? (
-        <>
-          <div className="tv-player-row">
-            <span className="tv-player-name">{current.playerA ?? t('table.unknownPlayer')}</span>
-            <strong>{points?.[0] ?? 0}</strong>
-          </div>
-          <div className="tv-player-row">
-            <span className="tv-player-name">{current.playerB ?? t('table.unknownPlayer')}</span>
-            <strong>{points?.[1] ?? 0}</strong>
-          </div>
-        </>
-      ) : (
-        <div className="tv-player-row tv-table-idle">
-          <span>{table.status === 'out_of_service' ? t('table.outOfService') : t('table.free')}</span>
-        </div>
-      )}
-    </article>
   );
 }
 
