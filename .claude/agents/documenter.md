@@ -55,6 +55,8 @@ exact test result reported by `tester`, attributed; if none was provided, state 
 
 A feature PR never edits `docs/roadmap.md`. After the merges, update it for every issue closed,
 filed or re-linked (states, graph classes, waves, issue rows) in its own docs PR, one per batch.
+That PR's branch is `docs/<N>-…` and its body ends `Closes #N`, or `Refs #<N>` when issue N
+(an epic) stays open (FAC-013 item 2).
 
 Write the guide from the spec, citing requirement IDs, with synthetic examples. Never real players' data.
 
