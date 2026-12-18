@@ -26,6 +26,17 @@
 .bracket-winner, .bracket-winner strong { color: var(--foreground); }
 .bracket-bye { margin-left: 6px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; font-style: normal; letter-spacing: .06em; }
 .bracket-third { margin-top: 18px; }
+/* DSH-005 item 2 (#440). Live: the prototype's .bracket-match-live and .bracket-live-label with its .live-pulse. The
+   finalists' paths are composed from the same accent: the line and card edge of .match-row.match-live, plus a trophy
+   (the icon of .bracket-note) on each finalist's row, so the path never relies on colour alone. */
+.bracket-match-live { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.bracket-live-label { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
+.bracket-live-label .live-pulse { width: 6px; height: 6px; }
+.bracket-match-path { border-left: 2px solid var(--primary); }
+.bracket-lines path.bracket-path { stroke: var(--primary); stroke-opacity: 1; stroke-width: 2.5; }
+.bracket-finalist, .bracket-finalist strong { color: var(--foreground); }
+.bracket-path-mark { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--primary); }
+.bracket-path-mark svg { width: 12px; height: 12px; }
 .bracket-note { display: flex; align-items: center; gap: 7px; padding: 4px 13px 17px; color: var(--muted-foreground); font-size: 10px; }
 .bracket-note svg { width: 14px; height: 14px; color: var(--primary); }
 

@@ -3,18 +3,60 @@ import { setsNeededToWin } from '@tournaments/rules';
 import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
 
+/** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
+export const TV_NEXT_GAMES = 3;
+
+type QueueItem = PublicTable['queue'][number];
+
+/**
+ * The next games of this table's own queue (DSH-007 item 2), in queue order, ported from the prototype's
+ * "NASLEDUJÚCE ZÁPASY" list (`tv-upnext`, `tv-queue-row`) and placed inside the card, since the spec asks for each
+ * table's own queue. The prototype's table and start time are left out: the table is the card's own and the
+ * public queue carries no times. An empty queue says so with the referee screen's "Rad je prázdny".
+ */
+function TvNextGames({ queue }: { queue: QueueItem[] }) {
+  const { t } = useTranslation('tv');
+  const next = queue.slice(0, TV_NEXT_GAMES);
+  return (
+    <section className="tv-upnext tv-card-upnext" aria-label={t('table.next.title')}>
+      <div className="tv-upnext-head">
+        <span>{t('table.next.title')}</span>
+        <span>{t('table.next.queue')}</span>
+      </div>
+      {next.length === 0 ? (
+        <div className="tv-queue-row tv-queue-empty">
+          <span className="tv-queue-players">{t('table.next.empty')}</span>
+        </div>
+      ) : (
+        next.map((item, index) => (
+          <div className="tv-queue-row" key={item.matchId} data-match-id={item.matchId}>
+            <span className="tv-queue-position">{String(index + 1).padStart(2, '0')}</span>
+            <span className="tv-queue-players">
+              {item.playerA ?? t('table.unknownPlayer')} <i>{t('table.next.versus')}</i>{' '}
+              {item.playerB ?? t('table.unknownPlayer')}
+            </span>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
+
 /**
  * One table on the TV (DSH-007 item 2), ported from the prototype's `LiveTvMode` card: the label and the match
  * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
  * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
  * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
- * service. Only public fields reach it: names, scores, the label and statuses (PRV-001).
+ * service. Below, the next games of the table's own queue (#357). Only public fields reach it: names, scores, the label and statuses (PRV-001).
  */
 export function TvTableCard({ table, live }: { table: PublicTable; live: LiveScore | undefined }) {
   const { t } = useTranslation('tv');
   const current = table.current;
   const label = t('table.label', { label: table.label });
-  const called = !current && table.status !== 'out_of_service' && table.queue[0]?.called ? table.queue[0] : null;
+  const queue = [...table.queue].sort((a, b) => a.position - b.position);
+  const called = !current && table.status !== 'out_of_service' && queue[0]?.called ? queue[0] : null;
+  // The called head is the card's own match, so the next games start after it.
+  const nextGames = table.status === 'out_of_service' ? null : <TvNextGames queue={called ? queue.slice(1) : queue} />;
 
   if (!current) {
     return (
@@ -39,6 +81,7 @@ export function TvTableCard({ table, live }: { table: PublicTable; live: LiveSco
             <span>{table.status === 'out_of_service' ? t('table.outOfService') : t('table.free')}</span>
           </div>
         )}
+        {nextGames}
       </article>
     );
   }
@@ -83,6 +126,7 @@ export function TvTableCard({ table, live }: { table: PublicTable; live: LiveSco
       <div className="tv-duration tv-card-status">
         <small>{finished ? t('table.status.finished') : t('table.status.inPlay')}</small>
       </div>
+      {nextGames}
     </article>
   );
 }

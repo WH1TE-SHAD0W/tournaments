@@ -15,7 +15,8 @@
     "label": "Stoly",
     "loading": "Načítavame stoly…",
     "error": "Stoly sa nepodarilo načítať. Skúšame to znova.",
-    "empty": "Zatiaľ nie sú pridané žiadne stoly."
+    "empty": "Zatiaľ nie sú pridané žiadne stoly.",
+    "page": "STRANA {{page}} / {{pages}}"
   },
   "table": {
     "label": "STÔL {{label}}",
@@ -32,6 +33,12 @@
       "inPlay": "SET PREBIEHA",
       "finished": "ZÁPAS UKONČENÝ",
       "called": "VYHLÁSENÝ"
+    },
+    "next": {
+      "title": "NASLEDUJÚCE ZÁPASY",
+      "queue": "RAD",
+      "versus": "proti",
+      "empty": "Rad je prázdny"
     }
   },
   "standings": {

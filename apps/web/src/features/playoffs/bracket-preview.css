@@ -173,3 +173,11 @@
   .bracket-seed-draw { align-items: stretch; flex-direction: column; }
   .bracket-confirm .admin-small-primary, .bracket-modes button { flex: 1; }
 }
+
+/* BRK-001 item 2: the unplayed group matches, composed from the prototype's panel, data table and secondary buttons. */
+.bracket-unplayed { display: flex; flex-direction: column; gap: 10px; }
+.bracket-unplayed-table td { vertical-align: top; }
+.bracket-unplayed-table td > span.bracket-muted, .bracket-unplayed-table td > .admin-bracket-status { display: block; width: fit-content; }
+.bracket-unplayed-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bracket-unplayed-actions button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.bracket-unplayed-actions svg { width: 15px; height: 15px; }

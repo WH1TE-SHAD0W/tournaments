@@ -68,6 +68,22 @@ const score = (over: Partial<LiveScore> = {}): LiveScore => ({
   ...over,
 });
 
+/** The card's next-games rows, as the screen reads them. */
+const nextGames = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('.tv-card-upnext .tv-queue-row')).map((row) =>
+    Array.from(row.children)
+      .map((part) => (part.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .join(' '),
+  );
+
+const queued = (matchId: string, position: number, playerA: string | null, playerB: string | null, called = false) => ({
+  matchId,
+  position,
+  called,
+  playerA,
+  playerB,
+});
+
 function card(table: PublicTable, live?: LiveScore) {
   render(<TvTableCard table={table} live={live} />);
   return screen.getByRole('article');
@@ -183,7 +199,9 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
       free({ queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Ján Horváth', playerB: 'Peter Novák' }] }),
     );
     expect(within(el).getByText('Stôl je voľný')).toBeTruthy();
-    expect(within(el).queryByText('Ján Horváth')).toBeNull();
+    expect(el.querySelector('.tv-player-name')).toBeNull();
+    expect(el.getAttribute('data-state')).toBe('free');
+    expect(nextGames(el)).toEqual(['01 Ján Horváth proti Peter Novák']);
   });
 
   it('DSH-007 AC2: a missing name shows the placeholder', () => {
@@ -197,6 +215,50 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     Object.assign(leaky, { queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Ján Horváth', playerB: 'Peter Novák', sex: 'M', age: 17 }] });
     const el = card(leaky);
     expect(el.textContent ?? '').not.toMatch(/\bF\b|\bM\b|\b15\b|\b17\b|2011|pohlavie|vek\b/i);
+  });
+});
+
+describe('DSH-007 AC2: the next games of the table’s own queue (#357)', () => {
+  it('DSH-007 AC2: a live match lists the table’s next games in queue order, at most three', () => {
+    const table = inPlay();
+    table.queue = [
+      queued('m14', 4, 'Katarína Molnárová', 'Ján Varga'),
+      queued('m12', 2, 'Ján Horváth', 'Peter Novák'),
+      queued('m11', 1, 'Jozef Horváth', 'Martin Tóth'),
+      queued('m13', 3, 'Zuzana Balážová', 'Mária Kováčová'),
+    ];
+    const el = card(table);
+    const list = within(el).getByRole('region', { name: 'NASLEDUJÚCE ZÁPASY' });
+    expect(within(list).getByText('RAD')).toBeTruthy();
+    expect(nextGames(el)).toEqual([
+      '01 Jozef Horváth proti Martin Tóth',
+      '02 Ján Horváth proti Peter Novák',
+      '03 Zuzana Balážová proti Mária Kováčová',
+    ]);
+    expect(el.textContent).not.toContain('Katarína Molnárová');
+  });
+
+  it('DSH-007 AC2: an empty queue says the queue is empty', () => {
+    const el = card(inPlay());
+    expect(nextGames(el)).toEqual(['Rad je prázdny']);
+    cleanup();
+    expect(nextGames(card(free()))).toEqual(['Rad je prázdny']);
+  });
+
+  it('DSH-007 AC2: a called head is the card’s own match, so the next games start after it', () => {
+    const el = card(
+      free({ queue: [queued('m9', 1, 'Ján Horváth', 'Peter Novák', true), queued('m10', 2, 'Katarína Molnárová', null)] }),
+    );
+    expect(rows(el)).toEqual([
+      ['Ján Horváth', null],
+      ['Peter Novák', null],
+    ]);
+    expect(nextGames(el)).toEqual(['01 Katarína Molnárová proti Neurčený hráč']);
+  });
+
+  it('DSH-007 AC2: an out-of-service table lists no next games', () => {
+    const el = card(free({ status: 'out_of_service', queue: [queued('m9', 1, 'Ján Horváth', 'Peter Novák')] }));
+    expect(el.querySelector('.tv-card-upnext')).toBeNull();
   });
 });
 
