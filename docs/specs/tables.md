@@ -13,7 +13,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-001 The admin defines the tables
 - **Status:** accepted
-- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole) waits for its issues
+- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole, a started group's remaining matches with it, one by one to the least busy table; playoff matches back to the pool; a table back in service takes work as one that runs out) by #930 (`planDeal` in `apps/server/src/modules/tables/deal-plan.ts`, through `updateTable`)
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of

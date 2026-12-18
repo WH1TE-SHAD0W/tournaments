@@ -180,3 +180,92 @@ describe('RUL-012 & TAB-007: a group plays all its matches on one table', () => 
     } finally { await cleanup(); }
   }, 60000);
 });
+
+describe('TAB-001 AC3: a table out of service hands its groups to the least busy table', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 29, 8, minute));
+
+  it('TAB-001 AC3: its unstarted group moves whole to the least busy table and goes behind the groups there; its called match loses the call; events on both tables; a table back in service takes work as one that runs out', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      // t1 plays A, then B; t2 plays C; t3 starts out of service.
+      const w = await world(db, ['t1', 't2', 't3'], [
+        { size: 4, tableId: 't1', assignedAt: at(0) },
+        { size: 4, tableId: 't1', assignedAt: at(1) },
+        { size: 4, tableId: 't2', assignedAt: at(2) },
+      ]);
+      const [A, B, C] = w.groupIds;
+      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 't3'));
+      await tablesService.dealQueues(db);
+      expect((await queuedOn(db, 't1')).every((m) => m.groupId === A)).toBe(true);
+      expect((await queuedOn(db, 't1'))[0].status).toBe('called');
+
+      // Back in service, t3 gets no group back; it runs out and takes the group waiting behind A (RUL-012 item 6).
+      await tablesService.updateTable(db, 't3', { status: 'free' }, 'admin1@example.test');
+      expect((await tableOfGroup(db)).get(B)).toBe('t3');
+
+      const before = await seqOf(db);
+      await tablesService.updateTable(db, 't1', { status: 'out_of_service' }, 'admin1@example.test');
+      const t = await tableOfGroup(db);
+      // Loads: t2 holds C (6 matches), t3 holds B (6): a tie, so the lower id, t2.
+      expect(t.get(A)).toBe('t2');
+      expect(t.get(C)).toBe('t2');
+      expect(await queuedOn(db, 't1')).toEqual([]);
+      const aMatches = await db.select().from(matches).where(eq(matches.groupId, A));
+      expect(aMatches.every((m) => m.tableId === null || m.tableId === 't2')).toBe(true);
+      expect(aMatches.filter((m) => m.status === 'called')).toEqual([]); // t2 is still playing C: A waits behind it
+      // C stays first on t2: its queue holds C's matches only.
+      expect((await queuedOn(db, 't2')).every((m) => m.groupId === C)).toBe(true);
+      const after = await seqOf(db);
+      expect(after.get('t1')!).toBeGreaterThan(before.get('t1')!);
+      expect(after.get('t2')!).toBeGreaterThanOrEqual(before.get('t2')!);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC3: a started group moves its remaining matches to the least busy table, its match in play stays and finishes; the groups spread in the order they stood on the table', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db, ['t1', 't2', 't3'], [
+        { size: 4, tableId: 't1', assignedAt: at(0) },
+        { size: 5, tableId: 't1', assignedAt: at(1) }, // B is larger than A, yet A stood first on t1
+        { size: 4, tableId: 't2', assignedAt: at(2) },
+      ]);
+      const [A, B] = w.groupIds;
+      // t3 is out of service while A starts on t1, so nothing is dealt to it.
+      await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 't3'));
+      const [first] = w.matchIds.get(A)!;
+      await db.update(matches).set({ status: 'in_play', tableId: 't1', queuePosition: 0 }).where(eq(matches.id, first));
+      await db.update(tables).set({ status: 'in_play' }).where(eq(tables.id, 't1'));
+      await db.update(tables).set({ status: 'free' }).where(eq(tables.id, 't3'));
+
+      await tablesService.updateTable(db, 't1', { status: 'out_of_service' }, 'admin1@example.test');
+      const t = await tableOfGroup(db);
+      // A stood first (started): t3 has the lowest load (0) and takes it. Then B: t2 holds 6, t3 holds A's 6: tie, t2.
+      // (Largest first would have sent B to t3 and A to t2.)
+      expect(t.get(A)).toBe('t3');
+      expect(t.get(B)).toBe('t2');
+      const [playing] = await db.select().from(matches).where(eq(matches.id, first));
+      expect([playing.tableId, playing.status]).toEqual(['t1', 'in_play']); // it stays and finishes
+      const rest = (await db.select().from(matches).where(eq(matches.groupId, A))).filter((m) => m.id !== first);
+      expect(rest.every((m) => m.tableId === null || m.tableId === 't3')).toBe(true);
+      expect(rest.some((m) => m.tableId === 't3')).toBe(true);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC3: a playoff match on the table goes back to the pool and is dealt again to the table free soonest', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await world(db, ['t1', 't2'], []);
+      const divId = randomUUID();
+      await db.insert(divisions).values({ id: divId, tournamentId: 'current', name: 'Ženy', stage: 'playoffs' });
+      const [a, b] = [randomUUID(), randomUUID()];
+      for (const id of [a, b]) await db.insert(players).values({ id, name: `Lucia Molnárová ${id.slice(0, 4)}`, age: 30, sex: 'F', divisionId: divId, personalTokenHash: `h-${id}` });
+      const final = randomUUID();
+      await db.insert(matches).values({ id: final, divisionId: divId, stage: 'playoff', round: 1, playerAId: a, playerBId: b, tableId: 't1', queuePosition: 1, status: 'called', bestOf: 3 });
+      await tablesService.updateTable(db, 't1', { status: 'out_of_service' }, 'admin1@example.test');
+      const [row] = await db.select().from(matches).where(eq(matches.id, final));
+      expect(row.tableId).toBe('t2');
+      expect(row.version).toBeGreaterThan(1);
+      expect((await db.select().from(groups)).length).toBe(0); // no group was involved
+    } finally { await cleanup(); }
+  }, 60000);
+});
