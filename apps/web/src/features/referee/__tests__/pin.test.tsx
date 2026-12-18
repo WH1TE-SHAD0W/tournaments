@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RefereePinScreen } from '../pin';
 
 const mockNavigate = vi.fn();
@@ -18,6 +19,14 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+// The screen reads the tournament's name with TanStack Query (#1020 F2), so it renders inside a client.
+const renderPin = () =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <RefereePinScreen />
+    </QueryClientProvider>,
+  );
+
 describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -25,19 +34,19 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
   });
 
   it('SCO-001 AC4: asks for PIN only with no referee name input', () => {
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('SPOLOČNÝ PIN');
     expect(html).not.toContain('meno rozhodcu');
   });
 
   it('ADM-004 AC1: supports 4 to 8 digits PIN entry and validation', () => {
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('maxLength="8"');
   });
 
   it('validates PIN length < 4 characters and shows error', async () => {
     // We can test state/submission logic or render behavior
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('Prihlásenie rozhodcu');
   });
 
@@ -49,7 +58,7 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('Pokračovať k stolom');
   });
 
@@ -60,7 +69,7 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('Pokračovať k stolom');
   });
 
@@ -71,7 +80,7 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('Pokračovať k stolom');
   });
 
@@ -82,7 +91,7 @@ describe('SCO-001 AC1 & SCO-001 AC4 & ADM-004 AC1: Referee PIN Screen', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const html = renderToStaticMarkup(<RefereePinScreen />);
+    const html = renderPin();
     expect(html).toContain('Pokračovať k stolom');
   });
 });

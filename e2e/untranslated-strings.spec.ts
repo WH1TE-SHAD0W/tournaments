@@ -18,20 +18,7 @@ import {
  * Real defects this check found, by route path: marked `test.fail()` so CI stays green while the defect stays visible;
  * the test turns red once the defect is fixed (remove the entry then). Each names its issue.
  */
-const KNOWN_DEFECTS: Record<string, string> = {
-  // Finding F1 (#1020): the font test page is all English ("Verifying self-hosted
-  // Geist and Geist Mono fonts with Slovak diacritics…", "Light", "Normal / Regular") and is a public route.
-  '/fonts-test': '#1020 F1: /fonts-test is an English developer page on a public route',
-  // Finding F2 (#1020): the PIN screen shows the prototype's mock event name "RIVERSIDE OPEN"
-  // (locales/sk/referee.json pin.event_prefix) instead of a Slovak label or the tournament's name.
-  '/referee/pin': '#1020 F2: /referee/pin shows "RIVERSIDE OPEN"',
-  // Finding F3 (#1020): the scoring screen's timeout button reads "Time-out"; the glossary
-  // (docs/05-slovak.md) says "oddychový čas".
-  '/referee/match/$id': '#1020 F3: the scoring screen says "Time-out"',
-  // Finding F4 (#1020): each audit row shows the raw kind code (`match.start`, `division.lock_groups`) in a
-  // <code> next to its Slovak label, and a referee's "who" starts with the English "referee:".
-  '/admin/audit': '#1020 F4: /admin/audit shows raw kind codes and "referee:"',
-};
+const KNOWN_DEFECTS: Record<string, string> = {};
 
 /**
  * Common English UI words. A word on screen that is one of these is English UI text. Words that are also Slovak words
@@ -57,8 +44,6 @@ const ALLOWED_WORDS: Record<string, string> = {
   tv: 'the venue screen mode is called "TV" in the Slovak copy (docs/05-slovak.md, DSH-007)',
   rally: 'the app name "Rally — Slovenský pohár" (PLT-012 item 4)',
   live: 'the "LIVE" badge of a match in play is the v0 copy kept by the port (ADR 0012)',
-  geist: 'the self-hosted font family named on the font test page (I18N-004)',
-  mono: 'part of the font name "Geist Mono" on the font test page (I18N-004)',
 };
 
 /** Every key path of the Slovak files, as `ns:path` and `path` (plural suffixes dropped). */

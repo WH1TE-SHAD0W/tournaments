@@ -6,11 +6,15 @@ import { useNavigate, Link } from "@tanstack/react-router"
 import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { getDeviceId } from "../../lib/device"
+import { useTournament } from "../dashboard/useTournament"
 
 export function RefereePinScreen() {
   const { t } = useTranslation("referee")
   const commonT = useTranslation("common")
   const navigate = useNavigate()
+  // The tournament's name from the public endpoint, as the dashboard and TV headers show it (#1020 F2).
+  const tournamentName = useTournament().data?.name.toLocaleUpperCase("sk") ?? ""
+  const eventPrefix = tournamentName ? <>{tournamentName} {t("pin.dot", "·")} </> : null
   const [pin, setPin] = useState("")
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -73,7 +77,7 @@ export function RefereePinScreen() {
         </Link>
         <div className="ref-header-event">
           <span className="ref-event-dot" />
-          {t("pin.event_prefix", "RIVERSIDE OPEN")} {t("pin.dot", "·")} {commonT.t("terms.referee", "ROZHODCA")}
+          {eventPrefix}{commonT.t("terms.referee", "ROZHODCA")}
         </div>
       </header>
 
@@ -99,7 +103,7 @@ export function RefereePinScreen() {
 
         <form className="ref-pin-card" onSubmit={handleSubmit}>
           <div className="ref-card-overline">
-            {t("pin.event_prefix", "RIVERSIDE OPEN")} {t("pin.dot", "·")} {t("pin.overline", "ROZHODCOVSKÝ PULT")}
+            {eventPrefix}{t("pin.overline", "ROZHODCOVSKÝ PULT")}
           </div>
           <h2>{t("pin.heading", "Prihlásenie rozhodcu")}</h2>
           <p>{t("pin.description", "Zadaj spoločný turnajový PIN pre prístup k stolom.")}</p>

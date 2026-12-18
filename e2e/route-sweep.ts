@@ -59,12 +59,6 @@ export const SWEEP_ROUTES: SweepRoute[] = [
     ready: (p) => p.locator('h1'),
   },
   { path: '/tv', audience: 'public', url: () => '/tv', ready: (p) => p.locator('main.tv-mode') },
-  {
-    path: '/fonts-test',
-    audience: 'public',
-    url: () => '/fonts-test',
-    ready: (p) => p.locator('h1'),
-  },
   // Player: registration form, confirmation and personal page (REG, DSH-006).
   {
     path: '/register',
