@@ -1,0 +1,63 @@
+/*
+ * The control room board (TAB-006 AC1). The rules come from the prototype's app/admin/admin.css (control toolbar,
+ * live indicator, table cards, floor card, queue panel and rows) and admin-polish.css. Sizes are larger than the
+ * prototype's 6–13 px so the board reads on a phone (as in audit.css). The cards and the queue are lists, so their
+ * list markers and padding are reset. The out-of-service state is composed from the free state with the muted colour.
+ */
+.control-room { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
+.control-room ul, .control-room ol { margin: 0; padding: 0; list-style: none; }
+
+.control-room .admin-control-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.control-room .admin-control-toolbar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.control-room .admin-live-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--primary); font: 650 11px var(--font-mono); letter-spacing: .06em; }
+.control-room .admin-live-indicator i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.control-room .admin-muted-count { color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .055em; white-space: nowrap; }
+
+.control-room .admin-info-strip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
+.control-room .admin-info-strip svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
+
+.admin-table-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.admin-floor-card { min-height: 139px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: var(--surface); }
+.admin-floor-card.admin-floor-live { border-color: color-mix(in srgb, var(--primary), transparent 55%); background: linear-gradient(145deg, color-mix(in srgb, var(--primary), transparent 94%), var(--surface) 55%); }
+.admin-floor-card > header { display: flex; align-items: center; gap: 7px; }
+.admin-floor-table { font: 700 17px var(--font-mono); }
+.admin-floor-status { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font: 650 10px var(--font-mono); }
+.admin-floor-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
+.admin-floor-status.is-playing { color: var(--primary); }
+.admin-floor-status.is-playing i { background: var(--primary); }
+.admin-floor-status.is-queued { color: var(--warning); }
+.admin-floor-status.is-queued i { background: var(--warning); }
+.admin-floor-status.is-free { color: var(--success); }
+.admin-floor-status.is-free i { background: var(--success); }
+.admin-floor-card > strong { margin-top: 10px; font-size: 13px; }
+.admin-floor-card > strong i { color: var(--muted-foreground); font-size: 11px; font-style: normal; }
+.admin-floor-score { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 7px; color: var(--primary); font: 700 15px var(--font-mono); }
+.admin-floor-score span { color: var(--muted-foreground); font: 600 10px var(--font-mono); }
+.admin-floor-start { color: var(--muted-foreground) !important; }
+.admin-floor-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; }
+.admin-floor-empty svg { width: 14px; height: 14px; color: var(--success); }
+.admin-floor-empty.is-out svg { color: var(--muted-foreground); }
+
+.admin-queue-panel { padding-bottom: 4px; }
+.admin-queue-list { display: flex; flex-direction: column; }
+.admin-queue-row { min-height: 49px; display: flex; align-items: center; gap: 9px; border-top: 1px solid var(--border); font-size: 13px; }
+.admin-queue-index { color: var(--muted-foreground); font: 600 11px var(--font-mono); }
+.admin-queue-match { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.admin-queue-match strong { font-size: 13px; }
+.control-room .admin-queue-match strong i { color: var(--muted-foreground); font-style: normal; }
+.admin-queue-match span { color: var(--muted-foreground); font-size: 11px; }
+
+.control-room-status { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 160px; margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 20px; text-align: center; color: var(--muted-foreground); background: var(--surface); font-size: 13px; }
+.control-room-error svg { width: 21px; height: 21px; color: var(--danger); }
+.control-room-error strong { color: var(--foreground); font-size: 14px; }
+
+@media (max-width: 1050px) {
+  .admin-table-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .control-room { gap: 9px; }
+  .admin-table-cards { gap: 7px; }
+  .admin-floor-card { min-height: 125px; padding: 8px; }
+  .admin-floor-table { font-size: 15px; }
+  .admin-queue-row { padding: 8px 0; }
+}

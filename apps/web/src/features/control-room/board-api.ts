@@ -1,0 +1,63 @@
+import { api } from '@/lib/api';
+import { RpcError } from '@/lib/rpc';
+import { adminKey } from '../admin/admin-api';
+
+/** The match in play at a table, as `GET /api/admin/tables/board` answers it (public names and the score only). */
+export interface BoardMatch {
+  matchId: string;
+  status: 'in_play';
+  playerA: string | null;
+  playerB: string | null;
+  bestOf: number;
+  /** Sets won by A and B. */
+  sets: number[];
+  /** Points in the set being played. */
+  points: number[];
+  setIndex: number;
+  server: 'A' | 'B';
+  timeoutEndsAt: string | null;
+}
+
+/** One match waiting in a table's queue, in queue order. `called` is true once the players were called. */
+export interface BoardQueueItem {
+  matchId: string;
+  position: number;
+  called: boolean;
+  playerA: string | null;
+  playerB: string | null;
+}
+
+/** One table of the board, with the sequence number the data reflects (TAB-006 AC1). */
+export interface BoardTable {
+  id: string;
+  label: string;
+  status: 'free' | 'in_play' | 'out_of_service';
+  seq: number;
+  current: BoardMatch | null;
+  queue: BoardQueueItem[];
+}
+
+/** Cache key under `adminKey()`, so a sign-out drops it with the other admin answers. */
+export const boardKey = () => adminKey('control-room', 'board');
+
+/**
+ * The board route is in the tables router, which is mounted under `/api/admin/tables` but is not chained into the
+ * typed client's type (see setup/tables-api.ts), so the call is typed here. It still goes through the typed client.
+ */
+interface BoardRoute {
+  $get: () => Promise<Response>;
+}
+const boardRoute = () => (api.api.admin as unknown as { tables: { board: BoardRoute } }).tables.board;
+
+/** Every table with its status, live match and queue (TAB-006 AC1). A refusal or a broken answer is an error. */
+export async function fetchBoard(): Promise<BoardTable[]> {
+  const res = await boardRoute().$get();
+  const body = (await res.json().catch(() => null)) as { tables?: unknown; code?: string } | null;
+  if (!res.ok || !body || !Array.isArray(body.tables)) {
+    throw new RpcError(
+      res.ok ? 500 : res.status,
+      (body?.code ?? 'INTERNAL_ERROR') as ConstructorParameters<typeof RpcError>[1],
+    );
+  }
+  return body.tables as BoardTable[];
+}
