@@ -23,7 +23,7 @@ export function TimeoutCountdown({
   onExpired,
 }: {
   endsAt: string;
-  busy: "start" | "cancel" | null;
+  busy: "start" | "cancel" | "remove" | null;
   error: TimeoutError | null;
   canRetry: boolean;
   onCancel: () => void;

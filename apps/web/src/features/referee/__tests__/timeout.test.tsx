@@ -28,7 +28,7 @@ function Harness({ nextSeq = 3, idle = true }: { nextSeq?: number; idle?: boolea
   const tmo = useTimeout({ matchId: 'm1', version: 4, nextSeq, idle, seqUsed });
   return (
     <div>
-      <button type="button" onClick={tmo.start}>timeout.open</button>
+      <button type="button" onClick={() => tmo.start("A")}>timeout.open</button>
       {tmo.running && tmo.endsAt && (
         <TimeoutCountdown
           endsAt={tmo.endsAt}
@@ -93,7 +93,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
     expect(screen.getByTestId('timeout-clock').textContent).toBe('01:00');
     const [url, init] = timeoutCalls()[0] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/timeout/start');
-    expect(JSON.parse(init.body as string)).toMatchObject({ version: 4, seq: 3 });
+    expect(JSON.parse(init.body as string)).toMatchObject({ version: 4, seq: 3, player: 'A' });
     expect(seqUsed).toHaveBeenCalledWith(3);
   });
 

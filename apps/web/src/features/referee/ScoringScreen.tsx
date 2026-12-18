@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, RotateCcw, WifiOff } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, Timer, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RefereeShell } from "./RefereeShell";
 // Loaded after the shell's stylesheets, so these rules win over the prototype polish they share selectors with.
@@ -18,6 +18,7 @@ import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
 import { TimeoutCountdown } from "./TimeoutCountdown";
 import { RetireSheet } from "./RetireSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
+import { ControlSheet, NO_CARDS, type ControlKind, type MatchCards } from "./ControlSheet";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -67,7 +68,8 @@ const NOTICE_KEY = {
  * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
  * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
  * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
- * tap queue and sender (use-scoring.ts). Not here: number entry (forbidden by SCO-005). The timeout (SCO-009) starts from the footer button and counts down full-screen (use-timeout.ts).
+ * tap queue and sender (use-scoring.ts). Not here: number entry (forbidden by SCO-005). Each player's card has a control row (SCO-005 item 5): the timeout (SCO-009, once per player, counted down
+ * full-screen by use-timeout.ts), then a yellow and a red card (SCO-016), each after a confirmation (ControlSheet.tsx).
  *
  * The finish of a won match (SCO-007 AC1 to AC3) is the question below: it opens for a stored won match, and a stored
  * finish leaves for the match list (use-scoring.ts).
@@ -87,7 +89,13 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
     idle: s.actionIdle,
     seqUsed: s.seqUsed,
     listedEndsAt: s.loaded ? (match?.score?.timeoutEnd ?? null) : undefined,
+    listedUsed: match?.score?.timeoutUsed ?? null,
   });
+  // SCO-016 item 1: the cards given; this phone's last card answer goes over the list until the list has it too.
+  const [repliedCards, setRepliedCards] = useState<MatchCards | null>(null);
+  const cards: MatchCards = repliedCards ?? match?.score?.cards ?? NO_CARDS;
+  // The control-row question that is open (SCO-009 items 1 and 5, SCO-016 items 2 to 4), with the seq and version it opened with.
+  const [control, setControl] = useState<{ kind: ControlKind; side: "A" | "B"; seq: number; version: number } | null>(null);
   // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
   const frozen = tmo.unresolved;
   const pendingCount = state.queue.length;
@@ -175,29 +183,72 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   const i = side === "A" ? 0 : 1;
                   const name = side === "A" ? match.playerA.name : match.playerB.name;
                   const points = shown.points[i];
+                  const used = tmo.used[side];
+                  const given = cards[side];
+                  const controlsOff = !s.actionIdle || frozen;
+                  const ask = (kind: ControlKind) => {
+                    if (confirmed) setControl({ kind, side, seq: s.nextSeq, version: confirmed.version });
+                  };
                   return (
-                    <button
-                      key={side}
-                      type="button"
-                      data-side={column === 0 ? "left" : "right"}
-                      className="ref-score-player"
-                      disabled={!canTap || frozen}
-                      aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
-                      onClick={() => tap(side)}
-                    >
-                      <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
-                      {serving === i && <span className="ref-serve-chip" data-testid="serving">{t("score.serving")}</span>}
-                      <strong>{name}</strong>
-                      <span className="ref-game-points">
-                        <b>{confirmed.sets[i]}</b>
-                        <i>{t("score.sets")}</i>
-                        <span className="ref-point-separator">{t("score.points_sep")}</span>
-                        <b className="ref-current-points">{points}</b>
-                        <i>{t("score.points")}</i>
-                      </span>
-                      {shown.pending[i] > 0 && <span className="ref-pending-chip">{t("score.pending_chip", { count: shown.pending[i] })}</span>}
-                      <span className="ref-select-score">{canTap ? t("score.tap_hint") : t("score.tap_blocked")}</span>
-                    </button>
+                    <div key={side} className="ref-player-card" data-side={column === 0 ? "left" : "right"}>
+                      <button
+                        type="button"
+                        data-side={column === 0 ? "left" : "right"}
+                        className="ref-score-player"
+                        disabled={!canTap || frozen}
+                        aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
+                        onClick={() => tap(side)}
+                      >
+                        <strong>{name}</strong>
+                        <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
+                        <span className="ref-game-points">
+                          <span className="ref-sets-won"><b>{confirmed.sets[i]}</b><i>{t("score.sets")}</i></span>
+                          <b className="ref-current-points">{points}</b>
+                          <i>{t("score.points")}</i>
+                        </span>
+                        {shown.pending[i] > 0 && <span className="ref-pending-chip">{t("score.pending_chip", { count: shown.pending[i] })}</span>}
+                        <span className="ref-select-score">{canTap ? t("score.tap_hint") : t("score.tap_blocked")}</span>
+                        {/* SCO-005 item 5: the serve ball, filled for the player who serves, empty for the other. */}
+                        {serving === i ? (
+                          <span className="ref-panel-ball ball-serving" data-testid="serving" role="img" aria-label={t("score.serving")} />
+                        ) : (
+                          serving !== null && <span className="ref-panel-ball" aria-hidden="true" />
+                        )}
+                      </button>
+                      <div className="ref-control-row" role="group" aria-label={t("control.row_label", { name })}>
+                        <button
+                          type="button"
+                          className={`ref-control-button ref-control-timeout${used ? " control-used" : ""}`}
+                          aria-pressed={used}
+                          disabled={controlsOff || tmo.running}
+                          aria-label={t(used ? "control.timeout_used_label" : "control.timeout_label")}
+                          onClick={() => ask(used ? "timeout-remove" : "timeout")}
+                        >
+                          <Timer />
+                          <span>{t("control.timeout_short")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`ref-control-button ref-card-yellow${given.yellow ? " card-given" : ""}`}
+                          aria-pressed={given.yellow}
+                          disabled={controlsOff}
+                          aria-label={t(given.yellow ? "control.yellow_given_label" : "control.yellow_label")}
+                          onClick={() => ask(given.yellow ? "yellow-remove" : "yellow")}
+                        >
+                          <span className="ref-card-shape" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className={`ref-control-button ref-card-red${given.red ? " card-given" : ""}`}
+                          aria-pressed={given.red}
+                          disabled={controlsOff || given.red}
+                          aria-label={t("control.red_label")}
+                          onClick={() => ask("red")}
+                        >
+                          <span className="ref-card-shape" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -227,7 +278,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 <button
                   ref={undoRef}
                   type="button"
-                  className="ref-undo-button"
+                  className="ref-undo-button ref-undo-large"
                   disabled={!s.canUndo || frozen}
                   aria-describedby={undoWaiting ? "ref-undo-note" : undefined}
                   onClick={s.undoLast}
@@ -237,21 +288,21 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 </button>
               </div>
               {undoWaiting && <p id="ref-undo-note" className="ref-score-pending" role="status">{t("score.undo_waiting")}</p>}
-              <button type="button" className="ref-flag-button" onClick={() => { setIssueNotice(null); setIssueOpen(true); }}>
-                {t("issue.open")}
-              </button>
+              {/* SCO-005 item 7: retirement and the issue flag side by side under Undo. */}
+              <div className="ref-score-bottom-row">
+                <button
+                  type="button"
+                  className="ref-flag-button"
+                  disabled={!s.actionIdle || frozen}
+                  onClick={() => { if (confirmed) setRetireAt({ seq: s.nextSeq, version: confirmed.version }); }}
+                >
+                  {t("retire.open")}
+                </button>
+                <button type="button" className="ref-flag-button" onClick={() => { setIssueNotice(null); setIssueOpen(true); }}>
+                  {t("issue.open")}
+                </button>
+              </div>
               {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
-              <button type="button" className="ref-flag-button" disabled={!s.actionIdle || frozen} onClick={tmo.start}>
-                {t("timeout.open")}
-              </button>
-              <button
-                type="button"
-                className="ref-flag-button"
-                disabled={!s.actionIdle || frozen}
-                onClick={() => { if (confirmed) setRetireAt({ seq: s.nextSeq, version: confirmed.version }); }}
-              >
-                {t("retire.open")}
-              </button>
               {frozen && !tmo.running && <p className="ref-score-pending" role="status">{t("timeout.unresolved")}</p>}
               {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
               {tmo.canRetry && !tmo.running && (
@@ -328,6 +379,21 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               setIssueOpen(false);
               setIssueNotice(text);
             }}
+          />
+        )}
+
+        {/* SCO-009 items 1 and 5, SCO-016 items 2 to 4: one question at a time with the other sheets. */}
+        {control && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && !retireAt && (
+          <ControlSheet
+            match={match}
+            kind={control.kind}
+            side={control.side}
+            seq={control.seq}
+            version={control.version}
+            seqUsed={s.seqUsed}
+            onTimeout={(action, side) => (action === "start" ? tmo.start(side) : tmo.remove(side))}
+            onCards={setRepliedCards}
+            onClose={() => setControl(null)}
           />
         )}
 
