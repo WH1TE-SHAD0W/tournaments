@@ -108,6 +108,29 @@ describe('LIV-004 AC2: a phone follows only the tables on its screen', () => {
     expect(loads).toEqual(['t1', 't1']);
   });
 
+  it('LIV-004 AC2: on return from a hidden tab the snapshot is loaded before events are applied', async () => {
+    let resolve!: (e: LiveTableEntry) => void;
+    make({ loadTable: () => new Promise((r) => (resolve = r)) });
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    visibility.set(false);
+    await tick();
+    visibility.set(true);
+    await tick();
+    const ws2 = last();
+    expect(ws2).not.toBe(ws);
+    ws2.open();
+    ws2.event(score('t1', 9)); // before `subscribed` on the new socket: not applied
+    ws2.ack('t1');
+    await tick();
+    ws2.event(score('t1', 11)); // while the snapshot loads: waits for it
+    expect(entry('t1')).toBeUndefined();
+    resolve({ seq: 10, score: null });
+    await tick();
+    expect(entry('t1')?.seq).toBe(11);
+  });
+
   it('LIV-004 AC2: mount, unmount, mount in one go opens one socket', async () => {
     make();
     const first = client.watch(['t1']);
@@ -209,6 +232,28 @@ describe('LIV-005: loading, order and gaps', () => {
     resolve({ seq: 3, score: null });
     await tick();
     expect(entry('t1')?.seq).toBe(5);
+  });
+
+  it('LIV-005 AC1: a reconnecting screen loads the current state and continues from the next sequence number', async () => {
+    loaded.t1 = { seq: 4, score: null };
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    expect(entry('t1')?.seq).toBe(4);
+    ws.serverClose(1006);
+    await tick(6_000);
+    const ws2 = last();
+    expect(ws2).not.toBe(ws);
+    loaded.t1 = { seq: 9, score: null };
+    ws2.open();
+    ws2.ack('t1');
+    await tick();
+    expect(entry('t1')?.seq).toBe(9);
+    ws2.event(score('t1', 9)); // already in the loaded state: ignored
+    expect(entry('t1')?.seq).toBe(9);
+    ws2.event(score('t1', 10)); // the next one: applied
+    expect(entry('t1')?.seq).toBe(10);
   });
 
   it('LIV-005 AC2: a gap in seq reloads the table', async () => {
@@ -570,5 +615,61 @@ describe('LIV-004: reconnecting', () => {
     ws.serverClose(1006);
     expect(client.getConnection()).toEqual({ connected: false, since: t0 + 5_000, wanted: true });
     expect(seen).toContain(false);
+  });
+});
+
+describe('LIV-006: a followed table is loaded again while the socket is down', () => {
+  it('LIV-006 AC1: a followed table is reloaded every 3 s while the socket is down', async () => {
+    loaded.t1 = { seq: 2, score: null };
+    make();
+    client.watch(['t1']);
+    await tick();
+    expect(loads).toEqual([]);
+    // the first poll after a random 0 to 500 ms on top of 3 s (rnd is 0.5 here)
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    expect(entry('t1')?.seq).toBe(2);
+    await tick(3_000);
+    expect(loads).toEqual(['t1', 't1']);
+  });
+
+  it('LIV-006 AC1: a load still in flight is not started again for the same table', async () => {
+    make({ loadTable: (id) => (loads.push(id), new Promise<LiveTableEntry>(() => undefined)) });
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    await tick(3_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: table reloads stop when the socket opens', async () => {
+    make();
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    last().open();
+    await tick(12_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: a hidden tab stops the table reloads', async () => {
+    make();
+    client.watch(['t1']);
+    await tick(3_250);
+    expect(loads).toEqual(['t1']);
+    visibility.set(false);
+    await tick(9_000);
+    expect(loads).toEqual(['t1']);
+  });
+
+  it('LIV-006 AC2: when the socket drops again the table reloads start again', async () => {
+    make();
+    const { ws } = await connected(['t1']);
+    ws.ack('t1');
+    await tick();
+    const before = loads.length;
+    ws.serverClose(1006);
+    await tick(6_000 + 3_250);
+    expect(loads.length).toBeGreaterThan(before);
   });
 });
