@@ -501,11 +501,26 @@ export async function openRoute(
       (device) => window.localStorage.setItem('tournaments:device_id', device),
       SWEEP_DEVICE,
     );
-    const res = await page.context().request.post(`${f.web}/api/referee/signin`, {
-      headers: { 'x-device-id': SWEEP_DEVICE, origin: f.web },
-      data: { pin: PIN },
+    // The server always marks the referee cookie `Secure` (apps/server/src/lib/cookies.ts), right for production over
+    // HTTPS. WebKit never sends a Secure cookie to this run's plain-http 127.0.0.1 (Chromium treats that address as
+    // secure, so it does). Sign in through the real endpoint with a request context of its own, then hand the page the
+    // same signed cookie without the flag; the server still checks the signature and the PIN version.
+    const api = await playwrightRequest.newContext({
+      baseURL: f.web,
+      extraHTTPHeaders: { origin: f.web },
     });
-    expect(res.status(), 'referee sign-in').toBe(200);
+    try {
+      const res = await api.post('/api/referee/signin', {
+        headers: { 'x-device-id': SWEEP_DEVICE },
+        data: { pin: PIN },
+      });
+      expect(res.status(), 'referee sign-in').toBe(200);
+      const { cookies } = await api.storageState();
+      expect(cookies.length, 'the sign-in set a session cookie').toBeGreaterThan(0);
+      await page.context().addCookies(cookies.map((c) => ({ ...c, secure: false })));
+    } finally {
+      await api.dispose();
+    }
   }
   if (route.audience === 'admin') {
     const res = await page.context().request.post(`${f.web}/api/auth/sign-in/email`, {
