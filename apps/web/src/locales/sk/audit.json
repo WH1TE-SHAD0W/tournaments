@@ -23,7 +23,9 @@
   },
   "row": {
     "match": "Zápas: {{label}}",
-    "player": "Hráč: {{name}}"
+    "player": "Hráč: {{name}}",
+    "referee": "Rozhodca: {{who}}",
+    "system": "Systém"
   },
   "kind": {
     "division_create": "Vytvorená kategória",

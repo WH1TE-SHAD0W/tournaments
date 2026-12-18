@@ -27,6 +27,10 @@ The console opens on **Nastavenie**. The menu (a sidebar on a laptop, a bar on a
 | **Záznam zmien** | `/admin/audit` | The audit log | below |
 | **Export** | `/admin/export` | Results files and diplomas | [exports-and-diplomas.md](exports-and-diplomas.md) |
 
+Next to each section's heading, the **?** button (**Nápoveda**) says in two sentences what the section is for. On a
+laptop, point at it or reach it with Tab; on a phone, tap it, and tap again or anywhere else to close it. **Escape**
+closes it too (ADM-014).
+
 **Konzola rozhodcu** in the console opens the referee pages; **Odhlásiť sa** signs you out.
 
 ## The audit log

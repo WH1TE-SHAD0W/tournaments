@@ -6,7 +6,6 @@
     "subtitle": "Prihlás sa k stolu, zapisuj sety a pomôž turnaju pokračovať podľa rozpisu.",
     "note": "Jeden spoločný PIN pre všetkých rozhodcov",
     "overline": "ROZHODCOVSKÝ PULT",
-    "event_prefix": "RIVERSIDE OPEN",
     "brand_name": "RALLY",
     "period": ".",
     "dot": "•",
@@ -250,21 +249,21 @@
     "other": "Hlásenie sa nepodarilo odoslať. Skús to znova."
   },
   "timeout": {
-    "open": "Time-out",
+    "open": "Oddychový čas",
     "kicker": "ROZHODCOVSKÝ PULT",
-    "title": "Time-out",
+    "title": "Oddychový čas",
     "text": "Zápas je pozastavený. Po uplynutí minúty sa vrátiš k bodovaniu.",
-    "cancel": "Ukončiť time-out",
+    "cancel": "Ukončiť oddychový čas",
     "cancelling": "Ruší sa…",
     "retry": "Odoslať znova",
     "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",
     "stale": "Zápas sa medzitým zmenil. Skús to znova.",
-    "locked": "Zápas medzitým prevzal iný telefón. Time-out sa tu nedá ovládať.",
-    "already_running": "Time-out už beží.",
-    "nothing_to_cancel": "Time-out už nebeží.",
-    "other": "Time-out sa nepodarilo ovládať. Skús to znova.",
-    "unsure": "Time-out sa nepodarilo potvrdiť. Zobrazí sa aktuálny stav zápasu.",
-    "unresolved": "Time-out sa potvrdzuje. Body, Späť a odstúpenie sú dočasne vypnuté."
+    "locked": "Zápas medzitým prevzal iný telefón. Oddychový čas sa tu nedá ovládať.",
+    "already_running": "Oddychový čas už beží.",
+    "nothing_to_cancel": "Oddychový čas už nebeží.",
+    "other": "Oddychový čas sa nepodarilo ovládať. Skús to znova.",
+    "unsure": "Oddychový čas sa nepodarilo potvrdiť. Zobrazí sa aktuálny stav zápasu.",
+    "unresolved": "Oddychový čas sa potvrdzuje. Body, Späť a odstúpenie sú dočasne vypnuté."
   },
   "retire": {
     "open": "Zaznamenať odstúpenie",

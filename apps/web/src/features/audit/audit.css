@@ -1,7 +1,7 @@
 /*
  * The audit log screen (ADM-005 AC2). The rules come from the prototype's app/admin/admin.css (audit toolbar, list,
- * row, icon, code) and admin-polish.css. Sizes are larger than the prototype's 6–11 px so a phone reader can read
- * them: row text 13 px, the time and the code 12 px, buttons 44 px high (a finger hits them). The list scrolls in
+ * row, icon) and admin-polish.css. Sizes are larger than the prototype's 6–11 px so a phone reader can read
+ * them: row text 13 px, the time 12 px, buttons 44 px high (a finger hits them). The list scrolls in
  * its own panel; the page never does sideways.
  */
 .audit-screen {
@@ -90,13 +90,6 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.audit-row code {
-  flex: 0 1 auto;
-  max-width: 30%;
-  color: var(--muted-foreground);
-  font: 600 11px var(--font-mono);
-  overflow-wrap: anywhere;
-}
 .audit-pager {
   display: flex;
   flex-wrap: wrap;
@@ -172,8 +165,5 @@
   .audit-filters .admin-select-wrap select,
   .audit-clear {
     width: 100%;
-  }
-  .audit-row code {
-    display: none;
   }
 }

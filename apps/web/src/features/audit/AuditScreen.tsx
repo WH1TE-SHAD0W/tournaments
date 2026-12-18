@@ -86,6 +86,15 @@ export function AuditScreen() {
   const kindLabel = (kind: string) =>
     isAuditKind(kind) ? t(`kind.${kindLocaleKey(kind)}` as 'kind.other') : t('kind.other');
 
+  // The stored "who" (ADM-005 AC1) keeps the English "referee: <name> (<device>)" and "system"; the row shows them
+  // in Slovak (#1020 F4). An admin's email is shown as it is.
+  const actorLabel = (who: string) => {
+    const referee = /^referee:\s*(.*)$/s.exec(who);
+    if (referee) return t('row.referee', { who: referee[1] });
+    if (who === 'system') return t('row.system');
+    return who;
+  };
+
   const body = (() => {
     if (page.isPending) {
       return (
@@ -131,7 +140,7 @@ export function AuditScreen() {
               </span>
               <div className="audit-row-copy">
                 <strong>{kindLabel(entry.what)}</strong>
-                <span>{entry.who}</span>
+                <span>{actorLabel(entry.who)}</span>
                 {matchName(entry.matchId) && (
                   <span>{t('row.match', { label: matchName(entry.matchId) ?? '' })}</span>
                 )}
@@ -140,7 +149,6 @@ export function AuditScreen() {
                 )}
               </div>
               <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
-              <code>{entry.what}</code>
             </li>
           );
         })}

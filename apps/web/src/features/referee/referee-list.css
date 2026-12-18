@@ -112,8 +112,7 @@
 .ref-finish-score { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; text-align: center; color: var(--foreground); font-size: 13px; font-weight: 650; }
 .ref-finish-score > strong { color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .08em; }
 .ref-page-title h1 { margin: 6px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -.05em; line-height: 1.05; }
-/* 44 px targets for the header links (SCO-002 item 1, the review of #322). */
+/* 44 px targets for the header links (SCO-002 item 1, the review of #322); the brand's is in referee.css. */
 .ref-public-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
-.ref-header .brand { min-height: 44px; }
 /* The sheet close button is 46 px square: a 44 px box lays out as 43.99 px at some sizes (SCO-003 item 4). */
 .ref-sheet-close { width: 46px; height: 46px; }
