@@ -8,10 +8,16 @@ import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { AdminConsole } from '../console/AdminConsole';
 import { SectionHelp } from '../console/SectionHelp';
-import { ADMIN_SECTIONS } from '../console/sections';
+import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS } from '../console/sections';
+
+const TID = '7c1f0b8e-2d4a-4e33-9a51-0f6b2c8d9e10';
+const ADMIN_SECTIONS = [
+  ...TOURNAMENT_SECTIONS.map((s) => ({ id: s.id as string, path: `/admin/t/${TID}/${s.id}` })),
+  ...PLATFORM_SECTIONS.map((s) => ({ id: s.id as string, path: s.path as string })),
+];
 import skAdmin from '@/locales/sk/admin.json';
 
-let mockPath = '/admin/players';
+let mockPath = `/admin/t/${TID}/players`;
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
   useLocation: () => ({ pathname: mockPath }),
@@ -26,7 +32,11 @@ vi.mock('@tanstack/react-router', () => ({
 function renderConsole() {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('null', { status: 404 })),
+    vi.fn(async (input: string | URL | Request) =>
+      String(input).endsWith('/tournament')
+        ? new Response(JSON.stringify({ name: 'Vianočný turnaj Senec', venue: 'Senec', date: '2026-12-29', status: 'Draft' }), { status: 200 })
+        : new Response('null', { status: 404 }),
+    ),
   );
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -40,7 +50,7 @@ const sections = skAdmin.console.sections as Record<string, { title: string; hel
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  mockPath = '/admin/players';
+  mockPath = `/admin/t/${TID}/players`;
 });
 
 describe('ADM-014: section help messages', () => {
@@ -50,8 +60,9 @@ describe('ADM-014: section help messages', () => {
     }
   });
 
-  it.each(ADMIN_SECTIONS.map((s) => s.id))('ADM-014 AC1 AC4: the %s heading has a named help button described by its text', (id) => {
-    mockPath = `/admin/${id}`;
+  it.each(ADMIN_SECTIONS.map((s) => [s.id, s.path]))('ADM-014 AC1 AC4: the %s heading has a named help button described by its text', (id, path) => {
+    mockPath = path;
+    window.history.replaceState(null, '', path);
     renderConsole();
     const button = screen.getByRole('button', { name: `Nápoveda: ${sections[id].title}` });
     expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -107,7 +118,7 @@ describe('ADM-014: section help messages', () => {
     const saved = bundle.console.sections.audit.help;
     delete bundle.console.sections.audit.help;
     try {
-      mockPath = '/admin/audit';
+      mockPath = `/admin/t/${TID}/audit`;
       renderConsole();
       expect(screen.queryByRole('button', { name: /Nápoveda/ })).toBeNull();
       expect(screen.queryByText(/console\.sections/)).toBeNull();

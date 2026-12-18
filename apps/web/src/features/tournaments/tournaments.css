@@ -1,0 +1,23 @@
+/* The console's tournament list, create form and confirmation screens (ADM-011, ADM-012): composed from the players
+   screen's review list, panels and buttons (players.css) and the setup form (setup.css). */
+.tournaments-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.tournaments-name { overflow-wrap: anywhere; font-size: 14px; }
+.tournaments-item .admin-review-person { flex: 1 1 260px; }
+.tournaments-item .admin-review-actions a, .tournaments-actions a { text-decoration: none; }
+.tournaments-done { color: var(--foreground); }
+.tournaments-done:focus-visible, .tournaments-confirm h1:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.tournaments-confirm, .tournaments-create { max-width: 640px; }
+.tournaments-confirm h1, .tournaments-create h1 { margin: 6px 0 10px; font-size: 26px; }
+.tournaments-confirm p, .tournaments-create p { color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+.tournaments-confirm .tournaments-subject { color: var(--foreground); font-weight: 650; }
+.tournaments-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tournaments-refusal { color: var(--danger); }
+.tournaments-frame-bar { display: none; }
+@media (max-width: 760px) {
+  .tournaments-frame-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--border); padding: 8px 12px; background: var(--background); font-size: 13px; }
+  .tournaments-frame-bar strong { overflow-wrap: anywhere; }
+  .tournaments-frame-bar a { min-height: 44px; display: inline-flex; align-items: center; color: var(--primary); font-weight: 650; text-decoration: none; }
+}
+.admin-sidebar-back { min-height: 44px; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 10px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; text-decoration: none; }
+.admin-sidebar-back:hover { color: var(--foreground); }
+.admin-sidebar-back svg { width: 14px; height: 14px; }

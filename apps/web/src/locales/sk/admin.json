@@ -142,7 +142,7 @@
   "console": {
     "context": "SPRÁVA TURNAJA",
     "role": "SPRÁVCA",
-    "currentTournament": "AKTUÁLNY TURNAJ",
+    "currentTournament": "VYBRANÝ TURNAJ",
     "navLabel": "Časti správy turnaja",
     "refereeLink": "Konzola rozhodcu",
     "signOut": "Odhlásiť sa",
@@ -151,6 +151,13 @@
       "detail": "Táto časť správy sa ešte pripravuje."
     },
     "sections": {
+      "tournaments": {
+        "label": "Turnaje",
+        "eyebrow": "VAŠE PODUJATIA",
+        "title": "Turnaje",
+        "description": "Vyberte turnaj, ktorý chcete spravovať, alebo vytvorte nový.",
+        "help": "Každý turnaj má vlastné nastavenie, hráčov, kategórie, stoly a výsledky. Otvorte turnaj tlačidlom „Spravovať“; všetky časti správy potom pracujú len s ním. Ukončený turnaj môžete archivovať, koncept bez hráčov vymazať."
+      },
       "setup": {
         "label": "Nastavenie",
         "eyebrow": "OVLÁDANIE PODUJATIA",
