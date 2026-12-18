@@ -104,16 +104,16 @@ test('ADM-009 AC5: an email that already has an account gets the same page as a 
 
 test('ADM-009 AC2: a pending account that signs in sees that it waits for approval, not the console', async ({ page }) => {
   await fakeSession(page, { email: 'maria@example.test', role: 'organiser', approvalStatus: 'pending' });
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await expect(page.getByRole('heading', { level: 1, name: 'Účet čaká na schválenie' })).toBeVisible();
   await expect(page.getByText('Váš účet čaká na schválenie správcom platformy. Turnaj zatiaľ nemôžete vytvoriť.')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Časti správy turnaja' })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/admin\/setup$/);
+  await expect(page).toHaveURL(/\/admin\/t\/t1\/setup$/);
 });
 
 test('ADM-009 AC7: a rejected account sees "account not approved"', async ({ page }) => {
   await fakeSession(page, { email: 'maria@example.test', role: 'organiser', approvalStatus: 'rejected' });
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await expect(page.getByRole('heading', { level: 1, name: 'Účet nebol schválený' })).toBeVisible();
   await expect(page.getByText('Váš účet nebol schválený. Turnaj nemôžete vytvoriť.')).toBeVisible();
   await page.getByRole('button', { name: 'Odhlásiť sa' }).click();
@@ -126,7 +126,7 @@ test('ADM-010 AC2: a platform admin approves a waiting account after a confirmat
     { id: 'acc-1', email: 'maria@example.test', name: 'Mária Kováčová', createdAt: '2026-12-18T08:15:00.000Z' },
     { id: 'acc-2', email: 'jozef@example.test', name: 'Jozef Horváth', createdAt: '2026-12-18T09:40:00.000Z' },
   ]);
-  await page.goto('/admin/setup');
+  await page.goto('/admin');
   await page.getByRole('navigation', { name: 'Časti správy turnaja' }).getByRole('link', { name: 'Účty' }).first().click();
   await expect(page).toHaveURL(/\/admin\/accounts$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Schvaľovanie účtov' })).toBeVisible();

@@ -2,7 +2,7 @@
 
 **What it is for.** Everything the tournament needs before the first player registers: its name, venue and date,
 the tables, the referee PIN, the registration settings, the match format and the points. All of it is on one
-screen of the admin console, **Nastavenie** (`/admin/setup`), which is also the page the console opens on.
+screen of the admin console, **Nastavenie** (`/admin/t/<id>/setup`), which is also the page the console opens on.
 
 ## Before you start
 - Sign in at `/admin/sign-in` with one of the two admin accounts set in the server's `.env`

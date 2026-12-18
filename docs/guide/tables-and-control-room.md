@@ -5,7 +5,7 @@ matches on one table; the app deals the groups to the tables, fills each queue, 
 and moves the queue on when a match ends. The admin watches all of it on one board and steps in when needed.
 
 The tables themselves are set up on **Nastavenie** ([admin-tables.md](admin-tables.md)). The board is the console
-section **Živá réžia** (`/admin/control`).
+section **Živá réžia** (`/admin/t/<id>/control`).
 
 ## What happens by itself
 - When a division's groups are locked, each group gets a table and its matches go into that table's queue.
@@ -45,4 +45,4 @@ queue table by table.
 ## Not built yet
 - Tap-to-confirm for the automatic refills and swaps (#395).
 - The admin takeover from the board (#403).
-- The console section **Hlásenia** (`/admin/issues`) is a placeholder; use the flags on the board.
+- The console section **Hlásenia** (`/admin/t/<id>/issues`) is a placeholder; use the flags on the board.

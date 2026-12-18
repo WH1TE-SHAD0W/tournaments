@@ -2,7 +2,7 @@
 
 **What it is for.** Taking the best players of each division's groups into a single-elimination bracket with a
 match for third place, and fixing the final places 1 to 4. Each division has its own bracket and finishes on its
-own. Everything is on the console section **Pavúk** (`/admin/bracket`), one division at a time.
+own. Everything is on the console section **Pavúk** (`/admin/t/<id>/bracket`), one division at a time.
 
 ## Step by step, for each division
 1. **Wait for the group matches.** While some are unfinished the preview says **Predbežné poradie** and how many are

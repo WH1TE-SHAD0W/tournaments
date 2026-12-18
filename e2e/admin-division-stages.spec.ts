@@ -24,12 +24,12 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/players', (route) =>
+  await page.route('**/api/admin/t/*/players', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: state.players.map((p) => ({ ...p, name: 'Test', age: null, sex: null, phone: null, email: null })) }) }),
   );
-  await page.route('**/api/admin/divisions**', async (route) => {
+  await page.route('**/api/admin/t/*/divisions**', async (route) => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
+    const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+\//, '/api/admin/');
     const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
 
     if (req.method() === 'GET' && path === '/api/admin/divisions') return json(200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
@@ -50,7 +50,7 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
     return json(404, { code: 'NOT_FOUND' });
   });
   // The lock confirmation reads the groups of its division (DIV-008 AC1). The exact route comes after the broad one above, so it wins.
-  await page.route('**/api/admin/divisions/*/groups', (route) =>
+  await page.route('**/api/admin/t/*/divisions/*/groups', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -70,7 +70,7 @@ async function fakeAdmin(page: Page, state: ReturnType<typeof freshState>) {
 test('DIV-004 AC1-2: a pool division shows its stage, lists what the start locks, and moves to started on confirm', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   await expect(deti.getByText('Prihlasovanie')).toHaveAttribute('aria-current', 'step');
 
@@ -93,7 +93,7 @@ test('DIV-004 AC1-2: a pool division shows its stage, lists what the start locks
 
 test('DIV-004 AC1: a group-stage division shows the bracket step disabled, with the line that the bracket comes first', async ({ page }) => {
   await fakeAdmin(page, freshState());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const zeny = page.getByRole('region', { name: 'Ženy', exact: true });
   await expect(zeny.getByRole('button', { name: 'Ďalší krok: play-off' })).toBeDisabled();
   await expect(zeny.getByText('Najprv treba rozpis play-off.', { exact: false })).toBeVisible();
@@ -101,7 +101,7 @@ test('DIV-004 AC1: a group-stage division shows the bracket step disabled, with 
 
 test('DIV-004 AC1-2: the start and the dialog buttons are at least 44 px, the dialog is fixed on a direct load, and the screen has no sideways scroll', async ({ page }) => {
   await fakeAdmin(page, freshState());
-  await page.goto('/admin/divisions');
+  await page.goto('/admin/t/t1/divisions');
   const deti = page.getByRole('region', { name: 'Deti', exact: true });
   const box = await deti.getByRole('button', { name: 'Spustiť kategóriu' }).boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);

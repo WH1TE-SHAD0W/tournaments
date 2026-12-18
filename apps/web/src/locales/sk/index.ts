@@ -15,6 +15,7 @@ import playoffs from './playoffs.json' assert { type: 'json' };
 import referee from './referee.json' assert { type: 'json' };
 import registration from './registration.json' assert { type: 'json' };
 import start from './start.json' assert { type: 'json' };
+import tournaments from './tournaments.json' assert { type: 'json' };
 import tv from './tv.json' assert { type: 'json' };
 
 /** Slovak (`sk`) translation resources grouped by feature namespace. */
@@ -37,5 +38,6 @@ export const skResources = {
   dashboard,
   tv,
   start,
+  tournaments,
   'exports-screen': exportsScreen,
 } as const;

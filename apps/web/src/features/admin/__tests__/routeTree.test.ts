@@ -37,11 +37,12 @@ describe('ADM-001 AC2: every /admin path is behind the session guard', () => {
     expect(adminRoutes.filter((r) => OPEN_SCREENS.includes(r.id)).map((r) => r.id).sort()).toEqual([...OPEN_SCREENS].sort());
   });
 
-  it('ADM-001 AC2: no admin route has a loader, and only the index redirect has a beforeLoad (no requests before the guard)', () => {
+  it('ADM-001 AC2: no admin route has a loader, and only the chosen tournament\'s redirect and cache reset have a beforeLoad (no requests before the guard)', () => {
     const withLoader = adminRoutes.filter((r) => r.options.loader).map((r) => r.id);
     expect(withLoader).toEqual([]);
     const withBeforeLoad = adminRoutes.filter((r) => r.options.beforeLoad).map((r) => r.id);
-    // Only the index may have one: it redirects to the first section and sends no request.
-    expect(withBeforeLoad.filter((id) => id !== '/admin/')).toEqual([]);
+    // Neither sends a request: the tournament's index redirects to its first section, and the tournament route drops
+    // the previous tournament's cached answers when another one is chosen (ADM-011 item 3).
+    expect(withBeforeLoad.sort()).toEqual(['/admin/t/$tournamentId', '/admin/t/$tournamentId/'].sort());
   });
 });

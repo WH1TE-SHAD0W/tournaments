@@ -1,7 +1,7 @@
 # Admin: the control room board
 
 The board shows every table of the hall at once on event day: what each table is doing, the match in play and what
-comes next. Open it from the console section **Živá réžia** (`/admin/control`).
+comes next. Open it from the console section **Živá réžia** (`/admin/t/<id>/control`).
 
 ## What you see
 - At the top: how many matches are being played (**2 ZÁPASY PREBIEHAJÚ**) and how many wait in the queues
@@ -19,7 +19,7 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 ## Issue flags
 **Hlásenia rozhodcov** on the board lists every open issue a referee raised (injury, dispute, table problem), oldest
 first: its kind (**Zranenie**, **Spor**, **Problém so stolom**), the table, the time it was raised, the two players and
-the division. The console section **Hlásenia** (`/admin/issues`) is still a placeholder; use the board.
+the division. The console section **Hlásenia** (`/admin/t/<id>/issues`) is still a placeholder; use the board.
 - Press **Vyriešiť** when it is dealt with. The flag leaves the list; another admin's board drops it too.
 - **Žiadne hlásenia**: nothing is open.
 - **Hlásenie sa nepodarilo vyriešiť.** followed by the reason: the server refused; the flag stays.

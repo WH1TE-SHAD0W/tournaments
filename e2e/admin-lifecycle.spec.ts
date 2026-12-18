@@ -39,14 +39,14 @@ async function fakeAdmin(page: Page, state: State) {
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
-  await page.route('**/api/admin/divisions', (route) =>
+  await page.route('**/api/admin/t/*/divisions', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(state.divisionStages.map((stage, i) => ({ id: `d${i}`, name: `Kategória ${i + 1}`, stage, bestOfOverrides: {} }))),
     }),
   );
-  await page.route('**/api/admin/tables', (route) =>
+  await page.route('**/api/admin/t/*/tables', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -58,7 +58,7 @@ async function fakeAdmin(page: Page, state: State) {
     const t = new URL(route.request().url()).searchParams.get('t') ?? '';
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } }) });
   });
-  await page.route(/\/api\/admin\/tournament\/?$/, async (route) => {
+  await page.route(/\/api\/admin\/t\/[^/]+\/tournament\/?$/, async (route) => {
     const req = route.request();
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) });
     const body = req.postDataJSON() as { registrationAction?: string; expectedVersion?: string };
@@ -73,7 +73,7 @@ async function fakeAdmin(page: Page, state: State) {
     }
     return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'VALIDATION_ERROR' }) });
   });
-  await page.route(/\/api\/admin\/tournament\/(start|complete)$/, async (route) => {
+  await page.route(/\/api\/admin\/t\/[^/]+\/tournament\/(start|complete)$/, async (route) => {
     const req = route.request();
     const requestId = req.headers()['x-request-id'] ?? '';
     state.requestIds.push(requestId);
@@ -120,7 +120,7 @@ const fresh = (over: Partial<State> = {}): State => ({
 test('ADM-002 AC2: a draft asks before it starts, the safe button has the focus, Escape gives it back, and the warnings come from the facts', async ({ page }) => {
   const state = fresh({ tables: 0, refereePinSet: false, divisionStages: ['pool'] });
   await fakeAdmin(page, state);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await expect(page.getByText('Stav: Koncept', { exact: true })).toBeVisible();
   const start = page.getByRole('button', { name: 'Spustiť turnaj' });
   await start.click();
@@ -151,7 +151,7 @@ test('ADM-002 AC2: a draft asks before it starts, the safe button has the focus,
 test('ADM-002 AC2: start and complete each need a confirmation; the open registration code stays on screen through both', async ({ page }) => {
   const state = fresh();
   await fakeAdmin(page, state);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   // The code is shown in the tab that opened the window: open it here, then start the tournament.
   await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   const address = page.locator('.registration-address');
@@ -178,7 +178,7 @@ test('ADM-002 AC2: start and complete each need a confirmation; the open registr
 test('ADM-002 AC2: after a lost answer only "Skúsiť znova" is offered, and it sends the same request id so the change is made once', async ({ page }) => {
   const state = fresh({ loseNext: true });
   await fakeAdmin(page, state);
-  await page.goto('/admin/setup');
+  await page.goto('/admin/t/t1/setup');
   await page.getByRole('button', { name: 'Spustiť turnaj' }).click();
   await page.getByRole('button', { name: 'Áno, spustiť turnaj' }).click();
   await expect(page.getByText(/Spojenie zlyhalo a nevieme/)).toBeVisible();
