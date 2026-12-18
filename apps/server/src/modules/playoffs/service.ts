@@ -588,3 +588,6 @@ export const playoffsService = {
   getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
   getFinalPlacings, completeDivision,
 };
+
+/** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
+export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';

@@ -38,13 +38,16 @@ function row(position: number, playerId: string, name: string, over: Record<stri
   };
 }
 
-function standings(fixtures: unknown[] = [fixture()], extraRow: Record<string, unknown> = {}) {
+const NO_LINE = { mode: 'per_group', count: 2, status: 'none', qualified: [], tied: [] };
+
+function standings(fixtures: unknown[] = [fixture()], extraRow: Record<string, unknown> = {}, qualifiers: Record<string, unknown> = NO_LINE) {
   return okJson({
     divisions: [
       {
         id: 'd1',
         name: 'Ženy',
         stage: 'group_stage',
+        qualifiers,
         groups: [
           {
             id: 'g1',
@@ -62,6 +65,7 @@ function standings(fixtures: unknown[] = [fixture()], extraRow: Record<string, u
         id: 'd2',
         name: 'Muži 18–35',
         stage: 'group_stage',
+        qualifiers: NO_LINE,
         groups: [{ id: 'g2', name: 'Skupina A', standings: [row(1, 'p4', 'Peter Novák')], fixtures: [] }],
       },
     ],
@@ -160,6 +164,7 @@ describe('DSH-001 AC2: the Groups tab updates live', () => {
             id: 'd1',
             name: 'Ženy',
             stage: 'group_stage',
+            qualifiers: NO_LINE,
             groups: [{ id: 'g1', name: 'Skupina A', standings: [row(1, 'p2', 'Lucia Szabová'), row(2, 'p1', 'Mária Kováčová')], fixtures: [] }],
           },
         ],
@@ -198,5 +203,75 @@ describe('DSH-001 AC3 / PRV-001: the Groups tab shows names and never age or sex
     // no element holds a bare sex value
     const leaves = [...container.querySelectorAll('.group-card *')].filter((el) => el.children.length === 0);
     expect(leaves.map((el) => el.textContent?.trim())).not.toContain('F');
+  });
+});
+
+describe('DSH-004 AC2 / BRK-002 item 2: the qualifying places and the cut line', () => {
+  const card = async () => (await screen.findAllByRole('article'))[0]!;
+  const rowOf = (el: HTMLElement, name: string) => within(within(el).getByRole('table')).getByText(name).closest('[role="row"]') as HTMLElement;
+
+  it('DSH-004 AC2: players who go through are marked POSTUPUJE in green, with the line after the last of them', async () => {
+    standingsGet.mockResolvedValue(standings([fixture()], {}, { mode: 'per_group', count: 2, status: 'final', qualified: ['p1', 'p2'], tied: [] }));
+    renderTab(<GroupsTab />);
+    const el = await card();
+    expect(within(el).getByText('2 postupujúci')).toBeTruthy();
+    const [first, second, third] = ['Mária Kováčová', 'Lucia Szabová', 'Zuzana Balážová'].map((n) => rowOf(el, n));
+    expect(first!.className).toContain('standings-advancing');
+    expect(within(first!).getByText('POSTUPUJE')).toBeTruthy();
+    expect(second!.className).toContain('standings-advancing');
+    expect(second!.className).toContain('standings-cut');
+    expect(first!.className).not.toContain('standings-cut');
+    expect(third!.className).not.toContain('standings-advancing');
+    expect(within(third!).queryByText('POSTUPUJE')).toBeNull();
+    expect(within(el).queryByText('PRIEBEŽNE')).toBeNull();
+  });
+
+  it('DSH-004 AC2: with a total for the division the label says so, and a line still running is marked provisional', async () => {
+    standingsGet.mockResolvedValue(standings([fixture()], {}, { mode: 'total', count: 8, status: 'provisional', qualified: ['p1'], tied: [] }));
+    renderTab(<GroupsTab />);
+    const el = await card();
+    expect(within(el).getByText(/8 postupujúcich z kategórie/)).toBeTruthy();
+    expect(within(el).getByText('PRIEBEŽNE')).toBeTruthy();
+    expect(rowOf(el, 'Mária Kováčová').className).toContain('standings-cut');
+  });
+
+  it('BRK-002 item 2 / BRK-003: a tie for the last spot is orange, the line goes below the tied block, and its mark explains the wait', async () => {
+    standingsGet.mockResolvedValue(standings([fixture()], { position: 1, tied: true }, { mode: 'total', count: 1, status: 'tie', qualified: [], tied: ['p1', 'p2'] }));
+    renderTab(<GroupsTab />);
+    const el = await card();
+    const first = rowOf(el, 'Mária Kováčová');
+    const second = rowOf(el, 'Lucia Szabová');
+    expect(first.className).toContain('standings-tied');
+    expect(second.className).toContain('standings-tied');
+    expect(first.className).not.toContain('standings-cut');
+    expect(second.className).toContain('standings-cut-tie');
+    expect(rowOf(el, 'Zuzana Balážová').className).not.toContain('standings-tied');
+    expect(within(el).queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(second).getByRole('button', { name: 'REMÍZA' }));
+    const dialog = within(el).getByRole('dialog', { name: 'Remíza o postupové miesto' });
+    expect(dialog.textContent).toContain('Rozhodnú organizátori');
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Zavrieť' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(within(el).queryByRole('dialog')).toBeNull();
+  });
+
+  it('DSH-004 AC2: with no line from the server (no rule or nothing to compute) nothing is marked', async () => {
+    renderTab(<GroupsTab />);
+    const el = await card();
+    expect(el.querySelector('.standings-advancing, .standings-tied, .standings-cut')).toBeNull();
+    expect(within(el).queryByText(/postupujúci/)).toBeNull();
+  });
+
+  it('DSH-001 AC2 / BRK-002 item 2: a settled tie moves the line live, after a standings refresh', async () => {
+    standingsGet.mockResolvedValue(standings([fixture()], {}, { mode: 'total', count: 2, status: 'tie', qualified: ['p1'], tied: ['p2', 'p3'] }));
+    const { queryClient } = renderTab(<GroupsTab />);
+    const el = await card();
+    expect(rowOf(el, 'Lucia Szabová').className).toContain('standings-tied');
+    standingsGet.mockResolvedValue(standings([fixture()], {}, { mode: 'total', count: 2, status: 'final', qualified: ['p1', 'p2'], tied: [] }));
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: liveKeys.standings() });
+    });
+    await waitFor(() => expect(rowOf(el, 'Lucia Szabová').className).toContain('standings-cut'));
+    expect(rowOf(el, 'Zuzana Balážová').className).not.toContain('standings-tied');
   });
 });
