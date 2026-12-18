@@ -131,14 +131,17 @@
 .bracket-screen .bracket-status-ties_to_settle i { background: var(--primary); }
 .bracket-screen .bracket-status-provisional i, .bracket-screen .bracket-status-seed_draw_pending i { background: var(--warning); }
 .bracket-modes { display: flex; flex-wrap: wrap; gap: 8px; }
-.bracket-screen .admin-bracket-board { display: grid; grid-template-columns: repeat(var(--bracket-columns, 3), minmax(160px, 1fr)); gap: 11px; overflow-x: auto; }
-.bracket-screen .admin-bracket-round { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
-.bracket-screen .admin-round-label { color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .08em; }
-.bracket-screen .admin-bracket-match { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 5px; padding: 8px; background: var(--background); }
-.bracket-screen .admin-match-number { margin-bottom: 4px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .07em; }
-.bracket-screen .admin-bracket-competitor { min-height: 30px; display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); color: var(--foreground); font-size: 13px; }
-.bracket-screen .admin-bracket-competitor b { min-width: 22px; height: 20px; display: grid; place-items: center; border-radius: 3px; color: var(--muted-foreground); background: var(--surface-2); font: 600 10px var(--font-mono); }
-.bracket-screen .admin-final-match > svg { width: 15px; height: 15px; position: absolute; top: 8px; right: 8px; color: var(--primary); }
+/* #1054: the board is the tournament sheet shared with the public Playoffs tab and the TV (bracket-sheet.css); the
+   prototype's match number and seed pill sit on its tag line and in its boxes. Scrolls sideways on a phone. */
+.bracket-screen .admin-bracket-board { overflow-x: auto; padding-bottom: 6px; }
+.bracket-screen .admin-bracket-match { padding: 0; border: 0; background: none; }
+.bracket-screen .admin-match-number { position: absolute; top: 0; left: 0; right: 0; height: 16px; display: flex; align-items: center; gap: 5px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .07em; }
+.bracket-screen .admin-final-match .admin-match-number { color: var(--primary); }
+.bracket-screen .admin-match-number svg { width: 12px; height: 12px; }
+.bracket-screen .admin-bracket-competitor { justify-content: flex-start; gap: 6px; color: var(--foreground); font-size: 12px; }
+.bracket-screen .admin-bracket-competitor b { min-width: 22px; height: 18px; display: grid; place-items: center; border-radius: 3px; color: var(--muted-foreground); background: var(--surface-2); font: 600 10px var(--font-mono); }
+.bracket-screen .admin-bracket-third { margin-top: 18px; }
+.bracket-screen .admin-bracket-third-pair { margin-top: 4px; }
 .bracket-byes { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px; }
 
 /* Match counts (hidden at first, owner's answer of 2026-12-17) and Confirm. */
@@ -165,10 +168,6 @@
   .bracket-screen .admin-bracket-toolbar { align-items: stretch; flex-direction: column; }
   .bracket-toolbar-tools, .bracket-screen .admin-select-wrap, .bracket-screen .admin-select-wrap select { width: 100%; }
   .bracket-screen .admin-bracket-section { padding: 10px; }
-  .bracket-screen .admin-bracket-board { grid-template-columns: 1fr; gap: 12px; }
-  .bracket-screen .admin-bracket-round { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .bracket-screen .admin-round-label { grid-column: 1 / -1; }
-  .bracket-screen .admin-later-round { grid-template-columns: 1fr; }
   .bracket-decider-options { grid-template-columns: 1fr; }
   .bracket-seed-draw { align-items: stretch; flex-direction: column; }
   .bracket-confirm .admin-small-primary, .bracket-modes button { flex: 1; }

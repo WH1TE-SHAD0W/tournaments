@@ -207,6 +207,53 @@ describe('BRK-004: the bracket in both modes, the match counts and the confirmat
     expect(screen.getByText('O 3. MIESTO')).toBeInTheDocument();
   });
 
+  it('BRK-004 AC1 (#1054): the preview draws the same tournament sheet as the public bracket, with numbered draw positions, connectors and the third place under the final', async () => {
+    fakeServer();
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: /^Predkolo/ }));
+    const board = document.querySelector('.admin-bracket-board .sheet-board') as HTMLElement;
+    expect(board).not.toBeNull();
+    const matches = [...board.querySelectorAll<HTMLElement>('[data-testid^="bracket-match-"]')];
+    const keys = matches.map((m) => m.dataset.testid!.replace('bracket-match-', ''));
+    const third = keys.filter((k) => k.startsWith('T'));
+    expect(third).toHaveLength(1);
+    // Every match but the final and the third place feeds one connector into the next round's box.
+    const connectors = board.querySelectorAll('svg path[data-from]');
+    expect(connectors).toHaveLength(keys.length - 2);
+    for (const c of connectors) expect(keys).toContain(c.getAttribute('data-to'));
+    // Each match is a pair of square sheet boxes under its tag line.
+    for (const m of matches) {
+      expect(m).toHaveClass('sheet-pair');
+      expect(m.querySelectorAll('.sheet-box')).toHaveLength(2);
+      expect(m.querySelector('.admin-match-number')?.textContent).toMatch(/^(ZÁPAS \d+|O TITUL)$/);
+    }
+    // The draw positions run 1..N down the left, one per slot no match feeds.
+    const draws = [...board.querySelectorAll<HTMLElement>('.sheet-draw')].map((d) => Number(d.textContent));
+    expect(draws.length).toBeGreaterThan(0);
+    expect(draws).toEqual(draws.map((_, i) => i + 1));
+    // The third-place match sits in the footer under the final's column, not in a column of its own.
+    const footer = board.querySelector<HTMLElement>('.admin-bracket-third')!;
+    expect(within(footer).getByText('O 3. MIESTO')).toBeInTheDocument();
+    expect(footer.querySelector(`[data-testid="bracket-match-${third[0]}"]`)).not.toBeNull();
+    const columns = [...board.querySelectorAll<HTMLElement>('[role="group"]')].map((c) => c.getAttribute('aria-label'));
+    expect(columns[0]).toBe('PREDKOLO');
+    expect(columns.at(-1)).toBe('FINÁLE');
+    expect(columns).not.toContain('O 3. MIESTO');
+    expect(footer.style.marginLeft).toBe(board.querySelector<HTMLElement>('[role="group"]:last-of-type')!.style.left);
+  });
+
+  it('BRK-004 AC1 (#1054): in byes mode a seed with a bye stands in its round-2 box and the byes are still named under the board', async () => {
+    fakeServer();
+    renderScreen();
+    await screen.findByRole('button', { name: /Voľné žreby/ });
+    const board = document.querySelector('.admin-bracket-board .sheet-board') as HTMLElement;
+    expect(board).not.toBeNull();
+    expect(screen.getByText('Voľný žreb: nasadenie 1, 2')).toBeInTheDocument();
+    const seeded = [...board.querySelectorAll<HTMLElement>('.admin-bracket-competitor b')].map((b) => b.textContent);
+    expect(seeded).toContain('01');
+    expect(seeded).toContain('02');
+  });
+
   it('BRK-004 AC1: the match counts per player are hidden at first, then shown once with the note that both modes agree', async () => {
     fakeServer();
     renderScreen();
