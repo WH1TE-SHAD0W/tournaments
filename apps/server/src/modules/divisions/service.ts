@@ -772,6 +772,12 @@ export function createDivisionsService(): DivisionsService {
         if (current.stage !== 'pool') {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
+        // DIV-003 Default (#1115): only an empty division is deleted. Players keep their division id (no foreign key),
+        // so a division with players, withdrawn ones included, is merged into another instead.
+        const [held] = await tx.select({ id: players.id }).from(players).where(eq(players.divisionId, id)).limit(1);
+        if (held) {
+          throw new AppError(409, ERROR_CODES.CONFLICT, 'players');
+        }
 
         await tx.delete(divisions).where(eq(divisions.id, id));
 

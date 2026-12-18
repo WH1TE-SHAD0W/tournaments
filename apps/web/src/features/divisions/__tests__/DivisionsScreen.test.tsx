@@ -141,7 +141,7 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     const names = (await screen.findAllByRole('heading', { level: 3 })).map((h) => h.textContent);
     expect(names).toEqual(['Deti', 'Muži 18–35', 'Ženy']);
     const deti = await region('Deti');
-    expect(within(deti).getByText('Vek 0–17 · Bez rozdielu')).toBeInTheDocument();
+    expect(within(deti).getByText(/^Vek 0–17 · Bez rozdielu( · \d+ %)?$/)).toBeInTheDocument();
     expect(within(deti).getByText('3')).toBeInTheDocument();
     expect(within(deti).queryByRole('status')).toBeNull();
     expect(within(await region('Muži 18–35')).getByRole('status')).toHaveTextContent('V kategórii je málo hráčov.');

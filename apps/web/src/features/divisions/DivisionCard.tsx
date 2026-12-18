@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowDownUp, CircleAlert, Pencil, Shuffle, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, CircleAlert, Combine, Pencil, Shuffle, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RulesDialog } from './RulesDialog';
 import { StageControl } from './StageControl';
@@ -7,6 +7,8 @@ import type { RulesChange } from './rules-model';
 import {
   checkName,
   divisionCardId,
+  divisionMonogram,
+  OPEN_END_AGE,
   hasLockedGroups,
   isDivisionClosed,
   isOpenEnd,
@@ -18,6 +20,18 @@ import {
 } from './divisions-model';
 
 export type ActionKind = 'rename' | 'split' | 'merge' | 'rule';
+
+/** The card's quick row from the timeline design (#1115): age inputs, "Zlúčiť M+Ž" and delete. Only for a division in the pool. */
+export interface QuickActions {
+  /** A typed age, saved like a dragged edge (DIV-001 item 4: neighbours on the same edge move too). False when nothing is sent. */
+  onAge: (side: 'left' | 'right', age: number) => boolean;
+  /** The division of the other sex this one would merge with; undefined when there is none. */
+  sexPartnerName?: string;
+  onMergeSex: (triggerId: string) => void;
+  /** Delete is offered only for an empty division (see `canDeleteDivision`). */
+  canDelete: boolean;
+  onDelete: (triggerId: string) => void;
+}
 
 /** Pause before the merge confirmation can be sent (see MergeForm). */
 const CONFIRM_ARM_MS = 600;
@@ -45,13 +59,18 @@ interface CardProps {
   /** The stage move of this division is on its way: only this card's stage button is off (DIV-004 AC4). */
   stageBusy: boolean;
   onOpenStage: (triggerId: string) => void;
+  /** The division's colour (a theme variable by list place, the same as on the timeline). */
+  colour: string;
+  /** The division's share of all active players in percent; undefined while the count is not known. */
+  share?: number;
+  quick?: QuickActions;
 }
 
 /**
  * One division on the list: its name, age rule, active player count, the too-small warning and its actions
  * (DIV-002 AC4, DIV-003 AC1, DIV-001 AC2). A division that has left `pool` shows its state and no actions.
  */
-export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage }: CardProps) {
+export function DivisionCard({ division, members, membersFailed, otherNames, targets, openKind, busy, onOpen, onClose, onRename, onSplit, onMerge, onRule, ruleFailure, stageBusy, onOpenStage , colour, share, quick }: CardProps) {
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
@@ -64,14 +83,16 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const caption = isOpenEnd(division)
     ? t('screen.ageSexOpen', { min: division.minAge, sex })
     : t('screen.ageSex', { min: division.minAge, max: division.maxAge, sex });
-  const triggerId = (kind: ActionKind | 'stage') => `division-${division.id}-${kind}`;
+  const triggerId = (kind: ActionKind | 'stage' | 'delete' | 'mergeSex') => `division-${division.id}-${kind}`;
   const membersKnown = members !== undefined;
+  // The delete hint only when the players are known and there are some (while they load, the bin is just off).
+  const deleteBlocked = quick !== undefined && !quick.canDelete && members !== undefined && members.everyone > 0;
 
   return (
     <section id={divisionCardId(division.id)} tabIndex={-1} className={`admin-division-card ${small ? 'division-small' : ''}`} aria-label={division.name}>
       <div className="admin-division-card-main">
-        <span className="admin-division-badge" aria-hidden="true">
-          {division.name.slice(0, 1).toLocaleUpperCase('sk')}
+        <span className="admin-division-badge admin-division-badge-coloured" style={{ ['--badge-colour' as string]: colour }} aria-hidden="true">
+          {divisionMonogram(division.name)}
         </span>
         <div className="admin-division-copy">
           <span className="admin-division-kind">{t('screen.card.kind')}</span>
@@ -80,7 +101,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
           ) : (
             <h3>{division.name}</h3>
           )}
-          <span className="admin-division-caption">{caption}</span>
+          <span className="admin-division-caption">{share === undefined ? caption : t('screen.captionShare', { caption, pct: share })}</span>
         </div>
         <div className="admin-division-player-count">
           {members ? (
@@ -155,8 +176,114 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
         />
       )}
 
+      {!closed && shownKind === null && quick && (
+        <div className="admin-division-quick">
+          <div className="admin-division-quick-ages">
+            <AgeInput key={`min-${division.minAge}`} label={t('screen.quick.minAge')} name={division.name} value={division.minAge} busy={busy} onCommit={(age) => quick.onAge('left', age)} />
+            <AgeInput key={`max-${division.maxAge}`} label={t('screen.quick.maxAge')} name={division.name} value={division.maxAge} busy={busy} onCommit={(age) => quick.onAge('right', age)} />
+          </div>
+          <div className="admin-division-quick-actions">
+            {division.sexRule !== 'any' && (
+              // The accessible name starts with the visible text (WCAG 2.5.3); the reason it is off is its description.
+              <button
+                id={triggerId('mergeSex')}
+                type="button"
+                className="admin-action-button"
+                disabled={busy || quick.sexPartnerName === undefined}
+                title={quick.sexPartnerName === undefined ? t('screen.quick.noPartner') : t('timeline.edit.mergeSexTitle')}
+                aria-label={quick.sexPartnerName === undefined ? undefined : t('screen.quick.mergeSexLabel', { a: division.name, b: quick.sexPartnerName })}
+                aria-describedby={quick.sexPartnerName === undefined ? `${triggerId('mergeSex')}-why` : undefined}
+                onClick={() => quick.onMergeSex(triggerId('mergeSex'))}
+              >
+                <Combine aria-hidden="true" />
+                <span>{t('timeline.edit.mergeSex')}</span>
+                <span id={`${triggerId('mergeSex')}-why`} hidden>
+                  {t('screen.quick.noPartner')}
+                </span>
+              </button>
+            )}
+            <button
+              id={triggerId('delete')}
+              type="button"
+              className="admin-icon-button admin-danger-icon"
+              disabled={busy || !quick.canDelete}
+              title={deleteBlocked ? t('screen.quick.deleteBlocked') : t('screen.quick.delete')}
+              aria-label={t('screen.quick.deleteLabel', { name: division.name })}
+              aria-describedby={deleteBlocked ? `${triggerId('delete')}-why` : undefined}
+              onClick={() => quick.onDelete(triggerId('delete'))}
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
+          </div>
+          {deleteBlocked && (
+            <p id={`${triggerId('delete')}-why`} className="admin-division-quick-hint">
+              {t('screen.quick.deleteBlocked')}
+            </p>
+          )}
+        </div>
+      )}
+
       <StageControl division={division} busy={stageBusy} triggerId={triggerId('stage')} onOpen={() => onOpenStage(triggerId('stage'))} />
     </section>
+  );
+}
+
+/**
+ * "Od veku" / "Do veku" on the card (#1115, the design's inline inputs): the typed age is saved when the field is left or
+ * Enter is pressed, if it is a whole number from 0 to 120 that differs from the saved one; otherwise the field goes back.
+ */
+function AgeInput({ label, name, value, busy, onCommit }: { label: string; name: string; value: number; busy: boolean; onCommit: (age: number) => boolean }) {
+  const { t } = useTranslation('divisions');
+  const [typed, setTyped] = useState(String(value));
+  // The age already sent: Enter then the blur while it saves must not send it twice. The field is remounted with the
+  // saved value (its key), which clears this.
+  const sent = useRef<number | null>(null);
+  // A save that ends without changing this age (refused or failed: no remount) puts the saved age back.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current && !busy && sent.current !== null) {
+      sent.current = null;
+      setTyped(String(value));
+    }
+    wasBusy.current = busy;
+  }, [busy, value]);
+  const commit = () => {
+    const age = Number(typed);
+    if (busy || sent.current === age) return;
+    if (typed.trim() === '' || !Number.isInteger(age) || age < 0 || age > OPEN_END_AGE || age === value) {
+      setTyped(String(value));
+      return;
+    }
+    sent.current = age;
+    if (!onCommit(age)) {
+      // Nothing was sent (a started neighbour holds the edge, or the age cannot move): the field goes back.
+      sent.current = null;
+      setTyped(String(value));
+    }
+  };
+  return (
+    <label className="admin-division-quick-age">
+      <span>{label}</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={OPEN_END_AGE}
+        value={typed}
+        disabled={busy}
+        aria-label={t('screen.quick.ageLabel', { name, label })}
+        onChange={(event) => setTyped(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+          } else if (event.key === 'Escape') {
+            setTyped(String(value));
+          }
+        }}
+      />
+    </label>
   );
 }
 
