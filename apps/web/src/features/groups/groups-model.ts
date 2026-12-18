@@ -27,8 +27,8 @@ export function findMember(groups: readonly BoardGroup[], playerId: string): { g
 
 /**
  * A move this board offers (DIV-007 AC1): both the player's group and the target are unlocked and the target is
- * another group. A locked group cannot be changed on this board. DIV-003 AC2 lets the admin move a player who has
- * not played after the lock, through the same POST /move; that control is not built here.
+ * another group. A locked group cannot be changed on this board: a player who has not played moves out of a locked
+ * group through `LockedMovePanel` (DIV-003 AC2), a separate confirmed action outside the staged preview.
  */
 export function canMove(groups: readonly BoardGroup[], playerId: string, targetGroupId: string): boolean {
   const from = findMember(groups, playerId);

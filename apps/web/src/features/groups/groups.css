@@ -386,3 +386,8 @@
 .groups-screen .groups-place-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
 .groups-screen .groups-place-head h2 { margin: 4px 0 0; font-size: 18px; }
 .groups-screen .groups-pin-button { min-height: 44px; }
+
+/* DIV-003 AC2: the locked-group move controls keep 44 px tap targets (phone first). */
+.groups-locked-move .groups-touch {
+  min-height: 44px;
+}

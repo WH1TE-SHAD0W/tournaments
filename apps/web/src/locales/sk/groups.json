@@ -1,6 +1,6 @@
 {
   "eyebrow": "SKUPINOVÁ FÁZA",
-  "intro": "Presuňte hráča do inej skupiny alebo vymeňte dvoch hráčov. Zamknuté skupiny sa na tejto obrazovke nedajú meniť.",
+  "intro": "Presuňte hráča do inej skupiny alebo vymeňte dvoch hráčov v nezamknutých skupinách. Hráča, ktorý ešte nehral, môžete presunúť zo zamknutej skupiny v paneli nižšie.",
   "divisionLabel": "Kategória",
   "stage": "SKUPINOVÁ FÁZA",
   "loading": "Načítavam skupiny…",
@@ -17,8 +17,8 @@
   "noGroupsDetail": "Skupiny vzniknú žrebom, keď kategóriu spustíte.",
   "emptyGroup": "V skupine zatiaľ nie sú hráči.",
   "locked": "ZAMKNUTÁ",
-  "lockedNotice": "Skupina je zamknutá. Na tejto obrazovke sa hráči v nej nedajú presunúť ani vymeniť.",
-  "allLocked": "Všetky skupiny kategórie sú zamknuté a na tejto obrazovke sa nedajú meniť.",
+  "lockedNotice": "Skupina je zamknutá. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny alebo do kategórie bez zamknutých skupín v paneli nižšie. Vymieňať hráčov tu nejde.",
+  "allLocked": "Všetky skupiny kategórie sú zamknuté. Hráča, ktorý ešte nehral, môžete presunúť do inej zamknutej skupiny alebo do kategórie bez zamknutých skupín v paneli nižšie.",
   "pinned": "pripnutý",
   "preAssigned": "vopred zaradený",
   "moveHeading": "Presunúť hráča",
@@ -102,5 +102,35 @@
     "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien.",
     "uncertain": "Výsledok nie je známy, uložte znova:"
   },
-  "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov."
+  "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov.",
+  "lockedMove": {
+    "eyebrow": "ZAMKNUTÉ SKUPINY",
+    "title": "Presun hráča zo zamknutej skupiny",
+    "intro": "Presunie hráča, ktorý ešte nehral, do inej zamknutej skupiny (tej istej alebo z inej kategórie) alebo do kategórie, ktorej skupiny nie sú zamknuté. Jeho nezahrané zápasy sa zmažú.",
+    "playerLabel": "Hráč zo zamknutej skupiny",
+    "playerPlaceholder": "Vyberte hráča…",
+    "playerOption": "{{name}} ({{group}})",
+    "targetLabel": "Cieľ presunu",
+    "targetPlaceholder": "Do skupiny…",
+    "open": "Pokračovať k presunu",
+    "dialogTitle": "Presunúť hráča?",
+    "dialogLine": "{{name}} sa presunie zo skupiny {{from}} do skupiny {{to}} v kategórii {{division}}.",
+    "dialogDeletes": "Jeho nezahrané zápasy v skupine {{from}} sa zmažú a vzniknú nové zápasy proti hráčom skupiny {{to}}. Zápasy ostatných hráčov zostanú.",
+    "cancel": "Zrušiť",
+    "confirm": "Presunúť hráča",
+    "done": "Hráč je presunutý. Jeho zápasy sú teraz v novej skupine.",
+    "refused": {
+      "played": "Hráč už odohral alebo začal zápas, preto sa nedá presunúť.",
+      "groupSize": "Skupina, z ktorej by hráč odišiel, by mala menej ako dvoch hráčov.",
+      "notActive": "Presunúť sa dá iba aktívny hráč.",
+      "targetNotLocked": "Cieľová skupina musí byť zamknutá.",
+      "targetLocked": "Cieľová kategória už nie je v skupinovej fáze, preto sa do nej hráč nedá presunúť."
+    },
+    "close": "Zavrieť",
+    "dialogLineDivision": "{{name}} sa presunie zo skupiny {{from}} do kategórie {{division}} bez skupiny.",
+    "dialogDeletesDivision": "Jeho nezahrané zápasy sa zmažú a hráč sa zaradí do kategórie {{division}} bez skupiny.",
+    "noGroup": "Bez skupiny",
+    "noTargets": "Nie je kam presunúť: žiadna iná zamknutá skupina ani kategória bez zamknutých skupín.",
+    "divisionsError": "Niektoré kategórie sa nepodarilo načítať, preto nie sú medzi cieľmi."
+  }
 }

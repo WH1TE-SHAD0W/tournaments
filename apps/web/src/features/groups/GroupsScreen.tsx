@@ -15,6 +15,7 @@ import { useStageMove } from '../divisions/use-stage-move';
 import { fetchPlayers } from '../players/players-api';
 import { fetchDivisions, fetchGroups, fetchGroupSizes, fetchSchedule, movePlayer, pinGroup, pinPlayer, placePlayer, runDraw, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
+import { LockedMovePanel } from './LockedMovePanel';
 import {
   applyStaged,
   boardSignature,
@@ -523,6 +524,10 @@ export function GroupsScreen() {
             <p className="groups-hint">{t('pinHint')}</p>
           </form>
         </section>
+      )}
+
+      {groupsQuery.isSuccess && divisionId !== null && (
+        <LockedMovePanel key={divisionId} divisionId={divisionId} divisions={divisions} groups={groups} disabled={busy || unsaved} onNotice={setNotice} />
       )}
 
       {groups.length > 0 && divisionId !== null && (
