@@ -105,17 +105,16 @@
   "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov.",
   "lockedMove": {
     "eyebrow": "ZAMKNUTÉ SKUPINY",
-    "title": "Presunúť hráča zo zamknutej skupiny",
-    "intro": "Presunie hráča, ktorý ešte nehral, do inej zamknutej skupiny. Jeho nezahrané zápasy sa zmažú a vzniknú nové zápasy proti hráčom cieľovej skupiny. Zápasy ostatných hráčov zostanú.",
+    "title": "Presun hráča zo zamknutej skupiny",
+    "intro": "Presunie hráča, ktorý ešte nehral, do inej zamknutej skupiny (tej istej alebo z inej kategórie) alebo do kategórie, ktorej skupiny nie sú zamknuté. Jeho nezahrané zápasy sa zmažú.",
     "playerLabel": "Hráč zo zamknutej skupiny",
     "playerPlaceholder": "Vyberte hráča…",
     "playerOption": "{{name}} ({{group}})",
-    "targetLabel": "Cieľová zamknutá skupina",
+    "targetLabel": "Cieľ presunu",
     "targetPlaceholder": "Do skupiny…",
-    "open": "Presunúť zo zamknutej skupiny",
-    "needTwoGroups": "Na presun potrebujete aspoň dve zamknuté skupiny.",
+    "open": "Pokračovať k presunu",
     "dialogTitle": "Presunúť hráča?",
-    "dialogLine": "{{name}} sa presunie zo skupiny {{from}} do skupiny {{to}}.",
+    "dialogLine": "{{name}} sa presunie zo skupiny {{from}} do skupiny {{to}} v kategórii {{division}}.",
     "dialogDeletes": "Jeho nezahrané zápasy v skupine {{from}} sa zmažú a vzniknú nové zápasy proti hráčom skupiny {{to}}. Zápasy ostatných hráčov zostanú.",
     "cancel": "Zrušiť",
     "confirm": "Presunúť hráča",
@@ -128,6 +127,11 @@
       "targetLocked": "Cieľová skupina je zamknutá, preto sa do nej hráč nedá presunúť.",
       "stale": "Skupiny sa medzitým zmenili. Zobrazujeme aktuálny stav."
     },
-    "close": "Zavrieť"
+    "close": "Zavrieť",
+    "dialogLineDivision": "{{name}} sa presunie zo skupiny {{from}} do kategórie {{division}} bez skupiny.",
+    "dialogDeletesDivision": "Jeho nezahrané zápasy sa zmažú a hráč sa zaradí do kategórie {{division}} bez skupiny.",
+    "noGroup": "Bez skupiny",
+    "noTargets": "Nie je kam presunúť: žiadna iná zamknutá skupina ani kategória bez zamknutých skupín.",
+    "divisionsError": "Niektoré kategórie sa nepodarilo načítať, preto nie sú medzi cieľmi."
   }
 }

@@ -527,7 +527,7 @@ export function GroupsScreen() {
       )}
 
       {groupsQuery.isSuccess && divisionId !== null && (
-        <LockedMovePanel key={divisionId} divisionId={divisionId} groups={groups} disabled={busy || unsaved} onNotice={setNotice} />
+        <LockedMovePanel key={divisionId} divisionId={divisionId} divisions={divisions} groups={groups} disabled={busy || unsaved} onNotice={setNotice} />
       )}
 
       {groups.length > 0 && divisionId !== null && (
