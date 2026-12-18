@@ -7,7 +7,7 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { adminKey, adminRequest } from '../admin-api';
-import { getSessionUser, signOut } from '../auth-api';
+import { getSessionUser, isPlatformAdmin, signOut } from '../auth-api';
 import { SectionHelp } from './SectionHelp';
 import { ADMIN_SECTIONS } from './sections';
 
@@ -44,6 +44,10 @@ export function AdminConsole() {
   const tournament = useQuery({ queryKey: adminKey('tournament'), queryFn: () => adminRequest(queryClient, fetchTournament), retry: false, staleTime: 60_000 });
   // Shown only when the session answer gives a name or an email.
   const user = useQuery({ queryKey: adminKey('user'), queryFn: getSessionUser, retry: false, gcTime: 0 });
+
+  // ADM-010 item 3: the approvals section is listed only for a platform admin.
+  const platformAdmin = useQuery({ queryKey: adminKey('platform-admin'), queryFn: isPlatformAdmin, retry: false, staleTime: 60_000 });
+  const sections = ADMIN_SECTIONS.filter((s) => !s.platformAdminOnly || platformAdmin.data === true);
 
   const active = ADMIN_SECTIONS.find((s) => pathname === s.path || pathname.startsWith(`${s.path}/`));
 
@@ -115,7 +119,7 @@ export function AdminConsole() {
             </div>
           )}
           <nav className="admin-navigation" aria-label={t('console.navLabel')}>
-            {ADMIN_SECTIONS.map((section) => {
+            {sections.map((section) => {
               const Icon = section.icon;
               const current = section === active;
               return (
@@ -130,7 +134,7 @@ export function AdminConsole() {
 
         <div className="admin-main-column">
           <nav className="admin-mobile-nav" aria-label={t('console.navLabel')}>
-            {ADMIN_SECTIONS.map((section) => {
+            {sections.map((section) => {
               const current = section === active;
               return (
                 <Link key={section.id} to={section.path} className={current ? 'admin-nav-active' : ''} aria-current={current ? 'page' : undefined}>

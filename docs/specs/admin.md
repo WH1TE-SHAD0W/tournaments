@@ -116,8 +116,8 @@ and manage every tournament.
   items 1 and 2 confirmed; the layout comes from a v0 design.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
-- **Status:** accepted
-- **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); server (items 1 to 7 without the page): #1025 (`apps/server/src/modules/auth/routes.ts` `POST /api/auth/sign-up/email`, `apps/server/src/modules/auth/auth.ts`, `apps/server/src/lib/tournament-access.ts` `requireApprovedAccount`, `apps/server/src/modules/auth/__tests__/organiser-signup.test.ts`); the sign-up page and pending screen wait for #1032
+- **Status:** implemented
+- **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); server (items 1 to 7 without the page): #1025 (`apps/server/src/modules/auth/routes.ts` `POST /api/auth/sign-up/email`, `apps/server/src/modules/auth/auth.ts`, `apps/server/src/lib/tournament-access.ts` `requireApprovedAccount`, `apps/server/src/modules/auth/__tests__/organiser-signup.test.ts`); the sign-up page, verification landing page, pending and not-approved screens (items 1 to 3, 5 and 7): #1032 (`apps/web/src/features/admin/SignUp.tsx`, `AdminGuard.tsx`, `auth-api.ts`, `apps/web/src/routes/admin_.sign-up.tsx`, `admin_.email-verified.tsx`, `e2e/admin-organiser-sign-up.spec.ts`)
 - **Acceptance:**
   1. A sign-up page, reached from `/admin/sign-in`, lets anyone create an organiser account with
      email, password (ADM-001 item 4 limits) and name. The account must verify its email through the
@@ -140,7 +140,7 @@ and manage every tournament.
 
 ### ADM-010 Platform admins manage every tournament and approve organisers
 - **Status:** accepted
-- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); items 2 to 4 and 6 (server): #1025 (`apps/server/src/modules/auth/accounts-routes.ts` under `/api/admin/accounts`, `accounts-service.ts`, `seed.ts`, `apps/server/src/lib/tournament-access.ts`); item 1 and the screens wait for #1026, #1032, #1033
+- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); items 2 to 4 and 6 (server): #1025 (`apps/server/src/modules/auth/accounts-routes.ts` under `/api/admin/accounts`, `accounts-service.ts`, `seed.ts`, `apps/server/src/lib/tournament-access.ts`); the approvals screen (items 2 to 4): #1032 (`apps/web/src/features/accounts/`, `apps/web/src/routes/admin.accounts.tsx`, a console section shown to platform admins only); item 1 and its screen wait for #1026, #1033
 - **Acceptance:**
   1. A platform admin sees every tournament in the console's list (ADM-011), with its owner's email,
      and can open and manage any of them with everything its owner can do.

@@ -74,6 +74,7 @@ export type MoveFailure =
   | 'placedNoRoom' // start: a hand-placed player does not fit the new group count (409 CONFLICT, field groupId): permanent
   | 'smallChoice' // start: the small-division choice is straight to the bracket, which cannot start yet (DIV-005 item 3)
   | 'playerGroup' // lock: an active player has no group, or a withdrawn one is still in a group (409, field playerId)
+  | 'smallGroup' // lock: a group holds 0 or 1 players (409 INVALID_STATE, field groupSize; DIV-008 Default, #821)
   | 'session' // 401: the admin session ended
   | 'noAnswer' // no answer: the move may or may not have happened
   | 'retry' // 409 CONFLICT or REQUEST_IN_PROGRESS: an earlier attempt may be running
@@ -99,6 +100,7 @@ export function moveFailureOf(move: SentMove, error: unknown): MoveFailureInfo {
   if (error.code === 'MATCH_LOCKED') return { failure: 'moved', refresh: true, keepDialog: false };
   if (error.status === 404) return { failure: 'gone', refresh: true, keepDialog: false };
   if (error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice') return { failure: 'smallChoice', refresh: false, keepDialog: false };
+  if (move === 'lock' && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'groupSize') return { failure: 'smallGroup', refresh: true, keepDialog: false };
   if (error.status === 409 && error.code === 'INVALID_STATE') return { failure: 'playerGroup', refresh: true, keepDialog: false };
   if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
     if (move === 'start' && error.field === 'divisionId') return { failure: 'empty', refresh: true, keepDialog: false };
@@ -120,7 +122,7 @@ export interface GroupSize {
 /**
  * What the lock confirmation says about the groups: their count, the players in them, and the groups that will have no
  * match. `lockGroupsAndGenerateFixtures` makes Berger matches only for a group with two or more players (`playerIds.length < 2`
- * continues), so a group with 0 or 1 player is locked and gets no match. The rule that refuses such a lock is #821, not this screen.
+ * continues), and the server refuses the lock while such a group exists (#821, DIV-008 Default; the refusal is `smallGroup`).
  */
 export function lockSizeSummary(groups: readonly GroupSize[]): {
   groups: number;

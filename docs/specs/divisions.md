@@ -106,7 +106,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      its matches in Berger order (RUL-004), status `scheduled`, stage `group`, with the round.
   2. The new matches enter the dealing order for table queues (TAB-002).
   3. After the lock, group membership changes only as DIV-003 item 2 allows.
-- **History:** 2026-12-14: imported from `docs/01-rules.md` and `docs/03-data-and-api.md`.
+- **History:** 2026-12-14: imported from `docs/01-rules.md` and `docs/03-data-and-api.md`. 2026-12-18: a group of 0 or 1 players at the lock settled by default (#821).
+- **Default:** (item 1) The lock is refused (409 `INVALID_STATE`, field `groupSize`) while any group of the division holds 0 or 1 players: such a group has no match to play. Nothing is locked and no match is created; the admin moves players or draws again, then locks. There is no confirmation that locks anyway. (settled by default, 2026-12-18)
 
 ### DIV-009 Withdrawals before and after the lock
 - **Status:** implemented

@@ -114,8 +114,15 @@ export const SWEEP_ROUTES: SweepRoute[] = [
     url: () => '/admin/forgot-password',
     ready: (p) => p.locator('form'),
   },
+  {
+    path: '/admin/sign-up',
+    audience: 'public',
+    url: () => '/admin/sign-up',
+    ready: (p) => p.locator('form'),
+  },
   { path: '/admin/reset-password', audience: 'public', url: () => '/admin/reset-password' },
   { path: '/admin/verify-email', audience: 'public', url: () => '/admin/verify-email' },
+  { path: '/admin/email-verified', audience: 'public', url: () => '/admin/email-verified' },
   { path: '/admin', audience: 'admin', url: () => '/admin', landsOn: /\/admin\/setup$/ },
   ...(
     [
@@ -128,6 +135,7 @@ export const SWEEP_ROUTES: SweepRoute[] = [
       'issues',
       'audit',
       'export',
+      'accounts',
     ] as const
   ).map((id): SweepRoute => ({
     path: `/admin/${id}`,

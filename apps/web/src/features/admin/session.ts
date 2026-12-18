@@ -20,7 +20,14 @@ export function currentAdminPath(): string | null {
   return safeAdminPath(window.location.pathname + window.location.search + window.location.hash);
 }
 
-const AUTH_SCREENS = new Set(['/admin/sign-in', '/admin/forgot-password', '/admin/reset-password', '/admin/verify-email']);
+const AUTH_SCREENS = new Set([
+  '/admin/sign-in',
+  '/admin/sign-up',
+  '/admin/forgot-password',
+  '/admin/reset-password',
+  '/admin/verify-email',
+  '/admin/email-verified',
+]);
 
 /**
  * The page to come back to after signing in. Only a path inside this app that is `/admin` or starts with a single
