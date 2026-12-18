@@ -49,3 +49,15 @@ export const storedDrawSchema = z
     }
   });
 export type StoredDraw = z.infer<typeof storedDrawSchema>;
+
+/**
+ * `POST /api/admin/playoffs/:divisionId/bracket` (BRK-004 item 3, PLT-001): the chosen mode and the preview's
+ * `version`, the optimistic lock: a confirmation made on a preview whose qualifiers or seeds changed is refused.
+ */
+export const confirmBracketSchema = z
+  .object({
+    mode: z.enum(['byes', 'play_in']),
+    version: z.string().regex(/^[0-9a-f]{32}$/),
+  })
+  .strict();
+export type ConfirmBracketInput = z.infer<typeof confirmBracketSchema>;
