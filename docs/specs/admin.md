@@ -4,27 +4,36 @@
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
-Everything needed to set up, run and close the event, for two admin accounts.
+Everything needed to set up, run and close a tournament. Organisers sign up, are approved by a
+platform admin and run their own tournaments; the platform admins (the accounts in the `.env`) see
+and manage every tournament.
 
 ## Requirements
 
-### ADM-001 Admins sign in with email and password
-- **Status:** implemented
+### ADM-001 Organisers and platform admins sign in with email and password
+- **Status:** accepted
 - **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/credentials.ts`, `apps/server/src/modules/auth/create-admin.ts`, `apps/server/src/modules/auth/routes.ts` (mounted under `/api/auth` in `apps/server/src/app.ts`, started from `apps/server/src/index.ts`), `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149, #697); screens: `apps/web/src/features/admin/` and `apps/web/src/routes/admin*.tsx` (#173 sign-in, #194 password reset and email verification, #195 session guard)
 - **Acceptance:**
   1. Admins sign in with Better Auth (email + password), with email verification and password reset
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
-  2. Every user record has a `role`; all accounts are `admin`. Every admin route refuses a request
-     without a valid admin session (`401`).
-  3. There is no public sign-up: the admin accounts (email and initial password) are defined in the
-     `.env` on each VM, and the server creates any of them that does not exist yet when it starts.
-     The values are never logged and never committed (FAC-016).
+  2. Every user record has a role: organiser or platform admin. Every console route refuses a request
+     without a valid session (`401`); what each role may do is ADM-009 to ADM-011.
+  3. Anyone can sign up as an organiser (ADM-009): email and password, then email verification, then
+     a platform admin's approval before the account can create a tournament. The accounts defined in
+     the `.env` on each VM (email and initial password) are platform admins; the server creates any
+     of them that does not exist yet when it starts, and gives an existing one the platform admin
+     role. The values are never logged and never committed (FAC-016).
   4. Default: passwords are 12 to 128 characters. A wrong password is limited per browser, not per address: a browser that signed in before (a signed device cookie) is refused for the rest of 5 minutes after 10 wrong tries, and only that browser; a browser without the cookie is never locked: after 10 failures from its address such tries wait in a line, one at a time (1.5 to 2 seconds each), and a full line or 10 seconds of waiting gives "server busy" (`503`, `SERVER_BUSY`, `Retry-After`) and never a lock; the next try may work. Reset and verification mails: 3 per account and hour, the same answer every time. Sessions last 7 days.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §2, §17.5. Item 3 settled by default
   (two accounts do not need a sign-up page). 2026-12-14: owner's answer to `context.md` §8 item 10
   (#51): the admin accounts are defined in the `.env`; item 3 changed. Paid sign-in for other users
   is a later phase (Stripe subscriptions, phase 7), not part of this requirement. 2026-12-17: the numbers in the Default line settled by default (#697);
   nobody is locked out through the shared venue address (owner's decision on #708).
+  2026-12-18: owner's decision (multi-tournament platform): the app becomes a platform for other
+  organisers. Item 3 changed: public organiser sign-up with email verification and a platform
+  admin's approval replaces "no public sign-up"; the `.env` accounts become platform admins. Item 2
+  changed: the roles are organiser and platform admin. Back to `accepted` so the change is built and
+  tested again.
 
 ### ADM-002 Tournament setup and lifecycle
 - **Status:** accepted
@@ -35,8 +44,13 @@ Everything needed to set up, run and close the event, for two admin accounts.
      settings (REG-001, REG-005, optional phone or email fields).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
-  3. One tournament exists at a time.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10.
+  3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
+     co-organisers; helpers share that login) and has a generated ID, never a readable slug, which
+     its public URLs use (`/t/<id>/…`, DSH-001).
+- **Open:** how the generated ID looks (length, alphabet; it appears in printed QR codes and URLs).
+- **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
+  (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
+  tournaments, each owned by one organiser, with a generated ID.
 
 ### ADM-003 Players list
 - **Status:** accepted
@@ -99,3 +113,103 @@ Everything needed to set up, run and close the event, for two admin accounts.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`. Item 2 is the
   spec's stated assumption. 2026-12-14: owner's answer to `context.md` §8 item 4 (#42, option a):
   items 1 and 2 confirmed; the layout comes from a v0 design.
+
+### ADM-009 Organisers sign up and wait for a platform admin's approval
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A sign-up page, reached from `/admin/sign-in`, lets anyone create an organiser account with
+     email, password (ADM-001 item 4 limits) and name. The account must verify its email through the
+     link sent before it can sign in.
+  2. A new account is pending until a platform admin approves it (ADM-010). A pending account can
+     sign in, but the console tells it that it waits for approval, and creating a tournament is
+     refused (`403`, `ACCOUNT_PENDING`).
+  3. Sign-ups are rate-limited per IP address (PLT-004 item 4); over the limit the page says to try
+     again later (`429`).
+  4. Every sign-up, approval and rejection writes an audit entry, never the password or a token.
+  5. Default: signing up with an email that already has an account gives the same answer and the
+     same page as a new sign-up, so the page never reveals whether an email is registered.
+  6. Default: no email is sent to the platform admins about a new sign-up; the pending accounts wait
+     in the console's list (ADM-010 item 2).
+- **Open:** what a rejected organiser sees when signing in, and whether the same email may sign up
+  again.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Items 5 and 6
+  settled by default, 2026-12-18.
+
+### ADM-010 Platform admins manage every tournament and approve organisers
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A platform admin sees every tournament in the console's list (ADM-011), with its owner's email,
+     and can open and manage any of them with everything its owner can do.
+  2. A platform admin sees the accounts waiting for approval (email, name, sign-up date, oldest
+     first) and approves or rejects each one. An approved account can create tournaments from its
+     next request.
+  3. An organiser cannot see, approve or reject other accounts (`403`).
+  4. Each approval and rejection is audited with the platform admin's email.
+  5. Default: a platform admin can also create tournaments, owned by that platform admin's account.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 5 settled by
+  default, 2026-12-18.
+
+### ADM-011 The console lists, creates and chooses tournaments
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
+     Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
+     admin sees all of them (ADM-010).
+  2. An approved organiser creates a tournament with name, date and venue; it starts in Draft, owned
+     by that account, with a new generated ID (ADM-002 item 3). A pending account is refused (`403`,
+     ADM-009 item 2).
+  3. The admin chooses a tournament from the list; every console screen (setup, players, divisions
+     and groups, tables and the control room, referee PIN, audit log, results, exports and diplomas)
+     then acts on that tournament only, names it on screen, and offers a way back to the list.
+  4. An organiser's request about a tournament they do not own is refused (`404`, `NOT_FOUND`) and
+     reveals nothing about it; no console response ever contains another owner's data.
+  5. The audit log (ADM-005) of a tournament shows only that tournament's entries.
+  6. Default: the list is sorted by date, newest first, then by name with Slovak collation
+     (I18N-005); archived tournaments stay in the list with their state shown.
+- **Open:** the route names for the console screens under a chosen tournament (for example
+  `/admin/t/<id>/…`) and how the chosen tournament is remembered between visits; how `players` and
+  `audit_entries` are tied to a tournament (neither has a `tournament_id` today; pool players have no
+  division), with the table and column names.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform); it overrides the
+  earlier answer that only the public site works per tournament. Item 6 settled by default,
+  2026-12-18.
+
+### ADM-012 Archiving and deleting a tournament
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. Only a Completed tournament can be archived; archiving one in any other state is refused
+     (`409`, `INVALID_STATE`). An archived tournament no longer appears on `/turnaje` (DSH-009), but
+     its data stay and its URLs (`/t/<id>/…`, personal links) keep working.
+  2. Only a Draft tournament with no players (none in any status: pool, pending, waitlisted,
+     withdrawn) can be deleted; deleting any other is refused (`409`, `INVALID_STATE`). Afterwards
+     its URLs show the not-found screen (DSH-010).
+  3. Both actions need a confirmation screen naming the tournament, and each writes an audit entry
+     with who, what and when.
+  4. Neither action deletes a player's data; that happens only through PRV-003 and PRV-004.
+- **Open:** whether an organiser may archive and delete their own tournament or only a platform
+  admin may (the owner's note lists archiving among the platform admins' powers; recommendation: the
+  owner and any platform admin); whether an archived tournament can be unarchived.
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform).
+
+### ADM-013 The existing tournament moves to a generated ID
+- **Status:** accepted
+- **Delivered by:** waits for its issue
+- **Acceptance:**
+  1. A migration gives the existing tournament (ID `current`) a new generated ID (ADM-002 item 3) and
+     keeps all its data: settings, divisions, players, groups, matches, tables, queues, audit
+     entries, the referee PIN hash and version, and the registration key hash.
+  2. After the migration the tournament is owned by the platform admins (ADM-010) and every one of
+     its records is reachable under the new ID; a test over a seeded tournament checks the counts
+     before and after.
+  3. Several tournaments can then be created; nothing limits the database to one.
+  4. Default: the old routes without a tournament (`/tv`, `/register?t=<key>`, `/player?token=<token>`
+     and the dashboard tabs at the root) show the not-found screen and are not redirected, because no
+     real event has used them yet.
+- **Open:** which account is recorded as the migrated tournament's owner (ADM-002 item 3 asks for
+  exactly one owner; the decision names the platform admins).
+- **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
+  default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).

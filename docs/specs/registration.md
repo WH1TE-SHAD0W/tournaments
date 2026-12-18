@@ -10,17 +10,23 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 ## Requirements
 
 ### REG-001 Registration opens and closes with a window key
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`)
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
-     the tournament, and shows a QR code and short URL for `/register?t=<key>` to print or project.
+     the tournament, and shows a QR code and short URL for `/t/<id>/register?t=<key>` to print or
+     project.
   2. The form loads and accepts a submission only while the window is open and the key matches.
   3. When the admin closes the window, the key stops working at once: the page says registration is
      closed and a submission is refused (`403`).
   4. Reopening issues a new key; an old key never works again.
+  5. Each tournament has its own window and key. A key works only on its own tournament's form: on
+     another tournament's `/t/<id>/register` it is treated as a wrong key (the closed page; a
+     submission is refused, `403`), and the player is registered into that key's tournament only.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
   (a new key per window keeps a leaked link from reopening registration).
+  2026-12-18: owner's decision (multi-tournament platform): item 1's URL moves under `/t/<id>/`; item 5 added (a window
+  and key per tournament). Back to `accepted` so the change is built and tested again.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
@@ -48,16 +54,21 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### REG-003 A registered player gets a personal link
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331
 - **Acceptance:**
-  1. On submit the player sees a confirmation page with a personal link `/player?token=<token>`,
+  1. On submit the player sees a confirmation page with a personal link
+     `/t/<id>/player?token=<token>` under the tournament they registered for,
      shown as a URL and a QR code, and the link is stored in the browser.
   2. The token is 128 bits of randomness; only its hash is stored.
   3. The link opens the player view (DSH-006): group, matches, table calls, and a banner when called
      (TAB-005).
   4. An unknown or deleted token shows a neutral "link not valid" page (`404`) that reveals nothing.
+  5. A token works only under its own tournament: under another tournament's `/t/<id>/` it shows
+     the same "link not valid" page (`404`).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1 and `docs/02-flows.md`.
+  2026-12-18: owner's decision (multi-tournament platform): item 1's link moves under `/t/<id>/`; item 5 added. Back to
+  `accepted` so the change is built and tested again.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted

@@ -31,7 +31,9 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
   3. Every queue change sends an event on each affected table's channel.
   4. The event shape is documented in `docs/architecture.md` and stays the same when the transport
      changes (ADR 0004).
-- **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+  5. Every event names the tournament it belongs to.
+- **History:** 2026-12-14: imported from `docs/04-live-system.md`. 2026-12-18: owner's decision (multi-tournament platform): item 5
+  added.
 
 ### LIV-003 Taps are applied strictly in order, once
 - **Status:** implemented
@@ -55,7 +57,13 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
      hidden; it resubscribes when the tab is visible again.
   3. TV mode and the Groups and Playoffs views subscribe to all tables, so a finished match refreshes
      standings and the bracket.
+  4. Channels are scoped per tournament: a table belongs to one tournament, so its channel and its
+     per-table sequence numbers (LIV-001) stay as they are. "All tables" in item 3 means all tables of
+     the screen's tournament; a screen subscribing to a table of another tournament is refused
+     (`INVALID_TABLE`), and no event of one tournament reaches another tournament's screens.
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. 2026-12-17: Default settled by default (#255). 2026-12-17: Default changed by #280: a subscribe to a table already followed is answered `UNAVAILABLE` while the LISTEN connection is down, and a refused LISTEN of a valid channel is retried with backoff, not skipped.
+  2026-12-18: owner's decision (multi-tournament platform): item 4 added (channels scoped per tournament, per-table
+  sequence numbers kept).
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** implemented
