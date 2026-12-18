@@ -513,8 +513,13 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
         }
 
-        // Check if division groups/stage are locked (DIV-003 AC1/AC2: while groups are not locked)
-        if (current.stage !== 'pool') {
+        // DIV-003 AC1 (#794): a rename works in stage `pool` and `started` until the groups lock; every other
+        // field (age range, sex rule, format, stage) is refused once the division has left `pool`.
+        const renameOnly = Object.keys(input).every((key) => key === 'name' || input[key as keyof typeof input] === undefined);
+        const groupRows = await tx.select().from(groups).where(eq(groups.divisionId, id));
+        const locked =
+          current.stage === 'group_stage' || current.stage === 'playoffs' || current.stage === 'completed' || groupRows.some((g) => g.locked);
+        if (locked || (current.stage !== 'pool' && !(current.stage === 'started' && renameOnly))) {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
 

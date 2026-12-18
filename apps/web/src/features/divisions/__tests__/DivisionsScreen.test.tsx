@@ -379,14 +379,43 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     expect(options).toEqual(['Zlúčiť do…', 'Muži 18–35']);
   });
 
-  it('DIV-003 AC1: a started division says it has started, not that its groups are locked, and offers no change', async () => {
+  it('DIV-003 AC1: a started division says it has started and offers only the rename and the stage move; split and merge are not offered (#794)', async () => {
     fakeServer(setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })] }));
     renderScreen();
     const zeny = await region('Ženy');
-    expect(within(zeny).getByText('Kategória už začala. Názov, vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Skupiny možno upravovať, kým ich nezamknete.')).toBeInTheDocument();
+    expect(within(zeny).getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov možno zmeniť, kým sa skupiny nezamknú. Skupiny možno upravovať, kým ich nezamknete.')).toBeInTheDocument();
     expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
-    // DIV-004 AC1: the card has exactly one button, the stage move; no edit action is offered.
-    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Zamknúť skupiny']);
+    // DIV-004 AC1: the card offers the rename and the stage move; no split, merge or rule action is offered.
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Premenovať', 'Zamknúť skupiny']);
+  });
+
+  it('DIV-003 AC1: a started division renames through the API and the new name is shown (#794)', async () => {
+    const state = setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })] });
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
+
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Premenovať' }));
+    fireEvent.change(within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' }), { target: { value: 'Ženy 18+' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Uložiť' }));
+
+    await waitFor(() => expect(mutations(state)).toHaveLength(1));
+    expect(mutations(state)[0]).toMatchObject({ method: 'PATCH', path: '/api/admin/divisions/d-zeny', body: { name: 'Ženy 18+' } });
+    expect(await screen.findByRole('heading', { name: exactName('Ženy 18+') })).toBeInTheDocument();
+  });
+
+  it('DIV-003 AC1: a rename that fails keeps the typed name in the form (#794)', async () => {
+    const state = setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })], mutationStatus: 520, mutationCode: 'INTERNAL' });
+    fakeServer(state);
+    renderScreen();
+    const zeny = await region('Ženy');
+
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Premenovať' }));
+    fireEvent.change(within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' }), { target: { value: 'Ženy 18+' } });
+    fireEvent.click(within(zeny).getByRole('button', { name: 'Uložiť' }));
+
+    await waitFor(() => expect(mutations(state)).toHaveLength(1));
+    expect(within(zeny).getByRole('textbox', { name: 'Nový názov kategórie Ženy' })).toHaveValue('Ženy 18+');
   });
 
   it('DIV-003 AC1: a MATCH_LOCKED answer shows the locked text and reloads the list', async () => {

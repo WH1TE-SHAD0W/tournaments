@@ -61,7 +61,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
-  it('DIV-003 AC1/AC2: should prevent update or deletion when division is locked/started', async () => {
+  it('DIV-003 AC1/AC2: should prevent deletion when division is started, and allow its rename (#794)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tournamentId = 'current';
@@ -91,10 +91,9 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         stage: 'started',
       });
 
-      // Update should fail (conflict/match locked)
-      await expect(
-        service.updateDivision(db, 'div-locked', { name: 'Attempt Rename' })
-      ).rejects.toThrow();
+      // Rename works in stage started until the groups lock (DIV-003 AC1, #794)
+      const renamed = await service.updateDivision(db, 'div-locked', { name: 'Attempt Rename' });
+      expect(renamed.name).toBe('Attempt Rename');
 
       // Delete should fail
       await expect(
