@@ -35,3 +35,12 @@
   .start-panel { padding: 6px 24px; }
   .start-actions { margin-left: auto; flex-wrap: nowrap; }
 }
+/* `/navod` (DSH-011): the jump links, then one panel per walkthrough with a numbered list. */
+.guide-wrap { display: flex; flex-direction: column; gap: 16px; }
+.guide-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.guide-section { scroll-margin-top: 72px; }
+.guide-title { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; font-size: 18px; font-weight: 700; }
+.guide-steps { list-style: none; margin: 0; padding: 0; }
+.guide-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.guide-steps li:first-child { border-top: 0; }
+.guide-step-number { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--surface-2); color: var(--primary); font-size: 12px; font-weight: 700; }

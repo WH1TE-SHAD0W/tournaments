@@ -10,6 +10,10 @@ date, newest first (DSH-009). Tapping a row opens that tournament's public site 
 (`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
 the page opens; reload it to see a new tournament.
 
+**The "How to use it" page.** **Návod na použitie** on the start page opens `/navod` (DSH-011): three numbered
+walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
+is the same for every tournament, needs no login and loads no data.
+
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
 "NAŽIVO" (in play) or "MIMO PREVÁDZKY" (out of service). A table in play shows both players with the sets
 they have won and the set in play with its points, live tap by tap. Under it, "ĎALŠÍ ZÁPAS" names the next

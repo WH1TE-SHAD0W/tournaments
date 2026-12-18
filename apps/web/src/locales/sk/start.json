@@ -10,7 +10,8 @@
       "live": "Živé stoly, zápasy, tabuľky skupín a pavúk play-off"
     },
     "tournaments": "Zoznam turnajov",
-    "organisers": "Pre organizátorov"
+    "organisers": "Pre organizátorov",
+    "guide": "Návod na použitie"
   },
   "list": {
     "eyebrow": "VEREJNÉ TURNAJE",
@@ -22,5 +23,49 @@
     "retry": "Skúsiť znova",
     "loading": "Načítavam turnaje…",
     "open": "Otvoriť turnaj {{name}}"
+  },
+  "guide": {
+    "eyebrow": "NÁVOD",
+    "title": "Ako sa používa Rally",
+    "lead": "Krok za krokom pre organizátora, hráča aj rozhodcu: od prípravy turnaja po finále.",
+    "back": "Späť na úvod",
+    "jump": "Prejsť na návod",
+    "organiser": {
+      "title": "Organizátor",
+      "steps": {
+        "1": "Prihláste sa do administrácie e-mailom a heslom.",
+        "2": "Nastavte turnaj: názov, dátum, miesto konania, stoly a formáty zápasov.",
+        "3": "Otvorte registráciu, vyveste QR kód v hale a hráčov, ktorí prídu bez registrácie, pridajte ručne.",
+        "4": "Skontrolujte spoločný zoznam hráčov, prijmite navrhnuté rozdelenie do kategórií a vyriešte duplicity.",
+        "5": "Vytvorte skupiny každej kategórie (zamiešanie, pripnutie, výmena hráčov), potom ich uzamknite a kategóriu spustite.",
+        "6": "Dajte rozhodcom spoločný PIN.",
+        "7": "Počas dňa riaďte turnaj z tabule stolov: rady zápasov, vyvolávanie hráčov, presuny, riešenie nahlásených problémov a opravy skóre.",
+        "8": "Keď sa skupiny dohrajú, potvrďte postupujúcich a odohrajte pavúk až po finále a zápas o 3. miesto.",
+        "9": "Exportujte výsledky, vytlačte diplomy pre prvých troch a na požiadanie vymažte údaje hráča."
+      }
+    },
+    "player": {
+      "title": "Hráč",
+      "steps": {
+        "1": "V hale naskenujte QR kód a vyplňte formulár (ak má hráč menej ako 16 rokov, rodič alebo zákonný zástupca zaškrtne súhlas).",
+        "2": "Odložte si osobný odkaz z potvrdenia: uložte si ho medzi záložky alebo pridajte na plochu.",
+        "3": "V pohľade Hráč nájdete svoju kategóriu, skupinu a ďalší zápas.",
+        "4": "Sledujte, kedy vás vyvolajú: stôl a súper sa zobrazia na vašej stránke aj na televízore.",
+        "5": "Hrajte a na karte Skupiny sledujte, kto postupuje, potom na karte Play-off pavúk.",
+        "6": "Ak chcete registráciu zmeniť alebo sa odhlásiť, obráťte sa na organizátora pri stolíku."
+      }
+    },
+    "referee": {
+      "title": "Rozhodca",
+      "steps": {
+        "1": "Otvorte stránku rozhodcu, zadajte spoločný PIN a napíšte svoje meno.",
+        "2": "Vyberte zápas zo zoznamu (alebo ten, ktorý vyvolali k vášmu stolu).",
+        "3": "Každý bod zapíšte ťuknutím na veľké tlačidlo; ukazovateľ podania ukazuje, kto podáva.",
+        "4": "Chybné ťuknutie vráťte tlačidlom Späť a oddychový čas spustite, keď oň hráč požiada.",
+        "5": "Keď sa objaví výzva, potvrďte každý set aj zápas.",
+        "6": "Výnimky: kontumácia po uplynutí času na príchod hráča, vzdanie alebo odovzdanie zápasu na iný telefón, keď sa ten váš vybije.",
+        "7": "Vráťte sa do zoznamu a pokračujte ďalším zápasom."
+      }
+    }
   }
 }

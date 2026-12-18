@@ -23,6 +23,8 @@
 .admin-export-card p.exports-error { color: var(--danger); }
 .exports-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .exports-actions .admin-secondary-button { min-height: 44px; font-size: 12px; padding: 0 12px; }
+.exports-actions .admin-danger-button { gap: 6px; font-size: 12px; padding: 0 12px; }
+.exports-actions .admin-danger-button svg { width: 13px; height: 13px; }
 .exports-status { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px; color: var(--muted-foreground); font-size: 13px; text-align: center; }
 .exports-status svg { width: 20px; height: 20px; color: var(--primary); }
 .exports-status strong { color: var(--foreground); }

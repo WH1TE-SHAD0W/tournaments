@@ -35,8 +35,12 @@ history until a player asks for deletion (above).
   requests that mention the player. Other tournaments' players are not touched.
 - **What stays:** names, statuses, groups, matches, standings, the bracket and final placings, and who did what and when
   in the audit log. One audit entry records the removal, with counts only.
-- **Confirmation:** it runs only when the request confirms it explicitly. The console button for it is #443, not built
-  yet; until then it is the server route below.
+- **How:** open **Export** in the console. The card **Údaje hráčov po turnaji** at the end says whether the removal is
+  offered yet (and why not) and how many players still hold any of the four fields. Press **Odstrániť údaje**; the
+  dialog says what goes, what stays and that it cannot be undone. Press **Odstrániť údaje** in the dialog to run it, or
+  **Zrušiť** to leave. The card then shows how many players it changed.
+- **If the dialog says it is not certain whether the data were removed** (no connection): press **Odstrániť údaje**
+  again. The server carries it out once.
 - **Server routes** (owner of the tournament or a platform admin; anyone else gets "not found"):
   `GET /api/admin/t/<id>/players/event-data` says whether it is offered (`available`, the `reason` when not:
   `tournament_not_completed` or `divisions_not_completed`) and how many players still hold any of the four fields;
@@ -55,6 +59,5 @@ Withdrawing a player is different: it keeps their record ([admin-withdraw-player
 - **A deletion cannot be undone.** Check the name in the dialog before you confirm.
 
 ## Not built yet
-- The console button for removing age, sex, phone and e-mail after the event (PRV-003: #443); the server side is built.
 - Proving that backups taken after a deletion hold no trace of the player (PRV-004 item 2: #396). Backups themselves are
   not built yet either ([platform-operations.md](platform-operations.md)).
