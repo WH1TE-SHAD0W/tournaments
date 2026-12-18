@@ -9,6 +9,7 @@ const SESSION_PATH = '/api/auth/get-session';
 const REQUEST_RESET_PATH = '/api/auth/request-password-reset';
 const RESET_PATH = '/api/auth/reset-password';
 const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
+const SIGN_UP_PATH = '/api/auth/sign-up/email';
 /**
  * Where the emailed verification link ends: GET /api/auth/verify-email redirects here, with no query on success
  * or ?error=<CODE> (TOKEN_EXPIRED, INVALID_TOKEN, USER_NOT_FOUND) on failure (dist/api/routes/email-verification.mjs).
@@ -20,6 +21,11 @@ const SEND_VERIFICATION_PATH = '/api/auth/send-verification-email';
 export const VERIFY_PAGE_PATH = '/admin/verify-email';
 /** Our own marker in the callback: only a link that ended here without an error is a verified email. */
 const VERIFY_CALLBACK = `${VERIFY_PAGE_PATH}?verified=true`;
+/**
+ * Where the verification link of a sign-up ends (ADM-009 item 1). The server accepts only a path without a query as
+ * the sign-up's `callbackURL`, so this page is itself the marker: without `?error=` the email is verified.
+ */
+export const SIGN_UP_VERIFIED_PATH = '/admin/email-verified';
 /** Where the emailed link lands; Better Auth appends ?token=... or ?error=INVALID_TOKEN. */
 export const RESET_PAGE_PATH = '/admin/reset-password';
 
@@ -277,8 +283,23 @@ export async function requestVerificationEmail(email: string): Promise<RequestVe
   return classifyRefusedRequest(res);
 }
 
-/** What the guard knows about the browser's session; `unreachable` is not the same as signed out. */
-export type SessionState = 'signed-in' | 'signed-out' | 'unreachable';
+/**
+ * What the guard knows about the browser's session; `unreachable` is not the same as signed out. `pending` and
+ * `rejected` are signed-in organiser accounts that a platform admin has not approved (ADM-009 items 2 and 7).
+ */
+export type SessionState = 'signed-in' | 'signed-out' | 'unreachable' | 'pending' | 'rejected';
+
+/**
+ * The account's approval as get-session gives it (`user.approvalStatus`). Only an explicit `pending` or `rejected`
+ * holds the console back; the server refuses what such an account may not do in any case (`403`).
+ */
+function approvalState(user: unknown): SessionState {
+  if (!user || typeof user !== 'object') return 'signed-in';
+  const status = (user as Record<string, unknown>).approvalStatus;
+  if (status === 'pending') return 'pending';
+  if (status === 'rejected') return 'rejected';
+  return 'signed-in';
+}
 
 /**
  * Asks get-session and tells "nobody is signed in" (200 null, or 401) from "cannot tell" (no answer, a timeout,
@@ -296,7 +317,9 @@ export async function getSessionState(): Promise<SessionState> {
   try {
     const body: unknown = await res.json();
     if (body === null) return 'signed-out';
-    if (typeof body === 'object' && 'session' in body && body.session) return 'signed-in';
+    if (typeof body === 'object' && 'session' in body && body.session) {
+      return approvalState('user' in body ? body.user : undefined);
+    }
     return 'signed-out';
   } catch {
     return 'unreachable';
@@ -323,4 +346,66 @@ export async function getSessionUser(): Promise<string | null> {
     // No name to show.
   }
   return null;
+}
+
+/** True only when get-session says the account is a platform admin (ADM-010); false on any doubt. */
+export async function isPlatformAdmin(): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(SESSION_PATH, { credentials: 'same-origin', cache: 'no-store' }, SESSION_TIMEOUT_MS);
+    if (!res.ok) return false;
+    const body: unknown = await res.json();
+    if (!body || typeof body !== 'object' || !('user' in body)) return false;
+    const user = body.user;
+    return Boolean(user && typeof user === 'object' && (user as Record<string, unknown>).role === 'platform_admin');
+  } catch {
+    return false;
+  }
+}
+
+export type SignUpResult =
+  | { kind: 'sent' }
+  /** The server refused a field (VALIDATION_ERROR with `field`: email, password or name). */
+  | { kind: 'invalid'; field: string | null }
+  | { kind: 'rate-limited'; retryAfterSeconds: number | null }
+  | { kind: 'network' }
+  | { kind: 'error' };
+
+/**
+ * Creates an organiser account (ADM-009 item 1). The server answers the same `{status: true}` for a new email and for
+ * one that already has an account (item 5), so the page shows the same "check your email" text for both. Over 10
+ * sign-ups an hour from one address it answers `429` (item 3). The password is sent once and never kept.
+ */
+export async function signUpWithEmail(input: { name: string; email: string; password: string }): Promise<SignUpResult> {
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      SIGN_UP_PATH,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({ ...input, callbackURL: SIGN_UP_VERIFIED_PATH }),
+      },
+      SIGN_IN_TIMEOUT_MS,
+    );
+  } catch {
+    return { kind: 'network' };
+  }
+  if (res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    return body && typeof body === 'object' && 'status' in body && body.status === true ? { kind: 'sent' } : { kind: 'error' };
+  }
+  if (res.status === 429) return { kind: 'rate-limited', retryAfterSeconds: readRetryAfter(res) };
+  if (res.status === 400) {
+    let field: string | null = null;
+    try {
+      const body: unknown = await res.json();
+      if (body && typeof body === 'object' && 'field' in body && typeof body.field === 'string') field = body.field;
+    } catch {
+      // No field named.
+    }
+    return { kind: 'invalid', field };
+  }
+  return { kind: 'error' };
 }

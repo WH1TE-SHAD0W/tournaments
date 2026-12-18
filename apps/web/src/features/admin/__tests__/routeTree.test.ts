@@ -3,7 +3,15 @@ import { describe, it, expect } from 'vitest';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { routeTree } from '@/routeTree.gen';
 
-const OPEN_SCREENS = ['/admin_/sign-in', '/admin_/forgot-password', '/admin_/reset-password', '/admin_/verify-email'];
+// ADM-009 item 1 adds the organiser sign-up and the page its verification link ends on.
+const OPEN_SCREENS = [
+  '/admin_/sign-in',
+  '/admin_/sign-up',
+  '/admin_/forgot-password',
+  '/admin_/reset-password',
+  '/admin_/verify-email',
+  '/admin_/email-verified',
+];
 
 const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/'] }) });
 const routes = Object.values(router.routesById) as Array<{
@@ -15,7 +23,7 @@ const routes = Object.values(router.routesById) as Array<{
 const adminRoutes = routes.filter((r) => r.fullPath === '/admin' || r.fullPath.startsWith('/admin/'));
 
 describe('ADM-001 AC2: every /admin path is behind the session guard', () => {
-  it('ADM-001 AC2: every /admin path lies under the guarded /admin layout, except the four named sign-in screens', () => {
+  it('ADM-001 AC2: every /admin path lies under the guarded /admin layout, except the named sign-in and sign-up screens', () => {
     expect(adminRoutes.length).toBeGreaterThanOrEqual(6);
     // Walks up all parents, so a route nested deeper is judged too.
     const underGuard = (r: (typeof routes)[number]): boolean => {

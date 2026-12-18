@@ -221,6 +221,10 @@ export function AdminSignIn({
             <Link className="admin-signin-link" to="/admin/forgot-password">
               {t('signIn.forgot')}
             </Link>
+            {/* ADM-009 item 1: the organiser sign-up is reached from here. */}
+            <Link className="admin-signin-link" to="/admin/sign-up">
+              {t('signIn.signUp')}
+            </Link>
           </form>
         )}
     </AuthShell>

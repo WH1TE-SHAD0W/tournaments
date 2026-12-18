@@ -63,9 +63,20 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(navs).toHaveLength(2);
     for (const nav of navs) {
       const hrefs = within(nav).getAllByRole('link').map((a) => a.getAttribute('href'));
-      expect(hrefs).toEqual(ADMIN_SECTIONS.map((s) => s.path));
+      expect(hrefs).toEqual(ADMIN_SECTIONS.filter((s) => !s.platformAdminOnly).map((s) => s.path));
       expect(hrefs.every((h) => h!.startsWith('/admin/'))).toBe(true);
     }
+  });
+
+  it('ADM-010 AC3: the approvals section is listed for a platform admin only', async () => {
+    fakeServer({ user: { email: 'sprava@example.test', role: 'platform_admin', approvalStatus: 'approved' } });
+    renderConsole();
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /Účty/ })).toHaveLength(2));
+    cleanup();
+    fakeServer({ user: { email: 'organizator@example.test', role: 'organiser', approvalStatus: 'approved' } });
+    renderConsole();
+    await waitFor(() => expect(screen.getByText('organizator@example.test')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: /Účty/ })).toBeNull();
   });
 
   it('ADM-001 AC2: the current section is marked and its heading comes from the locale files', () => {

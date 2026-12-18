@@ -1,3 +1,4 @@
+import accounts from './accounts.json' assert { type: 'json' };
 import admin from './admin.json' assert { type: 'json' };
 import audit from './audit.json' assert { type: 'json' };
 import common from './common.json' assert { type: 'json' };
@@ -26,6 +27,7 @@ export const skResources = {
   players,
   referee,
   admin,
+  accounts,
   audit,
   divisions,
   groups,
