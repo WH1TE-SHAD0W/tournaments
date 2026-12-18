@@ -103,10 +103,11 @@ module copies.
 | Caller | How it is checked (code) |
 |---|---|
 | Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No limit in the app on the public reads (see *Rate limits as built*). |
+| Organiser sign-up | `POST /api/auth/sign-up/email`: per-address limit in Postgres (`SIGNUP_RATE_LIMIT`, default 10 per hour, refused attempts count), zod-checked body (email, password 12–128, name, optional on-site `callbackURL`), always `{ status: true }` so it never says whether the email has an account (ADM-009, PLT-004 item 4) |
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
-| Admin | Better Auth session whose user has role `admin` (`lib/admin-middleware.ts`), else `401`; one middleware guards all of `/api/admin/*`. As built, the only accounts are the `.env` admins; ADR 0016 adds organisers who sign up and wait for a platform admin's approval, each limited to the tournaments they own (ADM-009 to ADM-011, built by #1024, #1025) |
+| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). The routes that still act on one fixed tournament are platform admins only (`401`) until #1026 to #1028 move them under a tournament id |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).

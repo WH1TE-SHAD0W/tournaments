@@ -9,7 +9,7 @@ made it and when.
 2. Enter the e-mail and password of your account and press **Prihlásiť sa**.
 3. Forgotten password: **Zabudli ste heslo?** sends a link valid for one hour.
 
-The accounts and their first passwords are set in the server's `.env`; there is no sign-up. Details:
+The platform admins' accounts are set in the server's `.env`; organisers sign up and wait for a platform admin's approval. Details:
 [admin-sign-in.md](admin-sign-in.md).
 
 ## The sections

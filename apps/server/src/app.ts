@@ -7,7 +7,7 @@ import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.
 import { type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
-import { createAdminAuthMiddleware } from './lib/admin-middleware.js';
+import { createConsoleSessionMiddleware, requirePlatformAdmin } from './lib/admin-middleware.js';
 import { createTournamentRoutes } from './modules/tournament/routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
@@ -21,6 +21,7 @@ import { createPublicRoutes } from './modules/public/routes.js';
 import { createPlayerPageRoutes } from './modules/public/player-routes.js';
 import { createAuth, readAuthSettings, type AuthSettings } from './modules/auth/auth.js';
 import { createAuthRoutes } from './modules/auth/routes.js';
+import { createAccountRoutes } from './modules/auth/accounts-routes.js';
 import { createRegistrationRoutes, createPublicRegistrationRoutes } from './modules/registration/routes.js';
 import { createRefereeAuthRoutes } from './modules/scoring/auth.js';
 import { createAdminMatchRoutes } from './modules/scoring/routes.js';
@@ -75,10 +76,13 @@ export function createApp(options: CreateAppOptions = {}) {
   // One Better Auth on the app's own database instance (no second pool).
   const authSettings = options.authSettings ?? readAuthSettings();
   const authInstance = createAuth(database, authSettings);
-  const adminMiddleware = createAdminAuthMiddleware(authInstance);
-
   const adminApi = new Hono()
-    .use('*', adminMiddleware)
+    // ADM-001 item 2: a valid session for every console route, any role; each route checks the rest.
+    .use('*', createConsoleSessionMiddleware(authInstance))
+    .route('/accounts', createAccountRoutes(database))
+    // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
+    // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
+    .use('*', requirePlatformAdmin(401))
     .route('/tournament', createTournamentRoutes(database))
     .route('/players', createRegistrationRoutes(database))
     // The admin middleware above guards every route here (auth runs once); the router has no auth layer of its own.
