@@ -197,7 +197,8 @@
         "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
         "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",
         "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny.",
-        "smallChoice": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné spustiť. Vyberte Jedna skupina."
+        "smallChoice": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné spustiť. Vyberte Jedna skupina.",
+        "smallGroup": "Niektorá skupina má menej ako dvoch hráčov, preto sa skupiny nedajú zamknúť. Presuňte hráčov v obrazovke Skupiny a skúste to znova."
       },
       "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}."
     }

@@ -1582,6 +1582,18 @@ export function createDivisionsService(): DivisionsService {
         if (placedRows.some((r) => !activeIdsHere.has(r.playerId))) {
           throw new AppError(409, ERROR_CODES.INVALID_STATE, 'playerId');
         }
+        // #821 (DIV-008 Default): a group of 0 or 1 players has no match to play, so the lock is refused
+        // until the admin moves players into it or the groups are drawn again.
+        const sizeOf = new Map<string, number>(divisionGroups.map((g) => [g.id, 0]));
+        const memberRows = await tx
+          .select({ groupId: groupMemberships.groupId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(eq(groups.divisionId, divisionId));
+        for (const r of memberRows) sizeOf.set(r.groupId, (sizeOf.get(r.groupId) ?? 0) + 1);
+        if ([...sizeOf.values()].some((n) => n < 2)) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'groupSize');
+        }
 
         // Lock all groups in this division
         await tx.update(groups).set({ locked: true }).where(eq(groups.divisionId, divisionId));
