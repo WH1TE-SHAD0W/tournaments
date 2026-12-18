@@ -25,7 +25,11 @@ export function drawBracketOrder(playerIds: readonly string[], seed: number): st
  * nobody is seeded again. A bye belongs to its seed position, so giving a player the bye is a swap with that seed.
  * Null when a position is outside the order or both are the same.
  */
-export function swapBracketSeeds(order: readonly string[], seedA: number, seedB: number): string[] | null {
+export function swapBracketSeeds(
+  order: readonly string[],
+  seedA: number,
+  seedB: number,
+): string[] | null {
   const inRange = (s: number) => Number.isInteger(s) && s >= 1 && s <= order.length;
   if (!inRange(seedA) || !inRange(seedB) || seedA === seedB) return null;
   const next = [...order];
