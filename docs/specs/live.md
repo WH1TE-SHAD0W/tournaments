@@ -73,8 +73,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
   2026-12-17: sharing and the 1-second limit settled by default. 2026-12-18: item 3 delivered by #420.
 
 ### LIV-006 Polling fallback
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 for the shared live client (`apps/web/src/lib/live`: the watched tables loaded again every 3 s while the socket is down, `useLiveDownPolling` for shared queries, stopped on reconnect, hidden tab or dispose): #318; item 3 and the screens' use of it still wait for their issues
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 for the shared live client (`apps/web/src/lib/live`: the watched tables loaded again every 3 s while the socket is down, `useLiveDownPolling` for shared queries, stopped on reconnect, hidden tab or dispose): #318; item 3 by #360 (`apps/web/src/features/tv/TvScreen.tsx`: the TV keeps its last data and shows a "BEZ SPOJENIA" badge while the socket is down)
 - **Acceptance:**
   1. While the WebSocket is down, the screen polls the same data every 3 seconds.
   2. When the WebSocket reconnects, polling stops.

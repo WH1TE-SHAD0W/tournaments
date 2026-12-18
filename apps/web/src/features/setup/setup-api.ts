@@ -101,6 +101,8 @@ export interface TournamentSettingsChange {
   emailEnabled?: boolean;
   standingsPoints?: { winPoints?: number; playedLossPoints?: number; walkoverLossPoints?: number };
   tiebreakOrder?: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
+  /** TAB-003 item 4: refills and blocked-head swaps wait for the admin's confirmation on the board. */
+  tapToConfirm?: boolean;
 }
 
 /**

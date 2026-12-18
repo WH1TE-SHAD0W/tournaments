@@ -27,13 +27,22 @@ pill under the title says which page is on screen. Both pages stay live while th
 item 3). At full HD width the cards sit three to a row.
 
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
-table (place, wins, sets, points) for 20 seconds; then the tables come back (DSH-007 item 4). Before any
-group is locked the tables stay on screen all the time.
+table (place, wins, sets, points) for 20 seconds; then, once a division has playoffs, **Pavúk play-off** shows
+its bracket for 20 seconds: the same diagram as the **Play-off** tab (rounds as columns, connector lines, the match
+in play marked **NAŽIVO**, the third-place match under the final), scaled to fill the screen. With brackets in
+several divisions, each round of the rotation shows the next division in turn. Then the tables come back (DSH-007
+item 4). Before any group is locked and with no bracket, the tables stay on screen all the time.
 
 **How fresh it is.** Points appear as the referees tap them. A finished set or match, a new match on a
 table or a change of the groups reads the screen's data again within about a second. If the data cannot be
 loaded, the screen says **Stoly sa nepodarilo načítať. Skúšame to znova.** and tries again every 3 seconds
 by itself.
 
+**When the connection drops.** If the venue Wi-Fi or the live feed goes down, the screen keeps showing the last
+data it had (tables, standings and bracket) and the **NAŽIVO** in the top right corner becomes a small yellow
+**BEZ SPOJENIA** badge. Meanwhile it asks for fresh data every 3 seconds; when the connection is back the badge goes,
+**NAŽIVO** returns and the screen reads everything again by itself (DSH-007 item 6, LIV-006 item 3). Nothing needs
+to be pressed; if the badge stays, check the venue computer's network.
+
 **Not yet on the screen.** The score of each finished set with its time, the running timers and the referee's name on
-each card; the bracket after the standings; and the offline badge. Each comes with its own issue.
+each card. Each comes with its own issue.

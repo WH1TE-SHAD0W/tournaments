@@ -111,3 +111,17 @@
  */
 .tv-page-pill { display: inline-block; margin-top: 12px; font: 700 clamp(9px, .8vw, 15px) 'Geist Mono', monospace; letter-spacing: .1em; }
 @media (min-width: 1600px) { .tv-courts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/*
+ * DSH-007 item 4 (#439): the bracket on the TV. Composed: the Playoffs tab's diagram (DSH-005, playoffs.css) as it
+ * is, scaled by `tvBracketZoom` so one division's whole bracket fits between the title and the footer; nothing scrolls
+ * on a screen with no controls.
+ */
+.tv-bracket .bracket-scroll { overflow: hidden; }
+
+/*
+ * DSH-007 item 6, LIV-006 item 3 (#360): the offline badge. Composed: the header's "NAŽIVO" type (tv-live) with the
+ * dashboard's offline dot (sync-state, warning colour); it replaces "NAŽIVO" while the live connection is down.
+ */
+.tv-offline { color: var(--warning); }
+.tv-offline .sync-dot { width: 9px; height: 9px; }
