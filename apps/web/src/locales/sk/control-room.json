@@ -53,5 +53,33 @@
     },
     "stale": "Posledná aktualizácia zlyhala. Zobrazené údaje nemusia byť aktuálne.",
     "offline": "Živé spojenie je prerušené. Stoly sa načítavajú každé 3 sekundy."
+  },
+  "flags": {
+    "eyebrow": "ROZHODCOVSKÝ PULT",
+    "title": "Hlásenia rozhodcov",
+    "list": "Otvorené hlásenia rozhodcov",
+    "open": "OTVORENÉ HLÁSENIA",
+    "card": "Hlásenie: {{kind}}, stôl {{table}}",
+    "kind": {
+      "injury": "Zranenie",
+      "dispute": "Spor",
+      "table_problem": "Problém so stolom"
+    },
+    "match": "{{a}} proti {{b}}",
+    "noMatch": "Zápas už neexistuje",
+    "noTable": "Bez stola",
+    "status": "Otvorené",
+    "resolve": "Vyriešiť",
+    "resolving": "Ukladám…",
+    "refused": "Hlásenie sa nepodarilo vyriešiť.",
+    "noAnswer": "Nevieme, či sa hlásenie vyriešilo. Zoznam sa načíta znova; ak tam stále je, skús to znova.",
+    "loading": "Načítavam hlásenia…",
+    "error": {
+      "title": "Hlásenia sa nepodarilo načítať"
+    },
+    "empty": {
+      "title": "Žiadne hlásenia",
+      "detail": "Rozhodcovia zatiaľ nič nenahlásili."
+    }
   }
 }

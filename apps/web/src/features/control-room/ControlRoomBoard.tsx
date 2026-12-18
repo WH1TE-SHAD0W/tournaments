@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { liveKeys, useLiveAllTables, useLiveConnection, type LiveTableEntry } from '@/lib/live';
 import { adminRequest } from '../admin/admin-api';
 import { EmptyState, PanelHeading } from '../admin/shared';
+import { BoardFlagsSection } from './IssueFlagsPanel';
+import { flagsKey } from './flags-api';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 
@@ -28,8 +30,8 @@ const STATUS_CLASS: Record<CardState, string> = {
  * match in play and its queue, kept live. The board is read from `GET /api/admin/tables/board`; every table on it is
  * followed through the shared live socket (`lib/live`). A score event of the match on the board is merged into the
  * card at once; any other change of a table (queue, match, table, stage, a gap) reads the board again. While the
- * socket is down the board is read every 3 seconds. The board's actions (flags, moves, out of service, takeover,
- * tap-to-confirm) are their own issues; this screen only shows.
+ * socket is down the board is read every 3 seconds. The open issue flags are listed with resolve (TAB-006 item 2,
+ * IssueFlagsPanel) and each table can be taken out of service and back (TAB-001 item 2, TableServiceControl).
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -72,9 +74,11 @@ export function ControlRoomBoard() {
       timer.current = setTimeout(() => {
         timer.current = null;
         void refetch({ cancelRefetch: false });
+        // A flag raised or resolved sends the same table event (TAB-006 item 2): the flags are read again too.
+        void queryClient.invalidateQueries({ queryKey: flagsKey() });
       }, BOARD_RELOAD_DELAY_MS);
     }
-  }, [tables, entries, refetch]);
+  }, [tables, entries, refetch, queryClient]);
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
@@ -85,9 +89,12 @@ export function ControlRoomBoard() {
   // A socket that opens again may have missed events: read the board once more.
   const wasConnected = useRef(connection.connected);
   useEffect(() => {
-    if (connection.connected && !wasConnected.current) void refetch({ cancelRefetch: false });
+    if (connection.connected && !wasConnected.current) {
+      void refetch({ cancelRefetch: false });
+      void queryClient.invalidateQueries({ queryKey: flagsKey() });
+    }
     wasConnected.current = connection.connected;
-  }, [connection.connected, refetch]);
+  }, [connection.connected, refetch, queryClient]);
 
   const content = (() => {
     if (board.isPending) {
@@ -142,6 +149,7 @@ export function ControlRoomBoard() {
             <TableCard key={table.id} table={table} current={liveMatch(table, entries[index])} />
           ))}
         </ul>
+        <BoardFlagsSection pollMs={offline ? BOARD_POLL_MS : false} />
         <section className="admin-panel admin-queue-panel">
           <PanelHeading
             eyebrow={t('queue.eyebrow')}

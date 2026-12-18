@@ -51,6 +51,29 @@
 .control-room-error svg { width: 21px; height: 21px; color: var(--danger); }
 .control-room-error strong { color: var(--foreground); font-size: 14px; }
 
+/*
+ * The issue flags (TAB-006 item 2), from the prototype's admin.css issue rules (summary, issue list, issue card, icon,
+ * meta, status label) and admin-polish.css; sizes as on the board. The cards are list items, so the list is reset above.
+ */
+.admin-issue-summary { display: flex; align-items: stretch; gap: 8px; margin-bottom: 9px; }
+.admin-issue-summary > div { min-width: 100px; display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; background: var(--surface); }
+.admin-issue-summary > div > strong { font: 700 18px var(--font-mono); }
+.admin-issue-summary > div > span { color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .07em; }
+.admin-issue-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-issue-card { display: flex; align-items: start; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--surface); font-size: 11px; }
+.admin-issue-icon { width: 29px; height: 29px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 5px; background: var(--surface-2); }
+.admin-issue-icon svg { width: 15px; height: 15px; }
+.admin-issue-icon.issue-open { color: var(--warning); }
+.admin-issue-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: start; }
+.admin-issue-meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .04em; }
+.admin-issue-copy h2 { margin: 5px 0 2px; font-size: 16px; }
+.admin-issue-copy p { margin: 0 0 7px; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
+.admin-issue-copy .admin-form-error { margin-top: 7px; color: var(--danger); font-size: 12px; }
+.admin-status-label { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--font-mono); text-transform: uppercase; }
+.admin-status-label i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.admin-status-label.status-open { color: var(--warning); }
+.admin-issue-card .admin-secondary-button { margin-left: auto; }
+
 @media (max-width: 1050px) {
   .admin-table-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -60,4 +83,5 @@
   .admin-floor-card { min-height: 125px; padding: 8px; }
   .admin-floor-table { font-size: 15px; }
   .admin-queue-row { padding: 8px 0; }
+  .admin-issue-card { flex-wrap: wrap; padding: 9px; gap: 9px; }
 }
