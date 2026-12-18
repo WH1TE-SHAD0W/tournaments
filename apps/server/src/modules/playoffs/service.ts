@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { and, count, eq, ne, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import {
   MAX_SEED,
   drawTie,
@@ -36,7 +36,8 @@ import {
 } from './compute.js';
 import { advanceDecidedMatches } from './advance.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
-import type { ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
+import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
+import type { CompleteDivisionInput, ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
 
 const DEFAULT_ACTOR = 'admin@tournaments.sk';
 
@@ -477,9 +478,116 @@ export async function confirmBracket(
   });
 }
 
+/**
+ * BRK-006: the division's final placings for the admin. `status`:
+ * - `no_bracket`: the division is not in its playoffs yet (stage before `playoffs`);
+ * - `waiting`: the final or the third-place match is not decided (`reason` says which);
+ * - `fixed`: places 1 to 4 are fixed and the admin can complete the division (`canComplete`, `version`);
+ * - `completed`: the division is complete; the places are the stored ones.
+ * Names are for the admin only (this router is admin-only); never age, sex or contact details.
+ */
+export interface FinalPlacingsView {
+  divisionId: string;
+  stage: string;
+  status: 'no_bracket' | 'waiting' | 'fixed' | 'completed';
+  reason: string | null;
+  canComplete: boolean;
+  version: string | null;
+  placings: { place: number; playerId: string; name: string }[];
+}
+
+async function namesOf(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.select({ id: players.id, name: players.name }).from(players).where(inArray(players.id, [...ids]));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+async function placingsView(db: Db, division: { id: string; stage: string }): Promise<{ view: FinalPlacingsView; outcome: PlacingsOutcome | null }> {
+  const base: FinalPlacingsView = {
+    divisionId: division.id, stage: division.stage, status: 'no_bracket', reason: null, canComplete: false, version: null, placings: [],
+  };
+  if (division.stage === 'completed') {
+    const stored = await db
+      .select({ playerId: players.id, place: players.finalPlacing, name: players.name })
+      .from(players)
+      .where(and(eq(players.divisionId, division.id), isNotNull(players.finalPlacing)));
+    const placings = stored.map((p) => ({ place: p.place!, playerId: p.playerId, name: p.name })).sort((a, b) => a.place - b.place);
+    return { view: { ...base, status: 'completed', placings }, outcome: null };
+  }
+  if (division.stage !== 'playoffs') return { view: base, outcome: null };
+  const outcome = placingsOf(await loadDivisionBracket(db, division.id));
+  if (!outcome.ok) return { view: { ...base, status: 'waiting', reason: outcome.reason }, outcome };
+  const names = await namesOf(db, outcome.placings.map((p) => p.playerId));
+  return {
+    view: {
+      ...base,
+      status: 'fixed',
+      canComplete: true,
+      version: placingsVersion(division.id, division.stage, outcome),
+      placings: outcome.placings.map((p) => ({ place: p.place, playerId: p.playerId, name: names.get(p.playerId) ?? '' })),
+    },
+    outcome,
+  };
+}
+
+/** BRK-006 item 1: the division's placings 1 to 4 once its final and third-place match are decided. Read only. */
+export async function getFinalPlacings(db: Db, divisionId: string): Promise<FinalPlacingsView> {
+  const [division] = await db.select({ id: divisions.id, stage: divisions.stage }).from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+  if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  return (await placingsView(db, division)).view;
+}
+
+/**
+ * BRK-006 item 1, DIV-004, PLT-001: the admin moves the division to `completed` once its placings are fixed. Stores
+ * the placings (if the bracket refresh has not already), moves the stage through the divisions service (which audits
+ * it as `division.update_stage`), audits `playoffs.complete` with ids only and sends the `stage` refresh in the same
+ * transaction. From then on the places stay as stored (the bracket refresh only reads divisions in their playoffs).
+ *
+ * Refused (409) before the playoffs or once complete (`stage`), while the final or the third-place match is undecided
+ * (`final_not_decided`, `third_place_not_decided`, ...), and when `version` is not the one `getFinalPlacings` gave
+ * (`STALE_VERSION`: a result was corrected since the admin looked). The division lock comes first, as in
+ * `confirmBracket`.
+ */
+export async function completeDivision(
+  db: Db,
+  divisionId: string,
+  input: CompleteDivisionInput,
+  actor: string = DEFAULT_ACTOR,
+): Promise<FinalPlacingsView> {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await lockDivisions(t, [divisionId]);
+    const [division] = await t
+      .select({ id: divisions.id, stage: divisions.stage, tournamentId: divisions.tournamentId })
+      .from(divisions)
+      .where(eq(divisions.id, divisionId))
+      .limit(1);
+    if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    if (division.stage !== 'playoffs') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    const { view, outcome } = await placingsView(t, division);
+    if (!outcome || !outcome.ok) throw new AppError(409, ERROR_CODES.INVALID_STATE, view.reason ?? 'placings');
+    if (view.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
+
+    await storeDivisionPlacings(tx, divisionId, await loadDivisionBracket(t, divisionId), actor);
+    // DIV-004: the stage moves through the divisions service, which audits it (`division.update_stage`).
+    await divisionsService.updateDivisionStage(t, divisionId, { stage: 'completed' }, actor);
+    await auditService.record(t, {
+      who: actor,
+      what: 'playoffs.complete',
+      before: { divisionId, stage: 'playoffs' },
+      after: { divisionId, stage: 'completed', placings: outcome.placings },
+    });
+    await emitStageChanged(t, { tournamentId: division.tournamentId });
+    return { ...view, stage: 'completed', status: 'completed', canComplete: false, version: null };
+  });
+}
+
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
 
-export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches };
+export const playoffsService = {
+  getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
+  getFinalPlacings, completeDivision,
+};
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
 export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';
