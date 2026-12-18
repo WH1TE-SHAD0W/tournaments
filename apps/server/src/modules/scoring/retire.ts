@@ -75,20 +75,25 @@ export async function retireMatch(db: Db, matchId: string, input: RetireBody, op
     const winnerId = result.winner === 1 ? players?.playerAId : players?.playerBId;
     if (!winnerId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
 
-    // The stored sets: the confirmed ones keep their end, the unfinished one (if any) has none.
+    // The stored sets: each keeps its old start and end stamps by index (the start of game 1 is the match's start,
+    // SCO-011 and the match list read it); a set with no old stamp is stamped now. The unfinished set has no end.
     const now = new Date();
+    const oldGames = await tx.select().from(games).where(eq(games.matchId, matchId));
     await tx.delete(games).where(eq(games.matchId, matchId));
     if (result.sets.length > 0) {
       await tx.insert(games).values(
-        result.sets.map((s, i) => ({
-          id: randomUUID(),
-          matchId,
-          index: i + 1,
-          pointsA: s.player1Points,
-          pointsB: s.player2Points,
-          startedAt: now,
-          endedAt: i < before.sets.length ? now : null,
-        })),
+        result.sets.map((s, i) => {
+          const old = oldGames.find((g) => g.index === i + 1);
+          return {
+            id: randomUUID(),
+            matchId,
+            index: i + 1,
+            pointsA: s.player1Points,
+            pointsB: s.player2Points,
+            startedAt: old?.startedAt ?? now,
+            endedAt: i < before.sets.length ? (old?.endedAt ?? now) : null,
+          };
+        }),
       );
     }
 

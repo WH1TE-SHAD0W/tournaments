@@ -142,12 +142,19 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
           ],
         },
       });
-      expect(await matchRow(db, m.id)).toMatchObject({ status: 'completed', winnerId: m.a, version: 2, refereeName: TYPED });
-      expect((await gameRows(db, m.id)).map((g) => [g.pointsA, g.pointsB])).toEqual([
+      // The match keeps the name of the referee who scored it; the corrector is in the audit (SCO-012 AC2).
+      expect(await matchRow(db, m.id)).toMatchObject({ status: 'completed', winnerId: m.a, version: 2, refereeName: 'Jozef Horváth' });
+      const stored = await gameRows(db, m.id);
+      expect(stored.map((g) => [g.pointsA, g.pointsB])).toEqual([
         [11, 7],
         [9, 11],
         [11, 8],
       ]);
+      // Each set keeps the end it was confirmed with (by index); a set that was not there before is stamped now.
+      expect(stored[0].endedAt?.toISOString()).toBe('2026-12-29T10:00:00.000Z');
+      expect(stored[1].endedAt?.toISOString()).toBe('2026-12-29T10:00:00.000Z');
+      expect(stored[2].endedAt).not.toBeNull();
+      expect(stored[2].endedAt?.toISOString()).not.toBe('2026-12-29T10:00:00.000Z');
     } finally {
       await cleanup();
     }
@@ -163,6 +170,30 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
       expect(await res.json()).toMatchObject({ correct: { winner: 'B', sets: [0, 2] } });
       expect(await matchRow(db, m.id)).toMatchObject({ winnerId: m.b, version: 2 });
     } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-012 AC1: a correction racing a stage change is refused: the stage change commits first, the correction then reads the new stage', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    const stageClient = await db.$client.connect();
+    try {
+      const w = await world(db);
+      const m = await addCompleted(w, { sets: ORIGINAL });
+      // The stage change as updateDivisionStage makes it: the division group lock, then the stage, not yet committed.
+      await stageClient.query('BEGIN');
+      await stageClient.query("SELECT pg_advisory_xact_lock(hashtext('division-groups:div-a'))");
+      await stageClient.query("UPDATE divisions SET stage = 'playoffs' WHERE id = 'div-a'");
+      // The correction starts while the stage change holds the lock: it must wait for it, then see the new stage.
+      const pending = send(w, m.id, correctBody());
+      await stageClient.query('COMMIT');
+      const res = await pending;
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(await matchRow(db, m.id)).toMatchObject({ version: 1 });
+      expect(await correctAudits(db, m.id)).toHaveLength(0);
+    } finally {
+      stageClient.release();
       await cleanup();
     }
   });
@@ -224,6 +255,37 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
       expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
       expect((await matchRow(db, m.id)).winnerId).toBe(m.a);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-012 AC1 / RUL-006: a group winner change is refused once the division has a decider or playoff match', () => {
+  it('SCO-012 AC1 & RUL-006: a group correction that changes the winner is refused with 409 INVALID_STATE while a decider match exists', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addCompleted(w, { sets: ORIGINAL });
+      await db.insert(matches).values({ id: randomUUID(), divisionId: 'div-a', round: 1, stage: 'decider', status: 'scheduled', bestOf: 3, version: 1 });
+      const res = await send(w, m.id, correctBody({ sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] }));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(await matchRow(db, m.id)).toMatchObject({ version: 1, winnerId: m.a });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-012 AC1: a group correction that keeps the winner is allowed while a decider match exists', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const w = await world(db);
+      const m = await addCompleted(w, { sets: ORIGINAL });
+      await db.insert(matches).values({ id: randomUUID(), divisionId: 'div-a', round: 1, stage: 'decider', status: 'scheduled', bestOf: 3, version: 1 });
+      const res = await send(w, m.id, correctBody());
+      expect(res.status).toBe(200);
+      expect(await matchRow(db, m.id)).toMatchObject({ version: 2, winnerId: m.a });
     } finally {
       await cleanup();
     }

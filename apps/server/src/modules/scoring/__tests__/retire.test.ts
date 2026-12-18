@@ -161,6 +161,8 @@ describe('SCO-010 AC2 / RUL-014 AC2: recording a retirement mid-match', () => {
         [1, 11, 7],
         [2, 4, 6],
       ]);
+      // The stored sets keep the start stamps they had (game 1 is the match's start).
+      expect(kept[0].startedAt?.toISOString()).toBe('2026-12-29T10:00:00.000Z');
       expect(kept[0].endedAt).not.toBeNull();
       expect(kept[1].endedAt).toBeNull();
     } finally {
