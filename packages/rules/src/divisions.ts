@@ -24,6 +24,20 @@ export interface DivisionSuggestionResult {
   readonly counts: ReadonlyMap<string, number>; // divisionId -> count
   readonly unplaced: readonly string[]; // playerIds matching no rule
   readonly flagged: readonly string[]; // divisionIds with < 3 players (DIV-002 AC4)
+  readonly fitsTwo: readonly string[]; // playerIds that fit more than one division (DIV-002 AC5)
+}
+
+/** Width of a division's age range; an open end counts as unbounded (DIV-002 AC5). */
+function ageRangeWidth(div: DivisionRule): number {
+  if (div.maxAge === undefined) return Number.POSITIVE_INFINITY;
+  return div.maxAge - (div.minAge ?? 0);
+}
+
+function fits(player: PlayerProfile, div: DivisionRule): boolean {
+  if (div.sex && div.sex !== 'any' && div.sex !== player.sex) return false;
+  if (div.minAge !== undefined && player.age < div.minAge) return false;
+  if (div.maxAge !== undefined && player.age > div.maxAge) return false;
+  return true;
 }
 
 /**
@@ -34,6 +48,8 @@ export interface DivisionSuggestionResult {
  * - Men divisions match male players meeting age criteria.
  * - Flags divisions with fewer than 3 players (< 3) for grouping warnings (DIV-002 AC4).
  * - Lists players matching no rule as unplaced (DIV-002 AC1).
+ * - A player who fits more than one division goes to the narrowest age range (tie: listed first)
+ *   and is listed in `fitsTwo` (DIV-002 AC5).
  */
 export function suggestSplit(
   players: readonly PlayerProfile[],
@@ -48,39 +64,21 @@ export function suggestSplit(
     counts.set(div.id, 0);
   }
 
+  const fitsTwo: string[] = [];
+
   for (const player of players) {
-    // Find the first matching division rule
-    let matchedDivId: string | null = null;
-
-    for (const div of divisions) {
-      // Check sex
-      if (div.sex && div.sex !== 'any' && div.sex !== player.sex) {
-        continue;
-      }
-
-      // Check minAge (inclusive, e.g. minAge: 18)
-      if (div.minAge !== undefined && player.age < div.minAge) {
-        continue;
-      }
-
-      // Check maxAge (inclusive or exclusive? Usually age ranges like men 18-35 mean age <= 35, or kids < 18.
-      // DIV-001 / DIV-002: kids everyone under 18 (age < 18), men 18-35 (age >= 18 and age <= 35 or maxAge).
-      // Let's treat maxAge as inclusive (player.age <= maxAge) or if strictly under 18, maxAge: 17 or maxAge: 18 with special check.
-      // Wait, let's support standard inclusive maxAge unless specified as < 18. If kids is under 18, maxAge could be 17.99 or check maxAge.
-      // Better yet, let's check: if maxAge is defined, player.age <= div.maxAge. For kids (under 18), maxAge: 17 or maxAge: 18 with player.age < 18 if min/max semantics.
-      // Let's refine age check: if div.maxAge !== undefined, player.age <= div.maxAge (or < 18 if kids).
-      // To be robust for default divisions (kids: maxAge 17, men 18-35: min 18 max 35, men 36-65: min 36 max 65, men 65+: min 65):
-      if (div.maxAge !== undefined && player.age > div.maxAge) {
-        continue;
-      }
-
-      matchedDivId = div.id;
-      break;
+    // DIV-002 AC5: a player who fits several divisions (overlapping ranges, DIV-001 AC4) goes to the
+    // narrowest age range; on a tie, the division listed first. Age bounds are inclusive.
+    const matching = divisions.filter((div) => fits(player, div));
+    let matched: DivisionRule | null = null;
+    for (const div of matching) {
+      if (!matched || ageRangeWidth(div) < ageRangeWidth(matched)) matched = div;
     }
 
-    if (matchedDivId) {
-      assignments.set(player.id, matchedDivId);
-      counts.set(matchedDivId, (counts.get(matchedDivId) || 0) + 1);
+    if (matched) {
+      assignments.set(player.id, matched.id);
+      counts.set(matched.id, (counts.get(matched.id) || 0) + 1);
+      if (matching.length > 1) fitsTwo.push(player.id);
     } else {
       unplaced.push(player.id);
     }
@@ -99,5 +97,6 @@ export function suggestSplit(
     counts,
     unplaced,
     flagged,
+    fitsTwo,
   };
 }
