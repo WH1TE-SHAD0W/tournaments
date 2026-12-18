@@ -87,7 +87,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
   const deciderRows = knockoutRows.filter((m) => m.stage === 'decider');
   const gameMatchIds = [...new Set([...matchRows.map((m) => m.id), ...deciderRows.map((m) => m.id)])];
   const gameRows = gameMatchIds.length === 0 ? [] : await db
-    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB, endedAt: games.endedAt })
     .from(games)
     .where(inArray(games.matchId, gameMatchIds));
   const gamesByMatch = groupGames(gameRows);
