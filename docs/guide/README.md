@@ -14,7 +14,7 @@ Pages:
 - `admin-lifecycle.md`: starting and completing the tournament on the setup screen, with the confirmation and the warnings (ADM-002 item 2).
 - `admin-match-formats.md`: the sets of a match, per stage and round, and per division (DIV-010).
 - `admin-sign-in.md`: admin sign-in, forgotten password, email verification.
-- `admin-groups.md`: the groups board: the random draw (DIV-006 AC1), placing and pinning players before the draw (DIV-006 AC2), moving and swapping players with a preview and a save (DIV-007 AC1 to AC3), locking the groups and reading the schedule (DIV-008 AC1).
+- `admin-groups.md`: the groups board: the small-division choice under 6 players (DIV-005 item 3), the random draw (DIV-006 AC1), placing and pinning players before the draw (DIV-006 AC2), moving and swapping players with a preview and a save (DIV-007 AC1 to AC3), locking the groups and reading the schedule (DIV-008 AC1).
 - `admin-players.md`: the players list: search, division filter, adding and editing a player, bulk moving (ADM-003, REG-007, DIV-003).
 - `admin-import.md`: importing players from a pasted list or a CSV or text file: the preview of every row, the parent confirmation and the confirmed save (REG-007 AC2).
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).

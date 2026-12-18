@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import type { AdminDivision, PlayerMembership, RuleChange } from './divisions-model';
+import type { AdminDivision, PlayerMembership, RuleChange, SmallDivisionChoice } from './divisions-model';
 
 /**
  * The divisions router is mounted under the admin API, but 'createDivisionsRoutes' is not chained, so the
@@ -54,6 +54,15 @@ export async function createDivision(id: string, input: { name: string; minAge: 
  */
 export async function updateDivisionRule(id: string, change: RuleChange) {
   const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
+  return res.json();
+}
+
+/**
+ * DIV-005 item 3: saves the admin's choice for a division under 6 players through the same PATCH route. A failed send keeps
+ * the previous choice on the server; a retry after no answer or a 520+ answer keeps its request id (rpc.ts customFetch).
+ */
+export async function saveSmallDivisionChoice(id: string, choice: SmallDivisionChoice) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: { smallDivisionChoice: choice } });
   return res.json();
 }
 
