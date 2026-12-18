@@ -48,6 +48,5 @@ to hand to the referees.
 - **The wrong player got the point.** Tap **Späť**, then the right panel.
 
 ## Not built yet
-- The time-out countdown on the TV card (#384); the referee's name on the TV card (DSH-007 item 2; see
-  [dashboard-and-tv.md](dashboard-and-tv.md)).
+- The time-out countdown on the TV card (#384; see [dashboard-and-tv.md](dashboard-and-tv.md)).
 - Before a correction that changes who advances, the knock-on effect is not shown (#415).

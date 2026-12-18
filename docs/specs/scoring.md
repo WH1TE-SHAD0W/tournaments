@@ -58,7 +58,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-003 Starting a match locks it to the device
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; of item 3's "shown wherever the match appears, including TV mode", the public table snapshot's `current.refereeName` by #971 (`apps/server/src/modules/live/snapshot.ts`); the TV card waits for #358
+- **Delivered by:** server side of items 1 to 3: #321 (`POST /api/referee/matches/:id/start`, `startMatch` in `apps/server/src/modules/scoring/start-match.ts`); the screen, items 1 and 2 and the referee name in the referee list: #341; of item 3's "shown wherever the match appears, including TV mode", the public table snapshot's `current.refereeName` by #971 (`apps/server/src/modules/live/snapshot.ts`); the TV card by #358 (`apps/web/src/features/tv/TvTableCard.tsx`)
 - **Acceptance:**
   1. To start, the referee types a name (required, 1–40 characters), chooses the first server and taps
      **Start match**.

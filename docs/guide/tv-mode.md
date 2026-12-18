@@ -21,6 +21,10 @@ two pages (7 tables: 4 and 3; 10 tables: 5 and 5) and the pages alternate every 
 pill under the title says which page is on screen. Both pages stay live while the other one shows (DSH-007
 item 3). At full HD width the cards sit three to a row.
 
+**The referee.** Once a match has started, its card shows **ROZHODCA:** and the name the referee typed on their phone,
+under the sets (SCO-003 item 3); after a referee takes the match over, the new name. A started match with no typed
+name shows **ROZHODCA: —**. Before the start, a free or called table shows no referee.
+
 **Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
 table (place, wins, sets, points) for 20 seconds; then the tables come back (DSH-007 item 4). Before any
 group is locked the tables stay on screen all the time.
@@ -30,5 +34,5 @@ table or a change of the groups reads the screen's data again within about a sec
 loaded, the screen says **Stoly sa nepodarilo načítať. Skúšame to znova.** and tries again every 3 seconds
 by itself.
 
-**Not yet on the screen.** The score of each finished set with its time, the running timers, the referee's name and the
+**Not yet on the screen.** The score of each finished set with its time, the running timers and the
 timeout countdown on each card; the bracket after the standings; and the offline badge. Each comes with its own issue.
