@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { queryClient as appQueryClient } from '../../queryClient';
 import {
   createLiveClient,
@@ -16,8 +16,8 @@ import type { LiveTableEntry } from './protocol';
  * `useLiveAllTables(ids)` (TV, Groups, Playoffs: every table, given the list it knows) and reads the
  * data with ordinary queries under `liveKeys`. `useLiveTable(id)` does both for one table.
  * `useLiveConnection()` says whether the socket is open and since when, and `useLiveTableStatus(id)` says
- * whether a table's data is current; the polling while the socket is down is #318 and the offline badge
- * is #360, both built on these. The client already closes the socket for a hidden tab and checks the
+ * whether a table's data is current; `useLiveDownPolling(keys)` asks for the data again every 3 s while the
+ * socket is down (#318). The offline badge is #360, built on these. The client already closes the socket for a hidden tab and checks the
  * socket is alive (part of #294), and keeps the seen sequence numbers and reloads on gaps (part of #295).
  */
 
@@ -100,5 +100,30 @@ export function useLiveTableStatus(tableId: string): LiveTableStatus {
 export function useLiveConnection(): LiveConnectionState {
   const client = useLiveClient();
   return useSyncExternalStore(client.subscribeConnection, client.getConnection, client.getConnection);
+}
+
+/** How often a screen asks again for its data while the socket is down (LIV-006 item 1). */
+export const LIVE_DOWN_POLL_MS = 3_000;
+
+/**
+ * LIV-006 AC1/AC2: while a socket is wanted (something is watched and the tab is visible) and down, the
+ * queries under `queryKeys` are asked again every 3 s; the polling stops when the socket is open again, and
+ * a hidden tab does not poll. Only active queries are asked, and an answer still on its way is not cancelled.
+ */
+export function useLiveDownPolling(queryKeys: readonly QueryKey[]): void {
+  const queryClient = useQueryClient();
+  const { wanted, connected } = useLiveConnection();
+  const down = wanted && !connected;
+  const keysJson = JSON.stringify(queryKeys);
+  useEffect(() => {
+    if (!down) return;
+    const keys = JSON.parse(keysJson) as QueryKey[];
+    const timer = setInterval(() => {
+      for (const queryKey of keys) {
+        void queryClient.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false });
+      }
+    }, LIVE_DOWN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [down, keysJson, queryClient]);
 }
 

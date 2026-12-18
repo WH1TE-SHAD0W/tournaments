@@ -7,6 +7,7 @@ export {
   useLiveAllTables,
   useLiveClient,
   useLiveConnection,
+  useLiveDownPolling,
   useLiveTable,
   useLiveTableStatus,
   useLiveTables,
