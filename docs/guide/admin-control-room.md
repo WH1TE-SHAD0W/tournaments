@@ -34,9 +34,11 @@ a busier table, or else shares a group already in play. Deleting a table gives i
 ## Taking a table out of service
 Every table card has a button under it.
 - **Mimo prevádzky** asks first (**Vyradiť stôl … z prevádzky?**). Confirming takes the table out: it gets no new
-  matches, its waiting matches go back among the unassigned ones and are dealt to other tables (called players are no
-  longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
-- **Vrátiť do prevádzky** on a table out of service puts it back at once; matches are dealt to it again. With a match
+  matches, its groups move to the least busy tables (one by one, in the order they stood there; a group already in
+  play takes its remaining matches with it), its playoff matches go back among the unassigned ones and are dealt to
+  other tables (called players are no longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
+- **Vrátiť do prevádzky** on a table out of service puts it back at once; it gets no groups back but takes work as a
+  table that has run out (a group waiting on a busier table, or matches of a group in play). With a match
   still being played it comes back as **NAŽIVO**.
 - **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
   zmenil.**: no answer arrived. The board is read again either way.

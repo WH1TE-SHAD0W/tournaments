@@ -155,6 +155,21 @@ export function planDeal(input: {
   for (const m of cur.values()) {
     if (m.tableId && (!m.groupId || !liveIds.has(m.groupId))) outside.set(m.tableId, (outside.get(m.tableId) ?? 0) + 1);
   }
+  // TAB-001 item 3 Default: the groups of a table out of service move one by one, in the order they stood on
+  // it (started first), each to the in-service table with the lowest load then (ties: the lower table id),
+  // so they spread; each goes behind the groups already on its new table.
+  const load = new Map(inService.map((t) => [t.id, outside.get(t.id) ?? 0]));
+  for (const g of live) if (g.tableId && load.has(g.tableId)) load.set(g.tableId, (load.get(g.tableId) ?? 0) + left(g));
+  const outOfServiceIds = tables.filter((t) => t.outOfService).map((t) => t.id).sort();
+  for (const g of outOfServiceIds.flatMap((id) => playOrder(id))) {
+    const target = [...load.entries()].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))[0];
+    if (!target) break;
+    stamp += 1;
+    groupChanges.push({ groupId: g.id, fromTableId: g.tableId, toTableId: target[0], reason: 'assign', assignedAt: stamp });
+    g.tableId = target[0];
+    g.assignedAt = stamp;
+    load.set(target[0], target[1] + left(g));
+  }
   const assignment = assignGroupsToTables(
     live.map((g) => ({
       groupId: g.id, divisionOrder: g.divisionOrder, groupNumber: g.groupNumber, matchCount: left(g),
