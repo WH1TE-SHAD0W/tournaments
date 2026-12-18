@@ -16,6 +16,7 @@
     "test": "pnpm -r run test",
     "e2e": "playwright test --config=e2e/playwright.config.ts",
     "seed": "pnpm --filter server run seed",
+    "auto-play": "pnpm --filter server run auto-play",
     "db:up": "docker compose -f compose/dev.yml up -d",
     "db:down": "docker compose -f compose/dev.yml down"
   },

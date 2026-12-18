@@ -11,6 +11,7 @@ pnpm install
 pnpm db:up                        # Postgres 16 in Docker (compose/dev.yml), with unaccent and ICU
 pnpm --filter server db:migrate
 pnpm seed                         # synthetic Slovak players (PLT-011)
+REFEREE_PIN=… pnpm auto-play -- --seed 7   # rehearsal auto-player (PLT-011 item 2): docs/guide/rehearsal-auto-play.md
 pnpm dev                          # server :3000, Vite :5173 (proxies /api and /ws)
 pnpm db:down                      # stop local Postgres without removing the volume
 ```
