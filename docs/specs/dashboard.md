@@ -90,7 +90,14 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2. One card per table: label, status, the players, the referee name once started, sets won, points
      in the current set, every finished set's score and duration, a running set timer and total match
      time (from server timestamps, SCO-014), a timeout countdown (SCO-009), and the next few games of
-     that table's own queue. On each player's side: the cards given (SCO-016 item 7), and the timeout
+     that table's own queue. Each match, the one in play and each queued game, carries a stage line:
+     a group-stage match shows its group ("Skupina B"); a playoff match shows the round being played
+     ("Štvrťfinále", "Semifinále", "Finále", "O 3. miesto"). The public table snapshot
+     (`GET /api/public/tables` and `/tables/:id`) gives, for `current` and each queue item, only codes
+     and ids (`stage`: group or playoff, the group's id and name, the round as a code), never prose;
+     the Slovak text is in `apps/web/src/locales/sk/`. The round is named from the bracket size: a
+     round of 2 is the final, of 4 the semifinal, of 8 the quarterfinal, of 16 the "Osemfinále", and
+     the third-place match "O 3. miesto". No sex or age is added to the snapshot. On each player's side: the cards given (SCO-016 item 7), and the timeout
      icon once that player's timeout is used, when the tournament's TV timeout-icon setting is on
      (SCO-009 item 6, ADM-002 item 1). The players stand on the sides of SCO-015 item 6.
   3. With more than 6 tables, the cards are split evenly over two pages that alternate.
@@ -106,6 +113,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: owner decision (#1000): the TV footer keeps the prototype's "Späť na turnaj" exit link to the dashboard. Item 1 changed.
   2026-12-18: owner decisions on #1076: item 2 adds the cards and the used-timeout icon on each player's
   side; the setting that controls the icon (default on) settled by default (2026-12-18).
+  2026-12-18: owner request (#1102): item 2 adds the stage line on each table card (the group, or the
+  playoff round). Item 2 changed; the stage line is not yet delivered. Settled by default, 2026-12-18:
+  Default: a round of more than 16 is shown as "Kolo <n>" (n counted from the first round); the
+  label sits on the card for both the match in play and the queued games; the Tables tab and the
+  player view are unchanged (a later issue).
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
