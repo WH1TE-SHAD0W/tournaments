@@ -171,7 +171,13 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      pinned players.
   7. Default: within its group, a seeded player takes position 1, 2, … in the Berger numbering
      (RUL-004 item 1) by seed order; the other players follow in draw order.
+  8. A start with seeds draws the groups again, also when they were drawn before: pinned, pre-assigned
+     and pinned-group players stay, the seeds go first in snake order and everyone else is drawn
+     again around them; the start confirmation warns that the earlier draw is replaced. A start
+     without seeds keeps every place (DIV-004 item 3).
 - **History:** 2026-12-18: added on the owner's decision on #1104, 2026-12-18: seeds for the group
   draw, for picked players only. This reverses `context.md` §8 item 13 (#48) for the group draw only;
   `context.md` §8 item 13 is now out of date and the owner updates it. Bracket seeds still come only
   from group results (BRK-004 unchanged). Items 3–7 settled by default, 2026-12-18, #1104.
+  2026-12-18: item 8 is the owner's answer of 2026-12-18 (asked from #1109, option a): a seeded start
+  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only.
