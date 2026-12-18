@@ -1,0 +1,17 @@
+---
+# Example inventory: placeholders only. Copy it OUTSIDE the repository (for example to
+# ~/.config/tournaments/inventory.yml on the WSL file system), replace every <placeholder>, and pass
+# it with -i. The real file is never committed; .gitignore names the usual file names as a guard.
+all:
+  children:
+    tournaments_vms:
+      hosts:
+        vm-staging:
+          stack: staging
+          ansible_host: <vm-address>
+          ansible_user: <ssh-user>
+          ansible_ssh_private_key_file: <path-to-private-key-outside-the-repository>
+          repo_url: https://github.com/<github-owner>/tournaments.git
+          # app_image must match the image name in the Compose files (the APP_IMAGE default), in
+          # lowercase, without a tag. The cleanup removes local tags of this name only.
+          app_image: ghcr.io/<github-owner>/tournaments

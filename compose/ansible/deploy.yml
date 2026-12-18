@@ -1,0 +1,12 @@
+---
+# Deploy one full commit SHA to the stack's VM: checks out the SHA and runs compose/deploy.sh.
+# Usage: ansible-playbook -i <inventory> deploy.yml -e release_sha=<full-40-character-sha> --ask-become-pass
+- name: Deploy one commit to the stack's VM
+  hosts: tournaments_vms
+  gather_facts: true
+  become: true
+  become_user: "{{ deploy_user }}"
+  vars:
+    release_mode: deploy
+  roles:
+    - release
