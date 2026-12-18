@@ -219,6 +219,44 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
   });
 });
 
+describe('DSH-007 AC2: SCO-003 AC3: the referee name once the match has started (#358)', () => {
+  const footer = (el: HTMLElement) => el.querySelector('.tv-court-footer')?.textContent ?? null;
+
+  it('DSH-007 AC2: SCO-003 AC3: a started match shows the referee’s typed name under the sets', () => {
+    const el = card(inPlay({ refereeName: 'Katarína Molnárová' }));
+    expect(footer(el)).toBe('ROZHODCA: Katarína Molnárová');
+    // The prototype's order: sets, then the referee line, then the status.
+    const sets = el.querySelector('.tv-set-history') as HTMLElement;
+    expect(sets.nextElementSibling?.className).toBe('tv-court-footer');
+  });
+
+  it('DSH-007 AC2: a finished match keeps the referee name', () => {
+    const el = card(inPlay({ sets: [3, 1], refereeName: 'Martin Tóth' }));
+    expect(within(el).getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
+    expect(footer(el)).toBe('ROZHODCA: Martin Tóth');
+  });
+
+  it('DSH-007 AC2: a started match with no typed name shows the prototype’s dash', () => {
+    expect(footer(card(inPlay({ refereeName: null })))).toBe('ROZHODCA: —');
+  });
+
+  it('DSH-007 AC2: SCO-003 AC3: before the start no referee line is shown (free and called tables)', () => {
+    expect(footer(card(free()))).toBeNull();
+    cleanup();
+    const called = free({ queue: [{ matchId: 'm5', position: 1, called: true, playerA: 'Ján Varga', playerB: 'Peter Novák' }] });
+    const el = card(called);
+    expect(el.getAttribute('data-state')).toBe('called');
+    expect(footer(el)).toBeNull();
+    expect(el.textContent ?? '').not.toContain('ROZHODCA');
+  });
+
+  it('DSH-007 AC2: the typed name is shown as text, never as markup', () => {
+    const el = card(inPlay({ refereeName: '<b>Zuzana Balážová</b>' }));
+    expect(footer(el)).toBe('ROZHODCA: <b>Zuzana Balážová</b>');
+    expect(el.querySelector('.tv-court-footer b')).toBeNull();
+  });
+});
+
 describe('DSH-007 AC2: the next games of the table’s own queue (#357)', () => {
   it('DSH-007 AC2: a live match lists the table’s next games in queue order, at most three', () => {
     const table = inPlay();

@@ -47,7 +47,10 @@ function TvNextGames({ queue }: { queue: QueueItem[] }) {
  * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
  * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
  * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
- * service. Below, the next games of the table's own queue (#357). Only public fields reach it: names, scores, the label and statuses (PRV-001).
+ * service. Under the sets, the prototype's footer with the referee's typed name once the match has started
+ * ("ROZHODCA: …", "—" when none was typed; #358); the footer's division, group and round are left out, as the public
+ * table read does not carry them. Below, the next games of the table's own queue (#357). Only public fields reach it:
+ * names, scores, the label, statuses and the referee's typed name (PRV-001, #971).
  */
 export function TvTableCard({ table, live }: { table: PublicTable; live: LiveScore | undefined }) {
   const { t } = useTranslation('tv');
@@ -122,6 +125,9 @@ export function TvTableCard({ table, live }: { table: PublicTable; live: LiveSco
         <span>{t('table.sets')}</span>
         {setsA + setsB === 0 && <i>{t('table.noFinishedSet')}</i>}
         <strong>{t('table.setsValue', { a: setsA, b: setsB })}</strong>
+      </div>
+      <div className="tv-court-footer">
+        <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>
       </div>
       <div className="tv-duration tv-card-status">
         <small>{finished ? t('table.status.finished') : t('table.status.inPlay')}</small>
