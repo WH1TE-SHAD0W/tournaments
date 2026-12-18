@@ -51,7 +51,7 @@ async function setup(playerCount: number) {
   return { db, cleanup, divId, app };
 }
 
-function patch(app: { request: (p: string, i: RequestInit) => Promise<Response> }, divId: string, requestId: string, body: unknown) {
+function patch(app: { request: (p: string, i?: RequestInit) => Response | Promise<Response> }, divId: string, requestId: string, body: unknown) {
   return app.request(`/api/divisions/${divId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'x-request-id': requestId },
