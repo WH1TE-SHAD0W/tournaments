@@ -14,7 +14,7 @@ to hand to the referees.
 3. At the rehearsal, run a real phone through the steps below.
 
 ## Scoring a match, step by step
-1. **Sign in.** Open `/referee`. Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
+1. **Sign in.** Open `/t/<id>/referee` (the admin console's referee link). Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
    signed in for 12 hours, or until the admin changes the PIN.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
 3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who

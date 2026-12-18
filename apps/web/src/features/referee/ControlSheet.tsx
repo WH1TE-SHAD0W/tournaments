@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, TriangleAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { randomRequestId } from "@/lib/rpc";
+import { useTournamentId } from "@/lib/tournament-path";
 import { refereeMatchesKey, type RefereeMatch } from "./matches-query";
 import { advancingSide, postMatchOutcome, type OutcomeAnswer } from "./match-outcome";
 import { rememberVisitNotice } from "./visit-notice";
@@ -70,6 +71,7 @@ export function ControlSheet({
 }) {
   const { t } = useTranslation("referee");
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const sheet = useRef<HTMLElement>(null);
   const [sending, setSending] = useState(false);
@@ -86,7 +88,7 @@ export function ControlSheet({
   const leaveWith = (text: string, tone: "status" | "alert") => {
     rememberVisitNotice(text, tone);
     void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-    void navigate({ to: "/referee", ignoreBlocker: true });
+    void navigate({ to: "/t/$tournamentId/referee", params: { tournamentId }, ignoreBlocker: true });
   };
 
   const confirm = async () => {
@@ -125,7 +127,7 @@ export function ControlSheet({
     setRetry(false);
     void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
     if (answer.code === "SESSION") {
-      void navigate({ to: "/referee/pin", replace: true });
+      void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
       return;
     }
     if (answer.code === "STALE_VERSION") setError(t("control.stale"));

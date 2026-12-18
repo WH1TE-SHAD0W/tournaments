@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ScoringScreen } from '../features/referee/ScoringScreen';
 
-export const Route = createFileRoute('/referee/match/$id')({
+export const Route = createFileRoute('/t/$tournamentId/referee/match/$id')({
   component: MatchRoute,
 });
 

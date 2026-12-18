@@ -23,7 +23,7 @@ interface FakeState {
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 function view(state: FakeState) {
-  return { name: state.name, venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: true, settings: {}, registrationOpen: state.open, version: state.version };
+  return { id: 't1', name: state.name, venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet: true, settings: {}, registrationOpen: state.open, version: state.version };
 }
 
 interface FakeOptions {
@@ -152,7 +152,7 @@ describe('REG-001: the registration window panel', () => {
     const { patches } = fakeServer(state);
     const client = renderPanel(state);
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
     expect(patches).toHaveLength(1);
     expect(patches[0].body).toEqual({ registrationAction: 'open', expectedVersion: 'v1' });
     expect(patches[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
@@ -170,7 +170,7 @@ describe('REG-001: the registration window panel', () => {
     refuseNext(409, 'REQUEST_IN_PROGRESS');
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(qrImage().length).toBeGreaterThan(0);
@@ -183,18 +183,18 @@ describe('REG-001: the registration window panel', () => {
     refuseNext(521, 'INTERNAL_ERROR');
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(state.keys).toBe(1);
   });
 
-  it("REG-001 AC1: the address is this site's origin with /register?t=<key>", async () => {
+  it("REG-001 AC1: the address is this site's origin with /t/<tournament>/register?t=<key>", async () => {
     const state = closedState();
     fakeServer(state);
     renderPanel(state);
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
   });
 
   it('REG-001 AC1: on localhost the screen says next to the QR that phones cannot open this address', async () => {
@@ -226,7 +226,7 @@ describe('REG-001: the registration window panel', () => {
     expect(within(dialog).getByText(/Starý kód prestane fungovať hneď/)).toBeTruthy();
     expect(patches).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /Áno, vytvoriť nový kód/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-2`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-2`);
     expect(patches[0].body).toEqual({ registrationAction: 'open', expectedVersion: 'v2' });
     expect(client.getQueryData(registrationKeyKey)).toBe('test-key-2');
     expect(document.body.textContent).not.toContain('test-key-1');
@@ -274,7 +274,7 @@ describe('REG-001: the registration window panel', () => {
     expect(qrImage()).toHaveLength(0);
     expect(queryButton(/^Otvoriť registráciu$/)).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: /^Skúsiť znova$/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-1`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(patches[1].body).toEqual(patches[0].body);
@@ -317,7 +317,7 @@ describe('REG-001: the registration window panel', () => {
     expect(qrImage()).toHaveLength(0);
     expect(queryButton(/^Zavrieť registráciu$/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
-    await findAddress(`${window.location.origin}/register?t=test-key-2`);
+    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-2`);
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(state.keys).toBe(2);
@@ -356,7 +356,7 @@ describe('REG-001: the registration window panel', () => {
     renderPanel(state);
     fireEvent.click(await screen.findByRole('button', { name: /^Kopírovať adresu$/ }));
     expect(await screen.findByText('Adresa je skopírovaná.')).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/register?t=test-key-1`);
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/t/t1/register?t=test-key-1`);
     cleanup();
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
     renderPanel(state);
@@ -377,7 +377,7 @@ describe('REG-001: the registration window panel', () => {
     const sheet = portal.querySelector('.registration-print-sheet') as HTMLElement;
     expect(within(sheet).getByText('Rally — Slovenský pohár')).toBeTruthy();
     expect(within(sheet).getByText('Naskenujte QR kód telefónom a vyplňte prihlášku.')).toBeTruthy();
-    expect(within(sheet).getByText(`${window.location.origin}/register?t=test-key-1`)).toBeTruthy();
+    expect(within(sheet).getByText(`${window.location.origin}/t/t1/register?t=test-key-1`)).toBeTruthy();
     expect(sheet.querySelector('button')).toBeNull();
   });
 
@@ -390,7 +390,7 @@ describe('REG-001: the registration window panel', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog.className).toContain('registration-large');
     expect(within(dialog).getByRole('img', { name: /QR kód na registráciu/ })).toBeTruthy();
-    expect(within(dialog).getByText(`${window.location.origin}/register?t=test-key-1`)).toBeTruthy();
+    expect(within(dialog).getByText(`${window.location.origin}/t/t1/register?t=test-key-1`)).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(opener);

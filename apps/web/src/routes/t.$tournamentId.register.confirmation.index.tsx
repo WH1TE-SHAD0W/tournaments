@@ -4,7 +4,7 @@ import { RegistrationConfirmation } from '@/features/registration/RegistrationCo
 import { getHandedOverRegistrationStatus } from '@/lib/registration-handover';
 import { getHandedOverPersonalToken, getStoredPersonalToken } from '@/lib/personal-link';
 
-export const Route = createFileRoute('/register/confirmation/')({
+export const Route = createFileRoute('/t/$tournamentId/register/confirmation/')({
   component: StoredConfirmationPageRoute,
 });
 

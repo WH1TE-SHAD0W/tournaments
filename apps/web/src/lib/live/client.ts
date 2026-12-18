@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { pageTournamentId } from '../tournament-path';
 import { liveKeys, refreshTargets, SHARED_KEYS } from './keys';
 import {
   parseServerMessage,
@@ -183,7 +184,10 @@ export interface LiveClient {
 
 function defaultUrl(): string {
   const { protocol, host } = globalThis.location;
-  return `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/ws`;
+  // A page under `/t/<id>/` follows that tournament's tables only (LIV-004, #1030); read at each connect.
+  const tournament = pageTournamentId();
+  const query = tournament ? `?tournament=${encodeURIComponent(tournament)}` : '';
+  return `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/ws${query}`;
 }
 
 const documentVisibility: VisibilitySource = {

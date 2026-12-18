@@ -39,7 +39,7 @@ test('SCO-010 AC2: the referee records a retirement from the scoring screen: the
 
   let recorded = false;
   let sent: Record<string, unknown> | null = null;
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -50,7 +50,7 @@ test('SCO-010 AC2: the referee records a retirement from the scoring screen: the
       }),
     }),
   );
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/retire$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/retire$/.test(url.pathname), async (route) => {
     sent = route.request().postDataJSON() as Record<string, unknown>;
     recorded = true;
     await route.fulfill({
@@ -60,7 +60,7 @@ test('SCO-010 AC2: the referee records a retirement from the scoring screen: the
     });
   });
 
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   const open = page.getByRole('button', { name: 'Zaznamenať odstúpenie', exact: true });
   await expect(open).toBeVisible();
   const box = await open.boundingBox();
@@ -90,7 +90,7 @@ test('SCO-004 AC2: another referee takes over a match another phone holds, after
 
   let taken = false;
   let sent: Record<string, unknown> | null = null;
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -101,7 +101,7 @@ test('SCO-004 AC2: another referee takes over a match another phone holds, after
       }),
     }),
   );
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/takeover$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/takeover$/.test(url.pathname), async (route) => {
     sent = route.request().postDataJSON() as Record<string, unknown>;
     taken = true;
     await route.fulfill({
@@ -111,7 +111,7 @@ test('SCO-004 AC2: another referee takes over a match another phone holds, after
     });
   });
 
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   const takeOver = page.getByRole('button', { name: 'Prevziať zápas', exact: true });
   await expect(takeOver).toBeVisible();
   const box = await takeOver.boundingBox();
@@ -134,7 +134,7 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
 
   let running: string | null = null;
   const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -145,7 +145,7 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
       }),
     }),
   );
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/timeout\/(start|cancel)$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/timeout\/(start|cancel)$/.test(url.pathname), async (route) => {
     const path = route.request().url().split('/').pop() ?? '';
     sent.push({ path, body: route.request().postDataJSON() as Record<string, unknown> });
     if (path === 'start') {
@@ -157,7 +157,7 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 14, timeoutEndsAt: null, timeoutUsed: { A: true, B: false } } }) });
   });
 
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   // SCO-009 item 1: each player card has its own timeout button; the first is the left player's.
   const timeouts = page.getByRole('button', { name: 'Oddychový čas', exact: true });
   await expect(timeouts).toHaveCount(2);
@@ -191,7 +191,7 @@ test('SCO-016 AC1, AC2 and SCO-005 AC5: a yellow card from the player\'s control
   test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
 
   const sent: Array<Record<string, unknown>> = [];
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -202,7 +202,7 @@ test('SCO-016 AC1, AC2 and SCO-005 AC5: a yellow card from the player\'s control
       }),
     }),
   );
-  await page.route((url) => url.pathname === '/api/referee/matches/m1/card', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches/m1/card', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     sent.push(body);
     const side = body.player === 'B' ? 'B' : 'A';
@@ -215,7 +215,7 @@ test('SCO-016 AC1, AC2 and SCO-005 AC5: a yellow card from the player\'s control
     });
   });
 
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   const row = page.getByRole('group', { name: `Oddychový čas a karty: ${NAME_A}`, exact: true });
   await expect(row).toBeVisible();
   await expect(row.getByRole('button')).toHaveCount(3);

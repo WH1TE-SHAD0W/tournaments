@@ -1,6 +1,6 @@
 # Organisers: the TV screen for the projector
 
-Open `/tv` on the computer connected to the venue's projector or TV, in a plain browser, full screen
+Open `/t/<id>/tv` (`<id>` is the tournament's address, as in its row on `/turnaje`) on the computer connected to the venue's projector or TV, in a plain browser, full screen
 (F11). The screen is made for 1920×1080 and needs no login. It has no buttons or sound: nobody touches it
 during the day (DSH-007 items 1 and 5). Its one link, **Späť na turnaj** at the bottom right, goes back to the
 dashboard's Tables tab (#1000); you can also close the tab or press F11 again.

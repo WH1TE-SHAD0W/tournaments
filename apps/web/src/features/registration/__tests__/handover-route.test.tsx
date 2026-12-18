@@ -53,10 +53,10 @@ describe('REG-003 AC1: from the form to the link on the confirmation page when t
     fireEvent.change(screen.getByLabelText(/ageLabel/), { target: { value: '24' } });
     fireEvent.change(screen.getByLabelText(/sexLabel/), { target: { value: 'Muž' } });
     fireEvent.submit(document.querySelector('form')!);
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/register/confirmation' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/register/confirmation', params: { tournamentId: '' } }));
     cleanup();
 
-    const { Route } = (await import('@/routes/register.confirmation.index')) as unknown as {
+    const { Route } = (await import('@/routes/t.$tournamentId.register.confirmation.index')) as unknown as {
       Route: { options: { component: React.ComponentType } };
     };
     const Page = Route.options.component;

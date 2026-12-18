@@ -22,7 +22,7 @@ interface FakeState {
 
 async function stub(page: Page, state: FakeState): Promise<void> {
   let signedIn = false;
-  await page.route((url) => url.pathname === '/api/referee/signin', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/signin', async (route) => {
     const body = route.request().postDataJSON() as { pin?: string };
     if (body.pin === PIN) {
       signedIn = true;
@@ -31,7 +31,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
     }
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
   });
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     if (!signedIn) {
       await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED' }) });
       return;
@@ -72,7 +72,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
       body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'in_play', matches: [match] }], rest: [], completed: [], serverTime: new Date().toISOString() }),
     });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/tap$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/tap$/.test(url.pathname), async (route) => {
     const raw = (route.request().postDataJSON() ?? {}) as { seq?: number; player?: 'A' | 'B' };
     const seq = typeof raw.seq === 'number' ? raw.seq : 0;
     state.tapSeqs.push(seq);
@@ -87,7 +87,7 @@ async function stub(page: Page, state: FakeState): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
   await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
@@ -100,7 +100,7 @@ test.describe('a referee phone that reloads during a match', () => {
     const state: FakeState = { points: [7, 5], lastSeq: 12, timeoutEnd: null, tapSeqs: [] };
     await stub(page, state);
     await signIn(page);
-    await page.goto('/referee/match/m1');
+    await page.goto('/t/e2e/referee/match/m1');
     await expect(page.getByRole('button', { name: new RegExp(`${NAME_A}, sety`) })).toHaveAccessibleName(/body 7/);
     await page.getByRole('button', { name: new RegExp(`${NAME_A}, sety`) }).click();
     await expect.poll(() => state.tapSeqs).toEqual([13]);
@@ -112,7 +112,7 @@ test.describe('a referee phone that reloads during a match', () => {
     const state: FakeState = { points: [3, 2], lastSeq: 5, timeoutEnd: new Date(Date.now() + 60_000).toISOString(), tapSeqs: [] };
     await stub(page, state);
     await signIn(page);
-    await page.goto('/referee/match/m1');
+    await page.goto('/t/e2e/referee/match/m1');
     await expect(page.getByRole('dialog', { name: 'Oddychový čas' })).toBeVisible();
     await expect(page.getByTestId('timeout-clock')).toBeVisible();
   });

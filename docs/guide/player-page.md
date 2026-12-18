@@ -1,6 +1,6 @@
 # Player: your page from the personal link
 
-For the players. The page opens from the personal link you got when you registered (`/player?token=…`).
+For the players. The page opens from the personal link you got when you registered (`/t/<id>/player?token=…`).
 It needs no login. Keep the link: it shows the same page on every visit (DSH-006, REG-003).
 
 **Your name and division.** The top of the page shows your name, your division and your group. If you have

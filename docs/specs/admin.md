@@ -220,8 +220,8 @@ and manage every tournament.
   delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024). 2026-12-18: the console screens delivered by #1033; status implemented.
 
 ### ADM-013 The existing tournament moves to a generated ID
-- **Status:** accepted
-- **Delivered by:** #1024 (items 1 to 3 and 5: migration `apps/server/migrations/0017_serious_forge.sql`, the owner set in `apps/server/src/modules/auth/seed.ts`, test `apps/server/src/db/__tests__/multi-tournament-migration.test.ts`); item 4 waits for the per-tournament routes
+- **Status:** implemented
+- **Delivered by:** #1024 (items 1 to 3 and 5: migration `apps/server/migrations/0017_serious_forge.sql`, the owner set in `apps/server/src/modules/auth/seed.ts`, test `apps/server/src/db/__tests__/multi-tournament-migration.test.ts`); item 4, the old root routes show the not-found screen: #1030 (test `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`)
 - **Acceptance:**
   1. A migration gives the existing tournament (ID `current`) a new generated ID (ADM-002 item 3) and
      keeps all its data: settings, divisions, players, groups, matches, tables, queues, audit
@@ -240,7 +240,7 @@ and manage every tournament.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 4 settled by
   default, 2026-12-18. Must land before the 27 December freeze (no migrations after it).
   2026-12-18: owner's answer on #1001: item 2 changed: the owner is the first account listed in the `.env`.
-  Item 5 settled by owner, 2026-12-18 (#1024).
+  Item 5 settled by owner, 2026-12-18 (#1024). 2026-12-18: item 4 delivered by #1030; implemented.
 
 ### ADM-014 Each console section explains itself in a help message
 - **Status:** implemented

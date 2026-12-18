@@ -8,6 +8,8 @@ export const setupKey = adminKey('setup');
 
 /** What the admin read answers: the saved details, the lifecycle status and the version to send back with a change. */
 export interface SetupRecord extends SetupDetails {
+  /** The tournament's id (#1030): its public, referee and registration addresses are built from it. */
+  id: string;
   status: 'Draft' | 'Running' | 'Completed';
   /** ADM-004: whether a referee PIN is set. The server never sends the PIN or its hash. */
   refereePinSet: boolean;

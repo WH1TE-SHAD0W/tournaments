@@ -1,3 +1,4 @@
+import { useTournamentId } from '@/lib/tournament-path';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -57,6 +58,7 @@ async function fetchPlayer(token: string, signal: AbortSignal): Promise<PlayerPa
 
 function PlayerSummary({ token, onGone }: { token: string; onGone: () => void }) {
   const { t } = useTranslation('player');
+  const tournamentId = useTournamentId();
   const { t: td } = useTranslation('dashboard');
   // Per mount, never the token: the entry sits under liveKeys.player(), so every live refresh asks again.
   const instance = useId();
@@ -166,7 +168,7 @@ function PlayerSummary({ token, onGone }: { token: string; onGone: () => void })
           )}
         </div>
         <div className="group-progress">
-          <Link className="outline-action" to="/player" search={{ token }}>
+          <Link className="outline-action" to="/t/$tournamentId/player" params={{ tournamentId }} search={{ token }}>
             {td('playerView.open')}
             <ArrowRight aria-hidden="true" />
           </Link>

@@ -1,8 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
+import { pageTournamentId, tournamentIdOfPath } from './tournament-path';
 
 export const PERSONAL_LINK_STORAGE_KEY = 'rally_player_link';
 export const LEGACY_PLAYER_TOKEN_KEY = 'rally_player_token';
 const PERSONAL_LINK_CHANGED_EVENT = 'rally:personal-link-changed';
+
+/**
+ * Where the link of the page's tournament is kept (#1030): one entry per tournament, so a player of two tournaments
+ * keeps both links. Outside a tournament's site (and for links stored before #1030) it is the one shared entry.
+ */
+function storageKey(tournamentId: string | null = pageTournamentId()): string {
+  return tournamentId ? `${PERSONAL_LINK_STORAGE_KEY}:${tournamentId}` : PERSONAL_LINK_STORAGE_KEY;
+}
+
+/** The player page's path: `/t/<id>/player` inside a tournament's site (#1030), `/player` outside one. */
+function isPlayerPath(pathname: string): boolean {
+  if (pathname === '/player') return true;
+  const id = tournamentIdOfPath(pathname);
+  return id !== null && pathname === `/t/${encodeURIComponent(id)}/player`;
+}
+
+/** The tournament a stored or pasted link names, or null for a bare token or a `/player` link of before #1030. */
+function linkTournament(link: string | null): string | null {
+  if (!link) return null;
+  try {
+    return tournamentIdOfPath(new URL(link.trim(), 'http://localhost').pathname);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Extracts a raw player token from either a personal link (`/player?token=...` or full URL)
@@ -17,6 +43,7 @@ export function extractTokenFromPersonalLink(
 
   if (
     trimmed.startsWith('/player') ||
+    trimmed.startsWith('/t/') ||
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
     trimmed.startsWith('?')
@@ -24,7 +51,7 @@ export function extractTokenFromPersonalLink(
     try {
       const urlInput = trimmed.startsWith('?') ? `/player${trimmed}` : trimmed;
       const parsed = new URL(urlInput, 'http://localhost');
-      if (parsed.pathname !== '/player') {
+      if (!isPlayerPath(parsed.pathname)) {
         return null;
       }
       const token = parsed.searchParams.get('token')?.trim() ?? '';
@@ -42,12 +69,14 @@ export function extractTokenFromPersonalLink(
 }
 
 /**
- * Builds the canonical relative personal link `/player?token=<token>`.
+ * Builds the canonical relative personal link: `/t/<id>/player?token=<token>` for the page's tournament (REG-003,
+ * #1030), or `/player?token=<token>` outside a tournament's site.
  */
-export function buildPersonalLink(token: string): string {
+export function buildPersonalLink(token: string, tournamentId: string | null = pageTournamentId()): string {
   const trimmed = token.trim();
   if (!trimmed) return '';
-  return `/player?token=${encodeURIComponent(trimmed)}`;
+  const path = tournamentId ? `/t/${encodeURIComponent(tournamentId)}/player` : '/player';
+  return `${path}?token=${encodeURIComponent(trimmed)}`;
 }
 
 /**
@@ -88,7 +117,7 @@ function notifyPersonalLinkChanged(): void {
 }
 
 /**
- * Stores the player's personal link (`/player?token=<token>`) in `localStorage`.
+ * Stores the player's personal link (`/t/<id>/player?token=<token>`) in `localStorage`, in the page tournament's entry.
  * Returns the link, or `null` if the input does not contain a valid token. Never throws; use
  * `isPersonalLinkStored` to learn whether the browser really kept it.
  */
@@ -100,7 +129,7 @@ export function storePersonalLink(linkOrToken: string): string | null {
   const storage = getStorage();
   if (storage) {
     try {
-      storage.setItem(PERSONAL_LINK_STORAGE_KEY, link);
+      storage.setItem(storageKey(), link);
       notifyPersonalLinkChanged();
     } catch {
       // Ignore storage errors (e.g. private browsing / quota exceeded)
@@ -116,17 +145,27 @@ export function isPersonalLinkStored(linkOrToken: string): boolean {
 }
 
 /**
- * Reads the stored personal link (`/player?token=<token>`) from `localStorage`.
+ * Reads the page tournament's stored personal link (`/t/<id>/player?token=<token>`) from `localStorage`.
  * Falls back to the legacy `rally_player_token` key if present.
  */
 export function getStoredPersonalLink(): string | null {
   try {
     const storage = getStorage();
     if (!storage) return null;
-    const storedLink = storage.getItem(PERSONAL_LINK_STORAGE_KEY);
+    const tournamentId = pageTournamentId();
+    const scopedLink = storage.getItem(storageKey(tournamentId));
+    const tokenFromScoped = extractTokenFromPersonalLink(scopedLink);
+    if (tokenFromScoped) {
+      return buildPersonalLink(tokenFromScoped, tournamentId);
+    }
+
+    // The shared entry: kept from before #1030 (or outside a tournament's site). A link that names another
+    // tournament is not this page's.
+    const storedLink = tournamentId ? storage.getItem(PERSONAL_LINK_STORAGE_KEY) : null;
     const tokenFromLink = extractTokenFromPersonalLink(storedLink);
-    if (tokenFromLink) {
-      return buildPersonalLink(tokenFromLink);
+    const named = linkTournament(storedLink);
+    if (tokenFromLink && (named === null || named === tournamentId)) {
+      return buildPersonalLink(tokenFromLink, tournamentId);
     }
 
     const legacyToken = storage.getItem(LEGACY_PLAYER_TOKEN_KEY);
@@ -156,7 +195,16 @@ export function clearStoredPersonalLink(): void {
   if (!storage) return;
 
   try {
-    storage.removeItem(PERSONAL_LINK_STORAGE_KEY);
+    const key = storageKey();
+    storage.removeItem(key);
+    // The shared entry goes too when it held this page's link (before #1030 every link was kept there).
+    if (key !== PERSONAL_LINK_STORAGE_KEY) {
+      const shared = storage.getItem(PERSONAL_LINK_STORAGE_KEY);
+      const named = linkTournament(shared);
+      if (named === null || named === pageTournamentId()) storage.removeItem(PERSONAL_LINK_STORAGE_KEY);
+    } else {
+      storage.removeItem(PERSONAL_LINK_STORAGE_KEY);
+    }
     storage.removeItem(LEGACY_PLAYER_TOKEN_KEY);
     notifyPersonalLinkChanged();
   } catch {
@@ -192,7 +240,7 @@ export function useStoredPersonalLink() {
     const handleStorage = (event: StorageEvent) => {
       if (
         event.key === null ||
-        event.key === PERSONAL_LINK_STORAGE_KEY ||
+        event.key.startsWith(PERSONAL_LINK_STORAGE_KEY) ||
         event.key === LEGACY_PLAYER_TOKEN_KEY
       ) {
         sync();

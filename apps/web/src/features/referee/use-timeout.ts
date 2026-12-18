@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -99,6 +100,7 @@ export function useTimeout({
   listedUsed?: TimeoutUsed | null;
 }) {
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const [endsAt, setEndsAt] = useState<string | null>(null);
   // Read once, from the first list (the state is adjusted while rendering, not in an effect).
@@ -183,7 +185,7 @@ export function useTimeout({
         return;
       }
       if (answer.code === "SESSION") {
-        void navigate({ to: "/referee/pin", replace: true });
+        void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
         return;
       }
       void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
@@ -205,7 +207,7 @@ export function useTimeout({
       else if (answer.code === "MATCH_LOCKED") setError("locked");
       else setError("other");
     },
-    [matchId, version, nextSeq, seqUsed, navigate, queryClient],
+    [matchId, version, nextSeq, seqUsed, navigate, queryClient, tournamentId],
   );
 
   /**

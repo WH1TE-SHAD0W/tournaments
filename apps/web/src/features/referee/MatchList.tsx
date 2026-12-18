@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,6 +62,7 @@ function tableLabelOf(data: RefereeMatches | undefined, id: string): string | nu
 export function RefereeMatchList() {
   const { t } = useTranslation("referee");
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   // The match whose walkover is being recorded (SCO-010 item 1); the match is read from the list, so its version is the list's.
@@ -110,7 +112,7 @@ export function RefereeMatchList() {
   const openMatch = (id: string) => {
     setSelectedMatch(null);
     setNotice("");
-    void navigate({ to: "/referee/match/$id", params: { id } });
+    void navigate({ to: "/t/$tournamentId/referee/match/$id", params: { tournamentId, id } });
   };
 
   /**
@@ -160,7 +162,7 @@ export function RefereeMatchList() {
       });
     } catch (err) {
       if (err instanceof RpcError && err.status === 401) {
-        void navigate({ to: "/referee/pin", replace: true });
+        void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
         return null;
       }
       const text = refusalText(err);
@@ -244,7 +246,7 @@ export function RefereeMatchList() {
             <div className="ref-match-card-head"><span>{t("list.own_label")}</span><span>{whereText(t, m)}</span></div>
             <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{m.score?.setsA ?? 0}</b></div>
             <div className="ref-player-line"><strong>{m.playerB.name}</strong><b>{m.score?.setsB ?? 0}</b></div>
-            <button type="button" className="ref-start-button" onClick={() => void navigate({ to: "/referee/match/$id", params: { id: m.id } })}>
+            <button type="button" className="ref-start-button" onClick={() => void navigate({ to: "/t/$tournamentId/referee/match/$id", params: { tournamentId, id: m.id } })}>
               <Play fill="currentColor" />{t("list.own_open")}<ArrowRight />
             </button>
           </article>

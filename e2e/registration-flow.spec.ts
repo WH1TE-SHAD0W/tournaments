@@ -36,6 +36,7 @@ interface Shared {
 }
 
 const view = (state: Shared) => ({
+  id: 'e2e',
   name: 'Rally Open',
   venue: 'Bratislava',
   date: '2026-12-29',
@@ -72,7 +73,10 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
     if (path === '/api/auth/get-session') {
       return json(route, 200, { session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } });
     }
-    if (path === '/api/public/tournament') {
+    if (path === '/api/public/tournaments/e2e') {
+      return json(route, 200, { id: 'e2e', name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' });
+    }
+    if (path === '/api/public/t/e2e/tournament') {
       return json(route, 200, { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] });
     }
     if (path === '/api/admin/divisions') return json(route, 200, []);
@@ -104,7 +108,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
       state.version = `c${state.version}`;
       return json(route, 200, view(state));
     }
-    if (path === '/api/register') {
+    if (path === '/api/public/t/e2e/register') {
       const key = method === 'GET' ? url.searchParams.get('t') ?? '' : '';
       if (method === 'GET') {
         return json(route, 200, { open: state.open, valid: state.open && key === state.currentKey, fields: { phone: false, email: false } });
@@ -133,7 +137,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
         return json(route, 201, { player: { id: player.id, name: player.name, divisionId: null, status: 'active' }, personalToken: PERSONAL_TOKEN });
       }
     }
-    if (path === '/api/player') {
+    if (path === '/api/public/t/e2e/player') {
       // The server finds the player by the hash of the token; the fake keeps the one player the form saved.
       const token = url.searchParams.get('token');
       const player = state.players[0];
@@ -192,16 +196,16 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window 
   expect(registrations[0]).not.toHaveProperty('email');
 
   // REG-003 AC1: the confirmation shows the personal link as a URL and a QR code, and the link is stored in the browser.
-  await expect(phone).toHaveURL(/\/register\/confirmation$/);
-  const linkPath = `/player?token=${PERSONAL_TOKEN}`;
+  await expect(phone).toHaveURL(/\/t\/e2e\/register\/confirmation$/);
+  const linkPath = `/t/e2e/player?token=${PERSONAL_TOKEN}`;
   await expect(phone.locator('code')).toContainText(linkPath);
   await expect(phone.locator('svg[aria-label]')).toBeVisible();
-  expect(await phone.evaluate(() => localStorage.getItem('rally_player_link'))).toBe(linkPath);
+  expect(await phone.evaluate(() => localStorage.getItem('rally_player_link:e2e'))).toBe(linkPath);
 
   // REG-003 AC3: the link opens the player view with the player's name.
   const linkUrl = `${new URL(addressText).origin}${linkPath}`;
   await phone.goto(linkUrl);
-  await expect(phone).toHaveURL(new RegExp(`/player\\?token=${PERSONAL_TOKEN}$`));
+  await expect(phone).toHaveURL(new RegExp(`/t/e2e/player\\?token=${PERSONAL_TOKEN}$`));
   await expect(phone.locator('#player-identity-name')).toHaveText(PLAYER_NAME);
 
   // REG-006 AC1: the admin sees the new player in the pool: listed, and with no division.

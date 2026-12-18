@@ -13,6 +13,7 @@ interface State {
 }
 
 const view = (state: State) => ({
+  id: 'e2e',
   name: 'Rally Open',
   venue: 'Bratislava',
   date: '2026-12-29',
@@ -72,7 +73,7 @@ test('REG-001 AC1: opening shows the QR code and the full address of this site, 
   await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   const origin = new URL(page.url()).origin;
   const address = page.locator('.registration-address');
-  await expect(address).toHaveText(`${origin}/register?t=e2e-key-not-real-1`);
+  await expect(address).toHaveText(`${origin}/t/e2e/register?t=e2e-key-not-real-1`);
   await expect(page.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();
   // Opened on localhost (this test runs there): the screen says that phones cannot open this address.
   await expect(page.getByText(/Telefóny túto adresu z localhostu neotvoria/)).toBeVisible();

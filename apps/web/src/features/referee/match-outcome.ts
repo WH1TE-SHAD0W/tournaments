@@ -1,4 +1,5 @@
 import { getDeviceId } from "@/lib/device";
+import { scopeApiUrlToPage } from "@/lib/tournament-path";
 
 /**
  * The walkover, the no-show timer and the issue flag (SCO-010 items 1 and 3, SCO-011; ports of the prototype's
@@ -59,7 +60,7 @@ export async function postMatchOutcome<T>(
   try {
     let response: Response;
     try {
-      response = await fetch(`/api/referee/matches/${encodeURIComponent(matchId)}/${path}`, {
+      response = await fetch(scopeApiUrlToPage(`/api/referee/matches/${encodeURIComponent(matchId)}/${path}`), {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-Request-ID": requestId },

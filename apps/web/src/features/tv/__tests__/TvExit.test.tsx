@@ -36,11 +36,13 @@ vi.mock('@/lib/api', () => ({
 /** `/tv` with the real screen and a stand-in for the dashboard's Tables tab (the real tab is covered in PublicShell.test.tsx). */
 function renderTvRoute() {
   const root = createRootRoute({ component: () => <Outlet /> });
-  const tv = createRoute({ getParentRoute: () => root, path: '/tv', component: () => <TvScreen /> });
-  const tablesTab = createRoute({ getParentRoute: () => root, path: '/tables', component: () => <p>dashboard tables tab</p> });
+  // #1030: the TV page of one tournament; its tournament is read from the address, as in the browser.
+  window.history.replaceState(null, '', '/t/t1/tv');
+  const tv = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId/tv', component: () => <TvScreen /> });
+  const tablesTab = createRoute({ getParentRoute: () => root, path: '/t/$tournamentId/tables', component: () => <p>dashboard tables tab</p> });
   const router = createRouter({
     routeTree: root.addChildren([tv, tablesTab]),
-    history: createMemoryHistory({ initialEntries: ['/tv'] }),
+    history: createMemoryHistory({ initialEntries: ['/t/t1/tv'] }),
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -62,7 +64,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 describe('DSH-007 AC1: the TV footer leads back to the dashboard (#1000)', () => {
   it('DSH-007 AC1: "Späť na turnaj" opens the public Tables tab', async () => {
@@ -71,6 +76,6 @@ describe('DSH-007 AC1: the TV footer leads back to the dashboard (#1000)', () =>
     expect(exit.closest('footer')).not.toBeNull();
     fireEvent.click(exit);
     expect(await screen.findByText('dashboard tables tab')).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/tables');
+    expect(router.state.location.pathname).toBe('/t/t1/tables');
   });
 });

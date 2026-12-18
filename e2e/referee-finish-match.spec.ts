@@ -170,7 +170,7 @@ async function stubScoring(
     slowFinishMs: 0,
     names: start.names ?? [NAME_A, NAME_B],
   };
-  await page.route((url) => url.pathname === '/api/referee/matches', async (route) => {
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', async (route) => {
     const matches = server.completed ? [] : [matchOf(server)];
     await route.fulfill({
       status: 200,
@@ -178,7 +178,7 @@ async function stubScoring(
       body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: matches.length ? 'in_play' : 'free', matches }], rest: [] }),
     });
   });
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/(tap|undo|confirm-set|finish)$/.test(url.pathname), async (route: Route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/(tap|undo|confirm-set|finish)$/.test(url.pathname), async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
     const requestId = (await route.request().headerValue('x-request-id')) ?? '';
     const body = route.request().postDataJSON() as { seq: number; player?: 'A' | 'B' };
@@ -227,7 +227,7 @@ const TWO_SETS: FinishedSet[] = [
 test('SCO-007 AC1, AC3: the finishing set asks the set; the confirmed set asks the result with every set; the result is stored, the referee goes back to the list with the notice once, and the match is gone from the list', async ({ page }) => {
   // One set won by A already (2 sets needed in a best of 3): the first set is 11:5, the second is finished by the taps.
   const server = await stubScoring(page, { points: [10, 9], sets: [1, 0], currentSet: 2, games: [{ index: 1, pointsA: 11, pointsB: 5 }], lastSeq: 20 });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await panelA(page).click();
   // SCO-006: the set question first; it is not the result question.
   await expect(setConfirm(page)).toBeVisible();
@@ -266,7 +266,7 @@ test('SCO-007 AC1, AC3: the finishing set asks the set; the confirmed set asks t
 test('SCO-007 AC3: a match stored as completed does not ask the result again on a reload; the screen says the match is not found', async ({ page }) => {
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.completed = true;
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(page.getByText('Zápas sa nenašiel.', { exact: false })).toBeVisible();
   await expect(finishDialog(page)).toHaveCount(0);
   expect(server.finishIds).toHaveLength(0);
@@ -274,7 +274,7 @@ test('SCO-007 AC3: a match stored as completed does not ask the result again on 
 
 test('SCO-007 AC1: a reload with a won but unfinished match asks the result by itself with every set; Cancel keeps it open and the visible button brings the question back', async ({ page }) => {
   await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 2 — 0');
   await expect(setList(page)).toHaveText(['Set 1: 11 — 5', 'Set 2: 11 — 9']);
@@ -288,7 +288,7 @@ test('SCO-007 AC1: a reload with a won but unfinished match asks the result by i
 
 test('SCO-007 AC1: an older reply without the finished sets shows the sets only, and the question still works', async ({ page }) => {
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30, withGames: false });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 2 — 0');
   await expect(setList(page)).toHaveCount(0);
@@ -301,7 +301,7 @@ test('SCO-007 AC1: an older reply without the finished sets shows the sets only,
 test('SCO-007 AC3: a lost answer for the result is sent again with the same request id, and the match is stored', async ({ page }) => {
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.loseFinishes = 1;
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
   await finishConfirm(page).click();
   await expect(page).toHaveURL(/\/referee\/?$/);
@@ -315,7 +315,7 @@ test('SCO-007 AC3: the answer is lost and the match leaves the list before the a
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.loseFinishes = 1;
   server.slowFinishMs = 4500;
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
   await finishConfirm(page).click();
   // The lost answer: the match is stored, so the list is read again without it while the answer is out (the list is polled).
@@ -333,7 +333,7 @@ test('SCO-007 AC3: the answer is lost and the match leaves the list before the a
 
 test('SCO-007 AC3: a walkover that ended the match while the question was open is not shown as stored; the screen says the result did not save', async ({ page }) => {
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
   server.walkover = true;
   server.completed = true;
@@ -347,7 +347,7 @@ test('SCO-007 AC3: a walkover that ended the match while the question was open i
 test('SCO-007 AC3: a refused result says it is not stored; the question closes and does not come back by itself', async ({ page }) => {
   const server = await stubScoring(page, { points: [11, 9], sets: [2, 0], currentSet: 2, games: TWO_SETS, lastSeq: 30 });
   server.refuseFinish = 'STALE_VERSION';
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishConfirm(page)).toBeEnabled();
   await finishConfirm(page).click();
   await expect(finishDialog(page)).toHaveCount(0);
@@ -371,7 +371,7 @@ test('SCO-007 AC1: a best of 7 with long names and 4:3 in sets reads on a phone:
     { index: 7, pointsA: 11, pointsB: 4 },
   ];
   await stubScoring(page, { points: [11, 4], sets: [4, 3], currentSet: 7, games, lastSeq: 60, bestOf: 7, names: [longA, longB] });
-  await page.goto('/referee/match/m1');
+  await page.goto('/t/e2e/referee/match/m1');
   await expect(finishDialog(page)).toBeVisible();
   await expect(finishDialog(page)).toContainText('Sety 4 — 3');
   await expect(setList(page)).toHaveCount(7);

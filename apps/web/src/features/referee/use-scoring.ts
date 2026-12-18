@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -118,6 +119,7 @@ function sideApplied(kind: SideKind, requestId: string, reply: unknown): TapActi
  */
 export function useScoring(matchId: string) {
   const navigate = useNavigate();
+  const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const { query, ended, offline } = useRefereeMatches({ leaveOnEnd: false });
   const [state, dispatch] = useReducer(reduceTap, initialTapState);
@@ -284,8 +286,8 @@ export function useScoring(matchId: string) {
     rememberStoredResult();
     queryClient.setQueryData<RefereeMatches>(refereeMatchesKey, (old) => (old ? withoutMatch(old, matchId) : old));
     void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
-    void navigate({ to: "/referee", ignoreBlocker: true });
-  }, [stored, matchId, navigate, queryClient, tapStorage, storageKey]);
+    void navigate({ to: "/t/$tournamentId/referee", params: { tournamentId }, ignoreBlocker: true });
+  }, [stored, matchId, navigate, queryClient, tapStorage, storageKey, tournamentId]);
 
   const unansweredSince =
     state.unansweredSince ?? state.undo?.unansweredSince ?? state.confirm?.unansweredSince ?? state.finish?.unansweredSince ?? null;
@@ -314,8 +316,8 @@ export function useScoring(matchId: string) {
   const openFinish = useCallback(() => dispatch({ type: "finish-reopen" }), []);
   const leaveToPin = useCallback(() => {
     queryClient.removeQueries({ queryKey: refereeMatchesKey });
-    void navigate({ to: "/referee/pin", replace: true });
-  }, [navigate, queryClient]);
+    void navigate({ to: "/t/$tournamentId/referee/pin", params: { tournamentId }, replace: true });
+  }, [navigate, queryClient, tournamentId]);
   const dismiss = useCallback(() => {
     if (state.notice?.kind === "session") {
       leaveToPin();

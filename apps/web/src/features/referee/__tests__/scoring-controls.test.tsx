@@ -193,7 +193,7 @@ describe('SCO-016 items 1 to 5: cards on the phone', () => {
     fireEvent.click(screen.getByRole('button', { name: /control.red_confirm/ }));
     await waitFor(() => expect(cardCalls()).toHaveLength(1));
     expect(bodyOf(cardCalls()[0])).toMatchObject({ player: 'A', color: 'red' });
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/referee' })));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/t/$tournamentId/referee', params: { tournamentId: '' }, ignoreBlocker: true }));
   });
 
   it('SCO-016 AC5: a refusal keeps the sheet open with its line and changes nothing on screen', async () => {

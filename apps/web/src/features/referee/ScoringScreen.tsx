@@ -1,3 +1,4 @@
+import { useTournamentId } from "@/lib/tournament-path";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, RotateCcw, Timer, WifiOff } from "lucide-react";
@@ -77,6 +78,7 @@ const NOTICE_KEY = {
  */
 export function ScoringScreen({ matchId }: { matchId: string }) {
   const { t } = useTranslation("referee");
+  const tournamentId = useTournamentId();
   const s = useScoring(matchId);
   const { match, state, shown, canTap, tap } = s;
   const undoWaiting = s.undoWaiting;
@@ -132,7 +134,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
     <RefereeShell offline={s.offline}>
       <section className="ref-screen ref-scoring-screen">
         <div className="ref-screen-top">
-          <Link className="ref-back-button" to="/referee">
+          <Link className="ref-back-button" to="/t/$tournamentId/referee" params={{ tournamentId }}>
             <ArrowLeft /> {t("score.back")}
           </Link>
           <span className="ref-stage-label">{t("match.stage")}</span>
