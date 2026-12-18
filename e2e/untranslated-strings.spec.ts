@@ -57,8 +57,6 @@ const ALLOWED_WORDS: Record<string, string> = {
   tv: 'the venue screen mode is called "TV" in the Slovak copy (docs/05-slovak.md, DSH-007)',
   rally: 'the app name "Rally — Slovenský pohár" (PLT-012 item 4)',
   live: 'the "LIVE" badge of a match in play is the v0 copy kept by the port (ADR 0012)',
-  geist: 'the self-hosted font family named on the font test page (I18N-004)',
-  mono: 'part of the font name "Geist Mono" on the font test page (I18N-004)',
 };
 
 /** Every key path of the Slovak files, as `ns:path` and `path` (plural suffixes dropped). */

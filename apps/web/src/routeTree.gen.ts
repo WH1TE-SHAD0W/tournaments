@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as FontsTestRouteImport } from './routes/fonts-test'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -55,11 +54,6 @@ const PublicRoute = PublicRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FontsTestRoute = FontsTestRouteImport.update({
-  id: '/fonts-test',
-  path: '/fonts-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlayerRoute = PlayerRouteImport.update({
@@ -213,7 +207,6 @@ const RegisterConfirmationSplatRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
@@ -246,7 +239,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/tv': typeof TvRoute
   '/groups': typeof PublicGroupsRoute
@@ -280,7 +272,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_public': typeof PublicRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
-  '/fonts-test': typeof FontsTestRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
@@ -316,7 +307,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
-    | '/fonts-test'
     | '/player'
     | '/referee'
     | '/register'
@@ -349,7 +339,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/fonts-test'
     | '/player'
     | '/tv'
     | '/groups'
@@ -382,7 +371,6 @@ export interface FileRouteTypes {
     | '/'
     | '/_public'
     | '/admin'
-    | '/fonts-test'
     | '/player'
     | '/referee'
     | '/register'
@@ -418,7 +406,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PublicRoute: typeof PublicRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
-  FontsTestRoute: typeof FontsTestRoute
   PlayerRoute: typeof PlayerRoute
   RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
@@ -450,13 +437,6 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/fonts-test': {
-      id: '/fonts-test'
-      path: '/fonts-test'
-      fullPath: '/fonts-test'
-      preLoaderRoute: typeof FontsTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/player': {
@@ -747,7 +727,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PublicRoute: PublicRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
-  FontsTestRoute: FontsTestRoute,
   PlayerRoute: PlayerRoute,
   RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
