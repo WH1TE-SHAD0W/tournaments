@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { adminKey, adminRequest } from '../admin-api';
 import { getSessionUser, signOut } from '../auth-api';
+import { SectionHelp } from './SectionHelp';
 import { ADMIN_SECTIONS } from './sections';
 
 interface TournamentInfo {
@@ -33,7 +34,7 @@ async function fetchTournament(): Promise<TournamentInfo | null> {
  * navigation row), page heading, and the active section in the Outlet. It renders inside the session guard.
  */
 export function AdminConsole() {
-  const { t } = useTranslation('admin');
+  const { t, i18n } = useTranslation('admin');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
@@ -143,9 +144,19 @@ export function AdminConsole() {
               <div className="admin-page-heading">
                 <div>
                   <div className="admin-eyebrow">{t(`console.sections.${active.id}.eyebrow`)}</div>
-                  <h1 tabIndex={-1} ref={heading}>
-                    {t(`console.sections.${active.id}.title`)}
-                  </h1>
+                  <div className="admin-title-row">
+                    <h1 tabIndex={-1} ref={heading}>
+                      {t(`console.sections.${active.id}.title`)}
+                    </h1>
+                    {/* ADM-014 item 5: a section without a help text shows no button. */}
+                    {i18n.exists(`admin:console.sections.${active.id}.help`) && (
+                      <SectionHelp
+                        key={active.id}
+                        label={t('console.help.label', { section: t(`console.sections.${active.id}.title`) })}
+                        text={t(`console.sections.${active.id}.help`)}
+                      />
+                    )}
+                  </div>
                   <p>{t(`console.sections.${active.id}.description`)}</p>
                 </div>
               </div>

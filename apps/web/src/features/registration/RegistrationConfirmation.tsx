@@ -73,14 +73,14 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
   return (
     <main className="player-flow-shell confirmation-shell min-h-screen bg-background text-foreground p-6 flex flex-col justify-between">
       <header className="player-flow-header flex items-center justify-between border-b pb-4 mb-6">
-        <Link className="brand flex items-center gap-2 font-bold text-lg" to="/" aria-label={t("backLink")}>
+        <Link className="brand flex items-center gap-2 font-bold text-lg min-h-11 -my-2" to="/" aria-label={t("backLink")}>
           <span className="brand-mark flex gap-1"><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /><span className="w-2 h-2 rounded-full bg-primary" /></span>
           <span>{t("footerBrand")}<span className="brand-period text-primary">{t("footerPeriod")}</span></span>
         </Link>
         <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
           <span className={`registration-complete-mark w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> {status === "active" ? t("completeMark") : t("recordedMark")}
         </div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" to="/register">
+        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/register">
           <ArrowLeft className="w-4 h-4" /> {t("backLink")}
         </Link>
       </header>
@@ -163,8 +163,9 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
               <span className="text-[9px] text-muted-foreground font-semibold block">{t("personalLinkTitle")}</span>
               <code className="text-xs font-mono truncate block text-foreground">{personalUrl || "…"}</code>
             </div>
-            <button onClick={copyLink} aria-label={copied ? t("copiedAria") : t("copyAria")} className="p-2 rounded-md bg-muted hover:bg-muted/80 text-foreground transition-colors">
-              {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+            {/* The 44x44 hit area (PLT-010 item 3) is the button; the 32x32 chip inside is the prototype's look, and the negative margin keeps the row's height. */}
+            <button onClick={copyLink} aria-label={copied ? t("copiedAria") : t("copyAria")} className="qr-copy-button group -m-1.5 flex size-11 shrink-0 items-center justify-center text-foreground">
+              <span className="p-2 rounded-md bg-muted group-hover:bg-muted/80 transition-colors">{copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}</span>
             </button>
           </div>
 

@@ -14,20 +14,7 @@ import {
  * Real defects this check found, by route path: marked `test.fail()` so CI stays green while the defect stays visible;
  * the test turns red once the defect is fixed (remove the entry then). Each names its issue.
  */
-const KNOWN_DEFECTS: Record<string, string> = {
-  // Finding F5 (#1015): on the registration form the "RALLY." brand link
-  // (about 105x28), the "Živý turnaj" back link (about 87x20) and the name, age and sex fields (292x39) are under 44 px
-  // high. The closed form that an old confirmation link lands on has the same two links.
-  '/register': '#1015 F5: /register brand link, back link and fields are under 44 px high',
-  '/register/confirmation/$':
-    '#1015 F5: the registration page it lands on has the brand and back links under 44 px',
-  // Finding F6 (#1016): on the confirmation the brand link, the "Späť" back link (about 51x20) and the
-  // "Skopírovať osobný odkaz" button (32x32) are under 44 px.
-  '/register/confirmation':
-    '#1016 F6: /register/confirmation brand link, back link and copy button are under 44 px',
-  // Finding F7 (#1017): on the referee PIN screen the "Rally — Slovenský pohár" brand link is about 71x23.
-  '/referee/pin': '#1017 F7: /referee/pin brand link is under 44 px',
-};
+const KNOWN_DEFECTS: Record<string, string> = {};
 
 const MIN = 44;
 

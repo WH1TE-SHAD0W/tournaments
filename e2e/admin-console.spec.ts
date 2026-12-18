@@ -94,6 +94,38 @@ test('ADM-001 AC2: targets are 44 px and the page does not scroll sideways', asy
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('ADM-014 AC1-AC4: each section heading has a 44 px help button; a tap (phone) or hover (TV) shows its text, and Escape or a tap outside closes it', async ({ page }, testInfo) => {
+  await fakeServer(page);
+  const phone = testInfo.project.name === 'phone-webkit';
+  for (const [id, title] of SECTIONS) {
+    await page.goto(`/admin/${id}`);
+    const button = page.getByRole('button', { name: `Nápoveda: ${title}` });
+    await expect(button).toBeVisible();
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const bubble = page.getByRole('tooltip');
+    await expect(bubble).toBeHidden();
+    if (phone) await button.tap();
+    else await button.hover();
+    await expect(bubble).toBeVisible();
+    await expect(bubble).not.toBeEmpty();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // The open bubble stays inside the screen: the page does not scroll sideways.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, id).toBeLessThanOrEqual(0);
+    if (phone) {
+      await page.getByRole('heading', { level: 1, name: title }).tap();
+      await expect(bubble).toBeHidden();
+      await button.tap();
+      await expect(bubble).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    if (!phone) await page.mouse.move(0, 0);
+    await expect(bubble).toBeHidden();
+  }
+});
+
 test('ADM-001 AC2: the header shows who is signed in and the tournament, only from the server answers', async ({ page }, testInfo) => {
   await fakeServer(page, { user: { name: 'Správca Test' } });
   await page.goto('/admin/setup');

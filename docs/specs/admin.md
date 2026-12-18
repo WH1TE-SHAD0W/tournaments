@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -221,8 +221,8 @@ and manage every tournament.
   2026-12-18: owner's answer on #1001: item 2 changed: the owner is the first account listed in the `.env`.
 
 ### ADM-014 Each console section explains itself in a help message
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1036)
+- **Status:** implemented
+- **Delivered by:** #1036 (all items: `SectionHelp` on the console heading in `apps/web/src/features/admin/console/`, texts in `locales/sk/admin.json`)
 - **Acceptance:**
   1. Every section of the admin console (setup, divisions, players, groups, bracket, live control
      room, referee reports, audit log, export) shows a help button next to its page heading.

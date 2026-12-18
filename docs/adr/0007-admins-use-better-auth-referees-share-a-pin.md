@@ -1,6 +1,6 @@
 # 0007. Admins sign in with Better Auth; referees share one PIN and have no records
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [0016](0016-organisers-sign-up-and-platform-admins-approve-them.md) (the two `.env` admins and the one PIN; referees still share a PIN and have no records)
 - **Date:** 2026-12-14
 - **Source:** Product Spec v0.3 §2, §9, §17.5
 
