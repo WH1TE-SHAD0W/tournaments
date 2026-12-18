@@ -181,17 +181,17 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-012 Corrections to completed matches
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`); item 3 (the knock-on preview) waits for #415
+- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`) and on the phone by #418 (`CorrectionSheet.tsx`, the completed matches in the referee list, the reason in the audit entry); item 3 (the knock-on preview) waits for #415; tests: `correction-sheet.test.tsx`, `correct-list.test.ts`, `correct.test.ts`, `e2e/referee-correction.spec.ts`
 - **Acceptance:**
   1. A referee can edit a completed match until the admin finishes that stage; after that, only the
      admin can.
   2. Every correction records who, when, the old value and the new value.
   3. If a correction changes who advances, the app shows the knock-on effect before confirming.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7. 2026-12-18: items 1 and 2 delivered on the phone by #418.
 
 ### SCO-013 Taps survive a bad connection
-- **Status:** accepted
-- **Delivered by:** items 1 to 3 by #392 (the stored queue and the not-synced badge: `tap-store.ts`, `tap-queue.ts` `restore`, `ScoringScreen.tsx`), #410 (the replay in order with the same request ids: `tap-send.ts`, `use-scoring.ts`) and #419 (the drop on a conflict or an admin version change: `tap-queue.ts` `list` and `refused`); item 4 waits for LIV-005; tests: `tap-store.test.ts`, `tap-queue.test.ts` (restore, a newer version), `scoring-offline.test.tsx`, `scoring-real-server.test.tsx` (a reload replays the tap), `e2e/referee-offline.spec.ts`
+- **Status:** implemented
+- **Delivered by:** items 1 to 3 by #392 (the stored queue and the not-synced badge: `tap-store.ts`, `tap-queue.ts` `restore`, `ScoringScreen.tsx`), #410 (the replay in order with the same request ids: `tap-send.ts`, `use-scoring.ts`) and #419 (the drop on a conflict or an admin version change: `tap-queue.ts` `list` and `refused`); item 4 by #420 (`use-timeout.ts` takes the running timeout's end from the first list, `ScoringScreen.tsx`, the list's `score.timeoutEnd`); tests: `scoring-resume.test.tsx`, `referee-list-timeout.test.ts`, `e2e/referee-resume.spec.ts`; tests: `tap-store.test.ts`, `tap-queue.test.ts` (restore, a newer version), `scoring-offline.test.tsx`, `scoring-real-server.test.tsx` (a reload replays the tap), `e2e/referee-offline.spec.ts`
 - **Acceptance:**
   1. While offline, the phone queues taps and shows a visible "not synced" badge.
   2. On reconnect it replays them in order (LIV-003); the badge clears when all are applied.

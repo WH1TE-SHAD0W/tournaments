@@ -155,6 +155,11 @@ export interface RefereeListMatch {
     setsB: number;
     lastTapSeq: number | null;
     /**
+     * When the running one-minute timeout ends (SCO-009, LIV-005 AC3): the same mark the live state keeps. Null when no
+     * timeout runs. A phone reloaded during a timeout counts down from it (SCO-013 AC4).
+     */
+    timeoutEnd: string | null;
+    /**
      * The finished sets of the match (SCO-007 AC1): the points of each one, in order. The same data the sets count
      * above is counted from, so a phone can take both from one list. Empty when no set is finished yet.
      */
@@ -168,9 +173,27 @@ export interface RefereeListMatch {
   } | null;
 }
 
+/**
+ * A completed match whose result the referee may still correct (SCO-012 AC1): its stage is still open (a group or decider
+ * match while the division is at `group_stage`, a playoff match while it is at `playoffs`). Its sets are the finished
+ * sets, in order; no names beyond the two players the list already shows.
+ */
+export interface RefereeCompletedMatch {
+  id: string;
+  version: number;
+  stage: 'group' | 'playoff' | 'decider';
+  bestOf: number;
+  playerA: { id: string; name: string };
+  playerB: { id: string; name: string };
+  winner: 'A' | 'B' | null;
+  sets: { index: number; pointsA: number; pointsB: number }[];
+}
+
 export interface RefereeMatchList {
   tables: { id: string; label: string; status: 'free' | 'in_play' | 'out_of_service'; matches: RefereeListMatch[] }[];
   rest: RefereeListMatch[];
+  /** Completed matches the referee may still correct (SCO-012 AC1), by division and round; empty when none. */
+  completed: RefereeCompletedMatch[];
   /** The server's clock when the list was read (ISO); the phone derives its clock offset from it (SCO-014 AC2). */
   serverTime: string;
 }
@@ -243,6 +266,7 @@ async function listRefereeMatchesIn(
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
       lastTapSeq: liveMatchStates.lastTapSeq,
+      timeoutEnd: liveMatchStates.timeoutEnd,
       setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b and ${matches.status} = 'in_play')`,
       setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a and ${matches.status} = 'in_play')`,
     })
@@ -296,6 +320,8 @@ async function listRefereeMatchesIn(
     startByMatch.set(g.matchId, start);
   }
 
+  const completed = await completedCorrectableIn(db);
+
   const shaped = rows.map((r) => {
     const live = r.status === 'in_play';
     let lock: RefereeLockState = 'none';
@@ -329,6 +355,7 @@ async function listRefereeMatchesIn(
               setsA: r.setsA,
               setsB: r.setsB,
               lastTapSeq: lock === 'own' ? r.lastTapSeq : null,
+              timeoutEnd: r.timeoutEnd ? r.timeoutEnd.toISOString() : null,
               games: gamesByMatch.get(r.id) ?? [],
               firstServer: r.firstServer === 'B' ? 'B' : 'A',
               setStartedAt: startByMatch.get(r.id)?.current?.toISOString() ?? null,
@@ -363,5 +390,65 @@ async function listRefereeMatchesIn(
     );
   }
   rest.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
-  return { tables: tableList, rest, serverTime: new Date().toISOString() };
+  return { tables: tableList, rest, completed, serverTime: new Date().toISOString() };
+}
+
+/**
+ * The completed matches whose stage is still open (SCO-012 AC1): a group or decider match while its division is at
+ * `group_stage`, a playoff match while it is at `playoffs`. Reads only; the same snapshot as the list.
+ */
+async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> {
+  const pa = alias(players, 'player_a');
+  const pb = alias(players, 'player_b');
+  const rows = await db
+    .select({
+      id: matches.id,
+      version: matches.version,
+      stage: matches.stage,
+      bestOf: matches.bestOf,
+      round: matches.round,
+      winnerId: matches.winnerId,
+      playerAId: pa.id,
+      playerAName: pa.name,
+      playerBId: pb.id,
+      playerBName: pb.name,
+      playerIdA: matches.playerAId,
+    })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .innerJoin(pa, eq(pa.id, matches.playerAId))
+    .innerJoin(pb, eq(pb.id, matches.playerBId))
+    .where(
+      and(
+        eq(matches.status, 'completed'),
+        or(
+          and(eq(matches.stage, 'playoff'), eq(divisions.stage, 'playoffs')),
+          and(ne(matches.stage, 'playoff'), eq(divisions.stage, 'group_stage')),
+        ),
+      ),
+    )
+    .orderBy(asc(matches.round), asc(matches.id));
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const setRows = await db
+    .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
+    .from(games)
+    .where(inArray(games.matchId, ids))
+    .orderBy(asc(games.matchId), asc(games.index));
+  const setsByMatch = new Map<string, { index: number; pointsA: number; pointsB: number }[]>();
+  for (const g of setRows) {
+    const list = setsByMatch.get(g.matchId) ?? [];
+    list.push({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB });
+    setsByMatch.set(g.matchId, list);
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    version: r.version,
+    stage: r.stage as RefereeCompletedMatch['stage'],
+    bestOf: r.bestOf,
+    playerA: { id: r.playerAId, name: r.playerAName },
+    playerB: { id: r.playerBId, name: r.playerBName },
+    winner: r.winnerId === null ? null : r.winnerId === r.playerIdA ? 'A' : 'B',
+    sets: setsByMatch.get(r.id) ?? [],
+  }));
 }

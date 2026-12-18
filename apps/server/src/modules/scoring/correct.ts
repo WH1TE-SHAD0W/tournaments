@@ -26,6 +26,8 @@ const setSchema = z.object({
 export const correctionBodySchema = z.object({
   version: matchVersionSchema,
   refereeName: z.string().trim().min(1).max(40),
+  /** The referee's reason for the change (the form's "Dôvod opravy"): kept in the audit entry only, never shown publicly. */
+  reason: z.string().trim().min(1).max(200).optional(),
   sets: z.array(setSchema).min(1).max(7),
 });
 export type CorrectionBody = z.infer<typeof correctionBodySchema>;
@@ -151,7 +153,7 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
       winnerId: m.winnerId,
       games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
     },
-    after: { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames },
+    after: { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames, ...(input.reason !== undefined ? { reason: input.reason } : {}) },
   });
 
   return { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames };

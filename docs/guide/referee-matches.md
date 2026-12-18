@@ -107,6 +107,18 @@ of every set, the deciding one included.
   confirmation, type your name and take the match over. The other phone is stopped at its next tap and says that
   another phone took the match over; it can go back to the list.
 
+**Opraviť skóre (SCO-012).** A finished match can still be corrected while its stage is open. Its games are in the list
+under **Dokončené zápasy**, with the sets won. Tap **Opraviť skóre** on the match, choose the set, change its points
+(whole numbers from 0 to 30), write the reason in **DÔVOD OPRAVY**, type your name and tap **Uložiť opravu**. The
+list says the correction is saved, and the match shows the new result. Each correction is recorded with your name,
+the time, the old and the new sets and the reason.
+
+- A correction is refused once the admin has finished the stage (the group stage, or the playoffs for a playoff match).
+  The screen then says the correction is not possible, and the list is read again.
+- If the answer does not come, the screen keeps what you typed and **Odoslať znova** sends the same correction again.
+  A correction that was already saved is not saved twice.
+- If the result changes who advances, the screen does not show the knock-on effect yet: it waits for a later update.
+
 **Offline taps (SCO-013).** A tap is shown at once and counts on the phone, but the server counts it only when
 it answers. While taps wait for the server, the scoring screen shows the badge **Offline · bez synchronizácie** and
 the line that says how many points wait for the server's answer.
@@ -124,4 +136,8 @@ the line that says how many points wait for the server's answer.
 - A conflict that says the last point may or may not have counted (the answer was lost before) shows **Nevieme, či sa
   posledný bod započítal. Skontroluj skóre.** Look at the score before you tap on.
 
-**Not on this screen yet:** the countdown on the TV, and a countdown that is already running after a reload of the phone.
+**After a reload or a lost connection (SCO-013, LIV-005).** The scoring screen rebuilds from the server's state: the
+score, the sets, who serves, and a timeout that is still running. A running timeout counts down again from its end.
+When the connection is back, the screen reads the match again; the score is the server's.
+
+**Not on this screen yet:** the countdown on the TV.

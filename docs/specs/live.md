@@ -58,8 +58,8 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. 2026-12-17: Default settled by default (#255). 2026-12-17: Default changed by #280: a subscribe to a table already followed is answered `UNAVAILABLE` while the LISTEN connection is down, and a refused LISTEN of a valid channel is retried with backoff, not skipped.
 
 ### LIV-005 Reconnecting screens catch up from Postgres
-- **Status:** accepted
-- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 1 (browser side: old events ignored, the next one applied after a reconnect) proven by #294 and #295; item 3 (the referee device) waits for its issue
+- **Status:** implemented
+- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 1 (browser side: old events ignored, the next one applied after a reconnect) proven by #294 and #295; item 3 (the referee device) by #420 (the list is read again after a reconnect, `use-timeout.ts` resumes a running timeout from the list); tests: `scoring-resume.test.tsx`
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.
@@ -70,7 +70,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
   (counted from when its read started). A screen that reloads after a gap compares the sequence
   number in the answer with the event that made it reload and asks again if it is still behind.
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`. Item 2 settled by default.
-  2026-12-17: sharing and the 1-second limit settled by default.
+  2026-12-17: sharing and the 1-second limit settled by default. 2026-12-18: item 3 delivered by #420.
 
 ### LIV-006 Polling fallback
 - **Status:** accepted
