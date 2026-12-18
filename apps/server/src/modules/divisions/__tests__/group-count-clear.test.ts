@@ -108,6 +108,7 @@ describe('DIV-005 AC1: a division update sets or clears the group count', () => 
     ['a fraction', 2.5],
     ['a string', '3'],
     ['a boolean', false],
+    ['one over the limit of 24', 25],
   ])('DIV-005 AC1: a group count that is %s is 400 VALIDATION_ERROR and nothing changes', async (_label, value) => {
     const id = `d-bad-${seq + 1}`;
     await createDivision(id, { groupCount: 3 });
@@ -119,9 +120,18 @@ describe('DIV-005 AC1: a division update sets or clears the group count', () => 
     expect((await stored(id)).groupCount).toBe(3);
   });
 
-  it('DIV-005 AC1: a target size under 2 is 400 VALIDATION_ERROR and a null target size is refused too', async () => {
+  it('DIV-005 AC1: the limits are accepted at 16 and 24 (DIV-005 Default)', async () => {
+    await createDivision('d-max', { groupSize: 4 });
+    expect((await patch('d-max', { groupSize: 16 })).status).toBe(200);
+    expect((await patch('d-max', { groupCount: 24 })).status).toBe(200);
+    const row = await stored('d-max');
+    expect(row.groupSize).toBe(16);
+    expect(row.groupCount).toBe(24);
+  });
+
+  it('DIV-005 AC1: a target size under 2 or over 16 is 400 VALIDATION_ERROR and a null target size is refused too', async () => {
     await createDivision('d-size', { groupSize: 4 });
-    for (const value of [1, null]) {
+    for (const value of [1, 17, null]) {
       const res = await patch('d-size', { groupSize: value });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code: string }).code).toBe('VALIDATION_ERROR');

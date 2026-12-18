@@ -41,9 +41,9 @@ export const updateDivisionSchema = z.object({
   minAge: z.number().int().min(0).optional(),
   maxAge: z.number().int().max(120).optional(),
   sexRule: z.enum(['any', 'male', 'female']).optional(),
-  groupSize: z.number().int().min(2).optional(),
+  groupSize: z.number().int().min(2).max(16).optional(),
   /** DIV-005 AC1: a group count, or null to size the groups by the target size again. */
-  groupCount: z.number().int().min(1).nullable().optional(),
+  groupCount: z.number().int().min(1).max(24).nullable().optional(),
   qualifiersCount: z.number().int().min(1).optional(),
   bracketMode: z.enum(['byes', 'play_in']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
