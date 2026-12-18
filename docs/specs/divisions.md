@@ -71,8 +71,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2.
 
 ### DIV-006 Shuffle, pre-assign and pin
-- **Status:** accepted
-- **Delivered by:** item 2 by #230 (item 1 not claimed here; item 3 retired)
+- **Status:** implemented
+- **Delivered by:** item 1 by #276; item 2 by #230 and #277 (item 3 retired)
 - **Acceptance:**
   1. The admin runs a random draw (RUL-006) and can re-run it as often as needed before the groups
      lock.
@@ -87,8 +87,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **Default:** A pinned group keeps its members and is then filled to its normal size (RUL-006 AC3: the draw fills only the remaining places); it does not stay closed to new players. If pins still force a group under 3 players (RUL-005 AC2), the draw goes through and returns the uneven-groups warning code. Placing players before the first draw does not count as a draw: the division stays open to the suggested split until a draw has run.
 
 ### DIV-007 Manual swaps and moves with a preview
-- **Status:** accepted
-- **Delivered by:** item 1 by #254 (items 2 to 4 not claimed here)
+- **Status:** implemented
+- **Delivered by:** item 1 by #254; items 2 and 3 by #278 (item 4 not claimed here)
 - **Acceptance:**
   1. The admin swaps two players between groups by tap or drag, or moves one player to another group.
   2. Uneven sizes after a move show a warning but are allowed.

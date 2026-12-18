@@ -90,5 +90,15 @@
   "placeButton": "Priradiť",
   "placeGroupOption": "Skupina {{letter}}",
   "placeHint": "Priradený hráč zostane v skupine aj pri žrebe.",
-  "pinHint": "Pripnutý hráč alebo skupina zostane na mieste aj pri žrebe; ostatných žreb rozdelí znova."
+  "pinHint": "Pripnutý hráč alebo skupina zostane na mieste aj pri žrebe; ostatných žreb rozdelí znova.",
+  "preview": {
+    "eyebrow": "NEULOŽENÉ ZMENY",
+    "title": "Náhľad zmien",
+    "move": "{{name}}: {{from}} → {{to}}",
+    "swap": "Výmena: {{first}} ↔ {{second}}",
+    "uneven": "Skupiny majú rozdielny počet hráčov. Zmena je povolená, skontrolujte náhľad.",
+    "save": "Uložiť zmeny",
+    "cancel": "Zrušiť zmeny",
+    "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien."
+  }
 }

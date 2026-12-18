@@ -15,12 +15,22 @@ import { useStageMove } from '../divisions/use-stage-move';
 import { fetchPlayers } from '../players/players-api';
 import { fetchDivisions, fetchGroups, fetchGroupSizes, fetchSchedule, movePlayer, pinGroup, pinPlayer, placePlayer, runDraw, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
-import { canMove, canSwap, movablePlayers, type BoardGroup } from './groups-model';
+import {
+  applyStaged,
+  boardSignature,
+  canMove,
+  canSwap,
+  findMember,
+  hasUnevenSizes,
+  keepValid,
+  movablePlayers,
+  type BoardGroup,
+  type StagedChange,
+} from './groups-model';
 import { fixturesOfRound, restingNames, roundsOf, scheduleOf, type GroupSchedule } from './schedule-model';
 
+/** Changes that save at once: placing and pinning (DIV-006 AC2). Moves and swaps are staged and saved together (DIV-007 AC3). */
 type Action =
-  | { kind: 'swap'; divisionId: string; player1Id: string; player2Id: string }
-  | { kind: 'move'; divisionId: string; playerId: string; targetGroupId: string }
   | { kind: 'place'; divisionId: string; playerId: string; groupId?: string; groupNumber?: number }
   | { kind: 'pin-player'; divisionId: string; playerId: string; pinned: boolean }
   | { kind: 'pin-group'; divisionId: string; groupId: string; pinned: boolean };
@@ -70,6 +80,11 @@ export function GroupsScreen() {
   const [movePick, setMovePick] = useState(NO_PICK);
   const [swapPick, setSwapPick] = useState(NO_SWAP);
   const [placePick, setPlacePick] = useState(NO_PLACE);
+  // Moves and swaps made on the board and not saved yet, in order (DIV-007 AC3).
+  const [staged, setStaged] = useState<StagedChange[]>([]);
+  const [saving, setSaving] = useState(false);
+  // The board the staged changes were made on: a save that finds another board asks the admin to review first.
+  const stagedBase = useRef<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleChoice, setScheduleChoice] = useState<ScheduleChoice | null>(null);
@@ -96,6 +111,8 @@ export function GroupsScreen() {
     enabled: divisionId !== null,
   });
   const groups: BoardGroup[] = groupsQuery.data ?? [];
+  // The board as the admin sees it: the server's groups with the unsaved changes applied (DIV-007 AC3).
+  const preview = applyStaged(groups, staged);
   // The players the placement form may choose: the active players of the division (DIV-006 AC2).
   const playersQuery = useQuery({
     queryKey: adminKey('divisionPlayers', divisionId ?? ''),
@@ -137,10 +154,6 @@ export function GroupsScreen() {
   const mutation = useMutation({
     mutationFn: (action: Action): Promise<SaveAnswer> => {
       switch (action.kind) {
-        case 'swap':
-          return unevenOf(swapPlayers(queryClient, { player1Id: action.player1Id, player2Id: action.player2Id }));
-        case 'move':
-          return unevenOf(movePlayer(queryClient, { playerId: action.playerId, targetGroupId: action.targetGroupId }));
         case 'place':
           return unevenOf(placePlayer(queryClient, action.divisionId, { playerId: action.playerId, groupId: action.groupId, groupNumber: action.groupNumber }));
         case 'pin-player':
@@ -202,7 +215,7 @@ export function GroupsScreen() {
     },
     fallbackFocusId: 'groups-top',
   });
-  const busy = mutation.isPending || drawMutation.isPending || stage.stageBusy;
+  const busy = mutation.isPending || drawMutation.isPending || stage.stageBusy || saving;
   // The select is disabled while the save is pending, so the focus can only move after busy is false again.
   useEffect(() => {
     if (!busy && focusAfterSave.current) {
@@ -223,6 +236,87 @@ export function GroupsScreen() {
     setMovePick(NO_PICK);
     setSwapPick(NO_SWAP);
     setPlacePick(NO_PLACE);
+    // Unsaved changes belong to the division they were made in.
+    setStaged([]);
+    stagedBase.current = null;
+  };
+
+  /** Adds a move or a swap to the unsaved changes; nothing is sent until the admin saves (DIV-007 AC3). */
+  const stageChange = (change: StagedChange) => {
+    if (stagedBase.current === null) stagedBase.current = boardSignature(groups);
+    setStaged((current) => [...current, change]);
+    setNotice(null);
+    setMovePick(NO_PICK);
+    setSwapPick(NO_SWAP);
+  };
+  const stageMove = (playerId: string, targetGroupId: string) => {
+    const from = findMember(preview, playerId);
+    const target = preview.find((g) => g.id === targetGroupId);
+    if (!from || !target || !canMove(preview, playerId, targetGroupId)) return;
+    stageChange({ kind: 'move', playerId, name: from.member.name, fromName: from.group.name, targetGroupId, targetName: target.name });
+  };
+  const stageSwap = (player1Id: string, player2Id: string) => {
+    const a = findMember(preview, player1Id);
+    const b = findMember(preview, player2Id);
+    if (!a || !b || !canSwap(preview, player1Id, player2Id)) return;
+    stageChange({ kind: 'swap', player1Id, name1: a.member.name, player2Id, name2: b.member.name });
+  };
+  const discardStaged = () => {
+    setStaged([]);
+    stagedBase.current = null;
+    setNotice(null);
+  };
+
+  /**
+   * Saves the staged changes in order (DIV-007 AC1, AC3). The board is read again first: when another admin changed it,
+   * nothing is sent; the board is shown as it is now and only the changes that still apply are kept for a second look.
+   * A failed change stops the save; the changes not yet saved stay on the screen, and a retry sends the same request id
+   * for an unanswered change (the RPC client keeps it).
+   */
+  const saveStaged = async () => {
+    if (inFlight.current || divisionId === null || staged.length === 0) return;
+    const forDivision = divisionId;
+    const queue = staged;
+    inFlight.current = true;
+    setSaving(true);
+    setNotice(null);
+    let uneven = false;
+    try {
+      const board = await fetchGroups(queryClient, forDivision);
+      if (boardSignature(board) !== stagedBase.current) {
+        queryClient.setQueryData(adminKey('groups', forDivision), board);
+        stagedBase.current = boardSignature(board);
+        setStaged((current) => keepValid(board, current));
+        setNotice({ tone: 'error', text: t('stale') });
+        return;
+      }
+      for (const change of queue) {
+        const answer =
+          change.kind === 'move'
+            ? await movePlayer(queryClient, { playerId: change.playerId, targetGroupId: change.targetGroupId })
+            : await swapPlayers(queryClient, { player1Id: change.player1Id, player2Id: change.player2Id });
+        uneven = uneven || Boolean(answer.unevenWarning);
+        setStaged((current) => current.filter((c) => c !== change));
+      }
+      stagedBase.current = null;
+      if (forDivision === shownDivision.current) setNotice(uneven ? { tone: 'warn', text: t('unevenWarning') } : { tone: 'ok', text: t('saved') });
+      refreshGroups(forDivision);
+    } catch (error) {
+      if (forDivision === shownDivision.current) setNotice(failureNotice(error));
+      // The board as it is now: what was saved is gone from the preview, what was not is checked against it again.
+      try {
+        const board = await fetchGroups(queryClient, forDivision);
+        queryClient.setQueryData(adminKey('groups', forDivision), board);
+        stagedBase.current = boardSignature(board);
+        setStaged((current) => keepValid(board, current));
+      } catch {
+        refreshGroups(forDivision);
+      }
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+      focusAfterSave.current = true;
+    }
   };
 
   // Placement and pins (DIV-006 AC2): saved at once, through the same request guard as the moves.
@@ -244,13 +338,14 @@ export function GroupsScreen() {
     if (divisionId !== null) run({ kind: 'pin-group', divisionId, groupId, pinned });
   };
 
-  const moveOptions = movablePlayers(groups);
-  const unlockedGroups = groups.filter((g) => !g.locked);
-  const moveReady = canMove(groups, movePick.playerId, movePick.targetGroupId);
-  const swapReady = canSwap(groups, swapPick.first, swapPick.second);
+  // The move and swap controls choose on the preview, so a change made after another one is checked against it.
+  const moveOptions = movablePlayers(preview);
+  const unlockedGroups = preview.filter((g) => !g.locked);
+  const moveReady = canMove(preview, movePick.playerId, movePick.targetGroupId);
+  const swapReady = canSwap(preview, swapPick.first, swapPick.second);
   const allLocked = groups.length > 0 && unlockedGroups.length === 0;
-  const canMovePlayerTo = (playerId: string, groupId: string) => canMove(groups, playerId, groupId);
-  const canSwapPlayers = (playerId: string, otherPlayerId: string) => canSwap(groups, playerId, otherPlayerId);
+  const canMovePlayerTo = (playerId: string, groupId: string) => canMove(preview, playerId, groupId);
+  const canSwapPlayers = (playerId: string, otherPlayerId: string) => canSwap(preview, playerId, otherPlayerId);
 
   // The lock is offered where the stage model offers it: a division in 'started' (DIV-008 AC1).
   const lockOffered = division !== undefined && nextStageMove(division.stage)?.kind === 'lock';
@@ -308,7 +403,7 @@ export function GroupsScreen() {
           >
             {t('refresh')}
           </button>
-          <button type="button" className="admin-primary-button" onClick={runDrawNow} disabled={divisionId === null || busy}>
+          <button type="button" className="admin-primary-button" onClick={runDrawNow} disabled={divisionId === null || busy || staged.length > 0}>
             <Shuffle aria-hidden="true" />
             {t('drawButton')}
           </button>
@@ -408,13 +503,45 @@ export function GroupsScreen() {
         <>
           {allLocked && <p className="admin-info-strip">{t('allLocked')}</p>}
 
+          {staged.length > 0 && (
+            <section className="admin-panel groups-preview" aria-labelledby="groups-preview-title" data-testid="groups-preview">
+              <header className="groups-place-head">
+                <span className="admin-muted-count">{t('preview.eyebrow')}</span>
+                <h2 id="groups-preview-title">{t('preview.title')}</h2>
+              </header>
+              <ol className="groups-preview-list">
+                {staged.map((change, index) => (
+                  <li key={index}>
+                    {change.kind === 'move'
+                      ? t('preview.move', { name: change.name, from: change.fromName, to: change.targetName })
+                      : t('preview.swap', { first: change.name1, second: change.name2 })}
+                  </li>
+                ))}
+              </ol>
+              {hasUnevenSizes(preview) && (
+                <div className="groups-notice groups-notice-warn">
+                  <strong>{t('preview.uneven')}</strong>
+                </div>
+              )}
+              <div className="groups-preview-actions">
+                <button type="button" className="admin-primary-button" onClick={() => void saveStaged()} disabled={busy}>
+                  {t('preview.save')}
+                </button>
+                <button type="button" className="admin-text-button" onClick={discardStaged} disabled={busy}>
+                  {t('preview.cancel')}
+                </button>
+              </div>
+              <p className="groups-hint">{t('preview.drawBlocked')}</p>
+            </section>
+          )}
+
           <div className="admin-group-move-toolbar">
             <form
               className="admin-group-mover"
               aria-label={t('moveHeading')}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (moveReady) run({ kind: 'move', divisionId, playerId: movePick.playerId, targetGroupId: movePick.targetGroupId });
+                if (moveReady) stageMove(movePick.playerId, movePick.targetGroupId);
               }}
             >
               <h3>{t('moveHeading')}</h3>
@@ -460,7 +587,7 @@ export function GroupsScreen() {
               aria-label={t('swapHeading')}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (swapReady) run({ kind: 'swap', divisionId, player1Id: swapPick.first, player2Id: swapPick.second });
+                if (swapReady) stageSwap(swapPick.first, swapPick.second);
               }}
             >
               <h3>{t('swapHeading')}</h3>
@@ -498,7 +625,7 @@ export function GroupsScreen() {
           </div>
 
           <div className="admin-groups-grid">
-            {groups.map((group) => (
+            {preview.map((group) => (
               <GroupCard
                 key={group.id}
                 group={group}
@@ -511,11 +638,11 @@ export function GroupsScreen() {
                 onDragEndPlayer={() => setDragging(null)}
                 onMoveDrop={(playerId, groupId) => {
                   setDragging(null);
-                  if (canMove(groups, playerId, groupId)) run({ kind: 'move', divisionId, playerId, targetGroupId: groupId });
+                  if (canMove(preview, playerId, groupId)) stageMove(playerId, groupId);
                 }}
                 onSwapDrop={(draggedId, targetId) => {
                   setDragging(null);
-                  if (canSwap(groups, draggedId, targetId)) run({ kind: 'swap', divisionId, player1Id: draggedId, player2Id: targetId });
+                  if (canSwap(preview, draggedId, targetId)) stageSwap(draggedId, targetId);
                 }}
                 onTogglePinPlayer={togglePinPlayer}
                 onTogglePinGroup={togglePinGroup}
