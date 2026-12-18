@@ -214,35 +214,82 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-17: Default on item 4: fewest and most matches per player; the third-place match counts only for the fewest. (settled by default, 2026-12-17)
   2026-12-17: all six items delivered; status implemented (#400).
 
-### RUL-012 Matches are dealt from the Berger order into per-table queues
-- **Status:** implemented
-- **Delivered by:** `packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts` (#160, #179)
+### RUL-012 Matches are dealt into per-table queues: a group plays on one table, playoffs go to the table free soonest
+- **Status:** accepted
+- **Delivered by:** the earlier rule (one Berger master order of every group dealt across all tables) by `packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts` (#160, #179); the group-per-table rule of 2026-12-18 waits for its issues
 - **Acceptance:**
-  1. The master order is round 1 of every group, then round 2, and so on, in Berger order within
-     each round, across every started division.
-  2. Each next match goes to the table that will be free soonest, as long as both players will be
-     free by then; otherwise it waits for the next table at which they will be.
+  1. Group stage: every group of a started division is assigned to one in-service table, and all its
+     matches are dealt to that table. The assignment spreads the groups so that every table gets
+     about the same number of matches (balanced by match count, not by number of groups).
+     Default: groups are assigned largest first (most matches; ties by division order, then group
+     number), each to the in-service table with the lowest load (ties: the lower table id). A table's
+     load is the number of matches still to play that are assigned to it: its groups' matches that
+     are not finished plus the other matches in its queue. A group that already has a table keeps
+     it; only groups without one are assigned (for example when a later division starts). When every
+     group is assigned at once, no table's load exceeds another's by more than the largest group's
+     match count.
+  2. A table with several groups plays them one after another, never interleaved: every match of its
+     first group in Berger order (RUL-004, round by round), then every match of the next group.
+     Default: a table plays its groups in the order they were assigned to it; a group moved onto a
+     table by the admin (TAB-007) goes behind the groups already there.
   3. A player is never in two matches at once (scheduled at overlapping times or both in play).
   4. Until real durations exist, a match is assumed to take 15 minutes; with durations it uses them.
-  5. Each queue holds at most its depth (default 3) of upcoming matches; tables marked out of service
-     get none.
-  6. Tables form one pool across divisions: a table freed by a finished group or division takes
-     matches from any division.
+  5. Each queue holds at most its depth (default 3) of upcoming matches; the rest of a table's groups
+     wait behind its queue, not in it. Tables marked out of service get no groups and no matches.
+  6. A table that runs out of matches (its queue is empty and its groups have nothing left to deal)
+     first takes a whole group that has not started from a busier table, and that group's table
+     becomes this one. If no unstarted group is waiting anywhere, it takes ready matches from a group
+     already in play at another table, so that group is then played on two tables. It never takes a
+     match whose player is busy.
+     Default: a group has started once one of its matches is in play or finished (completed, walkover
+     or retirement). The whole group taken is one that waits behind another group on its table, taken
+     from the table with the highest load (ties: the lower table id), the last group in that table's
+     order. Otherwise the group in play with the most matches left to deal is shared (ties: the lower
+     table id of its table); the free table takes that group's next matches in Berger order, whether
+     still waiting or in the other table's queue (never a called match or one in play), skipping a
+     match whose player is in play, called, or will not be free by its slot (item 3), up to its depth;
+     a queue that loses a match refills. A group shared this way keeps its recorded table; from then on each of
+     its remaining matches goes to whichever of the two tables will be free soonest, as item 7 says.
+     The same applies to a table that is new or comes back into service.
+  7. Playoffs (bracket matches, the third-place match and tie deciders, BRK-003, BRK-004) are not
+     dealt by group: each next match goes to the in-service table that will be free soonest, as long
+     as both players will be free by then; otherwise it waits for the next table at which they will
+     be. Playoff matches are dealt ahead of the group matches still waiting (BRK-004 item 3).
+  8. Tables form one pool across divisions: a table freed by a finished group or division takes
+     matches from any division (items 6 and 7).
+  9. Worked examples are tests:
+     - 15 groups (5 of 5 players with 10 matches each, 10 of 4 players with 6 matches each, 110
+       matches) on 6 tables, item 1's Default: the tables in id order get 22, 22, 16, 16, 16 and 18
+       matches (each table 2 or 3 groups), and each table plays its groups one after another.
+     - 3 groups of 4 players on 4 tables: tables 1 to 3 get one group each and table 4 gets none. With
+       no unstarted group waiting, table 4 takes ready matches from the group on table 1 (all three
+       groups have 6 matches left; the lower table id wins): while table 1 plays 1-4 of round 1,
+       table 4 takes 2-3 from table 1's queue, and that group is then played on two tables.
+     - A table with two unstarted groups waiting behind its current group gives the later one to a
+       table that runs out; the table that runs out never takes the group a table is playing.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8 and `docs/01-rules.md`. 2026-12-15: item 1 implemented via #160.
+  2026-12-18: owner's decision, 2026-12-18: in the group stage a whole group plays all its matches on one table; the app assigns groups to tables balanced by match count and the admin can move a group (TAB-007); a table plays its groups one after another; a table that runs out takes an unstarted group from a busier table, otherwise ready matches from a group in play, which is then played on two tables; playoffs keep the table-free-soonest dealing. Replaces the master order of items 1, 2 and 6; items 1, 2, 5 to 9 rewritten; status back to accepted.
+  2026-12-18: Defaults under items 1, 2 and 6: largest group first to the table with the lowest load; groups on a table in assignment order; "started" means a match in play or finished; which group or matches a table that runs out takes. (settled by default, 2026-12-18)
 
 ### RUL-013 A blocked queue head is swapped for a ready match
-- **Status:** implemented
-- **Delivered by:** #225 (`swapBlockedHeads`, `packages/rules/src/blockedHead.ts`)
+- **Status:** accepted
+- **Delivered by:** items 1 to 3 as they stood before 2026-12-18 by #225 (`swapBlockedHeads`, `packages/rules/src/blockedHead.ts`); item 4 waits for its issue
 - **Acceptance:**
   1. When the first match in a table's queue has a player who is busy, a ready match (both players
-     free) from another table's queue takes its place, and the blocked match moves to that queue's
-     position.
+     free) takes its place, and the blocked match moves to the ready match's position: from the same
+     table's queue first, otherwise from another table's queue as item 4 allows.
   2. When no ready match exists, the queue is left as it is and reported as blocked.
   3. Default: a player is busy while in a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id), and the other is swapped or reported blocked; a ready match is taken from another in-service table's queue, never another table's head that starts now; blocked tables are handled in table id order; the earliest slot wins (then table id, then position).
      Default: a match the admin has just placed is neither taken nor moved by the swap in that same change.
+  4. Default: a swap never breaks RUL-012 item 1 (a group plays on one table). A ready match is looked
+     for first in the blocked table's own queue (the earliest position wins). A swap with another
+     table's queue is made only when both matches it moves are playoff matches (RUL-012 item 7) or
+     matches of a group already played on both of those tables (RUL-012 item 6); otherwise the queue
+     is reported blocked (item 2).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
   2026-12-17: Default: busy means a match in play; two heads that start now cannot share a player (a called match wins, otherwise the lower table id); another table's head that starts now is never taken; tables are handled in id order; the earliest slot wins. (settled by default, 2026-12-17)
   2026-12-17: Default: a match the admin has just placed is neither taken nor moved by the swap in that same change (settled by default, #343).
+  2026-12-18: Default: following the owner's decision, 2026-12-18 (a group plays on one table, RUL-012), the swap looks in the table's own queue first and swaps with another table's queue only for playoff matches or a group already shared by both tables; item 1 changed, item 4 added; status back to accepted. (settled by default, 2026-12-18)
 
 ### RUL-014 Walkovers and retirements produce a result
 - **Status:** implemented
