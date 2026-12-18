@@ -102,8 +102,12 @@ export const previewKey = (divisionId: string) => adminKey('playoffs', divisionI
 interface Endpoint {
   $get: (args: { param: { divisionId: string } }) => Promise<Response>;
   $post: (args: { param: { divisionId: string } }, options?: { init?: RequestInit }) => Promise<Response>;
+  $put: (args: { param: { divisionId: string } }, options?: { init?: RequestInit }) => Promise<Response>;
 }
-type PlayoffsRoutes = Record<':divisionId', Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw', Endpoint>>;
+type PlayoffsRoutes = Record<
+  ':divisionId',
+  Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule', Endpoint>
+>;
 const routes = () => (api.api.admin as unknown as { playoffs: PlayoffsRoutes }).playoffs[':divisionId'];
 
 const jsonInit = (body: unknown): { init: RequestInit } => ({
@@ -147,6 +151,18 @@ export function chooseTieDecider(queryClient: QueryClient, divisionId: string, d
     read<{ decider: TieDecider; seed: number | null; chosen: string[] | null }>(
       await routes()['tie-decider'].$post({ param: { divisionId } }, jsonInit({ decider })),
       hasKey('decider'),
+    ),
+  );
+}
+
+export type QualifiersRule = QualifiersView['rule'];
+
+/** BRK-002 item 1, RUL-009 item 1: how many advance, per group or a total for the division (`PUT .../qualifiers-rule`). */
+export function saveQualifiersRule(queryClient: QueryClient, divisionId: string, rule: QualifiersRule) {
+  return adminRequest(queryClient, async () =>
+    read<QualifiersRule & { divisionId: string }>(
+      await routes()['qualifiers-rule'].$put({ param: { divisionId } }, jsonInit(rule)),
+      hasKey('mode'),
     ),
   );
 }
