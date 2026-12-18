@@ -2,8 +2,11 @@ import { z } from 'zod';
 
 /**
  * Public shape of one table's current state (LIV-005 AC1, PRV-001 AC2). Names, scores, the table
- * label, statuses and the called flag only; never the referee, the lock, a device, sex, age or
- * contact details. The score fields match the `score` live event so a screen can use either.
+ * label, statuses and the called flag only; never the lock, a device, sex, age or contact details.
+ * The one referee field is the name typed on the match in play (`current.refereeName`, SCO-003
+ * item 3, DSH-007 item 2; owner decision, 18 Dec 2026, #971): there is no match in play, and so no
+ * name, before the start, and queue items never carry it. The score fields match the `score` live
+ * event so a screen can use either.
  */
 export const tableIdParamSchema = z.object({
   id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
@@ -22,6 +25,8 @@ export const publicTableMatchSchema = z.strictObject({
   setIndex: z.number().int(),
   server: z.enum(['A', 'B']),
   timeoutEndsAt: z.string().nullable(),
+  /** The referee's typed name saved on the match (start or the latest referee takeover); null when none was typed. */
+  refereeName: z.string().nullable(),
 });
 
 export const publicTableQueueItemSchema = z.strictObject({
