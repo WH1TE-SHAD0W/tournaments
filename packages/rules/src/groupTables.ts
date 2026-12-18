@@ -132,3 +132,121 @@ export function nextQueueMatches<M>(
   const room = Math.max(0, Math.floor(depth) - Math.max(0, queuedCount));
   return waiting.slice(0, room);
 }
+
+/** A table as a table that runs out of matches sees it (RUL-012 item 6). */
+export interface TableGroupsState {
+  readonly tableId: string;
+  readonly outOfService?: boolean;
+  /** Matches still to play on the table (RUL-012 item 1 Default). */
+  readonly load: number;
+  /** The groups recorded on this table, in the order it plays them; the first is the one it plays now. */
+  readonly groupIds: readonly string[];
+}
+
+/** How far a group has got. */
+export interface GroupProgress {
+  readonly groupId: string;
+  /** A match of the group is in play or finished (RUL-012 item 6 Default). */
+  readonly started: boolean;
+  /** Matches of the group not finished yet. */
+  readonly matchesLeft: number;
+}
+
+/** A group match not finished yet, in the group's Berger order. */
+export interface GroupMatchState {
+  readonly matchId: string;
+  readonly groupId: string;
+  /** Position in the group's Berger order (round by round); lower plays first. */
+  readonly order: number;
+  readonly player1Key: string;
+  readonly player2Key: string;
+  /** `waiting`: not in any queue yet; `queued`: in a table's queue, not called. */
+  readonly state: 'waiting' | 'queued' | 'called' | 'in_play';
+  /** The table whose queue holds it, when queued, called or in play. */
+  readonly tableId?: string | null;
+  /**
+   * When it starts where it is now, in match slots from now (0: in play or starting now, 1: next, ...);
+   * absent while waiting. A match the free table takes for its slot k must not share a player with a
+   * match that stays elsewhere at slot k (RUL-012 item 3).
+   */
+  readonly slot?: number;
+}
+
+export type FreeTableWork =
+  /** A whole group that had not started moves to the free table (it becomes the group's table). */
+  | { readonly kind: 'take_group'; readonly groupId: string; readonly fromTableId: string }
+  /** No group was waiting: the free table takes these ready matches of a group in play, which is then played on two tables. */
+  | { readonly kind: 'share_group'; readonly groupId: string; readonly fromTableId: string; readonly matchIds: readonly string[] }
+  /** Nothing can be taken now. */
+  | { readonly kind: 'none' };
+
+/**
+ * What a table that has run out of matches takes (RUL-012 item 6). The caller decides that the table
+ * has run out: its queue is empty and its groups have nothing left to deal; the same applies to a table
+ * that is new or comes back into service.
+ *
+ * 1. A whole group that has not started and waits behind another group on its table (never the group
+ *    a table plays now): from the in-service table with the highest load (ties: the lower table id),
+ *    the last such group in that table's order.
+ * 2. Otherwise a group in play at another in-service table is shared: the started group with the most
+ *    matches left (ties: the lower table id of its table, then the group id). The free table takes its
+ *    next matches in Berger order, waiting or queued (never called or in play), skipping a match whose
+ *    player is busy (`busyPlayerKeys`: in play or called anywhere) or is in a match that stays at
+ *    another table in the same slot (`slot`), up to `depth`. A group with no
+ *    match that can be taken is passed over for the next one.
+ * 3. Otherwise nothing.
+ */
+export function takeWorkForFreeTable(input: {
+  readonly freeTableId: string;
+  readonly depth: number;
+  readonly tables: readonly TableGroupsState[];
+  readonly groups: readonly GroupProgress[];
+  readonly matches: readonly GroupMatchState[];
+  readonly busyPlayerKeys: readonly string[];
+}): FreeTableWork {
+  const progress = new Map(input.groups.map((g) => [g.groupId, g]));
+  const others = input.tables.filter((t) => t.tableId !== input.freeTableId && !t.outOfService);
+
+  // 1. a whole group waiting behind another group
+  const donors = [...others].sort((a, b) => b.load - a.load || byId(a.tableId, b.tableId));
+  for (const t of donors) {
+    for (let i = t.groupIds.length - 1; i >= 1; i--) {
+      const g = progress.get(t.groupIds[i]);
+      if (g && !g.started && g.matchesLeft > 0) return { kind: 'take_group', groupId: g.groupId, fromTableId: t.tableId };
+    }
+  }
+
+  // 2. share a group in play
+  const room = Math.max(0, Math.floor(input.depth));
+  if (room === 0) return { kind: 'none' };
+  const inPlay: { groupId: string; tableId: string; left: number }[] = [];
+  for (const t of others) {
+    for (const id of t.groupIds) {
+      const g = progress.get(id);
+      if (g && g.started && g.matchesLeft > 0) inPlay.push({ groupId: id, tableId: t.tableId, left: g.matchesLeft });
+    }
+  }
+  inPlay.sort((a, b) => b.left - a.left || byId(a.tableId, b.tableId) || byId(a.groupId, b.groupId));
+  const busy = new Set(input.busyPlayerKeys);
+  for (const g of inPlay) {
+    const taken: string[] = [];
+    const candidates = input.matches
+      .filter((m) => m.groupId === g.groupId && (m.state === 'waiting' || m.state === 'queued'))
+      .sort((a, b) => a.order - b.order);
+    const takenIds = new Set<string>();
+    for (const m of candidates) {
+      if (taken.length >= room) break;
+      if (busy.has(m.player1Key) || busy.has(m.player2Key)) continue;
+      const slot = taken.length;
+      const clash = input.matches.some(
+        (o) => o.matchId !== m.matchId && !takenIds.has(o.matchId) && o.slot === slot &&
+          [o.player1Key, o.player2Key].some((k) => k === m.player1Key || k === m.player2Key),
+      );
+      if (clash) continue;
+      taken.push(m.matchId);
+      takenIds.add(m.matchId);
+    }
+    if (taken.length > 0) return { kind: 'share_group', groupId: g.groupId, fromTableId: g.tableId, matchIds: taken };
+  }
+  return { kind: 'none' };
+}
