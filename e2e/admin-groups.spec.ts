@@ -191,3 +191,30 @@ test('DIV-007 AC1: a player dragged onto another group moves there (desktop and 
   expect(state.moves[0]).toEqual({ playerId: 'p-peter', targetGroupId: 'g-2' });
   await expect(target.getByTestId('group-member')).toHaveCount(2);
 });
+
+test('DIV-003 AC2: the admin moves a player who has not played out of one locked group into another, after a confirmation that names the group', async ({ page }) => {
+  const state = await fakeServer(page);
+  // A second locked group is the target; nothing is staged in this test.
+  state.groups = state.groups.map((g) => (g.id === 'g-2' ? { ...g, locked: true } : g));
+  const lockedMoves: unknown[] = [];
+  await page.route('**/api/admin/divisions/move-players', async (route) => {
+    lockedMoves.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ movedCount: 1 }) });
+  });
+  await page.goto('/admin/groups');
+  await expect(page.getByRole('region', { name: 'Skupina 2' })).toBeVisible();
+
+  const panel = page.getByRole('region', { name: 'Presun hráča zo zamknutej skupiny' });
+  await panel.getByLabel('Hráč zo zamknutej skupiny').selectOption('p-martin');
+  await panel.getByLabel('Cieľ presunu').selectOption('g:g-2');
+  await panel.getByRole('button', { name: 'Pokračovať k presunu' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Martin Tóth sa presunie zo skupiny Skupina 3 do skupiny Skupina 2 v kategórii Muži.');
+  await expect(dialog).toContainText('Jeho nezahrané zápasy v skupine Skupina 3 sa zmažú');
+  await dialog.getByRole('button', { name: 'Presunúť hráča' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Hráč je presunutý.');
+  expect(lockedMoves).toEqual([{ playerIds: ['p-martin'], targetDivisionId: 'div-a', targetGroupId: 'g-2' }]);
+  await expect(page.getByRole('region', { name: 'Náhľad zmien' })).toHaveCount(0);
+});

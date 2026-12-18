@@ -38,7 +38,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
-- **Delivered by:** item 2 by #283; item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock
+- **Delivered by:** item 2 by #283 (server) and #795 (the locked-group move control on the board, to a locked group of any division or to a division without locked groups); item 1 for create, rename, split and merge by #247, and bulk moving of players by #271 (one-by-one moving is not delivered yet, no issue), while the groups are not locked; a split takes the moved players out of their old groups by #793; item 3 not claimed here. In stage `started` (groups generated, not yet locked) the server and the screen refuse create, split and merge (owner's answer on #794, 18 Dec 2026); rename in stage `started` is allowed by #794; the bulk move works until the lock
 - **Acceptance:**
   1. The admin can create a division, and split and merge a division while it is in stage `pool`; the
      admin can rename a division while its groups are not locked (stage `pool` or `started`); the admin
