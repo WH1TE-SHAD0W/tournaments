@@ -2,8 +2,11 @@ import { groupStageState } from '@tournaments/rules';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { ComputeInput } from './compute.js';
 
-/** The `field` of the 409 `INVALID_STATE` refusal while a division's group stage is not complete (BRK-001 item 1). */
-export const GROUP_STAGE_INCOMPLETE = 'group_stage_incomplete';
+/**
+ * BRK-001 item 1: while a division's group stage is not complete, the `field` of the confirmation's 409 `INVALID_STATE`
+ * refusal and the bracket preview's `blocker`.
+ */
+export const GROUP_STAGE_INCOMPLETE = 'group_stage_incomplete' as const;
 
 /**
  * BRK-001 item 1: whether a division's group stage is complete, for the admin. `complete` is true when the division

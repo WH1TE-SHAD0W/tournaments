@@ -69,14 +69,13 @@ describe('BRK-004 AC1: the preview shows the bracket in both modes with the matc
     await withApp(async (ctx) => {
       const p = await settledDivision(ctx);
       await pendingMatch(ctx.db, 'ga', p.a1!, p.a3!);
-      // BRK-001 item 1 (#406): the preview no longer opens before every group match is finished; it is refused
-      // with a code, so there is still no bracket to compare, no version to confirm with and nothing created.
-      const { res, body } = await ctx.get('d1/bracket-preview');
-      expect(res.status).toBe(409);
-      expect(body).toEqual({ code: 'INVALID_STATE', field: 'group_stage_incomplete' });
-      expect(body.brackets).toBeUndefined();
-      expect(body.version).toBeUndefined();
-      expect((await ctx.get('d1/qualifiers')).body.status).toBe('provisional');
+      const { body } = await ctx.get('d1/bracket-preview');
+      expect(body.status).toBe('provisional');
+      expect(body.canConfirm).toBe(false);
+      // BRK-001 item 1 (#406): the blocker now names the unfinished group stage (it was `not_settled`).
+      expect(body.blocker).toBe('group_stage_incomplete');
+      expect(body.brackets).toBeNull();
+      expect(body.version).toBeNull();
     });
   });
 

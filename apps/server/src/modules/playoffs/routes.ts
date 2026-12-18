@@ -67,7 +67,7 @@ export function createPlayoffsRoutes(db: Db) {
     return c.json(result);
   });
 
-  // BRK-001 AC1 (409 `group_stage_incomplete` before), BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
+  // BRK-001 AC1 (blocker `group_stage_incomplete` before), BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
   app.get('/:divisionId/bracket-preview', validateRequest({ param: divisionParamSchema }), async (c) => {
     const result = await getBracketPreview(db, c.req.param('divisionId') || '');
     c.header('Cache-Control', 'no-store');

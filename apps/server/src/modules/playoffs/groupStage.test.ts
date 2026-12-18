@@ -9,6 +9,10 @@ import { addGroup, addPlayers, beat, pendingMatch, seedBase, signIn, symmetricGr
 
 type EndState = 'completed' | 'walkover' | 'retired' | 'cancelled';
 const REFUSED = { code: 'INVALID_STATE', field: 'group_stage_incomplete' };
+/** The preview while the group stage is open: it names why, with no bracket, no qualifiers and no version to confirm. */
+const CLOSED = {
+  canConfirm: false, blocker: 'group_stage_incomplete', version: null, brackets: null, qualifiers: [], players: [], countsSameInBothModes: null,
+};
 
 /** A cancelled group match: no winner, no sets (it never counts in the table). */
 async function cancelledMatch(db: Db, groupId: string, a: string, b: string) {
@@ -54,12 +58,13 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
         const preview = await ctx.get('d1/bracket-preview');
         expect(preview.res.status).toBe(200);
         expect(preview.body.divisionId).toBe('d1');
+        expect(preview.body.blocker).not.toBe('group_stage_incomplete');
       });
     },
   );
 
   it.each(['scheduled', 'called', 'in_play'] as const)(
-    'BRK-001 AC1: one group match still %s keeps the stage open; the preview and the confirmation are refused with a code',
+    'BRK-001 AC1: one group match still %s keeps the stage open; the preview is closed with a code and the confirmation refused',
     async (status) => {
       await withApp(async (ctx) => {
         const p = await threeGroups(ctx);
@@ -74,8 +79,8 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
         expect(body).toMatchObject({ complete: false, totalMatches: 10, unfinishedMatches: 1, bracketOpen: false });
 
         const preview = await ctx.get('d1/bracket-preview');
-        expect(preview.res.status).toBe(409);
-        expect(preview.body).toEqual(REFUSED);
+        expect(preview.res.status).toBe(200);
+        expect(preview.body).toMatchObject(CLOSED);
 
         const confirm = await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: open.version });
         expect(confirm.res.status).toBe(409);
@@ -94,7 +99,7 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
       await beat(ctx.db, 'gb', p.b1!, p.b2!, [[11, 5], [11, 5]], 'walkover');
       await cancelledMatch(ctx.db, 'gc', p.c1!, p.c2!);
       await pendingMatch(ctx.db, 'gc', p.c2!, p.c3!, 'in_play');
-      expect((await ctx.get('d1/bracket-preview')).body).toEqual(REFUSED);
+      expect((await ctx.get('d1/bracket-preview')).body).toMatchObject(CLOSED);
 
       await ctx.db.update(matches).set({ status: 'cancelled' }).where(and(eq(matches.groupId, 'gc'), eq(matches.status, 'in_play')));
       expect((await ctx.get('d1/group-stage')).body).toMatchObject({ complete: true, unfinishedMatches: 0, bracketOpen: true });
@@ -110,7 +115,7 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
     });
   });
 
-  it('BRK-001 AC1: a division with no group match is not complete and the preview is refused', async () => {
+  it('BRK-001 AC1: a division with no group match is not complete and the preview stays closed', async () => {
     await withApp(async (ctx) => {
       await seedBase(ctx.db);
       const p = await addPlayers(ctx.db, ['a1', 'a2', 'a3']);
@@ -119,8 +124,8 @@ describe('BRK-001 AC1: the bracket preview opens only once every group match is 
         divisionId: 'd1', stage: 'group_stage', complete: false, totalMatches: 0, unfinishedMatches: 0, bracketOpen: false,
       });
       const preview = await ctx.get('d1/bracket-preview');
-      expect(preview.res.status).toBe(409);
-      expect(preview.body).toEqual(REFUSED);
+      expect(preview.res.status).toBe(200);
+      expect(preview.body).toMatchObject({ ...CLOSED, status: 'no_groups' });
     });
   });
 
