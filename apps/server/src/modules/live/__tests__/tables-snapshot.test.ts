@@ -52,7 +52,7 @@ async function seed(db: Db, withTournament = true) {
     NAMES.map((name, i) => ({ id: pid(i), name, age: 37, sex: 'M', phone: '+421900111222', email: 'private@example.test', personalTokenHash: 'token-hash-secret' })),
   );
   await db.insert(matches).values([
-    { id: 'm-live', divisionId: 'd1', round: 1, playerAId: pid(0), playerBId: pid(1), tableId: 't01', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Referee Secret', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
+    { id: 'm-live', divisionId: 'd1', round: 1, playerAId: pid(0), playerBId: pid(1), tableId: 't01', queuePosition: 1, status: 'in_play', bestOf: 3, refereeName: 'Martin Tóth', lockDeviceId: 'device-secret', lockExpiry: new Date(Date.now() + 60_000) },
     { id: 'm-called', divisionId: 'd1', round: 2, playerAId: pid(2), playerBId: pid(3), tableId: 't01', queuePosition: 2, status: 'called' },
     { id: 'm-next', divisionId: 'd1', round: 3, playerAId: pid(0), playerBId: pid(2), tableId: 't01', queuePosition: 3, status: 'scheduled' },
     { id: 'm-done', divisionId: 'd1', round: 0, playerAId: pid(0), playerBId: pid(3), tableId: 't01', queuePosition: 0, status: 'completed' },
@@ -98,8 +98,10 @@ describe('PLT-002 AC1, AC2 / DSH-002 AC1: GET /api/public/tables', () => {
       expect(by.get('t03')).toEqual({ id: 't03', label: 'Stôl 3', status: 'out_of_service', seq: 0, current: null, queue: [] });
       expect(by.get('t10')).toEqual({ id: 't10', label: 'Stôl 10', status: 'free', seq: 0, current: null, queue: [] });
       const text = JSON.stringify(body);
-      for (const secret of ['Referee Secret', 'device-secret', 'token-hash-secret', 'private@example.test', '+421900111222', 'pin-hash-secret']) expect(text).not.toContain(secret);
-      expect(text).not.toMatch(/"(age|sex|phone|email|refereeName|lockDeviceId)"/);
+      expect(t1.current?.refereeName).toBe('Martin Tóth'); // SCO-003 AC3 / DSH-007 AC2 (#971)
+      for (const secret of ['device-secret', 'token-hash-secret', 'private@example.test', '+421900111222', 'pin-hash-secret']) expect(text).not.toContain(secret);
+      expect(text).not.toMatch(/"(age|sex|phone|email|lockDeviceId|lockExpiry|deviceId|version)"/);
+      expect(text.match(/"refereeName"/g)).toHaveLength(1); // only the one match in play carries it
     } finally {
       await cleanup();
     }

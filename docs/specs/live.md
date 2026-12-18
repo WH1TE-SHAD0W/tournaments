@@ -93,7 +93,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-008 Updates arrive within about 2 seconds
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the measurement (each tap's request to its score event on every subscribed screen, the 95th percentile and pass or fail) in `load/run.ts` and `load/report.ts` (#385); met only once the owner's staging run passes (#407)
 - **Acceptance:**
   1. On staging under the LIV-010 load, 95% of score events reach a subscribed screen within 2 seconds
      of the tap's request.
@@ -110,7 +110,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-010 Load: 250 viewers and 10 referees
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the script (`pnpm load`, `load/`) and its seed (#367); item 1 and the staging result of item 2 wait for the owner's staging run (#407)
 - **Acceptance:**
   1. A load test on staging with 250 simulated viewers (TV and phone subscriptions) and 10 referees
      tapping (about 1 to 3 events per second) runs for 15 minutes with no failed taps and meets

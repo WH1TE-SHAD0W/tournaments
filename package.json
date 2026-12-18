@@ -10,13 +10,14 @@
   "scripts": {
     "dev": "pnpm --filter web --filter server run dev",
     "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck && tsc -p e2e/tsconfig.json --noEmit",
+    "typecheck": "pnpm -r run typecheck && tsc -p e2e/tsconfig.json --noEmit && tsc -p load/tsconfig.json --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "pnpm -r run test",
     "e2e": "playwright test --config=e2e/playwright.config.ts",
     "seed": "pnpm --filter server run seed",
     "auto-play": "pnpm --filter server run auto-play",
+    "load": "pnpm --filter @tournaments/server exec tsx ../../load/cli.ts",
     "db:up": "docker compose -f compose/dev.yml up -d",
     "db:down": "docker compose -f compose/dev.yml down"
   },

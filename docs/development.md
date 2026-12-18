@@ -13,6 +13,8 @@ pnpm --filter server db:migrate
 pnpm seed                         # synthetic Slovak players (PLT-011)
 REFEREE_PIN=… pnpm auto-play -- --seed 7   # rehearsal auto-player (PLT-011 item 2): docs/guide/rehearsal-auto-play.md
 pnpm dev                          # server :3000, Vite :5173 (proxies /api and /ws)
+REFEREE_PIN=… pnpm load seed      # a fresh database for the load test (LIV-010): load/README.md
+LOAD_BASE_URL=http://localhost:3000 REFEREE_PIN=… pnpm load run --smoke   # short load test; the full one is 15 min
 pnpm db:down                      # stop local Postgres without removing the volume
 ```
 `DATABASE_URL` has no default (#730). `.env.example` holds the value for the local Postgres that `pnpm db:up` starts (`postgres://tournaments:tournaments@localhost:5432/tournaments`). Copy it to `.env`, then give the value to the shell that runs the command: nothing reads `.env` for you, so use for example `node --env-file=.env` or set `$env:DATABASE_URL` in PowerShell. Without the variable the server, the seed, the admin CLI, the Playwright run (unless `BASE_URL` is set) and the database tests stop with `DATABASE_URL is not set` and never fall back to another database. CI sets the variable in its workflow. Never commit or print `.env` (FAC-016).
@@ -22,6 +24,7 @@ pnpm db:down                      # stop local Postgres without removing the vol
 pnpm typecheck
 pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up and DATABASE_URL set, see above)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
+pnpm exec vitest run --dir load   # the load test's report arithmetic (LIV-008); not run by CI
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
 `pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).

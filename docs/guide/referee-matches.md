@@ -18,7 +18,9 @@ The list updates by itself when a match changes on another phone. If the connect
 
 **Starting a match.** Tap a called or queued match, then:
 
-1. Type your name (1 to 40 characters). The name is saved on the match and remembered on this phone.
+1. Type your name (1 to 40 characters). The name is saved on the match and remembered on this phone. Once the
+   match has started, the name is public: the public site's table data and the TV show it with the match (SCO-003
+   item 3). Before the start, and for matches still waiting in a queue, no referee name is shown.
 2. Choose who serves first.
 3. Tap **Začať zápas**.
 
