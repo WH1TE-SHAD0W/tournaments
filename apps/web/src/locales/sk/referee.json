@@ -240,7 +240,9 @@
     "locked": "Zápas medzitým prevzal iný telefón. Time-out sa tu nedá ovládať.",
     "already_running": "Time-out už beží.",
     "nothing_to_cancel": "Time-out už nebeží.",
-    "other": "Time-out sa nepodarilo ovládať. Skús to znova."
+    "other": "Time-out sa nepodarilo ovládať. Skús to znova.",
+    "unsure": "Time-out sa nepodarilo potvrdiť. Zobrazí sa aktuálny stav zápasu.",
+    "unresolved": "Time-out sa potvrdzuje. Body, Späť a odstúpenie sú dočasne vypnuté."
   },
   "retire": {
     "open": "Zaznamenať odstúpenie",

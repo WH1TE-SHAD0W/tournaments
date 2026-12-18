@@ -79,6 +79,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const confirmed = state.confirmed;
   // SCO-009 AC1, AC2: the one-minute timeout; its end time is the server's and the countdown is full-screen.
   const tmo = useTimeout({ matchId, version: confirmed?.version, nextSeq: s.nextSeq, idle: s.actionIdle, seqUsed: s.seqUsed });
+  // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
+  const frozen = tmo.unresolved;
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
@@ -165,7 +167,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                       key={side}
                       type="button"
                       className="ref-score-player"
-                      disabled={!canTap}
+                      disabled={!canTap || frozen}
                       aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
                       onClick={() => tap(side)}
                     >
@@ -188,12 +190,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
 
               {shown.matchWon && <p className="ref-score-stop" role="status">{t("score.match_won")}</p>}
               {!shown.matchWon && setToConfirm && <p className="ref-score-stop" role="status">{t("score.set_finished")}</p>}
-              {s.canOpenPrompt && (
+              {s.canOpenPrompt && !frozen && (
                 <button type="button" className="ref-primary-button" onClick={s.openPrompt}>
                   {t("score.confirm_open")} <Check />
                 </button>
               )}
-              {s.canOpenFinish && (
+              {s.canOpenFinish && !frozen && (
                 <button type="button" className="ref-primary-button" onClick={s.openFinish}>
                   {t("score.finish_open")} <Check />
                 </button>
@@ -211,7 +213,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                   ref={undoRef}
                   type="button"
                   className="ref-undo-button"
-                  disabled={!s.canUndo}
+                  disabled={!s.canUndo || frozen}
                   aria-describedby={undoWaiting ? "ref-undo-note" : undefined}
                   onClick={s.undoLast}
                 >
@@ -224,18 +226,24 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 {t("issue.open")}
               </button>
               {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
-              <button type="button" className="ref-flag-button" disabled={!s.actionIdle || tmo.busy !== null} onClick={tmo.start}>
+              <button type="button" className="ref-flag-button" disabled={!s.actionIdle || frozen} onClick={tmo.start}>
                 {t("timeout.open")}
               </button>
               <button
                 type="button"
                 className="ref-flag-button"
-                disabled={!s.actionIdle}
+                disabled={!s.actionIdle || frozen}
                 onClick={() => { if (confirmed) setRetireAt({ seq: s.nextSeq, version: confirmed.version }); }}
               >
                 {t("retire.open")}
               </button>
+              {frozen && !tmo.running && <p className="ref-score-pending" role="status">{t("timeout.unresolved")}</p>}
               {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
+              {tmo.canRetry && !tmo.running && (
+                <button type="button" className="ref-primary-button" disabled={tmo.busy !== null} onClick={tmo.retry}>
+                  {t("timeout.retry")}
+                </button>
+              )}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
               <p className="ref-sr-only" aria-live="polite">

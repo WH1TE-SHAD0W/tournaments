@@ -80,6 +80,8 @@ export function TakeoverSheet({
     if (answer.kind === "applied") {
       pending.current = null;
       rememberRefereeName(cleanName);
+      // The list is read again here: the refetch reseeds lastTapSeq from the server, so this phone's next tap carries the
+      // right sequence number (the reducer takes the list's seq when it is not lower than its own).
       void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
       onTaken();
       return;

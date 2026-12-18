@@ -16,6 +16,9 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mockNavigate }));
 
 const fetchMock = vi.fn();
 const seqUsed = vi.fn();
+// The answers of the timeout requests, in order. The list (read after a no-answer) gets a 500, so it is not a reply.
+const replies: Array<Response | Error> = [];
+const timeoutCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('/timeout/'));
 
 function json(status: number, body: unknown = null): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -55,6 +58,13 @@ const T0 = new Date('2026-12-29T10:00:00.000Z');
 
 beforeEach(() => {
   fetchMock.mockReset();
+  replies.length = 0;
+  fetchMock.mockImplementation(async (url: string) => {
+    if (!String(url).includes('/timeout/')) return json(500, { code: 'SERVER_BUSY' });
+    const next = replies.shift();
+    if (next instanceof Error) throw next;
+    return next ?? json(500, { code: 'SERVER_BUSY' });
+  });
   seqUsed.mockReset();
   mockNavigate.mockReset();
   vi.stubGlobal('fetch', fetchMock);
@@ -72,7 +82,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
     renderHarness();
 
     await act(async () => {
@@ -81,7 +91,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
 
     expect(screen.getByRole('dialog', { name: 'timeout.title' })).toBeTruthy();
     expect(screen.getByTestId('timeout-clock').textContent).toBe('01:00');
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = timeoutCalls()[0] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/timeout/start');
     expect(JSON.parse(init.body as string)).toMatchObject({ version: 4, seq: 3 });
     expect(seqUsed).toHaveBeenCalledWith(3);
@@ -91,7 +101,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
     renderHarness();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -114,7 +124,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
     // The phone is 5 minutes behind the server: the server says 10:05, the phone says 10:00.
     recordServerTime(new Date(T0.getTime() + 5 * 60_000).toISOString(), T0.getTime(), T0.getTime());
     const endsAt = new Date(T0.getTime() + 5 * 60_000 + 30_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
     renderHarness();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -129,13 +139,34 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
   });
 });
 
+describe('SCO-009 AC1: the countdown is a modal that takes focus', () => {
+  it('SCO-009 AC1: focus goes into the countdown, Tab stays inside it, and the screen behind it is inert', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const endsAt = new Date(T0.getTime() + 60_000).toISOString();
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    renderHarness();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    });
+    const dialog = screen.getByRole('dialog', { name: 'timeout.title' });
+    const cancel = screen.getByRole('button', { name: 'timeout.cancel' });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).toBe(cancel);
+
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(screen.getByRole('button', { name: 'timeout.open' }).hasAttribute('inert')).toBe(true);
+  });
+});
+
 describe('SCO-009 AC2: the countdown can be cancelled early', () => {
   it('SCO-009 AC2: the cancel sends the next sequence number and closes the countdown', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 4, timeoutEndsAt: null } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(200, { timeout: { seq: 4, timeoutEndsAt: null } }));
     renderHarness({ nextSeq: 4 });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -145,7 +176,7 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     });
 
     expect(screen.queryByRole('dialog', { name: 'timeout.title' })).toBeNull();
-    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const [url, init] = timeoutCalls()[1] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/timeout/cancel');
     expect(JSON.parse(init.body as string)).toMatchObject({ version: 4, seq: 4 });
     expect(seqUsed).toHaveBeenLastCalledWith(4);
@@ -155,8 +186,8 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
-    fetchMock.mockResolvedValueOnce(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: null } } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: null } } }));
     renderHarness();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -171,7 +202,7 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const running = new Date(T0.getTime() + 40_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: running } } }));
+    replies.push(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: running } } }));
     renderHarness();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -184,9 +215,9 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
-    fetchMock.mockResolvedValueOnce(json(503, { code: 'SERVER_BUSY' }));
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 4, timeoutEndsAt: null } }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(503, { code: 'SERVER_BUSY' }));
+    replies.push(json(200, { timeout: { seq: 4, timeoutEndsAt: null } }));
     renderHarness({ nextSeq: 4 });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
@@ -200,8 +231,8 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     });
 
     expect(screen.queryByRole('dialog', { name: 'timeout.title' })).toBeNull();
-    const [, first] = fetchMock.mock.calls[1] as [string, RequestInit];
-    const [, second] = fetchMock.mock.calls[2] as [string, RequestInit];
+    const [, first] = timeoutCalls()[1] as [string, RequestInit];
+    const [, second] = timeoutCalls()[2] as [string, RequestInit];
     expect((first.headers as Record<string, string>)['X-Request-ID']).toBe((second.headers as Record<string, string>)['X-Request-ID']);
     expect(JSON.parse(second.body as string)).toMatchObject({ seq: 4 });
   });
@@ -210,8 +241,8 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const endsAt = new Date(T0.getTime() + 60_000).toISOString();
-    fetchMock.mockResolvedValueOnce(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
-    fetchMock.mockResolvedValueOnce(json(409, { code: 'STALE_VERSION', match: {} }));
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: endsAt } }));
+    replies.push(json(409, { code: 'STALE_VERSION', match: {} }));
     renderHarness();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));

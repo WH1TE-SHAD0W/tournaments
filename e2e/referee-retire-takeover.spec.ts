@@ -128,3 +128,53 @@ test('SCO-004 AC2: another referee takes over a match another phone holds, after
   expect(sent).toMatchObject({ version: 7, refereeName: REFEREE, confirmed: true });
   await noOverflow(page);
 });
+
+test('SCO-009 AC1, AC2: the referee starts the timeout: a full-screen countdown from the server end time shows, and the cancel ends it and returns to scoring', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+
+  let running: string | null = null;
+  const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
+  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        serverTime: new Date().toISOString(),
+        tables: [{ id: 't1', label: '1', status: 'in_play', matches: [matchFor('own', false)] }],
+        rest: [],
+      }),
+    }),
+  );
+  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/timeout\/(start|cancel)$/.test(url.pathname), async (route) => {
+    const path = route.request().url().split('/').pop() ?? '';
+    sent.push({ path, body: route.request().postDataJSON() as Record<string, unknown> });
+    if (path === 'start') {
+      running = new Date(Date.now() + 60_000).toISOString();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 13, timeoutEndsAt: running } }) });
+      return;
+    }
+    running = null;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 14, timeoutEndsAt: null } }) });
+  });
+
+  await page.goto('/referee/match/m1');
+  const timeout = page.getByRole('button', { name: 'Time-out', exact: true });
+  await expect(timeout).toBeVisible();
+  await timeout.click();
+
+  const countdown = page.getByRole('dialog', { name: 'Time-out', exact: true });
+  await expect(countdown).toBeVisible();
+  await expect(countdown.getByTestId('timeout-clock')).toHaveText(/^0[01]:[0-5]\d$/);
+  const cancel = countdown.getByRole('button', { name: 'Ukončiť time-out', exact: true });
+  const box = await cancel.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await noOverflow(page);
+
+  await cancel.click();
+  await expect(countdown).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Time-out', exact: true })).toBeVisible();
+  expect(sent.map((s) => s.path)).toEqual(['start', 'cancel']);
+  expect(sent[0].body).toMatchObject({ version: 7, seq: 13 });
+  expect(sent[1].body).toMatchObject({ version: 7, seq: 14 });
+  await noOverflow(page);
+});
