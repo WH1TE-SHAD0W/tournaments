@@ -47,7 +47,7 @@ export const updateDivisionSchema = z.object({
   bracketMode: z.enum(['byes', 'play_in']).optional(),
   tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
   bestOfOverrides: bestOfOverridesField.optional(),
-  smallDivisionChoice: z.enum(['one_group', 'straight_to_bracket']).optional(),
+  smallDivisionChoice: z.enum(['one_group', 'straight_to_bracket']).nullable().optional(),
 });
 
 export const updateDivisionStageSchema = z.object({

@@ -150,4 +150,82 @@ describe('DIV-005 item 3: small-division choice', () => {
       await cleanup();
     }
   });
+
+  it('DIV-005 AC3: null clears the saved choice and the clear is audited', async () => {
+    const { db, cleanup, divId, app } = await setup(5);
+    try {
+      await patch(app, divId, 'req-small-set', { smallDivisionChoice: 'one_group' });
+      const cleared = await patch(app, divId, 'req-small-clear', { smallDivisionChoice: null });
+      expect(cleared.status).toBe(200);
+      expect(((await cleared.json()) as { smallDivisionChoice: string | null }).smallDivisionChoice).toBeNull();
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.smallDivisionChoice).toBeNull();
+      const audits = await db.select().from(auditEntries);
+      expect(audits.filter((a) => a.what === 'division.small_choice')).toHaveLength(2);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 AC3: straight_to_bracket is refused through the start and leaves the division in pool', async () => {
+    const { db, cleanup, divId, app } = await setup(5);
+    try {
+      await patch(app, divId, 'req-small-start', { smallDivisionChoice: 'straight_to_bracket' });
+      await expect(createDivisionsService().startDivision(db, divId, {}, 'admin@example.test')).rejects.toMatchObject({
+        status: 409,
+        code: 'INVALID_STATE',
+        field: 'smallDivisionChoice',
+      });
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.stage).toBe('pool');
+      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 AC3: straight_to_bracket is refused when a player is placed before the draw', async () => {
+    const { db, cleanup, divId, app } = await setup(5);
+    try {
+      await patch(app, divId, 'req-small-place-straight', { smallDivisionChoice: 'straight_to_bracket' });
+      const [player] = await db.select().from(players).where(eq(players.divisionId, divId)).limit(1);
+      await expect(
+        createDivisionsService().placePlayerInGroup(db, divId, { playerId: player.id, groupNumber: 1 }, 'admin@example.test'),
+      ).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE', field: 'smallDivisionChoice' });
+      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 AC3: the size preview shows one group for one_group', async () => {
+    const { cleanup, divId, app } = await setup(5);
+    try {
+      // Rules give one group for 3 to 5 players at any target (no group under 3), so the preview is one group with or without the choice.
+      await patch(app, divId, 'req-small-size-choice', { smallDivisionChoice: 'one_group' });
+      const after = (await (await app.request(`/api/divisions/${divId}/group-sizes`)).json()) as { groupSizes: number[]; smallDivisionChoice: string };
+      expect(after.groupSizes).toEqual([5]);
+      expect(after.smallDivisionChoice).toBe('one_group');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 AC3: a placement made before the choice is kept as one group when one_group is drawn', async () => {
+    const { db, cleanup, divId, app } = await setup(5);
+    try {
+      const [player] = await db.select().from(players).where(eq(players.divisionId, divId)).limit(1);
+      await createDivisionsService().placePlayerInGroup(db, divId, { playerId: player.id, groupNumber: 1 }, 'admin@example.test');
+      const beforeChoice = await db.select().from(groups).where(eq(groups.divisionId, divId));
+      expect(beforeChoice.length).toBeGreaterThan(0);
+      await patch(app, divId, 'req-small-placed-first', { smallDivisionChoice: 'one_group' });
+      await createDivisionsService().runDivisionDraw(db, divId, {}, 'admin@example.test');
+      const afterDraw = await db.select().from(groups).where(eq(groups.divisionId, divId));
+      expect(afterDraw).toHaveLength(1);
+      const members = await db.select().from(groupMemberships).where(eq(groupMemberships.groupId, afterDraw[0].id));
+      expect(members).toHaveLength(5);
+    } finally {
+      await cleanup();
+    }
+  });
 });
