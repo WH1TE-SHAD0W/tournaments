@@ -71,7 +71,9 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     mockGet.mockResolvedValue(reply(list([table('t1', '1', [match({ id: 'l', status: 'in_play', lock: 'other', refereeName: 'Dušan', score: { currentSet: 1, pointsA: 4, pointsB: 2, setsA: 0, setsB: 0 } })], 'in_play')])));
     renderList();
     const row = (await screen.findByText(/list.status_live/)).closest('li')!;
-    expect(row.querySelector('button')).toBeNull();
+    // Not a start: the only button is the takeover of the match (SCO-004 AC2), never the start sheet.
+    expect(row.querySelectorAll('button')).toHaveLength(1);
+    expect(row.querySelector('button')!.textContent).toBe('takeover.open');
     expect(row.textContent).toContain('list.live_referee{"name":"Dušan"}');
     expect(row.textContent).toContain('list.sets_points');
     expect(document.body.textContent).not.toMatch(/lockDevice|deviceId|"age"|"sex"/);

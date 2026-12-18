@@ -175,6 +175,16 @@ describe('SCO-005 AC2, AC4, SCO-004 AC4: the score, Undo, and every refusal says
     expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('SCO-004 AC4: after a takeover the old phone\'s next tap is refused: it shows score.locked, the panels stop, and a link goes back to the list', async () => {
+    fetchMock.mockResolvedValueOnce(answer(409, { code: 'MATCH_LOCKED', match: { version: 4, bestOf: 3, live: { currentSet: 1, pointsA: 3, pointsB: 2, lastTapSeq: 5 }, games: [] } }));
+    renderScreen(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    expect(await screen.findByText('score.locked')).toBeTruthy();
+    expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes('score.notice_locked'))).toBe(true);
+    expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelector('a[href="/referee"]')).not.toBeNull();
+  });
+
   it('MATCH_LOCKED with three taps waiting: the notice says three did not count', async () => {
     fetchMock.mockResolvedValueOnce(answer(409, { code: 'MATCH_LOCKED', match: { version: 3, bestOf: 3, live: { currentSet: 1, pointsA: 3, pointsB: 2, lastTapSeq: 5 }, games: [] } }));
     renderScreen(match());

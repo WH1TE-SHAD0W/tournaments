@@ -13,3 +13,16 @@
 .ref-no-show p { margin: 0; color: var(--foreground); font-size: 12px; line-height: 1.5; }
 .ref-no-show .ref-outcome-action { margin-top: 2px; }
 .ref-flag-button { min-height: 46px; min-width: 44px; margin: 6px 0; border: 1px solid var(--border); border-radius: 5px; padding: 0 12px; color: var(--foreground); background: var(--background); font-size: 10px; font-weight: 600; }
+
+/* SCO-004 AC2: the takeover button in the match list keeps the 44 px target with margin. */
+.ref-takeover-button {
+  min-height: 44px;
+  margin: 6px 0 2px;
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: 5px;
+  color: var(--primary);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 650;
+}

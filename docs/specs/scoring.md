@@ -78,7 +78,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-004 Lock expiry and takeover
 - **Status:** accepted
-- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen waits for its web issue
+- **Delivered by:** server side of items 1, 2 and 4: #339 (expiry, `lockExpirySql` in `apps/server/src/modules/scoring/live-guard.ts`), #361 (`POST /api/referee/matches/:id/takeover`, `takeOverMatch` in `apps/server/src/modules/scoring/takeover.ts`), #381 (refused taps). Item 3: the admin takeover (`POST /api/admin/matches/:id/takeover`, `createAdminMatchRoutes` and `takeOverMatchAsAdmin` in `apps/server/src/modules/scoring/`, mounted in `apps/server/src/app.ts`); the confirmation screen and the old phone's refusal by #380 (`apps/web/src/features/referee/TakeoverSheet.tsx`, the takeover button on the match list and the scoring screen, the `locked` stop)
 - **Acceptance:**
   1. The lock expires after 2 minutes with no tap from the locking device.
   2. Another referee can take over a locked match at once, after a confirmation screen; the takeover
@@ -143,7 +143,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-009 Timeout
 - **Status:** accepted
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 (the countdown on the phone and the TV card) waits for its issue
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); the countdown on the TV card waits for its TV issue
 - **Acceptance:**
   1. The Timeout button starts a one-minute countdown shown full-screen on the referee's phone and on
      that table's TV card.
@@ -153,7 +153,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
-- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); item 1 server side and its audit (item 4) by #342 (`POST /api/referee/matches/:id/walkover`, `modules/scoring/walkover.ts`, audit `match.walkover`); item 2 server side and its audit (item 4) by #404 (`POST /api/referee/matches/:id/retire`, `modules/scoring/retire.ts`, audit `match.retire`); item 1 confirmation and item 3 on the referee screen by #369 and #391 (the walkover sheet and the issue sheet in `apps/web/src/features/referee/`); the item 2 confirmation on the referee screen waits for its issue
+- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); item 1 server side and its audit (item 4) by #342 (`POST /api/referee/matches/:id/walkover`, `modules/scoring/walkover.ts`, audit `match.walkover`); item 2 server side and its audit (item 4) by #404 (`POST /api/referee/matches/:id/retire`, `modules/scoring/retire.ts`, audit `match.retire`); item 1 confirmation and item 3 on the referee screen by #369 and #391 (the walkover sheet and the issue sheet in `apps/web/src/features/referee/`); the item 2 confirmation on the referee screen by #414 (`apps/web/src/features/referee/RetireSheet.tsx`, offered from the scoring screen); item 3's control-room part (the flag shown in the live control room, TAB-006) waits for its TAB-006 issue, so item 3 is partly delivered
 - **Default:** a flag can be raised only on a match the referee still sees (scheduled, called or in play); a match that is completed, walkover, retired or cancelled refuses it (409 on the match). A second open flag of the same kind on the same match writes nothing and returns the first. There is no rate limit: the open-flag rule caps a match at three open flags, and the route needs a referee session.
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.

@@ -30,10 +30,17 @@ export function noShowMinutes(calledAt: string | null, noShowAt: string): number
 }
 
 /** How a send came out: applied (the reply), refused (a readable answer with its code), or no answer (may or may not have applied). */
-export type OutcomeAnswer<T> = { kind: "applied"; body: T } | { kind: "refused"; code: string; status: number } | { kind: "no-answer" };
+export type OutcomeAnswer<T> =
+  | { kind: "applied"; body: T }
+  /** `body` is the refusal's body when it carries the match's state (a 409 with `match`). */
+  | { kind: "refused"; code: string; status: number; body?: Record<string, unknown> }
+  | { kind: "no-answer" };
 
 /** Longest wait for one answer before it counts as lost (the same request id is then sent again). */
 export const OUTCOME_TIMEOUT_MS = 8_000;
+
+/** The routes that answer with this helper: the walkover and the issue flag (SCO-010), the retirement (SCO-010 item 2), the timeout (SCO-009) and the takeover (SCO-004). */
+export type MatchOutcomePath = "walkover" | "flag" | "retire" | "takeover" | "timeout/start" | "timeout/cancel";
 
 /**
  * One POST to `/api/referee/matches/:id/<path>` with the request id in `X-Request-ID`. The answer is classed like the tap's
@@ -42,7 +49,7 @@ export const OUTCOME_TIMEOUT_MS = 8_000;
  */
 export async function postMatchOutcome<T>(
   matchId: string,
-  path: "walkover" | "flag",
+  path: MatchOutcomePath,
   requestId: string,
   payload: Record<string, unknown>,
   timeoutMs: number = OUTCOME_TIMEOUT_MS,
@@ -71,7 +78,9 @@ export async function postMatchOutcome<T>(
     // A 409 without a code, or one that says the request id is busy or was already used, is no answer: the same id is sent again.
     if (response.status === 409 && (code === null || code === "REQUEST_IN_PROGRESS" || code === "CONFLICT")) return { kind: "no-answer" };
     if (response.status === 401) return { kind: "refused", code: "SESSION", status: 401 };
-    return { kind: "refused", code: code ?? "OTHER", status: response.status };
+    // The refusal's state is kept only when the answer carries one (a 409 with the match), so a refusal without it is unchanged.
+    const state = body && typeof body.match === "object" && body.match !== null ? { body } : {};
+    return { kind: "refused", code: code ?? "OTHER", status: response.status, ...state };
   } finally {
     clearTimeout(timer);
   }

@@ -370,3 +370,42 @@
 .ref-match-timers { justify-content: space-between; }
 /* Finish-set flaky fix: the text button is 45 px, so sub-pixel layout never reports under the 44 px minimum (SCO-006). */
 .ref-sheet-text-button { min-height: 45px; }
+
+/* SCO-009 AC1, AC2: the full-screen timeout countdown. Its buttons keep the 44 px target with margin. */
+.ref-timeout-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.ref-timeout-inner {
+  width: min(100%, 420px);
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+}
+
+.ref-timeout-inner h2 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.ref-timeout-clock {
+  margin: 8px 0;
+  font-size: 72px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+.ref-timeout-inner .ref-primary-button {
+  min-height: 52px;
+  margin: 8px 0;
+}
+

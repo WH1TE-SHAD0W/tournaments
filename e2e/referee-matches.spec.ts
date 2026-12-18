@@ -61,7 +61,7 @@ test('SCO-002 AC1: a session that ended sends the referee to the PIN screen', as
   await expect(page).toHaveURL(/\/referee\/pin$/);
 });
 
-test('SCO-002 AC3: a match whose lock expired is shown as expired and read only, with no button', async ({ page }) => {
+test('SCO-002 AC3: a match whose lock expired is shown as expired and cannot be started; its only button takes it over (SCO-004 AC2)', async ({ page }) => {
   await stubList(page, {
     tables: [{ id: 't1', label: '1', status: 'in_play', matches: [MATCH({ id: 'old', status: 'in_play', lock: 'expired', refereeName: 'Dušan', score: { currentSet: 1, pointsA: 1, pointsB: 0, setsA: 0, setsB: 0 } })] }],
     rest: [],
@@ -69,7 +69,8 @@ test('SCO-002 AC3: a match whose lock expired is shown as expired and read only,
   await page.goto('/referee');
   const row = page.locator('li', { hasText: 'ZÁMOK VYPRŠAL' });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('button')).toHaveCount(1);
+  await expect(row.getByRole('button', { name: 'Prevziať zápas', exact: true })).toBeVisible();
   await noOverflow(page);
 });
 

@@ -11,9 +11,11 @@ import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./mat
 import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
 import { clearStoredResult, peekStoredResult } from "./finish-notice";
+import { clearVisitNotice, peekVisitNotice } from "./visit-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { WalkoverSheet } from "./WalkoverSheet";
+import { TakeoverSheet } from "./TakeoverSheet";
 import { useRefereeMatches } from "./use-referee-matches";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
@@ -57,13 +59,18 @@ export function RefereeMatchList() {
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   // The match whose walkover is being recorded (SCO-010 item 1); the match is read from the list, so its version is the list's.
   const [walkoverId, setWalkoverId] = useState<string | null>(null);
+  // The match whose lock this phone takes over (SCO-004 AC2): a live or expired match another phone holds.
+  const [takeoverId, setTakeoverId] = useState<string | null>(null);
   // The success line of an outcome (a walkover recorded): a status for the referee, not an alert.
   const [statusNotice, setStatusNotice] = useState("");
   const [notice, setNotice] = useState("");
   // The result of a match this referee just finished (SCO-007 AC3): shown once, on the visit that follows the finish.
   const [storedResult] = useState(() => peekStoredResult());
+  // The notice of the scoring screen (a retirement recorded, SCO-010 item 2): shown once, on the visit that follows.
+  const [visitNotice] = useState(() => peekVisitNotice());
   useEffect(() => {
     clearStoredResult();
+    clearVisitNotice();
   }, []);
   const { query, ended, offline } = useRefereeMatches();
   const model = useMemo(() => buildListModel(query.data), [query.data]);
@@ -71,6 +78,8 @@ export function RefereeMatchList() {
   const walkoverTable = walkoverId ? tableLabelOf(query.data, walkoverId) : null;
   // A walkover for a match the list no longer has is not shown; the list says so until another row is opened.
   const walkoverGone = Boolean(walkoverId && query.data && !walkoverMatch);
+  const takeoverMatch = takeoverId ? findMatch(query.data, takeoverId) ?? null : null;
+  const takeoverTable = takeoverId ? tableLabelOf(query.data, takeoverId) : null;
 
   const selectedTable = selectedMatch ? tableLabelOf(query.data, selectedMatch.id) : null;
 
@@ -184,7 +193,15 @@ export function RefereeMatchList() {
     return r.kind === "startable" ? (
       <li key={m.id}><button type="button" className="ref-match-row" onClick={() => { setWalkoverId(null); setStatusNotice(""); setSelectedMatch(m); }}>{body}</button></li>
     ) : (
-      <li key={m.id}><div className="ref-match-row ref-match-row-live">{body}</div></li>
+      <li key={m.id}>
+        <div className="ref-match-row ref-match-row-live">
+          {body}
+          {/* SCO-004 AC2: the lock of a match another phone holds can be taken over, after the confirmation. */}
+          <button type="button" className="ref-takeover-button" onClick={() => { setStatusNotice(""); setNotice(""); setTakeoverId(m.id); }}>
+            {t("takeover.open")}
+          </button>
+        </div>
+      </li>
     );
   };
 
@@ -205,6 +222,9 @@ export function RefereeMatchList() {
         {storedResult && <p className="ref-list-note" role="status">{t("list.finish_stored")}</p>}
         {notice && <p className="ref-form-error" role="alert">{notice}</p>}
         {statusNotice && <p className="ref-list-note" role="status">{statusNotice}</p>}
+        {visitNotice && (visitNotice.tone === "status"
+          ? <p className="ref-list-note" role="status">{visitNotice.text}</p>
+          : <p className="ref-form-error" role="alert">{visitNotice.text}</p>)}
         {walkoverGone && !notice && <p className="ref-form-error" role="alert">{t("start.error_not_found")}</p>}
         {query.isPending && !ended && <p className="ref-list-note" role="status">{t("list.loading")}</p>}
         {offline && !query.data && <p className="ref-list-note" role="status">{t("list.load_error")}</p>}
@@ -253,6 +273,24 @@ export function RefereeMatchList() {
             setWalkoverId(selectedMatch.id);
             setSelectedMatch(null);
           }}
+        />
+      )}
+
+      {takeoverMatch && (
+        <TakeoverSheet
+          key={takeoverMatch.id}
+          match={takeoverMatch}
+          tableLabel={takeoverTable}
+          expired={rowKind(takeoverMatch) === "expired"}
+          onTaken={() => {
+            setTakeoverId(null);
+            openMatch(takeoverMatch.id);
+          }}
+          onFailed={(text) => {
+            setTakeoverId(null);
+            setNotice(text);
+          }}
+          onClose={() => setTakeoverId(null)}
         />
       )}
 
