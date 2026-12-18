@@ -50,6 +50,10 @@ describe('DIV-004 AC2: every refusal has its own text, and only a lost answer ke
     expect(moveFailureOf('lock', refused(409, 'INVALID_STATE', 'playerId')).failure).toBe('playerGroup');
   });
 
+  it('DIV-008 Default (#821): a group of 0 or 1 players (409 INVALID_STATE on groupSize) is its own refusal and reloads the list', () => {
+    expect(moveFailureOf('lock', refused(409, 'INVALID_STATE', 'groupSize'))).toEqual({ failure: 'smallGroup', refresh: true, keepDialog: false });
+  });
+
   it('DIV-004 AC2: a session that ended and a missing division are their own refusals', () => {
     expect(moveFailureOf('start', refused(401, 'UNAUTHORIZED'))).toEqual({ failure: 'session', refresh: false, keepDialog: false });
     expect(moveFailureOf('lock', refused(404, 'NOT_FOUND')).failure).toBe('gone');
