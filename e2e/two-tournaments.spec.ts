@@ -536,17 +536,26 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
     await expect(page.getByText('PIN nesúhlasí. Skontrolujte zadaný PIN.')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/t/${B.id}/referee/pin$`));
 
-    // A's PIN on A's screen opens A's list: A's players, none of B's.
+    // A's PIN on A's screen is accepted and goes on to A's list.
     await page.goto(`${s.web}/t/${A.id}/referee/pin`);
     await page.getByLabel('SPOLOČNÝ PIN').fill(A.pin);
     await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
     await expect(page).toHaveURL(new RegExp(`/t/${A.id}/referee$`));
-    // The draw is random, so which of A's players the list shows first is not fixed: any one of them will do.
-    await expect(page.getByText(new RegExp(A.players.join('|'))).first()).toBeVisible();
-    await expectNone(page, [B.name, ...B.players]);
+
+    // The referee cookie is always `Secure`, and WebKit keeps no Secure cookie on this plain-http test origin, so the
+    // list itself is read with the request context, as a phone on https would: A's matches, none of B's players.
+    const signin = await req.post(`${s.web}/api/referee/t/${A.id}/signin`, {
+      headers: { 'x-device-id': DEVICE, origin: s.web },
+      data: { pin: A.pin },
+    });
+    expect(signin.status()).toBe(200);
+    const mine = await refereeTables(req, s, A.id);
+    expect(mine.status).toBe(200);
+    const listed = JSON.stringify(mine.body);
+    expect(A.players.some((name) => listed.includes(name))).toBe(true);
+    for (const name of [B.name, ...B.players]) expect(listed).not.toContain(name);
 
     // The session is A's only: B's list asks for B's PIN (SCO-001 item 6).
-    expect((await refereeTables(req, s, A.id)).status).toBe(200);
     expect((await refereeTables(req, s, B.id)).status).toBe(401);
     await page.goto(`${s.web}/t/${B.id}/referee`);
     await expect(page).toHaveURL(new RegExp(`/t/${B.id}/referee/pin$`));
