@@ -320,6 +320,9 @@ async function generateDivisionGroupsAndDraw(
   // DIV-011: seeds are placed first in snake order; a seed that is not an active player of this
   // division, is named twice, or is pinned / pre-assigned is refused (AC4).
   const seeds = input.seedPlayerIds ?? [];
+  if (rules.checkSeeds(seeds, playerIds, fixedAssignments.map((a) => a.playerId))) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'seeds');
+  }
   let drawResult: readonly rules.PlayerAssignment[];
   try {
     drawResult = rules.drawGroups(playerIds, drawSizes, rng, {
