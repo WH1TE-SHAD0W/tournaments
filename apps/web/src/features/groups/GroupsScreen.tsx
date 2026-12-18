@@ -12,14 +12,31 @@ import { EmptyState } from '../admin/shared';
 import { StageDialog } from '../divisions/StageDialog';
 import { nextStageMove } from '../divisions/stage-model';
 import { useStageMove } from '../divisions/use-stage-move';
-import { fetchDivisions, fetchGroups, fetchSchedule, movePlayer, runDraw, swapPlayers } from './api';
+import { fetchPlayers } from '../players/players-api';
+import { fetchDivisions, fetchGroups, fetchGroupSizes, fetchSchedule, movePlayer, pinGroup, pinPlayer, placePlayer, runDraw, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import { canMove, canSwap, movablePlayers, type BoardGroup } from './groups-model';
 import { fixturesOfRound, restingNames, roundsOf, scheduleOf, type GroupSchedule } from './schedule-model';
 
 type Action =
   | { kind: 'swap'; divisionId: string; player1Id: string; player2Id: string }
-  | { kind: 'move'; divisionId: string; playerId: string; targetGroupId: string };
+  | { kind: 'move'; divisionId: string; playerId: string; targetGroupId: string }
+  | { kind: 'place'; divisionId: string; playerId: string; groupId?: string; groupNumber?: number }
+  | { kind: 'pin-player'; divisionId: string; playerId: string; pinned: boolean }
+  | { kind: 'pin-group'; divisionId: string; groupId: string; pinned: boolean };
+
+/** What a board change answers that the screen reads: the uneven-groups code, when the server sends one (DIV-007 AC2). */
+interface SaveAnswer {
+  unevenWarning?: string;
+}
+
+async function unevenOf(call: Promise<unknown>): Promise<SaveAnswer> {
+  const answer = (await call) as { unevenWarning?: unknown };
+  return { unevenWarning: typeof answer.unevenWarning === 'string' ? answer.unevenWarning : undefined };
+}
+
+/** The placement form's choice: a player and a target, where a target is a group id or `n:<number>` before the first draw. */
+const NO_PLACE = { playerId: '', target: '' };
 
 interface Notice {
   tone: 'ok' | 'warn' | 'error';
@@ -52,6 +69,7 @@ export function GroupsScreen() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [movePick, setMovePick] = useState(NO_PICK);
   const [swapPick, setSwapPick] = useState(NO_SWAP);
+  const [placePick, setPlacePick] = useState(NO_PLACE);
   const [dragging, setDragging] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleChoice, setScheduleChoice] = useState<ScheduleChoice | null>(null);
@@ -78,6 +96,19 @@ export function GroupsScreen() {
     enabled: divisionId !== null,
   });
   const groups: BoardGroup[] = groupsQuery.data ?? [];
+  // The players the placement form may choose: the active players of the division (DIV-006 AC2).
+  const playersQuery = useQuery({
+    queryKey: adminKey('divisionPlayers', divisionId ?? ''),
+    queryFn: () => fetchPlayers({ divisionId: divisionId ?? '' }),
+    enabled: divisionId !== null,
+  });
+  const placeable = (playersQuery.data ?? []).filter((p) => p.status === 'active');
+  // Before the first draw there are no groups yet: the placement form offers the group numbers the draw would use.
+  const sizesQuery = useQuery({
+    queryKey: adminKey('groups', divisionId ?? '', 'sizes'),
+    queryFn: () => fetchGroupSizes(queryClient, divisionId ?? ''),
+    enabled: divisionId !== null && groupsQuery.isSuccess && groups.length === 0,
+  });
 
   // The schedule of the division: the locked groups and their fixtures, read only while the panel is open.
   const scheduleQuery = useQuery({
@@ -104,16 +135,27 @@ export function GroupsScreen() {
   };
 
   const mutation = useMutation({
-    mutationFn: (action: Action) =>
-      action.kind === 'swap'
-        ? swapPlayers(queryClient, { player1Id: action.player1Id, player2Id: action.player2Id })
-        : movePlayer(queryClient, { playerId: action.playerId, targetGroupId: action.targetGroupId }),
+    mutationFn: (action: Action): Promise<SaveAnswer> => {
+      switch (action.kind) {
+        case 'swap':
+          return unevenOf(swapPlayers(queryClient, { player1Id: action.player1Id, player2Id: action.player2Id }));
+        case 'move':
+          return unevenOf(movePlayer(queryClient, { playerId: action.playerId, targetGroupId: action.targetGroupId }));
+        case 'place':
+          return unevenOf(placePlayer(queryClient, action.divisionId, { playerId: action.playerId, groupId: action.groupId, groupNumber: action.groupNumber }));
+        case 'pin-player':
+          return unevenOf(pinPlayer(queryClient, action.divisionId, { playerId: action.playerId, pinned: action.pinned }));
+        case 'pin-group':
+          return unevenOf(pinGroup(queryClient, action.divisionId, { groupId: action.groupId, pinned: action.pinned }));
+      }
+    },
     onSuccess: (result, action) => {
       refreshGroups(action.divisionId);
       if (action.divisionId !== shownDivision.current) return;
       setNotice(result.unevenWarning ? { tone: 'warn', text: t('unevenWarning') } : { tone: 'ok', text: t('saved') });
       setMovePick(NO_PICK);
       setSwapPick(NO_SWAP);
+      if (action.kind === 'place') setPlacePick(NO_PLACE);
     },
     onError: (error, action) => {
       refreshGroups(action.divisionId);
@@ -180,6 +222,26 @@ export function GroupsScreen() {
     setNotice(null);
     setMovePick(NO_PICK);
     setSwapPick(NO_SWAP);
+    setPlacePick(NO_PLACE);
+  };
+
+  // Placement and pins (DIV-006 AC2): saved at once, through the same request guard as the moves.
+  const placeReady = placePick.playerId !== '' && placePick.target !== '';
+  const submitPlace = () => {
+    if (!placeReady || divisionId === null) return;
+    const numbered = placePick.target.startsWith('n:');
+    run({
+      kind: 'place',
+      divisionId,
+      playerId: placePick.playerId,
+      ...(numbered ? { groupNumber: Number(placePick.target.slice(2)) } : { groupId: placePick.target }),
+    });
+  };
+  const togglePinPlayer = (playerId: string, pinned: boolean) => {
+    if (divisionId !== null) run({ kind: 'pin-player', divisionId, playerId, pinned });
+  };
+  const togglePinGroup = (groupId: string, pinned: boolean) => {
+    if (divisionId !== null) run({ kind: 'pin-group', divisionId, groupId, pinned });
   };
 
   const moveOptions = movablePlayers(groups);
@@ -289,6 +351,57 @@ export function GroupsScreen() {
       )}
       {divisionId !== null && groupsQuery.isSuccess && groups.length === 0 && (
         <EmptyState title={t('noGroupsTitle')} detail={t('noGroupsDetail')} />
+      )}
+
+      {divisionId !== null && groupsQuery.isSuccess && !allLocked && (
+        <section className="admin-panel groups-place-panel" aria-labelledby="groups-place-title">
+          <header className="groups-place-head">
+            <span className="admin-muted-count">{t('placeEyebrow')}</span>
+            <h2 id="groups-place-title">{t('placeTitle')}</h2>
+          </header>
+          <form
+            className="admin-group-mover"
+            aria-label={t('placeTitle')}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitPlace();
+            }}
+          >
+            <label>
+              <span className="sr-only">{t('placePlayerLabel')}</span>
+              <select value={placePick.playerId} onChange={(event) => setPlacePick({ ...placePick, playerId: event.target.value })} disabled={busy}>
+                <option value="">{t('playerPlaceholder')}</option>
+                {placeable.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">{t('placeTargetLabel')}</span>
+              <select value={placePick.target} onChange={(event) => setPlacePick({ ...placePick, target: event.target.value })} disabled={busy}>
+                <option value="">{t('targetPlaceholder')}</option>
+                {groups.length > 0
+                  ? unlockedGroups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))
+                  : (sizesQuery.data?.groupSizes ?? []).map((_size, index) => (
+                      <option key={index} value={`n:${index + 1}`}>
+                        {t('placeGroupOption', { letter: String.fromCharCode(65 + index) })}
+                      </option>
+                    ))}
+              </select>
+            </label>
+            <button type="submit" className="admin-small-primary" disabled={!placeReady || busy}>
+              {t('placeButton')}
+            </button>
+            <p className="groups-hint">{t('placeHint')}</p>
+            <p className="groups-hint">{t('pinHint')}</p>
+          </form>
+        </section>
       )}
 
       {groups.length > 0 && divisionId !== null && (
@@ -404,6 +517,8 @@ export function GroupsScreen() {
                   setDragging(null);
                   if (canSwap(groups, draggedId, targetId)) run({ kind: 'swap', divisionId, player1Id: draggedId, player2Id: targetId });
                 }}
+                onTogglePinPlayer={togglePinPlayer}
+                onTogglePinGroup={togglePinGroup}
               />
             ))}
           </div>

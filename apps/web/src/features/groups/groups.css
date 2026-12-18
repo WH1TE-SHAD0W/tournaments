@@ -381,3 +381,8 @@
 .groups-screen .admin-icon-button { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
 .groups-screen .admin-icon-button svg { width: 14px; height: 14px; }
 .groups-screen .admin-text-button { min-height: 44px; border: 0; padding: 0 10px; color: var(--muted-foreground); background: transparent; font-size: 13px; }
+
+/* DIV-006 AC2: the placement panel and the pin buttons (44px tap targets; the panel frame follows the schedule panel). */
+.groups-screen .groups-place-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 15px; background: var(--surface); }
+.groups-screen .groups-place-head h2 { margin: 4px 0 0; font-size: 18px; }
+.groups-screen .groups-pin-button { min-height: 44px; }

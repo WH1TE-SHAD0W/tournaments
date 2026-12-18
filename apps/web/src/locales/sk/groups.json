@@ -76,5 +76,19 @@
     },
     "count": "{{count}} zápasov, každý s každým.",
     "resting": "Odpočíva: {{names}}"
-  }
+  },
+  "pinPlayerButton": "Pripnúť",
+  "unpinPlayerButton": "Odopnúť",
+  "pinPlayerAria": "Pripnúť hráča {{name}}",
+  "unpinPlayerAria": "Odopnúť hráča {{name}}",
+  "pinGroupButton": "Pripnúť skupinu",
+  "unpinGroupButton": "Odopnúť skupinu",
+  "placeEyebrow": "VOPRED PRIRADENÍ HRÁČI",
+  "placeTitle": "Priradiť hráča do skupiny",
+  "placePlayerLabel": "Hráč na priradenie",
+  "placeTargetLabel": "Skupina na priradenie",
+  "placeButton": "Priradiť",
+  "placeGroupOption": "Skupina {{letter}}",
+  "placeHint": "Priradený hráč zostane v skupine aj pri žrebe.",
+  "pinHint": "Pripnutý hráč alebo skupina zostane na mieste aj pri žrebe; ostatných žreb rozdelí znova."
 }

@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GripVertical, Lock } from 'lucide-react';
+import { GripVertical, Lock, Pin } from 'lucide-react';
 import { readDraggedPlayerId, type BoardGroup } from './groups-model';
 
 /** The player id carried by a drag: read from the drag data, null when missing or empty. */
@@ -22,6 +22,10 @@ interface GroupCardProps {
   onMoveDrop: (playerId: string, groupId: string) => void;
   /** A player dropped on another player swaps with that player (DIV-007 AC1, by drag). */
   onSwapDrop: (draggedPlayerId: string, targetPlayerId: string) => void;
+  /** Pin or unpin one player of the group before the draw (DIV-006 AC2). */
+  onTogglePinPlayer: (playerId: string, pinned: boolean) => void;
+  /** Pin or unpin the whole group: the draw keeps its members and fills it to normal size (DIV-006 AC2). */
+  onTogglePinGroup: (groupId: string, pinned: boolean) => void;
 }
 
 /**
@@ -41,6 +45,8 @@ export function GroupCard({
   onDragEndPlayer,
   onMoveDrop,
   onSwapDrop,
+  onTogglePinPlayer,
+  onTogglePinGroup,
 }: GroupCardProps) {
   const { t } = useTranslation('groups');
   const [cardOver, setCardOver] = useState(false);
@@ -87,6 +93,12 @@ export function GroupCard({
           <h2 id={`group-${group.id}-title`}>{group.name}</h2>
         </div>
         <span className="admin-group-count">{group.members.length}</span>
+        {!group.locked && (
+          <button type="button" className="admin-text-button groups-pin-button" disabled={disabled} aria-pressed={group.pinned} onClick={() => onTogglePinGroup(group.id, !group.pinned)}>
+            <Pin aria-hidden="true" />
+            {group.pinned ? t('unpinGroupButton') : t('pinGroupButton')}
+          </button>
+        )}
         {group.locked && (
           <span className="groups-locked-badge">
             <Lock aria-hidden="true" />
@@ -148,6 +160,19 @@ export function GroupCard({
                   <strong>{member.name}</strong>
                   {labels.length > 0 && <small>{labels.join(' · ')}</small>}
                 </span>
+                {!group.locked && (
+                  <button
+                    type="button"
+                    className="admin-text-button groups-pin-button"
+                    disabled={disabled}
+                    aria-pressed={member.pinned}
+                    aria-label={member.pinned ? t('unpinPlayerAria', { name: member.name }) : t('pinPlayerAria', { name: member.name })}
+                    onClick={() => onTogglePinPlayer(member.playerId, !member.pinned)}
+                  >
+                    <Pin aria-hidden="true" />
+                    {member.pinned ? t('unpinPlayerButton') : t('pinPlayerButton')}
+                  </button>
+                )}
               </li>
             );
           })}
