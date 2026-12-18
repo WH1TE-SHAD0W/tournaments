@@ -81,7 +81,7 @@ describe('TAB-006 AC1: the control room board', () => {
         current: { matchId: 'm-live', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', sets: [1, 0], points: [3, 4], setIndex: 1 },
       });
       expect(t1.queue).toEqual([{ matchId: 'm-called', position: 2, called: true, playerA: 'Mária Nováková', playerB: 'Ján Kováč', version: 1 }]);
-      expect(body.tables[1]).toEqual({ id: 't02', label: 'Stôl 2', status: 'free', seq: 0, current: null, queue: [] });
+      expect(body.tables[1]).toEqual({ id: 't02', label: 'Stôl 2', groups: [], status: 'free', seq: 0, current: null, queue: [] });
     } finally {
       await cleanup();
     }

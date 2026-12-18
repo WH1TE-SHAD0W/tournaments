@@ -2,7 +2,8 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { confirmPendingSchema, createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
+import { confirmPendingSchema, createTableSchema, groupMoveSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
+import { moveGroup, readBoardGroups } from './group-move.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -42,7 +43,12 @@ export function createTablesRoutes(db: Db) {
   // Admin only (the admin middleware guards this router). Public names only; no referee, lock or contact data.
   // Each queued and live match also carries its `version` (#902), which a queue change (TAB-004) sends back; the
   // admin shape is checked here, so nothing beyond it is ever answered. Public routes keep the public snapshot.
-  app.get('/board', async (c) => c.json(adminBoardSchema.parse(await getAdminTablesBoard(db))));
+  // Each table also lists its groups in the order it plays them (TAB-007 item 2).
+  app.get('/board', async (c) => {
+    const board = await getAdminTablesBoard(db);
+    const groupsByTable = await readBoardGroups(db);
+    return c.json(adminBoardSchema.parse({ tables: board.tables.map((t) => ({ ...t, groups: groupsByTable.get(t.id) ?? [] })) }));
+  });
 
   // Tap-to-confirm (TAB-003 item 4): the refills and swaps waiting for the admin, with the version to confirm them.
   app.get('/pending-moves', async (c) => c.json(await tablesService.pendingMoves(db)));
@@ -86,6 +92,22 @@ export function createTablesRoutes(db: Db) {
         if (err instanceof QueueChangeRefusedError) {
           return c.json({ code: err.code, reason: err.reason }, 409);
         }
+        throw err;
+      }
+    }
+  );
+
+  // Admin moves a whole group to another table before it has started (TAB-007 items 3 to 5)
+  app.post(
+    '/group-moves',
+    idempotency,
+    validateRequest({ body: groupMoveSchema }),
+    async (c) => {
+      const input = groupMoveSchema.parse(await readJson(c));
+      try {
+        return c.json(await moveGroup(db, input, actorOf(c)));
+      } catch (err) {
+        if (err instanceof QueueChangeRefusedError) return c.json({ code: err.code, reason: err.reason }, 409);
         throw err;
       }
     }

@@ -27,6 +27,8 @@ export interface DealTableQueuesOptions {
   announce?: boolean;
   /** Matches an admin has just placed: a swap never takes them as the ready match nor moves them away. */
   keepMatchIds?: readonly string[];
+  /** Groups the admin has just moved (TAB-007 item 3): a table that runs out does not take them back in this refill. */
+  keepGroupIds?: readonly string[];
   /**
    * The admin's confirmation (TAB-003 item 4): deal and swap even in tap-to-confirm mode. Only
    * `confirmPendingMoves` sets it; every other caller is held while the mode is on.
@@ -606,6 +608,7 @@ async function dealIntoQueues(
     now: now.getTime(),
     assignOnly: options.assignOnly,
     keepMatchIds: options.keepMatchIds,
+    keepGroupIds: options.keepGroupIds,
   });
 
   const affected = new Set<string>();

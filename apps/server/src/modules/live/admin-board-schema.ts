@@ -16,7 +16,25 @@ export const adminTableSnapshotSchema = publicTableSnapshotSchema.extend({
   queue: z.array(adminTableQueueItemSchema),
 });
 
-export const adminBoardSchema = z.strictObject({ tables: z.array(adminTableSnapshotSchema) });
+/**
+ * A group on a table of the admin board (TAB-007 item 2), in the order the table plays them: its division, its
+ * matches left, whether it has started (an admin move is refused then) and whether it is shared with another table.
+ */
+export const adminBoardGroupSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  divisionId: z.string(),
+  divisionName: z.string(),
+  matchesLeft: z.number().int().min(0),
+  started: z.boolean(),
+  tableId: z.string().nullable(),
+  shared: z.boolean(),
+});
+
+export const adminBoardTableSchema = adminTableSnapshotSchema.extend({ groups: z.array(adminBoardGroupSchema) });
+
+export const adminBoardSchema = z.strictObject({ tables: z.array(adminBoardTableSchema) });
 
 export type AdminTableSnapshot = z.infer<typeof adminTableSnapshotSchema>;
+export type AdminBoardGroup = z.infer<typeof adminBoardGroupSchema>;
 export type AdminBoard = z.infer<typeof adminBoardSchema>;

@@ -89,6 +89,8 @@ export function planDeal(input: {
   assignOnly?: boolean;
   /** Matches the admin has just placed (TAB-004, TAB-007 item 6): a table that runs out never takes them. */
   keepMatchIds?: readonly string[];
+  /** Groups the admin has just moved (TAB-007 item 3): a table that runs out never takes or shares them in this deal. */
+  keepGroupIds?: readonly string[];
 }): DealPlan {
   const tables = [...input.tables].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const inService = tables.filter((t) => !t.outOfService);
@@ -100,6 +102,7 @@ export function planDeal(input: {
   const groupChanges: GroupTableChange[] = [];
   let stamp = input.now;
   const keep = new Set(input.keepMatchIds ?? []);
+  const keepGroups = new Set(input.keepGroupIds ?? []);
 
   const nextPos = new Map<string, number>();
   for (const t of tables) {
@@ -220,7 +223,8 @@ export function planDeal(input: {
       const slotOf = new Map<string, number>();
       for (const tt of tables) onTable(tt.id).forEach((m, rank) => slotOf.set(m.id, rank));
       const groupMatches: GroupMatchState[] = [];
-      for (const g of live) {
+      const offered = live.filter((g) => !keepGroups.has(g.id));
+      for (const g of offered) {
         g.bergerOrder.forEach((id, order) => {
           const m = cur.get(id);
           if (!m || !m.playerAId || !m.playerBId) return;
@@ -240,7 +244,7 @@ export function planDeal(input: {
           tableId: tt.id,
           outOfService: tt.outOfService,
           load: onTable(tt.id).length + own.reduce((n, g) => n + pool(g.id).length, 0),
-          groupIds: own.map((g) => g.id),
+          groupIds: own.filter((g) => !keepGroups.has(g.id)).map((g) => g.id),
         };
       });
       const busy = [...cur.values()].filter((m) => m.status === 'in_play' || m.status === 'called').flatMap((m) => [m.playerAId, m.playerBId]).filter((p): p is string => !!p);
@@ -248,7 +252,7 @@ export function planDeal(input: {
         freeTableId: t.id,
         depth: input.depth,
         tables: tableGroups,
-        groups: live.map((g) => ({ groupId: g.id, started: g.started, matchesLeft: left(g) })),
+        groups: offered.map((g) => ({ groupId: g.id, started: g.started, matchesLeft: left(g) })),
         matches: groupMatches,
         busyPlayerKeys: busy,
       });

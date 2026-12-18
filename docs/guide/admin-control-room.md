@@ -30,6 +30,10 @@ the division. The console section **Hlásenia** (`/admin/issues`) is still a pla
 Each group plays all its matches on one table: when a division starts, the app gives each group a table, and a table
 with several groups plays them one after another. A table that runs out takes a whole group that has not started from
 a busier table, or else shares a group already in play. Deleting a table gives its groups a new table.
+The board's answer lists each table's groups in that order, and the admin can move a whole group to another in-service
+table until its first match goes in play: it waits behind the groups already there, and its queued matches leave the old
+table. A group that has started stays where it is; its single matches can still be moved one by one. (The control for
+this on the board comes with #932; the server answers `POST /api/admin/tables/group-moves`.)
 
 ## Taking a table out of service
 Every table card has a button under it.
