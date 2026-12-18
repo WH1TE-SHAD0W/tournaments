@@ -219,5 +219,46 @@
       "stage": "Kategória nie je v play-off alebo je už dokončená. Obnovte stránku.",
       "notFound": "Kategória sa nenašla. Obnovte stránku."
     }
+  },
+  "unplayed": {
+    "eyebrow": "NEDOHRATÉ ZÁPASY SKUPÍN · {{n}}",
+    "title": "Ukončenie skupinovej fázy",
+    "why": "Pavúk sa otvorí, až keď budú všetky zápasy skupín ukončené.",
+    "detail": "Nedohraný zápas zapíšte ako kontumáciu pre jedného z hráčov alebo ho zrušte. Zápas, ktorý sa hrá, najprv ukončí rozhodca alebo jeho prevzatie.",
+    "loading": "Načítavam nedohraté zápasy…",
+    "errorTitle": "Nedohraté zápasy sa nepodarilo načítať",
+    "none": "Žiadne nedohraté zápasy. Náhľad pavúka sa obnoví.",
+    "group": "Skupina",
+    "match": "Zápas",
+    "state": "Stav",
+    "actions": "Akcia",
+    "noGroup": "—",
+    "versus": "–",
+    "round": "{{n}}. kolo",
+    "table": "Stôl {{label}}",
+    "status": {
+      "scheduled": "NAPLÁNOVANÝ",
+      "called": "VYVOLANÝ",
+      "in_play": "HRÁ SA"
+    },
+    "walkoverFor": "Kontumácia · vyhráva {{name}}",
+    "cancelMatch": "Zrušiť zápas",
+    "inPlay": "Hrá sa: ukončí ho rozhodca alebo prevzatie.",
+    "back": "Späť",
+    "saving": "Ukladám…",
+    "walkoverTitle": "Zaznamenať kontumáciu?",
+    "walkoverText": "{{winner}} vyhráva kontumáciou zápas proti hráčovi {{loser}} ({{group}}, {{round}}. kolo).",
+    "walkoverScore": "Zapíše sa potrebný počet setov bez bodov a výsledok sa započíta do tabuľky skupiny.",
+    "walkoverSubmit": "Potvrdiť kontumáciu",
+    "cancelTitle": "Zrušiť zápas?",
+    "cancelText": "Zápas {{a}} – {{b}} ({{group}}, {{round}}. kolo) sa zruší.",
+    "cancelEffect": "Zrušený zápas sa nezapočíta ani jednému hráčovi.",
+    "cancelSubmit": "Zrušiť zápas",
+    "walkoverDone": "Kontumácia je zaznamenaná.",
+    "cancelDone": "Zápas je zrušený.",
+    "left": "Nedohraté zápasy skupín: {{n}}.",
+    "opened": "Všetky zápasy skupín sú ukončené. Náhľad pavúka je otvorený.",
+    "stale": "Zápas sa medzitým zmenil. Zoznam je obnovený, skontrolujte ho a skúste to znova.",
+    "invalidState": "Zápas sa už začal alebo skončil, alebo kategória už nie je v skupinovej fáze. Zoznam je obnovený."
   }
 }

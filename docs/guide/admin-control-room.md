@@ -47,6 +47,16 @@ Every table card has a button under it.
 - **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
   zmenil.**: no answer arrived. The board is read again either way.
 
+## Taking over a match in play
+A card with a match being played has **Prevziať zápas** (SCO-004 item 3), whether or not a phone still holds the match.
+- It asks first (**Prevziať zápas na stole …?**). Confirming frees the match from the phone that scores it: that
+  phone's next tap is refused and it says another device now scores the match. The score, the undo history and the
+  referee name on the match stay. A referee then takes the match over from their phone with the usual confirmation.
+  **Zrušiť** or Escape changes nothing. The audit log records it as `admin: <email>`.
+- **Zápas sa medzitým zmenil.**: the match changed since the board was read; the board is read again, so try again.
+  **Zápas sa už nedá prevziať**: it is no longer in play. **Nevieme, či sa zápas prevzal.**: no answer arrived;
+  confirming again sends the same request, so the match is taken over once.
+
 ## Moving a whole group
 Each table card names its groups (**Skupiny: Skupina A, Skupina B**), in the order the table plays them. The
 **Skupiny** panel lists them table by table, with the division, the matches left, **Rozohraná** once a match of the
@@ -82,6 +92,23 @@ admin's board follows by itself.
     same request, so it is made once.
 - A match that has no table yet is not on the board, so it cannot be moved from here.
 
+## Tap-to-confirm: refills and swaps waiting for you
+When the tournament's tap-to-confirm setting is on, the app does not fill a queue or swap a blocked first match by
+itself: it waits for you. A finished match still moves its queue up and calls the next match. With the setting off,
+nothing of this section is on the board.
+- **Doplnenie a výmeny radov** (**ČAKÁ NA POTVRDENIE**) lists everything waiting as one list, with how many changes wait
+  (**2 ZMENY**):
+  - a refill: the two players and **Doplniť do radu stola … · …. miesto**;
+  - a swap: the ready match's players and **Ide prvý na stole … (zo stola …) namiesto zápasu …**, with the blocked match.
+- **Potvrdiť priradenie** applies the whole list at once; the list and the board are read again afterwards.
+- **Zoznam sa medzitým zmenil.** Something changed the queues after the list was read (a match ended, a queue was
+  changed), so nothing was applied. The list is read again; check it and confirm again.
+- **Zoznam sa nepodarilo potvrdiť.** followed by the reason: the server refused. **Nevieme, či sa zoznam potvrdil.**: no
+  answer arrived; the list is read again, and confirming again sends the same request, so it is applied once.
+- **Nič nečaká na potvrdenie**: the mode is on and nothing waits.
+- The list is read again whenever a table changes, so it follows the hall by itself.
+- Switching the setting on or off is not on the board yet; switching it off applies everything that waits at once.
+
 ## Kept live
 - A point tapped by a referee shows on the table's card at once.
 - When a match starts or ends, a queue changes or a table changes, the board is read again within a moment.
@@ -95,9 +122,10 @@ admin's board follows by itself.
 - **Zatiaľ žiadne stoly**: the tournament has no tables yet; add them in the setup screen.
 
 ## Not on this board yet
-Tap-to-confirm and taking over a match come with their own issues.
+Taking over a match and the tap-to-confirm switch come with their own issues.
 
-(TAB-006 items 1 to 3, TAB-001 item 2, TAB-004: `apps/web/src/features/control-room/`; the server answers
+(TAB-006 items 1 to 3, TAB-001 item 2, TAB-004, TAB-003 item 4: `apps/web/src/features/control-room/`; the server answers
 `GET /api/admin/tables/board` (with each match's version), `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`,
-`PATCH /api/admin/tables/:id`, `POST /api/admin/tables/queue-changes` and `POST /api/admin/tables/group-moves`; TAB-007
-items 2 to 4: `GroupsPanel.tsx`.)
+`PATCH /api/admin/tables/:id`, `POST /api/admin/tables/queue-changes`, `POST /api/admin/tables/group-moves`,
+`GET /api/admin/tables/pending-moves` and `POST /api/admin/tables/pending-moves/confirm`; TAB-007 items 2 to 4:
+`GroupsPanel.tsx`; TAB-003 item 4: `PendingMovesPanel.tsx`.)

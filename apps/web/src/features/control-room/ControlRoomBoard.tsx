@@ -10,7 +10,10 @@ import { adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
 import { BoardFlagsSection } from './IssueFlagsPanel';
 import { flagsKey } from './flags-api';
+import { PendingMovesPanel } from './PendingMovesPanel';
+import { pendingMovesKey } from './pending-moves-api';
 import { TableServiceControl } from './TableServiceControl';
+import { MatchTakeoverControl } from './MatchTakeoverControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 import { QueuePanel } from './QueuePanel';
@@ -41,7 +44,9 @@ const STATUS_CLASS: Record<CardState, string> = {
  * IssueFlagsPanel) and each table can be taken out of service and back (TAB-001 item 2, TableServiceControl).
  * Queued matches are moved, reordered and swapped (TAB-004 AC1, TAB-006 item 3) in the queue panel (QueuePanel), and a
  * queued match dragged onto a table card goes to the end of that table's queue. Each card names its groups in play
- * order, and the groups panel (GroupsPanel) moves a whole group that has not started to another table (TAB-007).
+ * order, and the groups panel (GroupsPanel) moves a whole group that has not started to another table (TAB-007). In
+ * tap-to-confirm mode the waiting refills and swaps are listed with one confirm (TAB-003 item 4, PendingMovesPanel).
+ * The match in play on a card can be taken over by the admin after a confirmation (SCO-004 AC3, TAB-006 item 3, MatchTakeoverControl).
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -89,6 +94,8 @@ export function ControlRoomBoard() {
         void refetch({ cancelRefetch: false });
         // A flag raised or resolved sends the same table event (TAB-006 item 2): the flags are read again too.
         void queryClient.invalidateQueries({ queryKey: flagsKey() });
+        // Tap-to-confirm sends no event of its own: any board change may change the waiting list (TAB-003 item 4).
+        void queryClient.invalidateQueries({ queryKey: pendingMovesKey() });
       }, BOARD_RELOAD_DELAY_MS);
     }
   }, [tables, entries, refetch, queryClient]);
@@ -105,6 +112,7 @@ export function ControlRoomBoard() {
     if (connection.connected && !wasConnected.current) {
       void refetch({ cancelRefetch: false });
       void queryClient.invalidateQueries({ queryKey: flagsKey() });
+      void queryClient.invalidateQueries({ queryKey: pendingMovesKey() });
     }
     wasConnected.current = connection.connected;
   }, [connection.connected, refetch, queryClient]);
@@ -172,6 +180,7 @@ export function ControlRoomBoard() {
         </ul>
         <BoardFlagsSection pollMs={offline ? BOARD_POLL_MS : false} />
         <GroupsPanel tables={tables} mover={mover} />
+        <PendingMovesPanel tables={tables} pollMs={offline ? BOARD_POLL_MS : false} />
         <QueuePanel tables={tables} changer={changer} dragged={dragged} onDrag={setDragged} />
       </>
     );
@@ -275,6 +284,7 @@ function TableCard({
           {t('groups.onCard', { names: (table.groups ?? []).map((group) => groupText(t, group)).join(', ') })}
         </p>
       )}
+      {current && <MatchTakeoverControl match={current} label={table.label} />}
       <TableServiceControl table={table} />
     </li>
   );

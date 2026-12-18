@@ -228,3 +228,40 @@
   .public-qualifier-label { font-size: 10px; }
   .standings-player em, .standings-tie-mark { font-size: 9px; }
 }
+
+/*
+ * Tables tab (DSH-002, #326). Ported from the prototype (app/globals.css: .table-view-grid, .table-card, .table-number,
+ * .table-state, .table-match-player, .table-card-footer, .available-table), phone first: the prototype's desktop grid
+ * is the 621 px rule below. One card per table: status, the match in play with its sets and the points of the set in
+ * play, and the next match of the table's queue (.table-next, composed from the card footer).
+ */
+.table-view-grid { list-style: none; display: grid; grid-template-columns: 1fr; gap: 8px; margin: 0; padding: 10px; }
+.table-view-item { min-width: 0; }
+.table-card { height: 100%; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 7px; padding: 10px 11px; background: var(--background); }
+.table-card-live { border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 4%, transparent), var(--background) 48%); }
+.table-card-top { display: flex; align-items: center; gap: 8px; }
+.table-number { margin: 0; color: var(--foreground); font: 700 15px 'Geist Mono', monospace; letter-spacing: -.06em; }
+.table-state { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font: 650 7px 'Geist Mono', monospace; letter-spacing: .08em; }
+.table-state.live { color: var(--primary); }
+.table-state.available { color: var(--success); }
+.table-state.out { color: var(--muted-foreground); }
+.table-state .live-pulse { width: 6px; height: 6px; }
+.table-current { display: flex; flex-direction: column; gap: 6px; }
+.table-match-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
+.table-match-player strong { color: var(--primary); font: 700 12px 'Geist Mono', monospace; }
+.muted-player { color: var(--muted-foreground); }
+.table-set { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .04em; }
+.available-table { min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted-foreground); font-size: 11px; }
+.empty-table-icon { width: 29px; height: 29px; display: grid; place-items: center; margin-bottom: 3px; border-radius: 50%; color: var(--success); background: color-mix(in srgb, var(--success) 8%, transparent); }
+.empty-table-icon svg { width: 14px; height: 14px; }
+.table-next { margin-top: auto; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 8px; }
+.table-next-label { color: var(--muted-foreground); font: 550 8px 'Geist Mono', monospace; letter-spacing: .04em; }
+.table-next-players { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 11px; }
+.table-next-players i { color: var(--muted-foreground); font-style: normal; }
+.table-called { padding: 1px 5px; border-radius: 4px; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); font: 700 8px 'Geist Mono', monospace; }
+@media (min-width: 621px) {
+  .table-view-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; padding: 16px; }
+  .table-number { font-size: 17px; }
+  .table-state { font-size: 8px; }
+  .table-match-player { font-size: 13px; }
+}
