@@ -136,3 +136,22 @@ export function countText(count: MatchCount): string {
 
 /** The seed as the prototype shows it: two digits ("01"). */
 export const seedLabel = (seed: number) => String(seed).padStart(2, '0');
+
+/**
+ * BRK-002 item 1: the client-side limit of the qualifier rule, mirroring the server's (`setQualifiersRule`): per group no
+ * more than the largest group, a total no more than the players. The qualifiers view carries the group sizes, which still
+ * count a withdrawn player (BRK-002 Default), so this limit can be looser than the server's active-player count; the
+ * server's 400 on `count` stays the check.
+ */
+export function ruleLimit(view: QualifiersView, mode: QualifiersView['rule']['mode']): number {
+  const sizes = view.cutLine.groups.map((g) => g.size);
+  return mode === 'per_group' ? Math.max(0, ...sizes) : sizes.reduce((sum, n) => sum + n, 0);
+}
+
+/**
+ * The rule cannot change once the playoff has begun (`setQualifiersRule` answers 409 `stage`): the bracket is confirmed,
+ * or a decider for the last spot has created its matches.
+ */
+export function ruleReadOnly(view: QualifiersView): boolean {
+  return view.status === 'confirmed' || (view.lastSpotTie?.decider?.matchIds.length ?? 0) > 0;
+}

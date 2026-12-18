@@ -78,7 +78,15 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const undoWaiting = s.undoWaiting;
   const confirmed = state.confirmed;
   // SCO-009 AC1, AC2: the one-minute timeout; its end time is the server's and the countdown is full-screen.
-  const tmo = useTimeout({ matchId, version: confirmed?.version, nextSeq: s.nextSeq, idle: s.actionIdle, seqUsed: s.seqUsed });
+  // SCO-013 AC4: the first list of this screen says whether a timeout runs; a reloaded phone counts down from its end.
+  const tmo = useTimeout({
+    matchId,
+    version: confirmed?.version,
+    nextSeq: s.nextSeq,
+    idle: s.actionIdle,
+    seqUsed: s.seqUsed,
+    listedEndsAt: s.loaded ? (match?.score?.timeoutEnd ?? null) : undefined,
+  });
   // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
   const frozen = tmo.unresolved;
   const pendingCount = state.queue.length;

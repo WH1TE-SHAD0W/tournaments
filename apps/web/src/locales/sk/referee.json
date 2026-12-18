@@ -182,6 +182,27 @@
     "finish_unsure": "Pri uložení výsledku nevieme, či prebehlo. Skontroluj zoznam zápasov.",
     "leave_finish": "Uloženie výsledku ešte nepotvrdil server."
   },
+  "correction": {
+    "open": "Opraviť skóre",
+    "section_heading": "Dokončené zápasy",
+    "section_hint": "Výsledok môžeš opraviť, kým admin neukončí etapu.",
+    "title": "Opraviť skóre setu",
+    "intro": "Uprav skóre uloženého setu. Zmena sa uloží do záznamu s tvojím menom.",
+    "set_label": "SET",
+    "set_option": "Set {{n}}",
+    "score_error": "Skóre musí byť celé číslo od 0 do 30.",
+    "confirm": "Uložiť opravu",
+    "sending": "Odosiela sa…",
+    "retry": "Odoslať znova",
+    "cancel": "Zrušiť",
+    "no_answer": "Odpoveď servera neprišla. Oprava ostala; odošli ju znova.",
+    "stale": "Zápas sa medzitým zmenil. Skontroluj skóre a ulož opravu znova.",
+    "invalid_score": "Skóre nie je platný výsledok zápasu. Skontroluj sety a počet víťazných setov.",
+    "not_possible": "Opravu teraz nie je možné uložiť: etapa sa skončila alebo zápas už nie je dokončený. Zoznam sa obnovil.",
+    "winner_blocked": "Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.",
+    "other": "Opravu sa nepodarilo uložiť. Skús to znova.",
+    "done": "Oprava je uložená. Set {{n}} je {{a}}–{{b}}."
+  },
   "walkover": {
     "open": "Kontumácia",
     "title": "Zaznamenať kontumáciu",

@@ -79,8 +79,8 @@ Everything needed to set up, run and close the event, for two admin accounts.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10.
 
 ### ADM-007 Exports
-- **Status:** accepted
-- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); final-placings CSV and item 2 remain
+- **Status:** implemented
+- **Delivered by:** #193 (item 1 in part: the all-matches CSV `GET /api/admin/export/matches.csv`; item 3 for that export); #435 (item 1: the final-placings CSV per division `GET /api/admin/export/divisions/:divisionId/placings.csv`; item 3 for it); #436 (item 2: the results PDF per division `GET /api/admin/export/divisions/:divisionId/results.pdf`; item 3 for it), in `apps/server/src/modules/exports/`; the console screen is #442
 - **Acceptance:**
   1. CSV of the final placings per division, and CSV of all matches with players, set scores, status
      and winner; headers and values in Slovak, UTF-8 with diacritics intact.
@@ -91,7 +91,7 @@ Everything needed to set up, run and close the event, for two admin accounts.
 
 ### ADM-008 Printable diplomas
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #437 (items 1 and 2 on the server: the diplomas PDF of a division's top three, A4 portrait, `GET /api/admin/export/divisions/:divisionId/diplomas.pdf` in `apps/server/src/modules/exports/`); printing from the console (#444) remains
 - **Acceptance:**
   1. The admin prints diplomas for a division's placed players, in Slovak, with the tournament name,
      date, division, placing and player name.

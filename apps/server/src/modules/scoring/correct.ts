@@ -58,9 +58,10 @@ function stageOpenFor(matchStage: string): 'group_stage' | 'playoffs' {
  * (409 INVALID_STATE otherwise). A division lock (`lockDivisions`, the one `updateDivisionStage` takes) is taken before
  * the match is read, so a stage change cannot commit between the stage check and the write. The new sets must be valid under RUL-001 (`validateScore`) and must finish the match:
  * one side reaches the sets needed (400 VALIDATION_ERROR otherwise, nothing written). A correction that changes the
- * winner of a playoff or decider match is refused with 409 INVALID_STATE, and so is a group match's winner change once
- * the division has a playoff or decider match: the knock-on preview of SCO-012 item 3 is not built yet (#415). A group
- * match's standings otherwise follow the new result.
+ * winner of a playoff or decider match, and a group match's winner change once the division has a playoff or decider
+ * match, is refused with 409 CORRECTION_WINNER_BLOCKED: the knock-on preview of SCO-012 item 3 is not built yet (#415).
+ * A stage that is over is 409 INVALID_STATE, so the phone can tell the two apart. A group match's standings otherwise
+ * follow the new result.
  *
  * Writes: the set rows are replaced (the old start and end stamps are kept by index), the winner is set, the version is
  * raised (one guarded UPDATE). The match keeps the name of the referee who scored it. Then the table's `match` refresh (when the match
@@ -101,13 +102,13 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
   // knock-on preview exists (#415). A group match is refused the same way once any decider or playoff match of the
   // division exists, as playoffBegun(anyDecider) does for the advance rule (RUL-006).
   if (winnerId !== m.winnerId) {
-    if (m.stage !== 'group') throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+    if (m.stage !== 'group') throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
     const [later] = await tx
       .select({ id: matches.id })
       .from(matches)
       .where(and(eq(matches.divisionId, m.divisionId), ne(matches.stage, 'group')))
       .limit(1);
-    if (later) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
+    if (later) throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
   }
 
   // Writes from here on. The old sets are kept for the audit; each set keeps its old start and end stamps by index,

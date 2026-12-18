@@ -27,6 +27,8 @@ export async function loadRefereeMatches() {
 
 export type RefereeMatches = Awaited<ReturnType<typeof loadRefereeMatches>>;
 export type RefereeMatch = RefereeMatches['rest'][number];
+/** A completed match the referee may still correct (SCO-012 AC1); from the list's `completed` part. */
+export type RefereeCompletedMatch = RefereeMatches['completed'][number];
 
 export const refereeMatchesOptions = () =>
   queryOptions({
