@@ -95,10 +95,15 @@ server is the authority; the phone uses the same functions for prompts and offli
      places.
   4. Pre-assigned players (placed on purpose, for example two players in the same group) stay where
      they were placed.
+  5. Seeded players given to the draw are placed first, in snake order across the groups; then
+     pinned and pre-assigned players stay; the draw fills the rest at random.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. Snake order in item 2 settled by
   default as the usual way to spread seeds. 2026-12-14: owner's answer to `context.md` §8 item 13
   (#48, option b): no seeds; pre-assigned and pinned players stay, only the others are shuffled.
   Item 2 retired. 2026-12-15: item 1 implemented via `Rng` interface and Mulberry32 PRNG in #110.
+  2026-12-18: item 5 added on the owner's decision on #1104, 2026-12-18: seeds come back for the
+  players picked at division start only (DIV-011), using the snake order settled on 2026-12-14;
+  item 2 stays retired. `context.md` §8 item 13 is now out of date; the owner updates it.
 
 ### RUL-007 Standings points
 - **Status:** implemented
