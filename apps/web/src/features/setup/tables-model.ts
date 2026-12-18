@@ -1,3 +1,5 @@
+import { sortTablesByLabel } from '@tournaments/rules';
+
 /**
  * Pure rules for the tables panel (TAB-001 item 1): the limits, the label check, the order of the rows and the
  * count text. No I/O, no clock: the server decides what is saved; this only shows the same limits before a request.
@@ -9,8 +11,6 @@ export const MAX_TABLES = 10;
 /** A table label is trimmed and 1 to 40 characters (tables/validation.ts). */
 export const LABEL_MAX = 40;
 
-/** Natural order of labels: "Stôl 2" before "Stôl 10" (Slovak collation, numbers compared as numbers). */
-export const tableCollator = new Intl.Collator('sk', { numeric: true });
 
 export type TableStatus = 'free' | 'in_play' | 'out_of_service';
 
@@ -36,7 +36,7 @@ export function checkLabel(raw: string): { label: string; problem: LabelProblem 
 
 /** Sorted by the saved label, naturally; the id breaks a tie so the order is the same on every read. */
 export function sortTables<T extends { id: string; label: string }>(rows: readonly T[]): T[] {
-  return [...rows].sort((a, b) => tableCollator.compare(a.label, b.label) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return sortTablesByLabel(rows);
 }
 
 /**
