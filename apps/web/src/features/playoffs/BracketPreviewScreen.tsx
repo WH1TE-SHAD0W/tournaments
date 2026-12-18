@@ -16,6 +16,7 @@ import { FinalPlacingsPanel } from './FinalPlacingsPanel';
 import { PlayoffMatchesPanel } from './PlayoffMatchesPanel';
 import { QualifierRuleForm } from './QualifierRuleForm';
 import { QualifiersPanel } from './QualifiersPanel';
+import { StraightBracketPreview } from './StraightBracketPreview';
 import { TieNotice, TieResolution } from './TieResolution';
 import { UnplayedMatchesPanel } from './UnplayedMatchesPanel';
 import {
@@ -36,7 +37,8 @@ const MODES: readonly BracketMode[] = ['byes', 'play_in'];
 /**
  * The admin bracket preview (BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
  * `BracketView` (admin-screens.tsx): the toolbar with the division filter, then one division's section. The prototype's
- * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results. Once the bracket is
+ * seed swap is left out here: BRK-004 item 2 is retired, the seeds come only from the group results; a division straight
+ * to its bracket (no groups) has its own preview with the draw and the swap (`StraightBracketPreview`, #893). Once the bracket is
  * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel). While the
  * group stage is not complete, the unplayed group matches can be forced (BRK-001 item 2, UnplayedMatchesPanel).
  */
@@ -194,6 +196,8 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
 
   const view = qualifiersQuery.data;
   const preview = previewQuery.data;
+  // DIV-005 item 4 (#893): no group stage; the seed order is drawn here (BRK-004 items 4 to 6).
+  if (preview.straight) return <StraightBracketPreview divisionId={divisionId} divisionName={divisionName} preview={preview} />;
   if (view.status === 'no_groups') return <EmptyState title={t('preview.noGroupsTitle')} detail={t('preview.noGroupsDetail')} />;
 
   const tieOpen = lastSpotTieOpen(view);

@@ -50,7 +50,20 @@ the final placings. The public **Play-off** tab draws the same bracket for spect
   complete again.
 - **Náhľad pavúka sa nepodarilo načítať** or **Umiestnenia sa nepodarilo načítať**: press **Skúsiť znova**.
 
+## Straight to the bracket
+A division of 2 to 5 players whose **Malá kategória** choice is **Rovno do pavúka** plays no groups (DIV-005 item 4).
+1. Start it on the divisions screen (**Spustiť kategóriu**). The confirmation says no groups are made; registration closes.
+2. Press **Otvoriť pavúk** on its card. With no group results the seed order is a random draw: press **Vylosovať
+   nasadenie**. The draw is written to the audit log; **Vylosovať znova** draws a fresh order until you confirm.
+3. Check **Poradie nasadenia** and the bracket. Seed 1 meets the lowest seed; pick **Voľné žreby** or **Predkolo** as for any
+   bracket. With 4 or 5 players there is a third-place match; with 2 or 3 there is none.
+4. **Výmena nasadenia**: pick two seeds and press **Vymeniť nasadenie** to swap their players (to give a player the
+   bye, swap them with the seed that has it). Each swap is audited.
+5. **Potvrdiť pavúk** creates the matches. Swaps still work after it, until a bracket match starts or is finished;
+   then the screen says **Pavúk je zamknutý** and the server refuses a swap (409 `MATCH_LOCKED`). If that match goes
+   back to not started and no other bracket match has started, swaps work again.
+6. A player who joins or leaves after the draw: draw again before confirming.
+
 ## Not built yet
-- Straight to the bracket for a division under 6 players (#893).
 - The screen to force a group stage complete (#428).
 - The live match and the finalists' paths highlighted on the public bracket (#440); the bracket on the TV (#439).

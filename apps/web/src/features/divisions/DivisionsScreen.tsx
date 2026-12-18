@@ -1,4 +1,5 @@
 import './divisions.css';
+import { goesStraight } from './stage-model';
 import '../admin/admin-dialog.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -432,6 +433,7 @@ export function DivisionsScreen() {
           busy={stage.stageBusy}
           onCancel={stage.closeStageDialog}
           onConfirm={stage.confirmStage}
+          straight={goesStraight(stage.stageDivision)}
         />
       )}
 

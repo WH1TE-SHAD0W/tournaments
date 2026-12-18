@@ -9,8 +9,11 @@ export function ConfirmBracketDialog({
   error,
   onCancel,
   onConfirm,
+  finalText,
 }: {
   modeName: string;
+  /** What can no longer change afterwards; a straight division's bracket still takes swaps (BRK-004 item 5). */
+  finalText?: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
@@ -31,7 +34,7 @@ export function ConfirmBracketDialog({
       onConfirm={onConfirm}
     >
       <p>{t('confirm.dialogMatches')}</p>
-      <p>{t('confirm.dialogFinal')}</p>
+      <p>{finalText ?? t('confirm.dialogFinal')}</p>
     </PlayoffsConfirmDialog>
   );
 }

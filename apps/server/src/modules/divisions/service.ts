@@ -408,6 +408,24 @@ function refuseStraightToBracket(div: Pick<Division, 'smallDivisionChoice'>, pla
   }
 }
 
+/**
+ * DIV-005 item 4 (#893): the division goes straight to its bracket: its stored choice is `straight_to_bracket` and it
+ * has no groups. Its bracket is drawn in the playoffs module (BRK-004 items 4 to 6); here it only starts and moves on
+ * without groups.
+ */
+export async function goesStraightToBracket(tx: Db, div: Pick<Division, 'id' | 'smallDivisionChoice'>): Promise<boolean> {
+  if (div.smallDivisionChoice !== 'straight_to_bracket') return false;
+  const [anyGroup] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.divisionId, div.id)).limit(1);
+  return !anyGroup;
+}
+
+/** DIV-005 item 4 Default: a straight-to-bracket start needs 2 to 5 active players; otherwise 409 and nothing changes. */
+async function assertStraightStartSize(tx: Db, div: Division): Promise<number> {
+  const active = (await getAdminPlayers(tx, { status: 'active' }, div.tournamentId)).filter((p) => p.divisionId === div.id).length;
+  if (active < 2 || active >= SMALL_DIVISION_LIMIT) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'smallDivisionChoice');
+  return active;
+}
+
 /** Loads a division for a group/pin change and refuses when its groups are locked (DIV-006 AC2). */
 async function loadDivisionForPins(tx: Db, divisionId: string): Promise<Division> {
   await lockDivisionGroups(tx, divisionId);
@@ -979,7 +997,11 @@ export function createDivisionsService(): DivisionsService {
         }
 
         // The groups lock only through the lock endpoint (DIV-008); group_stage and later need locked groups.
-        if (targetIndex >= validStages.indexOf('group_stage') && targetIndex > currentIndex) {
+        // DIV-005 item 4 (#893): a division straight to its bracket has no groups; it moves on to its playoffs (BRK-001
+        // item 3, through `confirmBracket`) without a group stage.
+        const straight = await goesStraightToBracket(tx as unknown as Db, current);
+        if (straight && input.stage === 'group_stage') throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+        if (!straight && targetIndex >= validStages.indexOf('group_stage') && targetIndex > currentIndex) {
           const stageGroups = await tx.select().from(groups).where(eq(groups.divisionId, id));
           if (stageGroups.length === 0 || stageGroups.some((g) => !g.locked)) {
             throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
@@ -1000,7 +1022,9 @@ export function createDivisionsService(): DivisionsService {
         if (isStarting) {
           const playersList = await getAdminPlayers(tx as unknown as Db, { status: 'active' }, current.tournamentId);
           const divisionPlayers = playersList.filter((p) => p.divisionId === id);
-          if (divisionPlayers.length > 0) {
+          if (straight) {
+            await assertStraightStartSize(tx as unknown as Db, current);
+          } else if (divisionPlayers.length > 0) {
             // Keep every existing place; only players without one are drawn in.
             await generateDivisionGroupsAndDraw(tx as unknown as Db, current, {}, ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw');
           }
@@ -1048,6 +1072,27 @@ export function createDivisionsService(): DivisionsService {
 
         if (current.stage !== 'pool') {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
+        }
+
+        // DIV-005 item 4 (#893): straight to the bracket: no groups and no group matches. The division starts and its
+        // bracket preview opens (BRK-004 item 4); the draw is the admin's next step there.
+        if (await goesStraightToBracket(tx as unknown as Db, current)) {
+          const playerCount = await assertStraightStartSize(tx as unknown as Db, current);
+          const startTime = current.startTime ?? new Date();
+          await tx.update(divisions).set({ stage: 'started', startTime }).where(eq(divisions.id, divisionId));
+          const [afterState] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
+          await auditService.record(tx as unknown as Db, {
+            who: actorWho,
+            what: 'division.start',
+            before: current as unknown as Record<string, unknown>,
+            after: { ...(afterState as unknown as Record<string, unknown>), groupCount: 0, playerCount, straightToBracket: true },
+          });
+          return {
+            division: afterState,
+            groups: [],
+            memberships: [],
+            lockedSummary: { groupsLocked: false, registrationClosed: true, startTimeRecorded: true },
+          };
         }
 
         // A drawn division keeps every group and place and only gets its unplaced players spread in;

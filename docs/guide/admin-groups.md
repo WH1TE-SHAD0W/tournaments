@@ -7,10 +7,10 @@ the groups of one division (DIV-007), and for locking the groups and reading the
 ## Small divisions (under 6 players)
 - When a division has fewer than 6 active players, the board shows **Malá kategória** with two choices:
   **Jedna skupina** (one group with every player) or **Rovno do pavúka** (straight to the bracket).
-- The chosen one is shown as pressed and saved at once. **Rovno do pavúka** is shown disabled with a hint until #893 is built and the owner decides how a bracket without groups is seeded; **Jedna skupina** stays selectable.
+- The chosen one is shown as pressed and saved at once. Both can be chosen. **Rovno do pavúka** plays no groups: after the start the seed order is drawn in the bracket (see [playoffs.md](playoffs.md#straight-to-the-bracket)).
 - From 6 players on the choice is no longer offered, and the server refuses it once the groups are locked.
-- A draw with **Jedna skupina** puts every player into one group. If the saved choice is **Rovno do pavúka**, the draw
-  and the start refuse with a message that says to choose **Jedna skupina**.
+- A draw with **Jedna skupina** puts every player into one group. If the saved choice is **Rovno do pavúka**, no groups
+  are drawn (the group draw says so); start the division and go on in the bracket. The start needs 2 to 5 active players.
 - If saving fails, the board keeps the choice that was saved before and shows the reason.
 - A player placed by hand before the choice is saved is not lost: the draw with **Jedna skupina** puts every player into the one group, and no second group is left behind.
 

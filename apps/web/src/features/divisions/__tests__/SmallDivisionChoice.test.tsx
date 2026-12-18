@@ -60,13 +60,14 @@ describe('DIV-005 item 3: small-division choice panel', () => {
     expect(straight.className).toContain('small-division-choice-button');
   });
 
-  it('DIV-005 item 3: "Rovno do pavúka" is disabled with a hint until a bracket without groups exists', async () => {
-    fakeFetch({ playerCount: 5, saved: 'straight_to_bracket' });
+  it('DIV-005 item 4: "Rovno do pavúka" can be chosen, with a hint that the draw follows in the bracket (#893)', async () => {
+    const { patches } = fakeFetch({ playerCount: 5, saved: 'one_group' });
     renderPanel();
     const straight = await screen.findByRole('button', { name: 'Rovno do pavúka' });
-    expect(straight).toBeDisabled();
-    expect(screen.getByText('Rovno do pavúka zatiaľ nejde žrebovať ani spustiť, kým nie je hotový pavúk bez skupín. Vyberte Jedna skupina.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Jedna skupina' })).toBeEnabled();
+    expect(straight).toBeEnabled();
+    expect(screen.getByText('Rovno do pavúka: bez skupín, nasadenie určí žreb. Po spustení kategórie pokračujete v pavúku.')).toBeInTheDocument();
+    fireEvent.click(straight);
+    await waitFor(() => expect(patches).toHaveLength(1));
   });
 
   it('DIV-005 item 3: a 520 answer is retried with the same request id', async () => {

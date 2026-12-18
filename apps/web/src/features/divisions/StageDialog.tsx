@@ -24,10 +24,13 @@ export function StageDialog({
   busy,
   onCancel,
   onConfirm,
+  straight = false,
 }: {
   divisionId: string;
   name: string;
   move: SentMove;
+  /** DIV-005 item 4 (#893): the division goes straight to its bracket, so a start creates no groups. */
+  straight?: boolean;
   /** The text of a lost answer, or null. Other refusals close the dialog and show their text on the page. */
   failure: string | null;
   busy: boolean;
@@ -55,6 +58,7 @@ export function StageDialog({
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
     'start.draws': t('screen.stage.dialog.start.draws'),
+    'start.straight': t('screen.stage.dialog.start.straight'),
     'start.registration': t('screen.stage.dialog.start.registration'),
     'start.time': t('screen.stage.dialog.start.time'),
     'start.stillEditable': t('screen.stage.dialog.start.stillEditable'),
@@ -141,7 +145,7 @@ export function StageDialog({
               ))}
             </>
           )}
-          {confirmLines(move).map((line) => (
+          {confirmLines(move, straight).map((line) => (
             <li key={line}>{lineText[line]}</li>
           ))}
         </ul>
