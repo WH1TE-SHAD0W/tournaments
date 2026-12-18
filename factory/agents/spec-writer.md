@@ -42,7 +42,8 @@ format, and the format is checked by CI.
    until then, check by hand that every ID is unique and every requirement has Status, Delivered by
    and Acceptance, and say so.
 5. **Commit** only `docs/specs/` (`docs(specs): …`, `Refs #N`) on the branch you were given. Never
-   push.
+   push. Its PR ends `Closes #N` when the spec is all the issue asks; when the issue stays open
+   (an epic, or a feature whose code comes later) it ends `Refs #<N>` on a `docs/<N>-…` branch.
 
 ## Boundaries
 1. Never write outside `docs/specs/`. Never touch code, tests, other docs, `context.md` or ADRs.
