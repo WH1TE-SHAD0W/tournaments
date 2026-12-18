@@ -73,6 +73,7 @@ async function readTables<T>(
           pointsB: liveMatchStates.pointsB,
           currentSet: liveMatchStates.currentSet,
           firstServer: liveMatchStates.firstServer,
+          startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
         })
         .from(matches)

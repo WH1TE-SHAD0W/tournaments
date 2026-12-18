@@ -80,15 +80,16 @@
 }
 
 /* The two panels fill the screen: stacked on a phone, side by side on a wider screen. */
+/* SCO-015 AC5: the panels stand side by side on every screen, left and right as the players stand at the table. */
 .ref-player-panels {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 8px;
 }
 
 .ref-score-player {
-  min-height: max(150px, calc((100dvh - 330px) / 2));
+  min-height: max(220px, calc(100dvh - 330px));
   width: 100%;
   display: flex;
   flex-direction: column;

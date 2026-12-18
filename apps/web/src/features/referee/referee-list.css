@@ -116,3 +116,19 @@
 .ref-public-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
 /* The sheet close button is 46 px square: a 44 px box lays out as 43.99 px at some sizes (SCO-003 item 4). */
 .ref-sheet-close { width: 46px; height: 46px; }
+
+/* SCO-015: the start sheet's two sides, the swap button and the first-server circles (composed from the
+   selection accent of .ref-winner-select; filled circle = serves first, like the ball). */
+.ref-sides { margin: 0; border: 0; padding: 0; }
+.ref-sides legend { margin-bottom: 7px; color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; }
+.ref-sides-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.ref-side { min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--border); border-radius: 5px; padding: 10px 8px; color: var(--foreground); background: var(--background); text-align: center; cursor: pointer; }
+.ref-side-selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary), transparent 92%); }
+.ref-side-place, .ref-side-serve { color: var(--muted-foreground); font: 650 8px 'Geist Mono', monospace; letter-spacing: .08em; }
+.ref-side-name { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.ref-side-selected .ref-side-name { color: var(--primary); }
+.ref-serve-ball { appearance: none; -webkit-appearance: none; width: 44px; height: 44px; margin: 0; border: 2px solid var(--muted-foreground); border-radius: 50%; background: transparent; cursor: pointer; }
+.ref-serve-ball:checked { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--primary), white 25%); }
+.ref-serve-ball:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 3px; }
+.ref-sides-swap { align-self: center; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--foreground); background: var(--card, var(--background)); }
+.ref-sides-swap svg { width: 18px; height: 18px; }

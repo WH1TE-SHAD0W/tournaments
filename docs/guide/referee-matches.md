@@ -21,8 +21,14 @@ The list updates by itself when a match changes on another phone. If the connect
 1. Type your name (1 to 40 characters). The name is saved on the match and remembered on this phone. Once the
    match has started, the name is public: the public site's table data and the TV show it with the match (SCO-003
    item 3). Before the start, and for matches still waiting in a queue, no referee name is shown.
-2. Choose who serves first.
-3. Tap **Začať zápas**.
+2. Set the sides as the players stand at the table: the left column is your left (**VĽAVO**), the right
+   column your right (**VPRAVO**). Player A starts on the left; **Vymeniť strany hráčov** (the arrows between
+   the columns) swaps them (SCO-015).
+3. Circle who serves first: tap the **PODANIE** circle under that player. Neither circle is filled at first, and
+   **Začať zápas** stays greyed out until one is.
+4. Tap **Začať zápas**. The sides are saved with the match: the scoring screen, the public site and the TV show
+   the players on the same sides, and they change sides after every finished set (an undo that reopens a set
+   changes them back), and in the deciding set once more when a player reaches 5 points.
 
 If another phone has already started the match, or the table or a player is busy elsewhere, the
 match is not started, the sheet closes and the list says why. If the server's answer does not arrive,
