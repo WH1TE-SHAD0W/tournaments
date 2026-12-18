@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Hono } from 'hono';
+import { Hono, type Env, type Schema } from 'hono';
 import { createApp } from '../app.js';
 import { createTestDatabase, type TestDatabase } from './test-db.js';
 import { ERROR_CODES, registerErrorHandlers } from './errors.js';
@@ -31,7 +31,7 @@ afterAll(async () => {
 });
 
 /** One router behind the shared handler, with a reporter that counts and a log reporter that records lines. */
-function mount(path: string, router: Hono) {
+function mount<E extends Env, S extends Schema, B extends string>(path: string, router: Hono<E, S, B>) {
   const reported: unknown[] = [];
   const lines: string[] = [];
   const logReporter = createLogReporter(createLogger((line) => lines.push(line)));

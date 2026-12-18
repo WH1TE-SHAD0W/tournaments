@@ -47,7 +47,9 @@ export interface SweepRoute {
  */
 export const SWEEP_ROUTES: SweepRoute[] = [
   // Public dashboard (DSH) and TV.
-  { path: '/', audience: 'public', url: () => '/', landsOn: /\/tables$/ },
+  // Start page and tournament list (DSH-008, DSH-009).
+  { path: '/', audience: 'public', url: () => '/', ready: (p) => p.locator('h1') },
+  { path: '/turnaje', audience: 'public', url: () => '/turnaje', ready: (p) => p.locator('h1') },
   { path: '/tables', audience: 'public', url: () => '/tables', ready: (p) => p.locator('h1') },
   { path: '/groups', audience: 'public', url: () => '/groups', ready: (p) => p.locator('h1') },
   { path: '/matches', audience: 'public', url: () => '/matches', ready: (p) => p.locator('h1') },

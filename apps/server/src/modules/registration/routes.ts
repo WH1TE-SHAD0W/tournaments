@@ -10,6 +10,8 @@ import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type Ide
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { MatchBusyError } from '../scoring/service.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
+import { checkRegistrationKey, contactFieldsOf } from './registration-key.js';
+import { routeTournament, routeTournamentId, scopeConsoleToTournament, scopePublicToTournament } from '../../lib/tournament-scope.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
 import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
@@ -37,23 +39,26 @@ function actorOf(c: Context): string {
 export function createRegistrationRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
 
+  // ADM-011 items 3 and 4 (#1027): under `/t/:tournamentId/players` only the owner or a platform admin gets in,
+  // and every service call below is scoped to that tournament (`routeTournamentId`).
   return new Hono()
+    .use('*', scopeConsoleToTournament(db))
     .get('/', async (c) => {
       const status = c.req.query('status');
       const divisionId = c.req.query('divisionId');
       const q = c.req.query('q');
-      const playersList = await getAdminPlayers(db, { status, divisionId, q });
+      const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
       return c.json({ players: playersList });
     })
     // REG-004 AC2: registered before '/:id' routes so 'duplicates' is never read as an id.
     .get('/duplicates', async (c) => {
-      return c.json({ pairs: await listDuplicatePairs(db) });
+      return c.json({ pairs: await listDuplicatePairs(db, routeTournamentId(c)) });
     })
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
         const body = addPlayerSchema.parse(await c.req.json());
         const actorWho = actorOf(c);
-        const result = await addPlayerByHand(db, body, actorWho);
+        const result = await addPlayerByHand(db, body, actorWho, false, routeTournamentId(c));
         return c.json(result, 201);
       } catch (err) {
         // AC: REGISTRATION_FULL (409) and other AppErrors reach the admin with their status, code and field.
@@ -70,7 +75,7 @@ export function createRegistrationRoutes(db: Db) {
         // The parsed body: the schema turns a blank age, sex, phone or email into null (PRV-003).
         const body = editPlayerSchema.parse(await c.req.json());
         const actorWho = actorOf(c);
-        const updated = await editPlayer(db, playerId, body, actorWho);
+        const updated = await editPlayer(db, playerId, body, actorWho, routeTournamentId(c));
         if (!updated) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
@@ -87,7 +92,7 @@ export function createRegistrationRoutes(db: Db) {
       const playerId = c.req.param('id');
       try {
         const actorWho = actorOf(c);
-        const result = await withdrawPlayer(db, playerId, actorWho);
+        const result = await withdrawPlayer(db, playerId, actorWho, routeTournamentId(c));
         if (!result) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
@@ -114,6 +119,7 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const body = (await c.req.json()) as { keepId: string; removeId: string };
         const result = await mergePlayers(db, body.keepId, body.removeId, actorOf(c), {
+          tournamentId: routeTournamentId(c),
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
           idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
         });
@@ -135,6 +141,7 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const body = deletePlayerSchema.parse(await c.req.json());
         const result = await deletePlayerData(db, c.req.param('id'), body.version, actorOf(c), {
+          tournamentId: routeTournamentId(c),
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
           idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
         });
@@ -150,7 +157,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/:id/accept', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
       const playerId = c.req.param('id');
       try {
-        const accepted = await acceptPlayer(db, playerId, actorOf(c));
+        const accepted = await acceptPlayer(db, playerId, actorOf(c), routeTournamentId(c));
         if (!accepted) {
           return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
         }
@@ -168,7 +175,7 @@ export function createRegistrationRoutes(db: Db) {
     .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
         const body = await c.req.json();
-        const rows = await previewBulkImport(db, body.content, { parentConfirmed: body.parentConfirmed === true });
+        const rows = await previewBulkImport(db, body.content, { parentConfirmed: body.parentConfirmed === true, tournamentId: routeTournamentId(c) });
         return c.json({ rows });
       } catch (err) {
         if (err instanceof AppError) {
@@ -185,6 +192,7 @@ export function createRegistrationRoutes(db: Db) {
         const requestId = c.req.header('x-request-id') || c.req.query('requestId');
         const result = await executeBulkImport(db, body.content, actorWho, {
           parentConfirmed: body.parentConfirmed === true,
+          tournamentId: routeTournamentId(c),
           requestId,
           idempotency: { service: c.get('idempotencyService' as never) as IdempotencyService, route: routeKey(c.req.method, c.req.path) },
         });
@@ -219,12 +227,26 @@ export function createPublicRegistrationRoutes(db: Db) {
   const rateLimit = createRateLimitMiddleware(db, { max: registrationRateLimit(), windowMs: 10 * 60 * 1000 });
   const replayFirst = createReplayMiddleware(db);
 
+  // REG-001 item 5, REG-003 item 5 (#1027): under `/api/public/t/:tournamentId/register` the window, the key, the
+  // contact fields and the new player all belong to that tournament; a key of another tournament is a wrong key.
+  // The old `/api/register` mount (no id) still acts on the current tournament until #1026 removes it.
+  const keyCheck = async (c: Context, key: string | undefined) => {
+    const tournament = routeTournament(c);
+    if (!tournament) return verifyRegistrationKey(db, key);
+    return checkRegistrationKey(tournament, key);
+  };
+  const fieldsOf = async (c: Context) => {
+    const tournament = routeTournament(c);
+    return tournament ? contactFieldsOf(tournament) : getContactFields(db);
+  };
+
   return new Hono()
+    .use('*', scopePublicToTournament(db))
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
       const t = c.req.query('t');
-      const { open, valid } = await verifyRegistrationKey(db, t);
+      const { open, valid } = await keyCheck(c, t);
       // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
-      const fields = valid ? await getContactFields(db) : { phone: false, email: false };
+      const fields = valid ? await fieldsOf(c) : { phone: false, email: false };
       return c.json({ open, valid, fields });
     })
     .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
@@ -238,22 +260,24 @@ export function createPublicRegistrationRoutes(db: Db) {
           return errorResponse(c, 403, ERROR_CODES.TURNSTILE_FAILED);
         }
 
-        const { open, valid } = await verifyRegistrationKey(db, registrationKey);
+        const { open, valid } = await keyCheck(c, registrationKey);
         if (!open || !valid) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
         // REG-002 AC1: a contact field the admin has not enabled is refused with its name.
-        const enabled = await getContactFields(db);
+        const enabled = await fieldsOf(c);
         if (playerData.phone != null && !enabled.phone) {
           return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, 'phone');
         }
         if (playerData.email != null && !enabled.email) {
           return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, 'email');
         }
-        const result = await registerPlayer(db, playerData);
+        const result = await registerPlayer(db, playerData, routeTournamentId(c));
         // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.
         const { isDuplicate: _flag, ...publicPlayer } = result.player;
-        return c.json({ ...result, player: publicPlayer }, 201);
+        // REG-003 item 1: the personal link lives under this tournament (`/t/<id>/player?token=`).
+        const tournamentId = routeTournamentId(c);
+        return c.json({ ...result, player: publicPlayer, ...(tournamentId ? { tournamentId } : {}) }, 201);
       } catch (err: unknown) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);

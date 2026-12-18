@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
+import { createDivisionsRoutes } from '../divisions/routes.js';
+import { createRegistrationRoutes } from '../registration/routes.js';
 import { requireTournamentAccess, type TournamentEnv } from '../../lib/tournament-access.js';
 
 /**
@@ -11,5 +13,8 @@ import { requireTournamentAccess, type TournamentEnv } from '../../lib/tournamen
  * audit, exports, matches); app.ts mounts this router once.
  */
 export function createTournamentScopedRoutes(db: Db) {
-  return new Hono<TournamentEnv>().use('*', requireTournamentAccess(db));
+  return new Hono<TournamentEnv>()
+    .use('*', requireTournamentAccess(db))
+    .route('/players', createRegistrationRoutes(db))
+    .route('/divisions', createDivisionsRoutes(db));
 }

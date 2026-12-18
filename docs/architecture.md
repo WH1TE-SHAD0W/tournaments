@@ -82,8 +82,8 @@ module copies.
 |---|---|---|
 | `auth` | Better Auth (admin e-mail and password), its four tables, the admin seed and CLI, the `/api/auth` gate (ADM-001) | `/api/auth` |
 | `tournament` | the one tournament: name, date, venue, settings, registration window and key, referee PIN, start and complete (ADM-002, ADM-004 for the PIN) | `/api/admin/tournament` |
-| `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players` |
-| `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions` |
+| `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players`; per tournament `/api/public/t/<id>/register`, `/api/admin/t/<id>/players` (ADM-011) |
+| `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
 | `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches` |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
@@ -132,6 +132,8 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006) |
 | `GET /api/register?t=` | whether the window is open and the key valid, and which contact fields the form shows (REG-001, REG-002) |
 | `POST /api/register` | register (body includes `t` and the Turnstile token); rate-limited per address (REG-002, PLT-004) |
+| `GET /api/public/t/:tournamentId/player?token=` | the same page, but only for a token of that tournament; any other is `404` (REG-003 item 5) |
+| `GET`, `POST /api/public/t/:tournamentId/register` | the same as `/api/register`, for that tournament's window and key only; another tournament's key is a wrong key (`403`) and an unknown tournament `404` (REG-001 item 5) |
 
 ### Admin sign-in (`/api/auth/*`, ADM-001)
 

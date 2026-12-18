@@ -25,7 +25,7 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   await page.route('**/api/config', (route) =>
     route.fulfill({ json: { turnstileSiteKey: null, sentryDsn: null } }),
   );
-  // `/` opens the public tables tab, whose header reads the tournament. Answer it too, or the dev
+  // `/tables` opens the public tables tab, whose header reads the tournament (`/` is the start page, DSH-008). Answer it too, or the dev
   // proxy's 500 (no API server here) lands in the console at a random moment.
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ json: { name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] } }),
@@ -33,7 +33,7 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   // The Tables tab (DSH-002) reads every table at start-up; with no tables there is nothing more to load.
   await page.route(/\/api\/public\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
 
-  const response = await page.goto('/');
+  const response = await page.goto('/tables');
   expect(response?.ok()).toBe(true);
 
   await expect(page.locator('#root')).toBeAttached();

@@ -9,6 +9,8 @@ import { validateRequest } from '../../lib/validator.js';
 import { getTableSnapshot, getTablesSnapshot, publicTableSnapshotSchema, tableIdParamSchema } from '../live/service.js';
 import type { Db } from '../../lib/db.js';
 import type { Logger } from '../../lib/logger.js';
+import { createPlayerPageRoutes } from './player-routes.js';
+import { createPublicRegistrationRoutes } from '../registration/routes.js';
 
 /**
  * Public read endpoints (PLT-002): no login, public fields only (PRV-001), never cached. Mounted at `/api/public`.
@@ -33,5 +35,8 @@ export function createPublicRoutes(db: Db, logger?: Logger) {
       publicRoute(publicBracketSchema, (c) => getPublicBracket(db, bracketQuerySchema.parse(c.req.query())), logger),
     )
     .get('/tables', publicRoute(publicTablesSchema, () => getTablesSnapshot(db), logger))
-    .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger));
+    .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger))
+    // REG-001 item 5, REG-003 item 5 (#1027): one tournament's registration form and personal link (DSH-001 item 6).
+    .route('/t/:tournamentId/register', createPublicRegistrationRoutes(db))
+    .route('/t/:tournamentId/player', createPlayerPageRoutes(db, logger));
 }
