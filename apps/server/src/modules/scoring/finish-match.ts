@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isMatchWon, matchWinner } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
+import type { DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
@@ -36,6 +37,58 @@ export interface FinishMatchResult {
   sets: [number, number];
   /** The confirmed sets, in order, with their points. */
   games: { index: number; pointsA: number; pointsB: number }[];
+}
+
+/** What the shared end of a match writes: the final status, the winner (a player id), the sets each side won and the audit. */
+export interface CloseMatchInput {
+  matchId: string;
+  tableId: string;
+  stage: string;
+  version: number;
+  status: 'completed' | 'retired';
+  winnerId: string;
+  winner: 'A' | 'B';
+  sets: [number, number];
+  /** The audit `who`: `referee: <name> (<device>)`. */
+  actor: string;
+  /** The match as it was before the change (audit `before`). */
+  before: { version: number; status: string; setsConfirmed: number };
+  /** The audit `what`: `match.finish` or `match.retire`. */
+  auditWhat: 'match.finish' | 'match.retire';
+}
+
+/**
+ * The shared end of a live match (SCO-007 AC2, SCO-010 item 2): writes the final status, the winner and the lock release
+ * (one guarded UPDATE), deletes the live row, frees the table and moves its queue up (`endMatchAtTable`), sends the
+ * `match` and `standings` (or `bracket`) refreshes on the table's channel, and writes one audit entry. Runs in the
+ * caller's transaction, after the caller has taken the queue lock and loaded the live match (`loadLiveMatch`).
+ */
+export async function closeLiveMatch(tx: DbTransaction, c: CloseMatchInput) {
+  const updated = await updateMatchGuarded(tx, c.matchId, c.version, {
+    status: c.status,
+    winnerId: c.winnerId,
+    lockDeviceId: null,
+    lockExpiry: null,
+  });
+  await tx.delete(liveMatchStates).where(eq(liveMatchStates.matchId, c.matchId));
+
+  // The queue move-up, after the final status is set (its doc comment). A table that is out of service stays so.
+  const end = await endMatchAtTable(tx, c.matchId, { actorWho: c.actor });
+
+  await emitMatchFinished(tx, c.tableId);
+  // A playoff match changes the bracket, not the group standings (screens reload each on its own refresh).
+  if (c.stage === 'playoff') await emitBracketChanged(tx, c.tableId);
+  else await emitStandingsChanged(tx, c.tableId);
+
+  await auditService.record(tx as unknown as Db, {
+    who: c.actor,
+    what: c.auditWhat,
+    matchId: c.matchId,
+    playerId: c.winnerId,
+    before: c.before,
+    after: { version: updated.version, status: c.status, winner: c.winner, sets: c.sets, tableFreed: end.freed },
+  });
+  return { updated };
 }
 
 /**
@@ -82,36 +135,27 @@ export async function finishMatch(db: Db, matchId: string, input: FinishMatchInp
       const winnerId = side === 1 ? players?.playerAId : players?.playerBId;
       if (!winnerId) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
 
-      const updated = await updateMatchGuarded(tx, matchId, input.version, {
-        status: 'completed',
-        winnerId,
-        lockDeviceId: null,
-        lockExpiry: null,
-      });
-      await tx.delete(liveMatchStates).where(eq(liveMatchStates.matchId, matchId));
-
-      const actor = `referee: ${m.referee_name ?? ''} (${input.deviceId})`;
-      // The queue move-up, after the final status is set (its doc comment). A table that is out of service stays so.
-      const end = await endMatchAtTable(tx, matchId, { actorWho: actor });
-
-      await emitMatchFinished(tx, tableId);
-      // A playoff match changes the bracket, not the group standings (screens reload each on its own refresh).
-      if (players?.stage === 'playoff') await emitBracketChanged(tx, tableId);
-      else await emitStandingsChanged(tx, tableId);
-
       const sets: [number, number] = [
         before.sets.filter((x) => x.player1Points > x.player2Points).length,
         before.sets.filter((x) => x.player2Points > x.player1Points).length,
       ];
       const winner = side === 1 ? 'A' : 'B';
-      await auditService.record(tx as unknown as Db, {
-        who: actor,
-        what: 'match.finish',
-        matchId,
-        playerId: winnerId,
-        before: { version: m.version, status: m.status, setsConfirmed: before.sets.length },
-        after: { version: updated.version, status: 'completed', winner, sets, tableFreed: end.freed },
-      });
+      const { updated } = await closeLiveMatch(
+        tx,
+        {
+          matchId,
+          tableId,
+          stage: players?.stage ?? 'group',
+          version: input.version,
+          status: 'completed',
+          winnerId,
+          winner,
+          sets,
+          actor: `referee: ${m.referee_name ?? ''} (${input.deviceId})`,
+          before: { version: m.version, status: m.status, setsConfirmed: before.sets.length },
+          auditWhat: 'match.finish',
+        },
+      );
 
       return {
         seq: input.seq,
