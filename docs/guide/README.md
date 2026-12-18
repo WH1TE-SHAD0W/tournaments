@@ -64,5 +64,6 @@ Pages:
 - `tv-mode.md`: the TV screen for the projector: what it shows, the rotation, no controls (DSH-007 items 1, 4, 5).
 - `player-registration.md`: the player registration form: the required fields, the optional phone and e-mail, and the data-use notice with the deletion link (REG-002 item 2, PRV-002 item 1).
 - `player-page.md`: the player page from the personal link: the group place, the matches, the next match and the called banner (DSH-006, REG-003, TAB-005).
+- `offline-app.md`: the app on a phone without signal: what still opens, what never is stored, and what to do when a phone shows an old version (PLT-010 item 2).
 - `quick-start.md`: setting up a development machine.
 - `rehearsal-auto-play.md`: the rehearsal auto-player: playing the called matches through the referee endpoints so the TV, standings and bracket move (PLT-011 item 2).
