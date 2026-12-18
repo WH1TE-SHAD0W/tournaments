@@ -71,12 +71,12 @@ everything else is kept to the minimum and removed when no longer needed.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13.
 
 ### PRV-006 The hosting is allowed to hold this data
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** the owner's confirmation, recorded in `docs/development.md` (Approvals and accounts)
 - **Acceptance:**
   1. Before real registrations open, DkIT's written confirmation that its IT policy allows hosting
      this event's personal data, including minors', on its cluster is recorded (date and who
      confirmed, no copies of personal data) in `docs/development.md`.
-- **Open:** `context.md` §8 item 9.
 - **History:** 2026-12-14: added while importing, from the spec's open question §18, so the blocker is
-  tracked.
+  tracked. 2026-12-18: owner's answer to `context.md` §8 item 9: DkIT's IT policy allows hosting this data
+  on its cluster; recorded in `docs/development.md`.
