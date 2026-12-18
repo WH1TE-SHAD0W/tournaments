@@ -20,6 +20,8 @@ import { MatchesTab, PlayerViewTab, PlayoffsTab, GroupsTab, TablesTab } from '..
 import '@/lib/i18n';
 
 const fetchMock = vi.fn();
+const bracketMock = vi.fn();
+const tablesMock = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -28,6 +30,8 @@ vi.mock('@/lib/api', () => ({
         tournament: {
           $get: (...args: unknown[]) => fetchMock(...args),
         },
+        bracket: { $get: (...args: unknown[]) => bracketMock(...args) },
+        tables: { $get: (...args: unknown[]) => tablesMock(...args) },
       },
     },
   },
@@ -67,6 +71,10 @@ function fakeLiveClient() {
   let state: LiveConnectionState = { connected: false, since: 0, wanted: false };
   const listeners = new Set<() => void>();
   const client = {
+    watch: () => ({ update: () => undefined, release: () => undefined }),
+    tableStatus: () => 'current',
+    subscribeTables: () => () => undefined,
+    followedTables: () => [],
     getConnection: () => state,
     subscribeConnection: (listener: () => void) => {
       listeners.add(listener);
@@ -87,6 +95,8 @@ beforeEach(() => {
   fetchMock.mockResolvedValue(
     okJson({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava' }),
   );
+  bracketMock.mockReset().mockResolvedValue(okJson({ divisions: [] }));
+  tablesMock.mockReset().mockResolvedValue(okJson({ tables: [] }));
   localStorage.clear();
   document.documentElement.className = '';
 });
@@ -111,9 +121,10 @@ describe('DSH-001 AC1: the public site has no login and the five tabs', () => {
       tabs.getByRole('link', { name: 'Play-off' }).click();
     });
     await waitFor(() => expect(tabs.getByRole('link', { name: 'Play-off' }).getAttribute('aria-current')).toBe('page'));
-    expect(screen.getByText('Pripravujeme')).toBeTruthy();
-    // only the public read of the tournament header is requested: no auth, no player data
+    expect(await screen.findByText('Pavúk zatiaľ nie je')).toBeTruthy();
+    // only public reads are requested (the tournament header, the bracket, the table list): no auth, no player data
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(bracketMock).toHaveBeenCalledTimes(1);
   });
 });
 
