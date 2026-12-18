@@ -44,6 +44,18 @@ export type TableHeadOutcome =
     }
   | { readonly tableId: string; readonly status: 'skipped'; readonly reason: 'out_of_service' | 'empty_queue' | 'table_in_play' };
 
+/** Options of `swapBlockedHeads`. */
+export interface SwapBlockedHeadsOptions {
+  /**
+   * The group-per-table rule (RUL-013 item 4, RUL-012 item 1): for each group, the tables it is played
+   * on (one, or two once shared, RUL-012 item 6). When given, a ready match is looked for first in the
+   * blocked table's own queue (the earliest position wins); a swap with another table's queue is made
+   * only when both matches are playoff matches (an empty `groupId`) or matches of groups played on both
+   * of those tables. Absent: the earlier rule, any other table's queue.
+   */
+  readonly groupTables?: ReadonlyMap<string, readonly string[]>;
+}
+
 export interface SwapBlockedHeadsResult {
   /** The queues after the swaps (a new copy; the input is not changed). */
   readonly queues: readonly QueueTable[];
@@ -74,7 +86,17 @@ export function swapBlockedHeads(
   queues: readonly QueueTable[],
   durationMinutes: number = DEFAULT_MATCH_MINUTES,
   keep: ReadonlySet<string> = new Set(),
+  options: SwapBlockedHeadsOptions = {},
 ): SwapBlockedHeadsResult {
+  const groupTables = options.groupTables;
+  // RUL-013 item 4: may `x` and `y` trade places between tables `a` and `b`? Both playoff matches, or
+  // both matches of groups played on both tables; never one of each.
+  const onBoth = (m: QueuedMatch, a: string, b: string) => {
+    const on = groupTables?.get(m.groupId) ?? [];
+    return on.includes(a) && on.includes(b);
+  };
+  const mayCross = (x: QueuedMatch, y: QueuedMatch, a: string, b: string) =>
+    (!x.groupId && !y.groupId) || (Boolean(x.groupId) && Boolean(y.groupId) && onBoth(x, a, b) && onBoth(y, a, b));
   const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   let current: readonly QueueTable[] = [...queues].sort((a, b) => byId(a.tableId, b.tableId));
 
@@ -128,11 +150,20 @@ export function swapBlockedHeads(
     // A source of ready matches is a queue of another table that is in service (TAB-001 AC3: an
     // out-of-service table gets no new matches), not a head that starts now, with both players free.
     const free = (x: QueuedMatch) => playerKeys(x).every((k) => !busy.has(k) && !claimed.has(k));
-    const candidates = queueSlots(current, durationMinutes)
+    const others = queueSlots(current, durationMinutes)
       .map((s) => ({ s, owner: current.find((x) => x.tableId === s.tableId) as QueueTable }))
       .filter(({ s, owner }) => owner.tableId !== table && !owner.outOfService && owner.queue.includes(s.match) && !heads.has(s.match.matchId) && !keep.has(s.match.matchId) && free(s.match))
+      .filter(({ s, owner }) => !groupTables || mayCross(head, s.match, table, owner.tableId))
       .map(({ s, owner }) => ({ match: s.match, tableId: owner.tableId, start: s.start, index: owner.queue.indexOf(s.match) }))
       .sort((a, b) => a.start - b.start || byId(a.tableId, b.tableId) || a.index - b.index);
+    // RUL-013 item 4: with the group-per-table rule the table's own queue comes first, earliest position.
+    const own = groupTables
+      ? t.queue
+          .slice(1)
+          .map((match, i) => ({ match, tableId: table, start: 0, index: i + 1 }))
+          .filter(({ match }) => !keep.has(match.matchId) && free(match))
+      : [];
+    const candidates = [...own, ...others];
 
     let done = false;
     for (const c of keep.has(head.matchId) ? [] : candidates) {
