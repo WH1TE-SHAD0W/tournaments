@@ -71,12 +71,14 @@ services:
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then((r) => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))",
         ]
+      # Healthy only when GET /health answers 200 (database, migrations, LISTEN; PLT-005, #820).
+      # A first 200 ends the start period at once; failures inside it do not count.
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      start_period: 30s
 
   cloudflared-1:
     image: cloudflare/cloudflared:2024.12.2
