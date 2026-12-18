@@ -29,3 +29,4 @@ export * from './tieRoundRobin.js';
 export * from './tieDraw.js';
 export * from './bracketPreview.js';
 export * from './groupStage.js';
+export * from './sides.js';

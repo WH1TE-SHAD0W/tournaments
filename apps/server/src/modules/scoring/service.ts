@@ -167,6 +167,11 @@ export interface RefereeListMatch {
     games: { index: number; pointsA: number; pointsB: number }[];
     /** The first server of the match (RUL-002 AC1); the phone computes who serves now from it, the set and the score. */
     firstServer: 'A' | 'B';
+    /**
+     * SCO-015: the player on the referee's left when the match started; null for a match started before sides were
+     * saved (AC7: player A stays on the left). The phone puts the panels on their sides from it and the set number.
+     */
+    startLeft: 'A' | 'B' | null;
     /** When the current set started (its game row's stamp, SCO-014); null when the row has no stamp. */
     setStartedAt: string | null;
     /** When the match started: the first set's stamp (SCO-014); null when no stamp exists. */
@@ -267,6 +272,7 @@ async function listRefereeMatchesIn(
       playerBName: pb.name,
       currentSet: liveMatchStates.currentSet,
       firstServer: liveMatchStates.firstServer,
+      startLeft: matches.startLeft,
       pointsA: liveMatchStates.pointsA,
       pointsB: liveMatchStates.pointsB,
       lastTapSeq: liveMatchStates.lastTapSeq,
@@ -364,6 +370,7 @@ async function listRefereeMatchesIn(
               timeoutEnd: r.timeoutEnd ? r.timeoutEnd.toISOString() : null,
               games: gamesByMatch.get(r.id) ?? [],
               firstServer: r.firstServer === 'B' ? 'B' : 'A',
+              startLeft: r.startLeft === 'A' || r.startLeft === 'B' ? r.startLeft : null,
               setStartedAt: startByMatch.get(r.id)?.current?.toISOString() ?? null,
               matchStartedAt: startByMatch.get(r.id)?.first?.toISOString() ?? null,
             }

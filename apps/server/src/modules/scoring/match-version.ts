@@ -58,6 +58,8 @@ export interface RefereeMatchState {
   playerAId: string | null;
   playerBId: string | null;
   winnerId: string | null;
+  /** SCO-015: the player on the referee's left at the start; null before the start or for an older match (read as 'A'). */
+  startLeft: 'A' | 'B' | null;
   locked: boolean;
   live: {
     currentSet: number;
@@ -115,6 +117,7 @@ export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: s
     playerAId: m.playerAId,
     playerBId: m.playerBId,
     winnerId: m.winnerId,
+    startLeft: m.startLeft ?? null,
     locked: row.lockedNow === true,
     live: live
       ? {

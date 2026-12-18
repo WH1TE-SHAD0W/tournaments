@@ -41,6 +41,8 @@ interface FakeServer {
   started: boolean;
   refereeName: string | null;
   firstServer: Player | null;
+  /** The player on the referee's left in set 1 (SCO-015). */
+  startLeft: Player | null;
   startedAt: string | null;
   setStartedAt: string | null;
   version: number;
@@ -63,6 +65,7 @@ interface Body {
   player?: Player;
   refereeName?: string;
   firstServer?: Player;
+  startLeft?: Player;
   deviceId: string;
 }
 
@@ -166,6 +169,7 @@ function apply(route: string, b: Body, s: FakeServer): { status: number; body: u
       s.started = true;
       s.refereeName = b.refereeName ?? null;
       s.firstServer = b.firstServer ?? null;
+      s.startLeft = b.startLeft ?? 'A';
       s.startedAt = now();
       s.setStartedAt = s.startedAt;
       s.version += 1;
@@ -207,6 +211,7 @@ function matchOf(s: FakeServer) {
           setsB: s.sets[1],
           lastTapSeq: s.lastSeq,
           firstServer: s.firstServer,
+          startLeft: s.startLeft,
           setStartedAt: s.setStartedAt,
           matchStartedAt: s.startedAt,
           games: s.games.map((g) => ({ ...g })),
@@ -221,6 +226,7 @@ async function stubMatch(page: Page): Promise<FakeServer> {
     started: false,
     refereeName: null,
     firstServer: null,
+    startLeft: null,
     startedAt: null,
     setStartedAt: null,
     version: 3,
@@ -320,7 +326,7 @@ const finishConfirm = (page: Page) => page.getByRole('button', { name: 'Potvrdi�
 const setList = (page: Page) => finishDialog(page).locator('.ref-finish-match-sets li');
 
 /** Sign in with the PIN, start the called match with the referee's name and Jozef Horváth serving first. */
-async function signInAndStart(page: Page) {
+async function signInAndStart(page: Page, opts: { swap?: boolean } = {}) {
   await page.goto('/referee');
   await expect(page).toHaveURL(/\/referee\/pin$/);
   await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
@@ -329,7 +335,8 @@ async function signInAndStart(page: Page) {
   await page.getByRole('button', { name: new RegExp(NAME_A) }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('MENO ROZHODCU').fill(REFEREE);
-  await sheet.getByRole('button', { name: NAME_A }).click();
+  if (opts.swap) await sheet.getByRole('button', { name: 'Vymeniť strany hráčov' }).click();
+  await sheet.getByRole('radio', { name: NAME_A }).click();
   await sheet.getByRole('button', { name: 'Začať zápas' }).click();
   await expect(page).toHaveURL(/\/referee\/match\/m1$/);
   await expect(panelA(page)).toBeVisible();
@@ -424,6 +431,20 @@ test.describe('a best-of-3 match on a phone', () => {
     await expect(panelB(page)).toHaveAccessibleName(/body 0/);
     await expect.poll(() => s.sets).toEqual([1, 0]);
     await expect.poll(() => s.currentSet).toBe(2);
+    expectMutationsWellFormed(s);
+  });
+
+  test('SCO-015 AC5: the panels stand as the players were set at the start, and swap sides after each confirmed set', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+    const s = await stubMatch(page);
+    await signInAndStart(page, { swap: true });
+    await expect.poll(() => s.startLeft).toBe('B');
+    const leftOf = async (panel: ReturnType<typeof panelA>) => (await panel.boundingBox())!.x;
+    expect(await leftOf(panelB(page))).toBeLessThan(await leftOf(panelA(page)));
+    await tapPanel(page, s, 'A', 11);
+    await setConfirm(page).click();
+    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await leftOf(panelA(page))) < (await leftOf(panelB(page)))).toBe(true);
     expectMutationsWellFormed(s);
   });
 

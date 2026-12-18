@@ -21,7 +21,7 @@ import { useRefereeMatches } from "./use-referee-matches";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
 // typed here, from `startMatchBodySchema` (apps/server/src/modules/scoring/start-match.ts).
-type StartBody = { version: number; refereeName: string; firstServer: "A" | "B"; deviceId: string };
+type StartBody = { version: number; refereeName: string; firstServer: "A" | "B"; startLeft: "A" | "B"; deviceId: string };
 const startMatchCall = api.api.referee.matches[":id"].start.$post as unknown as (args: {
   param: { id: string };
   json: StartBody;
@@ -147,7 +147,7 @@ export function RefereeMatchList() {
     }
   };
 
-  const start = async (input: { refereeName: string; firstServer: "A" | "B" }): Promise<string | null> => {
+  const start = async (input: { refereeName: string; firstServer: "A" | "B"; startLeft: "A" | "B" }): Promise<string | null> => {
     // The version the referee was looking at when the sheet was opened (SCO-003, the review of #322 item 25c).
     const target = selectedMatch;
     if (!target) return t("start.error_not_found");
@@ -156,7 +156,7 @@ export function RefereeMatchList() {
     try {
       await startMatchCall({
         param: { id: target.id },
-        json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, deviceId: getDeviceId() },
+        json: { version: target.version, refereeName: input.refereeName, firstServer: input.firstServer, startLeft: input.startLeft, deviceId: getDeviceId() },
       });
     } catch (err) {
       if (err instanceof RpcError && err.status === 401) {

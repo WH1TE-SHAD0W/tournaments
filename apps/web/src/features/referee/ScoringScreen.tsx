@@ -11,6 +11,7 @@ import { useScoring } from "./use-scoring";
 import { isSetToConfirm, isStoredWon, toBestOf, type Notice, type Stop } from "./tap-queue";
 import { useDialogFocus } from "./use-dialog-focus";
 import { servingIndex } from "./serve";
+import { panelOrder } from "./sides";
 import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
 import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
@@ -113,6 +114,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const serving = firstServer !== null && confirmed !== null && !wonStored && !shown.matchWon
     ? servingIndex({ firstServer, setIndex: confirmed.currentSet - 1, points: shown.points, bestOf: toBestOf(match?.bestOf ?? 0) ?? 3 })
     : null;
+  // SCO-015 AC5: the left panel is the player on the referee's left in this set; the ends change after each confirmed set
+  // (an undo that reopens one changes them back). Display only: taps, points and sets stay keyed by player A and B.
+  const order = panelOrder(match?.score?.startLeft, confirmed?.currentSet ?? 1);
 
   return (
     <RefereeShell offline={s.offline}>
@@ -166,7 +170,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               <MatchTimers setStartedAt={match.score?.setStartedAt ?? null} matchStartedAt={match.score?.matchStartedAt ?? null} />
 
               <div className="ref-player-panels">
-                {(["A", "B"] as const).map((side) => {
+                {order.map((side, column) => {
                   const i = side === "A" ? 0 : 1;
                   const name = side === "A" ? match.playerA.name : match.playerB.name;
                   const points = shown.points[i];
@@ -174,6 +178,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                     <button
                       key={side}
                       type="button"
+                      data-side={column === 0 ? "left" : "right"}
                       className="ref-score-player"
                       disabled={!canTap || frozen}
                       aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}

@@ -156,7 +156,7 @@ async function signInAndStart(page: Page) {
   await page.getByRole('button', { name: new RegExp(NAME_A) }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('MENO ROZHODCU').fill(REFEREE);
-  await sheet.getByRole('button', { name: NAME_A }).click();
+  await sheet.getByRole('radio', { name: NAME_A }).click();
   await sheet.getByRole('button', { name: 'Začať zápas' }).click();
   await expect(page).toHaveURL(/\/referee\/match\/m1$/);
   await expect(panelA(page)).toBeVisible();

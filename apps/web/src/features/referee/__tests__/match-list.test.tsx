@@ -128,18 +128,19 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     mockStart.mockResolvedValue({ ok: true });
     renderList();
     await openSheetFor('Jozef Horváth');
+    // No first server yet: the start button stays disabled (SCO-015 AC3).
+    expect((screen.getByText('start.button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(screen.getByRole('group')).getByText('Mária Kováčová'));
     fireEvent.click(screen.getByText('start.button'));
     expect(await screen.findByText('start.error_name')).toBeTruthy();
-    expect(screen.getByText('start.error_server')).toBeTruthy();
     expect(mockStart).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('start.name_label'), { target: { value: '  Dušan Hudák ' } });
-    fireEvent.click(within(screen.getByRole('group')).getByText('Mária Kováčová'));
     fireEvent.click(screen.getByText('start.button'));
     await waitFor(() => expect(mockStart).toHaveBeenCalledTimes(1));
     const arg = mockStart.mock.calls[0][0];
     expect(arg.param).toEqual({ id: 'm1' });
-    expect(arg.json).toMatchObject({ version: 3, refereeName: 'Dušan Hudák', firstServer: 'B' });
+    expect(arg.json).toMatchObject({ version: 3, refereeName: 'Dušan Hudák', firstServer: 'B', startLeft: 'A' });
     expect(typeof arg.json.deviceId).toBe('string');
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/referee/match/$id', params: { id: 'm1' } }));
   });
@@ -304,7 +305,7 @@ describe('SCO-002, SCO-003: the referee match list and starting a match', () => 
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getAllByText('Peter Novák').length).toBeGreaterThan(0);
     expect(sheet.queryByText('Jozef Horváth')).toBeNull();
-    expect(sheet.getByText('Lucia Szabová', { selector: 'button' }).getAttribute('aria-pressed')).toBe('false');
+    expect((sheet.getByRole('radio', { name: 'Lucia Szabová' }) as HTMLInputElement).checked).toBe(false);
   });
 
   it('SCO-003 AC2: after a stale version with nothing changed the sheet keeps the name and takes the new version', async () => {

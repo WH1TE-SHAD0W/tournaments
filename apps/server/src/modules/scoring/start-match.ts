@@ -31,6 +31,8 @@ export const startMatchBodySchema = z.object({
   version: matchVersionSchema,
   refereeName: z.string().trim().min(1).max(40),
   firstServer: z.enum(['A', 'B']),
+  /** SCO-015 AC4: the player on the referee's left at the start; left out (a phone on an older app), player A. */
+  startLeft: z.enum(['A', 'B']).optional(),
   deviceId: deviceIdSchema,
 });
 export type StartMatchInput = z.infer<typeof startMatchBodySchema>;
@@ -117,6 +119,7 @@ export async function startMatch(
       const updated = await updateMatchGuarded(tx, matchId, input.version, {
         status: 'in_play',
         refereeName: input.refereeName,
+        startLeft: input.startLeft ?? 'A',
         lockDeviceId: input.deviceId,
         lockExpiry: lockExpirySql(),
       });
@@ -206,7 +209,7 @@ export async function startMatch(
           games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
           live: oldLive ? { currentSet: oldLive.currentSet, pointsA: oldLive.pointsA, pointsB: oldLive.pointsB } : null,
         },
-        after: { status: 'in_play', version: updated.version, firstServer: input.firstServer },
+        after: { status: 'in_play', version: updated.version, firstServer: input.firstServer, startLeft: input.startLeft ?? 'A' },
       });
 
       // The reply holds the referee-safe state only: no referee name, no device id (the idempotency table stores it).

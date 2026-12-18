@@ -17,7 +17,8 @@ to hand to the referees.
 1. **Sign in.** Open `/referee`. Type the PIN under **SPOLOČNÝ PIN** and press **Pokračovať k stolom**. The phone stays
    signed in for 12 hours, or until the admin changes the PIN.
 2. **Pick the match.** The list shows each table's next matches first. **VYVOLANÝ** means the players were called.
-3. **Start it.** Tap the match, type your name, choose who serves first and tap **Začať zápas**.
+3. **Start it.** Tap the match, type your name, set the players' sides (**Vymeniť strany hráčov** swaps them), circle who
+   serves first and tap **Začať zápas**. The panels then stand as the players do and change sides after each set.
 4. **Tap the panel of the player who won the point.** The **PODÁVA** mark shows who serves. **Späť** takes back the
    last point.
 5. **Confirm each set.** When a set is won, **Potvrdiť ukončenie setu** opens by itself. Confirm it, or press
