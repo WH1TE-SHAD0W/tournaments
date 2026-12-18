@@ -1,0 +1,35 @@
+/*
+ * The exports screen (ADM-007, ADM-008). The rules are the prototype's export note, grid and card
+ * (app/admin/admin.css, admin-polish.css: `.admin-export-*`). Sizes are larger than the prototype's 6–12 px so a
+ * phone reader can read them (as in the audit port): text 12–13 px, buttons 44 px high (a finger hits them).
+ * The composed parts (the waiting state, the error line, the row of three buttons) reuse the same variables.
+ */
+.exports-screen { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
+.admin-export-note { display: flex; align-items: center; gap: 9px; border: 1px solid color-mix(in srgb, var(--primary), transparent 75%); border-radius: 5px; padding: 10px; background: color-mix(in srgb, var(--primary), transparent 95%); }
+.admin-export-note > svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--primary); }
+.admin-export-note > span { display: flex; flex-direction: column; gap: 2px; }
+.admin-export-note strong { font-size: 13px; }
+.admin-export-note small { color: var(--muted-foreground); font-size: 12px; }
+.admin-export-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin-export-card { min-height: 156px; display: flex; align-items: start; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; padding: 13px; background: var(--surface); }
+.admin-export-icon { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 5px; color: var(--primary); background: var(--background); }
+.admin-export-icon svg { width: 15px; height: 15px; }
+.admin-export-type { margin-top: 9px; color: var(--muted-foreground); font: 600 11px var(--font-mono); letter-spacing: .08em; }
+.admin-export-card h2 { margin: 4px 0; font-size: 16px; }
+.admin-export-card p { margin: 0 0 10px; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.admin-export-card .exports-waiting { color: var(--foreground); }
+.admin-export-card .exports-hint { font-size: 11px; }
+.exports-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--danger); font-size: 12px; }
+.admin-export-card p.exports-error { color: var(--danger); }
+.exports-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.exports-actions .admin-secondary-button { min-height: 44px; font-size: 12px; padding: 0 12px; }
+.exports-status { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px; color: var(--muted-foreground); font-size: 13px; text-align: center; }
+.exports-status svg { width: 20px; height: 20px; color: var(--primary); }
+.exports-status strong { color: var(--foreground); }
+.admin-export-grid > .admin-empty-state { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .exports-screen { gap: 9px; }
+  .admin-export-grid { grid-template-columns: 1fr; gap: 8px; }
+  .admin-export-card { min-height: 135px; }
+  .admin-export-note { align-items: start; }
+}
