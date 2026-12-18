@@ -22,7 +22,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 (the screens) waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 in the admin preview: #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); the public Groups tab and TV mode wait for their issues
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
@@ -33,27 +33,37 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      confirmation the bracket decides: the place stands and the opponent advances by walkover.
   2. The qualifying places are highlighted with a cut line on the public Groups tab, in TV mode and in
      the admin preview.
+     Default: players who go through are marked green (`--success`) with a green cut line after the last of them;
+     players tied for the last spot are marked orange (`--primary`) below it, a block waiting for the admin (BRK-003).
+     Colour is never the only signal: the line and each mark also carry a text label or icon.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3, §6.4.
   2026-12-17: Default under item 1: a withdrawn player takes no qualifying place before the confirmation. (settled by default, 2026-12-17)
+  2026-12-18: Default under item 2: green for those who go through and the cut line, orange for a tie for the last spot, each with a text label or icon. (owner's answer, 2026-12-18 (#413))
 
 ### BRK-003 A tie for the last spot is decided before the bracket
 - **Status:** accepted
-- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1 and dealing the matches into the table queues (item 2) wait for their issues
+- **Delivered by:** server side of items 1 to 3: #398 (`apps/server/src/modules/playoffs`: the admin's decider choice, the play-in or mini round-robin matches, the draw and the bracket gate `bracketCanBeConfirmed`); the admin screen for item 1: #413 (`apps/web/src/features/playoffs/TieResolution.tsx`, the notice and the decider choice); dealing the matches into the table queues (item 2) waits for its issue
 - **Acceptance:**
   1. When RUL-009 reports a tie for the last spot and the division's criterion does not break it
      (RUL-010 item 4), the preview shows it and the admin chooses the decider (RUL-010 item 1).
+     Default: while such a tie is open the admin sees a flashing notice (it stops pulsing when the device asks for reduced motion); clicking it opens
+     the tie's resolution, the choice of decider (play-in, mini round-robin or draw). The bracket cannot be confirmed
+     until the tie is settled (item 2).
   2. A play-in match or mini round-robin is created and dealt into the table queues like any match;
      the bracket cannot be confirmed until it is decided.
   3. A random draw is shown with its result and written to the audit log.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4. 2026-12-16: item 1 follows the
   owner's change to RUL-010 (#186).
+  2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
 
 ### BRK-004 The bracket preview compares the modes
-- **Status:** accepted
-- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (item 1) waits for #413
+- **Status:** implemented
+- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`)
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
      matches each player would play under each.
+     Default: the counts are the same in both modes, so the preview hides them at first behind a toggle; when shown they
+     appear once, with a note that they are the same in both modes.
   2. Retired: there are no seed swaps. The bracket's seeds come only from the group results
      (RUL-010, RUL-011).
   3. Confirming creates the bracket's matches with their links (winner goes to match X, slot A or B),
@@ -64,6 +74,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 13 (#48, option b): no seeds; item 2 retired.
   2026-12-18: Default under item 3: bracket matches are created `scheduled` and the known pairings are dealt ahead of waiting group matches. (settled by default, 2026-12-18)
+  2026-12-18: Default under item 1: the match counts are hidden at first behind a toggle and shown once, with a note. (owner's answer, 2026-12-17 (#413))
 
 ### BRK-005 Winners advance
 - **Status:** accepted

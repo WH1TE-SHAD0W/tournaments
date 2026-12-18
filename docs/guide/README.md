@@ -20,6 +20,7 @@ Pages:
 - `admin-duplicates.md`: the possible duplicates (same name, age and sex): the one merge button, the earlier record preset to stay, swapping it, and what a refusal says (REG-004 item 2).
 - `admin-review-waiting.md`: reviewing the pending and waitlisted players: accepting or refusing them, and what a refusal says (REG-005, ADM-003).
 - `admin-audit-log.md`: the audit log: what it shows, the filters by match, player and kind, and the paging (ADM-005).
+- `admin-bracket-preview.md`: the bracket preview: the qualifiers and the green cut line, the orange tie for the last spot with its flashing notice and decider choice, the seed draw, both bracket modes with the match counts, and confirming (BRK-002 item 2, BRK-003 item 1, BRK-004).
 - `admin-control-room.md`: the control room board: every table's status, live match and queue, kept live (TAB-006 item 1).
 - `admin-withdraw-player.md`: withdrawing a player: the confirmation, what it does before and after the groups lock (REG-007, DIV-009).
 - `referee-matches.md`: the referee's match list and starting a match (SCO-002, SCO-003).
