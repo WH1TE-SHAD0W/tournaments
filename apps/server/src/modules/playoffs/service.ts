@@ -601,11 +601,20 @@ export async function completeDivision(
   });
 }
 
+/**
+ * BRK-006 item 1: whether the division's final placings are fixed (the final and, when there is one, the third-place
+ * match decided). Read only; the divisions stage route asks this before a move to `completed` (#936), so the divisions
+ * module never reads the bracket itself.
+ */
+export async function placingsFixed(db: Db, divisionId: string): Promise<boolean> {
+  return placingsOf(await loadDivisionBracket(db, divisionId)).ok;
+}
+
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
 
 export const playoffsService = {
   getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
-  getFinalPlacings, completeDivision,
+  getFinalPlacings, completeDivision, placingsFixed,
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */

@@ -17,6 +17,7 @@ import { lockTableQueues, refillTableQueues } from '../tables/service.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { needsRelocation, relocatePlayerAfterLock, relocatePlayersAfterLock } from './relocate.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
+import { placingsFixed } from '../playoffs/service.js';
 
 export interface PlacedMembership {
   id: string;
@@ -984,6 +985,12 @@ export function createDivisionsService(): DivisionsService {
           if (stageGroups.length === 0 || stageGroups.some((g) => !g.locked)) {
             throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
           }
+        }
+
+        // BRK-006 item 1 (#936): `completed` only once the final placings are fixed. The playoffs module reads its own
+        // bracket; `completeDivision` fixes the placings before it calls this, so its check passes.
+        if (input.stage === 'completed' && current.stage !== 'completed' && !(await placingsFixed(tx as unknown as Db, id))) {
+          throw new AppError(409, ERROR_CODES.INVALID_STATE, 'placings');
         }
 
         const isStarting = current.stage === 'pool' && input.stage !== 'pool';

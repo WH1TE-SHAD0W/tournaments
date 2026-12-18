@@ -22,7 +22,8 @@ own. Everything is on the console section **Pavúk** (`/admin/bracket`), one div
 8. **Let it play.** Each finished match moves its winner on by itself; the semi-final losers meet for third place.
 9. **Complete the division.** When the final and the third-place match are decided, **Konečné umiestnenia** lists places
    1 to 4. Press **Dokončiť kategóriu** and confirm. The places are fixed and feed the exports and the diplomas
-   ([exports-and-diplomas.md](exports-and-diplomas.md)).
+   ([exports-and-diplomas.md](exports-and-diplomas.md)). A division cannot be moved to completed any other way while its
+   places 1 to 4 are not fixed: the server refuses it (BRK-006).
 
 Every label, state and refusal: [admin-bracket-preview.md](admin-bracket-preview.md).
 

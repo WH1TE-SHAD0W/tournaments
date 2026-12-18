@@ -105,7 +105,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008)
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen of item 1 by #434 (`apps/web/src/features/playoffs/FinalPlacingsPanel.tsx`); the export and diplomas that read the places for their issues (ADM-007, ADM-008); the stage-route guard on `completed` by #936 (`placingsFixed` in `apps/server/src/modules/playoffs/service.ts`)
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.
@@ -114,3 +114,4 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2. The placings feed the CSV export (ADM-007) and the diplomas (ADM-008).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/03-data-and-api.md`.
   2026-12-18: Default under item 1: without a third-place match the loser of the match before the final is 3rd and nobody is 4th. (settled by default, 2026-12-18)
+  2026-12-18: owner's choice on PR #909 (Questions item 1), delivered by #936: the divisions stage route (`PATCH /api/admin/divisions/:id/stage`) also refuses `completed` (409 `INVALID_STATE`, field `placings`) until the placings are fixed, through `placingsFixed` in the playoffs service.
