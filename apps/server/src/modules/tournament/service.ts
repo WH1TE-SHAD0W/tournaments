@@ -111,6 +111,17 @@ export interface TournamentInput {
   pinVersion?: number;
 }
 
+/**
+ * The tournament a console route acts on: `tournamentId` when the route names one (`/api/admin/t/:tournamentId/…`,
+ * ADM-011 item 3; the access check has already loaded it), otherwise the current one, created on first use.
+ */
+export async function getConsoleTournament(db: Db, tournamentId?: string): Promise<typeof tournaments.$inferSelect> {
+  if (tournamentId === undefined) return getOrCreateTournament(db);
+  const [row] = await db.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+  if (!row) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  return row;
+}
+
 export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.$inferSelect> {
   const existingId = await currentTournamentId(db);
   if (existingId !== NO_TOURNAMENT_ID) {
@@ -143,15 +154,15 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
   });
 }
 
-export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk') {
+export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk', scopeId?: string) {
   // Hash the PIN before the transaction so the locks are held for less time.
   const refereePinHash = input.refereePin !== undefined ? await hashPin(input.refereePin) : undefined;
   return await db.transaction(async (tx) => {
     // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
     // two settings updates cannot overwrite each other.
-    const existingId = await currentTournamentId(tx);
+    const existingId = scopeId ?? (await currentTournamentId(tx));
     if (existingId !== NO_TOURNAMENT_ID) await lockTableQueues(tx, existingId);
-    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
+    const tournamentId = (await getConsoleTournament(tx as unknown as Db, scopeId)).id;
     const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
 
     // The row is locked above: nobody changes it between this check and the update below.
@@ -204,6 +215,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       registrationOpen: state.registrationKeyHash !== null,
     });
     await auditService.record(tx as unknown as Db, {
+      tournamentId,
       who: actorWho,
       what: 'tournament.update',
       before: auditState(beforeState),
@@ -212,6 +224,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.refereePin !== undefined) {
       // ADM-004 AC3: its own entry; only the version number of the referees' sign-in is written, never the PIN.
       await auditService.record(tx as unknown as Db, {
+        tournamentId,
         who: actorWho,
         what: 'tournament.referee_pin_change',
         before: { version: beforeState.pinVersion },
@@ -233,9 +246,9 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
   });
 }
 
-export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk') {
+export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk', scopeId?: string) {
   return await db.transaction(async (tx) => {
-    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
+    const tournamentId = (await getConsoleTournament(tx as unknown as Db, scopeId)).id;
     // The row is locked before the status is read: two admins starting at once cannot both move it (ADM-002 AC2).
     const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
     if (beforeState.status !== 'Draft') {
@@ -245,6 +258,7 @@ export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk')
     const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 
     await auditService.record(tx as unknown as Db, {
+      tournamentId,
       who: actorWho,
       what: 'tournament.start',
       before: { status: beforeState.status },
@@ -263,9 +277,9 @@ export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk')
   });
 }
 
-export async function completeTournament(db: Db, actorWho = 'admin@tournaments.sk') {
+export async function completeTournament(db: Db, actorWho = 'admin@tournaments.sk', scopeId?: string) {
   return await db.transaction(async (tx) => {
-    const tournamentId = (await getOrCreateTournament(tx as unknown as Db)).id;
+    const tournamentId = (await getConsoleTournament(tx as unknown as Db, scopeId)).id;
     // The row is locked before the status is read: two admins completing at once cannot both move it (ADM-002 AC2).
     const [beforeState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for('update').limit(1);
     if (beforeState.status !== 'Running') {
@@ -275,6 +289,7 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
     const [afterState] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
 
     await auditService.record(tx as unknown as Db, {
+      tournamentId,
       who: actorWho,
       what: 'tournament.complete',
       before: { status: beforeState.status },

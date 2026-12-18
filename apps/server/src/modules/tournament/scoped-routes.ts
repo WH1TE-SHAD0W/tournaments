@@ -10,6 +10,7 @@ import { createAuditRoutes } from '../audit/routes.js';
 import { createAdminExportRoutes } from '../admin/routes.js';
 import { createExportsRoutes } from '../exports/routes.js';
 import { createAdminMatchRoutes } from '../scoring/routes.js';
+import { createTournamentRoutes } from './routes.js';
 
 /**
  * `/api/admin/t/:tournamentId/*`: the console routes about one tournament (ADM-011 items 3 and 4,
@@ -23,6 +24,8 @@ export function createTournamentScopedRoutes(db: Db) {
   return (
     new Hono<TournamentEnv>()
       .use('*', requireTournamentAccess(db))
+      // #1033: the setup screen's details, settings, registration window, referee PIN, start and complete (ADM-002, ADM-004).
+      .route('/tournament', createTournamentRoutes(db))
       .route('/players', createRegistrationRoutes(db))
       .route('/divisions', createDivisionsRoutes(db))
       // #1028: each router reads the route's tournament (lib/tournament-scope.ts) and answers 404 for a row of another.
