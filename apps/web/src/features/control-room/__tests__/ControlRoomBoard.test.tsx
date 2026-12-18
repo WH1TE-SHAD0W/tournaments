@@ -62,10 +62,15 @@ function fakeServer(answer: () => Response | Promise<Response>) {
     const url = new URL(raw, 'http://localhost');
     calls.push(url.pathname);
     if (url.pathname === '/api/admin/tables/board') return answer();
+    // The flags list on the board (TAB-006 item 2) has its own tests (IssueFlagsPanel.test.tsx).
+    if (url.pathname === '/api/admin/flags') return reply(200, { flags: [] });
     return reply(404, { code: 'NOT_FOUND' });
   });
   vi.stubGlobal('fetch', m);
-  return { boardCalls: () => calls.filter((p) => p === '/api/admin/tables/board').length };
+  return {
+    boardCalls: () => calls.filter((p) => p === '/api/admin/tables/board').length,
+    flagsCalls: () => calls.filter((p) => p === '/api/admin/flags').length,
+  };
 }
 
 function renderBoard(loadTable?: LiveTableLoader) {
@@ -158,6 +163,17 @@ describe('TAB-006 AC1: the control room board', () => {
     expect(rows[1]).not.toHaveTextContent('vyvolaní');
     expect(rows[2]).toHaveTextContent('02');
     expect(rows[2]).toHaveTextContent('Eva Tóthová proti Zuzana Kollárová');
+  });
+
+  it('TAB-001 AC2: every card offers the out-of-service control for its state (TAB-006 AC3)', async () => {
+    fakeServer(() => reply(200, { tables: makeBoard() }));
+    renderBoard();
+    await screen.findByRole('listitem', { name: 'Stôl 1' });
+    for (const label of ['1', '2', '3']) {
+      expect(within(card(label)).getByRole('button', { name: 'Mimo prevádzky' })).toBeInTheDocument();
+    }
+    expect(within(card('4')).getByRole('button', { name: 'Vrátiť do prevádzky' })).toBeInTheDocument();
+    expect(within(card('4')).queryByRole('button', { name: 'Mimo prevádzky' })).not.toBeInTheDocument();
   });
 
   it('TAB-006 AC1: a board with no tables shows the empty state, not an error', async () => {
@@ -256,6 +272,20 @@ describe('TAB-006 AC1: the control room board', () => {
     await waitFor(() => expect(server.boardCalls()).toBeGreaterThan(before), { timeout: 8_000 });
     await waitFor(() => expect(card('3')).toHaveTextContent('Martin Kováč proti Andrej Lukáč'), { timeout: 8_000 });
     expect(card('3')).toHaveTextContent('NASLEDUJE');
+  }, 20_000);
+
+  it('TAB-006 AC2: the board lists the open flags, and a table event (a flag raised or resolved) reads them again', async () => {
+    const server = fakeServer(() => reply(200, { tables: makeBoard() }));
+    const seqs = new Map(makeBoard().map((t) => [t.id, t.seq]));
+    renderBoard(async (id) => ({ seq: seqs.get(id) ?? 0, score: null }));
+    await screen.findByRole('listitem', { name: 'Stôl 3' });
+    expect(await screen.findByRole('region', { name: 'Hlásenia rozhodcov' })).toHaveTextContent('Žiadne hlásenia');
+    const socket = await connect(['t1', 't2', 't3', 't4']);
+    await new Promise((r) => setTimeout(r, 1_200));
+    const before = server.flagsCalls();
+    seqs.set('t3', 2);
+    socket.event(refresh('t3', 2, 'table'));
+    await waitFor(() => expect(server.flagsCalls()).toBeGreaterThan(before), { timeout: 8_000 });
   }, 20_000);
 
   it('TAB-006 AC1: while the live socket is down the board is read every 3 seconds and says so', async () => {

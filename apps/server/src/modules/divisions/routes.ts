@@ -44,6 +44,7 @@ export function createDivisionsRoutes(db: Db) {
         bestOfOverrides: JSON.parse(div.bestOfOverrides),
         stage: div.stage,
         startTime: div.startTime,
+        smallDivisionChoice: div.smallDivisionChoice,
       }))
     );
   })
@@ -97,6 +98,7 @@ export function createDivisionsRoutes(db: Db) {
         tieDecider: updated.tieDecider,
         bestOfOverrides: JSON.parse(updated.bestOfOverrides),
         stage: updated.stage,
+        smallDivisionChoice: updated.smallDivisionChoice,
       });
     }
   )

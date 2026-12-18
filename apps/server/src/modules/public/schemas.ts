@@ -103,6 +103,31 @@ export const publicStandingsSchema = z.strictObject({
   })),
 });
 
+/**
+ * A bracket match (DSH-005, PLT-002 item 1): the public fixture plus its links, where the winner goes (match and
+ * slot) and, from a semi-final, where the loser goes. Ids and slots only; no age, sex, contact data or token.
+ */
+export const publicBracketMatchSchema = publicFixtureSchema.extend({
+  nextMatchId: z.string().nullable(),
+  nextSlot: z.enum(['A', 'B']).nullable(),
+  loserNextMatchId: z.string().nullable(),
+  loserNextSlot: z.enum(['A', 'B']).nullable(),
+});
+
+/** `GET /api/public/bracket` (DSH-005, PLT-002 item 1): each division's rounds in order and its third-place match. */
+export const publicBracketSchema = z.strictObject({
+  divisions: z.array(z.strictObject({
+    id: z.string(),
+    name: z.string(),
+    stage: divisionStageSchema,
+    rounds: z.array(z.strictObject({ round: z.number().int(), matches: z.array(publicBracketMatchSchema) })),
+    thirdPlace: publicBracketMatchSchema.nullable(),
+  })),
+});
+
+export type PublicBracketMatch = z.infer<typeof publicBracketMatchSchema>;
+export type PublicBracket = z.infer<typeof publicBracketSchema>;
+
 export type PublicFixture = z.infer<typeof publicFixtureSchema>;
 export type PublicMatches = z.infer<typeof publicMatchesSchema>;
 export type PublicStandings = z.infer<typeof publicStandingsSchema>;
