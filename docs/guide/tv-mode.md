@@ -24,7 +24,7 @@ come from the times the server stamped, on the server's clock (SCO-014), so ever
 the venue computer's clock says. A set or match without a stamped start shows **—** for its time; once the match is
 over, the running times stop and the finished sets stay until the table moves on.
 
-**Time-out.** When a referee starts a time-out, that table's card shows **TIME-OUT** with a countdown from
+**Time-out.** When a referee starts a time-out, that table's card shows **ODDYCHOVÝ ČAS** with a countdown from
 **01:00** in orange, second by second; it disappears when the minute is over or the referee ends the time-out
 early (SCO-009 item 1). The end time comes from the server, and the screen reads the server's clock from each
 answer, so a venue computer whose clock is a few minutes off still counts down the right time.
