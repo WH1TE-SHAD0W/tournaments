@@ -1,0 +1,13 @@
+{
+  "about": "FAC-002 way out: implemented requirements that no test title names, each with a one-line reason. Read by factory/scripts/check-requirement-tests.mjs. Use it for a requirement proven by something other than a named test (a selftest script, a CI step, a manual or rehearsal check), or for a known gap with the issue that closes it. Every new entry is reviewed in its PR; remove an entry once a test names the ID (the check lists entries that no longer apply).",
+  "entries": [
+    {
+      "id": "FAC-016",
+      "reason": "Proven by factory/guards/selftest.mjs (the .env cases, run in factory.yml) and the 'No tracked .env files check' step in ci.yml; neither is a titled test."
+    },
+    {
+      "id": "I18N-007",
+      "reason": "Glossary use is checked by a native speaker (its Open: line); apps/web/src/lib/i18n.test.ts checks the locale files but no test title names the ID."
+    }
+  ]
+}

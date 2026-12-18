@@ -21,6 +21,10 @@ jobs:
         run: node factory/guards/selftest.mjs
       - name: Factory files describe this repository (FAC-014)
         run: node factory/scripts/check-factory-drift.mjs
+      - name: Every implemented requirement is named by a test (FAC-002)
+        run: node factory/scripts/check-requirement-tests.mjs
+      - name: Requirement test check tests pass (FAC-002)
+        run: node --test factory/scripts/check-requirement-tests.test.mjs
       - name: Factory drift checker tests
         run: node --test factory/scripts/check-factory-drift.test.mjs
       - name: Factory agents, skills, guards and rules are described in spec
