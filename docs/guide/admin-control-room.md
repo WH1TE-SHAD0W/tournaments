@@ -107,7 +107,8 @@ nothing of this section is on the board.
   answer arrived; the list is read again, and confirming again sends the same request, so it is applied once.
 - **Nič nečaká na potvrdenie**: the mode is on and nothing waits.
 - The list is read again whenever a table changes, so it follows the hall by itself.
-- Switching the setting on or off is not on the board yet; switching it off applies everything that waits at once.
+- The setting is switched on and off in **Nastavenie**, panel **Rady zápasov pri stoloch** (see
+  [admin-tournament.md](admin-tournament.md)); switching it off applies everything that waits at once.
 
 ## Kept live
 - A point tapped by a referee shows on the table's card at once.
@@ -122,7 +123,7 @@ nothing of this section is on the board.
 - **Zatiaľ žiadne stoly**: the tournament has no tables yet; add them in the setup screen.
 
 ## Not on this board yet
-Taking over a match and the tap-to-confirm switch come with their own issues.
+Taking over a match comes with its own issue.
 
 (TAB-006 items 1 to 3, TAB-001 item 2, TAB-004, TAB-003 item 4: `apps/web/src/features/control-room/`; the server answers
 `GET /api/admin/tables/board` (with each match's version), `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`,
