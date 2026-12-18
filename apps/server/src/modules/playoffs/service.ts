@@ -480,3 +480,6 @@ export async function confirmBracket(
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
 
 export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches };
+
+/** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
+export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';
