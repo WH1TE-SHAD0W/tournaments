@@ -174,6 +174,7 @@ sends an `Origin`, that origin must equal `APP_ORIGIN` (`403`). Wrong passwords 
 | `POST /players/:id/withdraw`, `POST /players/:id/accept` | withdraw (DIV-009); accept a pending or waiting player (REG-005) |
 | `POST /players/import/preview`, `POST /players/import/execute` | CSV import: a preview that changes nothing, then the import (REG-007) |
 | `POST /players/:id/delete` | delete a player's data (PRV-004) |
+| `GET /players/event-data`, `POST /players/event-data/remove` | after the event: whether removing every player's age, sex, phone and e-mail is offered, and the removal itself (PRV-003) |
 | `GET /divisions`, `POST /divisions`, `PATCH /divisions/:id`, `DELETE /divisions/:id` | divisions and their rules (DIV-001, DIV-005) |
 | `GET /divisions/suggestion`, `POST /divisions/suggestion/accept` | suggested split (DIV-002) |
 | `POST /divisions/merge`, `POST /divisions/move-players`, `POST /divisions/split` | reshape divisions (DIV-003) |
