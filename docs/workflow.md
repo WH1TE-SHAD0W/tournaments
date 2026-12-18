@@ -102,6 +102,10 @@ gh issue comment <N> --repo "$REPO" --body "PR: <url>, CI: <green|red, why>"
 Closes #<N>
 ```
 
+A docs or spec PR whose issue must stay open (an epic, or a feature whose code comes later) is on a
+`docs/<N>-…` branch and ends `Refs #<N>` for that same N instead of `Closes #<N>`. The
+`pr-body` check accepts that line only there, and then needs no test lines (FAC-013 item 2).
+
 ## Verification commands
 
 The app commands exist once the scaffold issue (wave 1) has landed. Until then, the scaffold issue you are working on defines them.
