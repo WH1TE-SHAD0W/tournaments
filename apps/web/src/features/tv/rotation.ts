@@ -27,16 +27,26 @@ export interface TvRotationOptions {
   pages?: number;
 }
 
+function cycleMs(options: TvRotationOptions): number {
+  return TV_TIMING.tablesMs + (options.standings ? TV_TIMING.standingsMs : 0) + (options.bracket ? TV_TIMING.bracketMs : 0);
+}
+
 export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlide {
   const pages = Math.max(1, Math.floor(options.pages ?? 1));
   const t = Math.max(0, elapsedMs);
-  const cycle =
-    TV_TIMING.tablesMs + (options.standings ? TV_TIMING.standingsMs : 0) + (options.bracket ? TV_TIMING.bracketMs : 0);
-  const at = t % cycle;
+  const at = t % cycleMs(options);
   if (at < TV_TIMING.tablesMs) return { view: 'tables', page: Math.floor(at / TV_TIMING.tablePageMs) % pages };
   const rest = at - TV_TIMING.tablesMs;
   if (options.standings && rest < TV_TIMING.standingsMs) return { view: 'standings', page: 0 };
   return { view: 'bracket', page: 0 };
+}
+
+/**
+ * Which round of the rotation is on screen, counted from 0 when the screen opened. With brackets in several divisions
+ * the TV shows one division's bracket per round, in turn (DSH-007 item 4): a whole bracket at TV scale fills the screen.
+ */
+export function tvCycleAt(elapsedMs: number, options: TvRotationOptions): number {
+  return Math.floor(Math.max(0, elapsedMs) / cycleMs(options));
 }
 
 /** Up to this many tables fit on one page; more are split evenly over two pages that alternate (DSH-007 item 3). */

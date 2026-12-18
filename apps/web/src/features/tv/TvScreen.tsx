@@ -3,11 +3,14 @@ import './tv.css';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { liveKeys, type LiveScore } from '@/lib/live';
+import { liveKeys, useLiveConnection, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
-import { tvSlideAt, tvTablePages, type TvView } from './rotation';
+import { fetchBracket, type PublicBracketDivision } from '../dashboard/playoffs/bracket-api';
+import { DivisionBracket } from '../dashboard/playoffs/PlayoffsTab';
+import { tvBracketZoom } from './bracket-zoom';
+import { tvCycleAt, tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 
@@ -39,8 +42,12 @@ function useElapsed(now: () => number): number {
  * contrast and no controls (no links, buttons or sound; the prototype's "Späť na turnaj" is not built). One card per
  * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
  * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
- * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. The card's
- * other parts, the bracket and the offline badge come with their own issues.
+ * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. When a division
+ * has playoffs, the bracket diagram follows the standings for 20 s (item 4, #439), one division per round in turn. While the live
+ * connection is down (items 6, LIV-006 item 3, #360) every view keeps its last data (a failed read never clears it)
+ * and the header's "NAŽIVO" gives way to a small "BEZ SPOJENIA" badge, the dashboard's offline dot (`sync-state`);
+ * the screen reads again every 3 s meanwhile and once on reconnect (`usePublicLive`), and the badge then goes. The
+ * card's other parts come with their own issues.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
@@ -55,20 +62,36 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
     queryFn: ({ signal }) => fetchStandings(signal),
     refetchInterval: retryOnError,
   });
+  const bracket = useQuery({
+    queryKey: liveKeys.bracket(),
+    queryFn: ({ signal }) => fetchBracket(signal),
+    refetchInterval: retryOnError,
+  });
   const refetchTables = tables.refetch;
   const refetchStandings = standings.refetch;
+  const refetchBracket = bracket.refetch;
   const live = usePublicLive(() => {
     void refetchTables({ cancelRefetch: false });
     void refetchStandings({ cancelRefetch: false });
+    void refetchBracket({ cancelRefetch: false });
   });
 
   const groups = (standings.data?.divisions ?? []).flatMap((division) =>
     division.groups.map((group) => ({ division, group })),
   );
+  // A division has playoffs once its bracket has matches (the same test as the Playoffs tab, DSH-005).
+  const brackets = (bracket.data?.divisions ?? []).filter((d) => d.rounds.some((r) => r.matches.length > 0));
   const pages = tvTablePages(tables.data?.tables ?? []);
-  const slide = tvSlideAt(useElapsed(now), { standings: groups.length > 0, bracket: false, pages: pages.length });
+  const elapsed = useElapsed(now);
+  const rotation = { standings: groups.length > 0, bracket: brackets.length > 0, pages: pages.length };
+  const slide = tvSlideAt(elapsed, rotation);
   const view: TvView = slide.view;
   const page = Math.min(slide.page, pages.length - 1);
+  const shownBracket = brackets.length > 0 ? brackets[tvCycleAt(elapsed, rotation) % brackets.length] : undefined;
+
+  // DSH-007 item 6, LIV-006 item 3: while the socket is wanted but down, the last data stays and a badge says so.
+  const connection = useLiveConnection();
+  const offline = connection.wanted && !connection.connected;
 
   const upper = (text: string) => text.toLocaleUpperCase('sk');
   const year = tournament ? tournament.date.slice(0, 4) : '';
@@ -85,7 +108,14 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {upper(tournament.name)} <span aria-hidden="true">{t('separator')}</span> {upper(tournament.venue)}
           </span>
         )}
-        <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+        {offline ? (
+          <div className="tv-live sync-state tv-offline" data-state="offline">
+            <span className="sync-dot" aria-hidden="true" />
+            {t('offline')}
+          </div>
+        ) : (
+          <div className="tv-live"><span className="live-pulse" aria-hidden="true" />{t('live')}</div>
+        )}
       </header>
       <section className="tv-title">
         {tournament && (
@@ -93,7 +123,7 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
             {eventDateLabel(tournament.date)} {t('separator')} {upper(tournament.venue)}
           </span>
         )}
-        <h1>{view === 'standings' ? t('title.standings') : t('title.tables')}</h1>
+        <h1>{t(`title.${view}`)}</h1>
         <p>{t('subtitle')}</p>
         {view === 'tables' && pages.length > 1 && (
           <span className="tv-game-pill tv-page-pill" data-page={page + 1}>
@@ -104,6 +134,8 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
 
       {view === 'standings' ? (
         <TvStandings groups={groups} />
+      ) : view === 'bracket' && shownBracket ? (
+        <TvBracket division={shownBracket} live={live} />
       ) : (
         <TvTables query={tables} tables={pages[page] ?? []} live={live} />
       )}
@@ -135,6 +167,18 @@ function TvTables({
       {tables.map((table) => (
         <TvTableCard key={table.id} table={table} live={table.current ? live.get(table.current.matchId) : undefined} />
       ))}
+    </section>
+  );
+}
+
+/**
+ * The bracket at TV scale (DSH-007 item 4): the public Playoffs tab's diagram (DSH-005, `DivisionBracket`) for one
+ * division, scaled to fit the screen, with its live results and highlights. Full names only, never age or sex.
+ */
+function TvBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
+  return (
+    <section className="tv-bracket" data-division-id={division.id} style={{ zoom: tvBracketZoom(division) }}>
+      <DivisionBracket division={division} live={live} />
     </section>
   );
 }
