@@ -46,8 +46,13 @@ the groups of one division (DIV-007), and for locking the groups and reading the
   forms stay on the screen. Press **Uložiť zmeny** again to send them.
 
 ## Locked groups
-A locked group is shown with **ZAMKNUTÁ** and cannot be changed on this board. If a group is locked while you
-have the board open, the board shows that the change was not saved and reads the groups again.
+A locked group is shown with **ZAMKNUTÁ** and its players cannot be swapped or moved on this board. A player who has
+not played yet can be moved out of a locked group: in the **Presunúť zo zamknutej skupiny** panel pick the player and
+the other locked group, then confirm in the dialog. The player's unplayed matches are deleted and new matches are
+made against the target group; a player who has played (a walkover win counts) cannot be moved, and neither can a
+player who is not active. A group left with fewer than two players is refused. The move is sent at once and is not
+part of the preview. If a group is locked while you have the board open, the board shows that the change was not saved
+and reads the groups again.
 
 ## Lock the groups and read the schedule
 - While the division is **Začatá**, **Zamknúť skupiny** is shown. Its confirmation is the same as on the divisions
