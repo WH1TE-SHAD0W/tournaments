@@ -153,7 +153,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted
-- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); item 1 server side and its audit (item 4) by #342 (`POST /api/referee/matches/:id/walkover`, `modules/scoring/walkover.ts`, audit `match.walkover`); item 1 confirmation, item 2 and the referee screen wait for their issue
+- **Delivered by:** item 3 server side and item 4 for it by #286 (`POST /api/referee/matches/:id/flag`, `modules/issue-flags`, audit `flag.raise`); item 1 server side and its audit (item 4) by #342 (`POST /api/referee/matches/:id/walkover`, `modules/scoring/walkover.ts`, audit `match.walkover`); item 1 confirmation and item 3 on the referee screen by #369 and #391 (the walkover sheet and the issue sheet in `apps/web/src/features/referee/`); item 2 waits for its issue
 - **Default:** a flag can be raised only on a match the referee still sees (scheduled, called or in play); a match that is completed, walkover, retired or cancelled refuses it (409 on the match). A second open flag of the same kind on the same match writes nothing and returns the first. There is no rate limit: the open-flag rule caps a match at three open flags, and the route needs a referee session.
 - **Acceptance:**
   1. The referee can record a walkover for either player (RUL-014), after a confirmation.
@@ -165,8 +165,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   schema questions (#184): item 3 drops the optional note and stores the referee's name. 2026-12-17: settled by default: a flag on a match that is over is refused (see Default), since the referee's list no longer shows it. 2026-12-17: settled by default: no rate limit on flags; the open-flag rule (see Default) caps them.
 
 ### SCO-011 The no-show timer prompts a walkover
-- **Status:** accepted
-- **Delivered by:** item 1 server side by #323 (tournament setting `noShowMinutes` in `apps/server/src/modules/tournament/validation.ts`; `calledAt` and `noShowAt` in the referee match list); item 2 waits for the referee screen
+- **Status:** implemented
+- **Delivered by:** item 1 server side by #323 (tournament setting `noShowMinutes` in `apps/server/src/modules/tournament/validation.ts`; `calledAt` and `noShowAt` in the referee match list); item 2 on the referee screen by #394 (`NoShowTimer` in `apps/web/src/features/referee/`, the walkover prompt)
 - **Acceptance:**
   1. When a match is called, a no-show timer starts (default 10 minutes, configurable). It counts from
      the last change to the match, so changing a called match (moving it to another table, for
