@@ -9,6 +9,11 @@ its own preview and its own confirmation.
   per group) or **Spolu za kategóriu**, type the number under **POČET POSTUPUJÚCICH** and press **Uložiť pravidlo**.
 - Per group, the number goes up to the size of the largest group; a total goes up to the players in the groups. The
   line under the fields says the limit; a number outside it is refused before it is sent.
+- For a total the panel suggests a number: the largest power of two (4, 8, 16, 32, …) not above the players in the
+  groups, so the bracket needs no byes or play-in. Switching to **Spolu za kategóriu** fills it in, unless a total is
+  already saved (the saved number stays). The line **Odporúčané: 8** says it, and while another number is typed
+  **Použiť 8** puts the suggestion back. It is only a suggestion: any other total, 6 for example, saves as typed and
+  the bracket gives byes or a play-in as usual. The suggestion counts every player in the groups, a withdrawn one too.
 - A total fills whole positions first: 15 players in 3 groups of 5 with a total of 8 take the top 2 of each group and
   the best 2 third-placed players (3, 3, 2).
 - After the save the list, the cut line and the bracket below show the new rule.

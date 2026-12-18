@@ -14,6 +14,7 @@ import { PlayerForm, type PlayerFormMode, type SaveResult } from './PlayerForm';
 import { PlayersTable, type DivisionLookup } from './PlayersTable';
 import { BulkMoveBar, type MoveOutcome } from './BulkMoveBar';
 import { WithdrawDialog, type WithdrawOutcome } from './WithdrawDialog';
+import { DeleteDialog, type DeleteOutcome } from './DeleteDialog';
 import { PendingReview } from './PendingReview';
 import { DuplicatePairs } from './DuplicatePairs';
 import { SharedNames } from './SharedNames';
@@ -61,6 +62,10 @@ export function PlayersScreen() {
   const [moving, setMoving] = useState(false);
   /** The withdraw confirmation and the row button that opened it (REG-007 AC1). */
   const [withdrawing, setWithdrawing] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
+  /** The delete confirmation and the row button that opened it (PRV-004 item 1). */
+  const [deleting, setDeleting] = useState<{ player: AdminPlayer; opener: HTMLElement | null } | null>(null);
+  /** A row dialog is open: the other actions that open a dialog are off. */
+  const rowDialogOpen = withdrawing !== null || deleting !== null;
   const restoreFocusTo = useRef<HTMLElement | null>(null);
   /** Changes on every new action: the review clears its accepted notice then (REG-005 AC2). */
   const [actionToken, setActionToken] = useState(0);
@@ -106,6 +111,8 @@ export function PlayersScreen() {
   const activeCount = (everyone.data ?? []).filter((player) => player.status === 'active').length;
   // The withdraw dialog reads the player as the list says now: a player accepted meanwhile gets the normal text.
   const withdrawingNow = withdrawing ? (everyone.data?.find((player) => player.id === withdrawing.player.id) ?? withdrawing.player) : null;
+  // The delete dialog sends the version the list has now: after a stale-version refusal the refreshed record is used.
+  const deletingNow = deleting ? (everyone.data?.find((player) => player.id === deleting.player.id) ?? deleting.player) : null;
   const rows = players.data ?? [];
   const rowIds = new Set(rows.map((player) => player.id));
   const divisionOptions = divisions.data ?? [];
@@ -191,13 +198,13 @@ export function PlayersScreen() {
     }
   }, [form]);
 
-  // A cancelled withdraw gives the focus back to its row button when that still exists, else to the search box.
+  // A cancelled withdraw or delete gives the focus back to its row button when that still exists, else to the search box.
   useEffect(() => {
-    if (withdrawing !== null || restoreFocusTo.current === null) return;
+    if (withdrawing !== null || deleting !== null || restoreFocusTo.current === null) return;
     const target = restoreFocusTo.current;
     restoreFocusTo.current = null;
     (target.isConnected ? target : document.getElementById('players-search'))?.focus();
-  }, [withdrawing]);
+  }, [withdrawing, deleting]);
 
   function openWithdraw(player: AdminPlayer, opener: HTMLElement) {
     clearNotices();
@@ -229,6 +236,32 @@ export function PlayersScreen() {
       setNotice(t('withdraw.gone'));
     }
     // The notice takes the focus: the row the withdrawal came from may be gone now.
+    focusNoticeNext.current = true;
+  }
+
+  function openDelete(player: AdminPlayer, opener: HTMLElement) {
+    clearNotices();
+    setDeleting({ player, opener });
+  }
+
+  function cancelDelete() {
+    restoreFocusTo.current = deleting?.opener ?? null;
+    setDeleting(null);
+  }
+
+  /** The server deleted the player's data (or says he is gone): the lists are read again and he leaves the selection. */
+  function deleteDone(outcome: DeleteOutcome) {
+    refreshAfterChange();
+    setDeleting(null);
+    restoreFocusTo.current = null;
+    setSelected((current) => {
+      if (!current.has(outcome.playerId)) return current;
+      const next = new Set(current);
+      next.delete(outcome.playerId);
+      return next;
+    });
+    setNotice(outcome.kind === 'deleted' ? t(`delete.done.${outcome.mode}`) : t('delete.gone'));
+    // The notice takes the focus: the row the delete came from may be gone now.
     focusNoticeNext.current = true;
   }
 
@@ -298,6 +331,7 @@ export function PlayersScreen() {
         editDisabled={form !== null}
         onEdit={(player, opener) => openEdit(player, opener)}
         onWithdraw={openWithdraw}
+        onDelete={openDelete}
         selectedIds={selection}
         onToggle={toggleOne}
         onToggleAll={toggleShown}
@@ -338,7 +372,7 @@ export function PlayersScreen() {
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
-          <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || withdrawing !== null}>
+          <button type="button" className="admin-secondary-button" onClick={(event) => setImporting({ opener: event.currentTarget })} disabled={form !== null || importing !== null || rowDialogOpen}>
             {t('import.open')}
           </button>
           <button type="button" className="admin-primary-button" onClick={(event) => openAdd(event.currentTarget)} disabled={form !== null}>
@@ -353,15 +387,15 @@ export function PlayersScreen() {
           loadFailed={everyone.isError}
           activeCount={activeCount}
           actionToken={actionToken}
-          dialogOpen={withdrawing !== null}
+          dialogOpen={rowDialogOpen}
           onAcceptStart={clearNotices}
           onChanged={refreshAfterChange}
           onRefuse={openWithdraw}
           onRetryLoad={() => void everyone.refetch()}
-          refuseDisabled={withdrawing !== null || form !== null}
+          refuseDisabled={rowDialogOpen || form !== null}
         />
         <DuplicatePairs
-          disabled={withdrawing !== null || form !== null || moving}
+          disabled={rowDialogOpen || form !== null || moving}
           actionToken={actionToken}
           onMerged={(removedId) => {
             // A merged-away record leaves the bulk selection: the server no longer has him (REG-004 AC2).
@@ -376,7 +410,7 @@ export function PlayersScreen() {
         <SharedNames
           players={everyone.data ?? []}
           divisionNames={new Map(divisionOptions.map((division) => [division.id, division.name]))}
-          editDisabled={form !== null || withdrawing !== null}
+          editDisabled={form !== null || rowDialogOpen}
           onEdit={(player, opener) => openEdit(player, opener)}
         />
         {notice && (
@@ -409,6 +443,7 @@ export function PlayersScreen() {
           />
         )}
         {withdrawing && <WithdrawDialog key={withdrawing.player.id} player={withdrawingNow ?? withdrawing.player} onCancel={cancelWithdraw} onDone={withdrawDone} onRefresh={refreshAfterChange} />}
+        {deleting && <DeleteDialog key={deleting.player.id} player={deletingNow ?? deleting.player} onCancel={cancelDelete} onDone={deleteDone} onRefresh={refreshAfterChange} />}
         {importing && (
           <ImportDialog
             players={everyone.data ?? []}

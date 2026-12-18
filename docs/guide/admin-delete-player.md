@@ -3,9 +3,14 @@
 For a player (or a parent) who asks for their data to be deleted (PRV-004). Withdrawing a player
 (`admin-withdraw-player.md`) is something else: it keeps the record.
 
-The server action exists (`POST /api/admin/players/:id/delete`, admin only); the button and its
-confirmation on the players screen arrive with #397. The confirmation names the player and sends the
-version of the record it showed.
+On the players screen (**Hráči**), every row has **Vymazať**. It opens a confirmation that names the
+player (**Vymazať údaje hráča …?**), says what is removed and that the deletion cannot be undone. The
+focus starts on **Zrušiť**; **Zrušiť** or Escape closes it without a change. **Vymazať údaje** sends the
+deletion with the version of the record the list showed. Afterwards the list is read again and a
+notice says whether the record was removed or kept as **Anonymný hráč**.
+
+If the answer is lost (no network), the dialog stays open and says it is not certain whether the data
+was deleted; sending it again is safe, the server carries it out once.
 
 ## What happens
 - **A player with no group place, no match and no final placing** is deleted: the record, with its
@@ -19,9 +24,12 @@ version of the record it showed.
 - Public screens and the TV refresh by themselves.
 
 ## Refusals
-- **Not found:** the player is unknown or already deleted. Nothing changes.
+- **Not found:** the player is unknown or already deleted. Nothing changes; the dialog closes and
+  the list is read again.
 - **Stale version:** the record changed after the screen read it (for example an edit by the other
-  admin). Read the list again and confirm once more.
+  admin). The dialog stays open, the list is read again, and the next **Vymazať údaje** sends the new
+  version: check the player and confirm once more.
+- An anonymised record still shows **Vymazať**; deleting it again answers "not found".
 
 ## Not covered here
 - A name typed by a referee (the referee's own name on a match or an issue flag) is not linked to any

@@ -7,7 +7,7 @@ import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { saveQualifiersRule, type QualifiersRule, type QualifiersView } from './playoffs-api';
-import { ruleLimit, ruleReadOnly } from './playoffs-model';
+import { ruleLimit, ruleReadOnly, suggestedTotal } from './playoffs-model';
 
 type Mode = QualifiersRule['mode'];
 const MODES: readonly Mode[] = ['per_group', 'total'];
@@ -18,6 +18,11 @@ const MODES: readonly Mode[] = ['per_group', 'total'];
  * `admin-field` with a select and a number input) and its `admin-small-primary` button. The limits mirror the server's
  * from the group sizes in the qualifiers view (see `ruleLimit`); the server stays the check. A refused save keeps the
  * typed value; once the playoff has begun the fields are shown read-only.
+ *
+ * BRK-002 item 1 Default (#899): for a total the panel suggests the largest power of two not above the players in the
+ * groups (`suggestedTotal`, the same group sizes as `ruleLimit`), prefills it when the mode is switched to a total that
+ * is not the saved rule, and offers it again with a `admin-secondary-button` while another number is typed. Any other
+ * total saves as typed, with no warning.
  */
 export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onSaved: () => void }) {
   const { t } = useTranslation('playoffs');
@@ -37,6 +42,7 @@ export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onS
 
   const readOnly = ruleReadOnly(view);
   const max = ruleLimit(view, mode);
+  const suggestion = suggestedTotal(ruleLimit(view, 'total'));
   const whole = /^\d+$/.test(count.trim()) ? Number(count.trim()) : null;
   const invalid = whole === null || whole < 1 ? t('rule.invalidWhole') : whole > max ? t('rule.tooMany', { max }) : null;
   const unchanged = whole === view.rule.count && mode === view.rule.mode;
@@ -61,7 +67,11 @@ export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onS
               <select
                 value={mode}
                 onChange={(event) => {
-                  setMode(event.target.value as Mode);
+                  const next = event.target.value as Mode;
+                  setMode(next);
+                  // A switch to a total starts from the saved total, else from the suggestion; a typed count stays otherwise.
+                  if (next === 'total' && view.rule.mode === 'total') setCount(String(view.rule.count));
+                  else if (next === 'total' && suggestion !== null) setCount(String(suggestion));
                   mutation.reset();
                 }}
               >
@@ -115,6 +125,23 @@ export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onS
           <p className="bracket-muted" id={hintId}>
             {t(mode === 'per_group' ? 'rule.hintPerGroup' : 'rule.hintTotal', { max })}
           </p>
+          {mode === 'total' && suggestion !== null && (
+            <div className="bracket-rule-suggestion">
+              <p className="bracket-muted">{t('rule.suggested', { total: suggestion })}</p>
+              {whole !== suggestion && (
+                <button
+                  type="button"
+                  className="admin-secondary-button"
+                  onClick={() => {
+                    setCount(String(suggestion));
+                    mutation.reset();
+                  }}
+                >
+                  {t('rule.useSuggested', { total: suggestion })}
+                </button>
+              )}
+            </div>
+          )}
           {mutation.isError && (
             <p className="bracket-rule-error" role="alert">
               {failureText(t, mutation.error)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBracket } from '@tournaments/rules';
-import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen } from '../playoffs-model';
+import { bracketColumns, canChooseDecider, confirmBlock, countText, lastSpotTieOpen, suggestedTotal } from '../playoffs-model';
 import { previewFor, settledView, tiedView } from './fixtures';
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => ({ seed: i + 1, playerId: `p-${i + 1}`, groupId: i % 2 ? 'g-b' : 'g-a' }));
@@ -44,5 +44,12 @@ describe('playoffs-model', () => {
     one.qualifiers = one.qualifiers.slice(0, 1);
     expect(confirmBlock(one, { ...previewFor(settled), canConfirm: false, blocker: 'too_few_qualifiers', brackets: null })).toBe('tooFew');
     expect(confirmBlock(undefined, undefined)).toBe('loading');
+  });
+
+  it('BRK-002 AC1, RUL-009 AC1: the suggested total is the largest power of two not above the players in the groups', () => {
+    const cases: [number, number | null][] = [
+      [15, 8], [16, 16], [17, 16], [31, 16], [32, 32], [4, 4], [3, 2], [2, 2], [100, 64], [1, null], [0, null],
+    ];
+    for (const [players, total] of cases) expect(suggestedTotal(players), `${players} players`).toBe(total);
   });
 });
