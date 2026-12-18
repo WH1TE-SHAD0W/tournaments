@@ -11,7 +11,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-001 Registration opens and closes with a window key
 - **Status:** accepted
-- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`)
+- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`)
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
      the tournament, and shows a QR code and short URL for `/t/<id>/register?t=<key>` to print or
@@ -55,7 +55,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-003 A registered player gets a personal link
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link
      `/t/<id>/player?token=<token>` under the tournament they registered for,

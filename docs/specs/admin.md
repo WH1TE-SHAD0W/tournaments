@@ -160,7 +160,7 @@ and manage every tournament.
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** accepted
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; the rest waits for its issues
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 3 and 4 for players, registration, divisions and groups on the server: #1027 (`apps/server/src/lib/tournament-scope.ts`, `apps/server/src/modules/divisions/scope.ts`); the rest waits for its issues
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
