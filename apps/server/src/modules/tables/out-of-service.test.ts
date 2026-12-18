@@ -71,11 +71,13 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
       expect(t3.map((m) => m.status)).toEqual(['called', ...t3.slice(1).map(() => 'scheduled')]);
       expect(t2.length + t3.length).toBe(4); // other + the three released, none lost
 
+      // TAB-001 item 3: the group moved to the least busy in-service table (t2, the lower id of two equal);
+      // t3, with nothing to play, took the group's ready matches as a table that runs out (RUL-012 item 6).
+      expect((await db.select().from(groups))[0].tableId).toBe('t2');
       const after = await seqOf(db);
       expect(after.get('t1')).toBe(before.get('t1')! + 2); // the status event and the queue event
       expect(after.get('t3')).toBe(before.get('t3')! + 2); // the queue event and the match event (its first match was called)
-      // t2 kept its called head and took released matches behind it: one queue event and nothing else.
-      expect(t2.length).toBeGreaterThan(1);
+      // t2 kept its called head and got the group: one queue event (TAB-007 item 5).
       expect(after.get('t2')).toBe(before.get('t2')! + 1);
       const audit = (await db.select().from(auditEntries)).filter((e) => e.what === 'table.release_match');
       expect(audit.map((e) => e.matchId).sort()).toEqual([called, q2, q3].sort());
@@ -83,7 +85,7 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-001 AC3: the released matches are never dealt back to the table, and wait in the pool when the other queues are full', async () => {
+  it('TAB-001 AC3: the released matches are never dealt back to the table, wait in the pool when the other queues are full, and a table back in service takes them as a table that runs out', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 2);
@@ -95,11 +97,21 @@ describe('TAB-001 AC3: a table out of service gives its queue back to the pool',
         expect([m.tableId, m.queuePosition, m.status]).toEqual([null, null, 'scheduled']);
       }
       expect((await row(db, full[0])).status).toBe('called');
-      // Back in service: the table takes them again.
+      // The group now belongs to t2. Back in service, t1 gets no group back (TAB-001 item 3 Default); the group has not
+      // started, so there is nothing it may take yet.
+      expect((await db.select().from(groups))[0].tableId).toBe('t2');
       await tablesService.updateTable(db, 't1', { status: 'free' });
-      const back = [await row(db, a), await row(db, b)].sort((x, y) => (x.queuePosition ?? 0) - (y.queuePosition ?? 0));
-      expect(back.map((m) => m.tableId)).toEqual(['t1', 't1']);
-      expect(back.map((m) => m.status)).toEqual(['called', 'scheduled']);
+      expect((await row(db, a)).tableId).toBeNull();
+      // Once the group is in play, t2's queue has room again (its own table, RUL-012 item 5), and t1, which has run
+      // out, takes ready matches of the group in play, from the pool or from t2's queue (RUL-012 item 6).
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, full[0]));
+      await tablesService.dealQueues(db);
+      const back = [await row(db, a), await row(db, b)];
+      expect(back.every((m) => m.tableId === 't1' || m.tableId === 't2')).toBe(true);
+      const t1 = (await db.select().from(matches).where(eq(matches.tableId, 't1'))).sort((x, y) => (x.queuePosition ?? 0) - (y.queuePosition ?? 0));
+      expect(t1.length).toBeGreaterThan(0);
+      expect(t1[0].status).toBe('called');
+      expect(t1.some((m) => m.id === full[0])).toBe(false); // the match in play stays at t2
     } finally { await cleanup(); }
   }, 60000);
 
