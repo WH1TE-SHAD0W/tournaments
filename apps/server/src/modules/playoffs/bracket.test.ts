@@ -72,7 +72,8 @@ describe('BRK-004 AC1: the preview shows the bracket in both modes with the matc
       const { body } = await ctx.get('d1/bracket-preview');
       expect(body.status).toBe('provisional');
       expect(body.canConfirm).toBe(false);
-      expect(body.blocker).toBe('not_settled');
+      // BRK-001 item 1 (#406): the blocker now names the unfinished group stage (it was `not_settled`).
+      expect(body.blocker).toBe('group_stage_incomplete');
       expect(body.brackets).toBeNull();
       expect(body.version).toBeNull();
     });

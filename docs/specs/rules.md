@@ -216,7 +216,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-012 Matches are dealt into per-table queues: a group plays on one table, playoffs go to the table free soonest
 - **Status:** accepted
-- **Delivered by:** the earlier rule (one Berger master order of every group dealt across all tables) by `packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts` (#160, #179); the group-per-table rule of 2026-12-18 waits for its issues
+- **Delivered by:** the earlier rule (one Berger master order of every group dealt across all tables) by `packages/rules/src/masterOrder.ts`, `packages/rules/src/tableAllocation.ts` (#160, #179); the group-per-table rule of 2026-12-18: items 1, 2 and 5 and the first worked example of item 9 as pure functions by #927 (`assignGroupsToTables`, `tableMatchOrder`, `nextQueueMatches` in `packages/rules/src/groupTables.ts`); item 6, the other worked examples and the server dealing wait for their issues
 - **Acceptance:**
   1. Group stage: every group of a started division is assigned to one in-service table, and all its
      matches are dealt to that table. The assignment spreads the groups so that every table gets

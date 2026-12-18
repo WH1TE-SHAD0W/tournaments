@@ -245,7 +245,7 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
     }
   });
 
-  it('SCO-012 item 3 scope: a playoff correction that would change the winner is refused with 409 INVALID_STATE (the knock-on preview is #415)', async () => {
+  it('SCO-012 item 3 scope: a playoff correction that would change the winner is refused with 409 CORRECTION_WINNER_BLOCKED (the knock-on preview is #415)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
@@ -253,7 +253,7 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
       const m = await addCompleted(w, { stage: 'playoff', sets: ORIGINAL });
       const res = await send(w, m.id, correctBody({ sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] }));
       expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(await res.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
       expect((await matchRow(db, m.id)).winnerId).toBe(m.a);
     } finally {
       await cleanup();
@@ -262,7 +262,7 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
 });
 
 describe('SCO-012 AC1 / RUL-006: a group winner change is refused once the division has a decider or playoff match', () => {
-  it('SCO-012 AC1 & RUL-006: a group correction that changes the winner is refused with 409 INVALID_STATE while a decider match exists', async () => {
+  it('SCO-012 AC1 & RUL-006: a group correction that changes the winner is refused with 409 CORRECTION_WINNER_BLOCKED while a decider match exists', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
@@ -270,7 +270,7 @@ describe('SCO-012 AC1 / RUL-006: a group winner change is refused once the divis
       await db.insert(matches).values({ id: randomUUID(), divisionId: 'div-a', round: 1, stage: 'decider', status: 'scheduled', bestOf: 3, version: 1 });
       const res = await send(w, m.id, correctBody({ sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] }));
       expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({ code: 'INVALID_STATE' });
+      expect(await res.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
       expect(await matchRow(db, m.id)).toMatchObject({ version: 1, winnerId: m.a });
     } finally {
       await cleanup();

@@ -60,6 +60,20 @@
 .bracket-screen .admin-panel-heading h2 { margin: 4px 0 0; font-size: 16px; letter-spacing: -.03em; }
 .bracket-rule { margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
 
+/* The qualifier rule (BRK-002 item 1): the prototype's adult-pool panel, its `admin-field` labels with a select and a
+   number input side by side, and the save button; at 44 px, wrapping on a phone. */
+.bracket-rule-form fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; padding: 0; border: 0; }
+.bracket-screen .admin-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted-foreground); font: 650 11px var(--font-mono); letter-spacing: .05em; }
+.bracket-screen .admin-field select { font: 500 16px var(--font-sans); letter-spacing: 0; }
+.bracket-screen .admin-field input { width: 120px; min-height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font: 500 16px var(--font-sans); letter-spacing: 0; }
+.bracket-screen .admin-field input:focus-visible { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
+.bracket-screen .admin-field input[aria-invalid='true'] { border-color: var(--danger); }
+.bracket-rule-form fieldset:disabled select, .bracket-rule-form fieldset:disabled input { opacity: .7; cursor: not-allowed; }
+.bracket-rule-panel > .bracket-muted { margin-top: 8px; }
+.bracket-rule-error { margin: 8px 0 0; color: var(--danger); font-size: 13px; font-weight: 650; }
+.bracket-rule-locked { display: flex; align-items: center; gap: 6px; }
+.bracket-rule-locked svg { width: 14px; height: 14px; flex: 0 0 auto; }
+
 /* Qualifiers: the prototype's group player rows with the seed pill; green marks, the cut line, the orange tie block. */
 .bracket-qualifier-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .bracket-screen .admin-group-player { min-height: 44px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding: 4px 0 4px 8px; }

@@ -4,7 +4,7 @@ import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
-import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, getFinalPlacings, getBracketPreview, getQualifiers, setQualifiersRule } from './service.js';
+import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -60,7 +60,14 @@ export function createPlayoffsRoutes(db: Db) {
     },
   );
 
-  // BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
+  // BRK-001 AC1: whether every group match is finished, so that the bracket preview can be opened.
+  app.get('/:divisionId/group-stage', validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await getGroupStage(db, c.req.param('divisionId') || '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-001 AC1 (blocker `group_stage_incomplete` before), BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
   app.get('/:divisionId/bracket-preview', validateRequest({ param: divisionParamSchema }), async (c) => {
     const result = await getBracketPreview(db, c.req.param('divisionId') || '');
     c.header('Cache-Control', 'no-store');

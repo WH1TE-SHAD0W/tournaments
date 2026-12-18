@@ -14,6 +14,7 @@ import { createTablesRoutes } from './modules/tables/routes.js';
 import { createAuditRoutes } from './modules/audit/routes.js';
 import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
+import { createExportsRoutes } from './modules/exports/routes.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPlayoffsRoutes } from './modules/playoffs/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
@@ -87,6 +88,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/playoffs', createPlayoffsRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
+    .route('/export', createExportsRoutes(database))
     .route('/matches', createAdminMatchRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
