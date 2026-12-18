@@ -10,8 +10,8 @@ shared across divisions; the admin can rearrange anything at any time.
 ## Requirements
 
 ### TAB-001 The admin defines the tables
-- **Status:** accepted
-- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); item 2 on the screen (the out-of-service control) waits for its issue
+- **Status:** implemented
+- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`)
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
@@ -97,7 +97,7 @@ shared across divisions; the admin can rearrange anything at any time.
 
 ### TAB-006 The live control room
 - **Status:** accepted
-- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list on the board (item 2) and the actions on it (item 3) wait for their issues
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board and on the issues section by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) and taking over a locked match (SCO-004) wait for their issues
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live.
