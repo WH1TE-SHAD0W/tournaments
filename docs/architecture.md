@@ -107,7 +107,7 @@ module copies.
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
-| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). The routes that still act on one fixed tournament are platform admins only (`401`) until #1026 to #1028 move them under a tournament id |
+| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). `/api/admin/t/:tournamentId/…` (`modules/tournament/scoped-routes.ts`, behind `requireTournamentAccess`) holds the console routes about one tournament: `tables`, `flags`, `playoffs`, `audit`, `export` and `matches` (#1028); there a table, match, division or flag of another tournament is `404` (`requireInTournament` in `lib/tournament-scope.ts`), and the audit log reads that tournament's entries only. The old routes without a tournament id still act on one fixed tournament, platform admins only (`401`), until the screens move (#1030, #1033) |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
@@ -124,6 +124,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/tournament` | the tournament summary |
 | `GET /api/public/tournaments` | `/turnaje`: id, name, venue and date of every tournament that is not archived, newest first (DSH-009, PRV-001 item 4) |
 | `GET /api/public/tournaments/:tournamentId` | one tournament's id, name, venue and date, archived ones included; `404 NOT_FOUND` for an unknown or deleted id (DSH-010) |
+| `GET /api/public/t/:tournamentId/tournament`, `/tables`, `/tables/:id`, `/standings`, `/matches`, `/bracket` | the same reads for one tournament only (DSH-001 items 5 and 6, #1028); `404 NOT_FOUND` for an unknown id, and for a table of another tournament |
 | `GET /api/public/tables` | every table with its live state and sequence number |
 | `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
 | `GET /api/public/standings` | group standings (query: division) |
@@ -252,19 +253,22 @@ After the server's LISTEN connection was lost and came back, and after the first
 starting server, it sends `{type:"resync"}`: the client reloads the data of the tables it shows (LIV-005) and keeps
 its subscriptions. Close 1012 means the server restarts (reconnect and resubscribe); a client that was too slow is
 cut off and sees 1006, which is treated like 1012; 1008 means too many bad messages (wait minutes). Limits and the
-full protocol are in `modules/live/hub.ts`. The hub reads the table list through the app's shared pool, once every
+full protocol are in `modules/live/hub.ts`. Per tournament (LIV-004 item 4, #1028): a screen opens `/ws?tournament=<id>`;
+that socket gets `INVALID_TABLE` for a table of another tournament and only events whose `tournament` is that id (a
+malformed id is refused at the handshake, `400`). A socket opened without it may follow any table, as the screens not
+yet under `/t/<id>/` do. The hub reads the table list through the app's shared pool, once every
 15 s and on demand as described above. Nothing is kept beyond the open sockets, so two instances behave the same.
 
 ## Event shape (LIV-002)
 ```ts
 type LiveEvent =
-  | { kind: "score"; table: string; seq: number; match: string;
+  | { kind: "score"; tournament: string; table: string; seq: number; match: string;
       sets: [number, number]; points: [number, number]; server: "A" | "B";
       setIndex: number; timeoutEndsAt: string | null }
-  | { kind: "refresh"; table: string; seq: number;
+  | { kind: "refresh"; tournament: string; table: string; seq: number;
       what: "match" | "queue" | "table" | "standings" | "bracket" | "stage" };
 ```
-The shape is the contract with every screen and stays the same when the transport moves to Durable
+`tournament` is the id of the table's tournament (LIV-002 item 5); `seq` stays per table. The shape is the contract with every screen and stays the same when the transport moves to Durable
 Objects (ADR 0004).
 
 ## Decisions settled by default while setting up (veto in an ADR or spec PR)

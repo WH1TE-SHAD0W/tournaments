@@ -160,7 +160,7 @@ and manage every tournament.
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** accepted
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; the screens and the rest wait for their issues
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; items 3 and 5, server side (tables, flags, playoffs, audit, exports and the admin takeover under `/api/admin/t/:tournamentId/…`, `apps/server/src/modules/tournament/scoped-routes.ts` and `apps/server/src/lib/tournament-scope.ts`; audit entries written with their tournament; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`) and item 4 for those routes: #1028; the screens and the rest wait for their issues
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
@@ -185,7 +185,7 @@ and manage every tournament.
   earlier answer that only the public site works per tournament. Item 6 settled by default,
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
   `tournament_id`, existing rows filled from the current tournament. Item 8 settled by default,
-  2026-12-18.
+  2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028.
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** accepted

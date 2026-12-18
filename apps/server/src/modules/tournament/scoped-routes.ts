@@ -1,6 +1,13 @@
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { requireTournamentAccess, type TournamentEnv } from '../../lib/tournament-access.js';
+import { createTablesRoutes } from '../tables/routes.js';
+import { createIssueFlagAdminRoutes } from '../issue-flags/routes.js';
+import { createPlayoffsRoutes } from '../playoffs/routes.js';
+import { createAuditRoutes } from '../audit/routes.js';
+import { createAdminExportRoutes } from '../admin/routes.js';
+import { createExportsRoutes } from '../exports/routes.js';
+import { createAdminMatchRoutes } from '../scoring/routes.js';
 
 /**
  * `/api/admin/t/:tournamentId/*`: the console routes about one tournament (ADM-011 items 3 and 4,
@@ -11,5 +18,16 @@ import { requireTournamentAccess, type TournamentEnv } from '../../lib/tournamen
  * audit, exports, matches); app.ts mounts this router once.
  */
 export function createTournamentScopedRoutes(db: Db) {
-  return new Hono<TournamentEnv>().use('*', requireTournamentAccess(db));
+  return (
+    new Hono<TournamentEnv>()
+      .use('*', requireTournamentAccess(db))
+      // #1028: each router reads the route's tournament (lib/tournament-scope.ts) and answers 404 for a row of another.
+      .route('/tables', createTablesRoutes(db))
+      .route('/flags', createIssueFlagAdminRoutes(db))
+      .route('/playoffs', createPlayoffsRoutes(db))
+      .route('/audit', createAuditRoutes(db))
+      .route('/export', createAdminExportRoutes(db))
+      .route('/export', createExportsRoutes(db))
+      .route('/matches', createAdminMatchRoutes(db))
+  );
 }
