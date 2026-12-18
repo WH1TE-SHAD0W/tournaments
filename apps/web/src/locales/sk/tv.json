@@ -42,8 +42,8 @@
     "referee": "ROZHODCA: {{name}}",
     "noReferee": "—",
     "timeout": {
-      "title": "TIME-OUT",
-      "label": "Time-out, zostáva {{left}}"
+      "title": "ODDYCHOVÝ ČAS",
+      "label": "Oddychový čas, zostáva {{left}}"
     },
     "status": {
       "inPlay": "SET PREBIEHA",
