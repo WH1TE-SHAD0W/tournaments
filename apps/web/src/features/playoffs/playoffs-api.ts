@@ -75,7 +75,7 @@ export interface QualifiersView {
   lastSpotTie: LastSpotTie | null;
 }
 
-export type BracketBlocker = 'not_settled' | 'confirmed' | 'too_few_qualifiers' | 'invalid_qualifiers';
+export type BracketBlocker = 'group_stage_incomplete' | 'not_settled' | 'confirmed' | 'too_few_qualifiers' | 'invalid_qualifiers';
 
 export interface BracketPreviewView {
   divisionId: string;
@@ -88,6 +88,40 @@ export interface BracketPreviewView {
   countsSameInBothModes: boolean | null;
   players: PlayerComparison[];
   brackets: Record<BracketMode, Bracket> | null;
+}
+
+/**
+ * BRK-001 item 2: one group match that is not finished, as `GET .../unplayed-matches` sends it (`forceGroupStage.ts`
+ * UnplayedMatch). Names are admin-only here; `version` is what the walkover or the cancellation sends back, and
+ * `forceable` is false for a match in play (its referee ends it, or the admin takes it over first).
+ */
+export interface UnplayedMatch {
+  id: string;
+  version: number;
+  status: 'scheduled' | 'called' | 'in_play';
+  round: number;
+  groupId: string | null;
+  groupName: string | null;
+  tableLabel: string | null;
+  playerA: { id: string; name: string };
+  playerB: { id: string; name: string };
+  forceable: boolean;
+}
+
+export interface UnplayedMatchesView {
+  divisionId: string;
+  stage: string;
+  matches: UnplayedMatch[];
+}
+
+/** BRK-001 item 1: the group stage after a forced action (`groupStage.ts`); `bracketOpen` once nothing is left. */
+export interface GroupStageView {
+  divisionId: string;
+  stage: string;
+  complete: boolean;
+  totalMatches: number;
+  unfinishedMatches: number;
+  bracketOpen: boolean;
 }
 
 /** Why the placings are not fixed yet (`finalPlacings` in packages/rules). */
@@ -112,6 +146,7 @@ export interface FinalPlacingsView {
 export const qualifiersKey = (divisionId: string) => adminKey('playoffs', divisionId, 'qualifiers');
 export const previewKey = (divisionId: string) => adminKey('playoffs', divisionId, 'bracket-preview');
 export const placingsKey = (divisionId: string) => adminKey('playoffs', divisionId, 'placings');
+export const unplayedKey = (divisionId: string) => adminKey('playoffs', divisionId, 'unplayed-matches');
 
 /**
  * The playoffs router is mounted under `/api/admin/playoffs` but its routes are added one by one, so they are not in
@@ -128,6 +163,19 @@ type PlayoffsRoutes = Record<
   Record<'qualifiers' | 'bracket-preview' | 'bracket' | 'tie-decider' | 'seed-draw' | 'qualifiers-rule' | 'placings' | 'complete', Endpoint>
 >;
 const routes = () => (api.api.admin as unknown as { playoffs: PlayoffsRoutes }).playoffs[':divisionId'];
+
+/** `/:divisionId/unplayed-matches` and its two actions per match (BRK-001 item 2, `forceGroupStage.ts`). */
+interface UnplayedRoutes {
+  $get: (args: { param: { divisionId: string } }) => Promise<Response>;
+  ':matchId': Record<
+    'walkover' | 'cancel',
+    { $post: (args: { param: { divisionId: string; matchId: string } }, options?: { init?: RequestInit }) => Promise<Response> }
+  >;
+}
+const unplayedRoutes = () =>
+  (api.api.admin as unknown as { playoffs: Record<':divisionId', { 'unplayed-matches': UnplayedRoutes }> }).playoffs[':divisionId'][
+    'unplayed-matches'
+  ];
 
 const jsonInit = (body: unknown): { init: RequestInit } => ({
   init: { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } },
@@ -205,5 +253,33 @@ export function fetchPlacings(queryClient: QueryClient, divisionId: string): Pro
 export function completeDivision(queryClient: QueryClient, divisionId: string, version: string): Promise<FinalPlacingsView> {
   return adminRequest(queryClient, async () =>
     read<FinalPlacingsView>(await routes().complete.$post({ param: { divisionId } }, jsonInit({ version })), isPlacings),
+  );
+}
+
+const isUnplayed = (body: unknown) => hasKey('matches')(body) && Array.isArray((body as { matches?: unknown }).matches);
+const hasGroupStage = (body: unknown) => hasKey('groupStage')(body) && hasKey('bracketOpen')((body as { groupStage?: unknown }).groupStage);
+
+/** BRK-001 item 2: the division's group matches still scheduled, called or in play (`GET .../unplayed-matches`). */
+export function fetchUnplayedMatches(queryClient: QueryClient, divisionId: string): Promise<UnplayedMatchesView> {
+  return adminRequest(queryClient, async () => read<UnplayedMatchesView>(await unplayedRoutes().$get({ param: { divisionId } }), isUnplayed));
+}
+
+/** What the admin does with one unplayed match: a walkover for side A or B, or a cancellation. */
+export type ForceAction = { kind: 'walkover'; winner: 'A' | 'B' } | { kind: 'cancel' };
+
+/**
+ * BRK-001 item 2, PLT-001: record one unplayed group match as a walkover or cancel it, with the match's version (the
+ * optimistic lock); the typed client adds the request id. Answers with the group stage after it.
+ */
+export function forceUnplayedMatch(
+  queryClient: QueryClient,
+  divisionId: string,
+  match: { id: string; version: number },
+  action: ForceAction,
+): Promise<{ groupStage: GroupStageView }> {
+  const param = { divisionId, matchId: match.id };
+  const body = action.kind === 'walkover' ? { version: match.version, winner: action.winner } : { version: match.version };
+  return adminRequest(queryClient, async () =>
+    read<{ groupStage: GroupStageView }>(await unplayedRoutes()[':matchId'][action.kind].$post({ param }, jsonInit(body)), hasGroupStage),
   );
 }
