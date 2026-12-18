@@ -7,6 +7,7 @@ import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./mat
 import { rememberStoredResult } from "./finish-notice";
 import { useRefereeMatches } from "./use-referee-matches";
 import {
+  nextSeq,
   setsOf,
   canConfirm,
   canFinish,
@@ -294,6 +295,7 @@ export function useScoring(matchId: string) {
     dispatch({ type: "dismiss" });
   }, [state.notice, leaveToPin]);
   const retry = useCallback(() => void query.refetch(), [query]);
+  const seqUsed = useCallback((seq: number) => dispatch({ type: "seq-used", seq }), []);
 
   const promptOpen = finishPromptOpen(state);
   const finishOpen = finishMatchOpen(state);
@@ -337,6 +339,12 @@ export function useScoring(matchId: string) {
     stored,
     dismiss,
     retry,
+    /** The server took sequence number `seq` on a live action that is not a tap (the timeout): the next tap follows it. */
+    seqUsed,
+    /** The next sequence number a live action takes (a tap, a timeout, a retirement). */
+    nextSeq: nextSeq(state),
+    /** No tap waits, nothing is out and the screen may take a live action (SCO-009: the timeout needs this). */
+    actionIdle: canTap(state) && state.queue.length === 0 && !state.sending,
     blocker,
   };
 }

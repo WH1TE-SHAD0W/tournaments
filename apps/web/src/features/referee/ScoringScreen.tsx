@@ -13,6 +13,8 @@ import { useDialogFocus } from "./use-dialog-focus";
 import { servingIndex } from "./serve";
 import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
+import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
+import { TimeoutCountdown } from "./TimeoutCountdown";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -62,8 +64,7 @@ const NOTICE_KEY = {
  * `referee-console.tsx`, `screen === "scoring"`). Two big panels, one per player: a tap adds one point to that player
  * through the tap queue (LIV-003). Shown points are the server's plus the taps still waiting; a waiting tap is marked
  * as pending until the server answers. Undo (SCO-008) and the confirm of a finished set (SCO-006) go through the same
- * tap queue and sender (use-scoring.ts). Not here yet: number entry (forbidden by SCO-005), timers, timeout, walkover,
- * takeover, who serves.
+ * tap queue and sender (use-scoring.ts). Not here: number entry (forbidden by SCO-005). The timeout (SCO-009) starts from the footer button and counts down full-screen (use-timeout.ts).
  *
  * The finish of a won match (SCO-007 AC1 to AC3) is the question below: it opens for a stored won match, and a stored
  * finish leaves for the match list (use-scoring.ts).
@@ -74,6 +75,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const { match, state, shown, canTap, tap } = s;
   const undoWaiting = s.undoWaiting;
   const confirmed = state.confirmed;
+  // SCO-009 AC1, AC2: the one-minute timeout; its end time is the server's and the countdown is full-screen.
+  const tmo = useTimeout({ matchId, version: confirmed?.version, nextSeq: s.nextSeq, idle: s.actionIdle, seqUsed: s.seqUsed });
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
@@ -207,6 +210,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 {t("issue.open")}
               </button>
               {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
+              <button type="button" className="ref-flag-button" disabled={!s.actionIdle || tmo.busy !== null} onClick={tmo.start}>
+                {t("timeout.open")}
+              </button>
+              {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
               <p className="ref-sr-only" aria-live="polite">
@@ -256,6 +263,18 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               setIssueOpen(false);
               setIssueNotice(text);
             }}
+          />
+        )}
+
+        {tmo.running && tmo.endsAt && confirmed && (
+          <TimeoutCountdown
+            endsAt={tmo.endsAt}
+            busy={tmo.busy}
+            error={tmo.error}
+            canRetry={tmo.canRetry}
+            onCancel={tmo.cancel}
+            onRetry={tmo.retry}
+            onExpired={tmo.expire}
           />
         )}
 
