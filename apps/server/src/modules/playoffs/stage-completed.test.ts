@@ -7,7 +7,7 @@ import { divisions } from '../divisions/schema.js';
 import { emitBracketChanged } from '../live/service.js';
 import { matches } from '../scoring/schema.js';
 import { addPlayers, seedBase, signIn, symmetricGroup, type Db } from './helpers.test-util.js';
-import { placingsFixed } from './service.js';
+import { advanceDecidedMatches, placingsFixed } from './service.js';
 
 /** #936: the divisions stage route moves a division to `completed` only once its final placings are fixed. */
 
@@ -50,11 +50,12 @@ async function confirmedBracket(db: Db, call: (method: string, path: string, bod
   return { semis, final, third };
 }
 
-/** Side A wins the match, with the bracket refresh in the same transaction, as a finish does. */
+/** Side A wins the match, then the advance and the bracket refresh in the same transaction, as a finish does. */
 async function decide(db: Db, id: string) {
   const [m] = await db.select().from(matches).where(eq(matches.id, id));
   await db.transaction(async (tx) => {
     await tx.update(matches).set({ status: 'completed', winnerId: m!.playerAId, tableId: null, queuePosition: null }).where(eq(matches.id, id));
+    await advanceDecidedMatches(tx, 'current'); // as the finish paths do before the bracket refresh (#903)
     await emitBracketChanged(tx, { tournamentId: 'current' });
   });
 }
