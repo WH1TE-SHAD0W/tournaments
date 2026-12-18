@@ -16,6 +16,7 @@ import { FinalPlacingsPanel } from './FinalPlacingsPanel';
 import { QualifierRuleForm } from './QualifierRuleForm';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
+import { UnplayedMatchesPanel } from './UnplayedMatchesPanel';
 import {
   chooseTieDecider,
   confirmBracket,
@@ -35,7 +36,8 @@ const MODES: readonly BracketMode[] = ['byes', 'play_in'];
  * The admin bracket preview (BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
  * `BracketView` (admin-screens.tsx): the toolbar with the division filter, then one division's section. The prototype's
  * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results. Once the bracket is
- * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel).
+ * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel). While the
+ * group stage is not complete, the unplayed group matches can be forced (BRK-001 item 2, UnplayedMatchesPanel).
  */
 export function BracketPreviewScreen() {
   const { t } = useTranslation('playoffs');
@@ -214,6 +216,22 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
           <strong>{t('preview.provisionalTitle')}</strong>
           <span>{t('preview.provisionalDetail', { n: view.unfinishedMatches })}</span>
         </div>
+      )}
+      {/* BRK-001 items 1 and 2: the preview stays closed until every group match is finished, or forced here. */}
+      {preview.blocker === 'group_stage_incomplete' && (
+        <UnplayedMatchesPanel
+          divisionId={divisionId}
+          onForced={(action, groupStage) => {
+            const done = action.kind === 'walkover' ? t('unplayed.walkoverDone') : t('unplayed.cancelDone');
+            const after = groupStage.bracketOpen ? t('unplayed.opened') : t('unplayed.left', { n: groupStage.unfinishedMatches });
+            setNotice({ tone: 'ok', text: `${done} ${after}` });
+            refresh();
+          }}
+          onFailed={(text) => {
+            setNotice({ tone: 'error', text });
+            refresh();
+          }}
+        />
       )}
       {view.status === 'confirmed' && (
         <div className="bracket-notice bracket-notice-ok" role="status">

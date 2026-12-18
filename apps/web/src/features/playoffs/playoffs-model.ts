@@ -59,6 +59,8 @@ export function confirmBlock(view: QualifiersView | undefined, preview: BracketP
     case 'settled':
       break;
   }
+  // BRK-001 item 1: the server keeps the preview closed while a group match is unfinished.
+  if (preview.blocker === 'group_stage_incomplete') return 'provisional';
   if (preview.blocker === 'too_few_qualifiers') return 'tooFew';
   if (preview.blocker === 'invalid_qualifiers') return 'invalid';
   if (preview.blocker === 'confirmed') return 'confirmed';
