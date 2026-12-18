@@ -1,0 +1,6 @@
+{
+  "name": "RALLY. — Riverside Open 2026",
+  "description": "Registrácia hráčov na stolnotenisový turnaj Riverside Open 2026. Registrácia ešte nie je spustená.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
