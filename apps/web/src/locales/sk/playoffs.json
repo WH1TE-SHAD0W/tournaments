@@ -164,6 +164,8 @@
     "countLabel": "POČET POSTUPUJÚCICH",
     "hintPerGroup": "Celé číslo od 1 do {{max}} (najväčšia skupina).",
     "hintTotal": "Celé číslo od 1 do {{max}} (hráči v skupinách). Najprv postupujú rovnaké miesta zo všetkých skupín, zvyšok najlepší z ďalšieho miesta.",
+    "suggested": "Odporúčané: {{total}} (mocnina dvoch, pavúk bez voľných žrebov a predkola). Uložiť môžete aj iný počet.",
+    "useSuggested": "Použiť {{total}}",
     "invalidWhole": "Zadajte celé číslo od 1.",
     "tooMany": "Najviac {{max}}.",
     "save": "Uložiť pravidlo",
