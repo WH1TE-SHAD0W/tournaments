@@ -74,6 +74,11 @@ full acceptance criteria.
   - `DIV-008` (items 1, 2, 3): On the groups screen the admin locks the groups of the shown division, with the same confirmation as the divisions card (it names every group with fewer than two players, which gets no match), and reads each group's schedule by round, with the resting player of an odd group (`apps/web/src/features/groups/GroupsScreen.tsx`, `schedule-model.ts`; read: `GET /api/public/standings`).
   - `TAB-001` (item 1): The admin sets the tables on the setup screen: a label per table, 4 to 10 tables, one added or removed at a time, the removal asked first; the screen says how many are missing below 4 and why a button is off (`apps/web/src/features/setup/TablesPanel.tsx`, `TableRemoveDialog.tsx`, `tables-api.ts`, `tables-model.ts`; server: `apps/server/src/modules/tables/`). Item 2 on the screen waits for its issue.
 
+#### Playoffs ([`docs/specs/playoffs.md`](docs/specs/playoffs.md))
+- **Partially delivered (remaining items await their issues):**
+  - `BRK-004` (items 1 and 3, server side): The admin's bracket preview in mode byes and play-in with how many matches each player would play under each, nothing saved (`GET /api/admin/playoffs/:divisionId/bracket-preview`); confirming it in the chosen mode creates every bracket match with its links and its round's best-of and deals the known pairings into the table queues (`POST /api/admin/playoffs/:divisionId/bracket`; `apps/server/src/modules/playoffs/service.ts`, `packages/rules/src/bracketPreview.ts`). The preview screen is #413.
+  - `BRK-001` (item 3): Confirming the bracket moves the division to `playoffs` (`confirmBracket`, through the divisions service).
+
 #### Live system ([`docs/specs/live.md`](docs/specs/live.md))
 - **Implemented:**
   - `LIV-001`: A tap is one transaction that writes the live state and sends the event (`apps/server/src/modules/scoring/tap.ts`).
