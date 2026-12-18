@@ -1,28 +1,35 @@
 # Architecture
 
-How the code is laid out and how a request travels. Decisions: ADRs 0004–0011. Behaviour:
-`docs/specs/`. Nothing is scaffolded yet (wave 1); this page is the target the scaffold builds, and
-`documenter` keeps it true as code lands.
+How the code is laid out and how a request travels, **as built on `main`** (checked against the code on
+18 December 2026, #684). Decisions: ADRs 0004–0011. Behaviour: `docs/specs/`. The database is described
+in [data-model.md](data-model.md). `documenter` keeps this page true as code lands.
 
 ## The pieces
 
 ```
- Phone / TV browser ──HTTPS + WSS──▶ Cloudflare (proxy, edge cache, Turnstile, rate limit)
-                                         │  Cloudflare Tunnel (cloudflared × 2), no inbound ports
+ Phone / TV browser ──HTTPS + WSS──▶ Cloudflare (proxy, edge cache, Turnstile)
+                                         │  Cloudflare Tunnel, no inbound ports
                                          ▼
                               apps/server  (Hono on Node, one process, no state of its own)
                               ├─ serves the built SPA (apps/web/dist)
-                              ├─ /api/*  typed RPC endpoints, zod-validated
-                              ├─ /ws     WebSocket: per-table subscriptions
-                              └─ one LISTEN connection ◀── NOTIFY ──┐
-                                         │ pg pool                   │
+                              ├─ /api/*   typed RPC endpoints, zod-validated
+                              ├─ /ws      WebSocket hub: per-table subscriptions (modules/live/hub.ts)
+                              ├─ /health  readiness, reports the LISTEN connection (PLT-005)
+                              └─ one LISTEN connection ◀── NOTIFY ──┐   (modules/live/listener.ts)
+                                         │ one pg pool               │
                                          ▼                           │
-                              PostgreSQL (named volume) ─────────────┘
+                              PostgreSQL ────────────────────────────┘
                               live state + NOTIFY in one transaction
 ```
 
-Every screen is the React SPA in `apps/web`. The rules both sides need live in `packages/rules` and
-are imported by both.
+Every screen is the React SPA in `apps/web`. The rules both sides need live in `packages/rules`
+(`@tournaments/rules`) and are imported by both.
+
+Start-up (`apps/server/src/index.ts`): check the environment (`lib/env.ts`), open one pg pool, create the
+admin accounts named in the environment that do not exist yet (`modules/auth/seed.ts`), start the
+dedicated LISTEN connection, build the app (`app.ts`), listen on `PORT`, and attach the WebSocket hub to
+the HTTP server's `upgrade` event. On `SIGTERM`/`SIGINT` the hub closes every socket with 1012, then the
+listener stops and the server closes.
 
 ## Repository layout
 
@@ -30,53 +37,197 @@ are imported by both.
 apps/
   server/
     src/
-      index.ts                 Hono app: middleware, routes mounted per module, static SPA, /health
-      lib/                     db (pg pool, Drizzle), auth (Better Auth, referee cookie), audit,
-                               events (NOTIFY, LISTEN, WebSocket hub), rate-limit, errors, redact
-      db/schema.ts             combines every module's schema
-      modules/<module>/        routes.ts · service.ts · schema.ts · validation.ts   (ADR 0011)
-    migrations/                generated SQL (ADR 0010); never edit an applied one
+      index.ts                 start-up and shutdown (above)
+      app.ts                   Hono app: request log, security headers, /api routers, /ws guard, /health,
+                               static SPA with index.html fallback, error handlers
+      rpc.ts                   exports `AppType`, the route types the web app's RPC client uses (PLT-001 AC5)
+      lib/                     db (pg pool, Drizzle), env, errors, logger, redact, security-headers,
+                               static-cache, cookies, admin-middleware, events (emit: sequence + NOTIFY),
+                               validator, search (unaccent), device-limit, mailer, match-sets, prod-guard
+      db/schema.ts             re-exports every module's schema (one view for Drizzle and drizzle-kit)
+      db/migrate*.ts           runs the SQL migrations
+      modules/<module>/        routes.ts · service.ts · schema.ts · validation.ts (ADR 0011), plus helpers
+      scripts/auto-play.ts     plays matches on a dev database (`pnpm auto-play`)
+    migrations/                generated SQL 0000–0016 and meta/ (ADR 0010); never edit an applied one
   web/
     src/
-      routes/                  TanStack Router routes (typed query params: ?t=, ?token=)
-      features/<module>/       screens and hooks per module (registration, referee, admin,
-                               divisions, control-room, playoffs, dashboard, tv)
-      lib/                     RPC client, live subscription, offline tap queue
-      locales/sk/              i18next translation files (ADR 0008)
+      main.tsx, router.ts      app entry and TanStack Router (file routes in routes/, routeTree.gen.ts)
+      routes/                  _public.* (tables, matches, groups, playoffs, player-view), admin.*,
+                               admin_.* (sign-in, password reset, e-mail verification), referee.*,
+                               register.*, player.tsx, tv.tsx, index.tsx
+      features/<feature>/      admin, audit, control-room, dashboard, divisions, exports, groups, player,
+                               players, playoffs, referee, registration, setup, tv
+      lib/                     rpc.ts and api.ts (RPC client), live/ (WebSocket client, polling fallback,
+                               query keys), device, personal-link, public-config, sentry, sort, format, i18n
+      locales/sk/              i18next translation files, one per screen area (ADR 0008)
       components/ui/           shadcn/ui components, as the v0 designs use them
       styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
 packages/
-  rules/src/                   pure functions (RUL-*), tested with Vitest
-design/v0/                     the owner's v0 exports, read-only: the source of the look
-                               (ADRs 0012, 0015); ported into apps/web/src/features/<feature>/
+  rules/src/                   pure functions (RUL-*): scoring, matchState, fixtures, groups, standings,
+                               qualifiers, tie deciders, brackets, final placings, table allocation, rng
+design/v0/                     the owner's v0 exports, read-only (ADRs 0012, 0015)
 e2e/                           Playwright, WebKit, phone 390×844 and TV 1920×1080
-load/                          load test for 250 viewers + 10 referees (LIV-010)
-compose/                       staging and production Compose files, .env.example
+compose/                       Compose files (dev, staging, production), init.sql, deploy and env scripts
+Dockerfile                     the one image: the server, the built SPA and the migrations
+                               (`node apps/server/dist/db/migrate.js` applies them before start, PLT-008)
 ```
 
-Modules on the server: `registration`, `divisions`, `scoring`, `live`, `tables`, `playoffs`,
-`public`, `config` (the two public settings the web app needs at start), `admin`, `privacy`. A module uses another only through that module's `service.ts`.
+## Server modules (`apps/server/src/modules/`)
+
+A module uses another only through that module's `service.ts`. `_template/` is the empty pattern a new
+module copies.
+
+| Module | What it holds | Mounted at |
+|---|---|---|
+| `auth` | Better Auth (admin e-mail and password), its four tables, the admin seed and CLI, the `/api/auth` gate (ADM-001) | `/api/auth` |
+| `tournament` | the one tournament: name, date, venue, settings, registration window and key, referee PIN, start and complete (ADM-002, ADM-004 for the PIN) | `/api/admin/tournament` |
+| `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players` |
+| `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions` |
+| `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
+| `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches` |
+| `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
+| `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
+| `live` | the LISTEN connection, the WebSocket hub, table snapshots for the public reads (LIV-*) | `/ws` |
+| `public` | public reads: tournament, tables, standings, matches, bracket, the player's own page (PLT-002, DSH-*) | `/api/public`, `/api/player` |
+| `config` | the two public settings the browser needs at start (PLT-002 item 3) | `/api/config` |
+| `audit` | audit entries: write helper and the admin list (ADM-005) | `/api/admin/audit` |
+| `admin` | the all-matches CSV export (ADM-007) | `/api/admin/export/matches.csv` |
+| `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008) | `/api/admin/export/divisions/…` |
+| `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2) | (middleware) |
+| `rate-limit` | Postgres counters and the rate-limit middleware (PLT-004) | (middleware) |
+| `health` | `/health`: database and LISTEN connection (PLT-005) | `/health` |
 
 ## Who may call what
 
-| Caller | How it is checked | Routes |
+| Caller | How it is checked (code) |
+|---|---|
+| Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No per-address limit in the app on the public reads (see the note below). |
+| Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
+| Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
+| Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
+| Admin | Better Auth session whose user has role `admin` (`lib/admin-middleware.ts`), else `401`; one middleware guards all of `/api/admin/*` |
+
+Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
+sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
+Every response sends `Referrer-Policy: no-referrer` (`lib/security-headers.ts`). An unknown `/api/*` path
+answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
+
+### Public (no sign-in)
+
+| Route | What it answers |
+|---|---|
+| `GET /health` | `200 {"status":"ok"}` when Postgres answers, every migration is applied and the LISTEN connection is up, else `503` (PLT-005) |
+| `GET /ws` (upgrade) | the WebSocket hub, read-only, `Origin` checked against `APP_ORIGIN` (LIV-004; below) |
+| `GET /api/config` | the Turnstile site key and the browser's Sentry address, nothing else (PLT-002 item 3) |
+| `GET /api/public/tournament` | the tournament summary |
+| `GET /api/public/tables` | every table with its live state and sequence number |
+| `GET /api/public/tables/:id` | one table's snapshot with its sequence number (LIV-005) |
+| `GET /api/public/standings` | group standings (query: division) |
+| `GET /api/public/matches` | matches and results (query filters) |
+| `GET /api/public/bracket?divisionId=` | one division's bracket (DSH-005) |
+| `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006) |
+| `GET /api/register?t=` | whether the window is open and the key valid, and which contact fields the form shows (REG-001, REG-002) |
+| `POST /api/register` | register (body includes `t` and the Turnstile token); rate-limited per address (REG-002, PLT-004) |
+
+### Admin sign-in (`/api/auth/*`, ADM-001)
+
+Only these pass; any other method or path answers `404`: `POST /sign-in/email`, `POST /sign-out`,
+`GET /get-session`, `POST /request-password-reset`, `GET /reset-password/:token`, `POST /reset-password`,
+`POST /send-verification-email`, `GET /verify-email`. A `POST` must be JSON (`415` otherwise) and, when it
+sends an `Origin`, that origin must equal `APP_ORIGIN` (`403`). Wrong passwords are counted per browser
+(10 in 5 minutes), reset and verification mails per account and hour. Answers are `no-store`.
+
+### Referee (`/api/referee`)
+
+| Route | Cookie needed | What it does |
 |---|---|---|
-| Public | nothing, rate-limited | `GET /ws` (LIV-004: read-only WebSocket, Origin checked, socket caps instead of the rate limit), `GET /api/public/*` (PLT-002), `GET /api/config` (PLT-002 item 3: the Turnstile site key and the browser's Sentry address, nothing else), `GET /health` |
-| Registrant | open window + key hash match + Turnstile + per-IP limit | `GET/POST /api/register?t=` (REG-001, REG-002) |
-| Player | token hash match (a 128-bit personal link); no-store, not rate-limited | `GET /api/player?token=` (REG-003 items 3-4) |
-| Referee | signed cookie whose PIN version matches the tournament's | `/api/referee/*` (SCO-*) |
-| Admin | Better Auth session, role `admin` | `/api/admin/*` (ADM-*, DIV-*, TAB-*, BRK-*, PRV-*) |
-| Admin signing in | JSON only, `Origin` equal to `APP_ORIGIN`, wrong passwords counted per browser (ADM-001) | `/api/auth/*`: only sign-in, sign-out, get-session, password reset and e-mail verification; sign-up and everything else answer `404` |
+| `POST /signin` | no | PIN sign-in: counted per device and address, slowed down on failure, sets the cookie (SCO-001) |
+| `POST /signout` | no | clears the cookie |
+| `GET /session` | yes | the current referee session |
+| `GET /matches` | yes | the matches a referee may pick, with this device's locks (header `x-device-id`) (SCO-002) |
+| `POST /matches/:id/start` | yes | take the lock, type the name, create the live row (SCO-003, SCO-004) |
+| `POST /matches/:id/tap` | yes | one point (SCO-005, LIV-003; below) |
+| `POST /matches/:id/confirm-set` | yes | store a finished set (SCO-006) |
+| `POST /matches/:id/finish` | yes | finish the match (SCO-007) |
+| `POST /matches/:id/undo` | yes | undo the last point (SCO-008) |
+| `POST /matches/:id/timeout/start`, `…/cancel` | yes | timeout (SCO-009) |
+| `POST /matches/:id/walkover` | yes | walkover, also after the no-show timer (SCO-010 item 1, SCO-011) |
+| `POST /matches/:id/retire` | yes | retirement (SCO-010 item 2) |
+| `POST /matches/:id/correct` | yes | correct a finished set or match (SCO-012) |
+| `POST /matches/:id/takeover` | yes | take a match over from another phone (SCO-004) |
+| `POST /matches/:id/flag` | yes | raise an issue flag (SCO-010 item 3) |
+
+### Admin (`/api/admin`, Better Auth role `admin`)
+
+| Route | What it does |
+|---|---|
+| `GET /tournament`, `PATCH /tournament` | read and change the tournament: details, settings, open or close registration (the key is shown once), set the referee PIN (ADM-002, REG-001, ADM-004) |
+| `POST /tournament/start`, `POST /tournament/complete` | tournament lifecycle (ADM-002) |
+| `GET /players`, `POST /players`, `PATCH /players/:id` | list, add, edit players (ADM-003, REG-007) |
+| `GET /players/duplicates`, `POST /players/merge` | possible duplicates and merge (REG-004) |
+| `POST /players/:id/withdraw`, `POST /players/:id/accept` | withdraw (DIV-009); accept a pending or waiting player (REG-005) |
+| `POST /players/import/preview`, `POST /players/import/execute` | CSV import: a preview that changes nothing, then the import (REG-007) |
+| `POST /players/:id/delete` | delete a player's data (PRV-004) |
+| `GET /divisions`, `POST /divisions`, `PATCH /divisions/:id`, `DELETE /divisions/:id` | divisions and their rules (DIV-001, DIV-005) |
+| `GET /divisions/suggestion`, `POST /divisions/suggestion/accept` | suggested split (DIV-002) |
+| `POST /divisions/merge`, `POST /divisions/move-players`, `POST /divisions/split` | reshape divisions (DIV-003) |
+| `GET /divisions/:id/groups`, `GET /divisions/:id/group-sizes` | groups board and sizes (DIV-005, DIV-007) |
+| `POST /divisions/:id/draw`, `…/place-player`, `…/pin-player`, `…/pin-group` | draw and pins (DIV-006) |
+| `POST /divisions/swap`, `POST /divisions/move` | swap or move players between groups (DIV-007) |
+| `POST /divisions/:id/lock` | lock groups and create the round-robin fixtures (DIV-008) |
+| `POST /divisions/:id/start`, `PATCH /divisions/:id/stage` | start a division; move its stage (DIV-004) |
+| `GET /tables`, `POST /tables`, `PATCH /tables/:id`, `DELETE /tables/:id` | tables (TAB-001) |
+| `GET /tables/board` | the control-room board (TAB-006) |
+| `GET /tables/pending-moves`, `POST /tables/pending-moves/confirm` | tap-to-confirm queue moves (TAB-003 item 4) |
+| `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
+| `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
+| `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
+| `GET /flags`, `POST /flags/:id/resolve` | open issue flags and resolving one (TAB-006 item 2) |
+| `GET /playoffs/:divisionId/qualifiers`, `PUT …/qualifiers-rule` | qualifiers and how many advance (BRK-002) |
+| `POST /playoffs/:divisionId/seed-draw`, `POST …/tie-decider` | draws and tie deciders (RUL-010, BRK-003) |
+| `GET /playoffs/:divisionId/group-stage`, `GET …/unplayed-matches` | is the group stage finished; its unplayed matches (BRK-001) |
+| `POST /playoffs/:divisionId/unplayed-matches/:matchId/walkover`, `…/cancel` | close an unplayed group match (BRK-001 item 2) |
+| `GET /playoffs/:divisionId/bracket-preview`, `POST …/bracket` | preview and confirm the bracket (BRK-001, BRK-004) |
+| `GET /playoffs/:divisionId/placings`, `POST …/complete` | placings 1–4; complete the division (BRK-006) |
+| `GET /audit` | the audit log, filtered (ADM-005) |
+| `GET /export/matches.csv` | all matches as CSV (ADM-007) |
+| `GET /export/divisions/:divisionId/placings.csv`, `…/results.pdf`, `…/diplomas.pdf` | division exports and diplomas (ADM-007, ADM-008) |
 
 A new public route needs a spec requirement that asks for it.
 
-## A tap, end to end (LIV-001 to LIV-003)
-1. The phone sends `POST /api/referee/matches/:id/tap` with `{ player, seq, deviceId, requestId }`.
-2. The server checks the cookie, the lock (SCO-004) and that `seq` is the match's next one.
-3. In one transaction: compute the new score with `packages/rules`, update `LiveMatchState`, bump the
-   table's sequence number, `NOTIFY table_<id>` with the score event.
-4. On commit, every instance's `LISTEN` connection receives the event and pushes it to the WebSocket
-   clients subscribed to that table.
+**Rate limits as built** (all counters in the `rate_limits` table): `POST /api/register` per address; the
+PIN sign-in per device and per address; `/api/auth` wrong passwords per browser and mails per account; the
+WebSocket hub's message and subscription caps per socket. The public `GET` routes and `/api/player` have no
+limit in the app; they rely on the edge.
+
+## A tap, end to end (LIV-001 to LIV-004)
+1. **Phone.** The scoring screen (`apps/web/src/features/referee/`) gives each tap the next sequence
+   number and its own request id, and keeps waiting taps in local storage per match and device
+   (`tap-store.ts`, SCO-013). One tap is in flight at a time, in order (`tap-queue.ts`, LIV-003 AC2); a
+   lost answer is sent again with the same request id and `seq`.
+2. **Request.** `POST /api/referee/matches/:id/tap`, header `x-request-id`, body
+   `{ version, seq, player: "A" | "B", deviceId }` (`modules/scoring/tap.ts`).
+3. **Checks.** The referee cookie and its PIN version; the idempotency middleware (a repeated request id
+   gets the stored reply and nothing runs again); the body's zod schema.
+4. **One transaction** (`applyTap`): lock the match row and its live row (`FOR UPDATE`); check, each a
+   `409` with the current state, that the match is `in_play`, this device holds the lock, `version` is the
+   match's, and `seq` is `last_tap_seq + 1`; compute the point with `addPoint` from `packages/rules`;
+   update `live_match_states` (points, `last_tap_seq`, undo history) and renew `matches.lock_expiry` (a tap
+   does not raise `version`); `events.emit` (`lib/events.ts`) raises `tables.event_seq` for the match's
+   table and runs `pg_notify('table_<id>', <score event>)`; store the reply under the request id. No audit
+   entry and no point history (LIV-001 AC3).
+5. **Commit.** Postgres delivers the notification only on commit; a rollback drops the sequence and the
+   event together.
+6. **Fan-out.** Each server instance's LISTEN connection (`modules/live/listener.ts`) listens on the
+   channels of the tables its WebSocket clients follow; the hub (`modules/live/hub.ts`) sends
+   `{ type: "event", event }` to every socket subscribed to that table.
+7. **Screens.** The browser's live client (`apps/web/src/lib/live/client.ts`) writes the event into the
+   TanStack Query cache; the TV (`/tv`) and the public tables screens redraw. An event not newer than the
+   loaded state is dropped; a gap in `seq` reloads the table from `GET /api/public/tables/:id`; when the
+   socket is down, the screens poll (LIV-006).
+
+The phone's reply holds only what it needs to redraw (`seq`, `version`, set, points, sets, server and
+whether the set or match is finished), never names or the device id.
 
 ## WebSocket hub (LIV-004, #255)
 `GET /ws` (public, read-only, Origin checked against `APP_ORIGIN`) takes JSON messages
