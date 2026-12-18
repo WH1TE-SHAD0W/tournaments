@@ -152,5 +152,27 @@
     "saving": "Potvrdzujem…",
     "done": "Pavúk je potvrdený.",
     "stale": "Postupujúci alebo nasadenie sa medzitým zmenili. Skontrolujte náhľad a potvrďte znova."
+  },
+  "rule": {
+    "eyebrow": "PRAVIDLO POSTUPU",
+    "title": "Koľko hráčov postupuje",
+    "modeLabel": "POSTUPUJÚ",
+    "mode": {
+      "per_group": "Z každej skupiny",
+      "total": "Spolu za kategóriu"
+    },
+    "countLabel": "POČET POSTUPUJÚCICH",
+    "hintPerGroup": "Celé číslo od 1 do {{max}} (najväčšia skupina).",
+    "hintTotal": "Celé číslo od 1 do {{max}} (hráči v skupinách). Najprv postupujú rovnaké miesta zo všetkých skupín, zvyšok najlepší z ďalšieho miesta.",
+    "invalidWhole": "Zadajte celé číslo od 1.",
+    "tooMany": "Najviac {{max}}.",
+    "save": "Uložiť pravidlo",
+    "saving": "Ukladám…",
+    "saved": "Pravidlo postupu je uložené.",
+    "errorCount": "Server počet neprijal: je väčší ako najväčšia skupina alebo počet aktívnych hráčov kategórie. Zmenšite ho.",
+    "errorStage": "Vyraďovacia časť sa už začala, pravidlo postupu už nemožno zmeniť.",
+    "errorNetwork": "Server neodpovedal. Pravidlo sa možno neuložilo, skúste to znova.",
+    "readOnly": "Pavúk je potvrdený, pravidlo postupu už nemožno zmeniť.",
+    "readOnlyDecider": "Hrajú sa rozhodujúce zápasy o posledné miesto, pravidlo postupu už nemožno zmeniť."
   }
 }

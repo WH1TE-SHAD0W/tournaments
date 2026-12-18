@@ -12,6 +12,7 @@ import { EmptyState } from '../admin/shared';
 import { fetchDivisions } from '../groups/api';
 import { BracketBoard } from './BracketBoard';
 import { ConfirmBracketDialog } from './ConfirmBracketDialog';
+import { QualifierRuleForm } from './QualifierRuleForm';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
 import {
@@ -30,7 +31,7 @@ import { confirmBlock, countText, lastSpotTieOpen, seedLabel } from './playoffs-
 const MODES: readonly BracketMode[] = ['byes', 'play_in'];
 
 /**
- * The admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
+ * The admin bracket preview (BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
  * `BracketView` (admin-screens.tsx): the toolbar with the division filter, then one division's section. The prototype's
  * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results.
  */
@@ -240,6 +241,16 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
           </button>
         </div>
       )}
+
+      {/* A new rule from the server starts the form again from it; a refused save keeps the typed value. */}
+      <QualifierRuleForm
+        key={`${view.rule.mode}-${view.rule.count}`}
+        view={view}
+        onSaved={() => {
+          setNotice({ tone: 'ok', text: t('rule.saved') });
+          refresh();
+        }}
+      />
 
       <QualifiersPanel view={view} />
 

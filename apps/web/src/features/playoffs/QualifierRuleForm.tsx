@@ -1,0 +1,140 @@
+import { useId, useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Check, ChevronDown, Lock } from 'lucide-react';
+import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { translateErrorCode } from '@/lib/i18n';
+import { adminKey } from '../admin/admin-api';
+import { PanelHeading } from '../admin/shared';
+import { saveQualifiersRule, type QualifiersRule, type QualifiersView } from './playoffs-api';
+import { ruleLimit, ruleReadOnly } from './playoffs-model';
+
+type Mode = QualifiersRule['mode'];
+const MODES: readonly Mode[] = ['per_group', 'total'];
+
+/**
+ * BRK-002 item 1, RUL-009 item 1: the admin sets how many advance, per group or a total for the division, saved with
+ * `PUT .../qualifiers-rule`. Composed (ADR 0015) from the prototype's adult-pool panel (`admin-panel`, `PanelHeading`,
+ * `admin-field` with a select and a number input) and its `admin-small-primary` button. The limits mirror the server's
+ * from the group sizes in the qualifiers view (see `ruleLimit`); the server stays the check. A refused save keeps the
+ * typed value; once the playoff has begun the fields are shown read-only.
+ */
+export function QualifierRuleForm({ view, onSaved }: { view: QualifiersView; onSaved: () => void }) {
+  const { t } = useTranslation('playoffs');
+  const queryClient = useQueryClient();
+  const id = useId();
+  const [mode, setMode] = useState<Mode>(view.rule.mode);
+  const [count, setCount] = useState(String(view.rule.count));
+
+  const mutation = useMutation({
+    mutationFn: (rule: QualifiersRule) => saveQualifiersRule(queryClient, view.divisionId, rule),
+    onSuccess: onSaved,
+    onError: (error) => {
+      // A playoff that has begun is shown read-only after the refetch; the typed value stays either way.
+      if (error instanceof RpcError && error.status === 409) void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', view.divisionId) });
+    },
+  });
+
+  const readOnly = ruleReadOnly(view);
+  const max = ruleLimit(view, mode);
+  const whole = /^\d+$/.test(count.trim()) ? Number(count.trim()) : null;
+  const invalid = whole === null || whole < 1 ? t('rule.invalidWhole') : whole > max ? t('rule.tooMany', { max }) : null;
+  const unchanged = whole === view.rule.count && mode === view.rule.mode;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (readOnly || invalid !== null || whole === null || mutation.isPending) return;
+    mutation.mutate({ mode, count: whole });
+  };
+
+  return (
+    <section className="admin-panel bracket-rule-panel" aria-label={t('rule.title')}>
+      <PanelHeading eyebrow={t('rule.eyebrow')} title={t('rule.title')} />
+      <form className="bracket-rule-form" onSubmit={submit} noValidate>
+        <fieldset disabled={readOnly}>
+          <legend className="sr-only">{t('rule.title')}</legend>
+          <label className="admin-field">
+            {t('rule.modeLabel')}
+            <span className="admin-select-wrap">
+              <select
+                value={mode}
+                onChange={(event) => {
+                  setMode(event.target.value as Mode);
+                  mutation.reset();
+                }}
+              >
+                {MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {t(`rule.mode.${m}`)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </span>
+          </label>
+          <label className="admin-field">
+            {t('rule.countLabel')}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={max}
+              step={1}
+              value={count}
+              aria-invalid={!readOnly && invalid !== null}
+              aria-describedby={!readOnly && invalid !== null ? `${errorId} ${hintId}` : hintId}
+              onChange={(event) => {
+                setCount(event.target.value);
+                mutation.reset();
+              }}
+            />
+          </label>
+          {!readOnly && (
+            <button type="submit" className="admin-small-primary" disabled={invalid !== null || unchanged || mutation.isPending}>
+              <Check aria-hidden="true" />
+              {mutation.isPending ? t('rule.saving') : t('rule.save')}
+            </button>
+          )}
+        </fieldset>
+      </form>
+
+      {readOnly ? (
+        <p className="bracket-muted bracket-rule-locked" role="status">
+          <Lock aria-hidden="true" />
+          {t(view.status === 'confirmed' ? 'rule.readOnly' : 'rule.readOnlyDecider')}
+        </p>
+      ) : (
+        <>
+          {invalid !== null && (
+            <p className="bracket-rule-error" id={errorId}>
+              {invalid}
+            </p>
+          )}
+          <p className="bracket-muted" id={hintId}>
+            {t(mode === 'per_group' ? 'rule.hintPerGroup' : 'rule.hintTotal', { max })}
+          </p>
+          {mutation.isError && (
+            <p className="bracket-rule-error" role="alert">
+              {failureText(t, mutation.error)}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+type RuleErrorKey = 'rule.errorCount' | 'rule.errorStage' | 'rule.errorNetwork';
+
+/** What a refused save says: the count over the server's limit, a playoff that has begun, no answer, or the code translated. */
+function failureText(t: (key: RuleErrorKey) => string, error: unknown): string {
+  if (error instanceof RpcNetworkError) return t('rule.errorNetwork');
+  if (error instanceof RpcError) {
+    if (error.status === 400 && error.field === 'count') return t('rule.errorCount');
+    if (error.status === 409 && error.code === 'INVALID_STATE') return t('rule.errorStage');
+    return translateErrorCode(error.code);
+  }
+  return translateErrorCode('INTERNAL_ERROR');
+}
