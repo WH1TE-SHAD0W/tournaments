@@ -4,6 +4,20 @@ The bracket preview shows who goes through to the playoffs, the bracket in both 
 from the console section **Pavúk** (`/admin/bracket`). Pick the division in the filter at the top; each division has
 its own preview and its own confirmation.
 
+## How many go through
+- **Koľko hráčov postupuje** sets the division's rule. Under **POSTUPUJÚ** choose **Z každej skupiny** (the default, 2
+  per group) or **Spolu za kategóriu**, type the number under **POČET POSTUPUJÚCICH** and press **Uložiť pravidlo**.
+- Per group, the number goes up to the size of the largest group; a total goes up to the players in the groups. The
+  line under the fields says the limit; a number outside it is refused before it is sent.
+- A total fills whole positions first: 15 players in 3 groups of 5 with a total of 8 take the top 2 of each group and
+  the best 2 third-placed players (3, 3, 2).
+- After the save the list, the cut line and the bracket below show the new rule.
+- If the save is refused, the typed rule stays and the panel says why: the number is over the server's limit (a withdrawn
+  player does not count for it), the playoff has already begun, or the server did not answer (press **Uložiť pravidlo**
+  again).
+- Once the bracket is confirmed, or a decider for the last spot has created its matches, the rule is shown but cannot
+  change.
+
 ## The qualifiers and the cut line
 - **Postupujúci a hranica postupu** lists the players who go through, in seed order (**Nasadenie 1** first). Each is
   marked green with **Postupuje**.
@@ -51,6 +65,6 @@ Press **Vylosovať nasadenie**: the server draws their order and writes it to th
 - **Pavúk je potvrdený**: the bracket exists; the preview offers no confirmation.
 - **Náhľad pavúka sa nepodarilo načítať**: press **Skúsiť znova**.
 
-(BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3: `apps/web/src/features/playoffs/`; the server answers
-`GET /api/admin/playoffs/:divisionId/qualifiers`, `GET .../bracket-preview`, `POST .../tie-decider`, `POST .../seed-draw`
+(BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3: `apps/web/src/features/playoffs/`; the server answers
+`GET /api/admin/playoffs/:divisionId/qualifiers`, `PUT .../qualifiers-rule`, `GET .../bracket-preview`, `POST .../tie-decider`, `POST .../seed-draw`
 and `POST .../bracket`.)
