@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_SEED } from '@tournaments/rules';
+import { matchVersionSchema } from '../scoring/service.js';
 
 /** `PUT /api/admin/playoffs/:divisionId/qualifiers-rule` (BRK-002 AC1, PLT-001): how many advance. */
 export const qualifiersRuleSchema = z
@@ -68,3 +69,26 @@ export type ConfirmBracketInput = z.infer<typeof confirmBracketSchema>;
  */
 export const completeDivisionSchema = z.object({ version: z.string().regex(/^[0-9a-f]{32}$/) }).strict();
 export type CompleteDivisionInput = z.infer<typeof completeDivisionSchema>;
+
+/** `/:divisionId/unplayed-matches/:matchId/…` (BRK-001 item 2): the division and one of its group matches. */
+export const unplayedMatchParamSchema = z.object({
+  divisionId: z.string().min(1).max(100),
+  matchId: z.string().min(1).max(100),
+});
+
+/**
+ * `POST /api/admin/playoffs/:divisionId/unplayed-matches/:matchId/walkover` (BRK-001 item 2, PLT-001): the admin records an
+ * unplayed group match as a walkover for side A or B. `version` is the match's version the admin saw (optimistic lock); the
+ * request id travels in the `x-request-id` header.
+ */
+export const forceWalkoverSchema = z
+  .object({
+    version: matchVersionSchema,
+    winner: z.enum(['A', 'B']),
+  })
+  .strict();
+export type ForceWalkoverInput = z.infer<typeof forceWalkoverSchema>;
+
+/** `POST /api/admin/playoffs/:divisionId/unplayed-matches/:matchId/cancel` (BRK-001 item 2, PLT-001): the admin cancels it. */
+export const forceCancelSchema = z.object({ version: matchVersionSchema }).strict();
+export type ForceCancelInput = z.infer<typeof forceCancelSchema>;

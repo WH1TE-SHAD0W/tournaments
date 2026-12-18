@@ -11,14 +11,19 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-001 Advancing to the playoffs
 - **Status:** accepted
-- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) waits for #416 and #428
+- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) server side by #416 (`GET /api/admin/playoffs/:divisionId/unplayed-matches`, `POST …/unplayed-matches/:matchId/walkover` and `…/cancel` in `apps/server/src/modules/playoffs/forceGroupStage.ts`); its admin screen waits for #428
 - **Acceptance:**
   1. When all group matches of a division are complete, or the admin forces completion, the admin can
      open the bracket preview.
   2. Forcing completion lists the unplayed matches; the admin chooses to record them as walkovers or
      cancel them before continuing.
+     Default: the list holds every group match still scheduled, called or in play. Only a match that has not started
+     (scheduled or called) can be forced, one at a time, each with its version; a match in play is ended by its referee
+     or an admin takeover first. A walkover is the flagged one (RUL-014); a cancelled match counts for neither player.
+     Nothing can be forced once the bracket is confirmed.
   3. Confirming the bracket moves the division to `playoffs` (DIV-004).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4a. Item 2 settled by default.
+  2026-12-18: Default under item 2: only a match that has not started is forced, one at a time; a match in play is ended first. (settled by default, 2026-12-18)
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
