@@ -52,6 +52,8 @@ const C = { id: 'turnajC001', name: 'Jesenný pohár Košice', venue: 'Košice',
 const NEW_PLAYER = 'Michaela Vargová';
 const REFEREE = 'Dušan Hudák';
 const DEVICE = `e2e-two-${randomUUID()}`;
+/** A third organiser who signed up but is not approved yet (ADM-009 item 2). */
+const PENDING = { email: 'martin-e2e@example.test', name: 'Martin Kováč', password: secret() };
 const PLATFORM_ADMIN = { email: 'spravca-two@example.test', password: secret() };
 
 interface ViteModule {
@@ -132,7 +134,7 @@ try {
   const owners = {};
   for (const o of seed.owners) {
     await createAdminAccount(o.email, secrets.passwords[o.key], o.name, t.db);
-    const [row] = await t.db.update(user).set({ role: 'organiser', approvalStatus: 'approved' }).where(eq(user.email, o.email)).returning({ id: user.id });
+    const [row] = await t.db.update(user).set({ role: 'organiser', approvalStatus: o.approval }).where(eq(user.email, o.email)).returning({ id: user.id });
     owners[o.key] = row.id;
   }
   for (const tm of seed.tournaments) {
@@ -196,8 +198,9 @@ function running(t: typeof A, owner: string) {
 function seedRows() {
   return {
     owners: [
-      { key: 'jozef', email: A.owner.email, name: A.owner.name },
-      { key: 'maria', email: B.owner.email, name: B.owner.name },
+      { key: 'jozef', email: A.owner.email, name: A.owner.name, approval: 'approved' },
+      { key: 'maria', email: B.owner.email, name: B.owner.name, approval: 'approved' },
+      { key: 'martin', email: PENDING.email, name: PENDING.name, approval: 'pending' },
     ],
     tournaments: [
       running(A, 'jozef'),
@@ -224,7 +227,7 @@ function seedRows() {
 
 async function startDatabase(): Promise<{ url: string; child: ChildProcess }> {
   const secrets = {
-    passwords: { jozef: A.owner.password, maria: B.owner.password },
+    passwords: { jozef: A.owner.password, maria: B.owner.password, martin: PENDING.password },
     tournaments: {
       [A.id]: { pin: A.pin, key: A.key, token: A.token },
       [B.id]: { pin: B.pin, key: B.key, token: B.token },
@@ -538,7 +541,8 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
     await page.getByLabel('SPOLOČNÝ PIN').fill(A.pin);
     await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
     await expect(page).toHaveURL(new RegExp(`/t/${A.id}/referee$`));
-    await expect(page.getByText(A.players[0]!).first()).toBeVisible();
+    // The draw is random, so which of A's players the list shows first is not fixed: any one of them will do.
+    await expect(page.getByText(new RegExp(A.players.join('|'))).first()).toBeVisible();
     await expectNone(page, [B.name, ...B.players]);
 
     // The session is A's only: B's list asks for B's PIN (SCO-001 item 6).
@@ -638,5 +642,28 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
       const res = await page.context().request.get(`${s.web}/api/admin/t/${other.id}/tournament`);
       expect(res.status()).toBe(404);
     }
+  });
+
+  test('ADM-009 AC2, ADM-011 AC1: a pending organiser can sign in but sees neither tournament and cannot create one', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'phone-webkit',
+      'the console checks run once, on the phone',
+    );
+    const s = stack!;
+    const req = page.context().request;
+    await signIn(req, s, PENDING);
+    const list = await req.get(`${s.web}/api/admin/tournaments`);
+    expect(list.status()).toBe(200);
+    expect(JSON.stringify(await list.json())).not.toMatch(new RegExp(`${A.id}|${B.id}|${C.id}`));
+    const create = await req.post(`${s.web}/api/admin/tournaments`, {
+      headers: { 'x-request-id': randomUUID(), origin: s.web },
+      data: { name: 'Jarný turnaj Trnava', date: '2027-04-10', venue: 'Trnava' },
+    });
+    expect(create.status()).toBe(403);
+    expect(await create.json()).toEqual({ code: 'ACCOUNT_PENDING' });
+    for (const id of [A.id, B.id])
+      expect((await req.get(`${s.web}/api/admin/t/${id}/tournament`)).status()).not.toBe(200);
   });
 });
