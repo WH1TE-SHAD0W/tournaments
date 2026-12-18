@@ -1,0 +1,138 @@
+import type { Bracket, BracketMatch, MatchCount, SlotSource } from '@tournaments/rules';
+import type { BracketPreviewView, QualifiersView } from './playoffs-api';
+
+/**
+ * Pure helpers of the admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3). They only read the
+ * server's answers; every rule (who qualifies, the seeds, the brackets, the counts) is decided by the server and
+ * `packages/rules`.
+ */
+
+/**
+ * BRK-003 item 1: the tie for the last spot is open while the qualifiers wait on it and no decider has taken the spot.
+ * The owner's decision of 2026-12-18: while it is open the admin sees the flashing notice.
+ */
+export function lastSpotTieOpen(view: QualifiersView): boolean {
+  return view.status === 'ties_to_settle' && view.lastSpotTie !== null && view.lastSpotTie.decider?.status !== 'settled';
+}
+
+/**
+ * RUL-010 item 1, as the server accepts it (`chooseTieDecider`): the criterion left every player of the tie level, no
+ * other tie is held back, and no decider is waiting for its matches.
+ */
+export function canChooseDecider(view: QualifiersView): boolean {
+  const tie = view.lastSpotTie;
+  if (!lastSpotTieOpen(view) || !tie) return false;
+  const stillTied = tie.criterion?.status === 'still_tied' ? tie.criterion.stillTied : null;
+  if (!stillTied || stillTied.players.length !== tie.players.length) return false;
+  if (view.groupTies.length > 0) return false;
+  return tie.decider === null || tie.decider.status === 'still_tied';
+}
+
+/** Why Confirm is off (BRK-003 item 2, BRK-004 item 3): one reason, the first that applies, or null when it may be confirmed. */
+export type ConfirmBlock =
+  | 'provisional'
+  | 'noGroups'
+  | 'tie'
+  | 'deciderWaiting'
+  | 'groupTie'
+  | 'seedDraw'
+  | 'confirmed'
+  | 'tooFew'
+  | 'invalid'
+  | 'loading';
+
+export function confirmBlock(view: QualifiersView | undefined, preview: BracketPreviewView | undefined): ConfirmBlock | null {
+  if (!view || !preview) return 'loading';
+  switch (view.status) {
+    case 'confirmed':
+      return 'confirmed';
+    case 'no_groups':
+      return 'noGroups';
+    case 'provisional':
+      return 'provisional';
+    case 'seed_draw_pending':
+      return 'seedDraw';
+    case 'ties_to_settle':
+      if (view.lastSpotTie?.decider?.status === 'waiting') return 'deciderWaiting';
+      if (view.lastSpotTie && lastSpotTieOpen(view)) return view.groupTies.length > 0 ? 'groupTie' : 'tie';
+      return 'groupTie';
+    case 'settled':
+      break;
+  }
+  if (preview.blocker === 'too_few_qualifiers') return 'tooFew';
+  if (preview.blocker === 'invalid_qualifiers') return 'invalid';
+  if (preview.blocker === 'confirmed') return 'confirmed';
+  if (!preview.canConfirm || !preview.version || !preview.brackets) return 'loading';
+  return null;
+}
+
+/** The round names of the prototype (FINÁLE, SEMIFINÁLE, ŠTVRŤFINÁLE, OSEMFINÁLE), then a numbered round. */
+export type RoundName =
+  | { key: 'playIn' }
+  | { key: 'final' }
+  | { key: 'thirdPlace' }
+  | { key: 'semi' }
+  | { key: 'quarter' }
+  | { key: 'roundOf16' }
+  | { key: 'round'; round: number };
+
+export function roundName(bracket: Bracket, match: BracketMatch): RoundName {
+  if (match.stage === 'play_in') return { key: 'playIn' };
+  if (match.stage === 'third_place') return { key: 'thirdPlace' };
+  const fromEnd = bracket.rounds - match.round;
+  if (fromEnd === 0) return { key: 'final' };
+  if (fromEnd === 1) return { key: 'semi' };
+  if (fromEnd === 2) return { key: 'quarter' };
+  if (fromEnd === 3) return { key: 'roundOf16' };
+  return { key: 'round', round: match.round };
+}
+
+export interface BracketColumn {
+  /** Stable id of the column: `P` for the play-in, `R<n>` for a main round, `T` for the third-place match. */
+  id: string;
+  name: RoundName;
+  matches: Array<{ match: BracketMatch; number: number }>;
+}
+
+/**
+ * The bracket as columns, left to right: the play-in, the main rounds, the final, and the third-place match last. Every
+ * match gets a number in the bracket's own order, so a slot can say "winner of match 3".
+ */
+export function bracketColumns(bracket: Bracket): { columns: BracketColumn[]; numberOf: Map<string, number> } {
+  const numberOf = new Map(bracket.matches.map((m, i) => [m.key, i + 1]));
+  const columns: BracketColumn[] = [];
+  const byId = new Map<string, BracketColumn>();
+  for (const match of bracket.matches) {
+    const id = match.stage === 'play_in' ? 'P' : match.stage === 'third_place' ? 'T' : `R${match.round}`;
+    let column = byId.get(id);
+    if (!column) {
+      column = { id, name: roundName(bracket, match), matches: [] };
+      byId.set(id, column);
+      columns.push(column);
+    }
+    column.matches.push({ match, number: numberOf.get(match.key) ?? 0 });
+  }
+  // The third-place match is listed before the final in the bracket; on screen it comes after it.
+  const third = columns.findIndex((c) => c.id === 'T');
+  if (third >= 0) columns.push(...columns.splice(third, 1));
+  return { columns, numberOf };
+}
+
+/** What a slot shows: a seeded player, or the winner or loser of an earlier match. */
+export type SlotView =
+  | { kind: 'seed'; seed: number; playerId: string }
+  | { kind: 'winner'; number: number }
+  | { kind: 'loser'; number: number };
+
+export function slotView(slot: SlotSource, numberOf: Map<string, number>): SlotView {
+  if (slot.kind === 'seed') return { kind: 'seed', seed: slot.seed, playerId: slot.playerId };
+  return { kind: slot.kind, number: numberOf.get(slot.matchKey) ?? 0 };
+}
+
+/** A match count as text: one number when the fewest and the most are equal, else a range ("2–4"). */
+export function countText(count: MatchCount): string {
+  return count.fewest === count.most ? String(count.fewest) : `${count.fewest}–${count.most}`;
+}
+
+/** The seed as the prototype shows it: two digits ("01"). */
+export const seedLabel = (seed: number) => String(seed).padStart(2, '0');
