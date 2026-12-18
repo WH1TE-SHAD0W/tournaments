@@ -69,7 +69,16 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
      RUL-005.
   2. Sizes are recalculated when players join, leave or move, until the groups lock.
   3. A division with fewer than 6 players offers one group or going straight to the bracket.
+  4. Starting (DIV-004) a division of 2 to 5 players whose stored choice
+     (`divisions.small_division_choice`) is `straight_to_bracket` creates no groups and no group
+     matches; the division goes straight to its bracket, drawn and built as BRK-004 items 4 to 6 say.
+     Default: the bracket holds every active player of the division (not withdrawn, waitlisted or
+     pending); no one is cut. Starting moves the division to stage `started` and opens its bracket
+     preview at once; it never enters `group_stage`, and confirming the bracket moves it to
+     `playoffs` (BRK-001 item 3). With fewer than 2 or more than 5 active players the start is
+     refused (409 `INVALID_STATE`) and nothing changes; the admin picks one group or groups instead.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
+  2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 or more than 5 active players is refused. (settled by default, 2026-12-18)
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
