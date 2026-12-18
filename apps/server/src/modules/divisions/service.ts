@@ -225,7 +225,7 @@ type DrawMode = 'redraw' | 'keep-and-fill';
 async function generateDivisionGroupsAndDraw(
   tx: Db,
   div: Division,
-  input: { seed?: number } = {},
+  input: { seed?: number; seedPlayerIds?: readonly string[] } = {},
   mode: DrawMode = 'redraw'
 ): Promise<{
   groups: Array<{ id: string; name: string; pinned: boolean; locked: boolean }>;
@@ -317,9 +317,24 @@ async function generateDivisionGroupsAndDraw(
     throw new AppError(409, ERROR_CODES.CONFLICT, 'groupId');
   }
 
-  const drawResult = rules.drawGroups(playerIds, drawSizes, rng, {
-    existingAssignments: fixedAssignments,
-  });
+  // DIV-011: seeds are placed first in snake order; a seed that is not an active player of this
+  // division, is named twice, or is pinned / pre-assigned is refused (AC4).
+  const seeds = input.seedPlayerIds ?? [];
+  if (rules.checkSeeds(seeds, playerIds, fixedAssignments.map((a) => a.playerId))) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'seeds');
+  }
+  let drawResult: readonly rules.PlayerAssignment[];
+  try {
+    drawResult = rules.drawGroups(playerIds, drawSizes, rng, {
+      existingAssignments: fixedAssignments,
+      seeds,
+    });
+  } catch (e) {
+    if (e instanceof rules.InvalidSeedsError) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'seeds');
+    throw e;
+  }
+  // DIV-011 AC6: a seeded player is pinned in its group, so a later re-shuffle keeps it there.
+  for (const id of seeds) flagsByPlayer.set(id, { pinned: true, preAssigned: false });
 
   if (keepAll) {
     // Only players that are no longer active in this division lose their place.
@@ -1052,11 +1067,17 @@ export function createDivisionsService(): DivisionsService {
 
         // A drawn division keeps every group and place and only gets its unplaced players spread in;
         // an undrawn one (only placed or pinned players) gets the normal draw, which keeps those.
+        // With seeds picked (DIV-011) the start runs the seeded draw: pinned, pre-assigned and
+        // pinned-group places stay, everyone else is drawn again around the seeds.
+        const seedPlayerIds = input.seedPlayerIds ?? [];
+        const keepAndFill =
+          seedPlayerIds.length === 0 &&
+          ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id)));
         const drawResult = await generateDivisionGroupsAndDraw(
           tx as unknown as Db,
           current,
           input,
-          ((await isDivisionDrawn(tx as unknown as Db, current)) || (await everyoneHasPlace(tx as unknown as Db, current.id))) ? 'keep-and-fill' : 'redraw'
+          keepAndFill ? 'keep-and-fill' : 'redraw'
         );
 
         const startTime = current.startTime ?? new Date();
@@ -1075,6 +1096,8 @@ export function createDivisionsService(): DivisionsService {
             ...(afterState as unknown as Record<string, unknown>),
             groupCount: drawResult.groups.length,
             playerCount: drawResult.playerCount,
+            // DIV-011 AC5: the seed order is not stored on the division; it is kept here only.
+            ...(seedPlayerIds.length > 0 ? { seedPlayerIds: [...seedPlayerIds], seed: drawResult.seed } : {}),
           },
         });
 
@@ -1126,7 +1149,8 @@ export function createDivisionsService(): DivisionsService {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
         }
 
-        const drawResult = await generateDivisionGroupsAndDraw(tx as unknown as Db, div, input);
+        // Seeds are picked only at the start (DIV-011 AC1); a re-shuffle takes just the random seed.
+        const drawResult = await generateDivisionGroupsAndDraw(tx as unknown as Db, div, { seed: input.seed });
 
         // Record audit entry
         await auditService.record(tx as unknown as Db, {
