@@ -8,8 +8,8 @@
  * The players are synthetic: the sample names of `docs/05-slovak.md` (the PLT-011 seed's names) and their other-sex
  * surname forms, never real people. Ages, sex and the personal-link token hashes are made up.
  *
- * Safety: it refuses production through the seed guard (PLT-011 AC3), and it refuses a database that already holds a
- * tournament: it never changes or deletes existing data. Use a fresh database (local, or a staging database the owner
+ * Safety: the seed guard (PLT-011 AC3) lets it run only on localhost or with ALLOW_SEED=1 (#1007), and it refuses a
+ * database that already holds a tournament: it never changes or deletes existing data. Use a fresh database (local, or a staging database the owner
  * has emptied for the test).
  */
 import { randomUUID } from 'node:crypto';
@@ -70,7 +70,7 @@ const DIVISIONS = [
 ];
 
 export async function seedLoadTournament(options: SeedOptions): Promise<SeedSummary> {
-  ensureNotProduction('load seed', options.databaseUrl);
+  ensureNotProduction('load seed', options.databaseUrl, { allowProdFlag: false });
   if (!Number.isInteger(options.tables) || options.tables < 1 || options.tables > 40) {
     throw new Error('load seed: --tables must be a whole number from 1 to 40');
   }

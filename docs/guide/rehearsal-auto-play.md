@@ -11,8 +11,9 @@ Several "referees" play different tables at the same time.
   into the table queues. The auto-player plays what the referee match list shows and nothing else.
 - Set the referee PIN on the setup screen and give it to the script in `REFEREE_PIN`. The PIN is never a
   command-line argument (it would land in the shell history), and the script never prints it.
-- Production is refused (PLT-011 AC3): with `NODE_ENV=production` or an address that names production, the script
-  stops before it sends anything, unless `--allow-prod` is given. Never use that flag on the event day.
+- Production is refused (PLT-011 AC3): the script stops before it sends anything unless the address is on
+  `localhost`, `127.0.0.1` or `::1`, or `ALLOW_SEED=1` is set (a staging run: `ALLOW_SEED=1 pnpm auto-play -- …`);
+  `NODE_ENV=production` is always refused. Only `--allow-prod` overrides it. Never use that flag on the event day.
 
 ## Run it
 ```bash

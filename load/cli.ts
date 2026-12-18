@@ -148,8 +148,8 @@ async function main(argv: string[]): Promise<number> {
       console.error('load: LOAD_BASE_URL must be the app address, e.g. http://localhost:3000');
       return 2;
     }
-    // PLT-011 AC3: never against production; there is no flag to allow it for the load test.
-    ensureNotProduction('load test', baseUrl);
+    // PLT-011 AC3: only localhost or a shell with ALLOW_SEED=1 (#1007); the load test has no --allow-prod.
+    ensureNotProduction('load test', baseUrl, { allowProdFlag: false });
     const signal = { stopped: false };
     process.on('SIGINT', () => {
       if (signal.stopped) process.exit(130);
