@@ -38,3 +38,13 @@ export function tvSlideAt(elapsedMs: number, options: TvRotationOptions): TvSlid
   if (options.standings && rest < TV_TIMING.standingsMs) return { view: 'standings', page: 0 };
   return { view: 'bracket', page: 0 };
 }
+
+/** Up to this many tables fit on one page; more are split evenly over two pages that alternate (DSH-007 item 3). */
+export const TV_TABLES_PER_PAGE = 6;
+
+/** The tables split into pages: one page up to 6 tables, otherwise two even halves (7 → 4 + 3, 10 → 5 + 5). */
+export function tvTablePages<T>(tables: T[]): T[][] {
+  if (tables.length <= TV_TABLES_PER_PAGE) return [tables];
+  const first = Math.ceil(tables.length / 2);
+  return [tables.slice(0, first), tables.slice(first)];
+}

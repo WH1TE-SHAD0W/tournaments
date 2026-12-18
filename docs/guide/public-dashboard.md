@@ -38,7 +38,12 @@ slot waits for a winner) and the sets each player won; the winner is in bright t
 on a bye is marked "VOĽNÝ ŽREB". The third-place match is drawn under the final, labelled "Zápas o 3. miesto"
 (DSH-005 item 3). Before any bracket is confirmed the tab says "Pavúk zatiaľ nie je"; a bracket that cannot be
 loaded says so, with "Skúsiť znova", and never looks like an empty tab. On a phone the diagram scrolls
-sideways. Highlighting the match in play and each finalist's path is a later issue (#440).
+sideways. The match in play has an orange border and says "NAŽIVO" with a pulsing dot instead of its state;
+it moves to the next match as soon as the scores change (DSH-005 item 2). Once a player has reached the final,
+that finalist's path is highlighted: an orange left edge on each card they played on the way, the lines
+between those cards drawn in orange, and a small trophy (read out as "Cesta do finále") before the finalist's
+name on each of those cards and in the final. Before the semi-finals end no path shows; a path stops where the
+player came in on a bye. The third-place match is never part of a path, but it is highlighted while in play.
 
 **Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
 division, place in the group, next match and table, and the matches with their results; while the match is

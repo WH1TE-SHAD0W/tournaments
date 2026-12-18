@@ -10,10 +10,18 @@ the points of the set in play, the match format (NAJLEPŠÍ Z 5), the sets won (
 first set ends, **Zatiaľ bez ukončeného setu**) and the status: **SET PREBIEHA** while the match is on (the
 card is outlined in orange), **ZÁPAS UKONČENÝ** once a player has won the sets needed. When a free table's
 next match is called, its card shows both names and **VYHLÁSENÝ** (TAB-005 item 1). A free table says
-**Stôl je voľný**; a table taken out of service says **Stôl je mimo prevádzky**. Names are always full; age and sex are never
-shown (PRV-001).
+**Stôl je voľný**; a table taken out of service says **Stôl je mimo prevádzky**. Under the match, each card
+lists **NASLEDUJÚCE ZÁPASY**: the next three games of that table's own queue, in queue order (01, 02, 03), as
+"name **proti** name"; a called match is already the card's own, so the list starts after it. An empty queue
+says **Rad je prázdny**; a table out of service shows no list (DSH-007 item 2). Names are always full; age and
+sex are never shown (PRV-001).
 
-**Rotation.** The tables stay on screen for 2 minutes; then **Tabuľky skupín** shows every locked group's
+**More than 6 tables.** Up to 6 tables fit on one page. With 7 to 10 tables the cards are split evenly over
+two pages (7 tables: 4 and 3; 10 tables: 5 and 5) and the pages alternate every 15 seconds; a **STRANA 1 / 2**
+pill under the title says which page is on screen. Both pages stay live while the other one shows (DSH-007
+item 3). At full HD width the cards sit three to a row.
+
+**Rotation.** The tables stay on screen for 2 minutes (with two pages, alternating every 15 seconds); then **Tabuľky skupín** shows every locked group's
 table (place, wins, sets, points) for 20 seconds; then the tables come back (DSH-007 item 4). Before any
 group is locked the tables stay on screen all the time.
 
@@ -22,6 +30,5 @@ table or a change of the groups reads the screen's data again within about a sec
 loaded, the screen says **Stoly sa nepodarilo načítať. Skúšame to znova.** and tries again every 3 seconds
 by itself.
 
-**Not yet on the screen.** The score of each finished set with its time, the running timers, the referee's name, the
-timeout countdown and the next games on each card; two alternating pages for more than 6 tables; the
-bracket after the standings; and the offline badge. Each comes with its own issue.
+**Not yet on the screen.** The score of each finished set with its time, the running timers, the referee's name and the
+timeout countdown on each card; the bracket after the standings; and the offline badge. Each comes with its own issue.

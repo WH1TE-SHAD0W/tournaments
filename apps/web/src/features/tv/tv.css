@@ -70,3 +70,37 @@
 .tv-card-status > small { font-size: clamp(8px, .8vw, 15px); }
 .tv-card-status > small:only-child { margin-left: 0; }
 [data-state='called'] .tv-card-status > small { color: var(--primary); }
+
+/*
+ * DSH-007 item 2 (#357): the table's next games, the prototype's "NASLEDUJÚCE ZÁPASY" rules (.tv-upnext …
+ * .tv-queue-players, with its 620 px rules) in the theme variables, placed inside the card for that table's own
+ * queue. The queue meta (table and time) is not built: the table is the card's own and the queue has no times.
+ */
+.tv-upnext { margin-top: 24px; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.tv-upnext-head { min-height: 43px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding: 0 17px; color: var(--muted-foreground); font: 650 9px 'Geist Mono', monospace; letter-spacing: .1em; }
+.tv-queue-row { min-height: 48px; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid var(--border); padding: 0 17px; }
+.tv-queue-row:last-child { border-bottom: 0; }
+.tv-queue-position { color: var(--muted-foreground); font: 600 11px 'Geist Mono', monospace; }
+.tv-queue-players { flex: 1; font-size: clamp(13px, 1.3vw, 17px); font-weight: 550; }
+.tv-queue-players i { padding: 0 7px; color: var(--muted-foreground); font-size: .78em; font-style: normal; }
+/* Composed: inside a card the list sits closer and an empty queue reads muted. */
+.tv-card-upnext { margin-top: 12px; }
+.tv-card-upnext .tv-upnext-head { min-height: 34px; }
+.tv-card-upnext .tv-queue-row { min-height: 38px; }
+.tv-queue-empty .tv-queue-players { color: var(--muted-foreground); }
+@media (max-width: 620px) {
+  .tv-upnext { margin-top: 12px; }
+  .tv-upnext-head { min-height: 34px; padding-inline: 11px; font-size: 8px; }
+  .tv-queue-row { min-height: 40px; gap: 8px; padding-inline: 11px; }
+  .tv-queue-position { font-size: 9px; }
+  .tv-queue-players { font-size: 11px; }
+  .tv-queue-players i { padding-inline: 3px; }
+}
+
+/*
+ * DSH-007 item 3 (#359): with more than 6 tables two pages alternate. Composed: the page is shown with the card's
+ * format pill (tv-game-pill) under the title; at TV width the cards sit three to a row so a page of up to 6 cards
+ * with their next games fits 1080 px of height.
+ */
+.tv-page-pill { display: inline-block; margin-top: 12px; font: 700 clamp(9px, .8vw, 15px) 'Geist Mono', monospace; letter-spacing: .1em; }
+@media (min-width: 1600px) { .tv-courts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

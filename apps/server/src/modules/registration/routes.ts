@@ -74,7 +74,8 @@ export function createRegistrationRoutes(db: Db) {
     .patch('/:id', idempotency, validateRequest({ body: editPlayerSchema }), async (c) => {
       const playerId = c.req.param('id');
       try {
-        const body = await c.req.json();
+        // The parsed body: the schema turns a blank age, sex, phone or email into null (PRV-003).
+        const body = editPlayerSchema.parse(await c.req.json());
         const actorWho = actorOf(c);
         const updated = await editPlayer(db, playerId, body, actorWho);
         if (!updated) {
