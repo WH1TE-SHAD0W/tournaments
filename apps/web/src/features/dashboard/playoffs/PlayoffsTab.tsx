@@ -7,6 +7,7 @@ import { tableDisplay } from '@/features/player/player-model';
 import { usePublicLive } from '../usePublicLive';
 import { fetchBracket, type PublicBracketDivision, type PublicBracketMatch } from './bracket-api';
 import { layoutBracket, roundName, type PlacedMatch, type Slot } from './bracket-layout';
+import { finalistPaths } from './bracket-paths';
 
 /** Pixel sizes of the diagram: one layout unit, a card, a column and the gap the connectors run in. */
 export const BRACKET_UNIT = 124;
@@ -26,6 +27,11 @@ const slotOffset = (slot: Slot) => (slot === 'A' ? -1 : 1) * BRACKET_CARD * 0.17
  * its winner goes to, and the third-place match under the final. Live (DSH-001 item 2): the bracket query sits under
  * `liveKeys.bracket()`, so a bracket or stage refresh reads it again; score taps move the sets of a match in play,
  * and any other table change reads it again. Public fields only: full names and results, never age or sex.
+ *
+ * Item 2: the match in play is highlighted as the prototype's `bracket-match-live` with its `NAŽIVO` label and pulse,
+ * and each finalist's path to the final (`bracket-paths.ts`) is highlighted on its cards and connector lines. Neither
+ * relies on colour alone: the live match carries the `NAŽIVO` text, and each finalist's row on the path carries a
+ * trophy icon with a spoken label.
  */
 export function PlayoffsTab() {
   const { t } = useTranslation('dashboard');
@@ -77,6 +83,7 @@ function DivisionBracket({ division, live }: { division: PublicBracketDivision; 
   const { t } = useTranslation('dashboard');
   const rounds = division.rounds.filter((r) => r.matches.length > 0);
   const layout = layoutBracket(rounds);
+  const paths = finalistPaths(rounds);
   const lastRound = Math.max(...layout.columns);
   const headingId = `bracket-${division.id}`;
   const width = columnX(layout.columns.length - 1) + BRACKET_COLUMN;
@@ -118,9 +125,11 @@ function DivisionBracket({ division, live }: { division: PublicBracketDivision; 
                 const xm = x2 - BRACKET_GAP / 2;
                 const y1 = c.fromCentre * BRACKET_UNIT;
                 const y2 = c.toCentre * BRACKET_UNIT + slotOffset(c.slot);
+                const onPath = paths.connectors.has(`${c.from}>${c.to}`);
                 return (
                   <path
                     key={`${c.from}-${c.to}`}
+                    className={onPath ? 'bracket-path' : undefined}
                     data-from={c.from}
                     data-to={c.to}
                     data-slot={c.slot}
@@ -135,6 +144,7 @@ function DivisionBracket({ division, live }: { division: PublicBracketDivision; 
                 placed={placed}
                 live={live.get(placed.match.id)}
                 round={label(placed.match.round)}
+                path={paths.rows.get(placed.match.id)}
                 style={{
                   left: columnX(placed.column),
                   top: placed.centre * BRACKET_UNIT - BRACKET_CARD / 2,
@@ -167,18 +177,22 @@ function BracketMatch({
   live,
   round,
   third = false,
+  path,
   style,
 }: {
   placed: PlacedMatch;
   live: LiveScore | undefined;
   round: string;
   third?: boolean;
+  /** The slots of this match that hold a finalist on their path to the final. */
+  path?: ReadonlySet<Slot>;
   style: React.CSSProperties;
 }) {
   const { t } = useTranslation('dashboard');
   const { match, bye } = placed;
   const table = tableDisplay(match.tableLabel);
-  const liveSets = match.status === 'in_play' && live?.match === match.id ? live.sets : null;
+  const inPlay = match.status === 'in_play';
+  const liveSets = inPlay && live?.match === match.id ? live.sets : null;
   const score = (slot: Slot) => {
     if (liveSets) return liveSets[slot === 'A' ? 0 : 1];
     const won = slot === 'A' ? match.setsWonA : match.setsWonB;
@@ -188,9 +202,19 @@ function BracketMatch({
     FINAL.has(match.status) && player !== null && player.id === match.winnerId;
   const row = (slot: Slot) => {
     const player = slot === 'A' ? match.playerA : match.playerB;
+    const finalist = path?.has(slot) === true && player !== null;
     return (
-      <div className={`bracket-player${winner(player) ? ' bracket-winner' : ''}`} data-slot={slot}>
+      <div
+        className={`bracket-player${winner(player) ? ' bracket-winner' : ''}${finalist ? ' bracket-finalist' : ''}`}
+        data-slot={slot}
+      >
         <span>
+          {finalist && (
+            <span className="bracket-path-mark" title={t('playoffs.finalistPath')}>
+              <Trophy aria-hidden="true" />
+              <span className="sr-only">{t('playoffs.finalistPath')}</span>
+            </span>
+          )}
           {player?.name ?? t('match.unknownPlayer')}
           {bye[slot] && player && <em className="bracket-bye">{t('playoffs.bye')}</em>}
         </span>
@@ -200,9 +224,11 @@ function BracketMatch({
   };
   return (
     <article
-      className={`bracket-match${third ? ' bracket-match-third' : ''}`}
+      className={`bracket-match${third ? ' bracket-match-third' : ''}${inPlay ? ' bracket-match-live' : ''}${path?.size ? ' bracket-match-path' : ''}`}
       data-match-id={match.id}
       data-status={match.status}
+      data-live={inPlay || undefined}
+      data-path={path?.size ? true : undefined}
       aria-label={round}
       style={style}
     >
@@ -210,7 +236,14 @@ function BracketMatch({
         <span>
           {table ? (table.hasWord ? table.text.toUpperCase() : t('match.table', { label: table.text })) : ''}
         </span>
-        {match.status !== 'scheduled' && <span>{t(`match.status.${match.status}`)}</span>}
+        {inPlay ? (
+          <span className="bracket-live-label">
+            <span className="live-pulse" aria-hidden="true" />
+            {t('header.live')}
+          </span>
+        ) : (
+          match.status !== 'scheduled' && <span>{t(`match.status.${match.status}`)}</span>
+        )}
       </div>
       {row('A')}
       {row('B')}

@@ -135,3 +135,5 @@
   .control-room .admin-seed-swap > svg { display: none; }
   .control-room .admin-seed-swap .admin-small-primary { flex: 1 1 100%; }
 }
+/* TAB-007: the groups a table holds, on its card and in the groups panel (#932). */
+.admin-floor-groups { margin: 6px 0 0; color: var(--muted-foreground); font: 600 11px var(--font-mono); overflow-wrap: anywhere; }

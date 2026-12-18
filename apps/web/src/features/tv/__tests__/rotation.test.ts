@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TV_TIMING, tvSlideAt } from '../rotation';
+import { TV_TABLES_PER_PAGE, TV_TIMING, tvSlideAt, tvTablePages } from '../rotation';
 
 const s = 1_000;
 
@@ -39,5 +39,18 @@ describe('DSH-007 AC4: the TV rotates tables, then the group standings, then the
   it('DSH-007 AC4: the timings are the owner’s (#47): 2 min, 15 s pages, 20 s each', () => {
     expect(TV_TIMING).toEqual({ tablesMs: 120_000, tablePageMs: 15_000, standingsMs: 20_000, bracketMs: 20_000 });
     expect(tvSlideAt(-5, { standings: true, bracket: true }).view).toBe('tables');
+  });
+});
+
+describe('DSH-007 AC3: more than 6 tables are split evenly over two pages', () => {
+  it('DSH-007 AC3: up to 6 tables are one page; 7 to 10 are two even halves in table order', () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    expect(TV_TABLES_PER_PAGE).toBe(6);
+    expect(tvTablePages([])).toEqual([[]]);
+    expect(tvTablePages(ids(6))).toEqual([ids(6)]);
+    expect(tvTablePages(ids(7))).toEqual([[1, 2, 3, 4], [5, 6, 7]]);
+    expect(tvTablePages(ids(8)).map((p) => p.length)).toEqual([4, 4]);
+    expect(tvTablePages(ids(9)).map((p) => p.length)).toEqual([5, 4]);
+    expect(tvTablePages(ids(10))).toEqual([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]);
   });
 });

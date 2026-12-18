@@ -16,6 +16,9 @@ import { TableServiceControl } from './TableServiceControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 import { QueuePanel } from './QueuePanel';
+import { GroupsPanel } from './GroupsPanel';
+import { groupText } from './group-model';
+import { useGroupMove } from './useGroupMove';
 import { draggedId, placeRequest, takesMatches } from './queue-model';
 import { useQueueChange, type QueueChanger } from './useQueueChange';
 
@@ -39,8 +42,9 @@ const STATUS_CLASS: Record<CardState, string> = {
  * socket is down the board is read every 3 seconds. The open issue flags are listed with resolve (TAB-006 item 2,
  * IssueFlagsPanel) and each table can be taken out of service and back (TAB-001 item 2, TableServiceControl).
  * Queued matches are moved, reordered and swapped (TAB-004 AC1, TAB-006 item 3) in the queue panel (QueuePanel), and a
- * queued match dragged onto a table card goes to the end of that table's queue. In tap-to-confirm mode the waiting
- * refills and swaps are listed with one confirm (TAB-003 item 4, PendingMovesPanel).
+ * queued match dragged onto a table card goes to the end of that table's queue. Each card names its groups in play
+ * order, and the groups panel (GroupsPanel) moves a whole group that has not started to another table (TAB-007). In
+ * tap-to-confirm mode the waiting refills and swaps are listed with one confirm (TAB-003 item 4, PendingMovesPanel).
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -57,6 +61,7 @@ export function ControlRoomBoard() {
 
   const tables = useMemo(() => board.data ?? [], [board.data]);
   const changer = useQueueChange(tables);
+  const mover = useGroupMove(tables);
   const [dragged, setDragged] = useState<string | null>(null);
   const ids = useMemo(() => tables.map((table) => table.id), [tables]);
   useLiveAllTables(ids);
@@ -172,6 +177,7 @@ export function ControlRoomBoard() {
           ))}
         </ul>
         <BoardFlagsSection pollMs={offline ? BOARD_POLL_MS : false} />
+        <GroupsPanel tables={tables} mover={mover} />
         <PendingMovesPanel tables={tables} pollMs={offline ? BOARD_POLL_MS : false} />
         <QueuePanel tables={tables} changer={changer} dragged={dragged} onDrag={setDragged} />
       </>
@@ -270,6 +276,11 @@ function TableCard({
           <Table2 aria-hidden="true" />
           <span>{t('card.free')}</span>
         </div>
+      )}
+      {(table.groups ?? []).length > 0 && (
+        <p className="admin-floor-groups">
+          {t('groups.onCard', { names: (table.groups ?? []).map((group) => groupText(t, group)).join(', ') })}
+        </p>
       )}
       <TableServiceControl table={table} />
     </li>
