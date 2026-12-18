@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { listAuditEntries } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { Db } from '../../lib/db.js';
 
 export const auditListQuerySchema = z.object({
@@ -15,11 +14,8 @@ export const auditListQuerySchema = z.object({
 
 export function createAuditRoutes(db: Db) {
   return new Hono().get('/', validateRequest({ query: auditListQuerySchema }), async (c) => {
-    try {
-      const query = auditListQuerySchema.parse(c.req.query());
-      return c.json(await listAuditEntries(db, query));
-    } catch {
-      return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-    }
+    // An error goes on to the shared handler, which answers 500 and reports it (#756).
+    const query = auditListQuerySchema.parse(c.req.query());
+    return c.json(await listAuditEntries(db, query));
   });
 }

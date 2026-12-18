@@ -42,20 +42,12 @@ export function createRegistrationRoutes(db: Db) {
       const status = c.req.query('status');
       const divisionId = c.req.query('divisionId');
       const q = c.req.query('q');
-      try {
-        const playersList = await getAdminPlayers(db, { status, divisionId, q });
-        return c.json({ players: playersList });
-      } catch (_err) {
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-      }
+      const playersList = await getAdminPlayers(db, { status, divisionId, q });
+      return c.json({ players: playersList });
     })
     // REG-004 AC2: registered before '/:id' routes so 'duplicates' is never read as an id.
     .get('/duplicates', async (c) => {
-      try {
-        return c.json({ pairs: await listDuplicatePairs(db) });
-      } catch (_err) {
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-      }
+      return c.json({ pairs: await listDuplicatePairs(db) });
     })
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
@@ -68,7 +60,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .patch('/:id', idempotency, validateRequest({ body: editPlayerSchema }), async (c) => {
@@ -86,7 +79,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/:id/withdraw', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
@@ -111,7 +105,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
@@ -130,7 +125,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // PRV-004 items 1 and 3: delete a player's data. Admin-only (mounted under /api/admin/players), with a request id
@@ -147,7 +143,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/:id/accept', idempotency, validateRequest({ param: playerIdParamSchema }), async (c) => {
@@ -162,7 +159,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     // Preview saves nothing, so it carries no request id and is not idempotency-cached: the
@@ -176,7 +174,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     })
     .post('/import/execute', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
@@ -194,7 +193,8 @@ export function createRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     });
 }
@@ -222,14 +222,10 @@ export function createPublicRegistrationRoutes(db: Db) {
   return new Hono()
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
       const t = c.req.query('t');
-      try {
-        const { open, valid } = await verifyRegistrationKey(db, t);
-        // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
-        const fields = valid ? await getContactFields(db) : { phone: false, email: false };
-        return c.json({ open, valid, fields });
-      } catch (_err) {
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
-      }
+      const { open, valid } = await verifyRegistrationKey(db, t);
+      // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
+      const fields = valid ? await getContactFields(db) : { phone: false, email: false };
+      return c.json({ open, valid, fields });
     })
     .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
@@ -262,7 +258,8 @@ export function createPublicRegistrationRoutes(db: Db) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
         }
-        return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
+        // Anything else is unexpected: the shared handler answers 500 and reports it (#756).
+        throw err;
       }
     });
 }

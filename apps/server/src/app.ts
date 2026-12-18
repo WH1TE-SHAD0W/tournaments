@@ -3,8 +3,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { ERROR_CODES, errorResponse, registerErrorHandlers } from './lib/errors.js';
-import { type Logger, requestLogger } from './lib/logger.js';
+import { ERROR_CODES, errorResponse, type ErrorReporter, registerErrorHandlers } from './lib/errors.js';
+import { createLogger, createLogReporter, type Logger, requestLogger } from './lib/logger.js';
 import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
 import { createConsoleSessionMiddleware, requirePlatformAdmin } from './lib/admin-middleware.js';
@@ -51,6 +51,8 @@ export interface CreateAppOptions {
   listener?: HealthListener;
   /** Better Auth settings override (tests); defaults to the environment. */
   authSettings?: AuthSettings;
+  /** Receives each unexpected error once (PLT-006 item 1); defaults to one redacted log line. */
+  reportError?: ErrorReporter;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -151,7 +153,7 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   }
 
-  registerErrorHandlers(app);
+  registerErrorHandlers(app, { report: options.reportError ?? createLogReporter(options.logger ?? createLogger()) });
 
   return app;
 }
