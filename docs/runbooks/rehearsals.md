@@ -94,7 +94,9 @@ script **before anything is sent or written** when either holds:
 The address check is a text match, not a list of allowed hosts. It refuses production only if
 `<production-host>` (or the database address) contains `prod`. **If your production host name does not
 contain `prod`, typing it passes the guard**, and auto-play would score real matches with whatever PIN is in
-`REFEREE_PIN`. What protects production then:
+`REFEREE_PIN`. If production is served on `<domain>` itself, this is the case. The owner decided on
+18 December 2026 that the guard should allow only listed hosts instead; until that change is merged, what
+protects production is:
 
 - **The PIN.** Auto-play and the load test sign in as a referee. With `<staging-pin>` different from the
   production PIN, production answers `referee sign-in refused (HTTP 401)` and nothing is scored.
@@ -455,7 +457,7 @@ Remove a row when its issue is merged.
 
 | What you will see or risk | Where | Issue |
 |---|---|---|
-| The production guard matches text (`prod`), not a list of allowed hosts; a production host without `prod` in its name passes it (1.2). | `apps/server/src/lib/prod-guard.ts` | none yet |
+| The production guard matches text (`prod`), not a list of allowed hosts; a production host without `prod` in its name passes it (1.2). Decided 18 December 2026: allow only listed hosts. | `apps/server/src/lib/prod-guard.ts` | to be filed |
 | The load test's refusal message mentions `--allow-prod`, which `pnpm load run` does not accept. | `apps/server/src/lib/prod-guard.ts`, `load/cli.ts` | none yet |
-| `pnpm seed` overwrites an existing tournament's name, date, venue and settings, and makes no players or tables. | `apps/server/src/modules/tournament/seed.ts` | none yet |
+| `pnpm seed` overwrites an existing tournament's name, date, venue and settings, and makes no players or tables. Decided 18 December 2026: it refuses a database that already holds a tournament. | `apps/server/src/modules/tournament/seed.ts` | to be filed |
 | There is no reset of a tournament in the console; emptying staging needs the VM (2.3). | — | none yet |
