@@ -15,7 +15,8 @@
     "label": "Stoly",
     "loading": "Načítavame stoly…",
     "error": "Stoly sa nepodarilo načítať. Skúšame to znova.",
-    "empty": "Zatiaľ nie sú pridané žiadne stoly."
+    "empty": "Zatiaľ nie sú pridané žiadne stoly.",
+    "page": "STRANA {{page}} / {{pages}}"
   },
   "table": {
     "label": "STÔL {{label}}",

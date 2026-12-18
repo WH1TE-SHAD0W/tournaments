@@ -96,3 +96,11 @@
   .tv-queue-players { font-size: 11px; }
   .tv-queue-players i { padding-inline: 3px; }
 }
+
+/*
+ * DSH-007 item 3 (#359): with more than 6 tables two pages alternate. Composed: the page is shown with the card's
+ * format pill (tv-game-pill) under the title; at TV width the cards sit three to a row so a page of up to 6 cards
+ * with their next games fits 1080 px of height.
+ */
+.tv-page-pill { display: inline-block; margin-top: 12px; font: 700 clamp(9px, .8vw, 15px) 'Geist Mono', monospace; letter-spacing: .1em; }
+@media (min-width: 1600px) { .tv-courts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

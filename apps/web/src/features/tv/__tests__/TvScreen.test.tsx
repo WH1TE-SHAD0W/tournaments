@@ -205,3 +205,78 @@ describe('DSH-007 AC4: the screen rotates on the injected clock', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Práve pri stole');
   });
 });
+
+describe('DSH-007 AC3: more than 6 tables are split evenly over two alternating pages (#359)', () => {
+  /** `count` free tables labelled 1…count; the last one has a queued match whose data carries sex and age. */
+  function manyTables(count: number) {
+    return okJson({
+      tables: Array.from({ length: count }, (_, i) => ({
+        id: `t${i + 1}`,
+        label: String(i + 1),
+        status: 'free',
+        seq: 0,
+        current: null,
+        queue: i === count - 1 ? [{ matchId: 'mq', position: 1, called: false, playerA: 'Ján Varga', playerB: 'Martin Tóth', sex: 'M', age: 17 }] : [],
+      })),
+    });
+  }
+  const shown = () => screen.getAllByRole('article').map((c) => c.getAttribute('data-table-id'));
+
+  async function openWith(count: number) {
+    tablesGet.mockResolvedValue(manyTables(count));
+    standingsGet.mockResolvedValue(okJson({ divisions: [] }));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let clock = 0;
+    const view = renderTab(<TvScreen now={() => clock} />);
+    await waitFor(() => expect(screen.getAllByRole('article').length).toBeGreaterThan(0));
+    const tick = async (ms: number) => {
+      clock += ms;
+      await act(async () => {
+        vi.advanceTimersByTime(TV_TICK_MS);
+      });
+    };
+    return { ...view, tick };
+  }
+
+  it('DSH-007 AC3: 6 tables stay on one page with no page pill, also after 15 s', async () => {
+    const { tick } = await openWith(6);
+    expect(shown()).toEqual(['t1', 't2', 't3', 't4', 't5', 't6']);
+    expect(screen.queryByText(/STRANA/)).toBeNull();
+    await tick(15_000);
+    expect(shown()).toEqual(['t1', 't2', 't3', 't4', 't5', 't6']);
+  });
+
+  it('DSH-007 AC3: 7 tables show 4 then 3, alternating every 15 s on the injected clock', async () => {
+    const { tick } = await openWith(7);
+    expect(shown()).toEqual(['t1', 't2', 't3', 't4']);
+    expect(screen.getByText('STRANA 1 / 2')).toBeTruthy();
+    await tick(14_000);
+    expect(shown()).toEqual(['t1', 't2', 't3', 't4']);
+    await tick(1_000);
+    expect(shown()).toEqual(['t5', 't6', 't7']);
+    expect(screen.getByText('STRANA 2 / 2')).toBeTruthy();
+    await tick(15_000);
+    expect(shown()).toEqual(['t1', 't2', 't3', 't4']);
+  });
+
+  it('DSH-007 AC3: 10 tables show 5 and 5, and every table is on exactly one page', async () => {
+    const { tick } = await openWith(10);
+    const first = shown();
+    await tick(15_000);
+    const second = shown();
+    expect(first).toEqual(['t1', 't2', 't3', 't4', 't5']);
+    expect(second).toEqual(['t6', 't7', 't8', 't9', 't10']);
+  });
+
+  it('DSH-007 AC3: both pages stay live: the screen follows every table, not only the page on screen', async () => {
+    const { live } = await openWith(8);
+    await waitFor(() => expect(live.watched.at(-1)).toEqual(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']));
+  });
+
+  it('DSH-007 AC5: PRV-001: the second page shows full names and no sex or age', async () => {
+    const { container, tick } = await openWith(7);
+    await tick(15_000);
+    expect(container.textContent).toContain('Ján Varga');
+    expect(container.textContent ?? '').not.toMatch(/\bM\b|\b17\b|pohlavie|vek\b/i);
+  });
+});
