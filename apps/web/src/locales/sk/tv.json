@@ -5,10 +5,12 @@
     "series": "TURNAJOVÁ SÉRIA"
   },
   "live": "NAŽIVO",
+  "offline": "BEZ SPOJENIA",
   "separator": "·",
   "title": {
     "tables": "Práve pri stole",
-    "standings": "Tabuľky skupín"
+    "standings": "Tabuľky skupín",
+    "bracket": "Pavúk play-off"
   },
   "subtitle": "Živé skóre turnaja v reálnom čase",
   "tables": {

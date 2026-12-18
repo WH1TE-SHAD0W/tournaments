@@ -556,6 +556,19 @@
       "checking": "Overuje sa…",
       "checkMayConfirm": "Turnaj môžete potvrdiť aj bez overenia.",
       "checkRetry": "Overiť znova"
+    },
+    "queueSettings": {
+      "eyebrow": "RADY ZÁPASOV · POTVRDZOVANIE",
+      "title": "Rady zápasov pri stoloch",
+      "tapToConfirm": "Potvrdzovať doplnenie a výmeny radov",
+      "tapToConfirmHint": "Rady sa nedoplnia ani nevymenia samy: zmeny čakajú na potvrdenie správcom na tabuli stolov. Odohraný zápas aj tak posunie rad a vyvolá ďalší zápas. Po vypnutí sa všetko, čo čaká, hneď použije.",
+      "save": "Uložiť rady",
+      "saving": "Ukladá sa…",
+      "retry": "Skúsiť znova",
+      "saved": "Nastavenie radov je uložené.",
+      "unchanged": "Nastavenie radov sa nezmenilo.",
+      "stale": "Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa nastavenie uložilo. Stlačte Skúsiť znova."
     }
   }
 }

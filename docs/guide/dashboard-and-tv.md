@@ -19,7 +19,8 @@ Open `<event-address>/`. The tabs at the top are **Stoly**, **Zápasy**, **Skupi
 1. On the computer connected to the projector, open `<event-address>/tv` in a plain browser.
 2. Press F11 for full screen. The screen is made for 1920×1080 and has no buttons: leave it alone for the day.
 3. It shows one card per table under **Práve pri stole** (players, points, sets, the referee once the match has started,
-   **VYHLÁSENÝ** when the next match is called, and the table's next games), and every 2 minutes the group tables (**Tabuľky skupín**) for 20 seconds.
+   **VYHLÁSENÝ** when the next match is called, and the table's next games), and every 2 minutes the group tables (**Tabuľky skupín**) for 20 seconds, then, once playoffs exist, the
+   bracket (**Pavúk play-off**) for 20 seconds.
 
 Details: [tv-mode.md](tv-mode.md).
 
@@ -30,6 +31,8 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 ## When something goes wrong
 - **A tab or the TV shows old data.** The screens follow the live feed. While it is down they ask again every 3 seconds
   by themselves; a reload also helps.
+- **BEZ SPOJENIA** in the TV's top right corner: the live connection is down. The TV keeps the last data and tries
+  again every 3 seconds; the badge goes by itself when the connection is back.
 - **Stoly sa nepodarilo načítať. Skúšame to znova.** on the TV: it keeps trying every 3 seconds. Check the venue
   computer's network.
 - **A list says it could not be loaded**, with **Skúsiť znova**: press it. A failed list is never shown as empty.
@@ -41,5 +44,5 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 
 ## Not built yet
 - The **Stoly** tab (#326).
-- On the TV: the finished sets with their times and the running timers (#409), the time-out countdown (#384), the bracket (#439), and the offline badge.
+- On the TV: the finished sets with their times and the running timers (#409), and the time-out countdown (#384).
 - Highlighting the live match and the finalists' paths on the bracket (#440).

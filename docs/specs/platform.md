@@ -162,9 +162,13 @@ The conventions every module follows, and what it takes to run the app reliably 
   2. The app never uses the WTT name, logo or artwork.
   3. The theme file's tokens are those of the owner's v0 theme export in `design/v0/` (`app/globals.css`)
      (ADR 0012); agents do not choose colours.
-  4. The app is named "Rally — Slovenský pohár" and uses the logo from the v0 export
-     (`public/icon.svg`); the toggle is ported from the v0 design.
+  4. The app is named "Rally — Slovenský pohár". Its app icons are generated from the owner's red
+     table-tennis paddle-with-ball logo (#988), not the v0 `public/icon.svg`: the browser favicon
+     (served for both light and dark browser themes), the apple-touch-icon, and the PWA manifest
+     icons, including at least one icon with `"purpose": "maskable"`. The in-app header logo stays
+     the logo from the v0 export. The toggle is ported from the v0 design.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.2. 2026-12-14: item 3 added by the
   owner: the frontend design, theme included, comes only from v0. 2026-12-14: owner's answer to
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
-  theme and toggle. Items 1 and 4 changed.
+  theme and toggle. Items 1 and 4 changed. 2026-12-18: owner decision (#988): the app icons are the
+  owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed.
