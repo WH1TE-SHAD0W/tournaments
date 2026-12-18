@@ -50,7 +50,7 @@ export async function fetchAuditPage(filter: AuditFilter, offset: number): Promi
   if (filter.kind) query.kind = filter.kind;
   const res = await api.api.admin.audit.$get({ query });
   const body = await res.json();
-  if (!('entries' in body)) throw new RpcError(res.status, body.code, body.field);
+  // A non-2xx answer was already thrown as RpcError by the RPC client (lib/rpc.ts).
   return { entries: body.entries, total: body.total, limit: body.limit, offset: body.offset };
 }
 

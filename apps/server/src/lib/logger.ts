@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { redact, redactObject } from './redact.js';
+import type { ErrorReporter } from './errors.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -84,5 +85,24 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
         });
       }
     }
+  };
+}
+
+/**
+ * The default reporter until Sentry is wired in (#124): one `error` log line per unexpected error with
+ * the error's class name and, for a database error, its SQLSTATE code; the method and the path without
+ * its query string. Never the message, which can hold names or the connection string.
+ */
+export function createLogReporter(logger: Logger): ErrorReporter {
+  return (err, c) => {
+    // Drizzle wraps the driver's error: the SQLSTATE is on the error or on its cause.
+    const own = (err as { code?: unknown } | null)?.code;
+    const sqlState = typeof own === 'string' ? own : (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+    logger.error('unexpected error', {
+      error: err instanceof Error ? err.name : typeof err,
+      ...(typeof sqlState === 'string' ? { code: sqlState } : {}),
+      method: c.req.method,
+      path: redact(c.req.path.split(/[?#]/, 1)[0] ?? '/'),
+    });
   };
 }
