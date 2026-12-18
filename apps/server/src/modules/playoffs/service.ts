@@ -35,6 +35,7 @@ import {
   type QualifiersView,
 } from './compute.js';
 import { advanceDecidedMatches } from './advance.js';
+import { assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
 import type { CompleteDivisionInput, ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
@@ -394,7 +395,14 @@ function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode
  */
 export async function getBracketPreview(db: Db, divisionId: string): Promise<BracketPreviewView> {
   const { input, bracketMode } = await load(db, divisionId);
+  assertBracketOpen(input); // BRK-001 item 1: only once every group match is finished
   return previewOf(computeQualifiers(input).view, input.division.stage, bracketMode);
+}
+
+/** BRK-001 item 1: whether the division's group stage is complete and the bracket preview can be opened. Read only. */
+export async function getGroupStage(db: Db, divisionId: string): Promise<GroupStageView> {
+  const { input } = await load(db, divisionId);
+  return groupStageOf(input);
 }
 
 export interface ConfirmBracketResult {
@@ -433,6 +441,7 @@ export async function confirmBracket(
     const { input: state, tournamentId, bracketMode } = await load(t, divisionId);
     const stageBefore = state.division.stage;
     if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
     const preview = previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
     if (!preview.canConfirm || !preview.brackets) throw new AppError(409, ERROR_CODES.INVALID_STATE, preview.blocker ?? 'not_settled');
     if (preview.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
