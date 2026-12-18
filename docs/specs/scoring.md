@@ -237,7 +237,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      The circles and the swap button are at least 44×44 CSS pixels on the 390×844 phone.
   4. Starting the match saves which player stood on the referee's left on the match itself (with the
      first server, in the same start request). A start request with a value other than player A or
-     player B is refused with `400` `VALIDATION_FAILED`; a request without it (a phone still on the
+     player B is refused with `400` `VALIDATION_ERROR`; a request without it (a phone still on the
      previous app) saves player A on the left.
   5. The scoring screen (SCO-005) shows the player on the referee's left in the left panel and the
      other in the right panel, so the tap panels match the table. After each confirmed set (SCO-006)
