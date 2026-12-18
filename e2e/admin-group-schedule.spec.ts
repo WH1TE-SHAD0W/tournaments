@@ -108,11 +108,11 @@ async function fakeServer(page: Page, state: { divisions: Division[]; groups: Gr
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
   // The broad patterns come first; the exact routes are registered after them, so they win.
-  await page.route('**/api/admin/divisions**', (route) => json(route, 404, { code: 'NOT_FOUND' }));
+  await page.route('**/api/admin/t/*/divisions**', (route) => json(route, 404, { code: 'NOT_FOUND' }));
   await page.route('**/api/public/standings**', (route) => json(route, 200, standings()));
-  await page.route('**/api/admin/divisions', (route) => json(route, 200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} }))));
-  await page.route('**/api/admin/divisions/div-m/groups', (route) => json(route, 200, state.groups));
-  await page.route('**/api/admin/divisions/div-m/lock', (route) => {
+  await page.route('**/api/admin/t/*/divisions', (route) => json(route, 200, state.divisions.map((d) => ({ ...d, bestOfOverrides: {} }))));
+  await page.route('**/api/admin/t/*/divisions/div-m/groups', (route) => json(route, 200, state.groups));
+  await page.route('**/api/admin/t/*/divisions/div-m/lock', (route) => {
     if (state.divisions[0]!.stage !== 'started') return json(route, 409, { code: 'MATCH_LOCKED' });
     state.divisions[0]!.stage = 'group_stage';
     state.groups = state.groups.map((g) => ({ ...g, locked: true }));
@@ -130,7 +130,7 @@ function fresh(counts: number[], matchesCount: number) {
 
 test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmation names the group with no match', async ({ page }) => {
   await fakeServer(page, fresh([3, 1], 3));
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await expect(page.getByRole('button', { name: 'Zamknúť skupiny' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Bergerov rozpis' }).click();
@@ -158,7 +158,7 @@ test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmat
 
 test('DIV-008 AC1: after the lock each group shows its fixtures by round, the resting player of an odd group, and no sideways scroll', async ({ page }, testInfo) => {
   await fakeServer(page, fresh([3, 1], 3));
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await page.getByRole('button', { name: 'Zamknúť skupiny' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Zamknúť skupiny' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorili sa 3 zápasy.' })).toBeVisible();
@@ -188,7 +188,7 @@ test('DIV-008 AC1: after the lock each group shows its fixtures by round, the re
 
 test('DIV-008 AC1: a group of nine has nine rounds, one resting player in each, and its long names wrap on a phone', async ({ page }, testInfo) => {
   await fakeServer(page, fresh([9], 36));
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await page.getByRole('button', { name: 'Zamknúť skupiny' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Zamknúť skupiny' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorilo sa 36 zápasov.' })).toBeVisible();

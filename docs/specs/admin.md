@@ -86,12 +86,19 @@ and manage every tournament.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); item 2 waits for #415
 - **Acceptance:**
   1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
   2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
   3. Every edit is audited with the old and new values.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10.
+  4. Default: an edit sets one of the result statuses (completed, walkover, retired); a match that had not
+     ended (scheduled, called, in play) is ended by the edit, leaves its table and its queue moves on.
+  5. Default: until item 2 is built, an edit that could change who advances is refused (409
+     `CORRECTION_WINNER_BLOCKED`): a new winner of a playoff or decider match, a new winner of a group
+     match once its division has a decider or playoff match, and any change to a group match once its
+     division has a playoff match.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10. Items 4 and 5 settled by default,
+  2026-12-18 (#197); item 5 lapses when item 2 lands (#415).
 
 ### ADM-007 Exports
 - **Status:** implemented
@@ -139,8 +146,8 @@ and manage every tournament.
   sees "account not approved", cannot create tournaments, and its email cannot sign up again.
 
 ### ADM-010 Platform admins manage every tournament and approve organisers
-- **Status:** accepted
-- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); items 2 to 4 and 6 (server): #1025 (`apps/server/src/modules/auth/accounts-routes.ts` under `/api/admin/accounts`, `accounts-service.ts`, `seed.ts`, `apps/server/src/lib/tournament-access.ts`); the approvals screen (items 2 to 4): #1032 (`apps/web/src/features/accounts/`, `apps/web/src/routes/admin.accounts.tsx`, a console section shown to platform admins only); item 1 and its screen wait for #1026, #1033
+- **Status:** implemented
+- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); items 2 to 4 and 6 (server): #1025 (`apps/server/src/modules/auth/accounts-routes.ts` under `/api/admin/accounts`, `accounts-service.ts`, `seed.ts`, `apps/server/src/lib/tournament-access.ts`); the approvals screen (items 2 to 4): #1032 (`apps/web/src/features/accounts/`, `apps/web/src/routes/admin.accounts.tsx`, a console section shown to platform admins only); item 1 (server: the full list with `ownerEmail`, #1026; the screen: #1033, `apps/web/src/features/tournaments/TournamentsScreen.tsx`, a platform admin opens and manages any tournament under `/admin/t/<id>/…`)
 - **Acceptance:**
   1. A platform admin sees every tournament in the console's list (ADM-011), with its owner's email,
      and can open and manage any of them with everything its owner can do.
@@ -156,11 +163,11 @@ and manage every tournament.
      not verified cannot sign in yet, and an unanswered sign-up never fills the list.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 5 settled by
   default, 2026-12-18. Item 6 settled by owner, 2026-12-18 (#1024). Item 7 settled by default,
-  2026-12-18 (#1025).
+  2026-12-18 (#1025). 2026-12-18: the console screens delivered by #1033; status implemented.
 
 ### ADM-011 The console lists, creates and chooses tournaments
-- **Status:** accepted
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; items 3 and 4 for players, registration, divisions and groups on the server: #1027 (`apps/server/src/lib/tournament-scope.ts`, `apps/server/src/modules/divisions/scope.ts`); items 3 and 5, server side (tables, flags, playoffs, audit, exports and the admin takeover under `/api/admin/t/:tournamentId/…`, `apps/server/src/modules/tournament/scoped-routes.ts` and `requireInTournament` in `apps/server/src/lib/tournament-scope.ts`; audit entries written with their tournament; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`) and item 4 for those routes: #1028; the screens and the rest wait for their issues
+- **Status:** implemented
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; items 3 and 4 for players, registration, divisions and groups on the server: #1027 (`apps/server/src/lib/tournament-scope.ts`, `apps/server/src/modules/divisions/scope.ts`); items 3 and 5, server side (tables, flags, playoffs, audit, exports and the admin takeover under `/api/admin/t/:tournamentId/…`, `apps/server/src/modules/tournament/scoped-routes.ts` and `requireInTournament` in `apps/server/src/lib/tournament-scope.ts`; audit entries written with their tournament; test `apps/server/src/modules/tournament/__tests__/per-tournament-play.test.ts`) and item 4 for those routes: #1028; the screens (items 1 to 3, 6 and 8: the list at `/admin`, the create form at `/admin/new`, the chosen tournament's sections under `/admin/t/<id>/…`, its name, state and the way back in the frame, every admin request sent to `/api/admin/t/<id>/…` by `apps/web/src/lib/console-scope.ts`, `apps/web/src/features/tournaments/`, `apps/web/src/features/admin/console/AdminConsole.tsx`) and the setup routes per tournament (details, referee PIN, start and complete under `/api/admin/t/:tournamentId/tournament`, audited with their tournament; test `apps/server/src/modules/tournament/__tests__/console-setup-per-tournament.test.ts`): #1033
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
@@ -185,11 +192,11 @@ and manage every tournament.
   earlier answer that only the public site works per tournament. Item 6 settled by default,
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
   `tournament_id`, existing rows filled from the current tournament. Item 8 settled by default,
-  2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028.
+  2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028. 2026-12-18: the console screens delivered by #1033; status implemented.
 
 ### ADM-012 Archiving and deleting a tournament
-- **Status:** accepted
-- **Delivered by:** #1024 (schema only: the `Archived` tournament state); the actions, server side (items 1, 2, 4 to 7, and item 3's audit entries: `POST /api/admin/tournaments/:id/archive` and `/unarchive`, `DELETE /api/admin/tournaments/:id` in `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`): #1026; the confirmation screens (item 3) wait for #1033
+- **Status:** implemented
+- **Delivered by:** #1024 (schema only: the `Archived` tournament state); the actions, server side (items 1, 2, 4 to 7, and item 3's audit entries: `POST /api/admin/tournaments/:id/archive` and `/unarchive`, `DELETE /api/admin/tournaments/:id` in `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`): #1026; the confirmation screens (item 3: `/admin/t/<id>/archive`, `/unarchive` and `/delete`, naming the tournament, `apps/web/src/features/tournaments/TournamentActionScreen.tsx`) and the actions offered in the console list by state (items 1, 2 and 6): #1033
 - **Acceptance:**
   1. Only a Completed tournament can be archived; archiving one in any other state is refused
      (`409`, `INVALID_STATE`). An archived tournament no longer appears on `/turnaje` (DSH-009), but
@@ -207,7 +214,7 @@ and manage every tournament.
   7. Default: Archived is a tournament state of its own, next to Draft, Running and Completed, so
      the console list shows it as the tournament's state (ADM-011 item 1).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). 2026-12-18: owner's answer on #1001: items 5 and 6 added: the owner and any platform admin archive and
-  delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024).
+  delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024). 2026-12-18: the console screens delivered by #1033; status implemented.
 
 ### ADM-013 The existing tournament moves to a generated ID
 - **Status:** implemented

@@ -51,24 +51,24 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
   await page.route('**/api/public/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
-  await page.route('**/api/admin/divisions', (route) =>
+  await page.route('**/api/admin/t/*/divisions', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'div-a', name: 'Muži' }]) }),
   );
   // The placement panel reads these before it offers a choice (DIV-006 AC2); this spec places nobody.
-  await page.route('**/api/admin/players**', (route) =>
+  await page.route('**/api/admin/t/*/players**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: [] }) }),
   );
-  await page.route('**/api/admin/divisions/div-a/group-sizes', (route) =>
+  await page.route('**/api/admin/t/*/divisions/div-a/group-sizes', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ playerCount: 3, groupSizes: [3], smallDivisionOptions: [] }) }),
   );
-  await page.route('**/api/admin/divisions/div-a/groups', (route) =>
+  await page.route('**/api/admin/t/*/divisions/div-a/groups', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.groups) }),
   );
   // The schedule panel reads the public standings for its division (DIV-008 AC1); this board never opens it, so it is empty here.
   await page.route('**/api/public/standings**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ divisions: [] }) }),
   );
-  await page.route('**/api/admin/divisions/move', async (route) => {
+  await page.route('**/api/admin/t/*/divisions/move', async (route) => {
     const body = route.request().postDataJSON() as { playerId: string; targetGroupId: string };
     state.moves.push(body);
     const moving = state.groups.flatMap((g) => g.members).find((m) => m.playerId === body.playerId);
@@ -78,7 +78,7 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
     }));
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
   });
-  await page.route('**/api/admin/divisions/swap', async (route) => {
+  await page.route('**/api/admin/t/*/divisions/swap', async (route) => {
     if (opts.swapStatus) {
       return route.fulfill({ status: opts.swapStatus, contentType: 'application/json', body: JSON.stringify({ code: 'MATCH_LOCKED' }) });
     }
@@ -100,7 +100,7 @@ async function fakeServer(page: Page, opts: FakeOptions = {}) {
 
 test('DIV-007 AC1: the admin moves a player by tap, with 44 px targets and no drag', async ({ page }, testInfo) => {
   const state = await fakeServer(page);
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await expect(page.getByRole('heading', { level: 1, name: 'Náhľad skupín' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Skupina 1' })).toBeVisible();
   await expect(page.getByText('ZAMKNUTÁ', { exact: true })).toBeVisible();
@@ -131,7 +131,7 @@ test('DIV-007 AC1: the admin moves a player by tap, with 44 px targets and no dr
 
 test('DIV-007 AC1: the admin swaps two players by tap; a stale answer from the server shows the current state', async ({ page }) => {
   await fakeServer(page, { swapStatus: 409 });
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await expect(page.getByRole('region', { name: 'Skupina 2' })).toBeVisible();
 
   const swapForm = page.getByRole('form', { name: 'Vymeniť dvoch hráčov' });
@@ -150,7 +150,7 @@ test('DIV-007 AC1: the admin swaps two players by tap; a stale answer from the s
 
 test('DIV-007 AC1: a successful tap swap moves both players and reads the groups again', async ({ page }) => {
   const state = await fakeServer(page);
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await expect(page.getByRole('region', { name: 'Skupina 2' })).toBeVisible();
   const swapForm = page.getByRole('form', { name: 'Vymeniť dvoch hráčov' });
   await swapForm.getByLabel('Prvý hráč').selectOption('p-peter');
@@ -169,7 +169,7 @@ test('DIV-007 AC1: a successful tap swap moves both players and reads the groups
 test('DIV-007 AC1: a player dragged onto another group moves there (desktop and TV only; phones use the tap controls)', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone-webkit', 'Phones use the tap controls; the native drag is for the desktop and the TV.');
   const state = await fakeServer(page);
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   const source = page.getByRole('region', { name: 'Skupina 1' }).getByTestId('group-member').first();
   const target = page.getByRole('region', { name: 'Skupina 2' });
   await expect(source).toHaveAttribute('draggable', 'true');
@@ -197,11 +197,11 @@ test('DIV-003 AC2: the admin moves a player who has not played out of one locked
   // A second locked group is the target; nothing is staged in this test.
   state.groups = state.groups.map((g) => (g.id === 'g-2' ? { ...g, locked: true } : g));
   const lockedMoves: unknown[] = [];
-  await page.route('**/api/admin/divisions/move-players', async (route) => {
+  await page.route('**/api/admin/t/*/divisions/move-players', async (route) => {
     lockedMoves.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ movedCount: 1 }) });
   });
-  await page.goto('/admin/groups');
+  await page.goto('/admin/t/t1/groups');
   await expect(page.getByRole('region', { name: 'Skupina 2' })).toBeVisible();
 
   const panel = page.getByRole('region', { name: 'Presun hráča zo zamknutej skupiny' });

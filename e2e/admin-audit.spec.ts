@@ -83,14 +83,14 @@ async function fakeServer(page: Page, opts: { entries?: FakeEntry[]; auditStatus
       body: JSON.stringify({ matches: MATCHES, total: MATCHES.length, limit: 100, offset: 0 }),
     }),
   );
-  await page.route('**/api/admin/players**', (route) =>
+  await page.route('**/api/admin/t/*/players**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ players: PLAYERS }),
     }),
   );
-  await page.route('**/api/admin/audit**', (route) => {
+  await page.route('**/api/admin/t/*/audit**', (route) => {
     if (opts.auditStatus)
       return route.fulfill({
         status: opts.auditStatus,
@@ -130,7 +130,7 @@ test('ADM-005 AC2: the log shows the newest entry first, with its kind and who d
   page,
 }) => {
   await fakeServer(page, { entries: makeEntries(3) });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).first()).toContainText('Kontumácia zápasu');
   await expect(rows(page).first()).toContainText('admin@example.test');
@@ -145,7 +145,7 @@ test('ADM-005 AC2: the log pages through 50 entries at a time, newest first, and
   page,
 }, testInfo) => {
   await fakeServer(page, { entries: makeEntries(60) });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(rows(page)).toHaveCount(50);
   await expect(page.getByText('Strana 1 z 2')).toBeVisible();
   await page.getByRole('button', { name: 'Staršie' }).click();
@@ -166,7 +166,7 @@ test('ADM-005 AC2: the kind filter shows only that kind, and clearing it brings 
   page,
 }) => {
   await fakeServer(page, { entries: makeEntries(6) });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(rows(page)).toHaveCount(6);
   await page.getByLabel('Filtrovať podľa druhu zmeny').selectOption('player.accept');
   await expect(rows(page)).toHaveCount(3);
@@ -179,7 +179,7 @@ test('ADM-005 AC2: the match and the player filters narrow the log to their entr
   page,
 }) => {
   await fakeServer(page, { entries: makeEntries(6) });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(rows(page)).toHaveCount(6);
   await page
     .getByLabel('Filtrovať podľa zápasu')
@@ -193,13 +193,13 @@ test('ADM-005 AC2: an empty log says so, and a failed read says so with a retry'
   page,
 }) => {
   await fakeServer(page, { entries: [] });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(page.getByText('Zatiaľ žiadne zmeny')).toBeVisible();
 });
 
 test('ADM-005 AC2: a failed read shows the error with a retry button', async ({ page }) => {
   await fakeServer(page, { auditStatus: 500 });
-  await page.goto('/admin/audit');
+  await page.goto('/admin/t/t1/audit');
   await expect(page.getByRole('alert')).toContainText('Záznam sa nepodarilo načítať.');
   await expect(page.getByRole('button', { name: 'Skúsiť znova' })).toBeVisible();
 });

@@ -9,7 +9,7 @@ import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -264,6 +264,26 @@ export function createAdminMatchRoutes(db: Db) {
         const result = await takeOverMatchAsAdmin(db, c.req.param('id'), { ...input, email });
         if (!result.ok) return c.json(result.body, result.status);
         return c.json({ takeover: result.value }, 200);
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  )
+  // ADM-006 items 1 and 3: the admin sets any match's result; audited, versioned, request id stored with the change.
+  .post(
+    '/:id/edit',
+    requireAdmin,
+    requireInTournament(db, 'match', 'id'),
+    idempotent,
+    validateRequest({ body: adminEditBodySchema }),
+    async (c) => {
+      const email = adminEmailOf(c);
+      const input = adminEditBodySchema.parse(await c.req.json());
+      try {
+        const result = await editMatchAsAdmin(db, c.req.param('id'), input, email, { stored: storedReplyScope(c) });
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json(result.value, 200);
       } catch (err) {
         if (err instanceof MatchBusyError) c.header('Retry-After', '1');
         throw err;

@@ -30,6 +30,8 @@ export function fakeServer(overrides: Record<string, Handler> = {}) {
     '/api/admin/export/divisions/d-zeny/placings.csv': () => file('\uFEFFKategória;Umiestnenie;Meno\n', 'text/csv; charset=utf-8', 'umiestnenia-zeny.csv'),
     '/api/admin/export/divisions/d-zeny/results.pdf': () => file('%PDF-1.7 results', 'application/pdf', 'vysledky-zeny.pdf'),
     '/api/admin/export/divisions/d-zeny/diplomas.pdf': () => file('%PDF-1.7 diplomas', 'application/pdf', 'diplomy-zeny.pdf'),
+    // PRV-003: the tournament still runs, so the removal after the event is not offered yet.
+    '/api/admin/players/event-data': () => json(200, { available: false, reason: 'tournament_not_completed', playersWithData: 2 }),
     ...overrides,
   };
   const fetchMock = vi.fn(async (input: string | URL | Request) => {

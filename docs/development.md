@@ -52,7 +52,7 @@ No migrations after 27 December (freeze). Agents never deploy.
 ## Approvals and accounts (owner's record, no personal data)
 | Item | State |
 |---|---|
-| DkIT IT policy allows this data, including minors', on its cluster (PRV-006) | open |
+| DkIT IT policy allows this data, including minors', on its cluster (PRV-006) | confirmed by the owner, 2026-12-18 |
 | Subdomain chosen; DNS moved from Websupport to Cloudflare (MX, SPF, DKIM copied, DNS only) | open |
 | Two admin accounts: who holds them | open |
 | iPhone for the 28 December rehearsal | open |

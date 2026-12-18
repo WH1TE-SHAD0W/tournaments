@@ -171,8 +171,8 @@ async function serveAdmin(page: Page) {
   await page.routeWebSocket(/\/ws/, (ws) => ws.close());
   await page.route('**/api/auth/get-session', json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }));
   await page.route('**/api/public/t/e2e/tournament', json({ name: 'Rally — Slovenský pohár', venue: 'Športová hala', date: '2026-12-29', divisions: [] }));
-  await page.route('**/api/admin/divisions', json([{ id: 'div-a', name: 'Muži' }]));
-  await page.route('**/api/admin/playoffs/div-a/qualifiers', json({
+  await page.route('**/api/admin/t/*/divisions', json([{ id: 'div-a', name: 'Muži' }]));
+  await page.route('**/api/admin/t/*/playoffs/div-a/qualifiers', json({
     divisionId: 'div-a',
     rule: { mode: 'per_group', count: 3 },
     status: 'settled',
@@ -192,7 +192,7 @@ async function serveAdmin(page: Page) {
     groupTies: [],
     lastSpotTie: null,
   }));
-  await page.route('**/api/admin/playoffs/div-a/bracket-preview', json({
+  await page.route('**/api/admin/t/*/playoffs/div-a/bracket-preview', json({
     divisionId: 'div-a',
     status: 'settled',
     canConfirm: true,
@@ -209,7 +209,7 @@ async function serveAdmin(page: Page) {
 test.describe('#1054: the admin bracket preview drawn as the same sheet', () => {
   test('BRK-004 AC1 (#1054): both modes draw the sheet with match numbers, seeds, draw numbers and the third place at the bottom', async ({ page }, testInfo) => {
     await serveAdmin(page);
-    await page.goto('/admin/bracket');
+    await page.goto('/admin/t/t1/bracket');
 
     const sheet = page.locator('.admin-bracket-board .sheet-board');
     await expect(sheet).toBeVisible({ timeout: 15_000 });

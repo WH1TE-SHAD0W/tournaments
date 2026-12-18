@@ -6,7 +6,7 @@ names and results only, never a player's age, sex, phone or e-mail. The whole to
 fourth file, `zapasy.csv`.
 
 ## In the console
-Open **Export** in the admin console (`/admin/export`).
+Open **Export** in the admin console (`/admin/t/<id>/export`).
 - The note at the top says the files are made by the server from the database and hold names and results only.
 - **Rozpis zápasov**: **Stiahnuť CSV** saves `zapasy.csv`, every match of the tournament.
 - One card per division. Once its placings are fixed the card says **Konečné poradie je určené** and offers:
@@ -43,6 +43,11 @@ The files are also at the addresses below, opened while signed in as an admin.
 - One A4 portrait page per player placed 1, 2 and 3 (the fourth place gets none), in that order: the brand,
   the tournament's name, **DIPLOM**, **za 1. miesto**, the player's name, **v kategórii** and the division,
   then the date and venue. Print it at 100 % (actual size) on A4.
+
+## Players' data after the event
+The last card on this screen, **Údaje hráčov po turnaji**, removes every player's age, sex, phone and e-mail once the
+tournament and all its divisions are completed; names and results stay. Download the files you need first: they never
+hold those four fields anyway. Details: [privacy.md](privacy.md) (PRV-003).
 
 ## Fonts
 - The PDFs embed the Geist font, so every Slovak letter (á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž and capitals) prints

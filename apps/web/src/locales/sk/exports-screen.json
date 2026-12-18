@@ -42,5 +42,44 @@
     "INVALID_STATE": "Konečné poradie tejto kategórie ešte nie je určené.",
     "NOT_FOUND": "Kategória sa nenašla. Obnovte stránku.",
     "NETWORK": "Spojenie so serverom zlyhalo. Skúste to znova."
+  },
+  "eventData": {
+    "type": "Ochrana údajov",
+    "name": "Údaje hráčov po turnaji",
+    "description": "Po turnaji sa odstráni vek, pohlavie, telefón a e-mail všetkých hráčov. Mená a výsledky zostanú.",
+    "loading": "Zisťujem stav údajov hráčov…",
+    "statusError": "Stav údajov hráčov sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "blocked": {
+      "tournament_not_completed": "Odstrániť ich bude možné až po ukončení turnaja.",
+      "divisions_not_completed": "Odstrániť ich bude možné, keď budú ukončené všetky kategórie."
+    },
+    "none": "Žiadny hráč už nemá uložený vek, pohlavie, telefón ani e-mail.",
+    "count_one": "Tieto údaje má uložené {{count}} hráč.",
+    "count_few": "Tieto údaje majú uložené {{count}} hráči.",
+    "count_many": "Tieto údaje má uložené {{count}} hráča.",
+    "count_other": "Tieto údaje má uložené {{count}} hráčov.",
+    "count": "Tieto údaje má uložené {{count}} hráčov.",
+    "open": "Odstrániť údaje",
+    "done_one": "Údaje sú odstránené: {{count}} hráč.",
+    "done_few": "Údaje sú odstránené: {{count}} hráči.",
+    "done_many": "Údaje sú odstránené: {{count}} hráča.",
+    "done_other": "Údaje sú odstránené: {{count}} hráčov.",
+    "done": "Údaje sú odstránené: {{count}} hráčov.",
+    "dialog": {
+      "title": "Odstrániť vek, pohlavie, telefón a e-mail všetkých hráčov?",
+      "close": "Zavrieť",
+      "what": "Tieto údaje sa odstránia u všetkých hráčov turnaja, aj v histórii zmien.",
+      "stays": "Mená, zápasy, tabuľky, pavúk a umiestnenia zostanú. Vymazať celé údaje jedného hráča sa dá v sekcii Hráči.",
+      "irreversible": "Odstránenie sa nedá vrátiť späť.",
+      "cancel": "Zrušiť",
+      "confirm": "Odstrániť údaje",
+      "submitting": "Odstraňuje sa…",
+      "refused": "Údaje neboli odstránené.",
+      "noAnswer": "Nie je isté, či sa údaje odstránili: odpoveď servera nedorazila alebo nie je úplná. Stav sa obnovuje. Odstránenie môžete odoslať znova; server ho vykoná iba raz.",
+      "errors": {
+        "INVALID_STATE": "Turnaj alebo niektorá kategória ešte nie je ukončená. Nič sa nezmenilo."
+      }
+    }
   }
 }

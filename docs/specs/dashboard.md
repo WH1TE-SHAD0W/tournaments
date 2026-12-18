@@ -137,8 +137,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   default, 2026-12-18. 2026-12-18: the screen delivered by #1030; implemented.
 
 ### DSH-011 `/navod` walks the organiser, the player and the referee through the day
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`)
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
      tournament data and calls no endpoint. It never shows the referee PIN, the registration key or

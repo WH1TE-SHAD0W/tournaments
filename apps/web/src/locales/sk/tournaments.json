@@ -1,0 +1,83 @@
+{
+  "list": {
+    "label": "Vaše turnaje",
+    "create": "Nový turnaj",
+    "loading": "Načítavam turnaje…",
+    "loadFailed": "Zoznam turnajov sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "empty": {
+      "title": "Zatiaľ tu nie je žiadny turnaj",
+      "detail": "Vytvorte prvý turnaj tlačidlom „Nový turnaj“."
+    },
+    "owner": "Organizátor: {{email}}",
+    "noOwner": "Bez organizátora",
+    "open": "Spravovať",
+    "openLabel": "Spravovať turnaj {{name}}",
+    "done": {
+      "archive": "Turnaj je archivovaný.",
+      "unarchive": "Turnaj je obnovený z archívu.",
+      "delete": "Turnaj je vymazaný."
+    }
+  },
+  "status": {
+    "Draft": "Koncept",
+    "Running": "Prebieha",
+    "Completed": "Ukončený",
+    "Archived": "Archivovaný"
+  },
+  "action": {
+    "archive": "Archivovať",
+    "unarchive": "Obnoviť z archívu",
+    "delete": "Vymazať",
+    "archiveLabel": "Archivovať turnaj {{name}}",
+    "unarchiveLabel": "Obnoviť turnaj {{name}} z archívu",
+    "deleteLabel": "Vymazať turnaj {{name}}"
+  },
+  "create": {
+    "eyebrow": "NOVÝ TURNAJ",
+    "title": "Nový turnaj",
+    "lead": "Turnaj sa vytvorí v stave Koncept a bude patriť vášmu účtu. Údaje môžete neskôr zmeniť v nastavení.",
+    "submit": "Vytvoriť turnaj",
+    "busy": "Vytváram turnaj…",
+    "cancel": "Späť na zoznam turnajov",
+    "failed": "Turnaj sa nevytvoril."
+  },
+  "confirm": {
+    "eyebrow": "TURNAJ",
+    "archive": {
+      "title": "Archivovať turnaj?",
+      "text": "Turnaj {{name}} sa už nebude zobrazovať vo verejnom zozname turnajov. V tomto zozname zostane so stavom Archivovaný. Jeho údaje zostanú a jeho adresy aj osobné odkazy hráčov budú fungovať ďalej. Údaje hráčov sa tým nevymažú.",
+      "submit": "Áno, archivovať"
+    },
+    "unarchive": {
+      "title": "Obnoviť turnaj z archívu?",
+      "text": "Turnaj {{name}} sa vráti do stavu Ukončený a znova sa zobrazí vo verejnom zozname turnajov.",
+      "submit": "Áno, obnoviť"
+    },
+    "delete": {
+      "title": "Vymazať turnaj?",
+      "text": "Turnaj {{name}} sa natrvalo vymaže aj s kategóriami a stolmi. Vymazať sa dá len koncept bez hráčov. Jeho adresy potom ukážu, že sa turnaj nenašiel.",
+      "submit": "Áno, vymazať turnaj"
+    },
+    "details": "{{date}} · {{venue}} · {{status}}",
+    "cancel": "Zrušiť",
+    "busy": "Čakám na server…",
+    "loading": "Načítavam turnaj…",
+    "refused": {
+      "status": "Turnaj je v stave {{status}}, preto sa to teraz nedá.",
+      "players": "V turnaji sú hráči (aj v zásobníku, na čakacej listine alebo odhlásení), preto sa nedá vymazať.",
+      "forbidden": "Obnoviť turnaj z archívu môže len správca platformy.",
+      "unknown": "Spojenie zlyhalo a nevieme, či sa to podarilo. Stlačte tlačidlo znova: pošle sa tá istá žiadosť a vykoná sa len raz."
+    }
+  },
+  "frame": {
+    "backToList": "Všetky turnaje",
+    "status": "Stav turnaja: {{status}}",
+    "notFound": {
+      "title": "Turnaj sa nenašiel",
+      "detail": "Turnaj s touto adresou neexistuje, bol vymazaný, alebo k nemu váš účet nemá prístup."
+    },
+    "loadFailed": "Turnaj sa nepodarilo načítať.",
+    "retry": "Skúsiť znova"
+  }
+}

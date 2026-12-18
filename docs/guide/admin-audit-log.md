@@ -1,6 +1,6 @@
 # Admin: the audit log
 
-The log records every change made in the tournament: what changed, who made it and when. Open it from the console section **Záznam zmien** (`/admin/audit`).
+The log records every change made in the tournament: what changed, who made it and when. Open it from the console section **Záznam zmien** (`/admin/t/<id>/audit`).
 
 ## What you see
 - **Záznam zmien** with the number of entries. The newest entry is first.

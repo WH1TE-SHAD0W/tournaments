@@ -68,7 +68,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
-    const path = url.pathname;
+    const path = url.pathname.replace(/^\/api\/admin\/t\/[^/]+\//, '/api/admin/');
 
     if (path === '/api/auth/get-session') {
       return json(route, 200, { session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } });
@@ -162,7 +162,7 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window 
   const phone = await context.newPage();
 
   // REG-001 AC1: the admin opens the window on the setup screen; the screen shows the QR code and the address with the key.
-  await admin.goto('/admin/setup');
+  await admin.goto('/admin/t/t1/setup');
   await admin.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   const address = admin.locator('.registration-address');
   await expect(address).toHaveText(/\/register\?t=e2e-key-not-real-1$/);
@@ -209,7 +209,7 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window 
   await expect(phone.locator('#player-identity-name')).toHaveText(PLAYER_NAME);
 
   // REG-006 AC1: the admin sees the new player in the pool: listed, and with no division.
-  await admin.goto('/admin/players');
+  await admin.goto('/admin/t/t1/players');
   const row = admin.getByRole('row', { name: new RegExp(PLAYER_NAME) });
   await expect(row).toBeVisible();
   await expect(row).toContainText('Žena');

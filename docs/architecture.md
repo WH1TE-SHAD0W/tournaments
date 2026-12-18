@@ -88,7 +88,7 @@ module copies.
 | `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players`; per tournament `/api/public/t/<id>/register`, `/api/admin/t/<id>/players` (ADM-011) |
 | `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
-| `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
+| `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover, admin edit; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
 | `live` | the LISTEN connection, the WebSocket hub, table snapshots for the public reads (LIV-*) | `/ws` |
@@ -196,6 +196,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | `POST /tables/queue-changes` | move, reorder or swap queued matches (TAB-004) |
 | `POST /tables/group-moves` | move a whole group to another table (TAB-007) |
 | `POST /matches/:id/takeover` | admin takeover of a match (SCO-004 AC3) |
+| `POST /matches/:id/edit` | set any match's result: sets, status, winner; versioned and audited (ADM-006 items 1, 3) |
 | `GET /flags`, `POST /flags/:id/resolve` | open issue flags and resolving one (TAB-006 item 2) |
 | `GET /playoffs/:divisionId/qualifiers`, `PUT …/qualifiers-rule` | qualifiers and how many advance (BRK-002) |
 | `POST /playoffs/:divisionId/seed-draw`, `POST …/tie-decider` | draws and tie deciders (RUL-010, BRK-003) |

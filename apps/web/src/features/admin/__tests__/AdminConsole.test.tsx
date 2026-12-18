@@ -8,17 +8,18 @@ import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { AdminConsole } from '../console/AdminConsole';
 import { SectionPlaceholder } from '../console/SectionPlaceholder';
-import { ADMIN_SECTIONS } from '../console/sections';
+import { PLATFORM_SECTIONS, TOURNAMENT_SECTIONS } from '../console/sections';
 import skAdmin from '@/locales/sk/admin.json';
 
 const mockNavigate = vi.fn();
-let mockPath = '/admin/audit';
+const TID = '7c1f0b8e-2d4a-4e33-9a51-0f6b2c8d9e10';
+let mockPath = `/admin/t/${TID}/audit`;
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({ pathname: mockPath }),
   Outlet: () => <SectionPlaceholder id="audit" />,
-  Link: ({ children, to, className, ...rest }: { children: React.ReactNode; to: string; className?: string; 'aria-current'?: 'page' }) => (
-    <a href={to} className={className} {...rest}>
+  Link: ({ children, to, params, className, ...rest }: { children: React.ReactNode; to: string; params?: Record<string, string>; className?: string; 'aria-current'?: 'page' }) => (
+    <a href={to.replace('$tournamentId', params?.tournamentId ?? '$tournamentId')} className={className} {...rest}>
       {children}
     </a>
   ),
@@ -30,12 +31,18 @@ function fakeServer(opts: { user?: unknown; tournament?: unknown; signOut?: () =
   const m = vi.fn(async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
     if (url === '/api/auth/get-session') return reply(200, opts.user === undefined ? null : { session: { id: 's' }, user: opts.user });
-    if (url.endsWith('/api/public/tournament')) return opts.tournament === undefined ? reply(404, { code: 'NOT_FOUND' }) : reply(200, { date: '2026-12-29', divisions: [], ...(opts.tournament as object) });
+    if (url.endsWith(`/api/admin/t/${TID}/tournament`)) return opts.tournament === undefined ? reply(404, { code: 'NOT_FOUND' }) : reply(200, { date: '2026-12-29', status: 'Draft', ...(opts.tournament as object) });
     if (url === '/api/auth/sign-out') return opts.signOut!();
     throw new Error(`unexpected ${url}`);
   });
   vi.stubGlobal('fetch', m);
   return m;
+}
+
+/** The router's path and the address bar together: the RPC client scopes admin requests by the address (console-scope.ts). */
+function setPath(path: string) {
+  mockPath = path;
+  window.history.replaceState(null, '', path);
 }
 
 function renderConsole() {
@@ -49,26 +56,54 @@ function renderConsole() {
 describe('ADM-001 AC2: admin console frame', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockPath = '/admin/audit';
+    setPath(`/admin/t/${TID}/audit`);
   });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
   });
 
-  it('ADM-001 AC2: every section is a link to its own /admin route, in the sidebar and in the phone navigation', () => {
+  it('ADM-001 AC2, ADM-011 AC8: every section of the chosen tournament links to its own route under /admin/t/<id>/, in the sidebar and in the phone navigation', () => {
     fakeServer({});
     renderConsole();
     const navs = screen.getAllByRole('navigation', { name: 'Časti správy turnaja' });
     expect(navs).toHaveLength(2);
     for (const nav of navs) {
       const hrefs = within(nav).getAllByRole('link').map((a) => a.getAttribute('href'));
-      expect(hrefs).toEqual(ADMIN_SECTIONS.filter((s) => !s.platformAdminOnly).map((s) => s.path));
-      expect(hrefs.every((h) => h!.startsWith('/admin/'))).toBe(true);
+      expect(hrefs).toEqual(TOURNAMENT_SECTIONS.map((s) => `/admin/t/${TID}/${s.id}`));
     }
   });
 
+  it('ADM-011 AC1: with no tournament chosen, the navigation offers the tournament list (and approvals to a platform admin only)', async () => {
+    setPath('/admin');
+    fakeServer({ user: { email: 'organizator@example.test', role: 'organiser', approvalStatus: 'approved' } });
+    renderConsole();
+    const nav = screen.getAllByRole('navigation', { name: 'Časti správy turnaja' })[0];
+    expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin']);
+    expect(screen.getByRole('heading', { level: 1, name: skAdmin.console.sections.tournaments.title })).toBeInTheDocument();
+    expect(screen.queryByText('Všetky turnaje')).toBeNull();
+  });
+
+  it('ADM-011 AC3: a chosen tournament is named in the frame, with its state and a link back to the list', async () => {
+    fakeServer({ tournament: { name: 'Vianočný turnaj Senec', venue: 'Senec' } });
+    renderConsole();
+    expect(await screen.findAllByText('Vianočný turnaj Senec')).toHaveLength(2);
+    expect(screen.getByText('Stav turnaja: Koncept')).toBeInTheDocument();
+    const back = screen.getAllByRole('link', { name: /Všetky turnaje/ });
+    expect(back.length).toBeGreaterThan(0);
+    for (const link of back) expect(link).toHaveAttribute('href', '/admin');
+  });
+
+  it('ADM-011 AC4: an unknown or another owner\'s tournament shows "not found" with a link back, and no section', async () => {
+    fakeServer({});
+    renderConsole();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' })).toBeInTheDocument();
+    expect(screen.queryByText('Zatiaľ tu nič nie je')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Záznam zmien' })).toBeNull();
+  });
+
   it('ADM-010 AC3: the approvals section is listed for a platform admin only', async () => {
+    setPath('/admin');
     fakeServer({ user: { email: 'sprava@example.test', role: 'platform_admin', approvalStatus: 'approved' } });
     renderConsole();
     await waitFor(() => expect(screen.getAllByRole('link', { name: /Účty/ })).toHaveLength(2));
@@ -84,7 +119,7 @@ describe('ADM-001 AC2: admin console frame', () => {
     renderConsole();
     const current = screen.getAllByRole('link', { current: 'page' });
     expect(current).toHaveLength(2);
-    expect(current[0]).toHaveAttribute('href', '/admin/audit');
+    expect(current[0]).toHaveAttribute('href', `/admin/t/${TID}/audit`);
     expect(screen.getByRole('heading', { level: 1, name: 'Záznam zmien' })).toBeInTheDocument();
     expect(screen.getByText('HISTÓRIA AKTIVÍT')).toBeInTheDocument();
   });
@@ -97,7 +132,7 @@ describe('ADM-001 AC2: admin console frame', () => {
   });
 
   it('ADM-001 AC2: every section has all four texts, and no prototype-only notice is built', () => {
-    for (const s of ADMIN_SECTIONS) {
+    for (const s of [...TOURNAMENT_SECTIONS, ...PLATFORM_SECTIONS]) {
       for (const field of ['label', 'eyebrow', 'title', 'description']) {
         const translate = i18n.t as unknown as (key: string, options: object) => string;
         expect(translate(`console.sections.${s.id}.${field}`, { ns: 'admin' }), `${s.id}.${field}`).not.toContain('console.sections');
@@ -118,18 +153,6 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(document.querySelector('.admin-user')).toBeNull();
   });
 
-  it('ADM-001 AC2: the tournament block shows only when the server gives a name', async () => {
-    fakeServer({ tournament: { name: 'Rally Open', venue: 'Bratislava' } });
-    renderConsole();
-    expect(await screen.findByText('Rally Open')).toBeInTheDocument();
-    expect(screen.getByText('Bratislava')).toBeInTheDocument();
-    cleanup();
-    fakeServer({});
-    renderConsole();
-    await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByText('AKTUÁLNY TURNAJ')).toBeNull();
-  });
-
   it('ADM-001 AC2: sign-out posts {} to /api/auth/sign-out and goes to the sign-in screen', async () => {
     const m = fakeServer({ signOut: () => reply(200, { success: true }) });
     renderConsole();
@@ -148,20 +171,20 @@ describe('ADM-001 AC2: admin console frame', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('ADM-001 AC2: the tournament header is read from the server\'s public route, never from a route that does not exist', async () => {
-    const m = fakeServer({ tournament: { name: 'Rally Open', venue: 'Bratislava' } });
+  it('ADM-011 AC3: the frame reads the chosen tournament from its own admin route, never the public "current" one', async () => {
+    const m = fakeServer({ tournament: { name: 'Vianočný turnaj Senec', venue: 'Senec' } });
     renderConsole();
-    await screen.findByText('Rally Open');
+    await screen.findAllByText('Vianočný turnaj Senec');
     const urls = m.mock.calls.map(([u]) => (typeof u === 'string' ? u : u instanceof URL ? u.pathname : (u as Request).url));
-    expect(urls.some((u) => u.endsWith('/api/public/tournament'))).toBe(true);
-    expect(urls.some((u) => u.endsWith('/api/tournament'))).toBe(false);
+    expect(urls.some((u) => u.endsWith(`/api/admin/t/${TID}/tournament`))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/api/public/tournament'))).toBe(false);
   });
 
   it('ADM-001 AC2: the focus moves to the new heading after a change of section, not on the first load', async () => {
     fakeServer({});
     const view = renderConsole();
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
-    mockPath = '/admin/export';
+    setPath(`/admin/t/${TID}/export`);
     view.rerender(
       <QueryClientProvider client={new QueryClient()}>
         <AdminConsole />
