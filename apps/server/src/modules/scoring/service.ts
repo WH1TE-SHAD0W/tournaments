@@ -97,6 +97,7 @@ export { applyTimeout, timeoutBodySchema, TIMEOUT_DURATION_MS, type TimeoutInput
 export { finishMatch, finishMatchBodySchema, type FinishMatchInput, type FinishMatchResult } from './finish-match.js';
 export { retireMatch, retireBodySchema, type RetireBody, type RetireResult } from './retire.js';
 export { correctMatch, correctionBodySchema, correctMatchInTx, type CorrectionBody, type CorrectionResult } from './correct.js';
+export { editMatchAsAdmin, editMatchAsAdminInTx, adminEditBodySchema, type AdminEditBody, type AdminEditResult } from './admin-edit.js';
 export { recordWalkover, recordWalkoverInTx, walkoverBodySchema, type WalkoverBody, type WalkoverCoreInput, type WalkoverResult } from './walkover.js';
 export { recordWithdrawalWalkovers, recordWalkoverOnNewMatchInTx, type WithdrawalWalkoverCounts } from './walkover.js';
 export { isLockTimeout } from './live-guard.js';

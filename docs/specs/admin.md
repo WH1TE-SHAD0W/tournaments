@@ -86,12 +86,19 @@ and manage every tournament.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** #197 (items 1 and 3 on the server: `POST /api/admin/t/:tournamentId/matches/:id/edit` in `apps/server/src/modules/scoring/admin-edit.ts`); item 2 waits for #415
 - **Acceptance:**
   1. The admin can edit any match's set scores, status and winner at any time, within RUL-001.
   2. A change that alters who advances shows its knock-on effect first (SCO-012 item 3).
   3. Every edit is audited with the old and new values.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10.
+  4. Default: an edit sets one of the result statuses (completed, walkover, retired); a match that had not
+     ended (scheduled, called, in play) is ended by the edit, leaves its table and its queue moves on.
+  5. Default: until item 2 is built, an edit that could change who advances is refused (409
+     `CORRECTION_WINNER_BLOCKED`): a new winner of a playoff or decider match, a new winner of a group
+     match once its division has a decider or playoff match, and any change to a group match once its
+     division has a playoff match.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §7, §10. Items 4 and 5 settled by default,
+  2026-12-18 (#197); item 5 lapses when item 2 lands (#415).
 
 ### ADM-007 Exports
 - **Status:** implemented
