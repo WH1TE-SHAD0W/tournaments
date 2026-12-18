@@ -68,13 +68,14 @@ test('ADM-001 AC2: /admin opens the first section and every section is its own g
     await expect(page).toHaveURL(new RegExp(`/admin/${id}$`));
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-    // The players, divisions, groups, bracket, control room and audit log have their own screens; the other sections still show the placeholder.
+    // The players, divisions, groups, bracket, control room, audit log and export have their own screens; the other sections still show the placeholder.
     if (id === 'divisions') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie.')).toBeVisible();
     else if (id === 'groups') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id === 'bracket') await expect(page.getByText('Zatiaľ nie sú žiadne kategórie')).toBeVisible();
     else if (id === 'setup') await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
     else if (id === 'control') await expect(page.getByRole('region', { name: 'Tabuľa stolov' })).toBeVisible();
     else if (id === 'audit') await expect(page.getByRole('region', { name: 'Nedávna aktivita' })).toBeVisible();
+    else if (id === 'export') await expect(page.getByRole('heading', { name: 'Rozpis zápasov' })).toBeVisible();
     else if (id !== 'players') await expect(page.getByText('Táto časť správy sa ešte pripravuje.')).toBeVisible();
   }
 });
