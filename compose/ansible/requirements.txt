@@ -1,0 +1,6 @@
+# Pinned Python packages for compose/ansible (PLT-008). Install into a virtual environment:
+#   python3 -m venv ~/.venvs/tournaments-ansible
+#   ~/.venvs/tournaments-ansible/bin/pip install -r compose/ansible/requirements.txt
+# The playbooks use only ansible.builtin (shipped with ansible-core), so there is no collection to pin.
+ansible-core==2.21.7
+ansible-lint==26.11.1

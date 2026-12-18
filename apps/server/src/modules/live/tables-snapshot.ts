@@ -6,8 +6,9 @@ import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
-import { buildTableSnapshot, type TableMatchRow } from './snapshot.js';
+import { buildAdminTableSnapshot, buildTableSnapshot, type TableMatchRow, type TableRow } from './snapshot.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
+import type { AdminTableSnapshot } from './admin-board-schema.js';
 
 /**
  * Every table in the shape of `getTableSnapshot` (DSH-002 AC1, PLT-002 AC1), each with its own sequence
@@ -16,11 +17,31 @@ import type { PublicTableSnapshot } from './snapshot-schema.js';
  * with names and live state, the finished sets of the matches in play). Tables are listed by label in the
  * Slovak collation, then by id.
  */
-export async function readTablesSnapshot(
+export function readTablesSnapshot(
   db: Db,
   /** Test seam: runs after the first read and before the others, to prove the snapshot stays consistent. */
   betweenReads?: () => Promise<void>,
 ): Promise<{ tables: PublicTableSnapshot[] }> {
+  return readTables(db, buildTableSnapshot, betweenReads);
+}
+
+/**
+ * The admin control room board (TAB-006 AC1, #902): the same read as `readTablesSnapshot`, with each match's
+ * `version` added (`adminTableSnapshotSchema`), so the admin can move, reorder and swap queued matches (TAB-004).
+ * Never served on a public route or sent on a live channel.
+ */
+export function readAdminTablesBoard(
+  db: Db,
+  betweenReads?: () => Promise<void>,
+): Promise<{ tables: AdminTableSnapshot[] }> {
+  return readTables(db, buildAdminTableSnapshot, betweenReads);
+}
+
+async function readTables<T>(
+  db: Db,
+  build: (table: TableRow, rows: readonly TableMatchRow[], finished: readonly FinishedSet[]) => T,
+  betweenReads?: () => Promise<void>,
+): Promise<{ tables: T[] }> {
   return db.transaction(
     async (tx) => {
       const tableRows = await tx
@@ -36,6 +57,7 @@ export async function readTablesSnapshot(
         .select({
           tableId: matches.tableId,
           id: matches.id,
+          version: matches.version,
           status: matches.status,
           position: matches.queuePosition,
           bestOf: matches.bestOf,
@@ -86,7 +108,7 @@ export async function readTablesSnapshot(
         tables: tableRows.map((t) => {
           const own = byTable.get(t.id) ?? [];
           const playing = own.find((r) => r.status === 'in_play');
-          return buildTableSnapshot(t, own, playing ? (finishedByMatch.get(playing.id) ?? []) : []);
+          return build(t, own, playing ? (finishedByMatch.get(playing.id) ?? []) : []);
         }),
       };
     },

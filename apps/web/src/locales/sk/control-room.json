@@ -95,5 +95,34 @@
       "cancel": "Zrušiť",
       "confirm": "Vyradiť z prevádzky"
     }
+  },
+  "move": {
+    "hint": "Potiahni zápas na iné miesto v rade alebo na kartu stola, alebo použi ovládacie prvky.",
+    "saving": "Ukladám…",
+    "match": "{{a}} proti {{b}}",
+    "tableLabel": "Priradiť zápas {{match}} k stolu",
+    "tableOption": "Stôl {{label}}",
+    "tableOptionOut": "Stôl {{label}} · mimo prevádzky",
+    "up": "Posunúť vyššie: {{match}}",
+    "down": "Posunúť nižšie: {{match}}",
+    "swap": {
+      "title": "Výmena zápasov",
+      "detail": "Vymeň dva zápasy v radoch, aj medzi stolmi.",
+      "first": "Prvý zápas na výmenu",
+      "second": "Druhý zápas na výmenu",
+      "pick": "Vybrať zápas…",
+      "option": "{{match}} · Stôl {{label}}",
+      "submit": "Vymeniť zápasy"
+    },
+    "refused": "Rad sa nepodarilo zmeniť.",
+    "stale": "Rad sa medzitým zmenil. Tabuľa sa načítala znova; skontroluj ju a skús to znova.",
+    "noAnswer": "Nevieme, či sa rad zmenil. Tabuľa sa načíta znova; skontroluj rad a ak treba, skús to znova.",
+    "reason": {
+      "playerClash": "Zmena sa nedá urobiť: hráč by hral dva zápasy naraz.",
+      "playerClashWith": "Zmena sa nedá urobiť: hráč by hral dva zápasy naraz. Prekáža zápas {{a}} proti {{b}} (stôl {{label}}).",
+      "matchInPlay": "Zápas sa už hrá, nedá sa presunúť.",
+      "tableOut": "Stôl je mimo prevádzky a nedostane zápasy.",
+      "tableOutWith": "Stôl {{label}} je mimo prevádzky a nedostane zápasy."
+    }
   }
 }

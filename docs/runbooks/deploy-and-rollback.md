@@ -43,6 +43,33 @@ mail, Turnstile, Sentry and `.env` are there, and this page links to them.
 
 Needs server-setup steps 1 to 7. `dc` is the helper from [server-setup 8.2](server-setup.md#82-helper-for-the-checks).
 
+### 2.0 The Ansible route, from WSL (normal way)
+
+Needs server-setup step 2.0 (Ansible installed in WSL, inventory in `~/.config/tournaments/inventory.yml`)
+and step 7 (the `.env`, made by hand). Ansible checks out the SHA on the VM, refuses anything but a full
+40-character SHA, stops before anything changes if the `.env` is missing or the clone has local changes,
+runs `compose/deploy.sh` as the deploy user, then asks the app for `/health` from inside the VM (it must
+answer `200`), and removes old images of this app (the current and the previous healthy tag stay).
+
+Run it from the WSL clone, in `compose/ansible`. First update that clone, so the playbooks are the ones you
+want (the playbooks are not checked against the SHA you deploy; the VM's clone is):
+
+```
+git -C ~/src/tournaments fetch origin
+cd ~/src/tournaments/compose/ansible
+~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml deploy.yml \
+  -e release_sha=<full-commit-sha> --ask-become-pass
+```
+
+`--ask-become-pass` asks for the VM's `sudo` password in the terminal. Write the full commit SHA: the playbook
+refuses a short one, a branch name, `latest` and `previous`.
+
+You should see `Deployed staging with tag <full-commit-sha>. /health answered 200 inside the VM.` and
+`PLAY RECAP` with `failed=0`. On a failure the playbook stops and shows the script's own output, including
+the way back. The table in section 2.2 says what each message means.
+
+The manual route (2.1 and 2.2) does the same by hand and is the fallback.
+
 ### 2.1 Check out the SHA
 
 ```
@@ -171,6 +198,19 @@ If the script says `this .env was made for the stack 'staging'`, you are on the 
 
 ### 5.1 The way back
 
+**Ansible route (normal way):** from `compose/ansible` in the WSL clone, with the SHA you wrote down:
+
+```
+~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml rollback.yml \
+  -e release_sha=<last-good-full-sha> --ask-become-pass
+```
+
+The playbook requires the full SHA (`previous` is refused) and runs the same steps as deploy, including the
+backup. It never restores a database. It skips the backup only if you add `-e release_skip_backup=true`, which
+the owner must ask for; the script then allows it only for a tag it recorded as healthy.
+
+**Manual route:**
+
 1. Check out the SHA of the last good deploy (2.1 with `<last-good-sha>`).
 2. Run `sh /srv/tournaments/repo/compose/deploy.sh <stack> <last-good-sha>`.
 
@@ -239,3 +279,4 @@ Problems in the scripts are reported, not changed here.
 | Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
 | The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |
 | No script blocks a migration after 27 December. | `compose/deploy.sh:307` | none yet |
+| The Ansible route (section 2.0, 5.1) was tried only on a disposable container, not on a VM or with GHCR. | `compose/ansible/` | #833 |

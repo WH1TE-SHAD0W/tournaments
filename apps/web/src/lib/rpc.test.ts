@@ -151,6 +151,18 @@ describe('PLT-001 Typed RPC Client', () => {
     expect(thrown).toMatchObject({ status: 409, code: ERROR_CODES.CONFLICT, reason: 'MATCH_CONFLICT', matchIds: ['m1', 'm2'] });
   });
 
+  it('TAB-004 AC2: a 409 whose reason is an object of codes and ids keeps it as the refusal, without other values', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(errReply(409, { code: ERROR_CODES.CONFLICT, reason: { code: 'player_clash', playerId: 'p1', clashingMatchId: 'm9', extra: 3 } })),
+    );
+    const api = createTypedApiClient('http://localhost:3000').client.api as unknown as PostApi;
+    const thrown = (await api.test.$post({ json: {} }).catch((err: unknown) => err)) as RpcError;
+    expect(thrown).toBeInstanceOf(RpcError);
+    expect(thrown.reason).toBeUndefined();
+    expect(thrown.refusal).toEqual({ code: 'player_clash', playerId: 'p1', clashingMatchId: 'm9' });
+  });
+
   it('PLT-001 AC2: a REQUEST_IN_PROGRESS answer keeps the ID for the next attempt, and so does 520', async () => {
     const fetchMock = vi
       .fn()

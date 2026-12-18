@@ -187,9 +187,84 @@ mails of 1.1 again, both ways. Continue to step 3 only when all mail arrives wit
 Goal: one VM for `<staging-host>` and one for `<production-host>`. Each has Docker, Compose, the
 clone, and no inbound ports (PLT-008 items 2 and 5). Do the same on both; staging first.
 
-*All of step 2 is not tried yet.*
+*All of step 2 is not tried yet.* The Ansible route (2.0) was only tried on a disposable Ubuntu container,
+not on a VM. Sections 2.1 to 2.4 are the manual fallback: the same result by hand.
 
-### 2.1 Install
+### 2.0 The Ansible route, from WSL (normal way)
+
+Ansible prepares the VM: Docker and the Compose plugin, the container log limits, the clock, automatic
+security updates (no reboot, no Docker restart), the deploy user and the clone. It never handles secrets:
+create the `.env` by hand in step 7. Run it from Ubuntu in WSL over SSH with a key. Supported: **Ubuntu 22.04
+or 24.04 LTS** (x86_64 or arm64). Any other system is refused before anything changes.
+
+Keep the clone and the inventory on the WSL file system (`~/`), not under `/mnt/c`: Ansible ignores
+`ansible.cfg` in a world-writable folder.
+
+Install Ansible once, in a virtual environment (versions pinned in `compose/ansible/requirements.txt`):
+
+```
+sudo apt-get update
+sudo apt-get install -y python3-venv git openssh-client
+git clone https://github.com/<github-owner>/tournaments.git ~/src/tournaments
+python3 -m venv ~/.venvs/tournaments-ansible
+~/.venvs/tournaments-ansible/bin/pip install -r ~/src/tournaments/compose/ansible/requirements.txt
+~/.venvs/tournaments-ansible/bin/ansible --version
+```
+
+You should see `ansible [core 2.21.7]`.
+
+Make an SSH key for this VM and put its public half on the VM by hand, for the login name of the VM
+(`<ssh-user>`, a user with `sudo`). The private key stays on WSL:
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/<key-name>
+ssh-copy-id -i ~/.ssh/<key-name>.pub <ssh-user>@<vm-address>
+```
+
+The first SSH connection asks you to accept the VM's host key. Compare its fingerprint with the one DkIT
+gives you before you say yes. Ansible keeps host key checking on; do not turn it off.
+
+Write the inventory outside the repository, from the example (placeholders only, replace each one):
+
+```
+mkdir -p ~/.config/tournaments
+cp ~/src/tournaments/compose/ansible/inventory.example.yml ~/.config/tournaments/inventory.yml
+```
+
+Then, in `compose/ansible`:
+
+```
+cd ~/src/tournaments/compose/ansible
+~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml setup.yml --syntax-check
+~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml setup.yml --ask-become-pass
+```
+
+`--ask-become-pass` asks for the VM's `sudo` password in the terminal; nothing stores it. You should see
+`PLAY RECAP` with `failed=0`. Run the same playbook a second time: the recap must show `changed=0`.
+Do not run it against the staging or production VM until you have checked it on a disposable system.
+
+**Clean up the disposable test system.** The check for #833 ran on Docker containers on the developer's
+machine, named `tournaments-833-*`. Remove them on that machine when you no longer need them. These
+commands touch only those test objects, never the app's containers, volumes or backups:
+
+```
+docker rm -f tournaments-833-ctl tournaments-833-vm tournaments-833-vm22 tournaments-833-vmb tournaments-833-vm22b
+docker network rm tournaments-833-net
+docker image rm tournaments-833-base:24.04 tournaments-833-base:22.04
+```
+
+Check that nothing is left: `docker ps -a --filter name=tournaments-833` and
+`docker images "tournaments-833-*"` print only their header lines.
+
+Then create the `.env` on the VM by hand (step 7). Ansible does not do it:
+
+```
+ssh -t <ssh-user>@<vm-address> sudo -u <deploy-user> sh /srv/tournaments/repo/compose/init-env.sh
+```
+
+Continue with [deploy-and-rollback.md, section 2.0](deploy-and-rollback.md#20-the-ansible-route-from-wsl).
+
+### 2.1 Install (manual fallback)
 
 Needed: Docker Engine with the Compose plugin (v2), `git`, `openssl`, `curl`, `dig`.
 
