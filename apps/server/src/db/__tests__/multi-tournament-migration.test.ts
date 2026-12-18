@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -172,10 +173,13 @@ describe('#1024 migration: the `current` tournament moves to a generated id', ()
       await migrate(t.db, { migrationsFolder: realFolder });
       const [moved] = await t.db.select().from(tournaments);
       expect(moved.ownerId).toBeNull(); // the migration cannot read the `.env`
+      // Made per run, so no password-like value is stored in the repository.
+      const firstPassword = `t-${randomUUID()}`;
+      const otherPassword = `t-${randomUUID()}`;
 
       await seedAdmins(t.db, {
-        ADMIN_1_EMAIL: ADMIN_EMAIL, ADMIN_1_PASSWORD: 'heslo-nie-skutocne-1',
-        ADMIN_2_EMAIL: OTHER_EMAIL, ADMIN_2_PASSWORD: 'heslo-nie-skutocne-2',
+        ADMIN_1_EMAIL: ADMIN_EMAIL, ADMIN_1_PASSWORD: firstPassword,
+        ADMIN_2_EMAIL: OTHER_EMAIL, ADMIN_2_PASSWORD: otherPassword,
       });
       const [owned] = await t.db.select().from(tournaments);
       const [first] = await t.db.select().from(user).where(eq(user.email, ADMIN_EMAIL));
@@ -183,8 +187,8 @@ describe('#1024 migration: the `current` tournament moves to a generated id', ()
 
       // A later start with the accounts listed the other way round changes nothing: the owner stays.
       await seedAdmins(t.db, {
-        ADMIN_1_EMAIL: OTHER_EMAIL, ADMIN_1_PASSWORD: 'heslo-nie-skutocne-2',
-        ADMIN_2_EMAIL: ADMIN_EMAIL, ADMIN_2_PASSWORD: 'heslo-nie-skutocne-1',
+        ADMIN_1_EMAIL: OTHER_EMAIL, ADMIN_1_PASSWORD: otherPassword,
+        ADMIN_2_EMAIL: ADMIN_EMAIL, ADMIN_2_PASSWORD: firstPassword,
       });
       expect((await t.db.select().from(tournaments))[0].ownerId).toBe(first.id);
       // The owner cannot be deleted while it owns a tournament.
