@@ -88,7 +88,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-007 Manual swaps and moves with a preview
 - **Status:** implemented
-- **Delivered by:** item 1 by #254; items 2 and 3 by #278 (item 4 not claimed here)
+- **Delivered by:** item 1 by #254; items 2 and 3 by #278; item 4 is delivered by the server's swap and move audit (#254), tested in divisions-crud.test.ts "DIV-007 AC1, AC2, AC4"
 - **Acceptance:**
   1. The admin swaps two players between groups by tap or drag, or moves one player to another group.
   2. Uneven sizes after a move show a warning but are allowed.

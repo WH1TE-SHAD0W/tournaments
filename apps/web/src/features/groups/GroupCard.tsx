@@ -26,6 +26,8 @@ interface GroupCardProps {
   onTogglePinPlayer: (playerId: string, pinned: boolean) => void;
   /** Pin or unpin the whole group: the draw keeps its members and fills it to normal size (DIV-006 AC2). */
   onTogglePinGroup: (groupId: string, pinned: boolean) => void;
+  /** Pins are off while moves or swaps are unsaved: a pin would change the board under the preview (DIV-007 AC3). */
+  pinsDisabled?: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ export function GroupCard({
   onSwapDrop,
   onTogglePinPlayer,
   onTogglePinGroup,
+  pinsDisabled = false,
 }: GroupCardProps) {
   const { t } = useTranslation('groups');
   const [cardOver, setCardOver] = useState(false);
@@ -94,7 +97,7 @@ export function GroupCard({
         </div>
         <span className="admin-group-count">{group.members.length}</span>
         {!group.locked && (
-          <button type="button" className="admin-text-button groups-pin-button" disabled={disabled} aria-pressed={group.pinned} onClick={() => onTogglePinGroup(group.id, !group.pinned)}>
+          <button type="button" className="admin-text-button groups-pin-button" disabled={disabled || pinsDisabled} aria-pressed={group.pinned} onClick={() => onTogglePinGroup(group.id, !group.pinned)}>
             <Pin aria-hidden="true" />
             {group.pinned ? t('unpinGroupButton') : t('pinGroupButton')}
           </button>
@@ -164,7 +167,7 @@ export function GroupCard({
                   <button
                     type="button"
                     className="admin-text-button groups-pin-button"
-                    disabled={disabled}
+                    disabled={disabled || pinsDisabled}
                     aria-pressed={member.pinned}
                     aria-label={member.pinned ? t('unpinPlayerAria', { name: member.name }) : t('pinPlayerAria', { name: member.name })}
                     onClick={() => onTogglePinPlayer(member.playerId, !member.pinned)}

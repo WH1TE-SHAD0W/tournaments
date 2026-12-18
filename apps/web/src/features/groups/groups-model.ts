@@ -62,8 +62,8 @@ export function readDraggedPlayerId(dataTransfer: { getData(type: string): strin
  * the preview, so it reads the same as the change that will be saved.
  */
 export type StagedChange =
-  | { kind: 'move'; playerId: string; name: string; fromName: string; targetGroupId: string; targetName: string }
-  | { kind: 'swap'; player1Id: string; name1: string; player2Id: string; name2: string };
+  | { kind: 'move'; playerId: string; name: string; fromName: string; targetGroupId: string; targetName: string; uncertain?: boolean }
+  | { kind: 'swap'; player1Id: string; name1: string; player2Id: string; name2: string; uncertain?: boolean };
 
 /**
  * The board with every staged change applied, in the order they were made (DIV-007 AC3: the preview). A change that no
@@ -73,6 +73,8 @@ export type StagedChange =
 export function applyStaged(groups: readonly BoardGroup[], changes: readonly StagedChange[]): BoardGroup[] {
   const board: BoardGroup[] = groups.map((g) => ({ ...g, members: [...g.members] }));
   for (const change of changes) {
+    // An uncertain change (a save that got no answer) is not shown on top of the board: the board is what the server has.
+    if (change.uncertain) continue;
     if (change.kind === 'move') {
       const from = findMember(board, change.playerId);
       const target = board.find((g) => g.id === change.targetGroupId);
@@ -95,6 +97,11 @@ export function keepValid(groups: readonly BoardGroup[], changes: readonly Stage
   let board: BoardGroup[] = [...groups];
   const kept: StagedChange[] = [];
   for (const change of changes) {
+    // An uncertain change stays: it is sent again with its request id, and the server answers for it once.
+    if (change.uncertain) {
+      kept.push(change);
+      continue;
+    }
     const allowed = change.kind === 'move' ? canMove(board, change.playerId, change.targetGroupId) : canSwap(board, change.player1Id, change.player2Id);
     if (!allowed) continue;
     kept.push(change);
@@ -113,7 +120,8 @@ export function boardSignature(groups: readonly BoardGroup[]): string {
  * The move is still allowed; the board only warns.
  */
 export function hasUnevenSizes(groups: readonly BoardGroup[]): boolean {
-  if (groups.length === 0) return false;
-  const sizes = groups.map((g) => g.members.length);
+  // Empty groups are left out, as the server does (relocate.ts): sizes of the groups that have members.
+  const sizes = groups.filter((g) => g.members.length > 0).map((g) => g.members.length);
+  if (sizes.length === 0) return false;
   return Math.max(...sizes) - Math.min(...sizes) > 1 || Math.min(...sizes) < 3;
 }

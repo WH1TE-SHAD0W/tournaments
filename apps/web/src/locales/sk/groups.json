@@ -99,6 +99,8 @@
     "uneven": "Skupiny majú rozdielny počet hráčov. Zmena je povolená, skontrolujte náhľad.",
     "save": "Uložiť zmeny",
     "cancel": "Zrušiť zmeny",
-    "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien."
-  }
+    "drawBlocked": "Žreb sa dá spustiť až po uložení alebo zrušení zmien.",
+    "uncertain": "Výsledok nie je známy, uložte znova:"
+  },
+  "unsavedFirst": "Najprv uložte alebo zrušte zmeny v náhľade. Potom môžete priradiť alebo pripnúť hráčov."
 }

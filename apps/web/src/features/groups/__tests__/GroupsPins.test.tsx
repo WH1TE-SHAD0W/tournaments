@@ -204,3 +204,42 @@ describe('DIV-006 AC2: the admin places and pins players before the shuffle', ()
     expect(screen.queryByRole('form', { name: 'Priradiť hráča do skupiny' })).not.toBeInTheDocument();
   });
 });
+
+describe('DIV-006 AC1 and AC2: the draw and the placement read their data with errors shown', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('DIV-006 AC2: a failed read of the players for placement shows the error with a retry, and the retry loads them', async () => {
+    let failing = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url;
+        const path = url.split('?')[0];
+        if (path.endsWith('/api/admin/divisions')) return json(200, [{ id: 'div-a', name: 'Muži' }]);
+        if (path.endsWith('/api/admin/divisions/div-a/groups')) return json(200, board());
+        if (path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 6, groupSizes: [3, 3], smallDivisionOptions: [] });
+        if (path.endsWith('/api/admin/players'))
+          return failing ? json(500, { code: 'INTERNAL_ERROR' }) : json(200, { players: [player('p-lucia', 'Lucia Hudecová')] });
+        throw new Error('unexpected ' + path);
+      }),
+    );
+    renderScreen();
+    expect(await screen.findByText('Skupiny sa nepodarilo načítať')).toBeInTheDocument();
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
+    expect(await within(placeForm()).findByRole('option', { name: 'Lucia Hudecová' })).toBeInTheDocument();
+  });
+
+  it('DIV-006 AC1: the draw button is off when every group is locked', async () => {
+    fakeServer({ groups: board().map((g) => ({ ...g, locked: true })) });
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina A' });
+    expect(screen.getByRole('button', { name: 'Automaticky rozdeliť do skupín' })).toBeDisabled();
+  });
+});

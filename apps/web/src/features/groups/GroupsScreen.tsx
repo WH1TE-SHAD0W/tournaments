@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, GripVertical, Shuffle, X } from 'lucide-react';
-import { RpcError, RpcNetworkError } from '@/lib/rpc';
+import { isUnanswered, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
@@ -270,8 +270,9 @@ export function GroupsScreen() {
   /**
    * Saves the staged changes in order (DIV-007 AC1, AC3). The board is read again first: when another admin changed it,
    * nothing is sent; the board is shown as it is now and only the changes that still apply are kept for a second look.
-   * A failed change stops the save; the changes not yet saved stay on the screen, and a retry sends the same request id
-   * for an unanswered change (the RPC client keeps it).
+   * A refused change (an answer) stops the save and is checked against the board again. A change that got no answer
+   * (connection lost, 520 and up) is kept as uncertain: the server may already have applied it, so the preview does not
+   * apply it on top of the board, and the next save sends it again with the same request id (the server answers once).
    */
   const saveStaged = async () => {
     if (inFlight.current || divisionId === null || staged.length === 0) return;
@@ -281,6 +282,7 @@ export function GroupsScreen() {
     setSaving(true);
     setNotice(null);
     let uneven = false;
+    let sending: StagedChange | null = null;
     try {
       const board = await fetchGroups(queryClient, forDivision);
       if (boardSignature(board) !== stagedBase.current) {
@@ -291,24 +293,30 @@ export function GroupsScreen() {
         return;
       }
       for (const change of queue) {
+        sending = change;
         const answer =
           change.kind === 'move'
             ? await movePlayer(queryClient, { playerId: change.playerId, targetGroupId: change.targetGroupId })
             : await swapPlayers(queryClient, { player1Id: change.player1Id, player2Id: change.player2Id });
         uneven = uneven || Boolean(answer.unevenWarning);
         setStaged((current) => current.filter((c) => c !== change));
+        sending = null;
       }
       stagedBase.current = null;
       if (forDivision === shownDivision.current) setNotice(uneven ? { tone: 'warn', text: t('unevenWarning') } : { tone: 'ok', text: t('saved') });
       refreshGroups(forDivision);
     } catch (error) {
       if (forDivision === shownDivision.current) setNotice(failureNotice(error));
-      // The board as it is now: what was saved is gone from the preview, what was not is checked against it again.
+      const uncertain = sending !== null && isUnanswered(error) ? sending : null;
+      // The board as it is now. What the server did not apply is checked against it again; an uncertain change is kept.
       try {
         const board = await fetchGroups(queryClient, forDivision);
         queryClient.setQueryData(adminKey('groups', forDivision), board);
         stagedBase.current = boardSignature(board);
-        setStaged((current) => keepValid(board, current));
+        setStaged((current) => {
+          const marked = uncertain ? current.map((c) => (c === uncertain ? { ...c, uncertain: true } : c)) : current;
+          return keepValid(board, marked);
+        });
       } catch {
         refreshGroups(forDivision);
       }
@@ -321,6 +329,8 @@ export function GroupsScreen() {
 
   // Placement and pins (DIV-006 AC2): saved at once, through the same request guard as the moves.
   const placeReady = placePick.playerId !== '' && placePick.target !== '';
+  // Pins and placement wait while moves or swaps are unsaved (DIV-007 AC3); the draw waits too.
+  const unsaved = staged.length > 0;
   const submitPlace = () => {
     if (!placeReady || divisionId === null) return;
     const numbered = placePick.target.startsWith('n:');
@@ -403,7 +413,7 @@ export function GroupsScreen() {
           >
             {t('refresh')}
           </button>
-          <button type="button" className="admin-primary-button" onClick={runDrawNow} disabled={divisionId === null || busy || staged.length > 0}>
+          <button type="button" className="admin-primary-button" onClick={runDrawNow} disabled={divisionId === null || busy || unsaved || allLocked}>
             <Shuffle aria-hidden="true" />
             {t('drawButton')}
           </button>
@@ -454,6 +464,21 @@ export function GroupsScreen() {
             <span className="admin-muted-count">{t('placeEyebrow')}</span>
             <h2 id="groups-place-title">{t('placeTitle')}</h2>
           </header>
+          {(playersQuery.isError || (groups.length === 0 && sizesQuery.isError)) && (
+            <div className="groups-error">
+              <EmptyState title={t('errorTitle')} detail={t('errorDetail')} />
+              <button
+                type="button"
+                className="admin-secondary-button"
+                onClick={() => {
+                  void playersQuery.refetch();
+                  if (groups.length === 0) void sizesQuery.refetch();
+                }}
+              >
+                {t('retry')}
+              </button>
+            </div>
+          )}
           <form
             className="admin-group-mover"
             aria-label={t('placeTitle')}
@@ -464,7 +489,7 @@ export function GroupsScreen() {
           >
             <label>
               <span className="sr-only">{t('placePlayerLabel')}</span>
-              <select value={placePick.playerId} onChange={(event) => setPlacePick({ ...placePick, playerId: event.target.value })} disabled={busy}>
+              <select value={placePick.playerId} onChange={(event) => setPlacePick({ ...placePick, playerId: event.target.value })} disabled={busy || unsaved}>
                 <option value="">{t('playerPlaceholder')}</option>
                 {placeable.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -475,7 +500,7 @@ export function GroupsScreen() {
             </label>
             <label>
               <span className="sr-only">{t('placeTargetLabel')}</span>
-              <select value={placePick.target} onChange={(event) => setPlacePick({ ...placePick, target: event.target.value })} disabled={busy}>
+              <select value={placePick.target} onChange={(event) => setPlacePick({ ...placePick, target: event.target.value })} disabled={busy || unsaved}>
                 <option value="">{t('targetPlaceholder')}</option>
                 {groups.length > 0
                   ? unlockedGroups.map((g) => (
@@ -490,9 +515,10 @@ export function GroupsScreen() {
                     ))}
               </select>
             </label>
-            <button type="submit" className="admin-small-primary" disabled={!placeReady || busy}>
+            <button type="submit" className="admin-small-primary" disabled={!placeReady || busy || unsaved}>
               {t('placeButton')}
             </button>
+            {unsaved && <p className="groups-hint">{t('unsavedFirst')}</p>}
             <p className="groups-hint">{t('placeHint')}</p>
             <p className="groups-hint">{t('pinHint')}</p>
           </form>
@@ -512,6 +538,7 @@ export function GroupsScreen() {
               <ol className="groups-preview-list">
                 {staged.map((change, index) => (
                   <li key={index}>
+                    {change.uncertain && <strong>{t('preview.uncertain')} </strong>}
                     {change.kind === 'move'
                       ? t('preview.move', { name: change.name, from: change.fromName, to: change.targetName })
                       : t('preview.swap', { first: change.name1, second: change.name2 })}
@@ -646,6 +673,7 @@ export function GroupsScreen() {
                 }}
                 onTogglePinPlayer={togglePinPlayer}
                 onTogglePinGroup={togglePinGroup}
+                pinsDisabled={unsaved}
               />
             ))}
           </div>

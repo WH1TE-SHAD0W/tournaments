@@ -44,10 +44,31 @@ const json = (status: number, body: unknown = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 /** A fake of the divisions routes. `answers` gives the next answers of the move and swap routes, in order. */
-function fakeServer(options: { answers?: Record<string, Array<() => Response>>; groups?: BoardGroup[] } = {}) {
+type Answer = (body: unknown, state: { groups: BoardGroup[] }) => Response;
+
+/** The board after a move or a swap the server applies (the fake keeps the board the server would hold). */
+function moveIn(groups: BoardGroup[], body: { playerId: string; targetGroupId: string }): BoardGroup[] {
+  const moving = groups.flatMap((g) => g.members).find((m) => m.playerId === body.playerId);
+  if (!moving) return groups;
+  return groups.map((g) =>
+    g.id === body.targetGroupId
+      ? { ...g, members: [...g.members.filter((m) => m.playerId !== body.playerId), moving] }
+      : { ...g, members: g.members.filter((m) => m.playerId !== body.playerId) },
+  );
+}
+function swapIn(groups: BoardGroup[], body: { player1Id: string; player2Id: string }): BoardGroup[] {
+  const members = groups.flatMap((g) => g.members);
+  const a = members.find((m) => m.playerId === body.player1Id);
+  const b = members.find((m) => m.playerId === body.player2Id);
+  if (!a || !b) return groups;
+  const swap = (m: (typeof a)) => (m.playerId === a.playerId ? b : m.playerId === b.playerId ? a : m);
+  return groups.map((g) => ({ ...g, members: g.members.map(swap) }));
+}
+
+function fakeServer(options: { answers?: Record<string, Answer[]>; groups?: BoardGroup[] } = {}) {
   const calls: Call[] = [];
   const state = { groups: options.groups ?? board() };
-  const answers = Object.fromEntries(Object.entries(options.answers ?? {}).map(([k, v]) => [k, [...v]]));
+  const answers: Record<string, Answer[]> = Object.fromEntries(Object.entries(options.answers ?? {}).map(([k, v]) => [k, [...v]]));
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url;
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -57,10 +78,12 @@ function fakeServer(options: { answers?: Record<string, Array<() => Response>>; 
     const path = url.split('?')[0];
     if (method === 'GET' && path.endsWith('/api/admin/divisions')) return json(200, [{ id: 'div-a', name: 'Muži' }]);
     if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/groups')) return json(200, state.groups);
+    if (method === 'GET' && path.endsWith('/api/admin/divisions/div-a/group-sizes')) return json(200, { playerCount: 10, groupSizes: [4, 3, 3], smallDivisionOptions: [] });
+    if (method === 'GET' && path.endsWith('/api/admin/players')) return json(200, { players: [] });
     const last = path.split('/').pop() ?? '';
     if (method === 'POST' && (last === 'move' || last === 'swap')) {
       const next = answers[last]?.shift();
-      if (next) return next();
+      if (next) return next(body, state);
       return json(200, { success: true });
     }
     throw new Error(`unexpected ${method} ${url}`);
@@ -251,5 +274,79 @@ describe('the web forms (DIV-007 AC3): a failed save keeps the unsaved changes a
     expect(first.requestId).toBeTruthy();
     expect(second.requestId).toBe(first.requestId);
     expect(second.body).toEqual(first.body);
+  });
+});
+
+describe('DIV-007 AC3: a partial save is checked against the board and never applied twice', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('DIV-007 AC3: a refused change stops the save; the change before it is saved, the refused one and the later one stay in the preview', async () => {
+    const { calls } = fakeServer({
+      answers: {
+        move: [(body, st) => { st.groups = moveIn(st.groups, body as { playerId: string; targetGroupId: string }); return json(200, { success: true }); }],
+        swap: [() => json(409, { code: 'MATCH_LOCKED' })],
+      },
+    });
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina A' });
+    stageMove('p-peter', 'g-b');
+    stageSwap('p-maria', 'p-ivan');
+    stageMove('p-lucia', 'g-c');
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Skupina bola medzitým zamknutá. Zmena sa neuložila.');
+    expect(posts(calls, 'move')).toHaveLength(1);
+    expect(posts(calls, 'swap')).toHaveLength(1);
+    const items = within(screen.getByTestId('groups-preview')).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Výmena: Mária Kováčová ↔ Ivan Kollár');
+    expect(items[1]).toHaveTextContent('Lucia Hudecová: Skupina B → Skupina C');
+  });
+
+  it('DIV-007 AC3: a change that got no answer is shown as uncertain and kept out of the preview; the next save sends it with the same request id', async () => {
+    const { calls } = fakeServer({
+      answers: {
+        move: [(body, st) => { st.groups = moveIn(st.groups, body as { playerId: string; targetGroupId: string }); return json(200, { success: true }); }],
+        // The server applies the swap and the answer is lost on the way back.
+        swap: [(body, st) => { st.groups = swapIn(st.groups, body as { player1Id: string; player2Id: string }); throw new TypeError('Failed to fetch'); }],
+      },
+    });
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina A' });
+    stageMove('p-peter', 'g-b');
+    stageSwap('p-maria', 'p-ivan');
+    stageMove('p-lucia', 'g-c');
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Od servera neprišla odpoveď');
+    // The board shows the swap once, as the server holds it: Mária is in Skupina C, not swapped back.
+    expect(within(card('Skupina C')).getAllByTestId('group-member').map((li) => li.textContent).join(' ')).toContain('Mária Kováčová');
+    const items = within(screen.getByTestId('groups-preview')).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Výsledok nie je známy');
+    expect(items[0]).toHaveTextContent('Výmena: Mária Kováčová ↔ Ivan Kollár');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(posts(calls, 'swap')).toHaveLength(2));
+    const [first, second] = posts(calls, 'swap');
+    expect(second.requestId).toBe(first.requestId);
+    expect(second.body).toEqual(first.body);
+    await waitFor(() => expect(posts(calls, 'move')).toHaveLength(2));
+    // Applied once: Mária stays in Skupina C after the second save.
+    expect(within(card('Skupina C')).getAllByTestId('group-member').map((li) => li.textContent).join(' ')).toContain('Mária Kováčová');
+    expect(screen.queryByTestId('groups-preview')).not.toBeInTheDocument();
+  });
+
+  it('DIV-006 AC2: pins and placement wait while changes are unsaved, so a pin cannot change the board under the preview', async () => {
+    fakeServer();
+    renderScreen();
+    await screen.findByRole('region', { name: 'Skupina A' });
+    stageMove('p-peter', 'g-b');
+    expect(screen.getByRole('button', { name: 'Pripnúť hráča Lucia Hudecová' })).toBeDisabled();
+    expect(within(screen.getByRole('form', { name: 'Priradiť hráča do skupiny' })).getByRole('button', { name: 'Priradiť' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Zrušiť zmeny' }));
+    expect(screen.getByRole('button', { name: 'Pripnúť hráča Lucia Hudecová' })).toBeEnabled();
   });
 });
