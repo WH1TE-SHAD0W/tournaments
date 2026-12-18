@@ -105,8 +105,8 @@ const SHELL: ShellManifest = {
     '/assets/index-abc.js',
     '/assets/index-abc.css',
     '/assets/geist-latin-wght-normal-abc.woff2',
-    '/icon.svg',
-    '/apple-icon.png',
+    '/icon-512x512.png',
+    '/apple-touch-icon.png',
     '/manifest.webmanifest',
   ],
 };
@@ -243,7 +243,7 @@ describe('PLT-010 AC2: a new build replaces the old shell cleanly', () => {
   it('PLT-010 AC2: the build lists every shell file and gives changed contents a new version', async () => {
     const publicDir = mkdtempSync(join(tmpdir(), 'rally-public-'));
     try {
-      writeFileSync(join(publicDir, 'icon.svg'), '<svg/>');
+      writeFileSync(join(publicDir, 'icon-512x512.png'), 'png');
       writeFileSync(join(publicDir, 'manifest.webmanifest'), '{}');
 
       async function build(js: string) {
@@ -274,7 +274,7 @@ describe('PLT-010 AC2: a new build replaces the old shell cleanly', () => {
         '/assets/geist-abc.woff2',
         '/assets/index-abc.css',
         '/assets/index-abc.js',
-        '/icon.svg',
+        '/icon-512x512.png',
         '/index.html',
         '/manifest.webmanifest',
       ]);
