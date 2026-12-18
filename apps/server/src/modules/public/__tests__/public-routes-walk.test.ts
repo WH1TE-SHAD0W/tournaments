@@ -1,0 +1,309 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../../app.js';
+import { createTestDatabase, type TestDatabase } from '../../../lib/test-db.js';
+import type { HealthListener } from '../../health/service.js';
+import { tournaments } from '../../tournament/schema.js';
+import { divisions } from '../../divisions/schema.js';
+import { groups, groupMemberships } from '../../divisions/group-schema.js';
+import { players } from '../../registration/schema.js';
+import { hashPersonalToken } from '../../registration/service.js';
+import { tables } from '../../tables/schema.js';
+import { games, issueFlags, matches } from '../../scoring/schema.js';
+import { signIn, symmetricGroup } from '../../playoffs/helpers.test-util.js';
+import { publicPlayerPageSchema } from '../schemas.js';
+import { expectPublicResponse, findForbiddenKeys } from './public-fields.js';
+
+/**
+ * PRV-001 AC2 / PLT-002 AC2 (#431): one safety net over every public endpoint. The routes are read from the
+ * app itself (`app.routes`), so a route added later is called here without editing this file; a route the
+ * walk cannot make answer 200 fails until it gets a request below. Every private field of every seeded
+ * player is filled with a distinct value, and no public answer may hold any of them.
+ */
+
+type Db = TestDatabase['db'];
+type App = ReturnType<typeof createApp>;
+
+/** Prefixes that are not public: each GET under them must refuse a request without credentials. */
+const GUARDED_PREFIXES = ['/api/admin/', '/api/referee/', '/api/auth/'] as const;
+
+/** Public routes that write (registration and the PIN sign-in). A new one fails the walk until it is reviewed. */
+const KNOWN_PUBLIC_WRITES = ['POST /api/register', 'POST /api/referee/signin', 'POST /api/referee/signout'];
+
+const REG_KEY = 'test-reg-key-not-real-431';
+const REG_KEY_HASH = createHash('sha256').update(REG_KEY).digest('hex');
+const PIN_HASH = 'test-pin-hash-not-real-431';
+const DEVICE = 'test-device-not-real-431';
+const FLAG_REFEREE = 'Rozhodca-flag-not-public-431';
+const ADMIN_EMAIL = 'admin-431@example.test';
+
+interface Seeded {
+  id: string;
+  name: string;
+  token: string;
+  tokenHash: string;
+  phone: string;
+  email: string;
+}
+
+/** One test's tournament: the app, the seeded players and every value put in a private field. */
+interface Ctx {
+  db: Db;
+  app: App;
+  seeded: Record<string, Seeded>;
+  /** None of these may appear in any public answer (raw text check). */
+  privateValues: string[];
+}
+
+let nextPhone = 905100200;
+async function addPlayer(
+  { db, seeded, privateValues }: Ctx,
+  key: string,
+  name: string,
+  opts: { age: number; sex: 'M' | 'F'; divisionId: string | null; status?: 'active' | 'withdrawn' | 'waitlist' | 'pending' },
+): Promise<string> {
+  const token = `test-token-not-real-${key}-${randomUUID()}`;
+  const tokenHash = hashPersonalToken(token);
+  const phone = `+421${nextPhone++}`;
+  const email = `${key}@example.test`;
+  const [row] = await db.insert(players).values({
+    name, age: opts.age, sex: opts.sex, phone, email, personalTokenHash: tokenHash,
+    divisionId: opts.divisionId, status: opts.status ?? 'active', source: 'qr',
+  }).returning();
+  seeded[key] = { id: row!.id, name, token, tokenHash, phone, email };
+  privateValues.push(token, tokenHash, phone, email);
+  return row!.id;
+}
+
+/**
+ * Two divisions: men (d1) with three finished groups and a confirmed bracket (a quarter-final in play),
+ * kids (k1) in the group stage with a live match on table 2, a called match and a queue; plus pending,
+ * waitlisted and withdrawn players, a referee flag and an admin account.
+ */
+async function seed(ctx: Ctx, cookie: string) {
+  const { db, app } = ctx;
+  await db.insert(tournaments).values({
+    name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', status: 'Running', settings: '{"contactFields":{"phone":true,"email":true}}',
+    registrationKeyHash: REG_KEY_HASH, refereePinHash: PIN_HASH, pinVersion: 4,
+  });
+  await db.insert(divisions).values([
+    { id: 'd1', tournamentId: 'current', name: 'Muži 18–35', stage: 'group_stage', qualifiersMode: 'per_group', qualifiersCount: 2, tieDecider: 'head_to_head' },
+    { id: 'k1', tournamentId: 'current', name: 'Deti do 18', stage: 'group_stage' },
+  ]);
+  await db.insert(tables).values([
+    { id: 'tbl-1', tournamentId: 'current', label: 'Stôl 1' },
+    { id: 'tbl-2', tournamentId: 'current', label: 'Stôl 2', status: 'in_play' },
+  ]);
+
+  const men = [
+    'Jozef Horváth', 'Peter Novák', 'Martin Tóth', 'Ján Varga', 'Ján Mrkvička',
+    'Jozef Horváth ml.', 'Peter Novák st.', 'Martin Tóth ml.', 'Ján Varga st.',
+  ];
+  const ids: string[] = [];
+  for (const [i, name] of men.entries()) ids.push(await addPlayer(ctx, `m${i}`, name, { age: 20 + i, sex: 'M', divisionId: 'd1' }));
+  await symmetricGroup(db, 'ga', ids.slice(0, 3));
+  await symmetricGroup(db, 'gb', ids.slice(3, 6));
+  await symmetricGroup(db, 'gc', ids.slice(6, 9));
+
+  const admin = (method: string, path: string, body?: unknown) => app.request(`/api/admin/playoffs/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, ...(method !== 'GET' ? { 'x-request-id': randomUUID() } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  expect((await admin('POST', 'd1/seed-draw')).status).toBe(200);
+  const preview = (await (await admin('GET', 'd1/bracket-preview')).json()) as { version: number };
+  expect((await admin('POST', 'd1/bracket', { mode: 'byes', version: preview.version })).status).toBe(201);
+  // A quarter-final in play, locked to a referee's device (the device must never be public).
+  const [qf] = await db.select().from(matches).where(and(eq(matches.divisionId, 'd1'), eq(matches.stage, 'playoff'), eq(matches.round, 1))).limit(1);
+  await db.update(matches).set({ status: 'in_play', tableId: 'tbl-1', refereeName: 'Martin Tóth', lockDeviceId: DEVICE, lockExpiry: new Date(Date.now() + 60_000) })
+    .where(eq(matches.id, qf!.id));
+
+  const kids = [
+    { key: 'k0', name: 'Mária Kováčová', sex: 'F' as const, age: 12 },
+    { key: 'k1', name: 'Lucia Szabová', sex: 'F' as const, age: 13 },
+    { key: 'k2', name: 'Zuzana Balážová', sex: 'F' as const, age: 14 },
+    { key: 'k3', name: 'Katarína Molnárová', sex: 'F' as const, age: 15 },
+  ];
+  const kidIds: string[] = [];
+  for (const k of kids) kidIds.push(await addPlayer(ctx, k.key, k.name, { age: k.age, sex: k.sex, divisionId: 'k1' }));
+  const withdrawn = await addPlayer(ctx, 'kw', 'Eva Hudáková', { age: 16, sex: 'F', divisionId: 'k1', status: 'withdrawn' });
+  await addPlayer(ctx, 'pending', 'Žofia Kováčová', { age: 11, sex: 'F', divisionId: null, status: 'pending' });
+  await addPlayer(ctx, 'waitlist', 'Zuzana Kráľová', { age: 17, sex: 'F', divisionId: null, status: 'waitlist' });
+
+  await db.insert(groups).values({ id: 'gk', divisionId: 'k1', name: 'Skupina A', locked: true });
+  await db.insert(groupMemberships).values([...kidIds, withdrawn].map((playerId, i) => ({ id: `gk-m${i}`, groupId: 'gk', playerId, position: i + 1 })));
+  const t = new Date('2026-12-29T10:00:00Z');
+  const [k0, k1, k2, k3] = kidIds as [string, string, string, string];
+  await db.insert(matches).values([
+    { id: 'kx-done', divisionId: 'k1', groupId: 'gk', round: 1, playerAId: k0, playerBId: k1, status: 'completed', winnerId: k0, bestOf: 3 },
+    { id: 'kx-live', divisionId: 'k1', groupId: 'gk', round: 1, playerAId: k2, playerBId: k3, status: 'in_play', tableId: 'tbl-2', refereeName: 'Peter Novák', lockDeviceId: DEVICE, lockExpiry: new Date(Date.now() + 60_000), bestOf: 3 },
+    { id: 'kx-called', divisionId: 'k1', groupId: 'gk', round: 2, playerAId: k0, playerBId: k2, status: 'called', tableId: 'tbl-2', queuePosition: 1, bestOf: 3 },
+    { id: 'kx-queued', divisionId: 'k1', groupId: 'gk', round: 2, playerAId: k1, playerBId: k3, status: 'scheduled', tableId: 'tbl-2', queuePosition: 2, bestOf: 3 },
+    { id: 'kx-wd', divisionId: 'k1', groupId: 'gk', round: 3, playerAId: k0, playerBId: withdrawn, status: 'walkover', winnerId: k0, bestOf: 3 },
+  ]);
+  await db.insert(games).values([
+    { id: 'kx-done-g1', matchId: 'kx-done', index: 1, pointsA: 11, pointsB: 6, endedAt: t },
+    { id: 'kx-done-g2', matchId: 'kx-done', index: 2, pointsA: 11, pointsB: 8, endedAt: t },
+    { id: 'kx-live-g1', matchId: 'kx-live', index: 1, pointsA: 11, pointsB: 9, endedAt: t },
+    { id: 'kx-live-g2', matchId: 'kx-live', index: 2, pointsA: 4, pointsB: 7, startedAt: t },
+  ]);
+  await db.insert(issueFlags).values({ kind: 'dispute', refereeName: FLAG_REFEREE, tableId: 'tbl-2', matchId: 'kx-live' });
+}
+
+/** Values for path parameters, by name; a route whose parameter is not here (or never answers 200) fails the walk. */
+const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'] };
+
+/** Extra query strings per public route, on top of the bare request; filled in once the players are seeded. */
+function queries({ seeded }: Ctx): Record<string, string[]> {
+  return {
+    '/api/public/standings': ['?divisionId=d1', '?divisionId=k1'],
+    '/api/public/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova'],
+    '/api/public/bracket': ['?divisionId=d1', '?divisionId=k1'],
+    '/api/player': Object.values(seeded).map((p) => `?token=${encodeURIComponent(p.token)}`),
+    '/api/register': [`?t=${REG_KEY}`],
+  };
+}
+
+/**
+ * Public routes whose keys are public settings, not player data, and so carry a word the key filter refuses:
+ * each is held to its exact shape instead (stricter than the filter). Every other route gets the full check.
+ */
+const EXACT_SHAPES: Record<string, (body: unknown) => void> = {
+  // REG-002 AC1: which optional contact fields the form shows (booleans), never a value.
+  '/api/register': (body) => expect(body).toEqual({ open: expect.any(Boolean), valid: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
+  // PLT-002 AC3: the two public settings, each a text or null.
+  '/api/config': (body) => {
+    expect(Object.keys(body as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);
+    for (const v of Object.values(body as object)) expect(v === null || typeof v === 'string').toBe(true);
+  },
+};
+
+function expand(path: string): string[] {
+  const names = [...path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1]!);
+  let out = [path];
+  for (const name of names) {
+    const values = PARAMS[name] ?? [`missing-param-${name}`];
+    out = out.flatMap((p) => values.map((v) => p.replace(`:${name}`, encodeURIComponent(v))));
+  }
+  return out;
+}
+
+const isGuarded = (path: string) => GUARDED_PREFIXES.some((prefix) => path.startsWith(prefix));
+const isConcrete = (path: string) => !path.includes('*');
+
+/** The checks every public answer must pass (PRV-001 AC2). */
+function expectNoPrivateData({ privateValues }: Ctx, route: string, url: string, text: string) {
+  const body: unknown = JSON.parse(text);
+  const exact = EXACT_SHAPES[route];
+  if (exact) exact(body);
+  else expect(findForbiddenKeys(body), `${url}: private key in the answer`).toEqual([]);
+  for (const value of privateValues) expect(text.includes(value), `${url}: seeded private value in the answer`).toBe(false);
+  // Statuses other than withdrawn are never shown; no public enum uses these words (DSH and LIV schemas).
+  for (const status of ['"active"', '"pending"', '"waitlist"']) expect(text, `${url}: player status`).not.toContain(status);
+  // No hash of any kind (sha256 hex).
+  expect(/[0-9a-f]{64}/i.test(text), `${url}: hash-like value`).toBe(false);
+}
+
+const connected: HealthListener = {
+  getState: () => ({ status: 'connected', attempts: 0, channels: 0, lastConnectedAt: new Date().toISOString() }) as ReturnType<HealthListener['getState']>,
+};
+
+/** A fresh database with the full seed, the app (healthy listener) and an admin account, for one test. */
+async function withSeed(fn: (ctx: Ctx) => Promise<void>) {
+  const t: TestDatabase = await createTestDatabase();
+  try {
+    const ctx: Ctx = {
+      db: t.db, app: createApp({ db: t.db, listener: connected }), seeded: {},
+      privateValues: [REG_KEY, REG_KEY_HASH, PIN_HASH, DEVICE, FLAG_REFEREE, ADMIN_EMAIL, 'example.test', '+421'],
+    };
+    await seed(ctx, await signIn(t.db, ADMIN_EMAIL, 'admin'));
+    await fn(ctx);
+  } finally {
+    await t.cleanup();
+  }
+}
+
+describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields only (#431)', () => {
+  it('PRV-001 AC2, PLT-002 AC2: every GET route outside the admin, referee and auth APIs answers 200 without a sign-in and holds no private key, seeded private value, player status or hash', () => withSeed(async (ctx) => {
+    const { app } = ctx;
+    const publicGets = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && !isGuarded(r.path)).map((r) => r.path))];
+    // The walk must find the endpoints PLT-002 AC1 names, so an empty or broken route list cannot pass.
+    expect(publicGets).toEqual(expect.arrayContaining([
+      '/api/public/tournament', '/api/public/tables', '/api/public/tables/:id', '/api/public/matches',
+      '/api/public/standings', '/api/public/bracket', '/api/player', '/api/config', '/api/register', '/health',
+    ]));
+
+    const extra = queries(ctx);
+    const answered: Record<string, number> = {};
+    for (const route of publicGets) {
+      for (const base of expand(route)) {
+        for (const url of [base, ...(extra[route] ?? []).map((q) => `${base}${q}`)]) {
+          const res = await app.request(url); // no cookie, no PIN session
+          const text = await res.text();
+          expect(res.status, `${url}: unexpected status`).toBeLessThan(500);
+          if (res.status === 200) answered[route] = (answered[route] ?? 0) + 1;
+          if (text) expectNoPrivateData(ctx, route, url, text);
+        }
+      }
+    }
+    // Every public route returned data at least once; one that never does needs a request above (PARAMS or queries()).
+    for (const route of publicGets) expect(answered[route] ?? 0, `${route} never answered 200: add its parameters to the walk`).toBeGreaterThan(0);
+  }));
+
+  it('PRV-001 AC2: the seed reaches every public route with data (groups, results, a live match, a queue and a confirmed bracket)', () => withSeed(async (ctx) => {
+    const { app } = ctx;
+    const get = async (url: string) => (await app.request(url)).json() as Promise<Record<string, unknown>>;
+    const tablesBody = (await get('/api/public/tables')) as { tables: Array<{ id: string; current: unknown; queue: unknown[] }> };
+    const t2 = tablesBody.tables.find((x) => x.id === 'tbl-2')!;
+    expect(t2.current).not.toBeNull();
+    expect(t2.queue.length).toBeGreaterThan(0);
+    const bracket = (await get('/api/public/bracket?divisionId=d1')) as { divisions: Array<{ rounds: unknown[] }> };
+    expect(bracket.divisions[0]!.rounds.length).toBeGreaterThan(0);
+    const standings = (await get('/api/public/standings')) as { divisions: Array<{ groups: unknown[] }> };
+    expect(standings.divisions.flatMap((d) => d.groups).length).toBe(4);
+    const list = (await get('/api/public/matches?limit=100')) as { matches: Array<{ status: string }> };
+    expect(list.matches.some((m) => m.status === 'in_play')).toBe(true);
+    expect(list.matches.some((m) => m.status === 'completed')).toBe(true);
+  }));
+
+  it('PLT-002 AC2: the admin and referee GET routes the walk leaves out refuse a request without credentials', () => withSeed(async (ctx) => {
+    const { app, privateValues } = ctx;
+    const guardedGets = [...new Set(app.routes.filter((r) => r.method === 'GET' && isConcrete(r.path) && isGuarded(r.path)).map((r) => r.path))];
+    expect(guardedGets.length).toBeGreaterThan(0);
+    for (const route of guardedGets) {
+      const url = route.replace(/:([A-Za-z0-9_]+)/g, 'x');
+      const res = await app.request(url);
+      expect([401, 403], `${url} answered ${res.status} without credentials`).toContain(res.status);
+      const text = await res.text();
+      for (const value of privateValues) expect(text.includes(value), `${url}: private value in the refusal`).toBe(false);
+    }
+  }));
+
+  it('PRV-001 AC2: no public route writes data unseen: every non-GET route outside the admin and auth APIs is a reviewed one', () => withSeed(async ({ app }) => {
+    const writes = [...new Set(app.routes
+      .filter((r) => r.method !== 'GET' && r.method !== 'ALL' && isConcrete(r.path) && !r.path.startsWith('/api/admin/') && !r.path.startsWith('/api/auth/'))
+      .filter((r) => !r.path.startsWith('/api/referee/matches/')) // behind the referee session middleware (checked above for GET)
+      .map((r) => `${r.method} ${r.path}`))];
+    expect(writes.sort()).toEqual([...KNOWN_PUBLIC_WRITES].sort());
+  }));
+
+  it('PRV-001 AC2, PLT-002 AC1: the player page by token shows the token holder their name and results only: no age, sex, contact detail, token, hash or status other than withdrawn', () => withSeed(async (ctx) => {
+    const { app, seeded } = ctx;
+    for (const key of ['m4', 'k0', 'kw']) {
+      const p = seeded[key]!;
+      const res = await app.request(`/api/player?token=${encodeURIComponent(p.token)}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const text = await res.text();
+      const body = JSON.parse(text) as { player: { name: string; withdrawn: boolean } };
+      expectPublicResponse(body, publicPlayerPageSchema);
+      expectNoPrivateData(ctx, '/api/player', `/api/player (${key})`, text);
+      expect(body.player).toEqual({ name: p.name, withdrawn: key === 'kw' });
+    }
+    // Neither a pool player's link nor a made-up token returns another player's page.
+    const pending = await app.request(`/api/player?token=${encodeURIComponent(seeded.pending!.token)}`);
+    if (pending.status === 200) expectNoPrivateData(ctx, '/api/player', '/api/player (pending)', await pending.text());
+    expect((await app.request('/api/player?token=test-token-not-real-unknown')).status).toBe(404);
+  }));
+});
