@@ -15,6 +15,7 @@ import { clearVisitNotice, peekVisitNotice } from "./visit-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { WalkoverSheet } from "./WalkoverSheet";
+import { TakeoverSheet } from "./TakeoverSheet";
 import { useRefereeMatches } from "./use-referee-matches";
 
 // The server's start route validates its body in middleware, so its type does not reach the client: the body is
@@ -58,6 +59,8 @@ export function RefereeMatchList() {
   const [selectedMatch, setSelectedMatch] = useState<RefereeMatch | null>(null);
   // The match whose walkover is being recorded (SCO-010 item 1); the match is read from the list, so its version is the list's.
   const [walkoverId, setWalkoverId] = useState<string | null>(null);
+  // The match whose lock this phone takes over (SCO-004 AC2): a live or expired match another phone holds.
+  const [takeoverId, setTakeoverId] = useState<string | null>(null);
   // The success line of an outcome (a walkover recorded): a status for the referee, not an alert.
   const [statusNotice, setStatusNotice] = useState("");
   const [notice, setNotice] = useState("");
@@ -75,6 +78,8 @@ export function RefereeMatchList() {
   const walkoverTable = walkoverId ? tableLabelOf(query.data, walkoverId) : null;
   // A walkover for a match the list no longer has is not shown; the list says so until another row is opened.
   const walkoverGone = Boolean(walkoverId && query.data && !walkoverMatch);
+  const takeoverMatch = takeoverId ? findMatch(query.data, takeoverId) ?? null : null;
+  const takeoverTable = takeoverId ? tableLabelOf(query.data, takeoverId) : null;
 
   const selectedTable = selectedMatch ? tableLabelOf(query.data, selectedMatch.id) : null;
 
@@ -188,7 +193,15 @@ export function RefereeMatchList() {
     return r.kind === "startable" ? (
       <li key={m.id}><button type="button" className="ref-match-row" onClick={() => { setWalkoverId(null); setStatusNotice(""); setSelectedMatch(m); }}>{body}</button></li>
     ) : (
-      <li key={m.id}><div className="ref-match-row ref-match-row-live">{body}</div></li>
+      <li key={m.id}>
+        <div className="ref-match-row ref-match-row-live">
+          {body}
+          {/* SCO-004 AC2: the lock of a match another phone holds can be taken over, after the confirmation. */}
+          <button type="button" className="ref-takeover-button" onClick={() => { setStatusNotice(""); setNotice(""); setTakeoverId(m.id); }}>
+            {t("takeover.open")}
+          </button>
+        </div>
+      </li>
     );
   };
 
@@ -260,6 +273,24 @@ export function RefereeMatchList() {
             setWalkoverId(selectedMatch.id);
             setSelectedMatch(null);
           }}
+        />
+      )}
+
+      {takeoverMatch && (
+        <TakeoverSheet
+          key={takeoverMatch.id}
+          match={takeoverMatch}
+          tableLabel={takeoverTable}
+          expired={rowKind(takeoverMatch) === "expired"}
+          onTaken={() => {
+            setTakeoverId(null);
+            openMatch(takeoverMatch.id);
+          }}
+          onFailed={(text) => {
+            setTakeoverId(null);
+            setNotice(text);
+          }}
+          onClose={() => setTakeoverId(null)}
         />
       )}
 

@@ -16,6 +16,7 @@ import { IssueSheet } from "./IssueSheet";
 import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
 import { TimeoutCountdown } from "./TimeoutCountdown";
 import { RetireSheet } from "./RetireSheet";
+import { TakeoverSheet } from "./TakeoverSheet";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -88,6 +89,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
   // SCO-010 item 2: the retirement sheet, with the sequence number and version it was opened with (fixed for its retries).
   const [retireAt, setRetireAt] = useState<{ seq: number; version: number } | null>(null);
+  // SCO-004 AC2: the takeover sheet for a match another phone holds, and the line that says it was refused.
+  const [takeoverOpen, setTakeoverOpen] = useState(false);
+  const [takeoverNotice, setTakeoverNotice] = useState<string | null>(null);
+  const canTakeOver = state.stop === "other-holder" || state.stop === "expired-holder";
   // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
   const setToConfirm = isSetToConfirm(state);
   // A stored won match: no set is the current one any more.
@@ -127,6 +132,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         )}
 
         {stopText && <p className="ref-score-stop" role="alert">{stopText}</p>}
+        {canTakeOver && match && (
+          <button type="button" className="ref-primary-button" onClick={() => { setTakeoverNotice(null); setTakeoverOpen(true); }}>
+            {t("takeover.open")}
+          </button>
+        )}
+        {takeoverNotice && <p className="ref-score-stop" role="alert">{takeoverNotice}</p>}
         {s.loaded && !match && !stopText && <p className="ref-list-note" role="status">{t("score.not_found")}</p>}
 
         {panelsShown && confirmed && match && (
@@ -267,6 +278,21 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {/* One question at a time: the retirement sheet waits for the set, finish and leave questions (SCO-010 item 2). */}
         {retireAt && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && (
           <RetireSheet match={match} seq={retireAt.seq} version={retireAt.version} onClose={() => setRetireAt(null)} />
+        )}
+
+        {/* SCO-004 AC2: the confirmation of a takeover; one question at a time with the other sheets. */}
+        {takeoverOpen && canTakeOver && match && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && !issueOpen && !retireAt && (
+          <TakeoverSheet
+            match={match}
+            tableLabel={null}
+            expired={state.stop === "expired-holder"}
+            onTaken={() => setTakeoverOpen(false)}
+            onFailed={(text) => {
+              setTakeoverOpen(false);
+              setTakeoverNotice(text);
+            }}
+            onClose={() => setTakeoverOpen(false)}
+          />
         )}
 
         {/* One question at a time: the flag sheet waits for the set, finish and leave questions. */}

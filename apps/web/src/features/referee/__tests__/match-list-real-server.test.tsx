@@ -163,7 +163,9 @@ describe('SCO-002, SCO-003: the match list against the real server', () => {
     await database.db.update(matchesTable).set({ status: 'in_play', refereeName: 'Eva Mrázová', lockDeviceId: 'other-device-not-real', lockExpiry: new Date(Date.now() + 60_000), version: 2 }).where(eq(matchesTable.id, ids.other));
     renderList();
     const row = (await screen.findByText(/list\.live_referee\{"name":"Eva Mrázová"\}/)).closest('li')!;
-    expect(row.querySelector('button')).toBeNull();
+    // Not a start: the only button is the takeover of the match (SCO-004 AC2).
+    expect(row.querySelectorAll('button')).toHaveLength(1);
+    expect(row.querySelector('button')!.textContent).toBe('takeover.open');
     expect(document.body.textContent).not.toContain('other-device-not-real');
   }, 30_000);
 
