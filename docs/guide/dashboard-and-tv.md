@@ -44,6 +44,5 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 
 ## Not built yet
 - The **Stoly** tab (#326).
-- On the TV: the finished sets with their times and the running timers (#409), the referee's name (#358), the bracket (#439),
-  and the offline badge.
+- On the TV: the finished sets with their times and the running timers (#409), and the referee's name (#358).
 - Highlighting the live match and the finalists' paths on the bracket (#440).
