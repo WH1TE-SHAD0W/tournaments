@@ -32,6 +32,12 @@
       "inPlay": "SET PREBIEHA",
       "finished": "ZÁPAS UKONČENÝ",
       "called": "VYHLÁSENÝ"
+    },
+    "next": {
+      "title": "NASLEDUJÚCE ZÁPASY",
+      "queue": "RAD",
+      "versus": "proti",
+      "empty": "Rad je prázdny"
     }
   },
   "standings": {
