@@ -55,7 +55,9 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const { t } = useTranslation('divisions');
   // The name is the region's label, not the heading: the heading is replaced while the rename form is open.
   const closed = isDivisionClosed(division);
-  const shownKind = closed ? null : openKind;
+  // DIV-003 AC1 (#794): a started division keeps its rename until the groups lock; split, merge and the rule stay closed.
+  const renameOpen = !hasLockedGroups(division);
+  const shownKind = closed ? (renameOpen && openKind === 'rename' ? 'rename' : null) : openKind;
   const small = members !== undefined && isTooSmall(members.active) && !closed;
   const sex = t(`screen.sex.${division.sexRule}`);
   // A stored upper age of 120 is "no upper limit", so the caption never reads "65–120" as a rule.
@@ -101,11 +103,12 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
         </div>
       )}
 
-      {closed ? (
+      {closed && (
         <p className="admin-division-locked" role="note">
-          {hasLockedGroups(division) ? t('screen.locked') : t('screen.started')}
+          {hasLockedGroups(division) ? t('screen.locked') : t('screen.startedNameOpen')}
         </p>
-      ) : (
+      )}
+      {(!closed || renameOpen) && (
         shownKind !== 'rename' && (
           <div className="admin-division-actions">
             {shownKind === 'split' ? (
@@ -120,18 +123,22 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
                   <Pencil aria-hidden="true" />
                   {t('screen.actions.rename')}
                 </button>
-                <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
-                  <SlidersHorizontal aria-hidden="true" />
-                  {t('screen.actions.rule')}
-                </button>
-                <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
-                  <ArrowDownUp aria-hidden="true" />
-                  {t('screen.actions.split')}
-                </button>
-                <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('merge', triggerId('merge'))}>
-                  <Shuffle aria-hidden="true" />
-                  {t('screen.actions.merge')}
-                </button>
+                {!closed && (
+                  <>
+                    <button id={triggerId('rule')} type="button" className="admin-action-button" disabled={busy} onClick={() => onOpen('rule', triggerId('rule'))}>
+                      <SlidersHorizontal aria-hidden="true" />
+                      {t('screen.actions.rule')}
+                    </button>
+                    <button id={triggerId('split')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('split', triggerId('split'))}>
+                      <ArrowDownUp aria-hidden="true" />
+                      {t('screen.actions.split')}
+                    </button>
+                    <button id={triggerId('merge')} type="button" className="admin-action-button" disabled={busy || !membersKnown} onClick={() => onOpen('merge', triggerId('merge'))}>
+                      <Shuffle aria-hidden="true" />
+                      {t('screen.actions.merge')}
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
