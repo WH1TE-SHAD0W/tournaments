@@ -11,6 +11,7 @@ import { matches, games } from '../scoring/schema.js';
 import { tables } from '../tables/schema.js';
 import { buildFixture, groupGames, type FixtureRow } from './fixture.js';
 import { toFinishedMatch } from './results.js';
+import { publicQualifiers } from './cut-line.js';
 import type { PublicStandings } from './schemas.js';
 import type { StandingsQuery } from './queries.js';
 
@@ -23,7 +24,8 @@ type Row = PublicStandings['divisions'][number]['groups'][number]['standings'][n
  * package. Only groups the admin has locked are shown (a draw that is not final, or matches that are not
  * dealt yet, stay hidden). A tie the criteria cannot break is returned as a tie (same position, `tied`),
  * never separated by list order; tied players are listed by name only to keep the output deterministic.
- * Seven queries in all (tournament, settings, divisions, groups, members, matches, sets), none per group or match.
+ * Eight queries in all (tournament, settings, divisions, groups, members, group matches, the divisions' decider and
+ * playoff matches, sets), none per division, group or match. The cut line (DSH-004 AC2) is computed from the same rows.
  */
 export async function getPublicStandings(db: Db, query: StandingsQuery): Promise<PublicStandings | null> {
   const tournament = await getTournamentSummary(db);
@@ -45,7 +47,7 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
   const groupIds = groupRows.map((g) => g.id);
 
   const memberRows = groupIds.length === 0 ? [] : await db
-    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name })
+    .select({ groupId: groupMemberships.groupId, playerId: players.id, name: players.name, status: players.status })
     .from(groupMemberships)
     .innerJoin(players, eq(groupMemberships.playerId, players.id))
     .where(inArray(groupMemberships.groupId, groupIds));
@@ -74,12 +76,23 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
     .where(and(inArray(matches.groupId, groupIds), inArray(matches.stage, ['group', 'decider'])))
     // group matches first, then the deciders that settle a tie (they are shown, not counted in the table)
     .orderBy(sql`CASE ${matches.stage} WHEN 'group' THEN 0 ELSE 1 END`, asc(matches.round), asc(matches.id));
-  const gameRows = matchRows.length === 0 ? [] : await db
+  // The divisions' deciders (a cross-group play-in has no group) and playoff matches, for the cut line only.
+  const knockoutRows = groupIds.length === 0 ? [] : await db
+    .select({
+      id: matches.id, divisionId: matches.divisionId, groupId: matches.groupId, stage: matches.stage, status: matches.status,
+      bestOf: matches.bestOf, playerAId: matches.playerAId, playerBId: matches.playerBId, winnerId: matches.winnerId,
+    })
+    .from(matches)
+    .where(and(inArray(matches.divisionId, divisionIds), inArray(matches.stage, ['decider', 'playoff'])));
+  const deciderRows = knockoutRows.filter((m) => m.stage === 'decider');
+  const gameMatchIds = [...new Set([...matchRows.map((m) => m.id), ...deciderRows.map((m) => m.id)])];
+  const gameRows = gameMatchIds.length === 0 ? [] : await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
     .from(games)
-    .where(inArray(games.matchId, matchRows.map((m) => m.id)));
+    .where(inArray(games.matchId, gameMatchIds));
   const gamesByMatch = groupGames(gameRows);
 
+  const groupDivision = new Map(groupRows.map((g) => [g.id, g.divisionId]));
   const membersByGroup = new Map<string, Array<{ playerId: string; name: string }>>();
   for (const m of memberRows) {
     const list = membersByGroup.get(m.groupId) ?? [];
@@ -94,11 +107,34 @@ export async function getPublicStandings(db: Db, query: StandingsQuery): Promise
     matchesByGroup.set(m.groupId, list);
   }
 
+  const qualifiersOf = (d: (typeof divisionRows)[number]) => {
+    const inDivision = (groupId: string | null) => groupId !== null && groupDivision.get(groupId) === d.id;
+    const bracketPlayers = new Set<string>();
+    for (const m of knockoutRows) {
+      if (m.divisionId !== d.id || m.stage !== 'playoff') continue;
+      if (m.playerAId) bracketPlayers.add(m.playerAId);
+      if (m.playerBId) bracketPlayers.add(m.playerBId);
+    }
+    return publicQualifiers({
+      division: {
+        id: d.id, name: d.name, stage: d.stage, qualifiersMode: d.qualifiersMode, qualifiersCount: d.qualifiersCount,
+        tieDecider: d.tieDecider, tieDraw: d.tieDraw,
+      },
+      groups: groupRows.filter((g) => g.divisionId === d.id).map((g) => ({ id: g.id, name: g.name, locked: true })),
+      members: memberRows.filter((m) => inDivision(m.groupId)),
+      matches: matchRows.filter((m) => m.stage === 'group' && inDivision(m.groupId)),
+      deciderMatches: deciderRows.filter((m) => m.divisionId === d.id),
+      games: gameRows,
+      settings,
+    }, bracketPlayers);
+  };
+
   return {
     divisions: divisionRows.map((d) => ({
       id: d.id,
       name: d.name,
       stage: d.stage,
+      qualifiers: qualifiersOf(d),
       groups: groupRows
         .filter((g) => g.divisionId === d.id)
         .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.id, b.id))

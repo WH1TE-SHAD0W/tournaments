@@ -1,0 +1,231 @@
+---
+# Deploy and rollback share this path. Every refusal runs before anything on the VM changes.
+# The stack's own work is done by compose/deploy.sh, run as the deploy user.
+
+- name: Refuse any system that is not Ubuntu 22.04 or 24.04 LTS
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] in supported_ubuntu_versions
+    fail_msg: "Supported systems are Ubuntu 22.04 and 24.04 LTS. Nothing was changed."
+
+- name: Refuse a host without a known stack
+  ansible.builtin.assert:
+    that: stack in ['staging', 'production']
+    fail_msg: "The host's stack in the inventory must be staging or production. Nothing was changed."
+
+- name: Refuse anything but a full 40-character commit SHA
+  ansible.builtin.assert:
+    that:
+      - release_sha is defined
+      - (release_sha | default('', true)) is match('^[0-9a-f]{40}$')
+    fail_msg: >-
+      Give the full 40-character lowercase commit SHA: -e release_sha=<sha>. Short SHAs, branch
+      names, latest and previous are refused. Nothing was changed.
+
+- name: Refuse the skip of the backup on a deploy (it is for rollback only)
+  ansible.builtin.assert:
+    that: not (release_skip_backup | default(false) | bool) or release_mode == 'rollback'
+    fail_msg: "release_skip_backup is only for rollback.yml. Nothing was changed."
+
+- name: Refuse when setup has not been run (no clone)
+  ansible.builtin.stat:
+    path: "{{ repo_dir }}/compose/deploy.sh"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: release_deploy_script
+
+- name: Stop when the clone or deploy.sh is missing
+  ansible.builtin.fail:
+    msg: "{{ repo_dir }}/compose/deploy.sh is missing. Run setup.yml first. Nothing was changed."
+  when: not release_deploy_script.stat.exists
+
+- name: Check that the clone has no local changes (they are never discarded)
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", status, --porcelain]
+  register: release_clone_status
+  changed_when: false
+
+- name: Stop when the clone has local changes
+  ansible.builtin.fail:
+    msg: >-
+      The clone at {{ repo_dir }} has local changes. Nothing was changed and nothing was discarded.
+      Look at them with git -C {{ repo_dir }} status, and fix them by hand.
+  when: release_clone_status.stdout != ''
+
+- name: Fetch the commits from origin
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", fetch, --prune, origin]
+  changed_when: false
+
+- name: Check that the commit exists on origin
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", rev-parse, --verify, --quiet, "{{ release_sha }}^{commit}"]
+  register: release_sha_exists
+  failed_when: false
+  changed_when: false
+
+- name: Stop when the commit does not exist
+  ansible.builtin.fail:
+    msg: >-
+      The commit {{ release_sha }} was not found after git fetch from origin (checked with a local
+      rev-parse). Nothing was changed.
+  when: release_sha_exists.rc != 0
+
+# Stat only: get_checksum, get_mime and get_attributes are off, so Ansible never opens the file.
+- name: Check the .env exists, and its owner and mode (its contents are never read)
+  ansible.builtin.stat:
+    path: "{{ app_root }}/.env"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: release_env_file
+
+- name: Stop before the stack is touched when the .env is missing
+  ansible.builtin.fail:
+    msg: >-
+      The .env is missing on this VM, so nothing was changed. It holds secrets, so Ansible does not
+      create it. Run this on the VM by hand:
+      sudo -u {{ deploy_user }} sh {{ repo_dir }}/compose/init-env.sh
+  when: not release_env_file.stat.exists
+
+# deploy.sh refuses a .env that is not mode 600 and owned by the deploy user. Checking it here, before
+# the checkout moves the clone, means that refusal cannot come after the clone has moved.
+- name: Stop before the clone moves when the .env is not mode 600 and owned by the deploy user
+  ansible.builtin.fail:
+    msg: >-
+      The .env must be mode 600 and owned by {{ deploy_user }}; it is mode {{ release_env_file.stat.mode }}
+      and owned by {{ release_env_file.stat.pw_name }}. Nothing was changed. Fix it by hand on the VM,
+      then run this again.
+  when:
+    - release_env_file.stat.exists
+    - release_env_file.stat.mode != '0600' or release_env_file.stat.pw_name != deploy_user
+
+- name: Read the commit the clone has checked out
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", rev-parse, HEAD]
+  register: release_head
+  changed_when: false
+
+- name: Check out the commit, detached, so the Compose files match the image
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", checkout, --detach, "{{ release_sha }}"]
+  when: release_head.stdout != release_sha
+  changed_when: true
+
+- name: Check that the clone is at the commit
+  ansible.builtin.command:
+    argv: [git, -C, "{{ repo_dir }}", rev-parse, HEAD]
+  register: release_head_after
+  changed_when: false
+  failed_when: release_head_after.stdout != release_sha
+
+- name: Build the deploy.sh command
+  ansible.builtin.set_fact:
+    release_deploy_argv: >-
+      {{ ['sh', repo_dir ~ '/compose/deploy.sh', stack, release_sha]
+         + (['--skip-backup'] if (release_skip_backup | default(false) | bool) else []) }}
+
+- name: Run compose/deploy.sh for this stack and SHA
+  ansible.builtin.command:
+    argv: "{{ release_deploy_argv }}"
+    chdir: "{{ repo_dir }}"
+  register: release_deploy_result
+  failed_when: false
+  changed_when: true
+
+- name: Stop with the script's own output when the deploy failed
+  ansible.builtin.fail:
+    msg: |
+      deploy.sh failed (exit code {{ release_deploy_result.rc }}). Its output follows, with its own way back when it has one.
+      The clone at {{ repo_dir }} was moved to {{ release_sha }} before deploy.sh ran, and it stays there after this failure.
+      {{ release_deploy_result.stdout }}
+      {{ release_deploy_result.stderr }}
+  when: release_deploy_result.rc != 0
+
+- name: Show the deploy.sh output
+  ansible.builtin.debug:
+    var: release_deploy_result.stderr_lines
+
+- name: Find the app container of this stack
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - -q
+      - --filter
+      - "label=com.docker.compose.project=tournaments-{{ stack }}"
+      - --filter
+      - label=com.docker.compose.service=app
+  register: release_app_container
+  changed_when: false
+
+- name: Stop when the app container is not found
+  ansible.builtin.fail:
+    msg: "No running app container for the stack {{ stack }}. Check with docker ps. Nothing else was changed."
+  when: release_app_container.stdout | length == 0
+
+# The app's /health answers 200 only when the database and the migrations are fine. The Compose
+# health check (GET /) is too weak until #820, so this check is the real one.
+- name: Ask the app for /health from inside the VM
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ release_app_container.stdout }}"
+      - node
+      - -e
+      - >-
+        fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health')
+        .then((r) => { console.log(r.status); process.exit(r.status === 200 ? 0 : 1); })
+        .catch(() => process.exit(1))
+  register: release_health
+  until: release_health.rc == 0
+  retries: 6
+  delay: 5
+  changed_when: false
+
+# Read after the deploy succeeded: healthy is this SHA, previous_healthy the one before it.
+- name: Read the healthy tags the deploy script recorded
+  ansible.builtin.command:
+    argv: [grep, -E, '^(healthy|previous_healthy)=', "{{ app_root }}/.deploy-{{ stack }}.tags"]
+  register: release_tags
+  failed_when: false
+  changed_when: false
+
+- name: Work out the tags to keep (this SHA, plus the previous healthy one)
+  ansible.builtin.set_fact:
+    release_keep_tags: >-
+      {{ [release_sha]
+         + (release_tags.stdout_lines | map('regex_replace', '^[a-z_]+=', '') | reject('equalto', '') | list) }}
+
+- name: List the local images of this app
+  ansible.builtin.command:
+    argv: [docker, images, --format, "{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}", "{{ app_image }}"]
+  register: release_app_images
+  changed_when: false
+
+- name: Warn when no local image matches app_image (nothing is removed then)
+  ansible.builtin.debug:
+    msg: >-
+      No local image matches app_image={{ app_image }}. Nothing was removed. Check app_image in the
+      inventory against the image name in the Compose files (lowercase, without a tag).
+  when: release_app_images.stdout_lines | length == 0
+
+- name: Remove old images of this app (volumes, backups and other images are not touched)
+  ansible.builtin.command:
+    argv: [docker, image, rm, "{{ item }}"]
+  loop: "{{ release_app_images.stdout_lines }}"
+  loop_control:
+    label: "{{ item }}"
+  when: item.split(':')[-1] not in release_keep_tags and item.split(':')[-1] != '<none>'
+  register: release_image_rm
+  failed_when: false
+  changed_when: release_image_rm.rc == 0
+
+- name: Report the result
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Rolled back' if release_mode == 'rollback' else 'Deployed' }} {{ stack }} with tag
+      {{ release_sha }}. /health answered {{ release_health.stdout | trim }} inside the VM.

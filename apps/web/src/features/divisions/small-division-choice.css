@@ -1,0 +1,19 @@
+.small-division-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.small-division-choice-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.small-division-choice-state {
+  margin-top: 0.5rem;
+}
+
+.small-division-choice-hint {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}

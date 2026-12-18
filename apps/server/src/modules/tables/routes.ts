@@ -7,7 +7,7 @@ import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import { getTablesSnapshot } from '../live/service.js';
+import { adminBoardSchema, getAdminTablesBoard } from '../live/service.js';
 
 /** The signed-in admin, set by the admin middleware; the audit actor (ADM-005). */
 function actorOf(c: Context): string | undefined {
@@ -40,7 +40,9 @@ export function createTablesRoutes(db: Db) {
 
   // Control room board (TAB-006 AC1): every table with status, live match, queue and its sequence number.
   // Admin only (the admin middleware guards this router). Public names only; no referee, lock or contact data.
-  app.get('/board', async (c) => c.json(await getTablesSnapshot(db)));
+  // Each queued and live match also carries its `version` (#902), which a queue change (TAB-004) sends back; the
+  // admin shape is checked here, so nothing beyond it is ever answered. Public routes keep the public snapshot.
+  app.get('/board', async (c) => c.json(adminBoardSchema.parse(await getAdminTablesBoard(db))));
 
   // Tap-to-confirm (TAB-003 item 4): the refills and swaps waiting for the admin, with the version to confirm them.
   app.get('/pending-moves', async (c) => c.json(await tablesService.pendingMoves(db)));

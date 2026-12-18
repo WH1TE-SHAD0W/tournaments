@@ -1,0 +1,12 @@
+// Managed by compose/ansible (PLT-008 item 4). Do not edit by hand.
+// Security updates only, and never a reboot by itself.
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";
+// Docker is upgraded by hand (see the runbook): its restart would stop every container.
+Unattended-Upgrade::Package-Blacklist {
+    "docker-ce";
+    "docker-ce-cli";
+    "containerd.io";
+    "docker-buildx-plugin";
+    "docker-compose-plugin";
+};

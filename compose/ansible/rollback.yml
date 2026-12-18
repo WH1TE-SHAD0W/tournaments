@@ -1,0 +1,13 @@
+---
+# Roll back to the last good commit. Same path as deploy.yml; the SHA must be given explicitly.
+# Usage: ansible-playbook -i <inventory> rollback.yml -e release_sha=<last-good-full-sha> --ask-become-pass
+# The database is never restored here. The backup is skipped only with -e release_skip_backup=true.
+- name: Roll the stack back to a known good commit
+  hosts: tournaments_vms
+  gather_facts: true
+  become: true
+  become_user: "{{ deploy_user }}"
+  vars:
+    release_mode: rollback
+  roles:
+    - release

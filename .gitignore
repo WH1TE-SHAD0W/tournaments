@@ -12,3 +12,12 @@ test-results/
 .DS_Store
 .claude/settings.local.json
 .claude/worktrees/
+# Ansible (compose/ansible): the real inventory and keys live outside the repository; these are a guard.
+compose/ansible/inventory.yml
+compose/ansible/inventory.ini
+compose/ansible/hosts
+compose/ansible/hosts.yml
+compose/ansible/*.retry
+compose/ansible/.vault_pass*
+compose/ansible/*.pem
+compose/ansible/id_*

@@ -51,6 +51,40 @@
 .control-room-error svg { width: 21px; height: 21px; color: var(--danger); }
 .control-room-error strong { color: var(--foreground); font-size: 14px; }
 
+/*
+ * Out of service and back (TAB-001 item 2), composed (ADR 0015) from the prototype's admin.css `admin-action-button`
+ * and `admin-division-actions` (the action row under a card, with its top border). 44 px tall for a phone tap.
+ */
+.admin-floor-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 9px; border-top: 1px solid var(--border); padding-top: 8px; }
+.control-room .admin-action-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; color: var(--muted-foreground); background: var(--background); font-size: 12px; font-weight: 600; }
+.control-room .admin-action-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.control-room .admin-action-button:disabled { cursor: not-allowed; opacity: .6; }
+.control-room .admin-action-button svg { width: 13px; height: 13px; }
+.admin-floor-actions .admin-form-error { font-size: 12px; }
+
+/*
+ * The issue flags (TAB-006 item 2), from the prototype's admin.css issue rules (summary, issue list, issue card, icon,
+ * meta, status label) and admin-polish.css; sizes as on the board. The cards are list items, so the list is reset above.
+ */
+.admin-issue-summary { display: flex; align-items: stretch; gap: 8px; margin-bottom: 9px; }
+.admin-issue-summary > div { min-width: 100px; display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--border); border-radius: 5px; padding: 10px; background: var(--surface); }
+.admin-issue-summary > div > strong { font: 700 18px var(--font-mono); }
+.admin-issue-summary > div > span { color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .07em; }
+.admin-issue-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-issue-card { display: flex; align-items: start; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; background: var(--surface); font-size: 11px; }
+.admin-issue-icon { width: 29px; height: 29px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 5px; background: var(--surface-2); }
+.admin-issue-icon svg { width: 15px; height: 15px; }
+.admin-issue-icon.issue-open { color: var(--warning); }
+.admin-issue-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: start; }
+.admin-issue-meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted-foreground); font: 600 10px var(--font-mono); letter-spacing: .04em; }
+.admin-issue-copy h2 { margin: 5px 0 2px; font-size: 16px; }
+.admin-issue-copy p { margin: 0 0 7px; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
+.admin-issue-copy .admin-form-error { margin-top: 7px; color: var(--danger); font-size: 12px; }
+.admin-status-label { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--font-mono); text-transform: uppercase; }
+.admin-status-label i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.admin-status-label.status-open { color: var(--warning); }
+.admin-issue-card .admin-secondary-button { margin-left: auto; }
+
 @media (max-width: 1050px) {
   .admin-table-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -60,4 +94,44 @@
   .admin-floor-card { min-height: 125px; padding: 8px; }
   .admin-floor-table { font-size: 15px; }
   .admin-queue-row { padding: 8px 0; }
+  .admin-issue-card { flex-wrap: wrap; padding: 9px; gap: 9px; }
+}
+
+/*
+ * Moving, reordering and swapping queued matches (TAB-004 AC1). Composed (ADR 0015) from the prototype's admin.css:
+ * the queue row's table `select` and `admin-icon-button`, the groups screen's drag grip and `admin-drop-ready` (dashed
+ * primary border), and the seed swap bar (`admin-seed-swap`). Controls are 44 px tall for a phone tap; on a phone the
+ * actions wrap under the match.
+ */
+.admin-queue-row { cursor: grab; }
+.admin-queue-row.is-dragging { opacity: .5; }
+.admin-queue-grip { width: 12px; height: 12px; flex: 0 0 auto; color: var(--muted-foreground); }
+.admin-drop-ready { border-style: dashed; border-color: var(--primary); }
+.admin-queue-row.admin-drop-ready { border-top: 1px dashed var(--primary); }
+.admin-queue-actions { display: flex; align-items: center; gap: 6px; }
+.admin-queue-actions select, .control-room .admin-seed-swap select { min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: 4px; padding: 0 9px; color: var(--foreground); background: var(--background); font-size: 12px; }
+.admin-queue-actions select { width: 140px; }
+.admin-queue-error { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--danger); font-size: 12px; }
+.admin-queue-error svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.control-room .admin-seed-swap { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 4px; border-top: 1px solid var(--border); padding: 10px 0; }
+.control-room .admin-seed-swap > div { display: flex; flex: 1 1 180px; flex-direction: column; gap: 2px; }
+.control-room .admin-seed-swap > div strong { font-size: 13px; }
+.control-room .admin-seed-swap > div span { color: var(--muted-foreground); font-size: 11px; }
+.control-room .admin-seed-swap > svg { width: 13px; height: 13px; color: var(--primary); }
+.control-room .admin-seed-swap select { max-width: 220px; }
+.control-room .admin-small-primary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px; padding: 0 12px; color: var(--primary-foreground); background: var(--primary-gradient); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.control-room .admin-small-primary:disabled { cursor: not-allowed; opacity: .45; }
+.control-room .admin-small-primary svg { width: 13px; height: 13px; }
+.admin-queue-panel > .admin-info-strip { margin-bottom: 8px; }
+.admin-queue-panel > .admin-info-strip svg { color: var(--muted-foreground); }
+
+@media (max-width: 760px) {
+  .admin-queue-row { flex-wrap: wrap; }
+  .admin-queue-actions { width: 100%; padding-left: 21px; }
+  .admin-queue-actions label { flex: 1; }
+  .admin-queue-actions select { width: 100%; }
+  .control-room .admin-seed-swap label { flex: 1 1 100%; }
+  .control-room .admin-seed-swap select { width: 100%; max-width: none; }
+  .control-room .admin-seed-swap > svg { display: none; }
+  .control-room .admin-seed-swap .admin-small-primary { flex: 1 1 100%; }
 }

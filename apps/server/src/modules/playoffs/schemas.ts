@@ -61,3 +61,10 @@ export const confirmBracketSchema = z
   })
   .strict();
 export type ConfirmBracketInput = z.infer<typeof confirmBracketSchema>;
+
+/**
+ * `POST /api/admin/playoffs/:divisionId/complete` (BRK-006 item 1, DIV-004, PLT-001): the placings' `version` from
+ * `GET .../placings`, the optimistic lock: a completion made on placings that have changed since is refused.
+ */
+export const completeDivisionSchema = z.object({ version: z.string().regex(/^[0-9a-f]{32}$/) }).strict();
+export type CompleteDivisionInput = z.infer<typeof completeDivisionSchema>;

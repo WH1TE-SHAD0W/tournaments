@@ -15,8 +15,15 @@ looks like an empty list.
 **Skupiny (groups).** One card per locked group of every division, with its table (place, wins, sets and
 points, RUL-007, RUL-008), how many of its matches are played, and its matches with their results
 (DSH-004 item 1). Tied players share a place. A group appears once the organisers lock it. The table
-updates by itself when a match finishes. The line under the qualifying places (DSH-004 item 2) is not shown
-yet.
+updates by itself when a match finishes.
+
+**Who goes through.** The card's corner says how many go through ("2 postupujúci" per group, or a number for
+the whole division). Players who go through are green and marked "POSTUPUJE", with a green line under the last
+of them (DSH-004 item 2). With a number for the whole division a group may send more than another: 15 players
+in 3 groups of 5 with 8 going through send 3, 3 and 2, the best third-placed players taking the last places.
+Players tied for the last place are orange and marked "REMÍZA", and the line goes below all of them; tapping
+"REMÍZA" says the organisers decide. As soon as they do, the line moves by itself. While group matches are
+still to play the line follows the table as it stands and the card says "PRIEBEŽNE".
 
 **Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
 division, place in the group, next match and table, and the matches with their results; while the match is

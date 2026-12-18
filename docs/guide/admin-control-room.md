@@ -16,6 +16,49 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 - **Rad zápasov**: every match waiting in a queue, table by table and in queue order, with its table and **Hráči
   vyvolaní** once the players were called.
 
+## Issue flags
+**Hlásenia rozhodcov** on the board lists every open issue a referee raised (injury, dispute, table problem), oldest
+first: its kind (**Zranenie**, **Spor**, **Problém so stolom**), the table, the time it was raised, the two players and
+the division. The console section **Hlásenia** (`/admin/issues`) is still a placeholder; use the board.
+- Press **Vyriešiť** when it is dealt with. The flag leaves the list; another admin's board drops it too.
+- **Žiadne hlásenia**: nothing is open.
+- **Hlásenie sa nepodarilo vyriešiť.** followed by the reason: the server refused; the flag stays.
+- **Nevieme, či sa hlásenie vyriešilo.** No answer arrived; the list is read again. Press **Vyriešiť** again if it is
+  still there: the same request is sent, so it is resolved once.
+- A flag that is already resolved or no longer exists simply leaves the list.
+
+## Taking a table out of service
+Every table card has a button under it.
+- **Mimo prevádzky** asks first (**Vyradiť stôl … z prevádzky?**). Confirming takes the table out: it gets no new
+  matches, its waiting matches go back among the unassigned ones and are dealt to other tables (called players are no
+  longer called), and a match being played there is finished. **Zrušiť** or Escape changes nothing.
+- **Vrátiť do prevádzky** on a table out of service puts it back at once; matches are dealt to it again. With a match
+  still being played it comes back as **NAŽIVO**.
+- **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
+  zmenil.**: no answer arrived. The board is read again either way.
+
+## Moving, reordering and swapping queued matches
+In **Rad zápasov** every waiting match can be put elsewhere at any time. Each change is sent at once (tap-to-confirm
+holds only the automatic refills and swaps, never your own change), and the board is read again after it; another
+admin's board follows by itself.
+- **Move to another table**: pick the table in the match's row (**Stôl …**); the match goes to the end of that table's
+  queue. A table out of service is shown as **mimo prevádzky** and cannot be picked.
+- **Drag**: drag a row by its grip onto a table card (the end of that queue) or onto another row (that place in its
+  queue). Where it can be dropped is outlined.
+- **Reorder**: the up and down arrows move a match one place within its table's queue.
+- **Swap**: under the list, **Výmena zápasov**: pick two matches and press **Vymeniť zápasy**; they trade places, in one
+  queue or across two tables.
+- A called match stays called only as the first match of its queue; the match that becomes a table's first is called.
+- When a change is refused, the reason is shown above the list:
+  - **hráč by hral dva zápasy naraz**, with the match in the way and its table;
+  - **Zápas sa už hrá, nedá sa presunúť.**;
+  - **Stôl … je mimo prevádzky a nedostane zápasy.**;
+  - **Rad sa medzitým zmenil.** Someone or something changed the queue since the board was read; the board is read
+    again, so check it and try again;
+  - **Nevieme, či sa rad zmenil.** No answer arrived; the board is read again. Trying the same change again sends the
+    same request, so it is made once.
+- A match that has no table yet is not on the board, so it cannot be moved from here.
+
 ## Kept live
 - A point tapped by a referee shows on the table's card at once.
 - When a match starts or ends, a queue changes or a table changes, the board is read again within a moment.
@@ -29,7 +72,8 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 - **Zatiaľ žiadne stoly**: the tournament has no tables yet; add them in the setup screen.
 
 ## Not on this board yet
-Issue flags, moving and swapping matches between queues, marking a table out of service, tap-to-confirm and taking
-over a match come with their own issues.
+Tap-to-confirm and taking over a match come with their own issues.
 
-(TAB-006 item 1: `apps/web/src/features/control-room/`; the server answers `GET /api/admin/tables/board`.)
+(TAB-006 items 1 to 3, TAB-001 item 2, TAB-004: `apps/web/src/features/control-room/`; the server answers
+`GET /api/admin/tables/board` (with each match's version), `GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`,
+`PATCH /api/admin/tables/:id` and `POST /api/admin/tables/queue-changes`.)

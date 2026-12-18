@@ -2,7 +2,7 @@ import { api } from '@/lib/api';
 import { RpcError } from '@/lib/rpc';
 import { adminKey } from '../admin/admin-api';
 
-/** The match in play at a table, as `GET /api/admin/tables/board` answers it (public names and the score only). */
+/** The match in play at a table, as `GET /api/admin/tables/board` answers it (public names, the score and the match version). */
 export interface BoardMatch {
   matchId: string;
   status: 'in_play';
@@ -16,6 +16,8 @@ export interface BoardMatch {
   setIndex: number;
   server: 'A' | 'B';
   timeoutEndsAt: string | null;
+  /** The match's optimistic-lock version, on the admin board only (#902). */
+  version: number;
 }
 
 /** One match waiting in a table's queue, in queue order. `called` is true once the players were called. */
@@ -25,6 +27,8 @@ export interface BoardQueueItem {
   called: boolean;
   playerA: string | null;
   playerB: string | null;
+  /** The version a queue change sends back (TAB-004, #902); a stale one is refused with STALE_VERSION. */
+  version: number;
 }
 
 /** One table of the board, with the sequence number the data reflects (TAB-006 AC1). */

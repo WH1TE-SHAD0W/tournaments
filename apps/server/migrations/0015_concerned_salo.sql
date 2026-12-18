@@ -1,0 +1,1 @@
+ALTER TABLE "divisions" ADD COLUMN "small_division_choice" text;

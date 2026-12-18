@@ -1,12 +1,13 @@
 import { asc, eq, sql } from 'drizzle-orm';
-import { events, type DbExecutor } from '../../lib/events.js';
+import { events, type DbExecutor, type DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { tables } from '../tables/schema.js';
 import type { LiveEvent } from './types.js';
 
 // ADR 0011: other modules reach the live module through this file.
 export { getTableSnapshot } from './snapshot.js';
-export { readTablesSnapshot as getTablesSnapshot } from './tables-snapshot.js';
+export { readTablesSnapshot as getTablesSnapshot, readAdminTablesBoard as getAdminTablesBoard } from './tables-snapshot.js';
+export { adminBoardSchema, adminTableSnapshotSchema, type AdminBoard, type AdminTableSnapshot } from './admin-board-schema.js';
 export { publicTableSnapshotSchema, tableIdParamSchema, type PublicTableSnapshot } from './snapshot-schema.js';
 
 export type RefreshEventWhat = Extract<LiveEvent, { kind: 'refresh' }>['what'];
@@ -135,13 +136,34 @@ export async function emitStandingsChanged(
   return emitRefreshForTarget(tx, target, 'standings');
 }
 
+/** The tournament a refresh target belongs to: given, or the tournament of its (first) table; null if none is found. */
+async function targetTournamentId(tx: DbExecutor, target: RefreshTarget): Promise<string | null> {
+  if (typeof target !== 'string' && !Array.isArray(target)) return (target as { tournamentId: string }).tournamentId || null;
+  const first = typeof target === 'string' ? target : (target as readonly string[])[0];
+  if (!first) return null;
+  const [row] = await tx.select({ tournamentId: tables.tournamentId }).from(tables).where(eq(tables.id, first)).limit(1);
+  return row?.tournamentId ?? null;
+}
+
 /**
  * Emits a `refresh` (`what: 'bracket'`) event to the target table(s) when playoff bracket data changes (LIV-002 AC2).
+ *
+ * BRK-005 items 1-2 (#422): before the event goes out, the decided bracket matches advance in the same transaction
+ * (`advanceDecidedMatches` in playoffs/service.ts): the winner fills the next slot, a semi-final loser the third-place
+ * match, and a match whose players are now known is dealt. Every way of ending a playoff match (finish, retirement,
+ * walkover, a withdrawal's walkovers, a correction) already sends this event in its transaction after the final
+ * status is written, so this is the one place that sees them all. With nothing to fill it writes nothing. The import
+ * is dynamic because the playoffs module imports this one.
  */
 export async function emitBracketChanged(
   tx: DbExecutor,
   target: RefreshTarget,
 ): Promise<RefreshEvent[]> {
+  const tournamentId = await targetTournamentId(tx, target);
+  if (tournamentId) {
+    const { advanceDecidedMatches } = await import('../playoffs/service.js');
+    await advanceDecidedMatches(tx as DbTransaction, tournamentId);
+  }
   return emitRefreshForTarget(tx, target, 'bracket');
 }
 

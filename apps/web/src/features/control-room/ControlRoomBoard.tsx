@@ -1,15 +1,21 @@
 import '../players/players.css';
 import './control-room.css';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { skipToken, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CircleAlert, Table2, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { liveKeys, useLiveAllTables, useLiveConnection, type LiveTableEntry } from '@/lib/live';
 import { adminRequest } from '../admin/admin-api';
-import { EmptyState, PanelHeading } from '../admin/shared';
+import { EmptyState } from '../admin/shared';
+import { BoardFlagsSection } from './IssueFlagsPanel';
+import { flagsKey } from './flags-api';
+import { TableServiceControl } from './TableServiceControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
+import { QueuePanel } from './QueuePanel';
+import { draggedId, placeRequest, takesMatches } from './queue-model';
+import { useQueueChange, type QueueChanger } from './useQueueChange';
 
 /** While the live socket is down, the board is read again this often (LIV-006, the 3-second polling fallback). */
 export const BOARD_POLL_MS = 3_000;
@@ -28,8 +34,10 @@ const STATUS_CLASS: Record<CardState, string> = {
  * match in play and its queue, kept live. The board is read from `GET /api/admin/tables/board`; every table on it is
  * followed through the shared live socket (`lib/live`). A score event of the match on the board is merged into the
  * card at once; any other change of a table (queue, match, table, stage, a gap) reads the board again. While the
- * socket is down the board is read every 3 seconds. The board's actions (flags, moves, out of service, takeover,
- * tap-to-confirm) are their own issues; this screen only shows.
+ * socket is down the board is read every 3 seconds. The open issue flags are listed with resolve (TAB-006 item 2,
+ * IssueFlagsPanel) and each table can be taken out of service and back (TAB-001 item 2, TableServiceControl).
+ * Queued matches are moved, reordered and swapped (TAB-004 AC1, TAB-006 item 3) in the queue panel (QueuePanel), and a
+ * queued match dragged onto a table card goes to the end of that table's queue.
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -45,6 +53,8 @@ export function ControlRoomBoard() {
   });
 
   const tables = useMemo(() => board.data ?? [], [board.data]);
+  const changer = useQueueChange(tables);
+  const [dragged, setDragged] = useState<string | null>(null);
   const ids = useMemo(() => tables.map((table) => table.id), [tables]);
   useLiveAllTables(ids);
 
@@ -72,9 +82,11 @@ export function ControlRoomBoard() {
       timer.current = setTimeout(() => {
         timer.current = null;
         void refetch({ cancelRefetch: false });
+        // A flag raised or resolved sends the same table event (TAB-006 item 2): the flags are read again too.
+        void queryClient.invalidateQueries({ queryKey: flagsKey() });
       }, BOARD_RELOAD_DELAY_MS);
     }
-  }, [tables, entries, refetch]);
+  }, [tables, entries, refetch, queryClient]);
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
@@ -85,9 +97,12 @@ export function ControlRoomBoard() {
   // A socket that opens again may have missed events: read the board once more.
   const wasConnected = useRef(connection.connected);
   useEffect(() => {
-    if (connection.connected && !wasConnected.current) void refetch({ cancelRefetch: false });
+    if (connection.connected && !wasConnected.current) {
+      void refetch({ cancelRefetch: false });
+      void queryClient.invalidateQueries({ queryKey: flagsKey() });
+    }
     wasConnected.current = connection.connected;
-  }, [connection.connected, refetch]);
+  }, [connection.connected, refetch, queryClient]);
 
   const content = (() => {
     if (board.isPending) {
@@ -139,34 +154,19 @@ export function ControlRoomBoard() {
         )}
         <ul className="admin-table-cards" aria-label={t('tables')}>
           {tables.map((table, index) => (
-            <TableCard key={table.id} table={table} current={liveMatch(table, entries[index])} />
+            <TableCard
+              key={table.id}
+              table={table}
+              current={liveMatch(table, entries[index])}
+              tables={tables}
+              changer={changer}
+              dragged={dragged}
+              onDrag={setDragged}
+            />
           ))}
         </ul>
-        <section className="admin-panel admin-queue-panel">
-          <PanelHeading
-            eyebrow={t('queue.eyebrow')}
-            title={t('queue.title')}
-            action={<span className="admin-muted-count">{t('queue.action')}</span>}
-          />
-          {rows.length === 0 ? (
-            <EmptyState icon={<Table2 />} title={t('queue.empty.title')} detail={t('queue.empty.detail')} />
-          ) : (
-            <ol className="admin-queue-list" aria-label={t('queue.list')}>
-              {rows.map(({ table, item }) => (
-                <li className="admin-queue-row" key={item.matchId}>
-                  <span className="admin-queue-index">{String(item.position).padStart(2, '0')}</span>
-                  <div className="admin-queue-match">
-                    <Players a={item.playerA} b={item.playerB} />
-                    <span>
-                      {t('queue.table', { label: table.label })}
-                      {item.called && t('queue.calledSuffix')}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        <BoardFlagsSection pollMs={offline ? BOARD_POLL_MS : false} />
+        <QueuePanel tables={tables} changer={changer} dragged={dragged} onDrag={setDragged} />
       </>
     );
   })();
@@ -188,14 +188,39 @@ function Players({ a, b }: { a: string | null; b: string | null }) {
   );
 }
 
-function TableCard({ table, current }: { table: BoardTable; current: BoardMatch | null }) {
+function TableCard({
+  table,
+  current,
+  tables,
+  changer,
+  dragged,
+  onDrag,
+}: {
+  table: BoardTable;
+  current: BoardMatch | null;
+  tables: readonly BoardTable[];
+  changer: QueueChanger;
+  dragged: string | null;
+  onDrag: (matchId: string | null) => void;
+}) {
   const { t } = useTranslation('control-room');
   const state = cardState(table);
   const next: BoardQueueItem | undefined = table.queue[0];
+  // A queued match dropped on a card goes to the end of its queue (TAB-004 AC1); an out-of-service table takes none.
+  const dropReady = dragged !== null && takesMatches(table);
   return (
     <li
-      className={`admin-floor-card ${state === 'playing' ? 'admin-floor-live' : ''}`}
+      className={`admin-floor-card ${state === 'playing' ? 'admin-floor-live' : ''} ${dropReady ? 'admin-drop-ready' : ''}`}
       aria-label={t('card.label', { label: table.label })}
+      onDragOver={(event) => {
+        if (dropReady) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const id = draggedId(event, dragged);
+        onDrag(null);
+        if (id && takesMatches(table)) changer.send(placeRequest(tables, id, table.id));
+      }}
     >
       <header>
         <span className="admin-floor-table">{table.label}</span>
@@ -239,6 +264,7 @@ function TableCard({ table, current }: { table: BoardTable; current: BoardMatch 
           <span>{t('card.free')}</span>
         </div>
       )}
+      <TableServiceControl table={table} />
     </li>
   );
 }

@@ -22,7 +22,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 (the screens) waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in TV mode and in the admin preview waits for its issues
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.
@@ -67,7 +67,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-005 Winners advance
 - **Status:** accepted
-- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part (#422) and the confirm and reset steps wait for their issues
+- **Delivered by:** the rules part of items 1 and 2 by #379 (`packages/rules/src/bracketAdvance.ts`); the rules part of item 3 by #402 (`packages/rules/src/bracketKnockOn.ts`, the effect of a changed winner); the server part of items 1 and 2 by #422 (`apps/server/src/modules/playoffs/advance.ts`, run from the bracket refresh in the finishing transaction); the confirm and reset steps of item 3 wait for their issues
 - **Acceptance:**
   1. When a bracket match completes, its winner fills the linked slot of the next match; a match whose
      two players are known becomes `scheduled` and enters the dealing order.
@@ -84,9 +84,12 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-006 Final placings
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** server side of items 1 and 2 by #430 (`finalPlacings` in `packages/rules/src/finalPlacings.ts`; `apps/server/src/modules/playoffs/placings.ts`, run from the bracket refresh in the finishing transaction, stored in `players.final_placing`; `GET /api/admin/playoffs/:divisionId/placings` and `POST /api/admin/playoffs/:divisionId/complete`); the admin screen waits for #434, the export and diplomas that read the places for their issues (ADM-007, ADM-008)
 - **Acceptance:**
   1. When the final and the third-place match are complete, the division's placings 1 to 4 are fixed
      and the admin can move the division to `completed`.
+     Default: a bracket without a third-place match (fewer than four qualifiers) places the loser of the
+     match before the final 3rd and nobody 4th; with only a final there are places 1 and 2.
   2. The placings feed the CSV export (ADM-007) and the diplomas (ADM-008).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/03-data-and-api.md`.
+  2026-12-18: Default under item 1: without a third-place match the loser of the match before the final is 3rd and nobody is 4th. (settled by default, 2026-12-18)

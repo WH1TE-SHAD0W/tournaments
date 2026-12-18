@@ -13,6 +13,9 @@ import { liveMatchStates } from '../../scoring/live-schema.js';
 import { expectPublicResponse } from '../../public/__tests__/public-fields.js';
 import { publicTablesSchema } from '../../public/schemas.js';
 import type { PublicTableSnapshot } from '../../live/snapshot-schema.js';
+import { adminBoardSchema, type AdminTableSnapshot } from '../../live/admin-board-schema.js';
+import { publicTableSnapshotSchema } from '../../live/snapshot-schema.js';
+import { changeQueue } from '../queue-service.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -77,7 +80,7 @@ describe('TAB-006 AC1: the control room board', () => {
         id: 't01', status: 'in_play', seq: 5,
         current: { matchId: 'm-live', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', sets: [1, 0], points: [3, 4], setIndex: 1 },
       });
-      expect(t1.queue).toEqual([{ matchId: 'm-called', position: 2, called: true, playerA: 'Mária Nováková', playerB: 'Ján Kováč' }]);
+      expect(t1.queue).toEqual([{ matchId: 'm-called', position: 2, called: true, playerA: 'Mária Nováková', playerB: 'Ján Kováč', version: 1 }]);
       expect(body.tables[1]).toEqual({ id: 't02', label: 'Stôl 2', status: 'free', seq: 0, current: null, queue: [] });
     } finally {
       await cleanup();
@@ -110,12 +113,79 @@ describe('TAB-006 AC1: the control room board', () => {
       const app = createApp({ db });
       const cookie = await signIn(db, 'admin@example.test', 'admin');
       const body = (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: PublicTableSnapshot[] };
-      expectPublicResponse(body, publicTablesSchema);
+      // The admin shape is the public one plus each match's version (#902): strict, and no private-data key.
+      expectPublicResponse(body, adminBoardSchema);
       const text = JSON.stringify(body);
       for (const secret of ['Referee Secret', 'device-secret', 'token-hash-secret', 'private@example.test', '+421900111222', 'pin-hash-secret']) {
         expect(text).not.toContain(secret);
       }
       expect(text).not.toMatch(/"(age|sex|phone|email|refereeName|lockDeviceId)"/);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-004 / TAB-006 AC3: the board carries the version of each queued and live match, as the database holds it (#902)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      await db.update(matches).set({ version: 4 }).where(eq(matches.id, 'm-live'));
+      await db.update(matches).set({ version: 7 }).where(eq(matches.id, 'm-called'));
+      const app = createApp({ db });
+      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const body = (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: AdminTableSnapshot[] };
+      expect(adminBoardSchema.safeParse(body).success).toBe(true);
+      expect(body.tables[0]!.current?.version).toBe(4);
+      expect(body.tables[0]!.queue[0]!.version).toBe(7);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-004 AC1: the versions on the board are the ones a queue change accepts, and the board shows the raised one after it (#902)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const D = '00000000-0000-4000-8000-00000000000d';
+      const E = '00000000-0000-4000-8000-00000000000e';
+      await db.insert(players).values([
+        { id: D, name: 'Peter Szabó', age: 30, sex: 'M', personalTokenHash: 'hash-d' },
+        { id: E, name: 'Tomáš Baláž', age: 31, sex: 'M', personalTokenHash: 'hash-e' },
+      ]);
+      await db.insert(matches).values({ id: '00000000-0000-4000-8000-0000000000f1', divisionId: 'd1', round: 3, playerAId: D, playerBId: E, tableId: 't02', queuePosition: 1, status: 'scheduled' });
+      const app = createApp({ db });
+      const cookie = await signIn(db, 'admin@example.test', 'admin');
+      const read = async () => (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: AdminTableSnapshot[] };
+      const before = await read();
+      const called = before.tables[0]!.queue[0]!;
+      const next = before.tables[1]!.queue[0]!;
+      expect(called.matchId).toBe('m-called');
+      // A stale version is refused; the one the board showed is accepted.
+      const stale = await changeQueue(db, { kind: 'move', matchId: next.matchId, version: next.version + 1, toTableId: 't01', toIndex: 1 });
+      expect(stale.ok).toBe(false);
+      const res = await changeQueue(db, { kind: 'move', matchId: next.matchId, version: next.version, toTableId: 't01', toIndex: 1 });
+      expect(res.ok).toBe(true);
+      const after = await read();
+      expect(after.tables[0]!.queue.map((q) => q.matchId)).toEqual(['m-called', '00000000-0000-4000-8000-0000000000f1']);
+      expect(after.tables[0]!.queue[1]!.version).toBeGreaterThan(next.version);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('TAB-006 AC1 / PRV-001 AC2: the public table reads still carry no version (#902)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const app = createApp({ db });
+      const all = await (await app.request('/api/public/tables')).json();
+      const one = await (await app.request('/api/public/tables/t01')).json();
+      expectPublicResponse(all, publicTablesSchema);
+      expectPublicResponse(one, publicTableSnapshotSchema);
+      expect(JSON.stringify([all, one])).not.toContain('"version"');
+      // The public schema itself refuses a version, so a public route can never answer one.
+      const withVersion = { ...(one as PublicTableSnapshot), queue: [{ ...(one as PublicTableSnapshot).queue[0]!, version: 1 }] };
+      expect(publicTableSnapshotSchema.safeParse(withVersion).success).toBe(false);
     } finally {
       await cleanup();
     }

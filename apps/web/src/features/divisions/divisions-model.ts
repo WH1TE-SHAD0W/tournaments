@@ -1,4 +1,5 @@
 import { sortSlovak } from '@/lib/sort';
+import { RpcError } from '@/lib/rpc';
 
 /** A division as the admin divisions list answers it (only the fields this screen uses). */
 export interface AdminDivision {
@@ -8,6 +9,19 @@ export interface AdminDivision {
   maxAge: number;
   sexRule: 'any' | 'male' | 'female';
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
+  /** DIV-005 item 3: the admin's choice under 6 players; null until chosen. */
+  smallDivisionChoice?: SmallDivisionChoice | null;
+}
+
+/** The two layouts a division under 6 players may take (DIV-005 item 3). */
+export type SmallDivisionChoice = 'one_group' | 'straight_to_bracket';
+
+/** DIV-005 item 3: a division with fewer active players than this offers the small-division choice. */
+export const SMALL_DIVISION_LIMIT = 6;
+
+/** True when the admin may choose the small-division layout for this player count (the server refuses it from 6 on). */
+export function offersSmallChoice(playerCount: number): boolean {
+  return playerCount < SMALL_DIVISION_LIMIT;
 }
 
 /** A player as the admin players list answers it, reduced to what this screen needs. */
@@ -158,4 +172,12 @@ export function ruleChange(typed: RuleValues, seen: RuleValues): RuleChange {
   if (typed.maxAge !== seen.maxAge) change.maxAge = typed.maxAge;
   if (typed.sexRule !== seen.sexRule) change.sexRule = typed.sexRule;
   return change;
+}
+
+/**
+ * DIV-005 item 3: the server refuses a draw or a start of a division whose choice is `straight_to_bracket` (409
+ * INVALID_STATE, field smallDivisionChoice) until a bracket can start without groups.
+ */
+export function isSmallChoiceRefusal(error: unknown): boolean {
+  return error instanceof RpcError && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice';
 }

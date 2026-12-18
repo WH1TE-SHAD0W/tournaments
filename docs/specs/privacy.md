@@ -11,7 +11,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-001 Public screens and endpoints show names and results only
 - **Status:** accepted
-- **Delivered by:** #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); other public endpoints remain
+- **Delivered by:** #217 (item 2 for `GET /api/public/tournament`: strict response schema and the reusable field check `apps/server/src/modules/public/__tests__/public-fields.ts`); #313 (item 2 for `GET /api/player?token=`, `publicPlayerPageSchema`); #431 (item 2's test over every public endpoint: `apps/server/src/modules/public/__tests__/public-routes-walk.test.ts` walks the app's registered routes)
 - **Acceptance:**
   1. Public pages, TV mode and public read endpoints show full player names and results.
   2. They never return or show age, sex, phone, email, status other than withdrawn, or any token or

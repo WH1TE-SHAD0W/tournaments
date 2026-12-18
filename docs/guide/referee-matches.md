@@ -81,6 +81,8 @@ of every set, the deciding one included.
 - **Potvrdiť výsledok** stores the result and takes the match off the list: the screen goes back to the list and
   says the match is finished and its result is stored. While the answer is missing, the question says it waits and
   the buttons are off; after 30 seconds it asks you to call the desk, and the same result is sent again.
+  In the playoffs, the stored result also moves the winner into the next bracket match (and a semi-final loser
+  into the match for third place); that match joins a table queue once both its players are known.
 - **Pokračovať v zápase** closes the question and keeps the match open: Undo still works, and the
   button **Potvrdiť výsledok zápasu** under the score opens the question again.
 - If the server refuses the result, the screen says why and the result is not stored. Only a server answer that
