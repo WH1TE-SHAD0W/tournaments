@@ -152,7 +152,7 @@ async function seed(ctx: Ctx, cookie: string) {
 }
 
 /** Values for path parameters, by name; a route whose parameter is not here (or never answers 200) fails the walk. */
-const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'] };
+const PARAMS: Record<string, string[]> = { id: ['tbl-1', 'tbl-2'], tournamentId: ['current'] };
 
 /** Extra query strings per public route, on top of the bare request; filled in once the players are seeded. */
 function queries({ seeded }: Ctx): Record<string, string[]> {
@@ -160,6 +160,10 @@ function queries({ seeded }: Ctx): Record<string, string[]> {
     '/api/public/standings': ['?divisionId=d1', '?divisionId=k1'],
     '/api/public/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova'],
     '/api/public/bracket': ['?divisionId=d1', '?divisionId=k1'],
+    // DSH-001 item 5 (#1028): the same reads under the tournament's id.
+    '/api/public/t/:tournamentId/standings': ['?divisionId=d1', '?divisionId=k1'],
+    '/api/public/t/:tournamentId/matches': ['?filter=playing', '?filter=upcoming', '?filter=finished', '?divisionId=k1', '?q=Kovacova'],
+    '/api/public/t/:tournamentId/bracket': ['?divisionId=d1', '?divisionId=k1'],
     '/api/player': Object.values(seeded).map((p) => `?token=${encodeURIComponent(p.token)}`),
     '/api/register': [`?t=${REG_KEY}`],
   };

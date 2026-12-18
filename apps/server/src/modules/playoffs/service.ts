@@ -66,7 +66,8 @@ async function playoffBegun(db: Db, division: { id: string; stage: string }, any
 async function load(db: Db, divisionId: string): Promise<{ input: ComputeInput; tournamentId: string; bracketMode: BracketMode }> {
   const [division] = await db.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
   if (!division) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-  const settings = await getStandingsSettings(db);
+  // The standings settings of the division's own tournament (ADM-011 item 3).
+  const settings = await getStandingsSettings(db, division.tournamentId);
   const groupRows = await db
     .select({ id: groups.id, name: groups.name, locked: groups.locked })
     .from(groups)
@@ -166,6 +167,7 @@ export async function setQualifiersRule(
     await t.update(divisions).set({ qualifiersMode: input.mode, qualifiersCount: input.count }).where(eq(divisions.id, divisionId));
     await auditService.record(t, {
       who: actor,
+      divisionId,
       what: 'division.qualifiers',
       before: { divisionId, mode: division.qualifiersMode, count: division.qualifiersCount },
       after: { divisionId, mode: input.mode, count: input.count },
@@ -592,6 +594,7 @@ export async function completeDivision(
     await divisionsService.updateDivisionStage(t, divisionId, { stage: 'completed' }, actor);
     await auditService.record(t, {
       who: actor,
+      tournamentId: division.tournamentId,
       what: 'playoffs.complete',
       before: { divisionId, stage: 'playoffs' },
       after: { divisionId, stage: 'completed', placings: outcome.placings },

@@ -35,10 +35,11 @@ export function getTableChannel(tableId: string): string {
   return `table_${tableId}`;
 }
 
-function buildLiveEvent(table: string, seq: number, event: LiveEventInput): LiveEvent {
+function buildLiveEvent(tournament: string, table: string, seq: number, event: LiveEventInput): LiveEvent {
   if (event.kind === 'score') {
     return {
       kind: 'score',
+      tournament,
       table,
       seq,
       match: event.match,
@@ -52,6 +53,7 @@ function buildLiveEvent(table: string, seq: number, event: LiveEventInput): Live
 
   return {
     kind: 'refresh',
+    tournament,
     table,
     seq,
     what: event.what,
@@ -84,14 +86,15 @@ export async function emit(
       eventSeq: sql`${tables.eventSeq} + 1`,
     })
     .where(eq(tables.id, table))
-    .returning({ eventSeq: tables.eventSeq });
+    .returning({ eventSeq: tables.eventSeq, tournamentId: tables.tournamentId });
 
   if (updated.length === 0) {
     throw new AppError(404, ERROR_CODES.NOT_FOUND, 'table');
   }
 
   const nextSeq = updated[0].eventSeq;
-  const liveEvent = buildLiveEvent(table, nextSeq, event);
+  // LIV-002 item 5: every event names its tournament, read in the same UPDATE as the sequence number.
+  const liveEvent = buildLiveEvent(updated[0].tournamentId, table, nextSeq, event);
   const payload = JSON.stringify(liveEvent);
 
   if (Buffer.byteLength(payload, 'utf8') >= MAX_PG_NOTIFY_BYTES) {

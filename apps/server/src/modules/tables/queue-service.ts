@@ -6,6 +6,7 @@ import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import type { DbTransaction } from '../../lib/events.js';
 import { auditService } from '../audit/service.js';
 import { emitQueueChanged } from '../live/service.js';
+import { divisions } from '../divisions/schema.js';
 import { matches, type Match } from '../scoring/schema.js';
 import {
   MatchConflictError,
@@ -130,9 +131,15 @@ async function applyChange(
   const byId = new Map(onTables.map((m) => [m.id, m]));
   for (const n of named) {
     if (byId.has(n.id)) continue;
-    const [row] = await tx.select().from(matches).where(eq(matches.id, n.id)).limit(1);
-    if (!row) throw new AppError(404, ERROR_CODES.NOT_FOUND);
-    byId.set(row.id, row);
+    // ADM-011 item 4: a match of another tournament is unknown here, so its state is never answered.
+    const [found] = await tx
+      .select({ match: matches })
+      .from(matches)
+      .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+      .where(and(eq(matches.id, n.id), eq(divisions.tournamentId, tournamentId)))
+      .limit(1);
+    if (!found) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    byId.set(found.match.id, found.match);
   }
 
   for (const n of named) {

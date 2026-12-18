@@ -621,6 +621,7 @@ async function dealIntoQueues(
     affected.add(c.toTableId);
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
+      tournamentId,
       what: c.reason === 'take' ? 'group.take_table' : 'group.assign_table',
       before: { groupId: c.groupId, tableId: c.fromTableId },
       after: { groupId: c.groupId, tableId: c.toTableId },
@@ -755,6 +756,7 @@ export async function confirmPendingMoves(
   if (dealt.assigned.length > 0 || swap.swapped.length > 0) {
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
+      tournamentId,
       what: 'queue.confirm_pending',
       before: { version },
       after: { refills: dealt.assigned.length, swaps: swap.swapped.length, tableIds: affectedTableIds },
@@ -847,6 +849,7 @@ export const tablesService = {
 
       await auditService.record(tx as unknown as Db, {
         who: actorWho,
+        tournamentId: tournId,
         what: 'table.create',
         before: {},
         after: created as unknown as Record<string, unknown>,
@@ -902,6 +905,7 @@ export const tablesService = {
 
       await auditService.record(tx as unknown as Db, {
         who: actorWho,
+        tournamentId: found.tournamentId,
         what: 'table.update',
         before: before as unknown as Record<string, unknown>,
         after: updated as unknown as Record<string, unknown>,
@@ -964,6 +968,7 @@ export const tablesService = {
 
       await auditService.record(tx as unknown as Db, {
         who: actorWho,
+        tournamentId: table.tournamentId,
         what: 'table.delete',
         before: table as unknown as Record<string, unknown>,
         after: {},

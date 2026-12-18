@@ -9,6 +9,27 @@ export interface AuditRecordInput {
   after?: Record<string, unknown> | null;
   matchId?: string | null;
   playerId?: string | null;
+  /**
+   * The tournament the entry is about (ADM-011 item 5). Left out, it is the tournament of the entry's match,
+   * else of its player, read in the same INSERT; an entry with neither (a platform entry such as a sign-up,
+   * ADM-009 item 4) has none. A route that acts on a tournament without a match or player passes it.
+   */
+  tournamentId?: string | null;
+  /** Only to find the tournament when no match or player is named (not stored): the division the entry is about. */
+  divisionId?: string | null;
+}
+
+/** The tournament of `entry`: given, or read from its match, then its player, inside the INSERT (no extra round trip). */
+function entryTournament(entry: AuditRecordInput): string | SQL | null {
+  if (entry.tournamentId) return entry.tournamentId;
+  const reads: SQL[] = [];
+  if (entry.matchId) {
+    reads.push(sql`(SELECT d.tournament_id FROM matches m JOIN divisions d ON d.id = m.division_id WHERE m.id = ${entry.matchId})`);
+  }
+  if (entry.playerId) reads.push(sql`(SELECT p.tournament_id FROM players p WHERE p.id = ${entry.playerId})`);
+  if (entry.divisionId) reads.push(sql`(SELECT d.tournament_id FROM divisions d WHERE d.id = ${entry.divisionId})`);
+  if (reads.length === 0) return null;
+  return reads.length === 1 ? reads[0] : sql`COALESCE(${sql.join(reads, sql`, `)})`;
 }
 
 const SENSITIVE_KEYS = ['token', 'pin', 'registrationKey', 'regKey', 'secret', 'password', 'key'];
@@ -51,6 +72,7 @@ export function createAuditService(): AuditService {
       const sanitizedAfter = entry.after ? redactObject(entry.after) : undefined;
 
       await txOrDb.insert(auditEntries).values({
+        tournamentId: entryTournament(entry),
         who: entry.who,
         what: entry.what,
         before: sanitizedBefore ?? null,
@@ -65,6 +87,8 @@ export function createAuditService(): AuditService {
 export const auditService = createAuditService();
 
 export interface AuditListFilters {
+  /** ADM-011 item 5: only this tournament's entries. Left out (the old mount, platform admins), every entry. */
+  tournamentId?: string;
   matchId?: string;
   playerId?: string;
   kind?: string;
@@ -82,6 +106,7 @@ export interface AuditListResult {
 /** ADM-005 AC2: newest first, paged; ties on created_at broken by id so pages are stable. */
 export async function listAuditEntries(db: Db, filters: AuditListFilters): Promise<AuditListResult> {
   const conditions: SQL[] = [];
+  if (filters.tournamentId) conditions.push(eq(auditEntries.tournamentId, filters.tournamentId));
   if (filters.matchId) conditions.push(eq(auditEntries.matchId, filters.matchId));
   if (filters.playerId) conditions.push(eq(auditEntries.playerId, filters.playerId));
   if (filters.kind) conditions.push(eq(auditEntries.what, filters.kind));

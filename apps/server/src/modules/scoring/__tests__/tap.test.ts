@@ -85,7 +85,7 @@ describe('SCO-005 / LIV-001 / LIV-003: applying a tap', () => {
       const [row] = await db.select().from(matches).where(eq(matches.id, f.id));
       expect(row.version).toBe(1);
       await new Promise((r) => setTimeout(r, 150));
-      expect(notes).toEqual([{ kind: 'score', table: 't1', seq: 1, match: f.id, sets: [0, 0], points: [0, 1], server: 'A', setIndex: 0, timeoutEndsAt: null }]);
+      expect(notes).toEqual([{ kind: 'score', tournament: expect.any(String), table: 't1', seq: 1, match: f.id, sets: [0, 0], points: [0, 1], server: 'A', setIndex: 0, timeoutEndsAt: null }]);
       expect((await db.select().from(tables).where(eq(tables.id, 't1')))[0].eventSeq).toBe(1);
       listener.release();
     } finally {

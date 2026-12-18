@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { requireInTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 import { MatchBusyError } from '../scoring/lock-constants.js';
 import { listOpenFlags, raiseFlagBodySchema, raiseFlag, resolveFlag } from './service.js';
 
@@ -52,9 +53,9 @@ export function createIssueFlagAdminRoutes(db: Db) {
   return new Hono()
     .get('/', async (c) => {
       c.header('Cache-Control', 'no-store');
-      return c.json({ flags: await listOpenFlags(db) });
+      return c.json({ flags: await listOpenFlags(db, routeTournamentId(c)) });
     })
-    .post('/:id/resolve', idempotency, async (c) => {
+    .post('/:id/resolve', validateRequest({ param: flagIdParamSchema }), requireInTournament(db, 'flag', 'id'), idempotency, async (c) => {
       const email = adminEmailOf(c);
       const parsed = flagIdParamSchema.safeParse({ id: c.req.param('id') });
       if (!parsed.success) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'id');

@@ -88,6 +88,7 @@ export async function storeDivisionPlacings(
   }
   await auditService.record(t, {
     who: actor,
+    divisionId,
     what: 'playoffs.final_placings',
     before: { divisionId, placings: before },
     after: { divisionId, placings: after },

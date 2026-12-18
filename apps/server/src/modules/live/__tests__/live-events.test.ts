@@ -7,6 +7,7 @@ describe('LIV-002: LiveEvent types shared with SPA', () => {
   it('LIV-002 AC1 & AC2: LiveEvent types cover score and refresh events matching architecture spec', () => {
     const scoreEvent: LiveEvent = {
       kind: 'score',
+      tournament: 'trn1',
       table: 'table-1',
       seq: 1,
       match: 'match-1',
@@ -19,6 +20,7 @@ describe('LIV-002: LiveEvent types shared with SPA', () => {
 
     const refreshEvent: LiveEvent = {
       kind: 'refresh',
+      tournament: 'trn1',
       table: 'table-1',
       seq: 2,
       what: 'match',

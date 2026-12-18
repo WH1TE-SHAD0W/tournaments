@@ -4,6 +4,7 @@ import { listAuditEntries } from './service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import type { Db } from '../../lib/db.js';
+import { routeTournamentId } from '../../lib/tournament-scope.js';
 
 export const auditListQuerySchema = z.object({
   matchId: z.string().uuid().optional(),
@@ -17,7 +18,8 @@ export function createAuditRoutes(db: Db) {
   return new Hono().get('/', validateRequest({ query: auditListQuerySchema }), async (c) => {
     try {
       const query = auditListQuerySchema.parse(c.req.query());
-      return c.json(await listAuditEntries(db, query));
+      // ADM-011 item 5: under a tournament only its entries; the old mount (platform admins) reads them all.
+      return c.json(await listAuditEntries(db, { ...query, tournamentId: routeTournamentId(c) }));
     } catch {
       return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
     }

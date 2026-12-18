@@ -4,6 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
+import { requireInTournament } from '../../lib/tournament-scope.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
@@ -240,6 +241,8 @@ export function createAdminMatchRoutes(db: Db) {
   return new Hono().post(
     '/:id/takeover',
     requireAdmin,
+    // ADM-011 item 4: a match of another tournament is 404, as an unknown one.
+    requireInTournament(db, 'match', 'id'),
     idempotent,
     validateRequest({ body: adminTakeoverBodySchema }),
     async (c) => {

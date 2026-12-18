@@ -223,9 +223,9 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       expect((await tableRow(db, 't1')).status).toBe('free');
       await until(() => listener!.notes.length >= 3);
       expect(listener.notes).toEqual([
-        { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
-        { kind: 'refresh', what: 'standings', table: 't1', seq: 3 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'table', table: 't1', seq: 1 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 2 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't1', seq: 3 },
       ]);
       const audits = await finishAudits(db, m.id);
       expect(audits).toHaveLength(1);
@@ -599,10 +599,10 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
       await until(() => listener.notes.length >= 4);
       // The table is freed, the next match is called (its match event comes from the refill), then the finish sends its match and standings.
       expect(listener.notes).toEqual([
-        { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
-        { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
-        { kind: 'refresh', what: 'match', table: 't1', seq: 3 },
-        { kind: 'refresh', what: 'standings', table: 't1', seq: 4 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'table', table: 't1', seq: 1 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 2 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 3 },
+        { kind: 'refresh', tournament: expect.any(String), what: 'standings', table: 't1', seq: 4 },
       ]);
       listener.release();
     } finally {
@@ -623,9 +623,9 @@ describe('SCO-007 AC2 / LIV-007 AC2: finishing a match', () => {
         await until(() => listener.notes.length >= 3);
         // A playoff match changes the bracket; the group standings are not sent for it.
         expect(listener.notes).toEqual([
-          { kind: 'refresh', what: 'table', table: 't1', seq: 1 },
-          { kind: 'refresh', what: 'match', table: 't1', seq: 2 },
-          { kind: 'refresh', what: 'bracket', table: 't1', seq: 3 },
+          { kind: 'refresh', tournament: expect.any(String), what: 'table', table: 't1', seq: 1 },
+          { kind: 'refresh', tournament: expect.any(String), what: 'match', table: 't1', seq: 2 },
+          { kind: 'refresh', tournament: expect.any(String), what: 'bracket', table: 't1', seq: 3 },
         ]);
       } finally {
         listener.release();

@@ -3,7 +3,7 @@ import { parseServerMessage } from './protocol';
 
 const event = (what: unknown) => ({
   type: 'event',
-  event: { kind: 'refresh', table: 't1', seq: 3, what },
+  event: { kind: 'refresh', tournament: 'trn1', table: 't1', seq: 3, what },
 });
 
 describe('LIV-002: frames from the hub', () => {
@@ -11,7 +11,7 @@ describe('LIV-002: frames from the hub', () => {
     const msg = parseServerMessage(JSON.stringify(event('something-new')));
     expect(msg).toEqual({
       type: 'event',
-      event: { kind: 'refresh', table: 't1', seq: 3, what: 'stage' },
+      event: { kind: 'refresh', tournament: 'trn1', table: 't1', seq: 3, what: 'stage' },
     });
   });
 

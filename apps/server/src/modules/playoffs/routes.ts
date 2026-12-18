@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
+import { requireInTournament } from '../../lib/tournament-scope.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
 import { MatchBusyError } from '../scoring/service.js';
@@ -20,6 +21,9 @@ function actorOf(c: Context): string {
 export function createPlayoffsRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
   const app = new Hono();
+  // ADM-011 item 4: under a tournament, a division of another tournament is 404, as an unknown one. It runs before
+  // each route's idempotency middleware, so a refused request stores nothing.
+  app.use('/:divisionId/*', requireInTournament(db, 'division', 'divisionId'));
 
   // BRK-002 AC1: qualifiers in seed order, cut line and open ties; provisional until the group stage ends.
   app.get('/:divisionId/qualifiers', validateRequest({ param: divisionParamSchema }), async (c) => {

@@ -20,7 +20,7 @@ afterAll(async () => {
 const quiet = createLogger(() => undefined);
 
 function event(table: string, seq: number): LiveEvent {
-  return { kind: 'refresh', table, seq, what: 'queue' };
+  return { kind: 'refresh', tournament: 'trn1', table, seq, what: 'queue' };
 }
 
 async function notify(table: string, seq: number): Promise<void> {

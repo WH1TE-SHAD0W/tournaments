@@ -7,6 +7,7 @@ import { moveGroup, readBoardGroups } from './group-move.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
+import { requireInTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { adminBoardSchema, getAdminTablesBoard } from '../live/service.js';
 
@@ -34,7 +35,8 @@ export function createTablesRoutes(db: Db) {
 
   // Admin list of tables
   app.get('/', async (c) => {
-    const tournamentId = c.req.query('tournamentId') || undefined;
+    // Under a tournament (ADM-011 item 3) its own tables only; the old mount keeps its `tournamentId` query.
+    const tournamentId = routeTournamentId(c) ?? (c.req.query('tournamentId') || undefined);
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });
@@ -45,13 +47,14 @@ export function createTablesRoutes(db: Db) {
   // admin shape is checked here, so nothing beyond it is ever answered. Public routes keep the public snapshot.
   // Each table also lists its groups in the order it plays them (TAB-007 item 2).
   app.get('/board', async (c) => {
-    const board = await getAdminTablesBoard(db);
-    const groupsByTable = await readBoardGroups(db);
+    const scope = routeTournamentId(c);
+    const board = await getAdminTablesBoard(db, undefined, scope);
+    const groupsByTable = await readBoardGroups(db, scope);
     return c.json(adminBoardSchema.parse({ tables: board.tables.map((t) => ({ ...t, groups: groupsByTable.get(t.id) ?? [] })) }));
   });
 
   // Tap-to-confirm (TAB-003 item 4): the refills and swaps waiting for the admin, with the version to confirm them.
-  app.get('/pending-moves', async (c) => c.json(await tablesService.pendingMoves(db)));
+  app.get('/pending-moves', async (c) => c.json(await tablesService.pendingMoves(db, { tournamentId: routeTournamentId(c) })));
 
   // The admin confirms the pending refills and swaps they saw; a list that changed since is 409 STALE_VERSION.
   app.post(
@@ -60,7 +63,7 @@ export function createTablesRoutes(db: Db) {
     validateRequest({ body: confirmPendingSchema }),
     async (c) => {
       const input = confirmPendingSchema.parse(await readJson(c));
-      return c.json(await tablesService.confirmPending(db, input.version, { actorWho: actorOf(c) }));
+      return c.json(await tablesService.confirmPending(db, input.version, { tournamentId: routeTournamentId(c), actorWho: actorOf(c) }));
     }
   );
 
@@ -71,7 +74,9 @@ export function createTablesRoutes(db: Db) {
     validateRequest({ body: createTableSchema }),
     async (c) => {
       const input = createTableSchema.parse(await readJson(c));
-      const created = await tablesService.createTable(db, input, actorOf(c));
+      // A table is created in the route's tournament; a `tournamentId` in the body counts only on the old mount.
+      const scope = routeTournamentId(c);
+      const created = await tablesService.createTable(db, scope ? { ...input, tournamentId: scope } : input, actorOf(c));
       return c.json(created, 201);
     }
   );
@@ -85,7 +90,7 @@ export function createTablesRoutes(db: Db) {
       const input = queueChangeSchema.parse(await readJson(c));
       const actor = actorOf(c);
       try {
-        const result = await changeQueue(db, input, actor);
+        const result = await changeQueue(db, input, actor, routeTournamentId(c));
         if (!result.ok) return c.json(result.body, result.status);
         return c.json(result.value);
       } catch (err) {
@@ -105,7 +110,7 @@ export function createTablesRoutes(db: Db) {
     async (c) => {
       const input = groupMoveSchema.parse(await readJson(c));
       try {
-        return c.json(await moveGroup(db, input, actorOf(c)));
+        return c.json(await moveGroup(db, input, actorOf(c), routeTournamentId(c)));
       } catch (err) {
         if (err instanceof QueueChangeRefusedError) return c.json({ code: err.code, reason: err.reason }, 409);
         throw err;
@@ -118,6 +123,8 @@ export function createTablesRoutes(db: Db) {
     '/:id',
     // The id is checked before the idempotency middleware stores the path (a NUL cannot be stored).
     validateRequest({ param: tableIdParamSchema }),
+    // ADM-011 item 4: another tournament's table is 404, as an unknown one.
+    requireInTournament(db, 'table', 'id'),
     idempotency,
     validateRequest({ body: updateTableSchema }),
     async (c) => {
@@ -132,6 +139,8 @@ export function createTablesRoutes(db: Db) {
   app.delete(
     '/:id',
     validateRequest({ param: tableIdParamSchema }),
+    // ADM-011 item 4: another tournament's table is 404, as an unknown one.
+    requireInTournament(db, 'table', 'id'),
     idempotency,
     async (c) => {
       const id = c.req.param('id');
