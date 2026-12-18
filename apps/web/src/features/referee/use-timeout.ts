@@ -75,6 +75,7 @@ export function useTimeout({
   nextSeq,
   idle,
   seqUsed,
+  listedEndsAt,
 }: {
   matchId: string;
   /** The match version the screen confirmed; undefined until the list has been read. */
@@ -84,10 +85,21 @@ export function useTimeout({
   /** True when the screen may take a live action now (no tap waits, nothing is out). */
   idle: boolean;
   seqUsed: (seq: number) => void;
+  /**
+   * The running timeout's end as the first list of this screen shows it (SCO-013 AC4): undefined until that list has
+   * arrived, then the list's end or null. A phone reloaded during a timeout counts down from it; it is read once.
+   */
+  listedEndsAt?: string | null;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [endsAt, setEndsAt] = useState<string | null>(null);
+  // Read once, from the first list (the state is adjusted while rendering, not in an effect).
+  const [resumed, setResumed] = useState(false);
+  if (!resumed && listedEndsAt !== undefined) {
+    setResumed(true);
+    if (listedEndsAt !== null) setEndsAt(listedEndsAt);
+  }
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<TimeoutError | null>(null);
   const [canRetry, setCanRetry] = useState(false);

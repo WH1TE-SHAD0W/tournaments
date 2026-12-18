@@ -11,7 +11,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-001 Advancing to the playoffs
 - **Status:** accepted
-- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); items 1 and 2 wait for their issues (#406, #416, #428)
+- **Delivered by:** item 3 server side by #412 (`confirmBracket` in `apps/server/src/modules/playoffs/service.ts`, through `updateDivisionStage` of the divisions service); item 1 server side by #406 (`groupStageState` in `packages/rules/src/groupStage.ts`; `GET /api/admin/playoffs/:divisionId/group-stage`, the bracket preview closed (blocker `group_stage_incomplete`) and the confirmation refused (409 `INVALID_STATE`, field `group_stage_incomplete`) in `apps/server/src/modules/playoffs/groupStage.ts`); forcing (item 1's other half, item 2) waits for #416 and #428
 - **Acceptance:**
   1. When all group matches of a division are complete, or the admin forces completion, the admin can
      open the bracket preview.
@@ -22,7 +22,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-002 Qualifiers and the cut line
 - **Status:** accepted
-- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue
+- **Delivered by:** server side of item 1: #353 (`apps/server/src/modules/playoffs`: the result, the rule and the recorded seed draw); item 1 admin screen by #934 (`apps/web/src/features/playoffs/QualifierRuleForm.tsx`, per group or a total on the bracket preview); item 2 on the public Groups tab by #895 (`GET /api/public/standings` carries the qualifiers); item 2 in the admin preview by #413 (`apps/web/src/features/playoffs/QualifiersPanel.tsx`); item 2 in TV mode waits for its issue
 - **Acceptance:**
   1. The admin sets how many advance per group (default 2) or a total for the division; qualifiers
      follow RUL-009.

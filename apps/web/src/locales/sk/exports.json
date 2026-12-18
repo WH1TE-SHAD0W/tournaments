@@ -31,6 +31,33 @@
         "cancelled": "Zrušený"
       },
       "setInProgress": "prebieha"
+    },
+    "placings": {
+      "filename": "umiestnenia",
+      "headers": {
+        "division": "Kategória",
+        "place": "Umiestnenie",
+        "name": "Meno"
+      }
+    },
+    "document": {
+      "brand": "RALLY"
+    },
+    "results": {
+      "filename": "vysledky",
+      "title": "Výsledky",
+      "placingsHeading": "Konečné poradie",
+      "headers": {
+        "place": "Miesto",
+        "name": "Meno"
+      },
+      "place": "{{place}}."
+    },
+    "diplomas": {
+      "filename": "diplomy",
+      "title": "Diplom",
+      "place": "za {{place}}. miesto",
+      "division": "v kategórii {{division}}"
     }
   }
 }

@@ -39,8 +39,8 @@ export type OutcomeAnswer<T> =
 /** Longest wait for one answer before it counts as lost (the same request id is then sent again). */
 export const OUTCOME_TIMEOUT_MS = 8_000;
 
-/** The routes that answer with this helper: the walkover and the issue flag (SCO-010), the retirement (SCO-010 item 2), the timeout (SCO-009) and the takeover (SCO-004). */
-export type MatchOutcomePath = "walkover" | "flag" | "retire" | "takeover" | "timeout/start" | "timeout/cancel";
+/** The routes that answer with this helper: the walkover and the issue flag (SCO-010), the retirement (SCO-010 item 2), the timeout (SCO-009) and the takeover (SCO-004) and the correction of a completed match's sets (SCO-012 items 1 and 2). */
+export type MatchOutcomePath = "walkover" | "flag" | "retire" | "takeover" | "timeout/start" | "timeout/cancel" | "correct";
 
 /**
  * One POST to `/api/referee/matches/:id/<path>` with the request id in `X-Request-ID`. The answer is classed like the tap's

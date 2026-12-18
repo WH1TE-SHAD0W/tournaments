@@ -7,7 +7,7 @@ import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
 import { getDeviceId } from "@/lib/device";
 import { RpcError, RpcNetworkError } from "@/lib/rpc";
-import { refereeMatchesKey, type RefereeMatch, type RefereeMatches } from "./matches-query";
+import { refereeMatchesKey, type RefereeCompletedMatch, type RefereeMatch, type RefereeMatches } from "./matches-query";
 import { buildListModel, rowKind, type ListRow } from "./list-model";
 import { rememberRefereeName } from "./referee-name";
 import { clearStoredResult, peekStoredResult } from "./finish-notice";
@@ -15,6 +15,7 @@ import { clearVisitNotice, peekVisitNotice } from "./visit-notice";
 import { RefereeShell } from "./RefereeShell";
 import { StartSheet } from "./StartSheet";
 import { WalkoverSheet } from "./WalkoverSheet";
+import { CorrectionSheet } from "./CorrectionSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
 import { useRefereeMatches } from "./use-referee-matches";
 
@@ -47,6 +48,11 @@ function findMatch(data: RefereeMatches | undefined, id: string): RefereeMatch |
   return [...data.tables.flatMap((tb) => tb.matches), ...data.rest].find((m) => m.id === id);
 }
 
+/** The sets a side has won in a completed match (SCO-012): the sets whose points that side took. */
+function setsWon(match: RefereeCompletedMatch, side: "A" | "B"): number {
+  return match.sets.filter((s) => (side === "A" ? s.pointsA > s.pointsB : s.pointsB > s.pointsA)).length;
+}
+
 function tableLabelOf(data: RefereeMatches | undefined, id: string): string | null {
   return buildListModel(data).tables.find((tb) => tb.rows.some((r) => r.match.id === id))?.label ?? null;
 }
@@ -61,6 +67,8 @@ export function RefereeMatchList() {
   const [walkoverId, setWalkoverId] = useState<string | null>(null);
   // The match whose lock this phone takes over (SCO-004 AC2): a live or expired match another phone holds.
   const [takeoverId, setTakeoverId] = useState<string | null>(null);
+  // The completed match whose set score is being corrected (SCO-012 items 1 and 2), read from the list so its version is the list's.
+  const [correctionId, setCorrectionId] = useState<string | null>(null);
   // The success line of an outcome (a walkover recorded): a status for the referee, not an alert.
   const [statusNotice, setStatusNotice] = useState("");
   const [notice, setNotice] = useState("");
@@ -76,6 +84,7 @@ export function RefereeMatchList() {
   const model = useMemo(() => buildListModel(query.data), [query.data]);
   const walkoverMatch = walkoverId ? findMatch(query.data, walkoverId) ?? null : null;
   const walkoverTable = walkoverId ? tableLabelOf(query.data, walkoverId) : null;
+  const correctionMatch = correctionId ? query.data?.completed?.find((m) => m.id === correctionId) ?? null : null;
   // A walkover for a match the list no longer has is not shown; the list says so until another row is opened.
   const walkoverGone = Boolean(walkoverId && query.data && !walkoverMatch);
   const takeoverMatch = takeoverId ? findMatch(query.data, takeoverId) ?? null : null;
@@ -260,6 +269,26 @@ export function RefereeMatchList() {
             <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>{model.rest.map(row)}</ul>
           </section>
         )}
+        {(query.data?.completed?.length ?? 0) > 0 && (
+          <section className="ref-table-section" aria-label={t("correction.section_heading")}>
+            <div className="ref-table-section-head"><h2>{t("correction.section_heading")}</h2></div>
+            <p className="ref-list-note">{t("correction.section_hint")}</p>
+            <ul className="ref-match-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {query.data?.completed?.map((m) => (
+                <li key={m.id}>
+                  <article className="ref-current-match">
+                    <div className="ref-match-card-head"><span>{[m.divisionName, m.groupName].filter(Boolean).join(" · ")}</span></div>
+                    <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{setsWon(m, "A")}</b></div>
+                    <div className="ref-player-line"><strong>{m.playerB.name}</strong><b>{setsWon(m, "B")}</b></div>
+                    <button type="button" className="ref-takeover-button" onClick={() => { setStatusNotice(""); setNotice(""); setCorrectionId(m.id); }}>
+                      {t("correction.open")}
+                    </button>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </section>
 
       {selectedMatch && (
@@ -291,6 +320,19 @@ export function RefereeMatchList() {
             setNotice(text);
           }}
           onClose={() => setTakeoverId(null)}
+        />
+      )}
+
+      {correctionMatch && (
+        <CorrectionSheet
+          key={correctionMatch.id}
+          match={correctionMatch}
+          onClose={() => setCorrectionId(null)}
+          onDone={(text, tone) => {
+            setCorrectionId(null);
+            if (tone === "status") setStatusNotice(text);
+            else setNotice(text);
+          }}
         />
       )}
 
