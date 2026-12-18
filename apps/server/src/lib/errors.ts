@@ -23,6 +23,8 @@ export const ERROR_CODES = {
   MATCH_LOCKED: 'MATCH_LOCKED',
   STALE_VERSION: 'STALE_VERSION',
   INVALID_STATE: 'INVALID_STATE',
+  /** A correction that would change the winner of a match later matches depend on (SCO-012 item 3 is not built): not the stage-over refusal. */
+  CORRECTION_WINNER_BLOCKED: 'CORRECTION_WINNER_BLOCKED',
   NOTHING_TO_UNDO: 'NOTHING_TO_UNDO',
   ORDER_UNKNOWN: 'ORDER_UNKNOWN',
   RATE_LIMITED: 'RATE_LIMITED',

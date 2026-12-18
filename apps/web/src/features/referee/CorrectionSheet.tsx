@@ -13,15 +13,15 @@ import "./referee-outcome.css";
 type CorrectReply = { correct: { version: number; status: "completed"; winner: "A" | "B"; sets: [number, number] } };
 type SetScore = { pointsA: number; pointsB: number };
 
-/** The reason is 1 to 200 characters (the server's limit, SCO-012 AC2); the score is a whole number from 0 to 30 (the prototype's range). */
-const REASON_MAX = 200;
+/** A point count is a whole number from 0 to 30 (the prototype's range); the server checks the set rules (RUL-001). */
 const POINTS_MAX = 30;
 
 /**
  * SCO-012 items 1 and 2: the referee corrects the score of one set of a completed match while its stage is open. Port of the
- * prototype's `sheet === "correction"` ("Opraviť skóre setu", "DÔVOD OPRAVY", "Uložiť opravu"). The whole list of sets is sent
- * with the one set changed; the server answers with the new result. A failed send keeps every typed value, and a retry of the
- * same correction keeps its request id, so a stored answer comes back and nothing is applied twice.
+ * prototype's `sheet === "correction"` ("Opraviť skóre setu", "Uložiť opravu"). The prototype's "DÔVOD OPRAVY" field is left out:
+ * no requirement asks for a reason, and free text cannot be anonymised (PRV-004). The whole list of sets is sent with the one
+ * set changed; the server answers with the new result. A failed send keeps every typed value, and a retry of the same
+ * correction keeps its request id, so a stored answer comes back and nothing is applied twice.
  */
 export function CorrectionSheet({
   match,
@@ -40,7 +40,6 @@ export function CorrectionSheet({
   const [setIndex, setSetIndex] = useState(0);
   const [scoreA, setScoreA] = useState(String(match.sets[0]?.pointsA ?? 0));
   const [scoreB, setScoreB] = useState(String(match.sets[0]?.pointsB ?? 0));
-  const [reason, setReason] = useState("");
   const [name, setName] = useState(getRememberedRefereeName);
   const [fieldError, setFieldError] = useState("");
   const [sending, setSending] = useState(false);
@@ -64,13 +63,8 @@ export function CorrectionSheet({
     event?.preventDefault();
     if (busy.current) return;
     const cleanName = name.trim();
-    const cleanReason = reason.trim();
     if (cleanName.length < 1 || cleanName.length > 40) {
       setFieldError(t("start.error_name"));
-      return;
-    }
-    if (cleanReason.length < 1 || cleanReason.length > REASON_MAX) {
-      setFieldError(t("correction.reason_error"));
       return;
     }
     const a = Number(scoreA);
@@ -81,7 +75,7 @@ export function CorrectionSheet({
       return;
     }
     const sets: SetScore[] = match.sets.map((s, i) => (i === setIndex ? { pointsA: a, pointsB: b } : { pointsA: s.pointsA, pointsB: s.pointsB }));
-    const key = JSON.stringify({ sets, reason: cleanReason, name: cleanName, version: match.version });
+    const key = JSON.stringify({ sets, name: cleanName, version: match.version });
     if (pending.current?.key !== key) pending.current = { key, requestId: randomRequestId() };
     const requestId = pending.current.requestId;
     busy.current = true;
@@ -91,7 +85,6 @@ export function CorrectionSheet({
     const answer: OutcomeAnswer<CorrectReply> = await postMatchOutcome<CorrectReply>(match.id, "correct", requestId, {
       version: match.version,
       refereeName: cleanName,
-      reason: cleanReason,
       sets,
     });
     busy.current = false;
@@ -122,6 +115,11 @@ export function CorrectionSheet({
     }
     if (answer.code === "INVALID_STATE" || answer.code === "NOT_FOUND") {
       onDone(t("correction.not_possible"), "alert");
+      return;
+    }
+    if (answer.code === "CORRECTION_WINNER_BLOCKED") {
+      // The match is still open for a correction, but this one would change its winner: the referee is told why and keeps the input.
+      setError(t("correction.winner_blocked"));
       return;
     }
     if (answer.code === "VALIDATION_ERROR") {
@@ -170,18 +168,6 @@ export function CorrectionSheet({
               <input id="ref-correction-score-b" type="number" inputMode="numeric" min={0} max={POINTS_MAX} value={scoreB} disabled={sending} onChange={(event) => { setScoreB(event.target.value); setFieldError(""); }} />
             </label>
           </div>
-          <label className="ref-label" htmlFor="ref-correction-reason">
-            {t("correction.reason_label")}
-            <textarea
-              id="ref-correction-reason"
-              maxLength={REASON_MAX}
-              placeholder={t("correction.reason_placeholder")}
-              value={reason}
-              disabled={sending}
-              onChange={(event) => { setReason(event.target.value); setFieldError(""); }}
-            />
-          </label>
-
           <label className="ref-label" htmlFor="ref-correction-name">{t("start.name_label")}</label>
           <input
             id="ref-correction-name"

@@ -109,15 +109,15 @@ of every set, the deciding one included.
 
 **Opraviť skóre (SCO-012).** A finished match can still be corrected while its stage is open. Its games are in the list
 under **Dokončené zápasy**, with the sets won. Tap **Opraviť skóre** on the match, choose the set, change its points
-(whole numbers from 0 to 30), write the reason in **DÔVOD OPRAVY**, type your name and tap **Uložiť opravu**. The
-list says the correction is saved, and the match shows the new result. Each correction is recorded with your name,
-the time, the old and the new sets and the reason.
+(whole numbers from 0 to 30), type your name and tap **Uložiť opravu**. The list says the correction is saved, and
+the match shows the new result. Each correction is recorded with your name, the time, and the old and the new sets.
 
 - A correction is refused once the admin has finished the stage (the group stage, or the playoffs for a playoff match).
   The screen then says the correction is not possible, and the list is read again.
 - If the answer does not come, the screen keeps what you typed and **Odoslať znova** sends the same correction again.
   A correction that was already saved is not saved twice.
-- If the result changes who advances, the screen does not show the knock-on effect yet: it waits for a later update.
+- If the correction would change the winner of a match that later matches depend on, the screen says so in its own
+  line and keeps what you typed. The knock-on effect on who advances is not shown yet: it waits for a later update.
 
 **Offline taps (SCO-013).** A tap is shown at once and counts on the phone, but the server counts it only when
 it answers. While taps wait for the server, the scoring screen shows the badge **Offline · bez synchronizácie** and

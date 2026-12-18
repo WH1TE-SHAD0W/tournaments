@@ -28,13 +28,13 @@ async function setup(db: TestDb) {
   return { app, cookie };
 }
 
-async function completedMatch(db: TestDb, stage: 'group' | 'playoff', sets: [number, number][]): Promise<{ id: string; a: string; b: string }> {
+async function completedMatch(db: TestDb, stage: 'group' | 'playoff', sets: [number, number][], divisionId = 'div-a'): Promise<{ id: string; a: string; b: string }> {
   const [pa] = await db.insert(players).values({ name: 'Jozef Horváth', age: 30, sex: 'M', email: `a${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
   const [pb] = await db.insert(players).values({ name: 'Mária Kováčová', age: 30, sex: 'F', email: `b${randomUUID()}@example.test`, personalTokenHash: `h-${randomUUID()}` }).returning();
   const id = randomUUID();
   await db.insert(matches).values({
     id,
-    divisionId: 'div-a',
+    divisionId,
     round: 1,
     stage,
     playerAId: pa.id,
@@ -111,8 +111,8 @@ describe('SCO-012 AC1: the referee list offers the completed matches whose stage
   });
 });
 
-describe('SCO-012 AC2: the reason of a correction is kept in its audit entry', () => {
-  it('SCO-012 AC2: a correction with a reason records it in the match.correct audit entry', async () => {
+describe('SCO-012 AC2: every correction records who, when, the old value and the new value', () => {
+  it('SCO-012 AC2: the match.correct audit entry holds the typed name, the time, the old and the new sets with the winner and versions', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const { app, cookie } = await setup(db);
@@ -123,14 +123,56 @@ describe('SCO-012 AC2: the reason of a correction is kept in its audit entry', (
         body: JSON.stringify({
           version: 1,
           refereeName: 'Martin Tóth',
-          reason: 'Skóre bolo zapísané na nesprávnu stranu',
           sets: [{ pointsA: 11, pointsB: 9 }, { pointsA: 11, pointsB: 5 }],
         }),
       });
       expect(res.status).toBe(200);
       const audits = (await db.select().from(auditEntries).where(eq(auditEntries.matchId, m.id))).filter((e) => e.what === 'match.correct');
       expect(audits).toHaveLength(1);
-      expect(audits[0].after).toMatchObject({ reason: 'Skóre bolo zapísané na nesprávnu stranu', winner: 'A' });
+      expect(audits[0]).toMatchObject({
+        who: 'referee: Martin Tóth',
+        before: { version: 1, status: 'completed', games: [{ index: 1, pointsA: 11, pointsB: 7 }, { index: 2, pointsA: 11, pointsB: 5 }] },
+        after: { version: 2, status: 'completed', winner: 'A', sets: [2, 0], games: [{ index: 1, pointsA: 11, pointsB: 9 }, { index: 2, pointsA: 11, pointsB: 5 }] },
+      });
+      expect(audits[0].createdAt).toBeInstanceOf(Date);
+      expect(JSON.stringify(audits[0].after)).not.toContain('reason');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-012 AC1: a winner change blocked by a later decider match is refused with its own code, CORRECTION_WINNER_BLOCKED', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app, cookie } = await setup(db);
+      const m = await completedMatch(db, 'group', [[11, 7], [11, 5]]);
+      await db.insert(matches).values({ id: randomUUID(), divisionId: 'div-a', round: 1, stage: 'decider', status: 'scheduled', bestOf: 3, version: 1 });
+      const res = await app.request(`/api/referee/matches/${m.id}/correct`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie, 'x-request-id': randomUUID() },
+        body: JSON.stringify({ version: 1, refereeName: 'Martin Tóth', sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] }),
+      });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe('SCO-012 AC1: the completed list is named and ordered by division (Slovak collation), then round', () => {
+  it('SCO-012 AC1: each row names its division and group; divisions sort with the Slovak collator', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app, cookie } = await setup(db);
+      const [t] = await db.select().from(tournaments).limit(1);
+      await db.insert(divisions).values({ id: 'div-z', tournamentId: t.id, name: 'Ženy', stage: 'group_stage' });
+      await completedMatch(db, 'group', [[11, 7], [11, 5]], 'div-z');
+      await completedMatch(db, 'group', [[11, 7], [11, 5]], 'div-a');
+      const res = await app.request('/api/referee/matches', { headers: { cookie, 'x-device-id': 'dev-1' } });
+      const body = (await res.json()) as { completed: { divisionName: string; groupName: string | null }[] };
+      expect(body.completed.map((c) => c.divisionName)).toEqual(['Muži', 'Ženy']);
+      expect(body.completed.every((c) => 'groupName' in c)).toBe(true);
     } finally {
       await cleanup();
     }

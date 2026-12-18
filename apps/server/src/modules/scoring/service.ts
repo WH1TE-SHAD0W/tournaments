@@ -175,14 +175,17 @@ export interface RefereeListMatch {
 
 /**
  * A completed match whose result the referee may still correct (SCO-012 AC1): its stage is still open (a group or decider
- * match while the division is at `group_stage`, a playoff match while it is at `playoffs`). Its sets are the finished
- * sets, in order; no names beyond the two players the list already shows.
+ * match while the division is at `group_stage`, a playoff match while it is at `playoffs`). `divisionName` and `groupName`
+ * (null for a playoff or decider match) say where it is; `sets` are its finished sets, in order. The players are the two
+ * the list already shows.
  */
 export interface RefereeCompletedMatch {
   id: string;
   version: number;
   stage: 'group' | 'playoff' | 'decider';
   bestOf: number;
+  divisionName: string;
+  groupName: string | null;
   playerA: { id: string; name: string };
   playerB: { id: string; name: string };
   winner: 'A' | 'B' | null;
@@ -192,7 +195,7 @@ export interface RefereeCompletedMatch {
 export interface RefereeMatchList {
   tables: { id: string; label: string; status: 'free' | 'in_play' | 'out_of_service'; matches: RefereeListMatch[] }[];
   rest: RefereeListMatch[];
-  /** Completed matches the referee may still correct (SCO-012 AC1), by division and round; empty when none. */
+  /** Completed matches the referee may still correct (SCO-012 AC1), by division name, then round; empty when none. */
   completed: RefereeCompletedMatch[];
   /** The server's clock when the list was read (ISO); the phone derives its clock offset from it (SCO-014 AC2). */
   serverTime: string;
@@ -395,7 +398,8 @@ async function listRefereeMatchesIn(
 
 /**
  * The completed matches whose stage is still open (SCO-012 AC1): a group or decider match while its division is at
- * `group_stage`, a playoff match while it is at `playoffs`. Reads only; the same snapshot as the list.
+ * `group_stage`, a playoff match while it is at `playoffs`. Reads only, inside the list's snapshot. Ordered by division
+ * name (Slovak collation, as the list orders its tables), then round, then id.
  */
 async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> {
   const pa = alias(players, 'player_a');
@@ -413,9 +417,12 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
       playerBId: pb.id,
       playerBName: pb.name,
       playerIdA: matches.playerAId,
+      divisionName: divisions.name,
+      groupName: groups.name,
     })
     .from(matches)
     .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .leftJoin(groups, eq(groups.id, matches.groupId))
     .innerJoin(pa, eq(pa.id, matches.playerAId))
     .innerJoin(pb, eq(pb.id, matches.playerBId))
     .where(
@@ -426,9 +433,9 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
           and(ne(matches.stage, 'playoff'), eq(divisions.stage, 'group_stage')),
         ),
       ),
-    )
-    .orderBy(asc(matches.round), asc(matches.id));
+    );
   if (rows.length === 0) return [];
+  rows.sort((x, y) => collatorSk.compare(x.divisionName, y.divisionName) || x.round - y.round || collatorSk.compare(x.id, y.id));
   const ids = rows.map((r) => r.id);
   const setRows = await db
     .select({ matchId: games.matchId, index: games.index, pointsA: games.pointsA, pointsB: games.pointsB })
@@ -446,6 +453,8 @@ async function completedCorrectableIn(db: Db): Promise<RefereeCompletedMatch[]> 
     version: r.version,
     stage: r.stage as RefereeCompletedMatch['stage'],
     bestOf: r.bestOf,
+    divisionName: r.divisionName,
+    groupName: r.groupName,
     playerA: { id: r.playerAId, name: r.playerAName },
     playerB: { id: r.playerBId, name: r.playerBName },
     winner: r.winnerId === null ? null : r.winnerId === r.playerIdA ? 'A' : 'B',

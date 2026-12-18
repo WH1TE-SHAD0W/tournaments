@@ -59,7 +59,7 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 
 ### LIV-005 Reconnecting screens catch up from Postgres
 - **Status:** implemented
-- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 1 (browser side: old events ignored, the next one applied after a reconnect) proven by #294 and #295; item 3 (the referee device) by #420 (the list is read again after a reconnect, `use-timeout.ts` resumes a running timeout from the list); tests: `scoring-resume.test.tsx`
+- **Delivered by:** item 1 (table snapshot with its sequence number, `GET /api/public/tables/:id`, and its loader in `apps/web/src/lib/live/snapshot-loader.ts`, configured in `main.tsx`): #209; item 2 (a table is loaded only after `subscribed`, its seq is kept, a gap or a resync reloads it, a dead socket is found) in `apps/web/src/lib/live` (#281); item 1 (browser side: old events ignored, the next one applied after a reconnect) proven by #294 and #295; item 3 (the referee device) by #420 (the list is read again after a reconnect, `use-timeout.ts` resumes a running timeout from the list); tests: `scoring-resume.test.tsx`, `referee-list-timeout.test.ts` (the list carries the timeout end), `e2e/referee-resume.spec.ts`
 - **Acceptance:**
   1. A screen that reconnects loads the current state from Postgres and continues from the next
      sequence number; it ignores events with a sequence number it has already seen.

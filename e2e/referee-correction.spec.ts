@@ -12,7 +12,7 @@ const PIN = '4711';
 interface FakeState {
   /** The correction answers to send: `ok` saves; `stale` refuses with 409 STALE_VERSION. */
   mode: 'ok' | 'stale';
-  corrections: { sets: { pointsA: number; pointsB: number }[]; reason: string }[];
+  corrections: { sets: { pointsA: number; pointsB: number }[] }[];
 }
 
 async function stub(page: Page, state: FakeState): Promise<void> {
@@ -57,12 +57,12 @@ async function stub(page: Page, state: FakeState): Promise<void> {
     });
   });
   await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/correct$/.test(url.pathname), async (route) => {
-    const raw = (route.request().postDataJSON() ?? {}) as { sets: { pointsA: number; pointsB: number }[]; reason: string };
+    const raw = (route.request().postDataJSON() ?? {}) as { sets: { pointsA: number; pointsB: number }[] };
     if (state.mode === 'stale') {
       await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'STALE_VERSION' }) });
       return;
     }
-    state.corrections.push({ sets: raw.sets, reason: raw.reason });
+    state.corrections.push({ sets: raw.sets });
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -80,7 +80,7 @@ async function signInToList(page: Page): Promise<void> {
 }
 
 test.describe('a referee corrects a completed match', () => {
-  test('SCO-012 AC1, AC2: the set is corrected with its reason and the list says it is saved', async ({ page }, testInfo) => {
+  test('SCO-012 AC1, AC2: the set is corrected and the list says it is saved', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
     const state: FakeState = { mode: 'ok', corrections: [] };
     await stub(page, state);
@@ -89,7 +89,6 @@ test.describe('a referee corrects a completed match', () => {
     const sheet = page.getByRole('dialog', { name: 'Opraviť skóre setu' });
     await sheet.getByLabel('SET', { exact: true }).selectOption('1');
     await sheet.getByLabel(/Mária Kováčová/).fill('6');
-    await sheet.getByLabel('DÔVOD OPRAVY').fill('Skóre bolo zapísané na nesprávnu stranu');
     await sheet.getByLabel('MENO ROZHODCU').fill('Dušan Hudák');
     await sheet.getByRole('button', { name: 'Uložiť opravu' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Oprava je uložená' })).toBeVisible();
@@ -99,22 +98,21 @@ test.describe('a referee corrects a completed match', () => {
           { pointsA: 11, pointsB: 7 },
           { pointsA: 11, pointsB: 6 },
         ],
-        reason: 'Skóre bolo zapísané na nesprávnu stranu',
       },
     ]);
   });
 
-  test('SCO-012 AC1: a refused correction keeps the typed score and the reason on the phone', async ({ page }, testInfo) => {
+  test('SCO-012 AC1: a refused correction keeps the typed score on the phone', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
     const state: FakeState = { mode: 'stale', corrections: [] };
     await stub(page, state);
     await signInToList(page);
     await page.getByRole('button', { name: 'Opraviť skóre' }).click();
     const sheet = page.getByRole('dialog', { name: 'Opraviť skóre setu' });
-    await sheet.getByLabel('DÔVOD OPRAVY').fill('Oprava skóre');
+    await sheet.getByLabel(/Mária Kováčová/).fill('9');
     await sheet.getByLabel('MENO ROZHODCU').fill('Dušan Hudák');
     await sheet.getByRole('button', { name: 'Uložiť opravu' }).click();
     await expect(sheet.getByRole('alert').filter({ hasText: 'Zápas sa medzitým zmenil' })).toBeVisible();
-    await expect(sheet.getByLabel('DÔVOD OPRAVY')).toHaveValue('Oprava skóre');
+    await expect(sheet.getByLabel(/Mária Kováčová/)).toHaveValue('9');
   });
 });

@@ -39,7 +39,6 @@ function renderWithClient(ui: React.ReactElement) {
 
 const scoreA = () => screen.getByLabelText(/Jozef Horváth/) as HTMLInputElement;
 const scoreB = () => screen.getByLabelText(/Mária Kováčová/) as HTMLInputElement;
-const reasonBox = () => screen.getByLabelText('correction.reason_label') as HTMLTextAreaElement;
 
 beforeEach(() => {
   localStorage.clear();
@@ -53,8 +52,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('SCO-012 AC2: a correction saves the new set with its reason, the version and the typed name', () => {
-  it('SCO-012 AC2: saving sends the whole set list with the changed set, the reason and the version, and reports the new result', async () => {
+describe('SCO-012 AC2: a correction saves the new set with the version and the typed name', () => {
+  it('SCO-012 AC2: saving sends the whole set list with the changed set and the version, and reports the new result', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { correct: { version: 4, status: 'completed', winner: 'A', sets: [2, 0], games: [] } }));
     const onDone = vi.fn();
     renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
@@ -63,7 +62,6 @@ describe('SCO-012 AC2: a correction saves the new set with its reason, the versi
     expect(scoreA().value).toBe('11');
     expect(scoreB().value).toBe('5');
     fireEvent.change(scoreB(), { target: { value: '9' } });
-    fireEvent.change(reasonBox(), { target: { value: 'Skóre bolo zapísané na nesprávnu stranu' } });
     fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
 
@@ -71,7 +69,6 @@ describe('SCO-012 AC2: a correction saves the new set with its reason, the versi
     expect(JSON.parse(init.body as string)).toEqual({
       version: 3,
       refereeName: 'Dušan Hudák',
-      reason: 'Skóre bolo zapísané na nesprávnu stranu',
       deviceId: expect.any(String),
       sets: [
         { pointsA: 11, pointsB: 7 },
@@ -80,13 +77,6 @@ describe('SCO-012 AC2: a correction saves the new set with its reason, the versi
     });
     expect(onDone).toHaveBeenCalledWith('correction.done{"n":2,"a":11,"b":9}', 'status');
   });
-
-  it('SCO-012 AC2: a missing reason is not sent; the referee is asked for it and nothing is written', async () => {
-    renderWithClient(<CorrectionSheet match={completed} onDone={vi.fn()} onClose={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
-    expect(await screen.findByText('correction.reason_error')).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
 });
 
 describe('SCO-012 AC1: a correction after the stage is finished is refused and the list is told', () => {
@@ -94,7 +84,6 @@ describe('SCO-012 AC1: a correction after the stage is finished is refused and t
     fetchMock.mockResolvedValueOnce(json(409, { code: 'INVALID_STATE' }));
     const onDone = vi.fn();
     renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
-    fireEvent.change(reasonBox(), { target: { value: 'Oprava skóre' } });
     fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(onDone).toHaveBeenCalledWith('correction.not_possible', 'alert');
@@ -105,12 +94,21 @@ describe('SCO-012 AC1: a correction after the stage is finished is refused and t
     const onDone = vi.fn();
     renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
     fireEvent.change(scoreB(), { target: { value: '9' } });
-    fireEvent.change(reasonBox(), { target: { value: 'Oprava skóre' } });
     fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
     expect(await screen.findByText('correction.stale')).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
     expect(scoreB().value).toBe('9');
-    expect(reasonBox().value).toBe('Oprava skóre');
+  });
+
+  it('SCO-012 AC1 & RUL-006: a correction that would change the winner says so on its own and the sheet stays open', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { code: 'CORRECTION_WINNER_BLOCKED' }));
+    const onDone = vi.fn();
+    renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
+    fireEvent.change(scoreB(), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
+    expect(await screen.findByText('correction.winner_blocked')).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(scoreB().value).toBe('9');
   });
 });
 
@@ -121,11 +119,9 @@ describe('SCO-012 AC2: a failed send keeps the input and a retry is the same req
     const onDone = vi.fn();
     renderWithClient(<CorrectionSheet match={completed} onDone={onDone} onClose={() => undefined} />);
     fireEvent.change(scoreA(), { target: { value: '12' } });
-    fireEvent.change(reasonBox(), { target: { value: 'Oprava skóre' } });
     fireEvent.click(screen.getByRole('button', { name: 'correction.confirm' }));
     expect(await screen.findByText('correction.no_answer')).toBeTruthy();
     expect(scoreA().value).toBe('12');
-    expect(reasonBox().value).toBe('Oprava skóre');
 
     fireEvent.click(screen.getByRole('button', { name: 'correction.retry' }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));

@@ -277,6 +277,7 @@ export function RefereeMatchList() {
               {query.data?.completed?.map((m) => (
                 <li key={m.id}>
                   <article className="ref-current-match">
+                    <div className="ref-match-card-head"><span>{[m.divisionName, m.groupName].filter(Boolean).join(" · ")}</span></div>
                     <div className="ref-player-line"><strong>{m.playerA.name}</strong><b>{setsWon(m, "A")}</b></div>
                     <div className="ref-player-line"><strong>{m.playerB.name}</strong><b>{setsWon(m, "B")}</b></div>
                     <button type="button" className="ref-takeover-button" onClick={() => { setStatusNotice(""); setNotice(""); setCorrectionId(m.id); }}>
