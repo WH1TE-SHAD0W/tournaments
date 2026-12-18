@@ -1,9 +1,11 @@
 {
   "title": "Tabuľa stolov",
+  "playing": "{{count}} ZÁPASOV PREBIEHA",
   "playing_one": "{{count}} ZÁPAS PREBIEHA",
   "playing_few": "{{count}} ZÁPASY PREBIEHAJÚ",
   "playing_many": "{{count}} ZÁPASOV PREBIEHA",
   "playing_other": "{{count}} ZÁPASOV PREBIEHA",
+  "queued": "{{count}} ZÁPASOV V RADE",
   "queued_one": "{{count}} ZÁPAS V RADE",
   "queued_few": "{{count}} ZÁPASY V RADE",
   "queued_many": "{{count}} ZÁPASOV V RADE",
