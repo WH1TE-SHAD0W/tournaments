@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { setsNeededToWin, validateScore, type FinishedSet } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
@@ -10,6 +10,10 @@ import { divisions } from '../divisions/schema.js';
 import { lockDivisions } from '../divisions/service.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
 import { advanceBracket } from './advance-bracket.js';
+import { guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
+import { isLockTimeout } from './live-guard.js';
+import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
+import type { KnockOnPreview } from '../playoffs/service.js';
 import { MatchConflictError, matchVersionSchema, runMatchMutation, runStoredMatchMutation, updateMatchGuarded, type StoredReplyScope } from './match-version.js';
 import { games, matches } from './schema.js';
 
@@ -28,6 +32,8 @@ export const correctionBodySchema = z.object({
   version: matchVersionSchema,
   refereeName: z.string().trim().min(1).max(40),
   sets: z.array(setSchema).min(1).max(7),
+  /** SCO-012 item 3 (#415): the referee has seen the knock-on preview and applies a change that alters who advances. */
+  confirm: z.boolean().optional(),
 });
 export type CorrectionBody = z.infer<typeof correctionBodySchema>;
 
@@ -58,9 +64,10 @@ function stageOpenFor(matchStage: string): 'group_stage' | 'playoffs' {
  * it is `completed` with both players and a best-of of 3, 5 or 7, and its division is still at the stage it belongs to
  * (409 INVALID_STATE otherwise). A division lock (`lockDivisions`, the one `updateDivisionStage` takes) is taken before
  * the match is read, so a stage change cannot commit between the stage check and the write. The new sets must be valid under RUL-001 (`validateScore`) and must finish the match:
- * one side reaches the sets needed (400 VALIDATION_ERROR otherwise, nothing written). A correction that changes the
- * winner of a playoff or decider match, and a group match's winner change once the division has a playoff or decider
- * match, is refused with 409 CORRECTION_WINNER_BLOCKED: the knock-on preview of SCO-012 item 3 is not built yet (#415).
+ * one side reaches the sets needed (400 VALIDATION_ERROR otherwise, nothing written). Then the knock-on (SCO-012 item 3,
+ * #415, `guardKnockOn`): a correction that alters who advances needs `confirm` (409 KNOCK_ON_CONFIRM_REQUIRED), and one
+ * that needs later matches reset or replayed is refused with 409 CORRECTION_WINNER_BLOCKED until the reset exists
+ * (BRK-005 item 3, #429).
  * A stage that is over is 409 INVALID_STATE, so the phone can tell the two apart. A group match's standings otherwise
  * follow the new result.
  *
@@ -70,7 +77,7 @@ function stageOpenFor(matchStage: string): 'group_stage' | 'playoffs' {
  * who (`referee: <typed name>`), when (its `createdAt`), the old and the new sets and the winner (SCO-012 AC2). The audit
  * entry holds no player names.
  */
-export async function correctMatchInTx(tx: DbTransaction, matchId: string, input: CorrectionBody): Promise<CorrectionResult> {
+async function planCorrection(tx: DbTransaction, matchId: string, input: CorrectionBody) {
   // Unlocked read, only to find the division whose group lock comes first (the lock order of divisions/service.ts).
   const [scope] = await tx.select({ divisionId: matches.divisionId }).from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -99,18 +106,23 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
   if (wins[0] < needed && wins[1] < needed) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
   const winner: 'A' | 'B' = wins[0] >= needed ? 'A' : 'B';
   const winnerId = winner === 'A' ? m.playerAId : m.playerBId;
-  // A winner change moves a result that the bracket or the tie decider already depends on: refused until the
-  // knock-on preview exists (#415). A group match is refused the same way once any decider or playoff match of the
-  // division exists, as playoffBegun(anyDecider) does for the advance rule (RUL-006).
-  if (winnerId !== m.winnerId) {
-    if (m.stage !== 'group') throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
-    const [later] = await tx
-      .select({ id: matches.id })
-      .from(matches)
-      .where(and(eq(matches.divisionId, m.divisionId), ne(matches.stage, 'group')))
-      .limit(1);
-    if (later) throw new MatchConflictError(matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
-  }
+  const change = { matchId, status: 'completed', winnerId, games: sets.map((g, i) => ({ index: i + 1, pointsA: g.player1Points, pointsB: g.player2Points })) };
+  return { m, div, sets, wins, winner, winnerId, change };
+}
+
+/**
+ * SCO-012 item 3 (#415): the knock-on effect of a correction, before it is made. The same checks and locks as the
+ * correction, then a read-only preview; nothing is written.
+ */
+export async function previewCorrectionInTx(tx: DbTransaction, matchId: string, input: CorrectionBody): Promise<KnockOnPreview> {
+  const plan = await planCorrection(tx, matchId, input);
+  return previewKnockOn(tx, plan.change);
+}
+
+export async function correctMatchInTx(tx: DbTransaction, matchId: string, input: CorrectionBody): Promise<CorrectionResult> {
+  const { m, div, sets, wins, winner, winnerId, change } = await planCorrection(tx, matchId, input);
+  // SCO-012 item 3 (#415): raised before the first write.
+  const knock = await guardKnockOn(tx, change, input.confirm);
 
   // Writes from here on. The old sets are kept for the audit; each set keeps its old start and end stamps by index,
   // so a set that was already finished keeps the time it was confirmed (a set with no old row is stamped now).
@@ -155,7 +167,7 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
       winnerId: m.winnerId,
       games: oldGames.map((g) => ({ index: g.index, pointsA: g.pointsA, pointsB: g.pointsB })),
     },
-    after: { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames },
+    after: { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames, knockOn: knockOnAudit(knock) },
   });
 
   return { version: updated.version, status: 'completed', winner, sets: wins, games: storedGames };
@@ -168,4 +180,21 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
 export async function correctMatch(db: Db, matchId: string, input: CorrectionBody, options: { stored?: StoredReplyScope } = {}) {
   const mutate = async (tx: DbTransaction): Promise<{ correct: CorrectionResult }> => ({ correct: await correctMatchInTx(tx, matchId, input) });
   return options.stored ? runStoredMatchMutation(db, options.stored, mutate) : runMatchMutation(db, mutate);
+}
+
+/**
+ * The knock-on preview of a referee's correction (SCO-012 item 3, #415), in its own transaction with bounded lock waits.
+ * Read only: a conflict answers 409 with the match's current state, as the correction would.
+ */
+export async function previewCorrection(db: Db, matchId: string, input: CorrectionBody) {
+  const read = async (tx: DbTransaction): Promise<{ preview: KnockOnPreview }> => {
+    await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
+    return { preview: await previewCorrectionInTx(tx, matchId, input) };
+  };
+  try {
+    return await runMatchMutation(db, read);
+  } catch (err) {
+    if (isLockTimeout(err)) throw new MatchBusyError();
+    throw err;
+  }
 }

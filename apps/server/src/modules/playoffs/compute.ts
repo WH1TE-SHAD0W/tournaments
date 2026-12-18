@@ -424,3 +424,22 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
     },
   };
 }
+
+/**
+ * SCO-012 item 3, ADM-006 item 2 (#415): one group's ranking, best first, from the same stored results and settings the
+ * qualifiers use (RUL-007, RUL-008). Read only; used by the knock-on preview to show how a result change moves a group.
+ */
+export function groupRanking(input: ComputeInput, groupId: string): string[] {
+  const members = input.members.filter((m) => m.groupId === groupId).map((m) => m.playerId).sort(byText);
+  if (members.length === 0) return [];
+  const inGroup = new Set(members);
+  const gamesByMatch = new Map<string, GameRow[]>();
+  for (const g of input.games) gamesByMatch.set(g.matchId, [...(gamesByMatch.get(g.matchId) ?? []), g]);
+  const finished: FinishedMatch[] = [];
+  for (const m of input.matches) {
+    if (m.groupId !== groupId) continue;
+    const fm = toFinishedMatch(m, gamesByMatch.get(m.id) ?? []);
+    if (fm && inGroup.has(fm.player1Id) && inGroup.has(fm.player2Id)) finished.push(fm);
+  }
+  return [...rankGroup(statsFor(members, finished, input.settings.points), input.settings.criteria).ranking];
+}

@@ -246,16 +246,20 @@ describe('SCO-012 AC1: a referee corrects a completed match until its stage is f
     }
   });
 
-  it('SCO-012 item 3 scope: a playoff correction that would change the winner is refused with 409 CORRECTION_WINNER_BLOCKED (the knock-on preview is #415)', async () => {
+  it('SCO-012 AC3: a playoff correction that would change the winner needs confirm (409 KNOCK_ON_CONFIRM_REQUIRED), then is stored', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
       await db.update(divisions).set({ stage: 'playoffs' }).where(eq(divisions.id, 'div-a'));
       const m = await addCompleted(w, { stage: 'playoff', sets: ORIGINAL });
-      const res = await send(w, m.id, correctBody({ sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] }));
+      const flipped = { sets: [{ pointsA: 7, pointsB: 11 }, { pointsA: 5, pointsB: 11 }] };
+      const res = await send(w, m.id, correctBody(flipped));
       expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({ code: 'CORRECTION_WINNER_BLOCKED' });
+      expect(await res.json()).toMatchObject({ code: 'KNOCK_ON_CONFIRM_REQUIRED' });
       expect((await matchRow(db, m.id)).winnerId).toBe(m.a);
+      const ok = await send(w, m.id, correctBody({ ...flipped, confirm: true }));
+      expect(ok.status).toBe(200);
+      expect((await matchRow(db, m.id)).winnerId).toBe(m.b);
     } finally {
       await cleanup();
     }

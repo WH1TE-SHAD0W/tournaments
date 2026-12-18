@@ -35,6 +35,7 @@ import {
   type QualifiersView,
 } from './compute.js';
 import { advanceDecidedMatches } from './advance.js';
+import { previewResultChange as previewKnockOn, type KnockOnPreview, type ResultChange } from './knock-on.js';
 import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
@@ -614,10 +615,16 @@ export async function placingsFixed(db: Db, divisionId: string): Promise<boolean
 }
 
 export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
+export type { BracketEffect, KnockOnPreview, PlayerBrief, ResultChange } from './knock-on.js';
+
+/** SCO-012 item 3, ADM-006 item 2 (#415): the knock-on preview of a result change, read only (see knock-on.ts). */
+export async function previewResultChange(db: Db, change: ResultChange): Promise<KnockOnPreview> {
+  return previewKnockOn(db, change, load);
+}
 
 export const playoffsService = {
   getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches,
-  getFinalPlacings, completeDivision, placingsFixed,
+  getFinalPlacings, completeDivision, placingsFixed, previewResultChange,
 };
 
 /** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */

@@ -238,14 +238,15 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   call time is stored; item 1 counts from the match's last change. 2026-12-17: settled by default: the timer range is 1 to 60 minutes.
 
 ### SCO-012 Corrections to completed matches
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`) and on the phone by #418 (`CorrectionSheet.tsx`, the completed matches in the referee list, named by division and group); item 3 (the knock-on preview) waits for #415; tests: `correction-sheet.test.tsx`, `correct-list.test.ts`, `correct.test.ts`, `e2e/referee-correction.spec.ts`
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 server side by #405 (`POST /api/referee/matches/:id/correct`, `modules/scoring/correct.ts`, audit `match.correct`) and on the phone by #418 (`CorrectionSheet.tsx`, the completed matches in the referee list, named by division and group); item 3 by #415 (`POST /api/referee/matches/:id/correct/preview`, the correction's `confirm`, `apps/server/src/modules/playoffs/knock-on.ts`; on the phone the sheet shows the effect and confirms it, `CorrectionSheet.tsx`); a correction that needs later matches reset is refused until #429 (BRK-005 item 3); tests: `knock-on.test.ts`, `correction-sheet.test.tsx`, `correct-list.test.ts`, `correct.test.ts`, `e2e/referee-correction.spec.ts`
 - **Acceptance:**
   1. A referee can edit a completed match until the admin finishes that stage; after that, only the
      admin can.
   2. Every correction records who, when, the old value and the new value.
   3. If a correction changes who advances, the app shows the knock-on effect before confirming.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7. 2026-12-18: items 1 and 2 delivered on the phone by #418.
+  2026-12-18: item 3 delivered by #415.
 
 ### SCO-013 Taps survive a bad connection
 - **Status:** implemented
