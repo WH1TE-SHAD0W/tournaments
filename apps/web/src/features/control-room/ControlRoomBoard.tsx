@@ -11,6 +11,7 @@ import { EmptyState } from '../admin/shared';
 import { BoardFlagsSection } from './IssueFlagsPanel';
 import { flagsKey } from './flags-api';
 import { TableServiceControl } from './TableServiceControl';
+import { MatchTakeoverControl } from './MatchTakeoverControl';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 import { QueuePanel } from './QueuePanel';
@@ -37,7 +38,8 @@ const STATUS_CLASS: Record<CardState, string> = {
  * socket is down the board is read every 3 seconds. The open issue flags are listed with resolve (TAB-006 item 2,
  * IssueFlagsPanel) and each table can be taken out of service and back (TAB-001 item 2, TableServiceControl).
  * Queued matches are moved, reordered and swapped (TAB-004 AC1, TAB-006 item 3) in the queue panel (QueuePanel), and a
- * queued match dragged onto a table card goes to the end of that table's queue.
+ * queued match dragged onto a table card goes to the end of that table's queue. The match in play on a card can be taken
+ * over by the admin after a confirmation (SCO-004 AC3, TAB-006 item 3, MatchTakeoverControl).
  */
 export function ControlRoomBoard() {
   const { t } = useTranslation('control-room');
@@ -264,6 +266,7 @@ function TableCard({
           <span>{t('card.free')}</span>
         </div>
       )}
+      {current && <MatchTakeoverControl match={current} label={table.label} />}
       <TableServiceControl table={table} />
     </li>
   );

@@ -37,6 +37,16 @@ Every table card has a button under it.
 - **Stav stola sa nepodarilo zmeniť.** followed by the reason: the server refused; **Nevieme, či sa stav stola
   zmenil.**: no answer arrived. The board is read again either way.
 
+## Taking over a match in play
+A card with a match being played has **Prevziať zápas** (SCO-004 item 3), whether or not a phone still holds the match.
+- It asks first (**Prevziať zápas na stole …?**). Confirming frees the match from the phone that scores it: that
+  phone's next tap is refused and it says another device now scores the match. The score, the undo history and the
+  referee name on the match stay. A referee then takes the match over from their phone with the usual confirmation.
+  **Zrušiť** or Escape changes nothing. The audit log records it as `admin: <email>`.
+- **Zápas sa medzitým zmenil.**: the match changed since the board was read; the board is read again, so try again.
+  **Zápas sa už nedá prevziať**: it is no longer in play. **Nevieme, či sa zápas prevzal.**: no answer arrived;
+  confirming again sends the same request, so the match is taken over once.
+
 ## Moving, reordering and swapping queued matches
 In **Rad zápasov** every waiting match can be put elsewhere at any time. Each change is sent at once (tap-to-confirm
 holds only the automatic refills and swaps, never your own change), and the board is read again after it; another

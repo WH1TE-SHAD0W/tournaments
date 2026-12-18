@@ -124,5 +124,20 @@
       "tableOut": "Stôl je mimo prevádzky a nedostane zápasy.",
       "tableOutWith": "Stôl {{label}} je mimo prevádzky a nedostane zápasy."
     }
+  },
+  "takeover": {
+    "open": "Prevziať zápas",
+    "saving": "Ukladám…",
+    "refused": "Zápas sa nepodarilo prevziať.",
+    "stale": "Zápas sa medzitým zmenil. Tabuľa sa načíta znova; skús to znova.",
+    "notPossible": "Zápas sa už nedá prevziať: nie je v hre alebo neexistuje. Tabuľa sa načíta znova.",
+    "noAnswer": "Nevieme, či sa zápas prevzal. Tabuľa sa načíta znova; skontroluj stôl a ak treba, skús to znova.",
+    "dialog": {
+      "title": "Prevziať zápas na stole {{label}}?",
+      "phone": "Telefón, ktorý zápas zapisuje, sa zastaví a jeho ďalší dotyk sa odmietne.",
+      "score": "Skóre ani história bodov sa nemenia a meno rozhodcu na zápase ostane.",
+      "cancel": "Zrušiť",
+      "confirm": "Prevziať zápas"
+    }
   }
 }
