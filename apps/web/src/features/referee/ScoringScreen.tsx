@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import { isSetToConfirm, isStoredWon, toBestOf, type Notice, type Stop } from ".
 import { useDialogFocus } from "./use-dialog-focus";
 import { servingIndex } from "./serve";
 import { MatchTimers } from "./match-timers";
+import { IssueSheet } from "./IssueSheet";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -78,6 +79,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
   const totalSets = confirmed ? confirmed.sets[0] + confirmed.sets[1] : 0;
   const undoRef = useRef<HTMLButtonElement>(null);
+  // SCO-010 item 3: the flag sheet, and the line that says a flag was sent or refused.
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issueNotice, setIssueNotice] = useState<string | null>(null);
   // A finished confirmed score that is not stored yet: the set is asked and the referee may confirm it (SCO-006).
   const setToConfirm = isSetToConfirm(state);
   // A stored won match: no set is the current one any more.
@@ -199,6 +203,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 </button>
               </div>
               {undoWaiting && <p id="ref-undo-note" className="ref-score-pending" role="status">{t("score.undo_waiting")}</p>}
+              <button type="button" className="ref-flag-button" onClick={() => { setIssueNotice(null); setIssueOpen(true); }}>
+                {t("issue.open")}
+              </button>
+              {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
 
               {/* Only the confirmed score is announced, and only when no tap waits: a burst of taps is one announcement. */}
               <p className="ref-sr-only" aria-live="polite">
@@ -235,6 +243,19 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
             onConfirm={s.confirmFinish}
             onCancel={s.cancelFinish}
             fallbackFocus={() => undoRef.current}
+          />
+        )}
+
+        {/* One question at a time: the flag sheet waits for the set, finish and leave questions. */}
+        {issueOpen && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && match && (
+          <IssueSheet
+            match={match}
+            tableLabel={null}
+            onClose={() => setIssueOpen(false)}
+            onDone={(text) => {
+              setIssueOpen(false);
+              setIssueNotice(text);
+            }}
           />
         )}
 

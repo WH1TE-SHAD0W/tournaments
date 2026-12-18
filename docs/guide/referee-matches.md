@@ -86,5 +86,12 @@ of every set, the deciding one included.
 - If the server refuses the result, the screen says why and the result is not stored. Only a server answer that
   shows the match finished says that it is stored.
 
-**Not on this screen yet:** timers, the timeout, walkovers and retirements, taking over a match from another
-phone, and who serves.
+- **Kontumácia** (on the start sheet of a match that has not started): choose the player who did not come, check the
+  name, and confirm. The other player advances, and no points are written. If the send gets no answer, the choice stays
+  and **Odoslať znova** sends the same record again.
+- **Časovač nedostavenia** (on the start sheet of a called match): it counts down to the time the server set. When it runs
+  out, the screen says so and **Zaznamenať kontumáciu** opens the walkover question. You do not start the timer.
+- **Nahlásiť problém** (on the scoring screen): choose injury, dispute or table problem, check the name, and send it to
+  the organisers. There is no note field. A match that is over cannot be flagged.
+
+**Not on this screen yet:** the timeout, retirements, and taking over a match from another phone.
