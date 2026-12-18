@@ -43,7 +43,7 @@ name, type, nullability, index and stored enum value not written there is a gate
 `issue_flags`: `id` uuid, `kind`, `referee_name` text, `table_id` and `match_id` (nullable, set null on delete), `created_at`, `resolved_at` (nullable; null means open). No note column (SCO-010 item 3).
 
 ## Nullable age and sex (migration 0014, #725)
-`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
+`players.age` and `players.sex` are nullable so they can be removed after the event (PRV-003). A player deleted under PRV-004 who has results keeps the row with `name` = `Anonymný hráč`, `age`, `sex`, `phone` and `email` null and `personal_token_hash` = `deleted` (no hash shape, so no link matches it; it also marks the row as deleted); a player without results loses the row. No column was added (#372). Registration, the admin forms and the import still require both; a player without them is never placed in a division by a guess.
 
 ## Tables as built
 None yet.

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { Db } from '../../lib/db.js';
 import { auditEntries, type AuditEntry } from './schema.js';
 
@@ -97,4 +97,84 @@ export async function listAuditEntries(db: Db, filters: AuditListFilters): Promi
   const [totalRow] = await db.select({ value: count() }).from(auditEntries).where(where);
 
   return { entries, total: Number(totalRow?.value ?? 0), limit: filters.limit, offset: filters.offset };
+}
+
+/** What identifies one player inside audit entries (PRV-004). Values are compared, never logged. */
+export interface AuditSubject {
+  playerId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+}
+
+/** Stored in place of the before/after copies of an entry about a deleted player. */
+export const ANONYMISED_AUDIT_MARKER = { anonymised: true } as const;
+
+const PERSONAL_KEYS = new Set(['age', 'sex', 'phone', 'email', 'personalTokenHash']);
+
+function sameText(a: unknown, b: string | null): boolean {
+  return typeof a === 'string' && b !== null && b.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * Replaces the subject's data inside one JSON value: an object that is the subject's record (its `id` or
+ * `playerId` is the subject's id) gets the placeholder name and loses age, sex, phone, email and token hash;
+ * any string equal to the subject's name becomes the placeholder; one equal to their phone or email becomes null.
+ */
+function scrubJson(value: unknown, subject: AuditSubject, placeholder: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => scrubJson(v, subject, placeholder));
+  if (value !== null && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const isSubject = obj.id === subject.playerId || obj.playerId === subject.playerId;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (isSubject && PERSONAL_KEYS.has(k)) {
+        if (k !== 'personalTokenHash') out[k] = null;
+        continue;
+      }
+      if (isSubject && k === 'name') {
+        out[k] = placeholder;
+        continue;
+      }
+      out[k] = scrubJson(v, subject, placeholder);
+    }
+    return out;
+  }
+  if (sameText(value, subject.name)) return placeholder;
+  if (sameText(value, subject.phone) || sameText(value, subject.email)) return null;
+  return value;
+}
+
+/**
+ * PRV-004 item 1: anonymises every audit entry that holds one player's data, in the caller's transaction.
+ * An entry about the player (its `player_id`) keeps who, what and when; its before/after copies become
+ * ANONYMISED_AUDIT_MARKER, and `player_id` is cleared when `keepPlayerId` is false (the record is gone).
+ * Any other entry that mentions the player's id, name, phone or email keeps its content with that player's
+ * data replaced (scrubJson). Returns how many entries changed; never returns or logs their content.
+ */
+export async function anonymiseAuditEntries(
+  tx: Db,
+  subject: AuditSubject,
+  options: { placeholder: string; keepPlayerId: boolean },
+): Promise<number> {
+  const needles = [subject.playerId, subject.name, subject.phone, subject.email]
+    .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    .map((v) => v.trim());
+  // Stored values are as entered, so an exact search finds them (a case-insensitive lower() would depend on the collation).
+  const mentions = (col: SQLWrapper) => or(...needles.map((n) => sql`strpos(${col}::text, ${n}) > 0`));
+  const rows = await tx
+    .select()
+    .from(auditEntries)
+    .where(or(eq(auditEntries.playerId, subject.playerId), mentions(auditEntries.before), mentions(auditEntries.after)));
+
+  let changed = 0;
+  for (const row of rows) {
+    const about = row.playerId === subject.playerId;
+    const before = row.before === null ? null : about ? ANONYMISED_AUDIT_MARKER : scrubJson(row.before, subject, options.placeholder);
+    const after = row.after === null ? null : about ? ANONYMISED_AUDIT_MARKER : scrubJson(row.after, subject, options.placeholder);
+    const playerId = about && !options.keepPlayerId ? null : row.playerId;
+    await tx.update(auditEntries).set({ before, after, playerId }).where(eq(auditEntries.id, row.id));
+    changed += 1;
+  }
+  return changed;
 }
