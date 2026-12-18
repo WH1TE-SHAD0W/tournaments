@@ -11,7 +11,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-001 Referees sign in to one tournament with its shared PIN
 - **Status:** accepted
-- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708; item 6 by #1029 (server: a PIN, cookie, match list and refusal per tournament under `/api/referee/t/<id>`, `per-tournament-referee.test.ts`; the screens move with #1030). Status stays `accepted` until the PIN screen is checked on a phone
+- **Delivered by:** items 1, 2 by the earlier sign-in work (`auth.test.ts`); item 3 by #708 (counted per device); item 4 by the PIN screen; item 5 is the default settled on #708; item 6 by #1029 (server: a PIN, cookie, match list and refusal per tournament under `/api/referee/t/<id>`, `per-tournament-referee.test.ts`; the screens move with #1030); item 7, the referee screens under `/t/<id>/referee`: #1030. Status stays `accepted` until the PIN screen is checked on a phone
 - **Acceptance:**
   1. A correct PIN gives the device a signed cookie valid for 12 hours that carries the tournament's
      PIN version.
@@ -45,7 +45,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §9, §17.5. 2026-12-17: owner's decision on #708:
   wrong PINs never lock the shared address, only a device; item 5 settled by default.
   2026-12-18: owner's decision (multi-tournament platform): item 6 added (a PIN per tournament; a referee signs in to one
-  tournament). 2026-12-18: item 7 settled by default, 2026-12-18 (owner's "all ★" on #1001).
+  tournament). 2026-12-18: item 7 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: item 7 delivered by #1030.
 
 ### SCO-002 The match list shows each table's next matches first
 - **Status:** implemented

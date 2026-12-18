@@ -53,13 +53,16 @@ apps/
   web/
     src/
       main.tsx, router.ts      app entry and TanStack Router (file routes in routes/, routeTree.gen.ts)
-      routes/                  _public.* (tables, matches, groups, playoffs, player-view), admin.*,
-                               admin_.* (sign-in, password reset, e-mail verification), referee.*,
-                               register.*, player.tsx, tv.tsx, index.tsx
+      routes/                  index.tsx (/), turnaje.tsx, admin.*, admin_.* (sign-in, password reset,
+                               e-mail verification), and one tournament's site under t.$tournamentId.*:
+                               _public.* (tables, matches, groups, playoffs, player-view), tv, referee.*,
+                               register.*, player (DSH-001, DSH-010)
       features/<feature>/      admin, audit, control-room, dashboard, divisions, exports, groups, player,
-                               players, playoffs, referee, registration, setup, tv
+                               players, accounts, playoffs, referee, registration, setup, start, tournament-site
+                               (the not-found screen and the gate that asks whether the tournament exists), tv
       lib/                     rpc.ts and api.ts (RPC client), live/ (WebSocket client, polling fallback,
-                               query keys), device, personal-link, public-config, sentry, sort, format, i18n
+                               query keys), tournament-path (scopes every API call to the page's /t/<id>/),
+                               device, personal-link, public-config, sentry, sort, format, i18n
       locales/sk/              i18next translation files, one per screen area (ADR 0008)
       components/ui/           shadcn/ui components, as the v0 designs use them
       styles/theme.css         every colour as a CSS variable, from design/v0 (app/globals.css) (PLT-012)
@@ -234,7 +237,7 @@ not in this repository (#94).
    channels of the tables its WebSocket clients follow; the hub (`modules/live/hub.ts`) sends
    `{ type: "event", event }` to every socket subscribed to that table.
 7. **Screens.** The browser's live client (`apps/web/src/lib/live/client.ts`) writes the event into the
-   TanStack Query cache; the TV (`/tv`) and the public tables screens redraw. An event not newer than the
+   TanStack Query cache; the TV (`/t/<id>/tv`) and the public tables screens redraw. An event not newer than the
    loaded state is dropped; a gap in `seq` reloads the table from `GET /api/public/tables/:id`; when the
    socket is down, the screens poll (LIV-006).
 

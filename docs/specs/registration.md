@@ -11,7 +11,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-001 Registration opens and closes with a window key
 - **Status:** accepted
-- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`)
+- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`)
 - **Acceptance:**
   1. When the admin opens registration, the app generates a new random key, stores only its hash on
      the tournament, and shows a QR code and short URL for `/t/<id>/register?t=<key>` to print or
@@ -26,7 +26,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
   (a new key per window keeps a leaked link from reopening registration).
   2026-12-18: owner's decision (multi-tournament platform): item 1's URL moves under `/t/<id>/`; item 5 added (a window
-  and key per tournament). Back to `accepted` so the change is built and tested again.
+  and key per tournament). Back to `accepted` so the change is built and tested again. 2026-12-18: item 1's address under `/t/<id>/` delivered by #1030.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
@@ -55,7 +55,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ### REG-003 A registered player gets a personal link
 - **Status:** accepted
-- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027
+- **Delivered by:** items 1 and 2 by #144 and #333; items 3 and 4 on the server by #313 (`GET /api/player?token=`); item 4's page by #330; item 3, the player view, by #331; item 5 on the server (`GET /api/public/t/<id>/player?token=`): #1027; item 1's `/t/<id>/player?token=` link and item 5 in the browser (the link is kept per tournament, `apps/web/src/lib/personal-link.ts`): #1030
 - **Acceptance:**
   1. On submit the player sees a confirmation page with a personal link
      `/t/<id>/player?token=<token>` under the tournament they registered for,
@@ -68,7 +68,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
      the same "link not valid" page (`404`).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1 and `docs/02-flows.md`.
   2026-12-18: owner's decision (multi-tournament platform): item 1's link moves under `/t/<id>/`; item 5 added. Back to
-  `accepted` so the change is built and tested again.
+  `accepted` so the change is built and tested again. 2026-12-18: item 1's link and item 5 in the browser delivered by #1030.
 
 ### REG-004 Duplicates are flagged for the admin
 - **Status:** accepted

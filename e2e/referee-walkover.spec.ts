@@ -24,14 +24,14 @@ test('SCO-010 AC1: the referee records a walkover from the start sheet: the abse
 
   let recorded = false;
   let sent: Record<string, unknown> | null = null;
-  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+  await page.route((url) => url.pathname === '/api/referee/t/e2e/matches', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ tables: [{ id: 't1', label: '1', status: 'free', matches: recorded ? [] : [MATCH] }], rest: [] }),
     }),
   );
-  await page.route((url) => /^\/api\/referee\/matches\/[^/]+\/walkover$/.test(url.pathname), async (route) => {
+  await page.route((url) => /^\/api\/referee\/t\/e2e\/matches\/[^/]+\/walkover$/.test(url.pathname), async (route) => {
     sent = route.request().postDataJSON() as Record<string, unknown>;
     recorded = true;
     await route.fulfill({
@@ -41,7 +41,7 @@ test('SCO-010 AC1: the referee records a walkover from the start sheet: the abse
     });
   });
 
-  await page.goto('/referee');
+  await page.goto('/t/e2e/referee');
   await page.getByRole('button', { name: new RegExp(NAME_A) }).click();
 
   // The start sheet offers the walkover; the sheet of the walkover opens from it.

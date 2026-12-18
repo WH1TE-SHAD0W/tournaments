@@ -40,10 +40,10 @@ function tables(points: [number, number]): Body {
 
 async function serve(page: Page, current: { body: Body }) {
   await page.routeWebSocket(/\/ws/, (ws) => ws.close());
-  await page.route(/\/api\/public\/tournament/, (route: Route) =>
+  await page.route(/\/api\/public\/t\/e2e\/tournament/, (route: Route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Športová hala', divisions: [] }) }),
   );
-  await page.route(/\/api\/public\/tables(\?|$)/, (route: Route) =>
+  await page.route(/\/api\/public\/t\/e2e\/tables(\?|$)/, (route: Route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current.body) }),
   );
 }
@@ -53,7 +53,7 @@ const card = (page: Page, name: string) => page.locator('article.table-card').fi
 test.describe('DSH-002 AC1: the Tables tab', () => {
   test('DSH-002 AC1: one card per table with its status, the match in play and the next match of its queue', async ({ page }, testInfo) => {
     await serve(page, { body: tables([7, 5]) });
-    await page.goto('/tables');
+    await page.goto('/t/e2e/tables');
 
     await expect(page.locator('article.table-card')).toHaveCount(3);
     const first = card(page, 'STÔL 1');
@@ -84,7 +84,7 @@ test.describe('DSH-002 AC1: the Tables tab', () => {
   test('DSH-002 AC1: the points of the match in play follow the score without a page reload', async ({ page }) => {
     const current = { body: tables([7, 5]) };
     await serve(page, current);
-    await page.goto('/tables');
+    await page.goto('/t/e2e/tables');
     const first = card(page, 'STÔL 1');
     await expect(first).toContainText('SET 2 · 7 : 5');
 
