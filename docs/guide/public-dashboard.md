@@ -1,8 +1,13 @@
 # Spectators and players: the public site's tabs
 
 For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
-(DSH-001, PRV-001). This page covers the Zápasy, Skupiny, Play-off and Hráč tabs. The Stoly tab comes with
-its own issue.
+(DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
+
+**Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
+"NAŽIVO" (in play) or "MIMO PREVÁDZKY" (out of service). A table in play shows both players with the sets
+they have won and the set in play with its points, live tap by tap. Under it, "ĎALŠÍ ZÁPAS" names the next
+match of that table's own queue, marked "VYHLÁSENÝ" once it is called; an empty queue says so. A list
+that cannot be loaded says so, with "Skúsiť znova".
 
 **Zápasy (matches).** Every match of the tournament, 50 at a time; "Zobraziť ďalšie zápasy" loads the next
 50 (DSH-003). The chips filter by "Práve sa hrá" (now playing), "Nasleduje" (upcoming) and "Odohrané"

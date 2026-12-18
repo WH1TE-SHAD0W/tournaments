@@ -146,5 +146,23 @@
     "matches": "Moje zápasy",
     "goneTitle": "Odkaz už nie je platný",
     "goneText": "Uložený osobný odkaz sme zabudli. Ak ho máš inde, otvor ho znova. Inak sa spýtaj organizátorov."
+  },
+  "tables": {
+    "loading": "Načítavame stoly…",
+    "error": "Stoly sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "empty": "Žiadne stoly",
+    "emptyText": "Stoly sa zobrazia, keď ich organizátori pridajú.",
+    "status": {
+      "free": "VOĽNÝ",
+      "in_play": "NAŽIVO",
+      "out_of_service": "MIMO PREVÁDZKY"
+    },
+    "readyText": "Stôl je pripravený",
+    "outText": "Stôl je mimo prevádzky",
+    "set": "SET {{set}} · {{a}} : {{b}}",
+    "nextMatch": "ĎALŠÍ ZÁPAS",
+    "versus": "proti",
+    "noNext": "Vo fronte stola nie sú ďalšie zápasy"
   }
 }
