@@ -54,6 +54,8 @@ const tapBody = (call: unknown[]) => JSON.parse((call[1] as { body: string }).bo
 const requestId = (call: unknown[]) => (call[1] as { headers: Record<string, string> }).headers['X-Request-ID'];
 
 beforeEach(() => {
+  // Waiting taps are kept per match and device (SCO-013 AC1): a test must not find the taps of another one.
+  localStorage.clear();
   fetchMock.mockReset();
   mockGet.mockReset();
   mockNavigate.mockReset();
@@ -364,8 +366,10 @@ describe('SCO-008 AC1: Undo steps back through the same sequence and sender as t
     const panel = await screen.findByRole('button', { name: /Jozef Horváth/ });
     fireEvent.click(panel);
     expect(undoButton().disabled).toBe(true);
-    // The tap's answer never comes; a fresh screen shows the undo rule on its own.
+    // The tap's answer never comes; a fresh screen shows the undo rule on its own. The waiting tap is stored on this
+    // device (SCO-013 AC1), so the store is cleared too: the second screen starts with no tap waiting.
     cleanup();
+    localStorage.clear();
     fetchMock.mockReset();
     fetchMock.mockReturnValue(new Promise(() => undefined));
     renderScreen(match());

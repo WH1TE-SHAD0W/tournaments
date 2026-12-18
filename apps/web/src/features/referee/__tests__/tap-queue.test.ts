@@ -224,10 +224,19 @@ describe('SCO-004 AC1, AC2, SCO-003 AC3: the list seeds the state only when it i
     expect(higher.confirmed?.lastTapSeq).toBe(12);
   });
 
-  it('SCO-005 AC1: a list never changes the state while taps wait', () => {
-    const s = reduceTap(tapAt(base(), 'A', 'r1'), { type: 'list', stop: null, seed: { version: 9, lastTapSeq: 12, points: [9, 9], sets: [0, 0], currentSet: 1, bestOf: 3 }, fetchedAt: NOW });
+  it('SCO-005 AC1: a list with the same version never changes the state while taps wait', () => {
+    const s = reduceTap(tapAt(base(), 'A', 'r1'), { type: 'list', stop: null, seed: { version: 4, lastTapSeq: 12, points: [9, 9], sets: [0, 0], currentSet: 1, bestOf: 3 }, fetchedAt: NOW });
     expect(s.confirmed?.points).toEqual([3, 2]);
     expect(s.queue).toHaveLength(1);
+    expect(s.notice).toBeNull();
+  });
+
+  it('SCO-013 AC3: a list with a newer version drops the waiting taps and shows the server state, with the stale notice', () => {
+    // The admin edited the match (version 9): the server's state wins. The list's last seq (10) counts neither waiting tap (seq 11 and 12).
+    const s = reduceTap(tapAt(tapAt(base(), 'A', 'r1'), 'B', 'r2'), { type: 'list', stop: null, seed: { version: 9, lastTapSeq: 10, points: [9, 9], sets: [0, 0], currentSet: 1, bestOf: 3 }, fetchedAt: NOW });
+    expect(s.confirmed).toMatchObject({ version: 9, lastTapSeq: 10, points: [9, 9] });
+    expect(s.queue).toHaveLength(0);
+    expect(s.notice).toEqual({ kind: 'stale', dropped: 2 });
   });
 
   it('SCO-004 AC2: another phone\'s list (no seq) moves the score forward for the same or a newer version, never back', () => {
@@ -461,5 +470,55 @@ describe('SCO-008 AC1: a tap clears the undo notices; an answer for another requ
     expect(reduceTap(out, { type: 'undone', requestId: 'other', reply: undoReply({ points: [1, 1] }) })).toEqual(out);
     expect(reduceTap(out, { type: 'undo-no-answer', requestId: 'other', at: NOW, retryAfterMs: null })).toEqual(out);
     expect(reduceTap(out, { type: 'undo-refused', requestId: 'other', code: 'CONFLICT', server: null, at: NOW })).toEqual(out);
+  });
+});
+
+describe('SCO-013 AC1, LIV-003 AC3: the taps stored before a reload are put back with the first list', () => {
+  const seedAt = (version: number, lastTapSeq: number | null, points: [number, number] = [4, 2]) => ({
+    version,
+    lastTapSeq,
+    points,
+    sets: [0, 0] as [number, number],
+    currentSet: 1,
+    bestOf: 3 as const,
+  });
+  const stored = (...seqs: number[]) => seqs.map((seq) => ({ requestId: `r${seq}`, seq, side: 'A' as const }));
+
+  it('SCO-013 AC1, LIV-003 AC3: a restore drops the taps the list already counts (seq at or below its last)', () => {
+    const s = reduceTap(initialTapState, { type: 'restore', taps: stored(6, 7, 8), version: 4, seed: seedAt(4, 7) });
+    expect(s.queue.map((tap) => tap.seq)).toEqual([8]);
+    expect(s.confirmed).toMatchObject({ version: 4, lastTapSeq: 7 });
+    expect(s.notice).toBeNull();
+  });
+
+  it('SCO-013 AC1: a restore keeps the taps the list does not count, in order, with their request ids', () => {
+    const s = reduceTap(initialTapState, { type: 'restore', taps: stored(7, 8), version: 4, seed: seedAt(4, 6) });
+    expect(s.queue).toEqual([
+      { requestId: 'r7', seq: 7, side: 'A' },
+      { requestId: 'r8', seq: 8, side: 'A' },
+    ]);
+    expect(nextSeq(s)).toBe(9);
+  });
+
+  it('SCO-013 AC3: a restore whose stored version differs from the list drops the taps with the stale notice', () => {
+    const s = reduceTap(initialTapState, { type: 'restore', taps: stored(7, 8), version: 3, seed: seedAt(4, 6) });
+    expect(s.queue).toHaveLength(0);
+    expect(s.confirmed).toMatchObject({ version: 4, points: [4, 2] });
+    expect(s.notice).toEqual({ kind: 'stale', dropped: 2 });
+  });
+
+  it('SCO-013 AC3: a newer list version while restored taps wait drops them with the stale notice', () => {
+    const restored = reduceTap(initialTapState, { type: 'restore', taps: stored(7, 8), version: 4, seed: seedAt(4, 6) });
+    expect(restored.queue).toHaveLength(2);
+    const s = reduceTap(restored, { type: 'list', stop: null, seed: seedAt(5, 6, [6, 6]), fetchedAt: NOW });
+    expect(s.queue).toHaveLength(0);
+    expect(s.confirmed).toMatchObject({ version: 5, points: [6, 6] });
+    expect(s.notice).toEqual({ kind: 'stale', dropped: 2 });
+  });
+
+  it('SCO-013 AC1: with no list yet, a restore keeps the taps and does not show a score', () => {
+    const s = reduceTap(initialTapState, { type: 'restore', taps: stored(7), version: 4, seed: null });
+    expect(s.queue).toHaveLength(1);
+    expect(s.confirmed).toBeNull();
   });
 });

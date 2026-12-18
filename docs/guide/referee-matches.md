@@ -105,4 +105,17 @@ of every set, the deciding one included.
   confirmation, type your name and take the match over. The other phone is stopped at its next tap and says that
   another phone took the match over; it can go back to the list.
 
+**Offline taps (SCO-013).** A tap is shown at once and counts on the phone, but the server counts it only when
+it answers. While taps wait for the server, the scoring screen shows the badge **Offline · bez synchronizácie** and
+the line that says how many points wait for the server's answer.
+
+- The waiting taps are kept on this phone, so a reload keeps them and the badge. They are sent again one at a time,
+  in the order you tapped, each with the same request id, so the server counts each point once. The badge goes when
+  every waiting tap is confirmed.
+- If the match was changed meanwhile (the admin edited it, or the server refuses the tap as out of date), the waiting
+  taps are dropped, the screen shows the server's score and the warning **Zápas sa medzitým zmenil.** (or the
+  conflict warning that says the last point did not count). Check the score and tap again.
+- A conflict that says the last point may or may not have counted (the answer was lost before) shows **Nevieme, či sa
+  posledný bod započítal. Skontroluj skóre.** Look at the score before you tap on.
+
 **Not on this screen yet:** the countdown on the TV, and a countdown that is already running after a reload of the phone.
