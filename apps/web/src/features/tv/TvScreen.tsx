@@ -7,7 +7,7 @@ import { liveKeys, type LiveScore } from '@/lib/live';
 import { fetchStandings, type PublicStandings } from '../dashboard/public-api';
 import { usePublicLive } from '../dashboard/usePublicLive';
 import { eventDateLabel, useTournament } from '../dashboard/useTournament';
-import { tvSlideAt, type TvView } from './rotation';
+import { tvSlideAt, tvTablePages, type TvView } from './rotation';
 import { fetchTables, type PublicTable } from './tv-api';
 import { TvTableCard } from './TvTableCard';
 
@@ -38,8 +38,9 @@ function useElapsed(now: () => number): number {
  * TV mode (DSH-007), ported from the prototype's `LiveTvMode` for a plain browser at 1920×1080: large type, high
  * contrast and no controls (no links, buttons or sound; the prototype's "Späť na turnaj" is not built). One card per
  * table (`TvTableCard`: label, status, full names (item 5), sets won and the points), live through the shared socket
- * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). The card's other parts, two pages, the bracket and the offline badge come
- * with their own issues.
+ * (`lib/live`). Every 2 minutes the group standings show for 20 s (item 4). More than 6 tables are split evenly over
+ * two pages that alternate every 15 s on the injected clock (item 3, #359), with a "STRANA 1 / 2" pill. The card's
+ * other parts, the bracket and the offline badge come with their own issues.
  */
 export function TvScreen({ now = Date.now }: TvScreenProps) {
   const { t } = useTranslation('tv');
@@ -64,8 +65,10 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
   const groups = (standings.data?.divisions ?? []).flatMap((division) =>
     division.groups.map((group) => ({ division, group })),
   );
-  const slide = tvSlideAt(useElapsed(now), { standings: groups.length > 0, bracket: false });
+  const pages = tvTablePages(tables.data?.tables ?? []);
+  const slide = tvSlideAt(useElapsed(now), { standings: groups.length > 0, bracket: false, pages: pages.length });
   const view: TvView = slide.view;
+  const page = Math.min(slide.page, pages.length - 1);
 
   const upper = (text: string) => text.toLocaleUpperCase('sk');
   const year = tournament ? tournament.date.slice(0, 4) : '';
@@ -92,9 +95,18 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
         )}
         <h1>{view === 'standings' ? t('title.standings') : t('title.tables')}</h1>
         <p>{t('subtitle')}</p>
+        {view === 'tables' && pages.length > 1 && (
+          <span className="tv-game-pill tv-page-pill" data-page={page + 1}>
+            {t('tables.page', { page: page + 1, pages: pages.length })}
+          </span>
+        )}
       </section>
 
-      {view === 'standings' ? <TvStandings groups={groups} /> : <TvTables query={tables} live={live} />}
+      {view === 'standings' ? (
+        <TvStandings groups={groups} />
+      ) : (
+        <TvTables query={tables} tables={pages[page] ?? []} live={live} />
+      )}
 
       <footer className="tv-footer">
         <span>{t('brand.name')}<span className="brand-period">{t('brand.period')}</span> {t('brand.series')}</span>
@@ -106,15 +118,17 @@ export function TvScreen({ now = Date.now }: TvScreenProps) {
 
 function TvTables({
   query,
+  tables,
   live,
 }: {
   query: { data?: { tables: PublicTable[] }; isPending: boolean; isError: boolean };
+  /** The tables of the page on screen. */
+  tables: PublicTable[];
   live: Map<string, LiveScore>;
 }) {
   const { t } = useTranslation('tv');
   if (query.isPending) return <p className="tv-state" role="status">{t('tables.loading')}</p>;
   if (query.isError && !query.data) return <p className="tv-state" role="alert">{t('tables.error')}</p>;
-  const tables = query.data?.tables ?? [];
   if (tables.length === 0) return <p className="tv-state" role="status">{t('tables.empty')}</p>;
   return (
     <section className="tv-courts" aria-label={t('tables.label')}>
