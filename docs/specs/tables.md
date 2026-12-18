@@ -122,7 +122,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-007 A group plays all its matches on one table
 - **Status:** accepted
-- **Delivered by:** waits for its issues
+- **Delivered by:** item 7 storage by #926 (`groups.table_id`, migration 0016, `apps/server/src/modules/divisions/group-schema.ts`); the rest waits for its issues
 - **Acceptance:**
   1. When a division starts, the app assigns each of its groups to an in-service table as RUL-012
      item 1 says, and stores the group's table on the group.
