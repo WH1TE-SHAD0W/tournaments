@@ -1,11 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { validateRequest } from '../../lib/validator.js';
-import { exportPlacingsCsv, type ExportFile } from './service.js';
+import { exportPlacingsCsv, exportResultsPdf, type ExportFile } from './service.js';
 import { divisionExportParamSchema } from './validation.js';
 import type { Db } from '../../lib/db.js';
 
 function send(c: Context, file: ExportFile, contentType: string) {
-  return c.body(file.body as string, 200, {
+  return c.body(file.body, 200, {
     'Content-Type': contentType,
     'Content-Disposition': `attachment; filename="${file.filename}"`,
     'Cache-Control': 'no-store',
@@ -22,5 +22,8 @@ export function createExportsRoutes(db: Db) {
   return new Hono()
     // ADM-007 items 1 and 3: the division's final placings as CSV.
     .get('/divisions/:divisionId/placings.csv', param, async (c) =>
-      send(c, await exportPlacingsCsv(db, c.req.param('divisionId')), 'text/csv; charset=utf-8'));
+      send(c, await exportPlacingsCsv(db, c.req.param('divisionId')), 'text/csv; charset=utf-8'))
+    // ADM-007 items 2 and 3, I18N-004: the division's results as a PDF.
+    .get('/divisions/:divisionId/results.pdf', param, async (c) =>
+      send(c, await exportResultsPdf(db, c.req.param('divisionId')), 'application/pdf'));
 }

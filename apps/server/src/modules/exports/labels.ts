@@ -18,6 +18,15 @@ const labelsSchema = z.object({
       filename: baseName,
       headers: z.object({ division: text, place: text, name: text }),
     }),
+    document: z.object({ brand: text }),
+    results: z.object({
+      filename: baseName,
+      title: text,
+      placingsHeading: text,
+      headers: z.object({ place: text, name: text }),
+      /** The place as shown, with `{{place}}` (Slovak ordinal "1."). */
+      place: text,
+    }),
   }),
 });
 

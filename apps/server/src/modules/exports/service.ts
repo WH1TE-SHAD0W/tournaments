@@ -5,6 +5,7 @@ import { divisionsService } from '../divisions/service.js';
 import { playoffsService } from '../playoffs/service.js';
 import { getTournamentSummary } from '../tournament/service.js';
 import { loadDivisionExportLabels } from './labels.js';
+import { COLORS, FONT, createA4, drawBrand, fill, formatSlovakDate } from './pdf.js';
 
 /** The export language is the only thing the server chooses; the strings come from locales/<language>/exports.json. */
 export const defaultExportLanguage = 'sk';
@@ -61,7 +62,7 @@ export function fileSlug(name: string): string {
 
 export interface ExportFile {
   filename: string;
-  body: string | Uint8Array;
+  body: string | Uint8Array<ArrayBuffer>;
 }
 
 /**
@@ -76,4 +77,49 @@ export async function exportPlacingsCsv(db: Db, divisionId: string, language: st
   return { filename: `${labels.filename}-${fileSlug(results.division.name)}.csv`, body: toCsv([header, ...rows]) };
 }
 
-export const exportsService = { loadDivisionResults, exportPlacingsCsv };
+/** The line under the brand: tournament name, Slovak date and venue (I18N-003). */
+function eventLine(results: DivisionResults): string {
+  return [results.tournament.name, formatSlovakDate(results.tournament.date), results.tournament.venue].filter(Boolean).join('  ·  ');
+}
+
+/**
+ * ADM-007 items 2 and 3, I18N-003 item 2, I18N-004: the division's results as an A4 portrait PDF in Slovak: the brand,
+ * the tournament's name, date and venue, the division and its final placings (place and name). Text is real text in
+ * the embedded Geist font, so every diacritic renders and can be searched and copied.
+ */
+export async function exportResultsPdf(db: Db, divisionId: string, language: string = defaultExportLanguage): Promise<ExportFile> {
+  const labels = loadDivisionExportLabels(language);
+  const results = await loadDivisionResults(db, divisionId);
+  const { doc, finish } = createA4(`${labels.results.title} — ${results.division.name}`);
+  doc.addPage();
+  const left = doc.page.margins.left;
+  const width = doc.page.width - left - doc.page.margins.right;
+
+  drawBrand(doc, labels.document.brand, left, 48, 16);
+  doc.font(FONT.regular).fontSize(10).fillColor(COLORS.muted).text(eventLine(results), left, 96, { width });
+  doc.font(FONT.bold).fontSize(30).fillColor(COLORS.foreground).text(labels.results.title, left, 124, { width });
+  doc.font(FONT.bold).fontSize(18).fillColor(COLORS.primary).text(results.division.name, left, doc.y + 2, { width });
+
+  let y = doc.y + 28;
+  doc.font(FONT.bold).fontSize(10).fillColor(COLORS.muted).text(labels.results.placingsHeading.toLocaleUpperCase('sk'), left, y, { width, characterSpacing: 0.6 });
+  y = doc.y + 12;
+  const placeWidth = 80;
+  doc.font(FONT.regular).fontSize(9).fillColor(COLORS.muted);
+  doc.text(labels.results.headers.place, left, y, { width: placeWidth });
+  doc.text(labels.results.headers.name, left + placeWidth, y, { width: width - placeWidth });
+  y = doc.y + 6;
+  doc.moveTo(left, y).lineTo(left + width, y).lineWidth(1).strokeColor(COLORS.border).stroke();
+
+  for (const p of results.placings) {
+    const rowTop = y + 10;
+    doc.font(FONT.bold).fontSize(16).fillColor(p.place <= 3 ? COLORS.primary : COLORS.muted)
+      .text(fill(labels.results.place, { place: p.place }), left, rowTop, { width: placeWidth });
+    doc.font(FONT.regular).fontSize(14).fillColor(COLORS.foreground).text(p.name, left + placeWidth, rowTop + 2, { width: width - placeWidth });
+    y = Math.max(doc.y, rowTop + 20) + 10;
+    doc.moveTo(left, y).lineTo(left + width, y).lineWidth(0.5).strokeColor(COLORS.border).stroke();
+  }
+
+  return { filename: `${labels.results.filename}-${fileSlug(results.division.name)}.pdf`, body: await finish() };
+}
+
+export const exportsService = { loadDivisionResults, exportPlacingsCsv, exportResultsPdf };
