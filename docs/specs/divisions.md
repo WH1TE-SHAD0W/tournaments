@@ -62,13 +62,13 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until its bracket path is built.
+- **Delivered by:** item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
   2. Sizes are recalculated when players join, leave or move, until the groups lock.
   3. A division with fewer than 6 players offers one group or going straight to the bracket.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until its bracket path is built; the web choice is disabled until the owner decides how a bracket without groups is seeded.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until the owner decides how a bracket without groups is seeded.
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
