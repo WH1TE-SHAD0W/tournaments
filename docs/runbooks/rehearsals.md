@@ -21,7 +21,7 @@ them is marked *not tried yet*.
 
 ```
 Before 24 Dec   1. Keep the scripts away from production (read once)
-24–25 Dec       2. A prepared tournament on staging
+24–25 Dec       2.3 then 2.1: an empty staging database and the load seed
                 3. Load test on staging (#407)            -> commit the result
                 6. Clear staging
 26–27 Dec       2. A prepared tournament on staging again
@@ -137,9 +137,9 @@ changed). Use one of the two ways in section 2.
 The load test and auto-play play only what the referee match list shows: they need a running tournament with
 tables, locked groups and matches in the table queues. There are two ways.
 
-> **Open question (PR #980).** Whether the staging load test uses a fresh database with the seed (way A) or
-> a tournament set up in the admin console (way B) is not decided. Both are described. Way A is quicker and
-> gives the same tournament every time; way B also rehearses the console.
+**The load test uses way A** (decided by the owner on 18 December 2026, answering the question of PR #980): a
+fresh staging database and the load seed, so every run starts from the same tournament. Way B is for the dress
+rehearsal and the venue rehearsal, where it also rehearses the console; way A works there too.
 
 ### 2.1 Way A: an empty staging database and the load seed
 
@@ -184,7 +184,7 @@ sets up a tournament, or after step 2.3.
 
 | You see | What to do |
 |---|---|
-| `load seed: this database already holds a tournament; ... Use a fresh database.` | Nothing was changed. Make the database empty with step 2.3, or use way B. |
+| `load seed: this database already holds a tournament; ... Use a fresh database.` | Nothing was changed. Make the database empty with step 2.3 and seed again. |
 | `PLT-011 AC3: Refusing to run load seed ...` | `NODE_ENV` is `production` in this shell, or the address contains `prod`. Check that it is the tunnel to staging; `unset NODE_ENV`. |
 | `load: DATABASE_URL is not set` | Step 3 was skipped or run in another terminal. |
 | `ECONNREFUSED` or `password authentication failed` | The tunnel is closed, or the password is not staging's. |
@@ -254,7 +254,7 @@ person's details into staging. Removing them is not part of this page.
 
 ## 3. Load test on staging (#407, LIV-010)
 
-*Not tried yet on staging.* Needs section 2 (way A or B) and staging healthy. Run it from a machine **outside
+*Not tried yet on staging.* Needs a fresh staging database seeded by way A ([2.1](#21-way-a-an-empty-staging-database-and-the-load-seed); after an earlier run or rehearsal, first [2.3](#23-make-the-staging-database-empty)) and staging healthy. Run it from a machine **outside
 the venue network**, with a wired or stable connection.
 
 1. Check the shell (1.3) and set `REFEREE_PIN` ([Your machine](#your-machine)).
@@ -304,7 +304,7 @@ the venue network**, with a wired or stable connection.
 | `PLT-011 AC3: Refusing to run load test ...` | `NODE_ENV` is `production` in this shell, or the address contains `prod`. Nothing was sent. `unset NODE_ENV`; check the address is staging. |
 | `load: LOAD_BASE_URL must be the app address, ...` | Set it with `https://`, without `/api`. |
 | `load: REFEREE_PIN is not set` | Step 1. |
-| `load: referee sign-in refused (HTTP 401)` | Wrong PIN. Way A: the PIN you gave the seed. Way B: the PIN saved on **Nastavenie**. `HTTP 429`: too many wrong PINs from this machine; wait 10 minutes. |
+| `load: referee sign-in refused (HTTP 401)` | Wrong PIN: use the PIN you gave the seed. `HTTP 429`: too many wrong PINs from this machine; wait 10 minutes. |
 | `load: the tournament has no tables; ...` | Section 2 is not done, or all tables are out of service. |
 | Failed taps `HTTP 429`, or many viewers fail to connect | The Cloudflare rate limit counts the whole test as one address ([server-setup 9](server-setup.md#step-9-edge-rate-limits-94)). Look at **Security events** in Cloudflare. If the rule blocked the test, the venue may hit it too: note it in #407 and decide the limit before changing it. |
 | Failed taps `HTTP 409` or `no answer` | A real failure of LIV-010. Keep the report, file an issue with the report's counts (no host, no PIN), and do not commit it as the passing result. |
@@ -459,4 +459,3 @@ Remove a row when its issue is merged.
 | The load test's refusal message mentions `--allow-prod`, which `pnpm load run` does not accept. | `apps/server/src/lib/prod-guard.ts`, `load/cli.ts` | none yet |
 | `pnpm seed` overwrites an existing tournament's name, date, venue and settings, and makes no players or tables. | `apps/server/src/modules/tournament/seed.ts` | none yet |
 | There is no reset of a tournament in the console; emptying staging needs the VM (2.3). | — | none yet |
-| Fresh database or console tournament for the staging load test is not decided. | `load/README.md` | PR #980 |
