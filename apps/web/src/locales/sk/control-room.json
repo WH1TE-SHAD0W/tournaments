@@ -1,1 +1,55 @@
-{}
+{
+  "title": "Tabuľa stolov",
+  "playing_one": "{{count}} ZÁPAS PREBIEHA",
+  "playing_few": "{{count}} ZÁPASY PREBIEHAJÚ",
+  "playing_many": "{{count}} ZÁPASOV PREBIEHA",
+  "playing_other": "{{count}} ZÁPASOV PREBIEHA",
+  "queued_one": "{{count}} ZÁPAS V RADE",
+  "queued_few": "{{count}} ZÁPASY V RADE",
+  "queued_many": "{{count}} ZÁPASOV V RADE",
+  "queued_other": "{{count}} ZÁPASOV V RADE",
+  "tables": "Stoly",
+  "card": {
+    "label": "Stôl {{label}}",
+    "status": {
+      "playing": "NAŽIVO",
+      "queued": "NASLEDUJE",
+      "free": "VOĽNÝ",
+      "out": "MIMO PREVÁDZKY"
+    },
+    "versus": "proti",
+    "set": "SET {{number}} · {{a}} : {{b}}",
+    "next": "NASLEDUJE",
+    "free": "Pripravený na priradenie",
+    "out": "Stôl je mimo prevádzky",
+    "unknownPlayer": "—",
+    "sets": "{{a}} — {{b}}",
+    "calledSuffix": " · VYVOLANÍ"
+  },
+  "queue": {
+    "eyebrow": "AUTOMATICKY PRIRADENÉ ZÁPASY",
+    "title": "Rad zápasov",
+    "action": "NASLEDUJE",
+    "list": "Rad zápasov všetkých stolov",
+    "table": "Stôl {{label}}",
+    "empty": {
+      "title": "Rad je prázdny",
+      "detail": "Zápasy sa do radov doplnia samy."
+    },
+    "calledSuffix": " · Hráči vyvolaní"
+  },
+  "states": {
+    "loading": "Načítavam stoly…",
+    "empty": {
+      "title": "Zatiaľ žiadne stoly",
+      "detail": "Stoly pridáš v nastaveniach turnaja."
+    },
+    "error": {
+      "title": "Stoly sa nepodarilo načítať",
+      "detail": "Tabuľa nie je prázdna, len sa ju nepodarilo načítať. Skús to znova.",
+      "retry": "Skúsiť znova"
+    },
+    "stale": "Posledná aktualizácia zlyhala. Zobrazené údaje nemusia byť aktuálne.",
+    "offline": "Živé spojenie je prerušené. Stoly sa načítavajú každé 3 sekundy."
+  }
+}
