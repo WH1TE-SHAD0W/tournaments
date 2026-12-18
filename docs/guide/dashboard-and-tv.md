@@ -12,7 +12,7 @@ Open `<event-address>/`. The tabs at the top are **Stoly**, **Zápasy**, **Skupi
 | **Stoly** | Not built yet (#326): the tab says **Pripravujeme**. The site opens on this tab, so send spectators to **Zápasy** or **Skupiny**. | |
 | **Zápasy** | Every match, with filters (now playing, upcoming, finished), a division picker and a name search that ignores accents. Live points. | [public-dashboard.md](public-dashboard.md) |
 | **Skupiny** | Each locked group's table and matches, and who goes through (green, **POSTUPUJE**). | [public-dashboard.md](public-dashboard.md) |
-| **Play-off** | Each confirmed bracket as a diagram, with the third-place match under the final. | [public-dashboard.md](public-dashboard.md) |
+| **Play-off** | Each confirmed bracket as a tournament sheet: a box per player, numbered draw positions, the final placings and the third-place match under the final. | [public-dashboard.md](public-dashboard.md) |
 | **Hráč** | The player's own view on the phone that opened their personal link. | [player-page.md](player-page.md) |
 
 ## The TV on the projector
