@@ -9,7 +9,7 @@ import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { createRefereeFlagRoutes } from '../issue-flags/routes.js';
 import type { StoredReplyScope } from './match-version.js';
-import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, adminTakeoverBodySchema, applyTap, applyTimeout, timeoutBodySchema, timeoutPlayerBodySchema, applyUndo, confirmSetBodySchema, confirmSetForMatch, finishMatch, finishMatchBodySchema, listRefereeMatches, MatchBusyError, recordWalkover, walkoverBodySchema, retireBodySchema, retireMatch, applyCard, cardBodySchema, cardRemoveBodySchema, correctMatch, correctionBodySchema, startMatch, startMatchBodySchema, takeOverMatch, takeOverMatchAsAdmin, adminEditBodySchema, editMatchAsAdmin, takeoverBodySchema, tapBodySchema, undoBodySchema } from './service.js';
 
 /**
  * Referee match routes (SCO-002, SCO-003, SCO-005, SCO-006). Mounted behind the referee PIN session middleware by
@@ -146,6 +146,40 @@ export function createRefereeMatchRoutes(db: Db) {
         const input = retireBodySchema.parse(await c.req.json());
         try {
           const result = await retireMatch(db, c.req.param('id'), input, { stored: storedReplyScope(c) });
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-016: give a yellow or a red card (a red one ends the match). Same order and busy handling as the tap.
+    .post(
+      '/:id/card',
+      idempotent,
+      validateRequest({ body: cardBodySchema }),
+      async (c) => {
+        const input = cardBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyCard(db, c.req.param('id'), 'give', input, { stored: storedReplyScope(c) });
+          if (!result.ok) return c.json(result.body, result.status);
+          return c.json(result.value, 200);
+        } catch (err) {
+          if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+          throw err;
+        }
+      },
+    )
+    // SCO-016: take back a yellow card. Same order and busy handling as the tap.
+    .post(
+      '/:id/card/remove',
+      idempotent,
+      validateRequest({ body: cardRemoveBodySchema }),
+      async (c) => {
+        const input = cardRemoveBodySchema.parse(await c.req.json());
+        try {
+          const result = await applyCard(db, c.req.param('id'), 'remove', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
           return c.json(result.value, 200);
         } catch (err) {
