@@ -281,5 +281,17 @@
     "storedAfterLost": "Návrh bol uložený: zaradených {{count}} hráčov.",
     "reloaded": "Zoznam sa znovu načítal.",
     "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh."
+  },
+  "smallChoice": {
+    "title": "Malá kategória",
+    "intro": "Kategória má menej ako 6 hráčov. Vyberte, ako sa bude hrať.",
+    "oneGroup": "Jedna skupina",
+    "straight": "Rovno do pavúka",
+    "unchosen": "Zatiaľ nevybraté.",
+    "chosen": "Vybraté: {{choice}}",
+    "loadError": "Voľbu sa nepodarilo načítať. Skúste to znova.",
+    "saveError": "Voľbu sa nepodarilo uložiť. Voľba zostáva bez zmeny.",
+    "noAnswer": "Odpoveď nepríšla. Voľba zostáva bez zmeny; skúste to znova.",
+    "saving": "Ukladá sa…"
   }
 }

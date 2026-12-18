@@ -9,6 +9,7 @@ import { isUnanswered, RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
+import { SmallDivisionChoice } from '../divisions/SmallDivisionChoice';
 import { StageDialog } from '../divisions/StageDialog';
 import { nextStageMove } from '../divisions/stage-model';
 import { useStageMove } from '../divisions/use-stage-move';
@@ -458,6 +459,8 @@ export function GroupsScreen() {
       {divisionId !== null && groupsQuery.isSuccess && groups.length === 0 && (
         <EmptyState title={t('noGroupsTitle')} detail={t('noGroupsDetail')} />
       )}
+
+      {division !== undefined && <SmallDivisionChoice division={division} />}
 
       {divisionId !== null && groupsQuery.isSuccess && !allLocked && (
         <section className="admin-panel groups-place-panel" aria-labelledby="groups-place-title">
