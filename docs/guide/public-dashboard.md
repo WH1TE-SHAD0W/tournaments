@@ -1,0 +1,29 @@
+# Spectators and players: the public site's tabs
+
+For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
+(DSH-001, PRV-001). This page covers the Zápasy, Skupiny and Hráč tabs. The Stoly and Play-off tabs
+come with their own issues.
+
+**Zápasy (matches).** Every match of the tournament, 50 at a time; "Zobraziť ďalšie zápasy" loads the next
+50 (DSH-003). The chips filter by "Práve sa hrá" (now playing), "Nasleduje" (upcoming) and "Odohrané"
+(finished); "Všetky" shows every match, cancelled ones included. The list next to them picks one division.
+The search box finds a player by name and ignores accents and case: "Kovac" finds "Kováčová". Each row
+shows the players, the sets, the table and the match's state; a finished match marks its winner. A match in
+play shows its points live, tap by tap. A list that cannot be loaded says so, with "Skúsiť znova"; it never
+looks like an empty list.
+
+**Skupiny (groups).** One card per locked group of every division, with its table (place, wins, sets and
+points, RUL-007, RUL-008), how many of its matches are played, and its matches with their results
+(DSH-004 item 1). Tied players share a place. A group appears once the organisers lock it. The table
+updates by itself when a match finishes. The line under the qualifying places (DSH-004 item 2) is not shown
+yet.
+
+**Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
+division, place in the group, next match and table, and the matches with their results; while the match is
+called, a banner names the table and the opponent (DSH-006). "Otvoriť kartu hráča" opens the full player
+page (`player-page.md`). A phone with no link kept says the personal link is needed; a link that no longer
+works is forgotten and the tab says so.
+
+**How fresh it is.** The tabs follow the live feed: points appear as they are tapped, and a finished match,
+a call or a change of the queues updates the tab within about a second. While the live connection is down
+the tabs ask again every 3 seconds (LIV-006).
