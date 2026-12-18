@@ -42,7 +42,7 @@ and manage every tournament.
   1. The admin sets the tournament's name, date, venue, divisions (DIV-001), match formats (DIV-010),
      tables (TAB-001), tiebreaker order and standings points (RUL-007, RUL-008), and registration
      settings (REG-001, REG-005, optional phone or email fields), and whether the TV card shows the
-     used-timeout icon (SCO-009 item 6; on by default).
+     used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
   3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
