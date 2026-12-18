@@ -40,10 +40,19 @@ const MODES: readonly BracketMode[] = ['byes', 'play_in'];
  * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel). While the
  * group stage is not complete, the unplayed group matches can be forced (BRK-001 item 2, UnplayedMatchesPanel).
  */
-export function BracketPreviewScreen() {
+export function BracketPreviewScreen({
+  division: shownDivision,
+  onChooseDivision,
+}: {
+  /** The division to show (the bracket section's `?division=`, #1118); the screen's own choice when not given. */
+  division?: string | null;
+  onChooseDivision?: (divisionId: string) => void;
+} = {}) {
   const { t } = useTranslation('playoffs');
   const queryClient = useQueryClient();
-  const [chosenDivision, setChosenDivision] = useState<string | null>(null);
+  const [ownChoice, setOwnChoice] = useState<string | null>(null);
+  const chosenDivision = shownDivision !== undefined ? shownDivision : ownChoice;
+  const setChosenDivision = (id: string) => (onChooseDivision ? onChooseDivision(id) : setOwnChoice(id));
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
   const divisions = divisionsQuery.data ?? [];
@@ -51,7 +60,7 @@ export function BracketPreviewScreen() {
   const division = divisions.find((d) => d.id === divisionId);
 
   return (
-    <div className="admin-screen-content bracket-screen">
+    <div id="bracket-preview" className="admin-screen-content bracket-screen">
       <section className="admin-bracket-toolbar">
         <div>
           <span className="admin-muted-count">{t('preview.toolbarCount')}</span>

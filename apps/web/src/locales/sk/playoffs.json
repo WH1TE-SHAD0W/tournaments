@@ -279,5 +279,25 @@
       "retired": "Skreč",
       "cancelled": "Zrušený"
     }
+  },
+  "overview": {
+    "regionLabel": "Kategórie v play-off",
+    "empty": "Zatiaľ nie sú žiadne kategórie.",
+    "loading": "Načítavam kategórie…",
+    "failed": "Prehľad pavúkov sa nepodarilo načítať.",
+    "state": {
+      "generated": "Vygenerované",
+      "ready": "Pripravené",
+      "waiting": "Čaká na skupiny"
+    },
+    "readyText": "Všetky skupiny sú dokončené. Môžete vygenerovať vyraďovací pavúk.",
+    "waitingText": "Dokončite všetky zápasy v skupinách, aby sa odomklo generovanie pavúka.",
+    "pair": "Zápas {{number}}",
+    "versus": "vs",
+    "unknown": "Zatiaľ neznámy",
+    "openGroups": "Otvoriť skupiny",
+    "openBracket": "Otvoriť pavúk",
+    "openGroupsLabel": "Otvoriť skupiny kategórie {{name}}",
+    "openBracketLabel": "Otvoriť pavúk kategórie {{name}}"
   }
 }
