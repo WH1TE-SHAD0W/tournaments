@@ -55,6 +55,17 @@
       "queue": "RAD",
       "versus": "proti",
       "empty": "Rad je prázdny"
+    },
+    "stage": {
+      "group": "Skupina {{name}}",
+      "playIn": "Predkolo",
+      "round": "Kolo {{number}}",
+      "eighth": "Osemfinále",
+      "quarter": "Štvrťfinále",
+      "semi": "Semifinále",
+      "final": "Finále",
+      "thirdPlace": "O 3. miesto",
+      "decider": "Rozhodujúci zápas"
     }
   },
   "standings": {

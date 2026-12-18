@@ -93,7 +93,7 @@ describe('PLT-002 AC1, AC2 / DSH-002 AC1: GET /api/public/tables', () => {
       expect(t1.queue.map((q) => [q.matchId, q.called, q.position])).toEqual([['m-called', true, 2], ['m-next', false, 3]]);
       expect(by.get('t02')).toEqual({
         id: 't02', label: 'Stôl 2', status: 'free', seq: 3, current: null,
-        queue: [{ matchId: 'm-t2', position: 1, called: false, playerA: 'Mária Nováková', playerB: 'Zuzana Kováčová' }],
+        queue: [{ matchId: 'm-t2', position: 1, called: false, playerA: 'Mária Nováková', playerB: 'Zuzana Kováčová', stage: null }],
       });
       expect(by.get('t03')).toEqual({ id: 't03', label: 'Stôl 3', status: 'out_of_service', seq: 0, current: null, queue: [] });
       expect(by.get('t10')).toEqual({ id: 't10', label: 'Stôl 10', status: 'free', seq: 0, current: null, queue: [] });

@@ -119,6 +119,10 @@
 .tv-card-upnext .tv-upnext-head { min-height: 34px; }
 .tv-card-upnext .tv-queue-row { min-height: 38px; }
 .tv-queue-empty .tv-queue-players { color: var(--muted-foreground); }
+/* DSH-007 item 2 (#1102): the queued game's stage line in the prototype's .tv-queue-meta, in the theme variables. */
+.tv-queue-meta { display: flex; gap: 13px; color: var(--muted-foreground); font: 600 clamp(9px, .7vw, 13px) 'Geist Mono', monospace; letter-spacing: .04em; text-align: right; }
+/* The card's stage line sits before the referee in the prototype's footer, set apart by its middle dot (`<i>`). */
+.tv-court-footer i { font-style: normal; }
 @media (max-width: 620px) {
   .tv-upnext { margin-top: 12px; }
   .tv-upnext-head { min-height: 34px; padding-inline: 11px; font-size: 8px; }
@@ -126,6 +130,7 @@
   .tv-queue-position { font-size: 9px; }
   .tv-queue-players { font-size: 11px; }
   .tv-queue-players i { padding-inline: 3px; }
+  .tv-queue-meta { font-size: 7px; }
 }
 
 /*
