@@ -202,3 +202,29 @@
   .player-tab-facts { padding-inline: 14px; }
   .player-tab-note { padding-inline: 14px; }
 }
+
+/*
+ * The cut line on the Groups tab (DSH-004 item 2, BRK-002 item 2; owner's answer 2026-12-18): composed from the
+ * prototype's `standings-advancing` row, its "POSTUPUJE" mark and its `public-qualifier-label`. Green (--success)
+ * for players who go through, orange (--primary) for a tie for the last spot that waits for the organisers. Every
+ * mark is also text, so the colour is never the only signal.
+ */
+.group-card { position: relative; }
+.public-qualifier-label { display: inline-flex; flex-direction: column; align-items: end; gap: 2px; color: var(--success); font: 600 9px 'Geist Mono', monospace; text-transform: uppercase; }
+.public-qualifier-label small { color: var(--muted-foreground); font-size: 8px; }
+.standings-advancing { box-shadow: inset 3px 0 0 var(--success); background: color-mix(in srgb, var(--success) 7%, transparent); }
+.standings-tied { box-shadow: inset 3px 0 0 var(--primary); background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.standings-player em { padding: 1px 5px; border-radius: 4px; color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); font: 700 8px 'Geist Mono', monospace; font-style: normal; }
+.standings-tie-mark { min-height: 28px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); border-radius: 6px; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); font: 700 8px 'Geist Mono', monospace; cursor: pointer; }
+.standings-tie-mark::before { content: ''; position: absolute; inset: -8px 0; }
+.standings-tie-mark { position: relative; }
+.standings-cut { border-bottom: 2px solid var(--success); }
+.standings-cut-tie { border-bottom: 2px dashed var(--primary); }
+.standings-tie-note { position: absolute; z-index: 2; left: 10px; right: 10px; top: 46px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px; border: 1px solid var(--primary); border-radius: 8px; background: var(--card, var(--background)); box-shadow: 0 10px 30px color-mix(in srgb, var(--foreground) 18%, transparent); }
+.standings-tie-note strong { color: var(--primary); font-size: 13px; }
+.standings-tie-note p { grid-column: 1; margin: 0; color: var(--foreground); font-size: 12px; line-height: 1.45; }
+.standings-tie-note .icon-button { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+@media (min-width: 621px) {
+  .public-qualifier-label { font-size: 10px; }
+  .standings-player em, .standings-tie-mark { font-size: 9px; }
+}

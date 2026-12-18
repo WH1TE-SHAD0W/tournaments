@@ -34,6 +34,7 @@ import {
   type QualifiersStatus,
   type QualifiersView,
 } from './compute.js';
+import { advanceDecidedMatches } from './advance.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import type { ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
 
@@ -476,4 +477,9 @@ export async function confirmBracket(
   });
 }
 
-export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket };
+export { advanceDecidedMatches, type AdvanceOutcome } from './advance.js';
+
+export const playoffsService = { getQualifiers, setQualifiersRule, drawSeedTies, getBracketPreview, confirmBracket, advanceDecidedMatches };
+
+/** The pure computation behind `getQualifiers`, for a module that already holds the group stage (the public standings). */
+export { computeQualifiers, type ComputeInput, type QualifiersView } from './compute.js';

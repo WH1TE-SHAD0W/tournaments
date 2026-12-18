@@ -24,5 +24,11 @@ export const standingsQuerySchema = z.object({
   divisionId: divisionIdSchema.optional(),
 });
 
+/** `GET /api/public/bracket` (DSH-005): optionally one division. */
+export const bracketQuerySchema = z.object({
+  divisionId: divisionIdSchema.optional(),
+});
+
+export type BracketQuery = z.infer<typeof bracketQuerySchema>;
 export type MatchesQuery = z.infer<typeof matchesQuerySchema>;
 export type StandingsQuery = z.infer<typeof standingsQuerySchema>;
