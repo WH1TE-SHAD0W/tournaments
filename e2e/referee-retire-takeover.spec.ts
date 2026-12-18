@@ -129,7 +129,7 @@ test('SCO-004 AC2: another referee takes over a match another phone holds, after
   await noOverflow(page);
 });
 
-test('SCO-009 AC1, AC2: the referee starts the timeout: a full-screen countdown from the server end time shows, and the cancel ends it and returns to scoring', async ({ page }, testInfo) => {
+test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its confirmation: a full-screen countdown from the server end time shows, the cancel ends it and returns to scoring, and that timeout stays used', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
 
   let running: string | null = null;
@@ -150,17 +150,22 @@ test('SCO-009 AC1, AC2: the referee starts the timeout: a full-screen countdown 
     sent.push({ path, body: route.request().postDataJSON() as Record<string, unknown> });
     if (path === 'start') {
       running = new Date(Date.now() + 60_000).toISOString();
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 13, timeoutEndsAt: running } }) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 13, timeoutEndsAt: running, timeoutUsed: { A: true, B: false } } }) });
       return;
     }
     running = null;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 14, timeoutEndsAt: null } }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ timeout: { seq: 14, timeoutEndsAt: null, timeoutUsed: { A: true, B: false } } }) });
   });
 
   await page.goto('/referee/match/m1');
-  const timeout = page.getByRole('button', { name: 'Oddychový čas', exact: true });
-  await expect(timeout).toBeVisible();
-  await timeout.click();
+  // SCO-009 item 1: each player card has its own timeout button; the first is the left player's.
+  const timeouts = page.getByRole('button', { name: 'Oddychový čas', exact: true });
+  await expect(timeouts).toHaveCount(2);
+  await timeouts.first().click();
+  const confirm = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
+  await expect(confirm).toContainText('Každý hráč ho má v zápase iba raz.');
+  await noOverflow(page);
+  await confirm.getByRole('button', { name: 'Spustiť oddychový čas', exact: true }).click();
 
   const countdown = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
   await expect(countdown).toBeVisible();
@@ -172,9 +177,61 @@ test('SCO-009 AC1, AC2: the referee starts the timeout: a full-screen countdown 
 
   await cancel.click();
   await expect(countdown).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Oddychový čas', exact: true })).toBeVisible();
+  // SCO-009 item 4: the cancel ends the countdown, and the timeout stays used (greyed) on that player's card only.
+  await expect(page.getByRole('button', { name: 'Oddychový čas využitý, ťuknutím ho vrátiš', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Oddychový čas', exact: true })).toHaveCount(1);
   expect(sent.map((s) => s.path)).toEqual(['start', 'cancel']);
   expect(sent[0].body).toMatchObject({ version: 7, seq: 13 });
+  expect(['A', 'B']).toContain(sent[0].body.player);
   expect(sent[1].body).toMatchObject({ version: 7, seq: 14 });
+  await noOverflow(page);
+});
+
+test('SCO-016 AC1, AC2 and SCO-005 AC5: a yellow card from the player\'s control row asks a confirmation naming the player, then shows on the card; the row fits the phone', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-webkit', 'phone size only');
+
+  const sent: Array<Record<string, unknown>> = [];
+  await page.route((url) => url.pathname === '/api/referee/matches', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        serverTime: new Date().toISOString(),
+        tables: [{ id: 't1', label: '1', status: 'in_play', matches: [matchFor('own', false)] }],
+        rest: [],
+      }),
+    }),
+  );
+  await page.route((url) => url.pathname === '/api/referee/matches/m1/card', async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    sent.push(body);
+    const side = body.player === 'B' ? 'B' : 'A';
+    const cards = { A: { yellow: false, red: false }, B: { yellow: false, red: false } };
+    cards[side].yellow = true;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ card: { seq: 13, version: 7, status: 'in_play', cards } }),
+    });
+  });
+
+  await page.goto('/referee/match/m1');
+  const row = page.getByRole('group', { name: `Oddychový čas a karty: ${NAME_A}`, exact: true });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(3);
+  for (const button of await row.getByRole('button').all()) {
+    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await noOverflow(page);
+
+  await row.getByRole('button', { name: 'Žltá karta', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Žltá karta', exact: true });
+  await expect(confirm).toContainText(NAME_A);
+  await confirm.getByRole('button', { name: 'Udeliť žltú kartu', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(row.getByRole('button', { name: 'Žltá karta udelená, ťuknutím ju vrátiš', exact: true })).toBeVisible();
+  expect(sent).toEqual([expect.objectContaining({ version: 7, seq: 13, player: 'A', color: 'yellow' })]);
+  // No point changed: the tap panel still shows 4.
+  await expect(page.getByRole('button', { name: new RegExp(`${NAME_A}, sety`) })).toHaveAccessibleName(/body 4/);
   await noOverflow(page);
 });
