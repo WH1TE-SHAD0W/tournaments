@@ -68,8 +68,8 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** accepted
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 wait for #1067
+- **Status:** implemented
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
@@ -84,7 +84,8 @@ and manage every tournament.
      (never another tournament's) and the header `Cache-Control: no-store`. The PIN is not part of the
      setup screen's ordinary response and is not shown on load.
   6. Default: the PIN may be shown by a platform admin and by the organiser who owns that tournament (the
-     same people who may change it). A signed-in organiser of another tournament gets `403`; a request
+     same people who may change it). A signed-in organiser of another tournament gets `404`, the same answer
+     as an unknown tournament (ADR 0016, ADM-011 item 4); a request
      with no console session gets `401`; a referee cookie or a public request gets `401` or `403` and
      never the PIN.
   7. Each press of "Show PIN" writes an audit entry (who, which tournament, when) that does not contain
@@ -102,6 +103,8 @@ and manage every tournament.
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
   settled by default, 2026-12-18; the error codes in item 9 settled by default, 2026-12-18. Back to
   `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
+  2026-12-18: item 6's answer for another organiser changed from `403` to `404`, as every route about one
+  tournament answers (ADR 0016), settled by default, 2026-12-18 (#1067).
 
 ### ADM-005 Audit log
 - **Status:** accepted

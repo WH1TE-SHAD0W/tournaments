@@ -176,6 +176,7 @@ PIN, a cookie naming it, its matches only; the routes without the id act on the 
 | Route | What it does |
 |---|---|
 | `GET /tournament`, `PATCH /tournament` | read and change the tournament: details, settings, open or close registration (the key is shown once), set the referee PIN (ADM-002, REG-001, ADM-004) |
+| `GET /tournament/pin` | the current referee PIN from its encrypted copy, `Cache-Control: no-store`, audited without the PIN; `404 PIN_NOT_SET`, `409 PIN_COPY_UNAVAILABLE` (ADM-004 items 5 to 9) |
 | `POST /tournament/start`, `POST /tournament/complete` | tournament lifecycle (ADM-002) |
 | `GET /players`, `POST /players`, `PATCH /players/:id` | list, add, edit players (ADM-003, REG-007) |
 | `GET /players/duplicates`, `POST /players/merge` | possible duplicates and merge (REG-004) |
