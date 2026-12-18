@@ -1,0 +1,215 @@
+---
+# Order matters: every check that can refuse the VM runs before the first change.
+
+- name: Refuse any system that is not Ubuntu 22.04 or 24.04 LTS on x86_64 or arm64
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] in supported_ubuntu_versions
+      - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+    fail_msg: >-
+      This playbook supports Ubuntu 22.04 and 24.04 LTS (x86_64 or arm64) only. This VM is
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      ({{ ansible_facts['architecture'] }}). Nothing was changed.
+    success_msg: "Supported system: Ubuntu {{ ansible_facts['distribution_version'] }}."
+
+- name: Refuse a time zone name that does not look like one
+  ansible.builtin.assert:
+    that: timezone is match('^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$')
+    fail_msg: "timezone must look like Etc/UTC or Europe/Bratislava. Nothing was changed."
+
+- name: Find the Ubuntu Docker packages that clash with Docker's own
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Refuse to continue while Ubuntu's Docker packages are installed
+  ansible.builtin.assert:
+    that:
+      - "'docker.io' not in ansible_facts.packages"
+      - "'podman-docker' not in ansible_facts.packages"
+    fail_msg: >-
+      docker.io or podman-docker is installed. Remove it first, as Docker's guide says
+      (docs/runbooks/server-setup.md, section 2.1). Nothing was changed.
+
+- name: Update the apt package index (at most once an hour)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install the base packages
+  ansible.builtin.apt:
+    name:
+      - acl
+      - ca-certificates
+      - curl
+      - dnsutils
+      - git
+      - needrestart
+      - openssl
+      - unattended-upgrades
+    state: present
+
+- name: Create the apt keyrings folder
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Fetch Docker's apt signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add Docker's apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}"
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+
+- name: Install Docker Engine and the Compose plugin
+  ansible.builtin.apt:
+    name:
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-ce
+      - docker-ce-cli
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start Docker now and at every boot
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+# Log limits must be in place before the first container starts. Writing this file restarts Docker,
+# which would stop every running container, so the playbook stops instead when containers are running.
+- name: Check whether the container log limits would change (nothing is written)
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  check_mode: true
+  register: vm_setup_daemon_check
+
+- name: List running containers (read only)
+  ansible.builtin.command:
+    argv: [docker, ps, -q]
+  register: vm_setup_running_containers
+  changed_when: false
+
+- name: Stop when the log limits would need a Docker restart while containers run
+  ansible.builtin.fail:
+    msg: >-
+      The container log limits are not set yet, and setting them needs a Docker restart while
+      {{ vm_setup_running_containers.stdout_lines | length }} container(s) run. Nothing was restarted.
+      Stop the stack first, or set the limits in a maintenance window, then run setup again.
+  when:
+    - vm_setup_daemon_check.changed
+    - vm_setup_running_containers.stdout_lines | length > 0
+
+- name: Write the container log limits
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Restart Docker now if the log limits changed (no containers run yet)
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the current time zone
+  ansible.builtin.command:
+    argv: [timedatectl, show, --property=Timezone, --value]
+  register: vm_setup_timezone
+  changed_when: false
+
+- name: Set the time zone
+  ansible.builtin.command:
+    argv: [timedatectl, set-timezone, "{{ timezone }}"]
+  when: vm_setup_timezone.stdout != timezone
+  changed_when: true
+
+- name: Read whether the clock is kept in sync
+  ansible.builtin.command:
+    argv: [timedatectl, show, --property=NTP, --value]
+  register: vm_setup_ntp
+  changed_when: false
+
+- name: Keep the clock synchronised
+  ansible.builtin.command:
+    argv: [timedatectl, set-ntp, "true"]
+  when: vm_setup_ntp.stdout != 'yes'
+  changed_when: true
+
+- name: Turn on automatic security updates
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Keep automatic updates from rebooting the VM or upgrading Docker
+  ansible.builtin.template:
+    src: 52tournaments-unattended.j2
+    dest: /etc/apt/apt.conf.d/52tournaments-unattended
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Make needrestart list services instead of restarting them
+  ansible.builtin.template:
+    src: 90-tournaments-needrestart.conf.j2
+    dest: /etc/needrestart/conf.d/90-tournaments.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the deploy user, in the docker group
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: docker
+    append: true
+
+- name: Create the application folder, owned by the deploy user
+  ansible.builtin.file:
+    path: "{{ app_root }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Clone the repository (only when it is not there yet)
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ repo_dir }}"
+    version: main
+    update: false
+  become: true
+  become_user: "{{ deploy_user }}"
+
+- name: Check that the deploy user can reach the Docker daemon
+  ansible.builtin.command:
+    argv: [docker, info, --format, "{% raw %}{{.ServerVersion}}{% endraw %}"]
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false

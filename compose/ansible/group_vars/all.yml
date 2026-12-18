@@ -1,0 +1,12 @@
+---
+# Settings every VM shares. Values that belong to one VM (its stack, SSH user, repository URL and
+# image name) go in the inventory, which lives outside the repository.
+supported_ubuntu_versions:
+  - "22.04"
+  - "24.04"
+deploy_user: deploy
+app_root: /srv/tournaments
+repo_dir: "{{ app_root }}/repo"
+timezone: Etc/UTC
+docker_log_max_size: 10m
+docker_log_max_file: "3"
