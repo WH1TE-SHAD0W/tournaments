@@ -79,11 +79,12 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       }
       await createDivisionsService().lockDivisionGroupsAndGenerateFixtures(db, divId);
       const queued = await db.select().from(matches).where(eq(matches.divisionId, divId));
-      for (const t of ['t1', 't2']) {
-        const q = queued.filter((m) => m.tableId === t).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
-        expect(q.map((m) => m.status)).toEqual(['called', 'scheduled', 'scheduled']);
-      }
-      expect([...(await seqOf(db)).values()]).toEqual([2, 2]);
+      // The one group plays on t1 (RUL-012 item 1); t2 has nothing until the group is in play (RUL-012 item 6).
+      const q = queued.filter((m) => m.tableId === 't1').sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
+      expect(q.map((m) => m.status)).toEqual(['called', 'scheduled', 'scheduled']);
+      expect(queued.some((m) => m.tableId === 't2')).toBe(false);
+      const seq = await seqOf(db);
+      expect([seq.get('t1'), seq.get('t2')]).toEqual([2, 0]);
     } finally { await cleanup(); }
   }, 60000);
 
@@ -223,7 +224,7 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
     } finally { await cleanup(); }
   }, 60000);
 
-  it('TAB-005 AC1 & RUL-013 item 3: of two new first matches that share a player the table with the lower id is called, whatever the labels; the swap names the other table blocked', async () => {
+  it('TAB-005 AC1 & RUL-013 items 3 and 4: of two new first matches that share a player the table with the lower id is called, whatever the labels; the other table swaps its head with the match behind it', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db, 0);
@@ -233,11 +234,13 @@ describe('TAB-005 AC1: the current match of a table is called', () => {
       ]);
       const headA = await w.mk(1, 2, 'a', 1);
       const headB = await w.mk(2, 3, 'b', 1); // shares player 2 with the head of a
-      await w.mk(8, 9, 'b', 2); // behind b: not a candidate for b itself
+      const behindB = await w.mk(8, 9, 'b', 2); // behind b: its own queue is looked at first (RUL-013 item 4)
       const result = await tablesService.dealQueues(db);
       expect((await row(db, headA)).status).toBe('called');
       expect((await row(db, headB)).status).toBe('scheduled');
-      expect(result.blocked?.map((x) => [x.tableId, x.matchId])).toEqual([['b', headB]]);
+      expect(result.swapped?.map((x) => [x.tableId, x.blockedMatchId, x.readyMatchId, x.fromTableId])).toEqual([['b', headB, behindB, 'b']]);
+      expect((await row(db, behindB)).status).toBe('called');
+      expect(result.blocked).toEqual([]);
       // A second refill changes nothing.
       const seq = await seqOf(db);
       const again = await tablesService.dealQueues(db);

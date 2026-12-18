@@ -174,9 +174,12 @@ describe('PLT-011 item 2: the rehearsal auto-player plays through the real endpo
     const final = bracket.find((m) => m.round === 2 && semis.some((s) => s.nextMatchId === m.id))!;
     expect(new Set([final.playerAId, final.playerBId])).toEqual(new Set(semis.map((s) => s.winnerId)));
 
-    // Never the PIN or a player's name in the output.
+    // Never the PIN or a player's name in the output. Match ids are random hex and are logged by their
+    // first 8 characters, which can hold the PIN's digits by chance: mask exactly those ids first.
     const output = lines.join('\n');
-    expect(output).not.toContain(PIN);
+    let masked = output;
+    for (const { id } of await db.select({ id: matches.id }).from(matches)) masked = masked.replaceAll(id.slice(0, 8), '<match>');
+    expect(masked).not.toContain(PIN);
     for (const name of [...GROUP_A, ...GROUP_B]) {
       expect(output).not.toContain(name);
       expect(output).not.toContain(name.split(' ')[1]!);

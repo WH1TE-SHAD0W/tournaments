@@ -3,8 +3,9 @@ import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, qualifiersRuleSchema, tieDeciderSchema } from './schemas.js';
-import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, setQualifiersRule } from './service.js';
+import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
+import { MatchBusyError } from '../scoring/service.js';
+import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -66,6 +67,55 @@ export function createPlayoffsRoutes(db: Db) {
     c.header('Cache-Control', 'no-store');
     return c.json(result);
   });
+
+  // BRK-001 item 2: the division's unplayed group matches (scheduled, called or in play), each with its version.
+  app.get('/:divisionId/unplayed-matches', validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await listUnplayedGroupMatches(db, c.req.param('divisionId') || '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-001 item 2, PLT-001: record an unplayed group match as a walkover for side A or B (409 with the match's state on a
+  // stale version or a match that has started; 503 SERVER_BUSY when the queue lock is not free in time). Answers with the
+  // group stage after it, so the admin sees when the bracket preview opens (BRK-001 item 1).
+  app.post(
+    '/:divisionId/unplayed-matches/:matchId/walkover',
+    idempotency,
+    validateRequest({ param: unplayedMatchParamSchema, body: forceWalkoverSchema }),
+    async (c) => {
+      const input = forceWalkoverSchema.parse(await c.req.json());
+      const divisionId = c.req.param('divisionId') || '';
+      c.header('Cache-Control', 'no-store');
+      try {
+        const result = await forceWalkover(db, divisionId, c.req.param('matchId') || '', input, actorOf(c));
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json({ walkover: result.value, groupStage: await getGroupStage(db, divisionId) });
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  );
+
+  // BRK-001 item 2, PLT-001: cancel an unplayed group match (same refusals as the walkover); answers with the group stage after it.
+  app.post(
+    '/:divisionId/unplayed-matches/:matchId/cancel',
+    idempotency,
+    validateRequest({ param: unplayedMatchParamSchema, body: forceCancelSchema }),
+    async (c) => {
+      const input = forceCancelSchema.parse(await c.req.json());
+      const divisionId = c.req.param('divisionId') || '';
+      c.header('Cache-Control', 'no-store');
+      try {
+        const result = await forceCancel(db, divisionId, c.req.param('matchId') || '', input, actorOf(c));
+        if (!result.ok) return c.json(result.body, result.status);
+        return c.json({ cancel: result.value, groupStage: await getGroupStage(db, divisionId) });
+      } catch (err) {
+        if (err instanceof MatchBusyError) c.header('Retry-After', '1');
+        throw err;
+      }
+    },
+  );
 
   // BRK-001 AC1 (blocker `group_stage_incomplete` before), BRK-004 AC1: the bracket in mode byes and play-in with the match counts per player; nothing is saved.
   app.get('/:divisionId/bracket-preview', validateRequest({ param: divisionParamSchema }), async (c) => {

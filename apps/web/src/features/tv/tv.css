@@ -60,3 +60,13 @@
   .tv-footer { min-height: 39px; gap: 8px; font-size: 7px; }
   .tv-footer > span:nth-child(2) { display: none; }
 }
+
+/*
+ * DSH-007 item 2 (#337): the card's sets row and status line keep the prototype's rules (styles/tv-mode.css); at
+ * TV width the sets won and the status grow with the screen so they read from across the hall. The status line is
+ * the prototype's "TRVANIE SETU" row with only its status (the timer comes with #409).
+ */
+.tv-set-history > strong { font-size: clamp(15px, 1.6vw, 30px); }
+.tv-card-status > small { font-size: clamp(8px, .8vw, 15px); }
+.tv-card-status > small:only-child { margin-left: 0; }
+[data-state='called'] .tv-card-status > small { color: var(--primary); }

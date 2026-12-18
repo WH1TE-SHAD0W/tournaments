@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { liveKeys, type LiveScore, type LiveTableEntry } from '@/lib/live';
+import { TvTableCard } from '../TvTableCard';
+import { TvScreen } from '../TvScreen';
+import type { PublicTable } from '../tv-api';
+import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
+import '@/lib/i18n';
+
+const tablesGet = vi.fn();
+const standingsGet = vi.fn();
+const tournamentGet = vi.fn();
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    api: {
+      public: {
+        tables: { $get: (...args: unknown[]) => tablesGet(...args) },
+        standings: { $get: (...args: unknown[]) => standingsGet(...args) },
+        tournament: { $get: (...args: unknown[]) => tournamentGet(...args) },
+      },
+    },
+  },
+}));
+
+/** A synthetic table (names from docs/05-slovak.md). */
+function inPlay(over: Partial<NonNullable<PublicTable['current']>> = {}): PublicTable {
+  return {
+    id: 't1',
+    label: '1',
+    status: 'in_play',
+    seq: 4,
+    current: {
+      matchId: 'm1',
+      status: 'in_play',
+      playerA: 'Mária Kováčová',
+      playerB: 'Lucia Szabová',
+      bestOf: 5,
+      sets: [1, 0],
+      points: [7, 5],
+      setIndex: 1,
+      server: 'A',
+      timeoutEndsAt: null,
+      ...over,
+    },
+    queue: [],
+  };
+}
+
+const free = (over: Partial<PublicTable> = {}): PublicTable => ({
+  id: 't2',
+  label: '2',
+  status: 'free',
+  seq: 0,
+  current: null,
+  queue: [],
+  ...over,
+});
+
+const score = (over: Partial<LiveScore> = {}): LiveScore => ({
+  match: 'm1',
+  sets: [1, 0],
+  points: [7, 5],
+  server: 'A',
+  setIndex: 1,
+  timeoutEndsAt: null,
+  ...over,
+});
+
+function card(table: PublicTable, live?: LiveScore) {
+  render(<TvTableCard table={table} live={live} />);
+  return screen.getByRole('article');
+}
+
+const rows = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('.tv-player-row')).map((row) => [
+    row.querySelector('.tv-player-name')?.textContent,
+    row.querySelector('strong')?.textContent ?? null,
+  ]);
+
+beforeEach(() => {
+  tablesGet.mockReset().mockResolvedValue(okJson({ tables: [inPlay(), free()] }));
+  standingsGet.mockReset().mockResolvedValue(okJson({ divisions: [] }));
+  tournamentGet.mockReset().mockResolvedValue(
+    okJson({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', divisions: [] }),
+  );
+});
+
+afterEach(() => cleanup());
+
+describe('DSH-007 AC2: one card per table with label, status, players, sets won and points', () => {
+  it('DSH-007 AC2: an idle table shows its label and that it is free, with no players or score', () => {
+    const el = card(free());
+    expect(within(el).getByText('STÔL 2')).toBeTruthy();
+    expect(within(el).getByText('Stôl je voľný')).toBeTruthy();
+    expect(el.querySelector('.tv-set-history')).toBeNull();
+    expect(el.querySelector('strong')).toBeNull();
+    expect(el.className).not.toContain('tv-active-session');
+  });
+
+  it('DSH-007 AC2: an out-of-service table says so, even with a called match in its queue', () => {
+    const el = card(
+      free({ status: 'out_of_service', queue: [{ matchId: 'm9', position: 1, called: true, playerA: 'Ján Horváth', playerB: 'Peter Novák' }] }),
+    );
+    expect(within(el).getByText('Stôl je mimo prevádzky')).toBeTruthy();
+    expect(within(el).queryByText('Ján Horváth')).toBeNull();
+  });
+
+  it('DSH-007 AC2: a live match shows both full names, the points of the set in play, the sets won and that the set is in play', () => {
+    const el = card(inPlay());
+    expect(within(el).getByText('STÔL 1')).toBeTruthy();
+    expect(within(el).getByText('NAJLEPŠÍ Z 5')).toBeTruthy();
+    expect(rows(el)).toEqual([
+      ['Mária Kováčová', '7'],
+      ['Lucia Szabová', '5'],
+    ]);
+    const sets = el.querySelector('.tv-set-history') as HTMLElement;
+    expect(within(sets).getByText('SETY')).toBeTruthy();
+    expect(sets.querySelector('strong')?.textContent).toBe('1 : 0');
+    expect(within(sets).queryByText('Zatiaľ bez ukončeného setu')).toBeNull();
+    expect(within(el).getByText('SET PREBIEHA')).toBeTruthy();
+    expect(el.className).toContain('tv-active-session');
+  });
+
+  it('DSH-007 AC2: before the first set ends the sets row says no set is finished yet', () => {
+    const el = card(inPlay({ sets: [0, 0], points: [0, 0], setIndex: 0 }));
+    expect(within(el).getByText('Zatiaľ bez ukončeného setu')).toBeTruthy();
+    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('0 : 0');
+    expect(rows(el)).toEqual([
+      ['Mária Kováčová', '0'],
+      ['Lucia Szabová', '0'],
+    ]);
+  });
+
+  it('DSH-007 AC2: a set won moves the sets won and the live score wins over the read', () => {
+    const el = card(inPlay(), score({ sets: [2, 0], points: [0, 0], setIndex: 2 }));
+    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('2 : 0');
+    expect(rows(el).map((row) => row[1])).toEqual(['0', '0']);
+    expect(within(el).getByText('SET PREBIEHA')).toBeTruthy();
+  });
+
+  it('DSH-007 AC2: a live score of another match is ignored', () => {
+    const el = card(inPlay(), score({ match: 'm-other', sets: [2, 2], points: [10, 10] }));
+    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0');
+    expect(rows(el).map((row) => row[1])).toEqual(['7', '5']);
+  });
+
+  it('DSH-007 AC2: a finished match shows the final sets and that the match is over, no longer highlighted', () => {
+    const el = card(inPlay(), score({ sets: [3, 1], points: [11, 8], setIndex: 3 }));
+    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('3 : 1');
+    expect(within(el).getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
+    expect(within(el).queryByText('SET PREBIEHA')).toBeNull();
+    expect(el.className).not.toContain('tv-active-session');
+    expect(el.getAttribute('data-state')).toBe('finished');
+  });
+
+  it('DSH-007 AC2: the sets to win follow the match format', () => {
+    const el = card(inPlay({ bestOf: 3 }), score({ sets: [2, 0] }));
+    expect(within(el).getByText('NAJLEPŠÍ Z 3')).toBeTruthy();
+    expect(within(el).getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
+    cleanup();
+    const seven = card(inPlay({ bestOf: 7 }), score({ sets: [3, 3] }));
+    expect(within(seven).getByText('NAJLEPŠÍ ZO 7')).toBeTruthy();
+    expect(within(seven).getByText('SET PREBIEHA')).toBeTruthy();
+  });
+
+  it('DSH-007 AC2: TAB-005 AC1: a free table with a called match shows its players as called, with no score', () => {
+    const el = card(
+      free({ queue: [{ matchId: 'm9', position: 1, called: true, playerA: 'Ján Horváth', playerB: 'Peter Novák' }] }),
+    );
+    expect(rows(el)).toEqual([
+      ['Ján Horváth', null],
+      ['Peter Novák', null],
+    ]);
+    expect(within(el).getByText('VYHLÁSENÝ')).toBeTruthy();
+    expect(within(el).queryByText('Stôl je voľný')).toBeNull();
+    expect(el.getAttribute('data-state')).toBe('called');
+  });
+
+  it('DSH-007 AC2: a queued match that is not called yet leaves the table free', () => {
+    const el = card(
+      free({ queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Ján Horváth', playerB: 'Peter Novák' }] }),
+    );
+    expect(within(el).getByText('Stôl je voľný')).toBeTruthy();
+    expect(within(el).queryByText('Ján Horváth')).toBeNull();
+  });
+
+  it('DSH-007 AC2: a missing name shows the placeholder', () => {
+    const el = card(inPlay({ playerB: null }));
+    expect(within(el).getByText('Neurčený hráč')).toBeTruthy();
+  });
+
+  it('DSH-007 AC5: PRV-001: no sex or age reaches the card, even when the data carries them', () => {
+    const leaky = inPlay();
+    Object.assign(leaky.current as object, { sex: 'F', age: 15, birthDate: '2011-03-04' });
+    Object.assign(leaky, { queue: [{ matchId: 'm9', position: 1, called: false, playerA: 'Ján Horváth', playerB: 'Peter Novák', sex: 'M', age: 17 }] });
+    const el = card(leaky);
+    expect(el.textContent ?? '').not.toMatch(/\bF\b|\bM\b|\b15\b|\b17\b|2011|pohlavie|vek\b/i);
+  });
+});
+
+describe('DSH-007 AC2 on the TV screen: live from the table channel, errors handled', () => {
+  it('DSH-007 AC2: a score event that wins a set moves the sets and points on the card', async () => {
+    const { queryClient } = renderTab(<TvScreen />);
+    const el = (await screen.findAllByRole('article'))[0];
+    await waitFor(() => expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0'));
+    act(() => {
+      queryClient.setQueryData<LiveTableEntry>(liveKeys.table('t1'), { seq: 4, score: score({ points: [10, 5] }) });
+    });
+    act(() => {
+      queryClient.setQueryData<LiveTableEntry>(liveKeys.table('t1'), {
+        seq: 5,
+        score: score({ sets: [2, 0], points: [0, 0], setIndex: 2 }),
+      });
+    });
+    await waitFor(() => expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('2 : 0'));
+    expect(rows(el).map((row) => row[1])).toEqual(['0', '0']);
+  });
+
+  it('DSH-007 AC2: when the tables cannot be read the screen shows the error line instead of cards', async () => {
+    tablesGet.mockResolvedValue({ ok: false, json: async () => ({}) } as unknown as Response);
+    renderTab(<TvScreen />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Stoly sa nepodarilo načítať. Skúšame to znova.');
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+  });
+});

@@ -21,7 +21,7 @@ async function world(db: Db, tableCount = 3) {
   const divId = randomUUID();
   await db.insert(divisions).values({ id: divId, tournamentId: 'current', name: 'Divízia', stage: 'group_stage' });
   const groupId = randomUUID();
-  await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A', locked: true });
+  await db.insert(groups).values({ id: groupId, divisionId: divId, name: 'A', locked: true, tableId: 't1' }); // the group is played on t1 (RUL-012)
   const pids: string[] = [];
   for (let i = 0; i < 16; i++) {
     const id = randomUUID();
@@ -40,15 +40,17 @@ const row = async (db: Db, id: string) => (await db.select().from(matches).where
 const seqOf = async (db: Db) => new Map((await db.select().from(tables)).map((t) => [t.id, t.eventSeq]));
 
 describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () => {
-  it('TAB-003 AC3 & RUL-013 AC1: a head whose player is in play at another table is swapped with a ready match; the ready match is called; events on both tables, audited per match', async () => {
+  it('TAB-003 AC3 & RUL-013 AC1 & AC4: a head whose player is in play at another table is swapped with a ready match on a table its group plays on; the ready match is called; events on both tables, audited per match', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);
       await w.mk(0, 2, 't2', 0, 'in_play'); // player 0 is in play at t2
+      // The group is played on t1 (its table) and t2 (a match in play), so a swap stays on those tables (RUL-013 item 4).
+      await w.mk(2, 14, 't2', 1); // the head of t2 (it waits for player 2, who is in play there)
+      const ready = await w.mk(8, 9, 't2', 2); // a ready match behind it
       const blocked = await w.mk(0, 1, 't1', 1); // head of t1: blocked by player 0
-      const behind = await w.mk(6, 7, 't1', 2);
-      const head3 = await w.mk(4, 5, 't3', 1); // the head of t3 is ready and stays (a ready head is never taken)
-      const ready = await w.mk(8, 9, 't3', 2); // a ready match behind it
+      const behind = await w.mk(0, 7, 't1', 2); // player 0 is busy too: t1's own queue has no ready match
+      const head3 = await w.mk(4, 5, 't3', 1); // t3 is not a table of the group: its match is never the ready match
       const before = await seqOf(db);
       const versions = { blocked: (await row(db, blocked)).version, ready: (await row(db, ready)).version };
 
@@ -59,7 +61,7 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
       expect([s.blockedMatchId, s.readyMatchId]).toEqual([blocked, ready]);
       const b = await row(db, blocked); const r = await row(db, ready);
       expect([r.tableId, r.queuePosition]).toEqual(['t1', 1]);
-      expect(b.tableId).toBe('t3');
+      expect(b.tableId).toBe('t2');
       expect(b.queuePosition).toBe(2);
       expect((await row(db, head3)).status).toBe('called');
       expect(b.status).toBe('scheduled');
@@ -71,8 +73,8 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
       const after = await seqOf(db);
       // Exact counts: one `queue` event per table that changed and one `match` event for the call.
       expect(after.get('t1')! - before.get('t1')!).toBe(2); // queue (the swap) + match (the new head is called)
-      expect(after.get('t3')! - before.get('t3')!).toBe(2); // queue (the blocked head arrived) + match (head3 is called)
-      expect(after.get('t2')! - before.get('t2')!).toBe(0);
+      expect(after.get('t2')! - before.get('t2')!).toBe(1); // queue (the blocked head arrived); its head waits for a match in play
+      expect(after.get('t3')! - before.get('t3')!).toBe(1); // match (head3 is called); its queue did not change
       // A second refill changes nothing: no version, no event, no audit entry.
       const versionsAfter = [(await row(db, blocked)).version, (await row(db, ready)).version];
       const auditCount = (await db.select().from(auditEntries)).length;
@@ -92,8 +94,9 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
     try {
       const w = await world(db, 2);
       await w.mk(0, 2, 't2', 0, 'in_play');
+      await w.mk(2, 14, 't2', 1); // t2 has a queue, so it has not run out (RUL-012 item 6); not ready (player 2 is in play)
       const blocked = await w.mk(0, 1, 't1', 1);
-      const second = await w.mk(1, 3, 't1', 2); // shares player 1 with the head: not a ready match either
+      const second = await w.mk(0, 3, 't1', 2); // player 0 is busy too: not a ready match either
       void second;
       const before = await seqOf(db);
       const result = await tablesService.dealQueues(db);
@@ -180,6 +183,7 @@ describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () =>
     try {
       const x = await world(db);
       await x.mk(0, 2, 't2', 0, 'in_play');
+      await x.mk(2, 14, 't2', 1); // t2 has a queue, so it has not run out (RUL-012 item 6); not ready (player 2 is in play)
       const blockedHead = await x.mk(0, 1, 't1', 1); // blocked head
       await x.mk(4, 5, 't3', 1);
       // A ready match with no table yet; the admin moves it into t3's queue behind the head of t3.

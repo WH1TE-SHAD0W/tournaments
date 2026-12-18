@@ -13,8 +13,9 @@ import type { DbTransaction } from '../../lib/events.js';
 import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { bergerRounds, masterMatchOrder, allocateMatchesToTables, swapBlockedHeads } from '@tournaments/rules';
-import type { QueuedMatch, QueueTable, GroupFixtures, TableState, MatchPair, KeyedMatch, PlayerBusyWindow } from '@tournaments/rules';
+import { bergerRounds, swapBlockedHeads } from '@tournaments/rules';
+import type { QueuedMatch, QueueTable } from '@tournaments/rules';
+import { planDeal, type PlanGroup, type PlanMatch } from './deal-plan.js';
 
 const ASSUMED_MATCH_MINUTES = 15;
 
@@ -26,6 +27,8 @@ export interface DealTableQueuesOptions {
   announce?: boolean;
   /** Matches an admin has just placed: a swap never takes them as the ready match nor moves them away. */
   keepMatchIds?: readonly string[];
+  /** Groups the admin has just moved (TAB-007 item 3): a table that runs out does not take them back in this refill. */
+  keepGroupIds?: readonly string[];
   /**
    * The admin's confirmation (TAB-003 item 4): deal and swap even in tap-to-confirm mode. Only
    * `confirmPendingMoves` sets it; every other caller is held while the mode is on.
@@ -102,6 +105,8 @@ export async function refillTableQueues(
     await lockTableQueues(tx, tournamentId);
     const [tournament] = await tx.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
     if (resolveTapToConfirm(tournament?.settings)) {
+      // Giving a group its table is not a refill (TAB-007 item 1): it is done at once, the queues wait.
+      await dealIntoQueues(tx, { ...options, assignOnly: true });
       const { called } = await callCurrentMatches(tx, { tournamentId, actorWho: options.actorWho });
       return { assigned: [], affectedTableIds: [], called, swapped: [], blocked: [], held: true };
     }
@@ -192,7 +197,23 @@ export async function swapBlockedQueueHeads(
     };
   });
 
-  const result = swapBlockedHeads(queues, undefined, new Set([...(options.keepMatchIds ?? []), ...unknownPlayer]));
+  // RUL-013 item 4: a group match crosses only to a table that plays its group, i.e. its recorded table or a
+  // table that holds one of its matches (shared, RUL-012 item 6, or placed there by the admin, TAB-007 item 6).
+  const groupRows = await tx
+    .select({ id: groups.id, tableId: groups.tableId })
+    .from(groups)
+    .innerJoin(divisions, eq(divisions.id, groups.divisionId))
+    .where(eq(divisions.tournamentId, tournamentId));
+  const groupTables = new Map<string, string[]>();
+  const addTable = (groupId: string, tableId: string | null) => {
+    if (!tableId) return;
+    const list = groupTables.get(groupId) ?? [];
+    if (!list.includes(tableId)) list.push(tableId);
+    groupTables.set(groupId, list);
+  };
+  for (const g of groupRows) addTable(g.id, g.tableId);
+  for (const m of active) if (m.groupId) addTable(m.groupId, m.tableId);
+  const result = swapBlockedHeads(queues, undefined, new Set([...(options.keepMatchIds ?? []), ...unknownPlayer]), { groupTables });
   const swapped: SwappedHead[] = [];
   const blocked: BlockedHead[] = [];
   for (const o of result.tables) {
@@ -470,9 +491,10 @@ export async function endMatchesAtTables(
 
 async function dealIntoQueues(
   tx: DbTransaction,
-  options: DealTableQueuesOptions = {},
+  options: DealTableQueuesOptions & { assignOnly?: boolean } = {},
 ): Promise<DealTableQueuesResult> {
   const tournamentId = options.tournamentId ?? 'current';
+  const actorWho = options.actorWho ?? 'system';
   const empty: DealTableQueuesResult = { assigned: [], affectedTableIds: [] };
 
   await lockTableQueues(tx, tournamentId);
@@ -498,18 +520,13 @@ async function dealIntoQueues(
   const divisionIds = divisionRows.filter((d) => d.stage === 'group_stage').map((d) => d.id).sort();
   const playoffDivisionIds = divisionRows.filter((d) => d.stage === 'playoffs').map((d) => d.id).sort();
 
-  const unqueued = divisionIds.length === 0 ? [] : await tx
+  // Group matches of the divisions in their group stage: the pool (no table yet) and the finished ones (a
+  // group has started once one is in play or finished, RUL-012 item 6 Default).
+  const groupStageMatches = divisionIds.length === 0 ? [] : await tx
     .select()
     .from(matches)
-    .where(
-      and(
-        inArray(matches.divisionId, divisionIds),
-        eq(matches.stage, 'group'),
-        eq(matches.status, 'scheduled'),
-        isNull(matches.tableId),
-      ),
-    );
-  const dealable = unqueued.filter((m) => m.groupId && m.playerAId && m.playerBId);
+    .where(and(inArray(matches.divisionId, divisionIds), eq(matches.stage, 'group')));
+  const dealable = groupStageMatches.filter((m) => m.status === 'scheduled' && m.tableId === null && m.groupId && m.playerAId && m.playerBId);
   // BRK-004 item 3 (#412): a division in its playoffs deals its bracket matches whose two players are known; a match
   // still waiting for a winner has an empty slot and waits in the pool. Lower rounds first, then division, then id.
   const playoffUnqueued = playoffDivisionIds.length === 0 ? [] : await tx
@@ -526,44 +543,23 @@ async function dealIntoQueues(
   const playoffDealable = playoffUnqueued
     .filter((m) => m.playerAId && m.playerBId)
     .sort((x, y) => x.round - y.round || x.divisionId.localeCompare(y.divisionId) || x.id.localeCompare(y.id));
-  if (dealable.length === 0 && playoffDealable.length === 0) return empty;
 
-  // Table state and the minutes each player is already committed (in play first, then queue order).
-  const busy: PlayerBusyWindow[] = [];
-  const tableStates: TableState[] = tableRows
-    .slice()
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((t) => {
-      const active = onTables
-        .filter((m) => m.tableId === t.id)
-        .sort((x, y) => Number(y.status === 'in_play') - Number(x.status === 'in_play') || (x.queuePosition ?? 0) - (y.queuePosition ?? 0));
-      active.forEach((m, rank) => {
-        for (const pid of [m.playerAId, m.playerBId]) {
-          if (pid) busy.push({ playerKey: pid, startMinute: rank * ASSUMED_MATCH_MINUTES, endMinute: (rank + 1) * ASSUMED_MATCH_MINUTES });
-        }
-      });
-      return {
-        tableId: t.id,
-        freeAtMinute: active.length * ASSUMED_MATCH_MINUTES,
-        queuedCount: active.filter((m) => m.status !== 'in_play').length,
-        outOfService: t.status === 'out_of_service',
-      };
-    });
-
-  // Master order from the stored round (so later membership changes never reorder matches); inside a
-  // round, Berger order from the current memberships, then id, so it is deterministic.
-  const groupIds = [...new Set(dealable.map((m) => m.groupId as string))];
-  const groupRows = groupIds.length === 0 ? [] : await tx.select().from(groups).where(inArray(groups.id, groupIds));
+  // The groups of the divisions in their group stage, each with its matches not finished in Berger order (RUL-004):
+  // the stored round first (so later membership changes never reorder matches), inside a round the Berger order
+  // of the current memberships, then id, so it is deterministic.
+  const groupRows = divisionIds.length === 0 ? [] : await tx.select().from(groups).where(inArray(groups.divisionId, divisionIds));
   const collator = new Intl.Collator('sk');
   groupRows.sort((a, b) => a.divisionId.localeCompare(b.divisionId) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
+  const groupIds = groupRows.map((g) => g.id);
   const membershipRows = groupIds.length === 0 ? [] : await tx
     .select({ groupId: groupMemberships.groupId, playerId: groupMemberships.playerId })
     .from(groupMemberships)
     .where(inArray(groupMemberships.groupId, groupIds))
     .orderBy(groupMemberships.position);
-
-  const fixtures: GroupFixtures[] = [];
-  const rowByKey = new Map<string, (typeof dealable)[number]>();
+  const unfinished = new Set(['scheduled', 'called', 'in_play']);
+  const startedStatuses = new Set(['in_play', 'completed', 'walkover', 'retired']);
+  const planGroups: PlanGroup[] = [];
+  const numberInDivision = new Map<string, number>();
   for (const grp of groupRows) {
     const playerIds = membershipRows.filter((r) => r.groupId === grp.id).map((r) => r.playerId);
     const bergerIndex = new Map<string, number>();
@@ -574,84 +570,92 @@ async function dealIntoQueues(
         bergerIndex.set(`${r + 1}|${playerIds[pair[1] - 1]}|${playerIds[pair[0] - 1]}`, i);
       }),
     );
-    const mine = dealable.filter((m) => m.groupId === grp.id);
-    const maxRound = Math.max(...mine.map((m) => m.round));
-    const rounds: MatchPair[][] = [];
-    for (let r = 1; r <= maxRound; r++) {
-      const inRound = mine
-        .filter((m) => m.round === r)
-        .sort(
-          (x, y) =>
-            (bergerIndex.get(`${r}|${x.playerAId}|${x.playerBId}`) ?? Number.MAX_SAFE_INTEGER) -
-              (bergerIndex.get(`${r}|${y.playerAId}|${y.playerBId}`) ?? Number.MAX_SAFE_INTEGER) ||
-            x.id.localeCompare(y.id),
-        );
-      // Synthetic unique pair numbers; the rows are mapped back by group, round and these numbers.
-      rounds.push(
-        inRound.map((m, i) => {
-          rowByKey.set(`${grp.id}:${r - 1}:${i * 2 + 1}`, m);
-          return [i * 2 + 1, i * 2 + 2] as MatchPair;
-        }),
-      );
-    }
-    fixtures.push({ divisionId: grp.divisionId, groupId: grp.id, rounds });
+    const mine = groupStageMatches.filter((m) => m.groupId === grp.id);
+    const berger = (m: Match) => bergerIndex.get(`${m.round}|${m.playerAId}|${m.playerBId}`) ?? Number.MAX_SAFE_INTEGER;
+    const order = mine
+      .filter((m) => unfinished.has(m.status))
+      .sort((x, y) => x.round - y.round || berger(x) - berger(y) || x.id.localeCompare(y.id))
+      .map((m) => m.id);
+    const n = (numberInDivision.get(grp.divisionId) ?? 0) + 1;
+    numberInDivision.set(grp.divisionId, n);
+    planGroups.push({
+      id: grp.id,
+      divisionId: grp.divisionId,
+      divisionOrder: divisionIds.indexOf(grp.divisionId),
+      groupNumber: n,
+      tableId: grp.tableId,
+      assignedAt: grp.updatedAt.getTime(),
+      started: mine.some((m) => startedStatuses.has(m.status)),
+      bergerOrder: order,
+    });
+  }
+  if (dealable.length === 0 && playoffDealable.length === 0 && !planGroups.some((g) => g.bergerOrder.length > 0 && !g.tableId)) {
+    return empty;
   }
 
-  const order: KeyedMatch[] = [];
-  const rowOf = new Map<KeyedMatch, (typeof dealable)[number]>();
-  // Playoff matches go ahead of the group matches still waiting: each bracket round holds up the next one, while
-  // group rounds of other divisions do not depend on one another (BRK-004 item 3 Default).
-  playoffDealable.forEach((row, i) => {
-    const keyed: KeyedMatch = {
-      divisionId: row.divisionId, groupId: '', roundIndex: row.round, matchIndex: i, player1: 0, player2: 0,
-      player1Key: row.playerAId as string, player2Key: row.playerBId as string,
-    };
-    order.push(keyed);
-    rowOf.set(keyed, row);
+  const toPlan = (m: Match): PlanMatch => ({
+    id: m.id, divisionId: m.divisionId, groupId: m.groupId, round: m.round, playerAId: m.playerAId, playerBId: m.playerBId,
+    status: m.status as PlanMatch['status'], tableId: m.tableId, queuePosition: m.queuePosition,
   });
-  for (const sm of masterMatchOrder(fixtures)) {
-    const row = rowByKey.get(`${sm.groupId}:${sm.roundIndex}:${sm.player1}`);
-    if (!row) continue;
-    const keyed: KeyedMatch = { ...sm, player1Key: row.playerAId as string, player2Key: row.playerBId as string };
-    order.push(keyed);
-    rowOf.set(keyed, row);
-  }
+  const now = new Date();
+  const plan = planDeal({
+    tables: tableRows.map((t) => ({ id: t.id, outOfService: t.status === 'out_of_service' })),
+    matches: [...onTables, ...dealable, ...playoffDealable].map(toPlan),
+    playoffOrder: playoffDealable.map((m) => m.id),
+    groups: planGroups,
+    depth,
+    minutes: ASSUMED_MATCH_MINUTES,
+    now: now.getTime(),
+    assignOnly: options.assignOnly,
+    keepMatchIds: options.keepMatchIds,
+    keepGroupIds: options.keepGroupIds,
+  });
 
-  const { allocated } = allocateMatchesToTables(order, tableStates, ASSUMED_MATCH_MINUTES, depth, { playerBusy: busy });
-
-  const nextPos = new Map<string, number>();
-  for (const t of tableRows) {
-    nextPos.set(t.id, Math.max(0, ...onTables.filter((m) => m.tableId === t.id).map((m) => m.queuePosition ?? 0)) + 1);
-  }
-  const assigned: DealTableQueuesResult['assigned'] = [];
-  for (const a of allocated) {
-    const row = rowOf.get(a.match);
-    if (!row) continue;
-    const pos = nextPos.get(a.tableId) as number;
-    const updated = await tx
-      .update(matches)
-      .set({ tableId: a.tableId, queuePosition: pos, version: sql`${matches.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(matches.id, row.id), eq(matches.status, 'scheduled'), isNull(matches.tableId)))
-      .returning({ id: matches.id });
-    if (updated.length === 0) continue;
-    nextPos.set(a.tableId, pos + 1);
-    assigned.push({ matchId: row.id, tableId: a.tableId, queuePosition: pos });
-  }
-
-  if (assigned.length === 0) return empty;
-
-  const affectedTableIds = [...new Set(assigned.map((a) => a.tableId))].sort();
-  if (options.announce !== false) await emitQueueChanged(tx, affectedTableIds);
-  for (const a of assigned) {
+  const affected = new Set<string>();
+  // The group's table (TAB-007 items 1, 5 and 7): written first, each change audited with the group id.
+  for (const c of plan.groupChanges) {
+    await tx.update(groups).set({ tableId: c.toTableId, updatedAt: new Date(c.assignedAt) }).where(eq(groups.id, c.groupId));
+    if (c.fromTableId && tableIds.includes(c.fromTableId)) affected.add(c.fromTableId);
+    affected.add(c.toTableId);
     await auditService.record(tx as unknown as Db, {
-      who: options.actorWho ?? 'system',
-      what: 'table.deal_queues',
-      matchId: a.matchId,
-      before: { tableId: null, queuePosition: null },
-      after: { tableId: a.tableId, queuePosition: a.queuePosition },
+      who: actorWho,
+      what: c.reason === 'take' ? 'group.take_table' : 'group.assign_table',
+      before: { groupId: c.groupId, tableId: c.fromTableId },
+      after: { groupId: c.groupId, tableId: c.toTableId },
     });
   }
 
+  const rowById = new Map([...onTables, ...dealable, ...playoffDealable].map((m) => [m.id, m]));
+  const assigned: DealTableQueuesResult['assigned'] = [];
+  for (const mv of plan.moves) {
+    const row = rowById.get(mv.matchId) as Match;
+    // Guarded by version, status and place: a match that changed under us is left where it is.
+    const updated = await tx
+      .update(matches)
+      .set({ tableId: mv.toTableId, queuePosition: mv.toQueuePosition, status: 'scheduled', version: sql`${matches.version} + 1`, updatedAt: new Date() })
+      .where(and(
+        eq(matches.id, row.id),
+        eq(matches.version, row.version),
+        eq(matches.status, 'scheduled'),
+        row.tableId === null ? isNull(matches.tableId) : eq(matches.tableId, row.tableId),
+      ))
+      .returning({ id: matches.id });
+    if (updated.length === 0) continue;
+    if (mv.fromTableId) affected.add(mv.fromTableId);
+    if (mv.toTableId) affected.add(mv.toTableId);
+    if (mv.toTableId !== null) assigned.push({ matchId: row.id, tableId: mv.toTableId, queuePosition: mv.toQueuePosition as number });
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: mv.reason === 'deal' ? 'table.deal_queues' : mv.reason === 'take' ? 'table.take_group' : 'table.share_group',
+      matchId: row.id,
+      before: { tableId: mv.fromTableId, queuePosition: mv.fromQueuePosition },
+      after: { tableId: mv.toTableId, queuePosition: mv.toQueuePosition },
+    });
+  }
+
+  const affectedTableIds = [...affected].sort();
+  if (affectedTableIds.length === 0) return empty;
+  if (options.announce !== false) await emitQueueChanged(tx, affectedTableIds);
   return { assigned, affectedTableIds };
 }
 
@@ -961,6 +965,9 @@ export const tablesService = {
         before: table as unknown as Record<string, unknown>,
         after: {},
       });
+
+      // Its groups lost their table (the column is cleared by the foreign key) and get a new one (TAB-007 item 7).
+      await refillTableQueues(tx, { tournamentId: table.tournamentId, actorWho });
     });
   },
 };

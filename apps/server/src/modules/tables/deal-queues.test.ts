@@ -66,24 +66,30 @@ async function queued(db: Db) {
 }
 
 describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
-  it('TAB-002 AC1 & DIV-008 AC2: locking groups deals matches into every queue up to depth 3, one queue event per table', async () => {
+  it('TAB-002 AC1 & TAB-007 AC1 & DIV-008 AC2: locking a division gives each group a table and deals its matches only into that queue, up to depth 3', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const divisionIds = await seed(db, [5, 5]); // 20 matches, 4 tables x 3 = 12 slots
+      const divisionIds = await seed(db, [5, 5]); // two groups of 10 matches on 4 tables
       await lockAll(db, divisionIds);
 
+      // RUL-012 item 1: the first group goes to tbl-1, the second to the table with the lowest load, tbl-2.
+      const groupRows = await db.select().from(groups);
+      const tableOf = new Map(groupRows.map((g) => [g.divisionId, g.tableId]));
+      expect(tableOf.get(divisionIds[0])).toBe('tbl-1');
+      expect(tableOf.get(divisionIds[1])).toBe('tbl-2');
+
       const rows = await queued(db);
-      expect(rows).toHaveLength(12);
-      for (let t = 1; t <= 4; t++) {
-        const q = rows.filter((m) => m.tableId === `tbl-${t}`).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
+      expect(rows).toHaveLength(6);
+      for (const [d, t] of [[0, 'tbl-1'], [1, 'tbl-2']] as const) {
+        const q = rows.filter((m) => m.tableId === t).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
         expect(q.map((m) => m.queuePosition)).toEqual([1, 2, 3]);
+        expect(q.every((m) => m.divisionId === divisionIds[d])).toBe(true);
       }
-      const all = await db.select().from(matches);
-      expect(all.filter((m) => m.tableId === null && m.status === 'scheduled')).toHaveLength(8);
+      // No group has started, so tables 3 and 4 have nothing to take yet (RUL-012 item 6).
+      expect(rows.some((m) => m.tableId === 'tbl-3' || m.tableId === 'tbl-4')).toBe(false);
 
       const tableRows = await db.select().from(tables);
-      // Division 1 lock emitted its queue events; division 2 lock emitted again for tables that gained matches.
-      expect(tableRows.every((t) => t.eventSeq >= 1)).toBe(true);
+      expect(tableRows.filter((t) => t.id === 'tbl-1' || t.id === 'tbl-2').every((t) => t.eventSeq >= 1)).toBe(true);
     } finally {
       await cleanup();
     }
@@ -92,7 +98,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
   it('TAB-002 AC3: a table freed by a finished match takes the next match from any division and only its queue event fires', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      const divisionIds = await seed(db, [5, 5]);
+      const divisionIds = await seed(db, [5, 5], 2);
       await lockAll(db, divisionIds);
 
       const before = await db.select().from(tables);
@@ -119,17 +125,20 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
     }
   }, 60000);
 
-  it('TAB-002 AC1: dealing follows the master order, round 1 of every group before round 2', async () => {
+  it('TAB-002 AC1 & RUL-012 AC2: a table deals its group in Berger order, round by round', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const divisionIds = await seed(db, [4, 4]);
       await startWithoutDealing(db, divisionIds);
       await tablesService.dealQueues(db);
       const rows = await queued(db);
-      expect(rows).toHaveLength(12);
-      // 4 tables take the 4 round-1 matches first (2 per group), then round 2.
-      expect(rows.filter((m) => m.queuePosition === 1).map((m) => m.round)).toEqual([1, 1, 1, 1]);
-      expect(rows.filter((m) => m.queuePosition === 2).every((m) => m.round === 2)).toBe(true);
+      expect(rows).toHaveLength(6);
+      for (const t of ['tbl-1', 'tbl-2']) {
+        const q = rows.filter((m) => m.tableId === t).sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
+        expect(new Set(q.map((m) => m.groupId)).size).toBe(1);
+        // A group of 4 plays two matches a round: both of round 1, then the first of round 2.
+        expect(q.map((m) => m.round)).toEqual([1, 1, 2]);
+      }
     } finally {
       await cleanup();
     }
@@ -158,11 +167,13 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
       const [r1, r2] = await Promise.all([tablesService.dealQueues(db), tablesService.dealQueues(db)]);
       const ids = [...r1.assigned, ...r2.assigned].map((a) => a.matchId);
       expect(new Set(ids).size).toBe(ids.length);
-      expect(ids).toHaveLength(12);
+      expect(ids).toHaveLength(6);
 
       const rows = await db.select().from(matches).where(and(isNotNull(matches.tableId)));
-      expect(rows).toHaveLength(12);
-      for (let t = 1; t <= 4; t++) {
+      expect(rows).toHaveLength(6);
+      // Each group got one table, once: the second deal found them assigned.
+      expect((await db.select().from(groups)).map((g) => g.tableId).sort()).toEqual(['tbl-1', 'tbl-2']);
+      for (let t = 1; t <= 2; t++) {
         const pos = rows.filter((m) => m.tableId === `tbl-${t}`).map((m) => m.queuePosition).sort();
         expect(pos).toEqual([1, 2, 3]);
       }
@@ -208,7 +219,7 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
     }
   }, 60000);
 
-  it('TAB-002 AC3: when a whole group is finished, the other division takes the freed tables', async () => {
+  it('TAB-002 AC3 & RUL-012 AC8: when a whole group is finished, its table takes ready matches of the other division\'s group in play', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const divisionIds = await seed(db, [4, 4], 2);
@@ -216,17 +227,27 @@ describe('TAB-002 & DIV-008: dealing matches into table queues', () => {
       await service.lockDivisionGroupsAndGenerateFixtures(db, divisionIds[0]);
       await service.lockDivisionGroupsAndGenerateFixtures(db, divisionIds[1]);
       let all = await db.select().from(matches);
-      expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null)).toHaveLength(0);
+      expect(all.filter((m) => m.divisionId === divisionIds[0] && m.tableId !== null).every((m) => m.tableId === 'tbl-1')).toBe(true);
+      expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null).every((m) => m.tableId === 'tbl-2')).toBe(true);
 
+      // Division 1 is finished; division 2 plays its first match at tbl-2.
       await db.update(matches).set({ status: 'completed' }).where(eq(matches.divisionId, divisionIds[0]));
+      const head2 = all.find((m) => m.tableId === 'tbl-2' && m.queuePosition === 1)!;
+      await db.update(matches).set({ status: 'in_play' }).where(eq(matches.id, head2.id));
       const seqBefore = new Map((await db.select().from(tables)).map((t) => [t.id, t.eventSeq]));
       const result = await tablesService.dealQueues(db);
-      expect(result.assigned).toHaveLength(6);
+      // tbl-1 ran out: it takes ready matches of division 2's group (whose players are not in play), up to its depth.
+      const toT1 = result.assigned.filter((a) => a.tableId === 'tbl-1');
+      expect(toT1.length).toBeGreaterThan(0);
       all = await db.select().from(matches);
-      expect(all.filter((m) => m.divisionId === divisionIds[1] && m.tableId !== null)).toHaveLength(6);
-      for (const t of await db.select().from(tables)) {
-        expect(t.eventSeq).toBe((seqBefore.get(t.id) ?? 0) + 2); // `queue` and `match` on each table
+      const busy = new Set([head2.playerAId, head2.playerBId]);
+      for (const a of toT1) {
+        const m = all.find((x) => x.id === a.matchId)!;
+        expect(m.divisionId).toBe(divisionIds[1]);
+        expect(busy.has(m.playerAId) || busy.has(m.playerBId)).toBe(false);
       }
+      const after = await db.select().from(tables);
+      expect(after.find((t) => t.id === 'tbl-1')!.eventSeq).toBeGreaterThan(seqBefore.get('tbl-1') ?? 0);
     } finally {
       await cleanup();
     }

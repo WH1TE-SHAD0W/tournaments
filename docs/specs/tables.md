@@ -13,7 +13,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-001 The admin defines the tables
 - **Status:** accepted
-- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole) waits for its issues
+- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole, a started group's remaining matches with it, one by one to the least busy table; playoff matches back to the pool; a table back in service takes work as one that runs out) by #930 (`planDeal` in `apps/server/src/modules/tables/deal-plan.ts`, through `updateTable`)
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
@@ -37,7 +37,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 for the earlier rule (one master order dealt across all tables) by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 1 by group per table (2026-12-18) and item 2 wait for their issues
+- **Delivered by:** items 1 and 3 for the earlier rule (one master order dealt across all tables) by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 1 by group per table (2026-12-18) by #929 (`planDeal` in `apps/server/src/modules/tables/deal-plan.ts`, through `refillTableQueues`); item 3 for the new rule by #929 (a table freed by a finished group takes or shares work from any division); item 2 waits for its issue
 - **Acceptance:**
   1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says:
      in the group stage each group is assigned to one table and its matches go only to that table's
@@ -50,7 +50,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's screen for item 4 waits for #395
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's screen for item 4 waits for #395; items 1 to 3 deal by the group's table from #929 (a blocked head swaps across tables only within its group's tables, RUL-013 item 4)
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
      Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
@@ -93,7 +93,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-005 Players are called
 - **Status:** accepted
-- **Delivered by:** item 1 server side by #300 (`callCurrentMatches` in `apps/server/src/modules/tables/service.ts`; the call time is the match's `updated_at`); the called block on the player page (server) by #313; item 2, the banner on the player page, by #350; the call on the dashboard and TV card (item 1, screen side) waits for its issues
+- **Delivered by:** item 1 server side by #300 (`callCurrentMatches` in `apps/server/src/modules/tables/service.ts`; the call time is the match's `updated_at`); the called block on the player page (server) by #313; item 2, the banner on the player page, by #350; the call on the TV card (item 1, screen side) by #337 (`apps/web/src/features/tv/TvTableCard.tsx`); on the dashboard it waits for its issue
 - **Acceptance:**
   1. When a match becomes its table's current match, its status becomes `called` and the call shows
      on the dashboard and TV card.
@@ -122,7 +122,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-007 A group plays all its matches on one table
 - **Status:** accepted
-- **Delivered by:** item 7 storage by #926 (`groups.table_id`, migration 0016, `apps/server/src/modules/divisions/group-schema.ts`); the rest waits for its issues
+- **Delivered by:** item 7 storage by #926 (`groups.table_id`, migration 0016, `apps/server/src/modules/divisions/group-schema.ts`); item 1, item 5 for moves by the app (a table that runs out takes a group: audited `group.take_table`, with a `queue` event on each affected table) and item 7's reassignment after a deleted table by #929 (`apps/server/src/modules/tables/deal-plan.ts`, `service.ts`); items 2 to 6 server side by #931 (each table's `groups` on the admin board, `readBoardGroups`; `moveGroup` and `POST /api/admin/tables/group-moves` in `apps/server/src/modules/tables/group-move.ts`, audited `group.move`; refusals `group_started` and `table_out_of_service`); the screen for items 2 and 3 waits for #932
 - **Acceptance:**
   1. When a division starts, the app assigns each of its groups to an in-service table as RUL-012
      item 1 says, and stores the group's table on the group.

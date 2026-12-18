@@ -12,6 +12,7 @@ import { EmptyState } from '../admin/shared';
 import { fetchDivisions } from '../groups/api';
 import { BracketBoard } from './BracketBoard';
 import { ConfirmBracketDialog } from './ConfirmBracketDialog';
+import { FinalPlacingsPanel } from './FinalPlacingsPanel';
 import { QualifierRuleForm } from './QualifierRuleForm';
 import { QualifiersPanel } from './QualifiersPanel';
 import { TieNotice, TieResolution } from './TieResolution';
@@ -33,7 +34,8 @@ const MODES: readonly BracketMode[] = ['byes', 'play_in'];
 /**
  * The admin bracket preview (BRK-002 items 1 and 2, BRK-003 item 1, BRK-004 items 1 and 3), ported from the prototype's
  * `BracketView` (admin-screens.tsx): the toolbar with the division filter, then one division's section. The prototype's
- * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results.
+ * seed swap is left out: BRK-004 item 2 is retired, the seeds come only from the group results. Once the bracket is
+ * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel).
  */
 export function BracketPreviewScreen() {
   const { t } = useTranslation('playoffs');
@@ -373,6 +375,9 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
           </div>
         )}
       </section>
+
+      {/* BRK-006 item 1: once the bracket is confirmed, its final placings and completing the division. */}
+      {view.status === 'confirmed' && <FinalPlacingsPanel divisionId={divisionId} divisionName={divisionName} />}
 
       {confirmOpen && preview.version && (
         <ConfirmBracketDialog
