@@ -45,7 +45,6 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   default. 2026-12-14: owner's answer to `context.md` §8 item 2 (#40, option a): item 6 added.
   2026-12-17: contact fields settled by default (#713, #308): their purpose and limits as above, off unless the
   admin turns them on, and a field that is off is refused with its name.
-  2026-12-18: **Default:** the deletion contact is a link to skstvo.sk (external, new tab, `rel="noopener noreferrer"`), shown with the data-use notice (#307).
   2026-12-18: the deletion contact is a link to skstvo.sk (owner's answer on #307).
 
 ### REG-003 A registered player gets a personal link
