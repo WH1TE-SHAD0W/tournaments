@@ -524,9 +524,23 @@ export function PlayerRegistration({
               <span suppressHydrationWarning>{t("submitBtn")}</span> <ArrowRight className="w-5 h-5" />
             </button>
           </form>
-          <div className="registration-security-note flex items-center gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>{t("securityNote")}{(contactFields.phone || contactFields.email) && ` ${t("contactPurpose")}`}</span>
+          {/* REG-002 AC2, PRV-002 AC1: why each field is collected, that names and results are kept, how to ask for deletion.
+              The optional fields' purpose lines show only while the admin has turned those fields on. */}
+          <div className="registration-security-note registration-data-notice flex items-start gap-2 text-xs text-muted-foreground mt-6 pt-4 border-t">
+            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-500" aria-hidden="true" />
+            <div className="flex flex-col gap-1.5">
+              <p className="font-semibold text-foreground">{t("dataUseTitle")}</p>
+              <p>{t("purposeName")}</p>
+              <p>{t("purposeAge")}</p>
+              <p>{t("purposeSex")}</p>
+              {contactFields.phone && <p className="registration-purpose-phone">{t("purposePhone")}</p>}
+              {contactFields.email && <p className="registration-purpose-email">{t("purposeEmail")}</p>}
+              <p>{t("retentionNote")}</p>
+              <p>
+                {t("deletionPrefix")}{" "}
+                <a className="registration-deletion-link inline-flex min-h-11 items-center text-primary underline" href="https://www.skstvo.sk" target="_blank" rel="noopener noreferrer">{t("deletionLink")}</a>
+              </p>
+            </div>
           </div>
           <div className="registration-form-foot flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground mt-4 gap-2">
             <span className="flex items-center gap-1"><CircleHelp className="w-3.5 h-3.5" /> {t("helpText")}</span>
