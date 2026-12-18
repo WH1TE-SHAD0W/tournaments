@@ -82,6 +82,12 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
           matchId: 'm-live', status: 'in_play', playerA: 'Jozef Horváth', playerB: 'Mária Nováková', bestOf: 3,
           sets: [1, 1], points: [4, 2], setIndex: 2, server: 'B', timeoutEndsAt: null, // RUL-002: third set starts with A, 6 points = 3 changes
           refereeName: 'Martin Tóth', // SCO-003 AC3 / DSH-007 AC2 (#971): the typed name of the started match
+          games: [ // DSH-007 AC2 (#993): the finished sets; these seeded rows have no start stamp
+            { index: 1, pointsA: 11, pointsB: 7, startedAt: null, endedAt: expect.any(String) },
+            { index: 2, pointsA: 5, pointsB: 11, startedAt: null, endedAt: expect.any(String) },
+          ],
+          setStartedAt: null,
+          matchStartedAt: null,
         },
         queue: [
           { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },
