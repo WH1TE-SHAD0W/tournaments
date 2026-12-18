@@ -19,7 +19,7 @@ Open `<event-address>/`. The tabs at the top are **Stoly**, **Zápasy**, **Skupi
 1. On the computer connected to the projector, open `<event-address>/tv` in a plain browser.
 2. Press F11 for full screen. The screen is made for 1920×1080 and has no buttons: leave it alone for the day.
 3. It shows one card per table under **Práve pri stole** (players, points, sets, **VYHLÁSENÝ** when the next match is
-   called), and every 2 minutes the group tables (**Tabuľky skupín**) for 20 seconds, then, once playoffs exist, the
+   called, **TIME-OUT** with a one-minute countdown during a time-out), and every 2 minutes the group tables (**Tabuľky skupín**) for 20 seconds, then, once playoffs exist, the
    bracket (**Pavúk play-off**) for 20 seconds.
 
 Details: [tv-mode.md](tv-mode.md).
@@ -44,6 +44,5 @@ match and table, and a banner **VYHLÁSENÝ** when they are called to a table ([
 
 ## Not built yet
 - The **Stoly** tab (#326).
-- On the TV: the finished sets with their times and the running timers (#409), the time-out countdown (#384), the next games of
-  each table (#357), two alternating pages for more than 6 tables (#359), the bracket (#439), and the offline badge.
+- On the TV: the finished sets with their times and the running timers (#409), and the referee's name (#358).
 - Highlighting the live match and the finalists' paths on the bracket (#440).

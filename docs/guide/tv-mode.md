@@ -16,6 +16,11 @@ lists **NASLEDUJÚCE ZÁPASY**: the next three games of that table's own queue, 
 says **Rad je prázdny**; a table out of service shows no list (DSH-007 item 2). Names are always full; age and
 sex are never shown (PRV-001).
 
+**Time-out.** When a referee starts a time-out, that table's card shows **TIME-OUT** with a countdown from
+**01:00** in orange, second by second; it disappears when the minute is over or the referee ends the time-out
+early (SCO-009 item 1). The end time comes from the server, and the screen reads the server's clock from each
+answer, so a venue computer whose clock is a few minutes off still counts down the right time.
+
 **More than 6 tables.** Up to 6 tables fit on one page. With 7 to 10 tables the cards are split evenly over
 two pages (7 tables: 4 and 3; 10 tables: 5 and 5) and the pages alternate every 15 seconds; a **STRANA 1 / 2**
 pill under the title says which page is on screen. Both pages stay live while the other one shows (DSH-007
@@ -39,5 +44,5 @@ data it had (tables, standings and bracket) and the **NAŽIVO** in the top right
 **NAŽIVO** returns and the screen reads everything again by itself (DSH-007 item 6, LIV-006 item 3). Nothing needs
 to be pressed; if the badge stays, check the venue computer's network.
 
-**Not yet on the screen.** The score of each finished set with its time, the running timers, the referee's name and the
-timeout countdown on each card. Each comes with its own issue.
+**Not yet on the screen.** The score of each finished set with its time, the running timers and the referee's name on
+each card. Each comes with its own issue.
