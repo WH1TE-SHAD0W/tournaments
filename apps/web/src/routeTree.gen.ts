@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as NavodRouteImport } from './routes/navod'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as RefereeRouteImport } from './routes/referee'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -58,6 +59,11 @@ const PublicRoute = PublicRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NavodRoute = NavodRouteImport.update({
+  id: '/navod',
+  path: '/navod',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlayerRoute = PlayerRouteImport.update({
@@ -231,6 +237,7 @@ const RegisterConfirmationSplatRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/navod': typeof NavodRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
@@ -267,6 +274,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/navod': typeof NavodRoute
   '/player': typeof PlayerRoute
   '/turnaje': typeof TurnajeRoute
   '/tv': typeof TvRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_public': typeof PublicRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/navod': typeof NavodRoute
   '/player': typeof PlayerRoute
   '/referee': typeof RefereeRouteWithChildren
   '/register': typeof RegisterRouteWithChildren
@@ -343,6 +352,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/navod'
     | '/player'
     | '/referee'
     | '/register'
@@ -379,6 +389,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/navod'
     | '/player'
     | '/turnaje'
     | '/tv'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_public'
     | '/admin'
+    | '/navod'
     | '/player'
     | '/referee'
     | '/register'
@@ -454,6 +466,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PublicRoute: typeof PublicRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  NavodRoute: typeof NavodRoute
   PlayerRoute: typeof PlayerRoute
   RefereeRoute: typeof RefereeRouteWithChildren
   RegisterRoute: typeof RegisterRouteWithChildren
@@ -488,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/navod': {
+      id: '/navod'
+      path: '/navod'
+      fullPath: '/navod'
+      preLoaderRoute: typeof NavodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/player': {
@@ -808,6 +828,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PublicRoute: PublicRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  NavodRoute: NavodRoute,
   PlayerRoute: PlayerRoute,
   RefereeRoute: RefereeRouteWithChildren,
   RegisterRoute: RegisterRouteWithChildren,
