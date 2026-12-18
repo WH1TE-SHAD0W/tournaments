@@ -6,6 +6,7 @@ The card shows the stage with its current step marked, and one button for the ne
 
 **Spustiť kategóriu** (pool to started, DIV-004 AC3):
 - the groups are generated now, and players who already have a place keep it;
+- seeds (DIV-011): the start may name some of the division's players, in order, as seeds. They are spread over the groups in snake order (seed 1 to A, 2 to B, … then back) and take the first places in their group. Everyone else is drawn at random around them; pinned and hand-placed players keep their place. Hand-placed and pinned players cannot be seeds. With seeds, the start draws the unpinned players again even if the groups were drawn before. Seeds stay pinned in their group, so a later re-shuffle keeps them. The seed order is kept only in the audit log;
 - registration for this division closes; other divisions stay open;
 - the start time is recorded;
 - groups can still be changed (players moved, swapped or pinned) until the lock; the name can still be changed (**Premenovať**) until the lock; age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
