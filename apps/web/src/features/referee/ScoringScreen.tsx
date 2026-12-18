@@ -8,8 +8,10 @@ import "./referee-scoring.css";
 import { FinishSetDialog } from "./FinishSetDialog";
 import { FinishMatchDialog } from "./FinishMatchDialog";
 import { useScoring } from "./use-scoring";
-import { isSetToConfirm, isStoredWon, type Notice, type Stop } from "./tap-queue";
+import { isSetToConfirm, isStoredWon, toBestOf, type Notice, type Stop } from "./tap-queue";
 import { useDialogFocus } from "./use-dialog-focus";
+import { servingIndex } from "./serve";
+import { MatchTimers } from "./match-timers";
 
 const STOP_KEY = {
   "invalid-undo": "score.undo_invalid",
@@ -80,6 +82,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const setToConfirm = isSetToConfirm(state);
   // A stored won match: no set is the current one any more.
   const wonStored = confirmed !== null && isStoredWon(confirmed);
+  // Who serves now (SCO-005 AC2, RUL-002): the list's first server, the set index and the shown score, through packages/rules.
+  const firstServer = match?.score?.firstServer ?? null;
+  // A won match shows no serve: no point is played on (SCO-005 AC2).
+  const serving = firstServer !== null && confirmed !== null && !wonStored && !shown.matchWon
+    ? servingIndex({ firstServer, setIndex: confirmed.currentSet - 1, points: shown.points, bestOf: toBestOf(match?.bestOf ?? 0) ?? 3 })
+    : null;
 
   return (
     <RefereeShell offline={s.offline}>
@@ -124,6 +132,8 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 <b>{confirmed.sets[0]} <i>{t("score.sets_sep")}</i> {confirmed.sets[1]}</b>
               </div>
 
+              <MatchTimers setStartedAt={match.score?.setStartedAt ?? null} matchStartedAt={match.score?.matchStartedAt ?? null} />
+
               <div className="ref-player-panels">
                 {(["A", "B"] as const).map((side) => {
                   const i = side === "A" ? 0 : 1;
@@ -139,6 +149,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                       onClick={() => tap(side)}
                     >
                       <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
+                      {serving === i && <span className="ref-serve-chip" data-testid="serving">{t("score.serving")}</span>}
                       <strong>{name}</strong>
                       <span className="ref-game-points">
                         <b>{confirmed.sets[i]}</b>

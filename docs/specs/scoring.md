@@ -91,8 +91,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-17: the defaults above settled by default (2026-12-17).
 
 ### SCO-005 Scoring by tapping a player's panel
-- **Status:** accepted
-- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets; who serves waits; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
+- **Status:** implemented
+- **Delivered by:** server side of item 3: #340 (`POST /api/referee/matches/:id/tap`, `applyTap` in `apps/server/src/modules/scoring/tap.ts`); items 1, 2 (score and sets, who serves by #386; the Undo button of item 2 by #387) and 4 by #368 (`ScoringScreen` in `apps/web/src/features/referee/`, the queue in `tap-queue.ts`)
 - **Acceptance:**
   1. The scoring screen shows two large panels, one per player; a tap on a panel adds one point to
      that player in the current set. There is no number entry anywhere.
@@ -202,7 +202,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-014 Set and match times come from the server
 - **Status:** accepted
-- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the total time and item 2 wait for the screens
+- **Delivered by:** server side of item 1: each set's start is stamped by #321 and #364, its end by #364; the screen timers (item 2) by #390 (`match-timers.tsx`, `server-clock.ts`); the total time shows the running match, not a finished one
 - **Acceptance:**
   1. The server stamps each set's start and end; the match's total time is from the first set's start
      to the last set's end.
