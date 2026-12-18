@@ -117,6 +117,26 @@
     "tieText": "Títo hráči sú vyrovnaní o posledné postupové miesto. Rozhodnú organizátori; čiara sa posunie hneď po rozhodnutí.",
     "tieClose": "Zavrieť"
   },
+  "playoffs": {
+    "eyebrow": "VYRAĎOVACÍ SYSTÉM",
+    "title": "Pavúk play-off",
+    "note": "Postupujúci hráči sa zaradia do ďalšieho kola",
+    "loading": "Načítavame pavúka…",
+    "error": "Pavúka sa nepodarilo načítať.",
+    "retry": "Skúsiť znova",
+    "empty": "Pavúk zatiaľ nie je",
+    "emptyText": "Pavúk sa zobrazí, keď organizátori potvrdia play-off.",
+    "thirdPlace": "Zápas o 3. miesto",
+    "bye": "VOĽNÝ ŽREB",
+    "round": {
+      "playIn": "Predkolo",
+      "eighth": "Osemfinále",
+      "quarter": "Štvrťfinále",
+      "semi": "Semifinále",
+      "final": "Finále",
+      "round": "{{round}}. kolo"
+    }
+  },
   "playerView": {
     "eyebrow": "MOJA KARTA",
     "loading": "Načítavame tvoju kartu…",

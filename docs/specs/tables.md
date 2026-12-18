@@ -4,36 +4,49 @@
 - **Intent:** `context.md` §4 item 6 · **ADRs:** 0006 · **Design:** `docs/01-rules.md` (Per-table queues), `docs/02-flows.md` (Live control room)
 
 ## Purpose
-Each table has its own queue of upcoming matches, dealt automatically from the Berger order and
-shared across divisions; the admin can rearrange anything at any time.
+Each table has its own queue of upcoming matches, and the TV shows that table's queue. In the group
+stage the app gives each group a table and the whole group plays there, one group after another;
+playoff matches go to the table free soonest. Tables are shared across divisions, and the admin can
+move a whole group before it starts and rearrange single matches at any time.
 
 ## Requirements
 
 ### TAB-001 The admin defines the tables
-- **Status:** implemented
-- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`)
+- **Status:** accepted
+- **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole) waits for its issues
 - **Acceptance:**
   1. The admin defines 4 to 10 tables, each with a label (a name or number).
   2. A table's status is `free`, `in_play` or `out_of_service`; the admin can mark a table out of
      service and back at any time.
-  3. A table marked out of service gets no new matches; its queued matches are dealt to other tables
-     and an event is sent on every affected channel.
-     Default: its waiting and called matches go back to the pool (a called match loses its call) and
-     are dealt again like any other match, so they wait in the pool while the other queues are full; a
-     match in play there stays and finishes. A table that is out of service with a match in play comes
-     back as `in_play`, not `free`. Playoff matches are dealt by the playoff issues.
+  3. A table marked out of service gets no new matches, and an event is sent on every affected
+     channel. Its groups that have not started move whole to the least busy in-service table; a group
+     already started there moves its remaining matches with it to the least busy in-service table
+     (the group's table becomes that one); a match in play there stays and finishes.
+     Default: "least busy" is the lowest load (RUL-012 item 1; ties: the lower table id), worked out
+     again for each group in the order the groups stood on the table, so they spread; a moved group
+     goes behind the groups already on its new table, and a called match among the moved ones loses
+     its call. Its playoff matches go back to the pool (a called match loses its call) and are dealt
+     again like any other playoff match, so they wait in the pool while the other queues are full. A
+     table that is out of service with a match in play comes back as `in_play`, not `free`. A table
+     back in service gets no groups back; it takes work as a table that runs out of matches does
+     (RUL-012 item 6).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8. Item 3 settled by default.
   2026-12-17: Default: a table's waiting matches return to the pool and are dealt again; a match in play stays (settled by default, 2026-12-17). 2026-12-17: Default: back in service with a match in play gives `in_play` (settled by default).
+  2026-12-18: owner's decision, 2026-12-18: item 3 changed: the out-of-service table's unstarted groups move whole, and a started group's remaining matches move with it, to the least busy in-service table; a match in play stays. The 2026-12-17 Default (back to the pool) now applies to playoff matches only. Status back to accepted.
+  2026-12-18: Default under item 3: least busy is the lowest load, worked out per group; moved groups go last on their new table; a table back in service takes work as a table that runs out. (settled by default, 2026-12-18)
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 2 waits for the UI
+- **Delivered by:** items 1 and 3 for the earlier rule (one master order dealt across all tables) by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 1 by group per table (2026-12-18) and item 2 wait for their issues
 - **Acceptance:**
-  1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says;
-     each queue holds the next matches up to its depth (default 3).
+  1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says:
+     in the group stage each group is assigned to one table and its matches go only to that table's
+     queue, one group after another; playoff matches go to the table free soonest. Each queue holds
+     the next matches up to its depth (default 3); the rest of a table's groups wait behind it.
   2. There is no shared queue anywhere in the UI.
   3. A table freed by a finished group or division takes matches from any division.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §8.
+  2026-12-18: owner's decision, 2026-12-18: item 1 changed: dealing is by group per table in the group stage (RUL-012, TAB-007), playoffs unchanged.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
@@ -106,3 +119,34 @@ shared across divisions; the admin can rearrange anything at any time.
   3. From the board the admin can take over a locked match (SCO-004), move matches between queues
      (TAB-004) and mark a table out of service (TAB-001).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
+
+### TAB-007 A group plays all its matches on one table
+- **Status:** accepted
+- **Delivered by:** waits for its issues
+- **Acceptance:**
+  1. When a division starts, the app assigns each of its groups to an in-service table as RUL-012
+     item 1 says, and stores the group's table on the group.
+  2. The admin sees the assignment: on the control room board (TAB-006) each table shows the groups
+     it holds, in the order it will play them.
+     Default: each group is shown with its division and its number of matches left; a group shared
+     with another table (RUL-012 item 6) is shown on both.
+  3. The admin can move a whole group to another in-service table before the group has started
+     (RUL-012 item 6 Default: none of its matches is in play or finished). Its queued matches leave
+     the old table's queue (a called match loses its call), the group goes behind the groups already
+     on the new table, and both queues refill.
+  4. Moving a group that has started, or to a table that is out of service, is refused with the
+     reason and changes nothing. A started group's single matches can still be moved, reordered and
+     swapped (TAB-004).
+  5. Every group move, by the admin or by the app (a table that runs out, RUL-012 item 6; a table out
+     of service, TAB-001 item 3), sends an event on each affected table's channel; a move by the
+     admin also writes an audit entry, as TAB-004 item 3 does.
+  6. Default: a group match the admin moves to another table's queue (TAB-004) plays there; the
+     group keeps its table, and the automatic dealing does not move that match back.
+  7. The group's table is stored in `groups.table_id`: empty until the division starts, referencing
+     `tables.id`; when a table is deleted the field is cleared and its groups are assigned again as
+     RUL-012 item 1 says.
+- **History:** 2026-12-18: owner's decision, 2026-12-18: a whole group plays on one table; the app
+  assigns it and the admin can move it before it starts; single matches stay movable (TAB-004); the
+  group's table is a new column on the group. Items 2 and 6 settled by default, 2026-12-18.
+  2026-12-18: owner's answer: the column is `groups.table_id`, cleared when its table is deleted and
+  the groups assigned again (item 7).

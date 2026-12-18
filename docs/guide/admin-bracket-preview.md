@@ -1,0 +1,56 @@
+# Admin: the bracket preview
+
+The bracket preview shows who goes through to the playoffs, the bracket in both modes, and lets you confirm it. Open it
+from the console section **Pavúk** (`/admin/bracket`). Pick the division in the filter at the top; each division has
+its own preview and its own confirmation.
+
+## The qualifiers and the cut line
+- **Postupujúci a hranica postupu** lists the players who go through, in seed order (**Nasadenie 1** first). Each is
+  marked green with **Postupuje**.
+- A green line, **Hranica postupu**, follows the last of them, with how many go through.
+- Players tied for the last spot are below the line, marked orange with **Zhoda o posledné miesto**.
+- Under the list, each group says how many of its players go through, and how many still wait on a tie.
+- A seed shown as **Nasadenie 5–6 · rozhodne los** means players of different groups are level; see *The seed draw*.
+
+## A tie for the last spot
+- While the tie is open, a flashing orange notice says **Zhoda o posledné miesto čaká na rozhodnutie**. It stops
+  flashing if your device asks for reduced motion.
+- Tap it: the **Rozhodnutie zhody** panel opens with the tied players.
+- Choose how the spot is decided and press **Potvrdiť rozhodnutie**:
+  - **Zápas o postup**: the tied players play a match; the winner goes through.
+  - **Minikolo každý s každým**: the tied players play each other; the best goes through.
+  - **Žreb**: the server draws at once who goes through. The result is shown under the list and written to the audit log.
+- Match deciders go into the table queues like any match. Until they are played the panel says so, and the bracket
+  cannot be confirmed.
+- If the tie waits on a tie inside a group first, the panel says so and offers no choice yet.
+
+## The seed draw
+When players of different groups are level on everything, **Hráči z rôznych skupín majú rovnaké poradie** appears.
+Press **Vylosovať nasadenie**: the server draws their order and writes it to the audit log.
+
+## The two modes
+- **Voľné žreby** (the default): the best seeds skip the first round. The seeds with a bye are listed under the bracket.
+- **Predkolo**: the lowest seeds play a preliminary round; the main bracket is smaller.
+- Each match card shows its number, the seeds and names, or **Víťaz zápasu N** for a slot a winner fills. The third-place
+  match is **O 3. MIESTO**; the final has the trophy.
+- **Zobraziť počet zápasov** shows how many matches each player would play (fewest to most). The counts are the same in
+  both modes, so they are shown once, with a note saying so.
+
+## Confirm
+- **Potvrdiť pavúk** asks first, in a dialog, with the chosen mode. **Potvrdiť** creates the bracket's matches and puts the
+  known pairings into the table queues. After that the qualifiers, seeds and mode cannot change.
+- While Confirm is off, the line beside it says why: group matches still unfinished, a tie or a seed draw to settle,
+  deciders still playing, or fewer than two qualifiers.
+- **Postupujúci alebo nasadenie sa medzitým zmenili.** Something changed since you opened the preview. Check it and
+  confirm again.
+
+## States
+- **Predbežné poradie**: group matches are unfinished (the count is shown); the list may still change and the bracket is
+  not shown yet.
+- **Kategória nemá zamknuté skupiny**: there is nothing to preview yet.
+- **Pavúk je potvrdený**: the bracket exists; the preview offers no confirmation.
+- **Náhľad pavúka sa nepodarilo načítať**: press **Skúsiť znova**.
+
+(BRK-002 item 2, BRK-003 item 1, BRK-004 items 1 and 3: `apps/web/src/features/playoffs/`; the server answers
+`GET /api/admin/playoffs/:divisionId/qualifiers`, `GET .../bracket-preview`, `POST .../tie-decider`, `POST .../seed-draw`
+and `POST .../bracket`.)

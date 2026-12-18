@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
+import { BracketPreviewScreen } from '@/features/playoffs/BracketPreviewScreen';
 
-// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
+// The admin bracket preview (BRK-002 item 2, BRK-003 item 1, BRK-004): qualifiers and cut line, both modes, confirm.
 export const Route = createFileRoute('/admin/bracket')({
-  component: () => <SectionPlaceholder id="bracket" />,
+  component: BracketPreviewScreen,
 });

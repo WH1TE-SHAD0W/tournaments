@@ -57,6 +57,20 @@ async function tournamentDivisionIds(tx: DbTransaction): Promise<string[]> {
 }
 
 /**
+ * Takes the division lock of every division of the tournament (sorted, via lockDivisions), again until
+ * the list read after the locks is the one that was locked. Callers hold the registration lock first.
+ */
+export async function lockEveryDivision(tx: DbTransaction): Promise<void> {
+  let divisionIds = await tournamentDivisionIds(tx);
+  for (;;) {
+    await lockDivisions(tx as unknown as Db, divisionIds);
+    const again = await tournamentDivisionIds(tx);
+    if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) return;
+    divisionIds = again;
+  }
+}
+
+/**
  * REG-004 AC2: merges a duplicate into the kept player. The kept record's own data wins (the admin
  * can fix it with the edit form afterwards); the removed player's group membership and matches move
  * to the kept player, then the removed record, and with it the removed personal link, is deleted.
@@ -101,13 +115,7 @@ export async function mergePlayers(
     await lockRegistrations(tx as unknown as Db);
     const merge = async (): Promise<MergePlayersResult> => {
       // Locks first: every division of the tournament, then the queue lock. See the LOCK ORDER note.
-      let divisionIds = await tournamentDivisionIds(t);
-      for (;;) {
-        await lockDivisions(t as unknown as Db, divisionIds);
-        const again = await tournamentDivisionIds(t);
-        if (again.length === divisionIds.length && again.every((id, i) => id === divisionIds[i])) break;
-        divisionIds = again;
-      }
+      await lockEveryDivision(t);
       await lockTableQueues(t, TOURNAMENT_ID);
 
       // Rows last: both players in id order, then every match of either, in id order.
@@ -291,7 +299,7 @@ export async function mergePlayers(
  * Recomputes REG-004's possible-duplicate flag of one record from the rows that are left (same name
  * ignoring case and diacritics, same age and same sex; a record without an age or a sex cannot be flagged, #725).
  */
-async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
+export async function recomputeDuplicateFlag(tx: Db, id: string, when: Date): Promise<boolean> {
   const [p] = await tx.select({ name: players.name, age: players.age, sex: players.sex, isDuplicate: players.isDuplicate }).from(players).where(eq(players.id, id));
   if (!p) return false;
   const others = (await findPossibleDuplicates(tx, { name: p.name, age: p.age, sex: p.sex })).filter((x) => x !== id);

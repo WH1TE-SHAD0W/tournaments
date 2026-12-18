@@ -48,7 +48,7 @@ projector.
 
 ### DSH-005 Playoffs tab shows a real bracket diagram
 - **Status:** accepted
-- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); the diagram on the Playoffs tab and the TV waits for its issue
+- **Delivered by:** the server part by #423 (`GET /api/public/bracket`: each division's rounds in drawing order with the links from each match to the next, live results and the third-place match); items 1 and 3 on the Playoffs tab by #432 (`apps/web/src/features/dashboard/playoffs/`: rounds as columns with connector lines, the third-place match under the final); item 2 (live highlight and finalists' paths) and the bracket on the TV wait for #440 and #439
 - **Acceptance:**
   1. One bracket per division, drawn as a diagram: rounds as columns, connector lines from each match
      to the match its winner goes to. Never a list of cards.
@@ -69,7 +69,7 @@ projector.
 
 ### DSH-007 TV mode
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); of item 4, the rotation timing and the group standings by #319 (`rotation.ts`); the rest of the card (item 2), two pages (item 3), the bracket (item 4) and the offline badge (item 6) remain
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls.
   2. One card per table: label, status, the players, the referee name once started, sets won, points

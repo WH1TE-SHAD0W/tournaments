@@ -24,6 +24,7 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "seed": "tsx src/modules/tournament/seed.ts",
+    "auto-play": "tsx src/scripts/auto-play.ts",
     "db:up": "docker compose -f ../../compose/dev.yml up -d",
     "db:down": "docker compose -f ../../compose/dev.yml down",
     "db:generate": "drizzle-kit generate",

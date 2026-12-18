@@ -1,8 +1,8 @@
 # Spectators and players: the public site's tabs
 
 For everyone at the venue. The public site needs no login. It shows full names only, never age or sex
-(DSH-001, PRV-001). This page covers the Zápasy, Skupiny and Hráč tabs. The Stoly and Play-off tabs
-come with their own issues.
+(DSH-001, PRV-001). This page covers the Zápasy, Skupiny, Play-off and Hráč tabs. The Stoly tab comes with
+its own issue.
 
 **Zápasy (matches).** Every match of the tournament, 50 at a time; "Zobraziť ďalšie zápasy" loads the next
 50 (DSH-003). The chips filter by "Práve sa hrá" (now playing), "Nasleduje" (upcoming) and "Odohrané"
@@ -24,6 +24,16 @@ in 3 groups of 5 with 8 going through send 3, 3 and 2, the best third-placed pla
 Players tied for the last place are orange and marked "REMÍZA", and the line goes below all of them; tapping
 "REMÍZA" says the organisers decide. As soon as they do, the line moves by itself. While group matches are
 still to play the line follows the table as it stands and the card says "PRIEBEŽNE".
+
+**Play-off (bracket).** One bracket per division whose playoffs the organisers have confirmed, drawn as a
+diagram (DSH-005 item 1): the rounds are columns from left to right ("Predkolo" for a play-in round, then for
+example "Štvrťfinále", "Semifinále", "Finále"), and a line runs from each match to the match its winner goes
+to. Each card shows the table once the match has one, its state, both full names (or "Neurčený hráč" while a
+slot waits for a winner) and the sets each player won; the winner is in bright text. A player who skips a round
+on a bye is marked "VOĽNÝ ŽREB". The third-place match is drawn under the final, labelled "Zápas o 3. miesto"
+(DSH-005 item 3). Before any bracket is confirmed the tab says "Pavúk zatiaľ nie je"; a bracket that cannot be
+loaded says so, with "Skúsiť znova", and never looks like an empty tab. On a phone the diagram scrolls
+sideways. Highlighting the match in play and each finalist's path is a later issue (#440).
 
 **Hráč (player view).** On the phone that opened a personal link, this tab shows that player's name,
 division, place in the group, next match and table, and the matches with their results; while the match is
