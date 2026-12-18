@@ -4,7 +4,7 @@ import '../admin/admin-dialog.css';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, GripVertical, X } from 'lucide-react';
+import { CalendarDays, GripVertical, Shuffle, X } from 'lucide-react';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey } from '../admin/admin-api';
@@ -12,7 +12,7 @@ import { EmptyState } from '../admin/shared';
 import { StageDialog } from '../divisions/StageDialog';
 import { nextStageMove } from '../divisions/stage-model';
 import { useStageMove } from '../divisions/use-stage-move';
-import { fetchDivisions, fetchGroups, fetchSchedule, movePlayer, swapPlayers } from './api';
+import { fetchDivisions, fetchGroups, fetchSchedule, movePlayer, runDraw, swapPlayers } from './api';
 import { GroupCard } from './GroupCard';
 import { canMove, canSwap, movablePlayers, type BoardGroup } from './groups-model';
 import { fixturesOfRound, restingNames, roundsOf, scheduleOf, type GroupSchedule } from './schedule-model';
@@ -126,6 +126,31 @@ export function GroupsScreen() {
     },
   });
 
+  // The draw (DIV-006 AC1, RUL-006 AC1): run again as often as needed until the groups lock. Its answer replaces every
+  // unpinned place, so the board is read again; a refusal (for example locked groups) keeps the board as it is.
+  const drawMutation = useMutation({
+    mutationFn: (forDivision: string) => runDraw(queryClient, forDivision),
+    onSuccess: (result, forDivision) => {
+      refreshGroups(forDivision);
+      if (forDivision !== shownDivision.current) return;
+      setNotice(result.unevenWarning ? { tone: 'warn', text: t('drawUneven') } : { tone: 'ok', text: t('drawDone') });
+    },
+    onError: (error, forDivision) => {
+      refreshGroups(forDivision);
+      if (forDivision !== shownDivision.current) return;
+      setNotice(failureNotice(error));
+    },
+    onSettled: () => {
+      inFlight.current = false;
+    },
+  });
+  const runDrawNow = () => {
+    if (inFlight.current || divisionId === null) return;
+    inFlight.current = true;
+    setNotice(null);
+    drawMutation.mutate(divisionId);
+  };
+
   // The lock of the division (DIV-008 AC1) is the divisions list's stage move: the same dialog, request and texts. Its
   // page text is shown only while the division it is about is the one on screen.
   const stage = useStageMove({
@@ -135,7 +160,7 @@ export function GroupsScreen() {
     },
     fallbackFocusId: 'groups-top',
   });
-  const busy = mutation.isPending || stage.stageBusy;
+  const busy = mutation.isPending || drawMutation.isPending || stage.stageBusy;
   // The select is disabled while the save is pending, so the focus can only move after busy is false again.
   useEffect(() => {
     if (!busy && focusAfterSave.current) {
@@ -220,6 +245,10 @@ export function GroupsScreen() {
             disabled={divisionId === null}
           >
             {t('refresh')}
+          </button>
+          <button type="button" className="admin-primary-button" onClick={runDrawNow} disabled={divisionId === null || busy}>
+            <Shuffle aria-hidden="true" />
+            {t('drawButton')}
           </button>
           {lockOffered && (
             <button id="groups-stage-lock" type="button" className="admin-primary-button" disabled={busy} onClick={() => stage.openStage(divisionId ?? '', 'groups-stage-lock')}>

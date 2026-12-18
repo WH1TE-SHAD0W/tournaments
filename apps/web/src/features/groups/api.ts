@@ -37,3 +37,11 @@ export async function fetchSchedule(queryClient: QueryClient, divisionId: string
   if ('divisions' in reply) return reply;
   throw new RpcError(500, 'INTERNAL_ERROR');
 }
+
+/**
+ * Run or re-run the random draw of a division (DIV-006 AC1, RUL-006 AC1). No seed is sent: the draw is random, and the
+ * server answers with the new groups and the uneven-groups warning code when it has one. A refusal is thrown as RpcError.
+ */
+export function runDraw(queryClient: QueryClient, divisionId: string) {
+  return adminRequest(queryClient, async () => (await api.api.admin.divisions[':id'].draw.$post({ param: { id: divisionId } }, { init: { body: JSON.stringify({}), headers: { 'content-type': 'application/json' } } })).json());
+}
