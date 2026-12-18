@@ -160,7 +160,7 @@ and manage every tournament.
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** accepted
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; the rest waits for its issues
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; items 1, 2 and 6 (server: `GET` and `POST /api/admin/tournaments`, `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`) and item 4 for those routes: #1026; the screens and the rest wait for their issues
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform
@@ -189,7 +189,7 @@ and manage every tournament.
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** accepted
-- **Delivered by:** #1024 (schema only: the `Archived` tournament state); the actions wait for their issue
+- **Delivered by:** #1024 (schema only: the `Archived` tournament state); the actions, server side (items 1, 2, 4 to 7, and item 3's audit entries: `POST /api/admin/tournaments/:id/archive` and `/unarchive`, `DELETE /api/admin/tournaments/:id` in `apps/server/src/modules/tournaments/`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`): #1026; the confirmation screens (item 3) wait for #1033
 - **Acceptance:**
   1. Only a Completed tournament can be archived; archiving one in any other state is refused
      (`409`, `INVALID_STATE`). An archived tournament no longer appears on `/turnaje` (DSH-009), but
