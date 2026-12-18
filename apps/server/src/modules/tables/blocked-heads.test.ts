@@ -40,7 +40,7 @@ const row = async (db: Db, id: string) => (await db.select().from(matches).where
 const seqOf = async (db: Db) => new Map((await db.select().from(tables)).map((t) => [t.id, t.eventSeq]));
 
 describe('TAB-003 AC3: a blocked queue head is swapped for a ready match', () => {
-  it('TAB-003 AC3 & RUL-013 AC1: a head whose player is in play at another table is swapped with a ready match; the ready match is called; events on both tables, audited per match', async () => {
+  it('TAB-003 AC3 & RUL-013 AC1 & AC4: a head whose player is in play at another table is swapped with a ready match on a table its group plays on; the ready match is called; events on both tables, audited per match', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const w = await world(db);

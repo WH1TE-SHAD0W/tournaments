@@ -37,7 +37,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-002 Matches are dealt into per-table queues
 - **Status:** accepted
-- **Delivered by:** items 1 and 3 for the earlier rule (one master order dealt across all tables) by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 1 by group per table (2026-12-18) and item 2 wait for their issues
+- **Delivered by:** items 1 and 3 for the earlier rule (one master order dealt across all tables) by #285 (`refillTableQueues` in `apps/server/src/modules/tables/service.ts`); item 1 by group per table (2026-12-18) by #929 (`planDeal` in `apps/server/src/modules/tables/deal-plan.ts`, through `refillTableQueues`); item 3 for the new rule by #929 (a table freed by a finished group takes or shares work from any division); item 2 waits for its issue
 - **Acceptance:**
   1. Scheduled matches of every started division are dealt into the table queues as RUL-012 says:
      in the group stage each group is assigned to one table and its matches go only to that table's
@@ -50,7 +50,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-003 Queues refill and move up by themselves
 - **Status:** accepted
-- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's screen for item 4 waits for #395
+- **Delivered by:** item 1 in part by #299 (depth setting, default 3; refill after a group lock, a depth change, a new table and a table back in service); item 2 server side by #324 (`endMatchAtTable` in `apps/server/src/modules/tables/service.ts`; the finish, walkover and retirement endpoints will call it); item 3 server side by #343 (`swapBlockedQueueHeads` in the same file, through `swapBlockedHeads` in `packages/rules`; a head with no ready match is reported blocked in the service result; showing a blocked queue to the admin waits for its issue); item 4 server side by #370 (the `tapToConfirm` setting; `refillTableQueues` holds the deal and the swaps, `listPendingMoves` and `confirmPendingMoves` in `apps/server/src/modules/tables/service.ts`; `GET /api/admin/tables/pending-moves`, `POST /api/admin/tables/pending-moves/confirm`); the admin's screen for item 4 waits for #395; items 1 to 3 deal by the group's table from #929 (a blocked head swaps across tables only within its group's tables, RUL-013 item 4)
 - **Acceptance:**
   1. By default the app keeps each queue filled to its depth.
      Default: the depth is a tournament setting, a whole number from 1 to 10 (3 when the setting is absent
@@ -122,7 +122,7 @@ move a whole group before it starts and rearrange single matches at any time.
 
 ### TAB-007 A group plays all its matches on one table
 - **Status:** accepted
-- **Delivered by:** item 7 storage by #926 (`groups.table_id`, migration 0016, `apps/server/src/modules/divisions/group-schema.ts`); the rest waits for its issues
+- **Delivered by:** item 7 storage by #926 (`groups.table_id`, migration 0016, `apps/server/src/modules/divisions/group-schema.ts`); item 1, item 5 for moves by the app (a table that runs out takes a group: audited `group.take_table`, with a `queue` event on each affected table) and item 7's reassignment after a deleted table by #929 (`apps/server/src/modules/tables/deal-plan.ts`, `service.ts`); the rest waits for its issues
 - **Acceptance:**
   1. When a division starts, the app assigns each of its groups to an in-service table as RUL-012
      item 1 says, and stores the group's table on the group.

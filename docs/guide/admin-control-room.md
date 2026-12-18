@@ -27,6 +27,10 @@ the division. The console section **Hlásenia** (`/admin/issues`) is still a pla
   still there: the same request is sent, so it is resolved once.
 - A flag that is already resolved or no longer exists simply leaves the list.
 
+Each group plays all its matches on one table: when a division starts, the app gives each group a table, and a table
+with several groups plays them one after another. A table that runs out takes a whole group that has not started from
+a busier table, or else shares a group already in play. Deleting a table gives its groups a new table.
+
 ## Taking a table out of service
 Every table card has a button under it.
 - **Mimo prevádzky** asks first (**Vyradiť stôl … z prevádzky?**). Confirming takes the table out: it gets no new
