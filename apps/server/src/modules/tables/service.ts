@@ -459,6 +459,23 @@ export async function endMatchesAtTables(
   const tableIds = [...new Set([...tableIdByMatch.values()].filter((t): t is string => t !== null))].sort();
   if (tableIds.length === 0) return { tableIdByMatch, freedTableIds: [], called: [], affectedTableIds: [] };
 
+  const freedTableIds = await freeTablesWithNothingInPlay(tx, tableIds, (tableId) => matchIds.find((id) => tableIdByMatch.get(id) === tableId) ?? matchIds[0]!, actorWho);
+
+  const refill = await refillTableQueues(tx, { tournamentId: scope.tournamentId, actorWho });
+  return { tableIdByMatch, freedTableIds, called: refill.called ?? [], affectedTableIds: refill.affectedTableIds };
+}
+
+/**
+ * Frees each of the tables that is `in_play` with no match in play there any more (TAB-003 AC2), with one audit entry
+ * `table.free_after_match` (naming `matchOf(table)`) and one `table` event per freed table. A table that is `free` or
+ * `out_of_service` is left as it is. The caller holds the queue lock. Returns the freed tables.
+ */
+async function freeTablesWithNothingInPlay(
+  tx: DbTransaction,
+  tableIds: readonly string[],
+  matchOf: (tableId: string) => string,
+  actorWho: string,
+): Promise<string[]> {
   const freedTableIds: string[] = [];
   for (const tableId of tableIds) {
     const [table] = await tx.select().from(tables).where(eq(tables.id, tableId)).limit(1);
@@ -476,7 +493,7 @@ export async function endMatchesAtTables(
       .returning({ id: tables.id });
     if (!updated) continue;
     freedTableIds.push(table.id);
-    const firstMatchId = matchIds.find((id) => tableIdByMatch.get(id) === table.id) ?? matchIds[0];
+    const firstMatchId = matchOf(table.id);
     await auditService.record(tx as unknown as Db, {
       who: actorWho,
       what: 'table.free_after_match',
@@ -486,9 +503,34 @@ export async function endMatchesAtTables(
     });
     await emitTableStatusChanged(tx, table.id);
   }
+  return freedTableIds;
+}
 
-  const refill = await refillTableQueues(tx, { tournamentId: scope.tournamentId, actorWho });
-  return { tableIdByMatch, freedTableIds, called: refill.called ?? [], affectedTableIds: refill.affectedTableIds };
+/**
+ * BRK-005 item 3 (#429): takes matches that a changed bracket winner resets (their players changed, a result or a live
+ * score removed) out of their table queues. The caller holds the queue lock (`lockTableQueues`, taken before it locked
+ * or updated any match row) and has already set each match back to `scheduled`. Each match loses its table and queue
+ * place; a table left `in_play` with nothing in play is freed (`freeTablesWithNothingInPlay`); every table that lost a
+ * match gets a `queue` event; then the queues are refilled once (`refillTableQueues`), which deals a reset match again
+ * when its two players are known. No match had a table: nothing is written and no refill runs.
+ */
+export async function releaseResetMatches(
+  tx: DbTransaction,
+  matchIds: readonly string[],
+  options: { tournamentId: string; actorWho?: string },
+): Promise<{ freedTableIds: string[]; affectedTableIds: string[] }> {
+  if (matchIds.length === 0) return { freedTableIds: [], affectedTableIds: [] };
+  await lockTableQueues(tx, options.tournamentId);
+  const actorWho = options.actorWho ?? 'system';
+  const rows = await tx.select({ id: matches.id, tableId: matches.tableId }).from(matches).where(inArray(matches.id, [...matchIds]));
+  const tableIds = [...new Set(rows.map((r) => r.tableId).filter((t): t is string => t !== null))].sort();
+  if (tableIds.length === 0) return { freedTableIds: [], affectedTableIds: [] };
+  await tx.update(matches).set({ tableId: null, queuePosition: null, updatedAt: new Date() }).where(inArray(matches.id, [...matchIds]));
+  const firstOf = (tableId: string) => rows.find((r) => r.tableId === tableId)?.id ?? matchIds[0]!;
+  const freedTableIds = await freeTablesWithNothingInPlay(tx, tableIds, firstOf, actorWho);
+  await emitQueueChanged(tx, tableIds);
+  const refill = await refillTableQueues(tx, { tournamentId: options.tournamentId, actorWho });
+  return { freedTableIds, affectedTableIds: [...new Set([...tableIds, ...refill.affectedTableIds])].sort() };
 }
 
 async function dealIntoQueues(
