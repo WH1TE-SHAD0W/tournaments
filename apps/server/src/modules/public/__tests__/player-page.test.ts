@@ -90,6 +90,50 @@ function captureLogger() {
 }
 
 describe('REG-003 items 3-4 / DSH-006 / TAB-005: the player page by personal link', () => {
+  it('DSH-006 AC1 / DSH-001 AC5: a player in a tournament other than the current one sees their own division, group and standings (#1064)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seedJanScenario(db); // the current tournament ('current' sorts first) with its own group and results
+      await db.insert(tournaments).values({ id: 'jarny',
+        name: 'Jarný turnaj', date: '2027-04-10', venue: 'Košice', status: 'Running', settings: '{}',
+        registrationKeyHash: 'h', refereePinHash: 'h', pinVersion: 1,
+      });
+      await db.insert(divisions).values({ id: 'd-j', tournamentId: 'jarny', name: 'Ženy', stage: 'group_stage' });
+      const token = `test-token-not-real-${randomUUID()}`;
+      const base = { tournamentId: 'jarny', age: 28, sex: 'F', divisionId: 'd-j', status: 'active' as const };
+      const [lucia] = await db.insert(players).values({ ...base, name: 'Lucia Szabová', personalTokenHash: hashPersonalToken(token) }).returning();
+      const [maria] = await db.insert(players).values({ ...base, name: 'Mária Kováčová', personalTokenHash: hashPersonalToken(`test-token-not-real-${randomUUID()}`) }).returning();
+      await db.insert(groups).values({ id: 'g-j', divisionId: 'd-j', name: 'Skupina A', locked: true });
+      await db.insert(groupMemberships).values([
+        { id: 'g-j-m0', groupId: 'g-j', playerId: lucia!.id, position: 1 },
+        { id: 'g-j-m1', groupId: 'g-j', playerId: maria!.id, position: 2 },
+      ]);
+      await db.insert(matches).values({ id: 'mj1', divisionId: 'd-j', groupId: 'g-j', stage: 'group', round: 1, playerAId: lucia!.id, playerBId: maria!.id, status: 'completed', winnerId: lucia!.id });
+      await db.insert(games).values([
+        { id: 'mj1-g0', matchId: 'mj1', index: 1, pointsA: 11, pointsB: 4, endedAt: t },
+        { id: 'mj1-g1', matchId: 'mj1', index: 2, pointsA: 11, pointsB: 6, endedAt: t },
+      ]);
+
+      const app = createApp({ db });
+      for (const url of [`/api/player?token=${token}`, `/api/public/t/jarny/player?token=${token}`]) {
+        const res = await app.request(url);
+        expect(res.status, url).toBe(200);
+        const body = (await res.json()) as PublicPlayerPage;
+        expectPublicResponse(body, publicPlayerPageSchema);
+        expect(body.division, url).toEqual({ id: 'd-j', name: 'Ženy', stage: 'group_stage' });
+        expect(body.group?.id, url).toBe('g-j');
+        expect(body.group?.position, url).toBe(1);
+        expect(body.group?.standings.map((r) => r.playerId), url).toEqual([lucia!.id, maria!.id]);
+      }
+      // The current tournament's player still gets their own group, not the other tournament's.
+      const jan = (await (await app.request(`/api/player?token=${TOKEN}`)).json()) as PublicPlayerPage;
+      expect(jan.division?.id).toBe('d-m');
+      expect(jan.group?.id).toBe('g-a');
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('REG-003 AC3 / DSH-006 AC1: the page shows name, division, group position and standings, and the player\'s matches with opponent, round, status, table, sets and winner', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

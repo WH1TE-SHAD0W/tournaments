@@ -18,14 +18,12 @@ import { createTournamentRoutes } from './routes.js';
  * admin pass and anyone else gets `404 NOT_FOUND`; each handler reads the checked row with
  * `c.get('tournament')` and scopes every query by its id. The module routers are added here by the
  * issues that move them per tournament (#1027: players, divisions; #1028: tables, flags, playoffs,
- * audit, exports, matches); app.ts mounts this router once.
+ * audit, exports, matches; #1029: tournament settings and PIN); app.ts mounts this router once.
  */
 export function createTournamentScopedRoutes(db: Db) {
   return (
     new Hono<TournamentEnv>()
       .use('*', requireTournamentAccess(db))
-      // #1033: the setup screen's details, settings, registration window, referee PIN, start and complete (ADM-002, ADM-004).
-      .route('/tournament', createTournamentRoutes(db))
       .route('/players', createRegistrationRoutes(db))
       .route('/divisions', createDivisionsRoutes(db))
       // #1028: each router reads the route's tournament (lib/tournament-scope.ts) and answers 404 for a row of another.
@@ -36,5 +34,7 @@ export function createTournamentScopedRoutes(db: Db) {
       .route('/export', createAdminExportRoutes(db))
       .route('/export', createExportsRoutes(db))
       .route('/matches', createAdminMatchRoutes(db))
+      // #1029: the details, settings, registration window and referee PIN of this tournament (ADM-002, ADM-004).
+      .route('/tournament', createTournamentRoutes(db))
   );
 }

@@ -395,7 +395,21 @@ export async function clearRepliesMentioning(
   playerId: string,
   now: Date = new Date(),
 ): Promise<{ cleared: number; unreadable: number }> {
-  const needle = playerId.toLowerCase();
+  return clearRepliesMentioningAny(db, [playerId], now);
+}
+
+/**
+ * As `clearRepliesMentioning`, for many needles at once: each stored reply is opened once and cleared
+ * when it holds any of them (case-insensitive). Used by the removal of age, sex, phone and email after
+ * the event (PRV-003, #438), which clears the replies of every player of a tournament in one pass.
+ */
+export async function clearRepliesMentioningAny(
+  db: Db,
+  needlesIn: readonly string[],
+  now: Date = new Date(),
+): Promise<{ cleared: number; unreadable: number }> {
+  const needles = [...new Set(needlesIn.map((n) => n.trim().toLowerCase()).filter((n) => n !== ''))];
+  if (needles.length === 0) return { cleared: 0, unreadable: 0 };
   const rows = await db
     .select()
     .from(idempotencyRequests)
@@ -422,7 +436,8 @@ export async function clearRepliesMentioning(
       unreadable += 1;
       continue;
     }
-    if (!text.toLowerCase().includes(needle)) continue;
+    const lower = text.toLowerCase();
+    if (!needles.some((needle) => lower.includes(needle))) continue;
     await db
       .update(idempotencyRequests)
       .set({ responseBody: sealReply(row.requestId, row.route, row.status, '{"cleared":true}') })

@@ -53,6 +53,11 @@ export const deletePlayerSchema = z.strictObject({
   version: z.iso.datetime(),
 });
 
+/** PRV-003 item 1: the removal runs only with an explicit confirmation from the admin's screen. */
+export const removeEventDataSchema = z.strictObject({
+  confirm: z.literal(true),
+});
+
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
 export const playerIdParamSchema = z.object({

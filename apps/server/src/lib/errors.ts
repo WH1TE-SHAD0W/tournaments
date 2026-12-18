@@ -93,11 +93,26 @@ export function errorResponse<S extends ErrorHttpStatus>(
 }
 
 /**
+ * Receives each unexpected error (one that answers 500) exactly once, for reporting (PLT-006 item 1).
+ * It gets the error object itself; what it sends on must hold no personal data (PRV-005): never the
+ * error's message, the request body, the query string or cookies.
+ */
+export type ErrorReporter = (err: unknown, c: Context) => void;
+
+export interface ErrorHandlerOptions {
+  /** Called once per unexpected error, before the 500 answer. A reporter that throws changes nothing. */
+  report?: ErrorReporter;
+}
+
+/**
  * Register Hono `onError` and `notFound` handlers so every failure produces a
  * `{ code, field? }` JSON payload without prose, stack traces, or echoed input.
+ * Routes handle only the errors they expect and let the rest reach this handler (#756), so every
+ * unexpected error is answered the same way and reported once through `options.report`.
  */
 export function registerErrorHandlers<E extends Env, S extends Schema, BasePath extends string>(
   app: Hono<E, S, BasePath>,
+  options: ErrorHandlerOptions = {},
 ): Hono<E, S, BasePath> {
   app.onError((err, c) => {
     if (err instanceof AppError) {
@@ -109,6 +124,11 @@ export function registerErrorHandlers<E extends Env, S extends Schema, BasePath 
       return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, extractZodField(err));
     }
 
+    try {
+      options.report?.(err, c);
+    } catch {
+      // A failing reporter must not change the answer.
+    }
     return errorResponse(c, 500, ERROR_CODES.INTERNAL_ERROR);
   });
 

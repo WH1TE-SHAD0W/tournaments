@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import {
-  getConsoleTournament,
+  getOrCreateTournament,
   updateTournamentDetails,
   startTournament,
   completeTournament,
@@ -15,7 +15,7 @@ import { updateTournamentSchema } from './validation.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { ERROR_CODES, registerErrorHandlers } from '../../lib/errors.js';
-import { routeTournamentId } from '../../lib/tournament-scope.js';
+import { routeTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 
 /** The admin who made the request (the admin middleware puts the signed-in user on the context). */
 function actorOf(c: Context): string {
@@ -43,9 +43,9 @@ function view(row: typeof tournaments.$inferSelect) {
 
 /**
  * Tournament router (ADM-002, ADM-004). It has NO admin check of its own: it must be mounted only under `adminApi`
- * (app.ts), which guards every route, reads included (the settings are not public: the public details are
- * `/api/public/tournament`). Under `/api/admin/t/:tournamentId/tournament` (ADM-011 item 3) every route acts on that
- * tournament, checked by `requireTournamentAccess`; on the old `/api/admin/tournament` mount, on the current one.
+ * (app.ts) or the tournament-scoped router (`/api/admin/t/:tournamentId/tournament`, which acts on the route's
+ * tournament, #1029), which guard every route, reads included (the settings are not public: the public details are
+ * `/api/public/tournament`).
  */
 export function createTournamentRoutes(db: Db) {
   const idempotency = createIdempotencyMiddleware(db);
@@ -53,7 +53,8 @@ export function createTournamentRoutes(db: Db) {
   const app = new Hono()
     // Admin read of the details and settings
     .get('/', async (c) => {
-      return c.json(view(await getConsoleTournament(db, routeTournamentId(c))));
+      // #1029: under `/api/admin/t/:tournamentId/tournament` the checked row of the route's tournament.
+      return c.json(view(routeTournament(c) ?? (await getOrCreateTournament(db))));
     })
 
     // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)

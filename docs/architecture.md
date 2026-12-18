@@ -81,11 +81,11 @@ module copies.
 | Module | What it holds | Mounted at |
 |---|---|---|
 | `auth` | Better Auth (admin e-mail and password), its four tables, the admin seed and CLI, the `/api/auth` gate (ADM-001) | `/api/auth` |
-| `tournament` | the one tournament: name, date, venue, settings, registration window and key, referee PIN, start and complete (ADM-002, ADM-004 for the PIN) | `/api/admin/tournament` |
+| `tournament` | the one tournament: name, date, venue, settings, registration window and key, referee PIN, start and complete (ADM-002, ADM-004 for the PIN) | `/api/admin/tournament`; per tournament `/api/admin/t/<id>/tournament` (#1029) |
 | `registration` | players: public sign-up, admin add, edit, withdraw, accept, duplicates and merge, CSV import, delete a player's data (REG-*, PRV-004) | `/api/register`, `/api/admin/players`; per tournament `/api/public/t/<id>/register`, `/api/admin/t/<id>/players` (ADM-011) |
 | `divisions` | divisions, suggested split, merge and move, groups, draw, pins, swaps, lock, fixtures, start, stage (DIV-*) | `/api/admin/divisions`; per tournament `/api/admin/t/<id>/divisions` (ADM-011) |
 | `tables` | tables, per-table queues, dealing, tap-to-confirm moves, the control-room board (TAB-*) | `/api/admin/tables` |
-| `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches` |
+| `scoring` | referee PIN session, match list, start (lock), tap, confirm set, finish, undo, timeout, walkover, retire, correction, takeover; the match, set and live-state tables (SCO-*) | `/api/referee`, `/api/admin/matches`; per tournament `/api/referee/t/<id>` (SCO-001 item 6, #1029) |
 | `issue-flags` | problems a referee raises and the admin resolves (SCO-010, TAB-006) | `/api/referee/matches/:id/flag`, `/api/admin/flags` |
 | `playoffs` | qualifiers, tie deciders and draws, unplayed group matches, bracket preview and confirm, placings, complete (BRK-*) | `/api/admin/playoffs` |
 | `live` | the LISTEN connection, the WebSocket hub, table snapshots for the public reads (LIV-*) | `/ws` |
@@ -106,8 +106,8 @@ module copies.
 | Organiser sign-up | `POST /api/auth/sign-up/email`: per-address limit in Postgres (`SIGNUP_RATE_LIMIT`, default 10 per hour, refused attempts count), zod-checked body (email, password 12–128, name, optional on-site `callbackURL`), always `{ status: true }` so it never says whether the email has an account (ADM-009, PLT-004 item 4) |
 | Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
-| Referee | signed `referee_session` cookie (HMAC) whose PIN version equals the tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401` |
-| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). `/api/admin/t/:tournamentId/…` (`modules/tournament/scoped-routes.ts`, behind `requireTournamentAccess`) holds the console routes about one tournament: `tables`, `flags`, `playoffs`, `audit`, `export` and `matches` (#1028); there a table, match, division or flag of another tournament is `404` (`requireInTournament` in `lib/tournament-scope.ts`), and the audit log reads that tournament's entries only. The old routes without a tournament id still act on one fixed tournament, platform admins only (`401`), until the screens move (#1030, #1033) |
+| Referee | signed `referee_session` cookie (HMAC) naming its tournament, whose PIN version equals that tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401`. Each tournament has its own PIN and version: under `/api/referee/t/:tournamentId/…` the PIN, the cookie and the match list are that tournament's, a cookie of another tournament and a match of another tournament are `401` (the cookie is kept), an unknown tournament `404` (SCO-001 item 6, #1029). A cookie from before #1029 (no tournament) counts for the current tournament only |
+| Admin | Better Auth session, any role, else `401` (`createConsoleSessionMiddleware` in `lib/admin-middleware.ts`, one middleware for all of `/api/admin/*`). Roles `organiser` and `platform_admin`; approval `pending`, `approved` or `rejected` (ADR 0016). `/api/admin/accounts` (pending list, approve, reject) is platform admins only, else `403`. A route about one tournament goes through `requireTournamentAccess` (`lib/tournament-access.ts`): the owner and any platform admin pass, anyone else gets `404`; creating a tournament goes through `requireApprovedAccount` (`403 ACCOUNT_PENDING` / `ACCOUNT_REJECTED`). `/api/admin/tournaments` (`modules/tournaments/`) lists (own, or all with the owner's email for a platform admin), creates, archives, unarchives (platform admins only, `403`) and deletes tournaments (ADM-011, ADM-012). `/api/admin/t/:tournamentId/…` (`modules/tournament/scoped-routes.ts`, behind `requireTournamentAccess`) holds the console routes about one tournament: `tables`, `flags`, `playoffs`, `audit`, `export` and `matches` (#1028), and `tournament` (details, settings, registration window, referee PIN, start and complete; #1029); there a table, match, division or flag of another tournament is `404` (`requireInTournament` in `lib/tournament-scope.ts`), and the audit log reads that tournament's entries only. The old routes without a tournament id still act on one fixed tournament, platform admins only (`401`), until the screens move (#1030, #1033) |
 
 Every mutation below carries a request id in `x-request-id` (PLT-001 AC2), except the PIN sign-in and
 sign-out, the import preview (it changes nothing) and the `/api/auth` routes; a match mutation also carries the match `version` (PLT-001 AC3).
@@ -146,6 +146,9 @@ sends an `Origin`, that origin must equal `APP_ORIGIN` (`403`). Wrong passwords 
 
 ### Referee (`/api/referee`)
 
+Every route below also exists under `/api/referee/t/:tournamentId` for one tournament (SCO-001 item 6, #1029): its
+PIN, a cookie naming it, its matches only; the routes without the id act on the current tournament.
+
 | Route | Cookie needed | What it does |
 |---|---|---|
 | `POST /signin` | no | PIN sign-in: counted per device and address, slowed down on failure, sets the cookie (SCO-001) |
@@ -175,6 +178,7 @@ sends an `Origin`, that origin must equal `APP_ORIGIN` (`403`). Wrong passwords 
 | `POST /players/:id/withdraw`, `POST /players/:id/accept` | withdraw (DIV-009); accept a pending or waiting player (REG-005) |
 | `POST /players/import/preview`, `POST /players/import/execute` | CSV import: a preview that changes nothing, then the import (REG-007) |
 | `POST /players/:id/delete` | delete a player's data (PRV-004) |
+| `GET /players/event-data`, `POST /players/event-data/remove` | after the event: whether removing every player's age, sex, phone and e-mail is offered, and the removal itself (PRV-003) |
 | `GET /divisions`, `POST /divisions`, `PATCH /divisions/:id`, `DELETE /divisions/:id` | divisions and their rules (DIV-001, DIV-005) |
 | `GET /divisions/suggestion`, `POST /divisions/suggestion/accept` | suggested split (DIV-002) |
 | `POST /divisions/merge`, `POST /divisions/move-players`, `POST /divisions/split` | reshape divisions (DIV-003) |
