@@ -529,7 +529,7 @@ export async function drawStraightBracketOrder(db: Db, divisionId: string, actor
 
 /**
  * BRK-004 items 5 and 6 (#893): swaps the players of two seed positions of a straight division's bracket (see
- * `straight.ts`). Under the division lock, then the table queue lock is not needed: no match moves between tables.
+ * `straight.ts`). Under the division lock, then (in straight.ts) the table queue lock and the bracket rows, the lock order of a referee start.
  * A bracket seeded from group results is refused: 409 `INVALID_STATE` (BRK-004 item 2 stays retired).
  */
 export async function swapStraightBracketSeeds(

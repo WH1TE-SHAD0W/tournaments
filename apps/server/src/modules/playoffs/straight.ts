@@ -1,8 +1,9 @@
 import { createHash, randomInt } from 'node:crypto';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { MAX_SEED, drawBracketOrder, previewBracket, swapBracketSeeds, type BracketQualifier } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
+import type { DbTransaction } from '../../lib/events.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { auditService } from '../audit/service.js';
 import { divisions, type Division } from '../divisions/schema.js';
@@ -10,6 +11,7 @@ import { goesStraightToBracket } from '../divisions/service.js';
 import { emitBracketChanged, emitQueueChanged } from '../live/service.js';
 import { players } from '../registration/schema.js';
 import { matches } from '../scoring/schema.js';
+import { lockTableQueues } from '../tables/service.js';
 import type { BracketPreviewView, PreviewQualifier } from './service.js';
 
 /**
@@ -20,38 +22,22 @@ import type { BracketPreviewView, PreviewQualifier } from './service.js';
  */
 
 /**
- * The drawn order, stored as one entry of the division's draw envelope (`divisions.tie_draw`, `{version: 1, draws}`),
- * next to the tie draws of a group stage (a straight division has none): the seed it was drawn with and the player
- * ids in seed order, ids only. Manual swaps rewrite `order`; the seed stays the draw's.
+ * The drawn order (BRK-004 item 4, owner's answer of 2026-12-18): the division's own column `divisions.bracket_draw`,
+ * `{ seed, order }`: the seed it was drawn with and the player ids in seed order, ids only. Manual swaps rewrite
+ * `order`; the seed stays the draw's.
  */
 const bracketDrawSchema = z
   .object({
-    kind: z.literal('bracket_draw'),
     seed: z.number().int().min(0).max(MAX_SEED),
     order: z.array(z.string().min(1)).min(2).max(64),
   })
   .strict();
 type BracketDraw = z.infer<typeof bracketDrawSchema>;
 
-const envelopeSchema = z.object({ version: z.literal(1), draws: z.array(z.unknown()) });
-
-/** The stored straight-bracket draw, or null (none yet, or the column is not the envelope). */
+/** The stored draw, or null (none yet, or a value that cannot be read: then the admin draws again). */
 export function readBracketDraw(raw: unknown): BracketDraw | null {
-  const env = envelopeSchema.safeParse(raw);
-  if (!env.success) return null;
-  for (const entry of env.data.draws) {
-    const one = bracketDrawSchema.safeParse(entry);
-    if (one.success) return one.data;
-  }
-  return null;
-}
-
-/** The envelope with the straight-bracket draw replaced; every other entry is kept as it was. */
-function writeBracketDraw(raw: unknown, draw: BracketDraw): { version: 1; draws: unknown[] } {
-  const env = envelopeSchema.safeParse(raw);
-  if (raw !== null && raw !== undefined && !env.success) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'tieDraw');
-  const others = env.success ? env.data.draws.filter((d) => !bracketDrawSchema.safeParse(d).success) : [];
-  return { version: 1, draws: [...others, draw] };
+  const parsed = bracketDrawSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Statuses of a started or finished match: while a bracket match has one, the bracket is locked (BRK-004 item 6). */
@@ -97,7 +83,7 @@ async function namesOf(db: Db, ids: readonly string[]): Promise<Map<string, stri
  * allowed (`straight.locked`). Names for the admin only.
  */
 export async function straightPreview(db: Db, division: Division): Promise<BracketPreviewView> {
-  const draw = readBracketDraw(division.tieDraw);
+  const draw = readBracketDraw(division.bracketDraw);
   const rows = await playoffRows(db, division.id);
   const confirmed = rows.length > 0 || division.stage === 'playoffs' || division.stage === 'completed';
   const locked = rows.some((r) => (LOCKING as readonly string[]).includes(r.status));
@@ -159,8 +145,8 @@ export async function drawStraightBracket(tx: Db, division: Division, actor: str
   if (active.length < 2) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'too_few_qualifiers');
   const seed = randomInt(0, 2 ** 31);
   const order = drawBracketOrder(active.map((p) => p.id), seed);
-  const before = readBracketDraw(division.tieDraw);
-  await tx.update(divisions).set({ tieDraw: writeBracketDraw(division.tieDraw, { kind: 'bracket_draw', seed, order }) }).where(eq(divisions.id, division.id));
+  const before = readBracketDraw(division.bracketDraw);
+  await tx.update(divisions).set({ bracketDraw: { seed, order } }).where(eq(divisions.id, division.id));
   await auditService.record(tx, {
     who: actor,
     what: 'playoffs.bracket_draw',
@@ -193,9 +179,17 @@ export interface StraightSwapResult {
  * division lock.
  */
 export async function swapStraightBracket(tx: Db, division: Division, input: StraightSwapInput, actor: string): Promise<StraightSwapResult> {
-  const draw = readBracketDraw(division.tieDraw);
+  const draw = readBracketDraw(division.bracketDraw);
   if (!draw) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'not_drawn');
-  const rows = await playoffRows(tx, division.id);
+  // A referee starts a match under the table queue lock and the match row lock (start-match.ts); a swap takes the same
+  // two, in the same order, after the division lock, so a match cannot start between the lock check and the update.
+  await lockTableQueues(tx as unknown as DbTransaction, division.tournamentId);
+  const rows = await tx
+    .select({ id: matches.id, status: matches.status, version: matches.version, playerAId: matches.playerAId, playerBId: matches.playerBId, tableId: matches.tableId })
+    .from(matches)
+    .where(and(eq(matches.divisionId, division.id), eq(matches.stage, 'playoff')))
+    .orderBy(matches.id)
+    .for('update');
   if (rows.some((r) => (LOCKING as readonly string[]).includes(r.status))) throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
   if (straightVersion(division.id, division.stage, draw.order) !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
   const order = swapBracketSeeds(draw.order, input.seedA, input.seedB);
@@ -206,27 +200,19 @@ export async function swapStraightBracket(tx: Db, division: Division, input: Str
   const changed: string[] = [];
   const tableIds = new Set<string>();
   if (rows.length > 0) {
-    const affected = await tx
-      .select({ id: matches.id, version: matches.version, playerAId: matches.playerAId, playerBId: matches.playerBId, tableId: matches.tableId })
-      .from(matches)
-      .where(
-        and(
-          eq(matches.divisionId, division.id),
-          eq(matches.stage, 'playoff'),
-          or(inArray(matches.playerAId, [a, b]), inArray(matches.playerBId, [a, b])),
-        ),
-      );
     const other = (id: string | null) => (id === a ? b : id === b ? a : id);
-    for (const m of affected) {
-      await tx
+    for (const m of rows.filter((r) => [r.playerAId, r.playerBId].some((id) => id === a || id === b))) {
+      const done = await tx
         .update(matches)
         .set({ playerAId: other(m.playerAId), playerBId: other(m.playerBId), version: m.version + 1 })
-        .where(eq(matches.id, m.id));
+        .where(and(eq(matches.id, m.id), eq(matches.version, m.version)))
+        .returning({ id: matches.id });
+      if (done.length !== 1) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
       changed.push(m.id);
       if (m.tableId) tableIds.add(m.tableId);
     }
   }
-  await tx.update(divisions).set({ tieDraw: writeBracketDraw(division.tieDraw, { ...draw, order }) }).where(eq(divisions.id, division.id));
+  await tx.update(divisions).set({ bracketDraw: { seed: draw.seed, order } }).where(eq(divisions.id, division.id));
   await auditService.record(tx, {
     who: actor,
     what: 'playoffs.bracket_swap',

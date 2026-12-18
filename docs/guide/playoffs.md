@@ -63,6 +63,8 @@ A division of 2 to 5 players whose **Malá kategória** choice is **Rovno do pav
    then the screen says **Pavúk je zamknutý** and the server refuses a swap (409 `MATCH_LOCKED`). If that match goes
    back to not started and no other bracket match has started, swaps work again.
 6. A player who joins or leaves after the draw: draw again before confirming.
+7. A division that has grown to 6 or more players since the choice was saved starts into groups as usual; the start
+   clears the choice.
 
 ## Not built yet
 - The screen to force a group stage complete (#428).

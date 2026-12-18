@@ -4,6 +4,7 @@ import { auditEntries } from '../audit/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { players } from '../registration/schema.js';
 import { matches } from '../scoring/schema.js';
+import { lockTableQueues } from '../tables/service.js';
 import { addPlayers, seedBase, symmetricGroup, withApp, type Ctx, type Db } from './helpers.test-util.js';
 
 /** Division d1 started straight to its bracket (DIV-005 item 4): no groups, `n` active players. */
@@ -42,6 +43,10 @@ describe('BRK-004 item 4 (#893): a division straight to the bracket draws its se
       // Names for the admin, never age, sex or contact details.
       for (const field of ['age', 'sex', 'phone', 'email', 'personalTokenHash']) expect(preview.text).not.toContain(`"${field}"`);
 
+      // Owner's answer (2026-12-18): the draw is kept in divisions.bracket_draw, ids only.
+      const [stored] = await ctx.db.select().from(divisions).where(eq(divisions.id, 'd1'));
+      expect(stored!.bracketDraw).toMatchObject({ order: drawn.body.order });
+      expect(stored!.tieDraw).toBeNull();
       const [entry] = await audits(ctx.db, 'playoffs.bracket_draw');
       expect(entry!.after).toMatchObject({ divisionId: 'd1', order: drawn.body.order });
       expect(typeof (entry!.after as { seed: unknown }).seed).toBe('number');
@@ -112,6 +117,25 @@ describe('BRK-004 item 4 (#893): a division straight to the bracket draws its se
   });
 });
 
+describe('BRK-004 item 4 (#893): the third-place match follows the bracket size (RUL-011 item 1, BRK-006 item 1)', () => {
+  for (const [n, third] of [[2, 0], [3, 0], [4, 1], [5, 1]] as const) {
+    it(`BRK-004 item 4: ${n} players, byes: ${third ? 'a third-place match' : 'no third-place match'}`, async () => {
+      await withApp(async (ctx) => {
+        await straight(ctx, n);
+        await ctx.send('POST', 'd1/bracket-draw');
+        const { body } = await ctx.get('d1/bracket-preview');
+        expect((await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: body.version })).res.status).toBe(201);
+        const rows = await playoffMatches(ctx.db);
+        const thirdPlace = new Set(rows.map((m) => m.loserNextMatchId).filter(Boolean));
+        expect(thirdPlace.size).toBe(third);
+        // Every drawn player stands in a match (a bye's player in a later round).
+        const placed = new Set(rows.flatMap((m) => [m.playerAId, m.playerBId]).filter(Boolean));
+        expect(placed.size).toBe(n);
+      });
+    });
+  }
+});
+
 describe('BRK-004 items 5 and 6 (#893): manual swaps of the drawn bracket, locked while a match is started or finished', () => {
   it('BRK-004 item 5: before the confirmation the admin swaps two seed positions; the swap is audited and the preview follows', async () => {
     await withApp(async (ctx) => {
@@ -180,15 +204,42 @@ describe('BRK-004 items 5 and 6 (#893): manual swaps of the drawn bracket, locke
       expect(await playoffMatches(ctx.db)).toEqual(before);
       expect(await audits(ctx.db, 'playoffs.bracket_swap')).toHaveLength(0);
 
-      // A finished match locks it too.
-      await ctx.db.update(matches).set({ status: 'completed' }).where(eq(matches.id, first!.id));
-      expect((await ctx.send('POST', 'd1/bracket-swap', { seedA: 1, seedB: 2, version: view.version })).res.status).toBe(409);
+      // A finished match locks it too, however it finished.
+      for (const status of ['completed', 'walkover', 'retired'] as const) {
+        await ctx.db.update(matches).set({ status }).where(eq(matches.id, first!.id));
+        const locked = await ctx.send('POST', 'd1/bracket-swap', { seedA: 1, seedB: 2, version: view.version });
+        expect(locked.res.status).toBe(409);
+        expect(locked.body).toMatchObject({ code: 'MATCH_LOCKED' });
+      }
 
       // The lock is computed, not stored: with the match back to not started, the swap is allowed again.
       await ctx.db.update(matches).set({ status: 'scheduled' }).where(eq(matches.id, first!.id));
       const unlocked = (await ctx.get('d1/bracket-preview')).body;
       expect(unlocked.straight.locked).toBe(false);
       expect((await ctx.send('POST', 'd1/bracket-swap', { seedA: 1, seedB: 2, version: unlocked.version })).res.status).toBe(200);
+    });
+  });
+
+  it('BRK-004 item 6: a swap sent while a referee is starting a match waits for it and is then refused (the table queue lock)', async () => {
+    await withApp(async (ctx) => {
+      await straight(ctx, 4);
+      await ctx.send('POST', 'd1/bracket-draw');
+      const pre = (await ctx.get('d1/bracket-preview')).body;
+      await ctx.send('POST', 'd1/bracket', { mode: 'byes', version: pre.version });
+      const view = (await ctx.get('d1/bracket-preview')).body;
+      const [first] = (await playoffMatches(ctx.db)).filter((m) => m.round === 1);
+      let swap: Promise<{ res: Response; body: { code?: string } }> | null = null;
+      // As start-match.ts does: the table queue lock, then the match goes in play, in one transaction.
+      await ctx.db.transaction(async (tx) => {
+        await lockTableQueues(tx, 'current');
+        swap = ctx.send('POST', 'd1/bracket-swap', { seedA: 1, seedB: 2, version: view.version });
+        await new Promise((r) => setTimeout(r, 300));
+        await tx.update(matches).set({ status: 'in_play' }).where(eq(matches.id, first!.id));
+      });
+      const answer = await swap!;
+      expect(answer.res.status).toBe(409);
+      expect(answer.body).toMatchObject({ code: 'MATCH_LOCKED' });
+      expect(await audits(ctx.db, 'playoffs.bracket_swap')).toHaveLength(0);
     });
   });
 

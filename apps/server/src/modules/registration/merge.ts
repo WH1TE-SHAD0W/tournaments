@@ -241,6 +241,19 @@ export async function mergePlayers(
         .set({ tieDraw: null })
         .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
 
+      // A straight division's seed draw holds player ids too (divisions.bracket_draw, BRK-004 item 4, #893): the removed
+      // id becomes the kept one; when the kept one is drawn already the draw is dropped (the admin draws again).
+      const drawn = await t
+        .select({ id: divisions.id, bracketDraw: divisions.bracketDraw })
+        .from(divisions)
+        .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.bracketDraw}::text like ${`%${removeId}%`}`));
+      for (const d of drawn) {
+        const draw = d.bracketDraw as { seed?: unknown; order?: unknown } | null;
+        const order = Array.isArray(draw?.order) ? (draw!.order as unknown[]) : null;
+        const next = order && !order.includes(keepId) ? { ...draw, order: order.map((id) => (id === removeId ? keepId : id)) } : null;
+        await t.update(divisions).set({ bracketDraw: next }).where(eq(divisions.id, d.id));
+      }
+
       // Deleting the record also removes its personal-link hash: that link stops working.
       await t.delete(players).where(eq(players.id, removeId));
 
