@@ -9,8 +9,9 @@ import { auditService } from '../audit/service.js';
 import { divisions } from '../divisions/schema.js';
 import { lockDivisions } from '../divisions/service.js';
 import { emitBracketChanged, emitMatchFinished, emitStandingsChanged } from '../live/service.js';
+import { lockTableQueues } from '../tables/service.js';
 import { advanceBracket } from './advance-bracket.js';
-import { guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
+import { applyKnockOn, guardKnockOn, knockOnAudit, previewKnockOn } from './knock-on-guard.js';
 import { isLockTimeout } from './live-guard.js';
 import { MatchBusyError, START_LOCK_TIMEOUT_MS } from './lock-constants.js';
 import type { KnockOnPreview } from '../playoffs/service.js';
@@ -79,11 +80,19 @@ function stageOpenFor(matchStage: string): 'group_stage' | 'playoffs' {
  */
 async function planCorrection(tx: DbTransaction, matchId: string, input: CorrectionBody) {
   // Unlocked read, only to find the division whose group lock comes first (the lock order of divisions/service.ts).
-  const [scope] = await tx.select({ divisionId: matches.divisionId }).from(matches).where(eq(matches.id, matchId)).limit(1);
+  const [scope] = await tx
+    .select({ divisionId: matches.divisionId, stage: matches.stage, tournamentId: divisions.tournamentId })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .where(eq(matches.id, matchId))
+    .limit(1);
   if (!scope) throw new AppError(404, ERROR_CODES.NOT_FOUND);
   // SCO-012 AC1: the same division lock updateDivisionStage takes, so a stage change either commits before this
   // read (and the correction is refused) or waits for this transaction to finish.
   await lockDivisions(tx as unknown as Db, [scope.divisionId]);
+  // A bracket match's correction may reset later matches and their queues (BRK-005 item 3, #429): the queue lock is
+  // taken before the match row, in the order a withdrawal takes them.
+  if (scope.stage === 'playoff') await lockTableQueues(tx, scope.tournamentId);
 
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for('update').limit(1);
   if (!m) throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -122,7 +131,7 @@ export async function previewCorrectionInTx(tx: DbTransaction, matchId: string, 
 export async function correctMatchInTx(tx: DbTransaction, matchId: string, input: CorrectionBody): Promise<CorrectionResult> {
   const { m, div, sets, wins, winner, winnerId, change } = await planCorrection(tx, matchId, input);
   // SCO-012 item 3 (#415): raised before the first write.
-  const knock = await guardKnockOn(tx, change, input.confirm);
+  const knock = await guardKnockOn(tx, change, input.confirm, 'referee');
 
   // Writes from here on. The old sets are kept for the audit; each set keeps its old start and end stamps by index,
   // so a set that was already finished keeps the time it was confirmed (a set with no old row is stamped now).
@@ -151,6 +160,8 @@ export async function correctMatchInTx(tx: DbTransaction, matchId: string, input
   const target = m.tableId ? m.tableId : { tournamentId: div.tournamentId };
   if (m.tableId) await emitMatchFinished(tx, m.tableId);
   if (m.stage === 'playoff') {
+    // BRK-005 item 3 (#429): the later matches a new winner affects (none started: `guardKnockOn`) are reset first.
+    await applyKnockOn(tx, knock, { matchId, tournamentId: div.tournamentId, actor: `referee: ${input.refereeName}` });
     await advanceBracket(tx, div.tournamentId); // BRK-005/BRK-006: the bracket and its placings follow the result
     await emitBracketChanged(tx, target);
   } else await emitStandingsChanged(tx, target);

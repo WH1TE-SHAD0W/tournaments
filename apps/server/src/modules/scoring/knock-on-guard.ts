@@ -15,16 +15,35 @@ export async function previewKnockOn(tx: DbTransaction, change: ResultChange): P
 
 /**
  * Checks a result change against its knock-on effect before the first write, and returns the preview:
- * - a change that needs later matches reset or replayed is refused with 409 CORRECTION_WINNER_BLOCKED (BRK-005 item 3,
- *   the reset is #429);
+ * - a change that would need the stages built on the group stage made again is refused with 409
+ *   CORRECTION_WINNER_BLOCKED (`needsReset`);
+ * - a referee's change that would replay later bracket matches that have started or are decided is refused with 409
+ *   CORRECTION_WINNER_BLOCKED; only the admin can confirm that (BRK-005 item 3 Default, #429);
  * - a change that alters who advances needs `confirm` (409 KNOCK_ON_CONFIRM_REQUIRED without it), so the caller has
  *   seen the preview first.
  */
-export async function guardKnockOn(tx: DbTransaction, change: ResultChange, confirm: boolean | undefined): Promise<KnockOnPreview> {
+export async function guardKnockOn(
+  tx: DbTransaction,
+  change: ResultChange,
+  confirm: boolean | undefined,
+  actor: 'admin' | 'referee',
+): Promise<KnockOnPreview> {
   const preview = await previewKnockOn(tx, change);
   if (preview.needsReset) throw new MatchConflictError(change.matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
+  if (preview.replaysStarted && actor === 'referee') throw new MatchConflictError(change.matchId, ERROR_CODES.CORRECTION_WINNER_BLOCKED);
   if (preview.advancesChange && confirm !== true) throw new MatchConflictError(change.matchId, ERROR_CODES.KNOCK_ON_CONFIRM_REQUIRED);
   return preview;
+}
+
+/**
+ * BRK-005 item 3 (#429): once the corrected match has its new winner, resets the later bracket matches the preview
+ * listed (`resetAfterWinnerChange` in the playoffs module). Call before `advanceBracket`. Nothing to reset: no write.
+ */
+export async function applyKnockOn(tx: DbTransaction, preview: KnockOnPreview, input: { matchId: string; tournamentId: string; actor: string }) {
+  const effects = [...preview.bracket.notStarted, ...preview.bracket.started];
+  if (effects.length === 0) return { matchIds: [] as string[], replayed: [] as string[] };
+  const { playoffsService } = await import('../playoffs/service.js');
+  return playoffsService.resetAfterWinnerChange(tx, { ...input, effects });
 }
 
 /** What the audit entry keeps of a confirmed knock-on: player ids only, never names. */
@@ -35,5 +54,6 @@ export function knockOnAudit(preview: KnockOnPreview) {
     added: preview.qualifiers.added.map((p) => p.playerId),
     removed: preview.qualifiers.removed.map((p) => p.playerId),
     seedsChanged: preview.qualifiers.seedsChanged,
+    reset: [...preview.bracket.notStarted, ...preview.bracket.started].map((b) => b.matchId),
   };
 }

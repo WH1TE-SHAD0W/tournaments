@@ -47,7 +47,8 @@ to hand to the referees.
   placing). The sheet lists who advances, who no longer does and the group's new order. Check it with the players, then
   tap **Potvrdiť opravu**; changing a score first asks again.
 - **Víťaza tohto zápasu nie je možné zmeniť, lebo od neho závisia ďalšie zápasy.** Later matches already rest on this
-  result (a tie decider or a bracket match). Send the players to the desk; resetting those matches is not built yet (#429).
+  result (a tie decider, or a bracket match that has started or finished). Send the players to the desk: the admin
+  makes the change, and a started bracket match is played again.
 - **Zápas sa medzitým zmenil.** The match was changed elsewhere; the waiting taps are dropped. Check the score on screen
   and carry on.
 - **The session ended** (the admin changed the PIN): tap **Rozumiem** and sign in with the new PIN.
