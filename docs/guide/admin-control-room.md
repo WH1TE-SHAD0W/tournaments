@@ -19,7 +19,7 @@ comes next. Open it from the console section **Živá réžia** (`/admin/control
 ## Issue flags
 **Hlásenia rozhodcov** on the board lists every open issue a referee raised (injury, dispute, table problem), oldest
 first: its kind (**Zranenie**, **Spor**, **Problém so stolom**), the table, the time it was raised, the two players and
-the division. The same list is in the console section **Hlásenia** (`/admin/issues`), read every 3 seconds there.
+the division. The console section **Hlásenia** (`/admin/issues`) is still a placeholder; use the board.
 - Press **Vyriešiť** when it is dealt with. The flag leaves the list; another admin's board drops it too.
 - **Žiadne hlásenia**: nothing is open.
 - **Hlásenie sa nepodarilo vyriešiť.** followed by the reason: the server refused; the flag stays.

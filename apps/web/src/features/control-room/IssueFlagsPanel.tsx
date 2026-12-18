@@ -143,16 +143,3 @@ export function BoardFlagsSection({ pollMs }: { pollMs?: number | false }) {
     </section>
   );
 }
-
-/** The issues section of the console (`/admin/issues`): the same list, read every 3 seconds as it has no live socket. */
-export function IssuesScreen() {
-  const { t } = useTranslation('control-room');
-  return (
-    <section className="admin-screen-content control-room" aria-label={t('flags.title')}>
-      <IssueFlagsPanel pollMs={ISSUES_POLL_MS} />
-    </section>
-  );
-}
-
-/** How often the issues section reads the flags (the same 3 seconds as the board's polling fallback, LIV-006). */
-export const ISSUES_POLL_MS = 3_000;

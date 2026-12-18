@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { IssuesScreen } from '@/features/control-room/IssueFlagsPanel';
+import { SectionPlaceholder } from '@/features/admin/console/SectionPlaceholder';
 
-// The open issue flags (TAB-006 item 2), the prototype's IssuesView; the same list is on the control room board.
+// Replace the placeholder with the section's screen (see ADMIN_SECTIONS in features/admin/console/sections.ts).
 export const Route = createFileRoute('/admin/issues')({
-  component: IssuesScreen,
+  component: () => <SectionPlaceholder id="issues" />,
 });
