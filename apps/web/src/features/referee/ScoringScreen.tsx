@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RefereeShell } from "./RefereeShell";
 // Loaded after the shell's stylesheets, so these rules win over the prototype polish they share selectors with.
@@ -202,6 +202,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
               )}
               {s.held && !state.stop && <p className="ref-score-pending" role="status">{t("score.refreshing")}</p>}
 
+              {pendingCount > 0 && s.unsynced && <span className="ref-offline-badge" role="status"><WifiOff />{t("score.not_synced")}</span>}
               {pendingCount > 0 && <p className="ref-score-pending" role="status">{t("score.pending", { count: pendingCount })}</p>}
               {pendingCount > 0 && state.attempts > 0 && <p className="ref-score-pending" role="status">{t("score.lost")}</p>}
               {s.deskHint && !s.confirmWaiting && !s.finishWaiting && <p className="ref-score-stop" role="alert">{t(undoWaiting ? "score.undo_call_desk" : "score.call_desk")}</p>}

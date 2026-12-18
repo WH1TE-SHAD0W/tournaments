@@ -213,17 +213,24 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     expect(await liveOf(matchId)).toMatchObject({ pointsA: 1, lastTapSeq: 1 });
   }, 30_000);
 
-  it('LIV-003 AC3: a reload with a tap in flight that the server never applied: the new page shows 0:0 and does not claim a count', async () => {
+  it('SCO-013 AC1, LIV-003 AC3: a reload with a tap in flight that the server never applied: the new page shows the tap pending, replays it with the same id once, and the database has 1:0', async () => {
     const matchId = await createLiveMatch();
     faults = ['lose-before-apply'];
     const first = mountScreen(matchId);
     fireEvent.click(await first.findByRole('button', { name: /Jozef Horváth/ }));
     await waitForCalls(matchId, 1);
     first.unmount();
+    // The tap is stored on this device, so the reloaded page shows it as waiting, not as counted (SCO-013 AC1).
     const second = mountScreen(matchId);
-    expect(await second.findByRole("button", { name: /Jozef Horváth.*"points":0/ })).toBeTruthy();
+    expect(await second.findByText('score.not_synced')).toBeTruthy();
+    expect(await second.findByText('score.pending{"count":1}')).toBeTruthy();
+    // The replay goes out with the same request id and sequence number, and the server applies it once.
+    await waitForLive(matchId, { pointsA: 1, lastTapSeq: 1 });
     expect(second.container.textContent).not.toContain('score.conflict');
-    expect(await liveOf(matchId)).toMatchObject({ pointsA: 0, lastTapSeq: 0 });
+    const mine = tapCalls.filter((c) => c.matchId === matchId);
+    expect(mine).toHaveLength(2);
+    expect(mine[1]).toMatchObject({ requestId: mine[0].requestId, seq: 1 });
+    expect(await second.findByRole('button', { name: /Jozef Horváth.*"points":1/ })).toBeTruthy();
   }, 30_000);
 
   it('LIV-003 AC2: two tabs on one device: the second tab\'s stale tap is refused, and it shows the server\'s score and says the tap did not count', async () => {
@@ -398,6 +405,16 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     expect(await versionOf(matchId)).toBe(versionBefore + 1);
   }, 40_000);
 });
+
+/** Waits until the database row of the live match has the given points and sequence number. */
+async function waitForLive(matchId: string, expected: { pointsA: number; lastTapSeq: number }) {
+  for (let i = 0; i < 200; i += 1) {
+    const row = await liveOf(matchId);
+    if (row.pointsA === expected.pointsA && row.lastTapSeq === expected.lastTapSeq) return;
+    await sleep(25);
+  }
+  throw new Error(`expected the live match at ${expected.pointsA} with seq ${expected.lastTapSeq}`);
+}
 
 /** Waits until the screen has sent `count` taps for the match (the fake transport records each request). */
 async function waitForCalls(matchId: string, count: number) {

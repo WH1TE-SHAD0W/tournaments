@@ -33,6 +33,7 @@ import {
   type UndoReply,
 } from "./tap-queue";
 import { sendConfirm, sendFinish, sendTap, sendUndo, type ConfirmOutcome, type FinishOutcome, type UndoOutcome } from "./tap-send";
+import { clearStoredTaps, defaultTapStorage, readStoredTaps, tapStoreKey, writeStoredTaps } from "./tap-store";
 
 /** How long one tap may wait for its answer before it counts as lost and is sent again (same id, same seq). */
 export const SEND_TIMEOUT_MS = 8_000;
@@ -130,6 +131,12 @@ export function useScoring(matchId: string) {
     };
   }, []);
 
+  // The waiting taps of this match on this device, stored before a reload (SCO-013 AC1). Read once, put back with the first list.
+  const tapStorage = useMemo(() => defaultTapStorage(), []);
+  const storageKey = useMemo(() => tapStoreKey(matchId, getDeviceId()), [matchId]);
+  const [persisted] = useState(() => readStoredTaps(tapStorage, storageKey));
+  const restored = useRef(false);
+
   const dataUpdatedAt = query.dataUpdatedAt;
   // A list fetched after this screen mounted (a cache from before the start is not enough).
   const fresh = query.data !== undefined && query.isFetchedAfterMount;
@@ -148,6 +155,27 @@ export function useScoring(matchId: string) {
 
   // A stored finish (SCO-007 AC3) is read here, before the list effect: the list does not report the match missing after it.
   const stored = state.stored;
+
+  // The stored taps go back with the first list (or the session end), before that list is applied (SCO-013 AC1).
+  useEffect(() => {
+    if (restored.current || stored) return;
+    if (!fresh && !ended) return;
+    restored.current = true;
+    if (!persisted) return;
+    const seed = fresh && match ? seedOf(match) : null;
+    dispatch({ type: "restore", taps: persisted.taps, version: persisted.version, seed });
+  }, [ended, fresh, match, persisted, stored]);
+
+  // Whatever waits is kept per match and device, and removed when nothing waits (replayed, dropped or the match stored).
+  const confirmedVersion = state.confirmed?.version ?? null;
+  useEffect(() => {
+    if (!restored.current) return;
+    if (state.queue.length === 0) {
+      clearStoredTaps(tapStorage, storageKey);
+    } else if (confirmedVersion !== null) {
+      writeStoredTaps(tapStorage, storageKey, { version: confirmedVersion, taps: state.queue });
+    }
+  }, [state.queue, confirmedVersion, tapStorage, storageKey]);
 
   useEffect(() => {
     if (stored) return;
@@ -252,11 +280,12 @@ export function useScoring(matchId: string) {
   // The notice for the list is remembered for one visit; the leave question stays off (no request waits any more).
   useEffect(() => {
     if (!stored) return;
+    clearStoredTaps(tapStorage, storageKey);
     rememberStoredResult();
     queryClient.setQueryData<RefereeMatches>(refereeMatchesKey, (old) => (old ? withoutMatch(old, matchId) : old));
     void queryClient.invalidateQueries({ queryKey: refereeMatchesKey });
     void navigate({ to: "/referee", ignoreBlocker: true });
-  }, [stored, matchId, navigate, queryClient]);
+  }, [stored, matchId, navigate, queryClient, tapStorage, storageKey]);
 
   const unansweredSince =
     state.unansweredSince ?? state.undo?.unansweredSince ?? state.confirm?.unansweredSince ?? state.finish?.unansweredSince ?? null;
@@ -302,6 +331,11 @@ export function useScoring(matchId: string) {
   const sideWaiting = sideKind !== null;
   return {
     loaded: fresh,
+    /**
+     * The not-synced badge (SCO-013 AC1) while taps wait: the phone is offline, a send's answer was lost, or the taps were
+     * kept over a reload (`state.unsynced`). A normal online tap in flight is not an offline tap and shows no badge.
+     */
+    unsynced: offline || state.unsynced,
     failed,
     ended,
     offline,

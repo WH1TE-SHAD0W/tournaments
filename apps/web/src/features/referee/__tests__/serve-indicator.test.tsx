@@ -64,6 +64,8 @@ const panelA = () => screen.getByRole('button', { name: /Jozef Horváth/ });
 const panelB = () => screen.getByRole('button', { name: /Mária Kováčová/ });
 
 beforeEach(() => {
+  // Waiting taps are kept per match and device (SCO-013 AC1): a test must not find the taps of another one.
+  localStorage.clear();
   fetchMock.mockReset();
   mockGet.mockReset();
   mockNavigate.mockReset();
