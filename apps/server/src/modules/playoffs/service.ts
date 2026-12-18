@@ -35,6 +35,7 @@ import {
   type QualifiersView,
 } from './compute.js';
 import { advanceDecidedMatches } from './advance.js';
+import { GROUP_STAGE_INCOMPLETE, assertBracketOpen, groupStageOf, type GroupStageView } from './groupStage.js';
 import { readStoredDraws, serializeDraws, tieKey } from './drawStore.js';
 import { loadDivisionBracket, placingsOf, placingsVersion, storeDivisionPlacings, type PlacingsOutcome } from './placings.js';
 import type { CompleteDivisionInput, ConfirmBracketInput, QualifiersRuleInput, StoredDraw, TieDeciderInput } from './schemas.js';
@@ -336,7 +337,7 @@ export interface PreviewQualifier {
  * Why the bracket cannot be confirmed now: the qualifiers are not final (`not_settled`, see `status`), the bracket is
  * already confirmed (`confirmed`), or fewer than two players qualify (`too_few_qualifiers`).
  */
-export type BracketBlocker = 'not_settled' | 'confirmed' | BracketPreviewRefusal;
+export type BracketBlocker = 'not_settled' | 'confirmed' | typeof GROUP_STAGE_INCOMPLETE | BracketPreviewRefusal;
 
 /**
  * BRK-004 item 1: what the admin's preview shows. `brackets` holds the bracket in both modes and `players` the match
@@ -394,7 +395,22 @@ function previewOf(view: QualifiersView, stage: string, bracketMode: BracketMode
  */
 export async function getBracketPreview(db: Db, divisionId: string): Promise<BracketPreviewView> {
   const { input, bracketMode } = await load(db, divisionId);
-  return previewOf(computeQualifiers(input).view, input.division.stage, bracketMode);
+  const view = computeQualifiers(input).view;
+  // BRK-001 item 1: the bracket opens only once every group match is finished. The answer stays a 200 so that the
+  // admin screen keeps showing the qualifiers so far; it carries the code as its blocker and nothing to confirm.
+  if (!groupStageOf(input).bracketOpen) {
+    return {
+      divisionId: view.divisionId, status: view.status, canConfirm: false, blocker: GROUP_STAGE_INCOMPLETE, defaultMode: bracketMode,
+      version: null, qualifiers: [], countsSameInBothModes: null, players: [], brackets: null,
+    };
+  }
+  return previewOf(view, input.division.stage, bracketMode);
+}
+
+/** BRK-001 item 1: whether the division's group stage is complete and the bracket preview can be opened. Read only. */
+export async function getGroupStage(db: Db, divisionId: string): Promise<GroupStageView> {
+  const { input } = await load(db, divisionId);
+  return groupStageOf(input);
 }
 
 export interface ConfirmBracketResult {
@@ -433,6 +449,7 @@ export async function confirmBracket(
     const { input: state, tournamentId, bracketMode } = await load(t, divisionId);
     const stageBefore = state.division.stage;
     if (await playoffBegun(t, { id: divisionId, stage: stageBefore }, false)) throw new AppError(409, ERROR_CODES.INVALID_STATE, 'stage');
+    assertBracketOpen(state); // BRK-001 item 1: never while a group match is unfinished
     const preview = previewOf(computeQualifiers(state).view, stageBefore, bracketMode);
     if (!preview.canConfirm || !preview.brackets) throw new AppError(409, ERROR_CODES.INVALID_STATE, preview.blocker ?? 'not_settled');
     if (preview.version !== input.version) throw new AppError(409, ERROR_CODES.STALE_VERSION, 'version');
