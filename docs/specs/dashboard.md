@@ -11,7 +11,7 @@ projector.
 
 ### DSH-001 One public site with tabs
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** the Matches, Groups and Player view tabs by #320, #377 and #351 (`apps/web/src/features/dashboard/`); the Tables and Playoffs tabs remain
 - **Acceptance:**
   1. The site needs no login and has the tabs Tables, Matches, Groups, Playoffs and Player view.
   2. Every tab updates live over WebSockets (LIV-004) with the polling fallback (LIV-006).
@@ -27,8 +27,8 @@ projector.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
 
 ### DSH-003 Matches tab
-- **Status:** accepted
-- **Delivered by:** #187 (`GET /api/public/matches`: filters, accent-insensitive search, paging); the web tab remains
+- **Status:** implemented
+- **Delivered by:** #187 (`GET /api/public/matches`: filters, accent-insensitive search, paging); the web tab by #320 (`apps/web/src/features/dashboard/MatchesTab.tsx`)
 - **Acceptance:**
   1. A list of matches filterable by now playing, upcoming and finished, and by division.
   2. Search by player name ignores diacritics and case ("Kovac" finds "Kováčová") (I18N-006).
@@ -37,7 +37,7 @@ projector.
 
 ### DSH-004 Groups tab
 - **Status:** accepted
-- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); the web tab and the qualifying cut line remain
+- **Delivered by:** #317 (`GET /api/public/standings`: standings and fixtures per group); item 1 on the web tab by #377 (`apps/web/src/features/dashboard/GroupsTab.tsx`); the qualifying cut line (item 2) remains: the public standings answer does not carry the number of qualifiers
 - **Acceptance:**
   1. Standings (RUL-007, RUL-008) and fixtures for each group of each division.
   2. Qualifying places are highlighted with a visible cut line after the last one (BRK-002).
@@ -56,7 +56,7 @@ projector.
 
 ### DSH-006 Player view
 - **Status:** implemented
-- **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block)
+- **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
