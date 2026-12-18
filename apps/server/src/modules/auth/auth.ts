@@ -7,6 +7,7 @@ import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from '../../lib/
 import { safeDbErrorCode } from './credentials.js';
 import { createLogger } from '../../lib/logger.js';
 import { sendVerificationEmailSlovak, sendPasswordResetSlovak } from '../../lib/mailer.js';
+import { auditService } from '../audit/service.js';
 
 const logger = createLogger();
 
@@ -45,12 +46,14 @@ export function readAuthSettings(env: NodeJS.ProcessEnv = process.env): AuthSett
 }
 
 /**
- * Better Auth for the admin sign-in (ADM-001), on the app's own database instance.
+ * Better Auth for the console sign-in (ADM-001), on the app's own database instance.
  * - Stored in Postgres via the Drizzle adapter; email and password only.
- * - There is no public sign-up: accounts come from the environment (seed.ts, ADM-001 AC3).
- *   Every sign-up request that arrives over HTTP is refused by the hook below; `app.ts` only
- *   forwards an allowlist of routes as a second layer. Server-side calls of `auth.api` (tests,
- *   fixtures) are not HTTP requests and are not touched.
+ * - Organisers sign up with `/sign-up/email` (ADM-009); `routes.ts` limits, checks and trims the
+ *   request first. Any other sign-up path that arrives over HTTP is refused by the hook below.
+ *   A new account is an `organiser`, `pending` until a platform admin approves it; neither field
+ *   can be set by the request (`input: false`). The `.env` accounts come from seed.ts.
+ * - A duplicate email gets Better Auth's generic answer (no account, no mail): with email
+ *   verification required, it never says whether the email is registered (ADM-009 item 5).
  * - Behind the Cloudflare tunnel: base URL and trusted origin come from APP_ORIGIN, cookies are
  *   HttpOnly, SameSite=Lax and Secure on https, the client address comes from the header the
  *   app already trusts (cf-connecting-ip, then x-forwarded-for; see getClientIp).
@@ -91,6 +94,7 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
       },
     },
     emailVerification: {
+      sendOnSignUp: true,
       sendVerificationEmail({ user, url }) {
         sendInBackground(() => mail.sendVerification(user.email, url));
         return Promise.resolve();
@@ -104,6 +108,28 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
           required: true,
           defaultValue: 'organiser',
           input: false,
+        },
+        approvalStatus: {
+          type: 'string',
+          required: true,
+          defaultValue: 'pending',
+          input: false,
+        },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // ADM-009 item 4: every sign-up over HTTP is audited by account id (no password, no token).
+          // An account made by a server-side call (tests, fixtures) is not a sign-up.
+          async after(created, ctx) {
+            if (!ctx?.request) return;
+            await auditService.record(db, {
+              who: created.email,
+              what: 'account.sign_up',
+              after: { userId: created.id },
+            });
+          },
         },
       },
     },
@@ -127,7 +153,7 @@ export function createAuth(db: Db, settings: AuthSettings = readAuthSettings()) 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         // ctx.request exists only for requests that came in through the HTTP handler.
-        if (ctx.request && ctx.path.startsWith('/sign-up')) {
+        if (ctx.request && ctx.path.startsWith('/sign-up') && ctx.path !== '/sign-up/email') {
           throw new APIError('FORBIDDEN', { code: 'SIGN_UP_DISABLED', message: 'SIGN_UP_DISABLED' });
         }
       }),

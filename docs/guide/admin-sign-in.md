@@ -1,8 +1,22 @@
 # Admin: signing in, resetting the password, verifying the email
 
-For the two admin accounts of the event (ADM-001). There is no sign-up: the accounts and their first
-passwords are set in the server's `.env`, and the server creates them when it
-starts.
+For organisers and the platform admins (ADM-001, ADM-009, ADM-010). The platform admins' accounts and their
+first passwords are set in the server's `.env`, and the server creates them when it starts (an existing account
+with such an email becomes a platform admin). Organisers sign up themselves.
+
+## Sign up as an organiser (server side; the screen comes with #1032)
+1. Send email, password (12 to 128 characters) and name to `POST /api/auth/sign-up/email`. The answer is the
+   same whether or not the email already has an account; a new account gets a verification email.
+2. Open the link in the email; only then can the account sign in.
+3. The account is **pending**: it can sign in, but creating a tournament is refused until a platform admin
+   approves it. A rejected account can still sign in but never creates a tournament, and its email cannot sign
+   up again.
+4. One address can try 10 sign-ups per hour (`SIGNUP_RATE_LIMIT`), failed tries included; then it waits.
+
+## Approve organisers (platform admins)
+`GET /api/admin/accounts/pending` lists the verified accounts waiting, oldest first (email, name, sign-up date).
+`POST /api/admin/accounts/<id>/approve` or `/reject` (with an `x-request-id`) decides one; it is written to the
+audit log with your email. No email goes out about a new sign-up: check the list. The screen comes with #1032.
 
 ## Sign in
 1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you

@@ -1,20 +1,23 @@
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { z } from 'zod';
 import { createDeviceLimiter } from '../../lib/device-limit.js';
 import type { Db } from '../../lib/db.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { createLogger, type Logger } from '../../lib/logger.js';
+import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH, EnvValidationError, signUpRateLimitSchema } from '../../lib/env.js';
 import { createRateLimitService, getClientIp } from '../rate-limit/service.js';
 import type { Auth } from './auth.js';
 import { normalizeEmail } from './credentials.js';
 
 /**
- * Better Auth routes that are reachable over HTTP (ADM-001 AC1, AC3). Everything else, among
- * them sign-up, change-email, change-password, update-user, delete-user and the social routes,
+ * Better Auth routes that are reachable over HTTP (ADM-001 AC1, AC3, ADM-009). Everything else,
+ * among them change-email, change-password, update-user, delete-user and the social routes,
  * answers 404.
  */
 const ALLOWED_ROUTES: ReadonlyArray<{ method: string; test: (path: string) => boolean }> = [
+  { method: 'POST', test: (p) => p === '/sign-up/email' },
   { method: 'POST', test: (p) => p === '/sign-in/email' },
   { method: 'POST', test: (p) => p === '/sign-out' },
   { method: 'GET', test: (p) => p === '/get-session' },
@@ -31,6 +34,36 @@ export const LOGIN_FAILURES_WINDOW_MS = 5 * 60 * 1000;
 /** Reset and verification mails per account and hour; further requests get the same answer, no mail. */
 export const MAIL_PER_ACCOUNT_MAX = 3;
 export const MAIL_PER_ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
+
+/** PLT-004 item 4: organiser sign-ups per address, counted in Postgres; refused attempts count too. */
+export const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * ADM-009 item 1: what a sign-up may send. Only these fields reach Better Auth, so a role, an approval
+ * status or an image in the body is dropped. `callbackURL` (where the verification link lands) must be
+ * a path on this site, never another address.
+ */
+const signUpBodySchema = z.object({
+  email: z.string().trim().max(254).email(),
+  password: z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH),
+  name: z.string().trim().min(1).max(100),
+  callbackURL: z
+    .string()
+    .regex(/^\/(?![/\\])[A-Za-z0-9/_-]*$/)
+    .optional(),
+});
+
+/** The one answer to an accepted sign-up, new email or not (ADM-009 item 5): nothing about the account. */
+const SIGN_UP_ANSWER = { status: true };
+
+/** Reads SIGNUP_RATE_LIMIT with the rules of env.ts (empty is absent, so 10), like the registration limit. */
+function signUpRateLimit(): number {
+  const parsed = signUpRateLimitSchema.safeParse(process.env.SIGNUP_RATE_LIMIT);
+  if (!parsed.success) {
+    throw new EnvValidationError([{ variable: 'SIGNUP_RATE_LIMIT', code: parsed.error.issues[0]?.code ?? 'invalid' }]);
+  }
+  return parsed.data;
+}
 
 const VERIFICATION_ANSWER = { status: true };
 const RESET_ANSWER = { status: true, message: 'If this email exists in our system, check your email for the reset link' };
@@ -83,6 +116,7 @@ async function withoutToken(response: Response): Promise<Response> {
  */
 export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions = {}) {
   const limits = createRateLimitService();
+  const signUpMax = signUpRateLimit();
   const logger = options.logger ?? createLogger();
   const deviceLimiter = createDeviceLimiter({
     db,
@@ -97,6 +131,37 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
   // An APP_ORIGIN with a trailing slash must still match the browser's Origin, which never has one.
   const allowedOrigin = options.appOrigin ? new URL(options.appOrigin).origin : undefined;
   const json = (c: Context, status: 400 | 403 | 415 | 429 | 503, body: Record<string, unknown>) => c.json(body, status);
+
+  /**
+   * ADM-009 items 1, 3 and 5, PLT-004 item 4. The address is counted first, so a refused or invalid
+   * attempt uses up the limit too. Better Auth creates the account (organiser, pending, unverified)
+   * and sends the verification link; an email that has an account gets the same answer and no mail.
+   */
+  async function signUp(c: Context): Promise<Response> {
+    const state = await limits.hit(db, `auth-sign-up:${getClientIp(c)}`, signUpMax, SIGN_UP_WINDOW_MS);
+    if (!state.allowed) {
+      c.header('Retry-After', String(state.retryAfterSeconds));
+      return json(c, 429, { code: ERROR_CODES.RATE_LIMITED, retryAfter: state.retryAfterSeconds });
+    }
+    const parsed = signUpBodySchema.safeParse(await readJson(c.req.raw));
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path.map(String).join('.');
+      return json(c, 400, field ? { code: ERROR_CODES.VALIDATION_ERROR, field } : { code: ERROR_CODES.VALIDATION_ERROR });
+    }
+    const headers = new Headers(c.req.raw.headers);
+    headers.delete('content-length');
+    const forwarded = new Request(c.req.raw.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...parsed.data, email: normalizeEmail(parsed.data.email) }),
+    });
+    const response = await auth.handler(forwarded);
+    if (response.status === 200) {
+      return c.json(SIGN_UP_ANSWER, 200);
+    }
+    logger.warn('Organiser sign-up refused', { status: response.status });
+    return errorResponse(c, response.status === 400 ? 400 : 500, response.status === 400 ? ERROR_CODES.VALIDATION_ERROR : ERROR_CODES.INTERNAL_ERROR);
+  }
 
   return new Hono()
     .use('*', async (c, next) => {
@@ -117,6 +182,10 @@ export function createAuthRoutes(auth: Auth, db: Db, options: AuthRoutesOptions 
         if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) {
           return json(c, 415, { code: 'UNSUPPORTED_MEDIA_TYPE' });
         }
+      }
+
+      if (path === '/sign-up/email') {
+        return signUp(c);
       }
 
       const body = c.req.method === 'POST' ? await readJson(c.req.raw) : undefined;

@@ -12,7 +12,7 @@ and manage every tournament.
 
 ### ADM-001 Organisers and platform admins sign in with email and password
 - **Status:** accepted
-- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/credentials.ts`, `apps/server/src/modules/auth/create-admin.ts`, `apps/server/src/modules/auth/routes.ts` (mounted under `/api/auth` in `apps/server/src/app.ts`, started from `apps/server/src/index.ts`), `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149, #697); screens: `apps/web/src/features/admin/` and `apps/web/src/routes/admin*.tsx` (#173 sign-in, #194 password reset and email verification, #195 session guard)
+- **Delivered by:** `apps/server/src/modules/auth/auth.ts`, `apps/server/src/modules/auth/schema.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/credentials.ts`, `apps/server/src/modules/auth/create-admin.ts`, `apps/server/src/modules/auth/routes.ts` (mounted under `/api/auth` in `apps/server/src/app.ts`, started from `apps/server/src/index.ts`), `apps/server/src/modules/auth/__tests__/auth-flow.test.ts` (#149, #697); roles, sign-up and promoting existing `.env` accounts: #1025 (`apps/server/src/lib/admin-middleware.ts`, `apps/server/src/modules/auth/seed.ts`, `apps/server/src/modules/auth/__tests__/organiser-signup.test.ts`); screens: `apps/web/src/features/admin/` and `apps/web/src/routes/admin*.tsx` (#173 sign-in, #194 password reset and email verification, #195 session guard)
 - **Acceptance:**
   1. Admins sign in with Better Auth (email + password), with email verification and password reset
      by email (SMTP through a mailbox on our domain); sessions are stored in Postgres.
@@ -117,7 +117,7 @@ and manage every tournament.
 
 ### ADM-009 Organisers sign up and wait for a platform admin's approval
 - **Status:** accepted
-- **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); the sign-up waits for #1025
+- **Delivered by:** #1024 (schema only: `user.approval_status`, `pending` by default); server (items 1 to 7 without the page): #1025 (`apps/server/src/modules/auth/routes.ts` `POST /api/auth/sign-up/email`, `apps/server/src/modules/auth/auth.ts`, `apps/server/src/lib/tournament-access.ts` `requireApprovedAccount`, `apps/server/src/modules/auth/__tests__/organiser-signup.test.ts`); the sign-up page and pending screen wait for #1032
 - **Acceptance:**
   1. A sign-up page, reached from `/admin/sign-in`, lets anyone create an organiser account with
      email, password (ADM-001 item 4 limits) and name. The account must verify its email through the
@@ -140,7 +140,7 @@ and manage every tournament.
 
 ### ADM-010 Platform admins manage every tournament and approve organisers
 - **Status:** accepted
-- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); the rest waits for its issues
+- **Delivered by:** #1024 (schema only: `user.role` `organiser` or `platform_admin`; the `.env` accounts are platform admins, item 6); items 2 to 4 and 6 (server): #1025 (`apps/server/src/modules/auth/accounts-routes.ts` under `/api/admin/accounts`, `accounts-service.ts`, `seed.ts`, `apps/server/src/lib/tournament-access.ts`); item 1 and the screens wait for #1026, #1032, #1033
 - **Acceptance:**
   1. A platform admin sees every tournament in the console's list (ADM-011), with its owner's email,
      and can open and manage any of them with everything its owner can do.
@@ -152,12 +152,15 @@ and manage every tournament.
   5. Default: a platform admin can also create tournaments, owned by that platform admin's account.
   6. Default: the accounts listed in the `.env` (ADM-001 item 3) are approved platform admins, and so
      are the admin accounts that existed before the multi-tournament migration.
+  7. Default: the list of item 2 shows only accounts that verified their email; an account that has
+     not verified cannot sign in yet, and an unanswered sign-up never fills the list.
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). Item 5 settled by
-  default, 2026-12-18. Item 6 settled by owner, 2026-12-18 (#1024).
+  default, 2026-12-18. Item 6 settled by owner, 2026-12-18 (#1024). Item 7 settled by default,
+  2026-12-18 (#1025).
 
 ### ADM-011 The console lists, creates and chooses tournaments
 - **Status:** accepted
-- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); the rest waits for its issues
+- **Delivered by:** #1024 (item 7: the columns and the migration that fills them); item 4, the shared check: #1025 (`apps/server/src/lib/tournament-access.ts` `requireTournamentAccess`), applied to the routes by #1026 to #1028; the rest waits for its issues
 - **Acceptance:**
   1. After sign-in the console shows a list of tournaments with name, date, venue and state (Draft,
      Running, Completed, Archived). An organiser sees only the tournaments they own; a platform

@@ -5,6 +5,8 @@
   "INVALID_PIN": "Nesprávny PIN rozhodcu. Skúste to znova.",
   "PIN_VERSION_MISMATCH": "PIN rozhodcu bol zmenený. Zadajte prosím aktuálny PIN.",
   "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+  "ACCOUNT_PENDING": "Váš účet čaká na schválenie správcom platformy. Turnaj zatiaľ nemôžete vytvoriť.",
+  "ACCOUNT_REJECTED": "Váš účet nebol schválený. Turnaj nemôžete vytvoriť.",
   "REGISTRATION_CLOSED": "Registrácia na turnaj je momentálne uzavretá.",
   "TURNSTILE_FAILED": "Overenie proti robotom zlyhalo. Skúste to znova.",
   "TURNSTILE_UNAVAILABLE": "Overenie proti robotom je momentálne nedostupné. Skúste to o chvíľu znova.",
