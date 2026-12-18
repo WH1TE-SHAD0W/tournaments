@@ -4,7 +4,41 @@ One page per module the admins, referees or players can use, written from the sp
 when the first user-facing requirement of that module is implemented (FAC-005). The quick start
 (`quick-start.md`) arrives with the scaffold.
 
+## Start here: one page per module
+Each module page says what the module is for, how to do each task step by step, what the screen shows, what to do
+when something goes wrong, and what is not built yet (with its issue). It links the detailed pages below.
+
+| Module | Page | Detailed pages |
+|---|---|---|
+| Setting up the event (ADM-002, ADM-004, TAB-001, DIV-010) | [event-setup.md](event-setup.md) | [admin-tournament.md](admin-tournament.md), [admin-tables.md](admin-tables.md), [admin-match-formats.md](admin-match-formats.md), [admin-lifecycle.md](admin-lifecycle.md) |
+| Registration (REG) | [registration.md](registration.md) | [admin-registration.md](admin-registration.md), [player-registration.md](player-registration.md), [admin-players.md](admin-players.md), [admin-import.md](admin-import.md), [admin-review-waiting.md](admin-review-waiting.md), [admin-duplicates.md](admin-duplicates.md), [admin-withdraw-player.md](admin-withdraw-player.md) |
+| Divisions and groups (DIV) | [divisions-and-groups.md](divisions-and-groups.md) | [admin-divisions.md](admin-divisions.md), [admin-division-split.md](admin-division-split.md), [admin-division-stages.md](admin-division-stages.md), [admin-groups.md](admin-groups.md) |
+| Tables and the control room (TAB) | [tables-and-control-room.md](tables-and-control-room.md) | [admin-control-room.md](admin-control-room.md), [admin-tables.md](admin-tables.md) |
+| Referee scoring (SCO) | [referee-scoring.md](referee-scoring.md) | [referee-matches.md](referee-matches.md) |
+| Playoffs (BRK) | [playoffs.md](playoffs.md) | [admin-bracket-preview.md](admin-bracket-preview.md) |
+| Dashboard and TV (DSH) | [dashboard-and-tv.md](dashboard-and-tv.md) | [public-dashboard.md](public-dashboard.md), [tv-mode.md](tv-mode.md), [player-page.md](player-page.md) |
+| Admin console and audit log (ADM) | [admin-console.md](admin-console.md) | [admin-sign-in.md](admin-sign-in.md), [admin-audit-log.md](admin-audit-log.md) |
+| Exports and diplomas (ADM-007, ADM-008) | [exports-and-diplomas.md](exports-and-diplomas.md) | [admin-exports.md](admin-exports.md) |
+| Privacy and deleting a player (PRV) | [privacy.md](privacy.md) | [admin-delete-player.md](admin-delete-player.md), [player-registration.md](player-registration.md) |
+| Platform: deploy, health, backups (PLT) | [platform-operations.md](platform-operations.md) | [quick-start.md](quick-start.md), [rehearsal-auto-play.md](rehearsal-auto-play.md), [runbooks](../runbooks/README.md) |
+
+The live system (LIV) and the Slovak language (I18N) have no page of their own: what they mean for the owner is in the
+pages above (the screens' live updates and their fallback every 3 seconds; Slovak text, sorting and accent-insensitive
+search).
+
+## Every page
 Pages:
+- `event-setup.md`: module page: setting up the event on **Nastavenie**, in order, from the details to starting the tournament.
+- `registration.md`: module page: opening registration, the QR code, what a player does, the admin's player tasks.
+- `divisions-and-groups.md`: module page: a division's stages, from the split to locking the groups.
+- `tables-and-control-room.md`: module page: what the queues do by themselves and the admin's tasks on the board.
+- `referee-scoring.md`: module page: the short referee flow from the PIN to the confirmed match, and what to do when it goes wrong.
+- `playoffs.md`: module page: from the qualifier rule to completing a division.
+- `dashboard-and-tv.md`: module page: the public tabs, the TV on the projector, the player's page.
+- `admin-console.md`: module page: signing in, the console's sections, the audit log, two admins at once.
+- `exports-and-diplomas.md`: module page: downloading the results and printing the diplomas.
+- `privacy.md`: module page: what the app does for privacy, deleting a player, what is not built yet.
+- `platform-operations.md`: module page: deploy and rollback, `/health`, the rehearsal tools, backups (not built yet).
 - `admin-divisions.md`: the divisions screen: create, rename, age range and sex rule, split, merge, the small-division warning.
 - `admin-division-split.md`: the suggested split of the pool: the card, the review, accepting or ignoring it (DIV-002 AC1-4).
 - `admin-division-stages.md`: moving a division through its stages: start and lock, with their confirmations (DIV-004 AC1-2).

@@ -146,7 +146,7 @@ The remaining application modules (`SCO` beyond the items listed, `LIV` beyond t
   - `FAC-014`: The factory files describe this repository (`factory/scripts/check-factory-drift.mjs`, `.github/workflows/factory.yml`).
 - **Partially delivered (remaining items await their issues):**
   - `FAC-003` (item 2): PR template requires test-to-requirement mapping (`.github/pull_request_template.md`).
-  - `FAC-005` (items 1, 4 — README capability list): this list in `README.md`, kept current by each feature PR; guide pages, roadmap updates, and the README CI check await their issues.
+  - `FAC-005` (items 1, 2, 4 — README capability list and the guide): this list in `README.md`, kept current by each feature PR; the guide's quick start and one page per module the owner uses, indexed in [`docs/guide/README.md`](docs/guide/README.md) (#150, #172); roadmap updates and the README CI check await their issues.
   - `FAC-006` (item 1): PR template includes a **Lessons** section (`.github/pull_request_template.md`).
   - `FAC-013` (items 1, 3, 4, 5): ticket gatherer script (`factory/scripts/gather-ticket.mjs`) and automated `status:*` issue labels (`.github/workflows/issue-status.yml`, `factory/scripts/issue-status-labels.mjs`); PR-body CI check (item 2) awaits its issue.
   - `FAC-016` (item 1): secrets guard blocks committing, printing, or copying `.env` files or real secrets (`factory/guards/secrets-guard.mjs`); tracked-`.env` CI check (item 2) awaits its issue.
