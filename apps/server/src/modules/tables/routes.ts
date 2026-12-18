@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
+import { confirmPendingSchema, createTableSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
@@ -41,6 +41,20 @@ export function createTablesRoutes(db: Db) {
   // Control room board (TAB-006 AC1): every table with status, live match, queue and its sequence number.
   // Admin only (the admin middleware guards this router). Public names only; no referee, lock or contact data.
   app.get('/board', async (c) => c.json(await getTablesSnapshot(db)));
+
+  // Tap-to-confirm (TAB-003 item 4): the refills and swaps waiting for the admin, with the version to confirm them.
+  app.get('/pending-moves', async (c) => c.json(await tablesService.pendingMoves(db)));
+
+  // The admin confirms the pending refills and swaps they saw; a list that changed since is 409 STALE_VERSION.
+  app.post(
+    '/pending-moves/confirm',
+    idempotency,
+    validateRequest({ body: confirmPendingSchema }),
+    async (c) => {
+      const input = confirmPendingSchema.parse(await readJson(c));
+      return c.json(await tablesService.confirmPending(db, input.version, { actorWho: actorOf(c) }));
+    }
+  );
 
   // Admin create table (the server makes the id)
   app.post(

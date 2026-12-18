@@ -54,3 +54,10 @@ export const queueChangeSchema = z.discriminatedUnion('kind', [
 ]);
 
 export type QueueChangeInput = z.infer<typeof queueChangeSchema>;
+
+/** The admin confirms the pending refills and swaps (TAB-003 item 4): the `version` of the list they saw. */
+export const confirmPendingSchema = z.object({
+  version: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export type ConfirmPendingInput = z.infer<typeof confirmPendingSchema>;
