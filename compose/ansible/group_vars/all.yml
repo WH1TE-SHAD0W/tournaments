@@ -10,3 +10,11 @@ repo_dir: "{{ app_root }}/repo"
 timezone: Etc/UTC
 docker_log_max_size: 10m
 docker_log_max_file: "3"
+# Self-hosted GitHub Actions runner for continuous delivery to staging (runner.yml). Pinned version
+# and checksums come from the actions/runner release notes; change them together.
+github_runner_version: "2.339.1"
+github_runner_sha256:
+  x86_64: 54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
+  aarch64: e281e58381a03c67a5f4387b0323ac57c879e24872a46e14570b1ef0690f49d0
+github_runner_dir: "{{ app_root }}/actions-runner"
+github_runner_labels: staging
