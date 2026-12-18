@@ -4,6 +4,15 @@ For drawing the groups, placing and pinning players before the draw (DIV-006), m
 the groups of one division (DIV-007), and for locking the groups and reading the schedule (DIV-008). Open it from
 **Skupiny**, then pick the division in the **Kategória** list.
 
+## Small divisions (under 6 players)
+- When a division has fewer than 6 active players, the board shows **Malá kategória** with two choices:
+  **Jedna skupina** (one group with every player) or **Rovno do pavúka** (straight to the bracket).
+- The chosen one is shown as pressed and saved at once. Nothing is saved until you press one of the two.
+- From 6 players on the choice is no longer offered, and the server refuses it once the groups are locked.
+- A draw with **Jedna skupina** puts every player into one group. **Rovno do pavúka** does not make groups yet: the
+  draw refuses with an error until the bracket can start without a group stage.
+- If saving fails, the board keeps the choice that was saved before and shows the reason.
+
 ## Draw the groups
 - **Automaticky rozdeliť do skupín** runs the random draw. Run it again as often as you need until the groups are
   locked; each run places every player who is not pinned or placed.
