@@ -180,3 +180,24 @@ The conventions every module follows, and what it takes to run the app reliably 
   `context.md` §8 item 7 (#45, option b): name, logo and colours from the v0 export, keeping its light
   theme and toggle. Items 1 and 4 changed. 2026-12-18: owner decision (#988): the app icons are the
   owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed.
+
+### PLT-013 Every tournament has its own web routes for the public site and each sign-in
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1093)
+- **Acceptance:**
+  1. The web app serves, per tournament: `/t/<tournament>/` (the public pages, DSH-001), `/t/<tournament>/buffet`
+     (BUF-004), `/t/<tournament>/referee` (SCO-001 item 7) and `/t/<tournament>/admin` (the admin sign-in with that
+     tournament already chosen, ADM-002). The tournament travels through sign-in and the role cookie (BUF-002 item 5,
+     SCO-001 item 6).
+  2. The old global routes `/referee`, `/admin`, `/register` and `/player` redirect (`302`) to the matching
+     `/t/<tournament>/…` route while exactly one tournament is active; with several or none active they open the
+     tournament list (DSH-009) and never guess.
+  3. An unknown or deleted `<tournament>` in any of these routes shows the not-found screen (DSH-010); `/buffet`,
+     `/referee` and `/admin` of a tournament reveal no data without their role's session (`401`, BUF-007, SCO-001).
+  4. Registration stays linked per tournament (`/t/<tournament>/register`, REG-001).
+  5. New public routes: `/t/<tournament>/buffet` and `/t/<tournament>/admin` are new public URLs (the pages show only
+     a sign-in screen without a session); the owner confirms them.
+- **History:** 2026-12-18: new, owner decision on epic #1088 ("all tournaments have to have their own routes"). The
+  routes `/t/<id>/…` and `/t/<id>/referee` already exist (DSH-001 item 4, SCO-001 item 7); this requirement adds the
+  buffet and admin routes and the redirects. Item 2's redirect rule settled by default, 2026-12-18. Item 5 flags the
+  new public routes for the owner's confirmation (AGENTS §1).
