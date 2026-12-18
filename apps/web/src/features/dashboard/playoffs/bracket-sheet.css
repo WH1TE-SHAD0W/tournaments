@@ -1,0 +1,20 @@
+/*
+ * The tournament sheet (#1053, #1054), shared by the public Playoffs tab, the TV and the admin bracket preview. Composed
+ * from the prototype's bracket cards (.bracket-match, .bracket-player, .admin-bracket-competitor) cut into one square box
+ * per slot, its mono `.eyebrow` type for round names and draw numbers, and the theme's border colour for the lines.
+ * Colours only from the theme variables (dark default and light; a finalist's path in the orange `--primary`).
+ */
+.sheet-board { position: relative; }
+.sheet-board .bracket-columns { position: relative; height: 22px; }
+.sheet-board .bracket-column { position: absolute; top: 0; }
+.sheet-board .bracket-canvas { position: relative; }
+.sheet-board .bracket-lines { position: absolute; inset: 0; overflow: visible; }
+.sheet-board .bracket-lines path { fill: none; stroke: var(--muted-foreground); stroke-opacity: .6; stroke-width: 1; }
+.sheet-board .bracket-lines path.bracket-path,
+.sheet-board .bracket-lines path.bracket-pair-path { stroke: var(--primary); stroke-opacity: 1; stroke-width: 2; }
+.sheet-draw { position: absolute; display: flex; align-items: center; justify-content: flex-end; color: var(--muted-foreground); font: 600 10px var(--font-mono, 'Geist Mono', monospace); }
+.sheet-pair { position: absolute; box-sizing: border-box; }
+.sheet-box { position: absolute; left: 0; right: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 0; padding: 0 8px; background: var(--background); color: var(--muted-foreground); font-size: 11px; font-weight: 550; }
+.sheet-box > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-box > strong { flex: 0 0 auto; text-align: right; font: 650 12px var(--font-mono, 'Geist Mono', monospace); }
+.sheet-board .bracket-round-name { display: block; color: var(--muted-foreground); font: 600 9px/1.4 var(--font-mono, 'Geist Mono', monospace); letter-spacing: .1em; text-transform: uppercase; }

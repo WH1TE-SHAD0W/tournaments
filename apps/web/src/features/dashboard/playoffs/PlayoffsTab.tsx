@@ -6,19 +6,13 @@ import { liveKeys, type LiveScore } from '@/lib/live';
 import { tableDisplay } from '@/features/player/player-model';
 import { usePublicLive } from '../usePublicLive';
 import { fetchBracket, type PublicBracketDivision, type PublicBracketMatch } from './bracket-api';
-import { layoutBracket, roundName, type PlacedMatch, type Slot } from './bracket-layout';
+import { roundName, type PlacedMatch, type Slot } from './bracket-layout';
 import { finalistPaths } from './bracket-paths';
-
-/** Pixel sizes of the diagram: one layout unit, a card, a column and the gap the connectors run in. */
-export const BRACKET_UNIT = 124;
-export const BRACKET_CARD = 108;
-export const BRACKET_COLUMN = 224;
-export const BRACKET_GAP = 44;
+import { podium } from './bracket-podium';
+import { sheetGeometry, standaloneFrame } from './bracket-sheet';
+import { BracketSheet, type SheetMatchFrame } from './BracketSheet';
 
 const FINAL = new Set(['completed', 'walkover', 'retired']);
-const columnX = (column: number) => column * (BRACKET_COLUMN + BRACKET_GAP);
-/** Where a connector meets its target card: at the row of the slot it fills. */
-const slotOffset = (slot: Slot) => (slot === 'A' ? -1 : 1) * BRACKET_CARD * 0.17;
 
 /**
  * The Playoffs tab (DSH-005 items 1 and 3), from the prototype's `PlayoffsView`: its head, match cards
@@ -79,20 +73,24 @@ export function PlayoffsTab() {
   );
 }
 
-/** One division's bracket diagram; the Playoffs tab draws one per division and the TV shows one at a time (DSH-007 item 4). */
+/**
+ * One division's bracket, drawn as a tournament sheet (#1053): one box per player slot with the full name and the sets
+ * won, the pair brackets and elbow lines into the next round, the draw numbers down the left, the podium under the
+ * final and the third-place match at the bottom. The Playoffs tab draws one per division and the TV shows one at a time
+ * (DSH-007 item 4).
+ */
 export function DivisionBracket({ division, live }: { division: PublicBracketDivision; live: Map<string, LiveScore> }) {
   const { t } = useTranslation('dashboard');
   const rounds = division.rounds.filter((r) => r.matches.length > 0);
-  const layout = layoutBracket(rounds);
+  const geometry = sheetGeometry(rounds);
   const paths = finalistPaths(rounds);
-  const lastRound = Math.max(...layout.columns);
+  const lastRound = Math.max(...geometry.layout.columns);
   const headingId = `bracket-${division.id}`;
-  const width = columnX(layout.columns.length - 1) + BRACKET_COLUMN;
-  const height = layout.height * BRACKET_UNIT;
   const label = (round: number) => {
     const name = roundName(round, lastRound);
     return name === 'round' ? t('playoffs.round.round', { round }) : t(`playoffs.round.${name}`);
   };
+  const third = division.thirdPlace;
   return (
     <section className="playoffs-view" aria-labelledby={headingId} data-division-id={division.id}>
       <div className="bracket-head">
@@ -103,91 +101,76 @@ export function DivisionBracket({ division, live }: { division: PublicBracketDiv
         <span className="eyebrow">{t('playoffs.eyebrow')}</span>
       </div>
       <div className="bracket-scroll">
-        <div className="bracket-board" style={{ width }}>
-          <div className="bracket-columns">
-            {layout.columns.map((round, column) => (
-              <div
-                key={round}
-                className="bracket-column"
-                role="group"
-                aria-label={label(round)}
-                data-round={round}
-                style={{ left: columnX(column), width: BRACKET_COLUMN }}
-              >
-                <span className="bracket-round-name" aria-hidden="true">{label(round)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="bracket-canvas" style={{ height }}>
-            <svg className="bracket-lines" width={width} height={height} aria-hidden="true">
-              {layout.connectors.map((c) => {
-                const x1 = columnX(c.fromColumn) + BRACKET_COLUMN;
-                const x2 = columnX(c.toColumn);
-                const xm = x2 - BRACKET_GAP / 2;
-                const y1 = c.fromCentre * BRACKET_UNIT;
-                const y2 = c.toCentre * BRACKET_UNIT + slotOffset(c.slot);
-                const onPath = paths.connectors.has(`${c.from}>${c.to}`);
-                return (
-                  <path
-                    key={`${c.from}-${c.to}`}
-                    className={onPath ? 'bracket-path' : undefined}
-                    data-from={c.from}
-                    data-to={c.to}
-                    data-slot={c.slot}
-                    d={`M${x1} ${y1}H${xm}V${y2}H${x2}`}
-                  />
-                );
-              })}
-            </svg>
-            {layout.matches.map((placed) => (
-              <BracketMatch
-                key={placed.match.id}
-                placed={placed}
-                live={live.get(placed.match.id)}
-                round={label(placed.match.round)}
-                path={paths.rows.get(placed.match.id)}
-                style={{
-                  left: columnX(placed.column),
-                  top: placed.centre * BRACKET_UNIT - BRACKET_CARD / 2,
-                  width: BRACKET_COLUMN,
-                  height: BRACKET_CARD,
-                }}
-              />
-            ))}
-          </div>
-          {division.thirdPlace && (
-            <div className="bracket-third" style={{ marginLeft: columnX(layout.columns.length - 1), width: BRACKET_COLUMN }}>
-              <span className="bracket-round-name">{t('playoffs.thirdPlace')}</span>
-              <BracketMatch
-                placed={{ match: division.thirdPlace, column: layout.columns.length - 1, centre: 0, bye: { A: false, B: false } }}
-                live={live.get(division.thirdPlace.id)}
-                round={t('playoffs.thirdPlace')}
-                third
-                style={{ height: BRACKET_CARD }}
-              />
-            </div>
+        <BracketSheet
+          geometry={geometry}
+          columnLabel={label}
+          pathConnectors={paths.connectors}
+          pathSlots={paths.rows}
+          renderMatch={(pair, frame) => (
+            <BracketMatch
+              placed={pair.placed}
+              frame={frame}
+              live={live.get(pair.placed.match.id)}
+              round={label(pair.placed.match.round)}
+              path={paths.rows.get(pair.placed.match.id)}
+            />
           )}
-        </div>
+          footer={(style) => (
+            <>
+              <Podium division={division} style={style} />
+              {third && (
+                <div className="bracket-third" style={style}>
+                  <span className="bracket-round-name">{t('playoffs.thirdPlace')}</span>
+                  <BracketMatch
+                    placed={{ match: third, column: geometry.layout.columns.length - 1, centre: 0, bye: { A: false, B: false } }}
+                    frame={standaloneFrame()}
+                    live={live.get(third.id)}
+                    round={t('playoffs.thirdPlace')}
+                    third
+                  />
+                </div>
+              )}
+            </>
+          )}
+        />
       </div>
     </section>
   );
 }
 
+/** The podium under the final (#1053 item 4): 1st to 3rd place, each filled in once its match is final. */
+function Podium({ division, style }: { division: PublicBracketDivision; style: React.CSSProperties }) {
+  const { t } = useTranslation('dashboard');
+  return (
+    <div className="bracket-podium" style={style}>
+      <span className="bracket-round-name">{t('playoffs.podium.title')}</span>
+      <ol>
+        {podium(division).map(({ place, player }) => (
+          <li key={place} className={`sheet-box bracket-podium-place${player ? ' bracket-podium-filled' : ''}`} data-place={place}>
+            <b>{t(`playoffs.podium.place${place}`)}</b>
+            <span>{player?.name ?? t('playoffs.podium.open')}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function BracketMatch({
   placed,
+  frame,
   live,
   round,
   third = false,
   path,
-  style,
 }: {
-  placed: PlacedMatch;
+  placed: PlacedMatch<PublicBracketMatch>;
+  frame: SheetMatchFrame;
   live: LiveScore | undefined;
   round: string;
   third?: boolean;
   /** The slots of this match that hold a finalist on their path to the final. */
   path?: ReadonlySet<Slot>;
-  style: React.CSSProperties;
 }) {
   const { t } = useTranslation('dashboard');
   const { match, bye } = placed;
@@ -206,8 +189,9 @@ function BracketMatch({
     const finalist = path?.has(slot) === true && player !== null;
     return (
       <div
-        className={`bracket-player${winner(player) ? ' bracket-winner' : ''}${finalist ? ' bracket-finalist' : ''}`}
+        className={`bracket-player sheet-box${winner(player) ? ' bracket-winner' : ''}${finalist ? ' bracket-finalist' : ''}`}
         data-slot={slot}
+        style={{ top: frame.slotTop[slot] }}
       >
         <span>
           {finalist && (
@@ -225,13 +209,13 @@ function BracketMatch({
   };
   return (
     <article
-      className={`bracket-match${third ? ' bracket-match-third' : ''}${inPlay ? ' bracket-match-live' : ''}${path?.size ? ' bracket-match-path' : ''}`}
+      className={`bracket-match sheet-pair${third ? ' bracket-match-third' : ''}${inPlay ? ' bracket-match-live' : ''}${path?.size ? ' bracket-match-path' : ''}`}
       data-match-id={match.id}
       data-status={match.status}
       data-live={inPlay || undefined}
       data-path={path?.size ? true : undefined}
       aria-label={round}
-      style={style}
+      style={frame.style}
     >
       <div className="bracket-match-head">
         <span>
