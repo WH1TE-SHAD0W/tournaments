@@ -331,6 +331,11 @@ export function useScoring(matchId: string) {
   const sideWaiting = sideKind !== null;
   return {
     loaded: fresh,
+    /**
+     * The not-synced badge (SCO-013 AC1) while taps wait: the phone is offline, a send's answer was lost, or the taps were
+     * kept over a reload (`state.unsynced`). A normal online tap in flight is not an offline tap and shows no badge.
+     */
+    unsynced: offline || state.unsynced,
     failed,
     ended,
     offline,

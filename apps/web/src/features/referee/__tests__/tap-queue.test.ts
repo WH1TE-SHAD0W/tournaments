@@ -522,3 +522,23 @@ describe('SCO-013 AC1, LIV-003 AC3: the taps stored before a reload are put back
     expect(s.confirmed).toBeNull();
   });
 });
+
+describe('SCO-013 AC1, AC2: the not-synced flag is set by a lost answer or a restore, and clears only when every tap is applied', () => {
+  it('SCO-013 AC1: a lost answer of a tap sets the flag; a normal tap in flight does not', () => {
+    const inFlight = reduceTap(tapAt(base(), 'A', 'r1'), { type: 'sent' });
+    expect(inFlight.unsynced).toBe(false);
+    const lost = noAnswer(reduceTap(inFlight, { type: 'sent' }));
+    expect(lost.unsynced).toBe(true);
+  });
+
+  it('SCO-013 AC2: the flag stays on until the last waiting tap is applied', () => {
+    let s = noAnswer(tapAt(tapAt(base(), 'A', 'r1'), 'B', 'r2'));
+    expect(s.unsynced).toBe(true);
+    s = reduceTap(s, { type: 'confirmed', reply: reply(11, [4, 2]) });
+    expect(s.queue).toHaveLength(1);
+    expect(s.unsynced).toBe(true);
+    s = reduceTap(s, { type: 'confirmed', reply: reply(12, [4, 3]) });
+    expect(s.queue).toHaveLength(0);
+    expect(s.unsynced).toBe(false);
+  });
+});

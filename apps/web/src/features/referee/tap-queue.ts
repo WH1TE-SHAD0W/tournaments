@@ -175,6 +175,11 @@ export interface TapState {
   attempts: number;
   /** The server asked for a wait before the next attempt (Retry-After), in ms. */
   retryAfterMs: number | null;
+  /**
+   * The waiting taps are not known to be synced (SCO-013 AC1): a send's answer was lost, or taps were kept over a reload.
+   * Set by such a send or a restore; cleared when nothing waits, so the badge stays until every tap is applied.
+   */
+  unsynced: boolean;
   /** When the first answer for the head was lost, in ms since the epoch; null when it has been answered. */
   unansweredSince: number | null;
   /** After a refusal the taps wait until a list fetched after it has arrived (the refreshed score is shown first). */
@@ -199,6 +204,7 @@ export const initialTapState: TapState = {
   holdSince: null,
   stop: null,
   notice: null,
+  unsynced: false,
 };
 
 /** The server's reply to an applied tap (`TapResult` in apps/server/src/modules/scoring/tap.ts). */
@@ -481,7 +487,8 @@ function setStoredSince(server: Confirmed, before: Confirmed): boolean {
   return server.sets[0] + server.sets[1] > before.sets[0] + before.sets[1] || server.currentSet > before.currentSet;
 }
 
-export function reduceTap(state: TapState, action: TapAction): TapState {
+/** One action on the queue (SCO-005, SCO-006, SCO-007, SCO-008, LIV-003, SCO-013). `reduceTap` keeps the `unsynced` flag. */
+function reduceAction(state: TapState, action: TapAction): TapState {
   switch (action.type) {
     case 'list': {
       // A stored finish is final: the list that follows it does not stop the screen (the screen is leaving for the list).
@@ -965,6 +972,17 @@ export function reduceTap(state: TapState, action: TapAction): TapState {
       // The visible button asks again for this finished score; the question opens only when it is due (finishPromptOpen).
       return { ...state, promptCancelledSeq: null };
   }
+}
+
+/**
+ * The queue after one action. The `unsynced` flag (SCO-013 AC1) is set by a lost answer of a tap and by a restore with
+ * taps, and cleared once nothing waits: the badge stays on until every tap is applied, not only the one that was lost.
+ */
+export function reduceTap(state: TapState, action: TapAction): TapState {
+  const next = reduceAction(state, action);
+  if (next.queue.length === 0) return next.unsynced ? { ...next, unsynced: false } : next;
+  if ((action.type === 'no-answer' || action.type === 'restore') && !next.unsynced) return { ...next, unsynced: true };
+  return next;
 }
 
 /** The notice of a refusal of an undo that did not come after a lost answer (no tap is dropped by an undo). */

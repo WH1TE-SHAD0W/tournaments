@@ -89,11 +89,65 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
     expect(panelA().textContent).toContain('5');
   });
 
+  it('SCO-013 AC1: a normal online tap in flight shows the pending line but no badge', async () => {
+    // The answer does not come yet and no send has failed: the phone is online, so the tap is not an offline tap.
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+    mountWith(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    expect(await screen.findByText('score.pending{"count":1}')).toBeTruthy();
+    expect(screen.queryByText('score.not_synced')).toBeNull();
+  });
+
+  it('SCO-013 AC1: the badge appears once a send fails, and stays until nothing waits', async () => {
+    let failFirst: (reason: unknown) => void = () => undefined;
+    fetchMock
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (failFirst = reject)))
+      .mockResolvedValue(tapOk(6, [4, 2]));
+    mountWith(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    expect(screen.queryByText('score.not_synced')).toBeNull();
+    // The answer is lost: the same tap is sent again, and from then on the phone says it is not synced.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    failFirst(offline());
+    expect(await screen.findByText('score.not_synced')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('score.not_synced')).toBeNull(), { timeout: 5000 });
+  });
+
   it('SCO-013 AC1: the badge is not shown when no tap waits', async () => {
     fetchMock.mockResolvedValue(tapOk(6, [4, 2]));
     mountWith(match());
     fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
     await waitFor(() => expect(screen.queryByText('score.not_synced')).toBeNull());
+  });
+
+  it('SCO-013 AC1, LIV-003 AC2: leaving with a tap waiting keeps it on the phone; opening the match again replays it once', async () => {
+    fetchMock.mockRejectedValue(offline());
+    const proceed = vi.fn();
+    mockBlocker.status = 'blocked';
+    mockBlocker.proceed = proceed;
+    mockBlocker.reset = vi.fn();
+    const first = mountWith(match());
+    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    // The leave question is shown; Odísť leaves the screen and the tap stays stored on this phone.
+    expect(await screen.findByText('score.leave_title')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'score.leave' }));
+    expect(proceed).toHaveBeenCalled();
+    const firstId = requestIdOf(fetchMock.mock.calls[0]);
+    first.unmount();
+    cleanup();
+    expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
+
+    // The match is opened again on the same phone: the stored tap is put back and sent once more, with the same id.
+    mockBlocker.status = 'idle';
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(tapOk(6, [4, 2]));
+    mountWith(match());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 5000 });
+    expect(bodyOf(fetchMock.mock.calls[0]).seq).toBe(6);
+    expect(requestIdOf(fetchMock.mock.calls[0])).toBe(firstId);
+    await waitFor(() => expect(screen.queryByText('score.not_synced')).toBeNull());
+    expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).toBeNull();
+    expect(panelA().textContent).toContain('4');
   });
 
   it('SCO-013 AC1, LIV-003 AC2: a reload (remount) keeps the waiting taps and the badge, and the taps are sent again', async () => {
@@ -174,7 +228,7 @@ describe('SCO-013 AC3: a conflict or an admin edit while taps wait drops them an
     mountWith(match(), client);
     fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
     expect(await screen.findByText('score.lost')).toBeTruthy();
-    expect(screen.getByText('score.not_synced')).toBeTruthy();
+    expect(await screen.findByText('score.not_synced')).toBeTruthy();
 
     // The admin edits the match (version 4): the next list carries the server's score, with the taps not counted.
     mockGet.mockResolvedValue({ json: async () => listOf(match({ version: 4, score: { currentSet: 1, pointsA: 5, pointsB: 1, setsA: 0, setsB: 0, lastTapSeq: 5 } })) });

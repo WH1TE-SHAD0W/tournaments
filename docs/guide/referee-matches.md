@@ -112,6 +112,10 @@ the line that says how many points wait for the server's answer.
 - The waiting taps are kept on this phone, so a reload keeps them and the badge. They are sent again one at a time,
   in the order you tapped, each with the same request id, so the server counts each point once. The badge goes when
   every waiting tap is confirmed.
+- The badge shows only when the phone is offline, a send has failed, or taps were kept over a reload; a normal tap
+  that the server is answering shows only the pending line.
+- If you leave the screen with taps waiting (**Odísť**), they are not lost: they stay on this phone, and they are sent
+  when this match is opened again on this phone. The question says so before you leave.
 - If the match was changed meanwhile (the admin edited it, or the server refuses the tap as out of date), the waiting
   taps are dropped, the screen shows the server's score and the warning **Zápas sa medzitým zmenil.** (or the
   conflict warning that says the last point did not count). Check the score and tap again.

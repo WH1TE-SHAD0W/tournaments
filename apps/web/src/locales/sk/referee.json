@@ -146,7 +146,7 @@
     "load_error": "Zápas sa nepodarilo načítať.",
     "call_desk": "Odpoveď neprichádza ani po 30 sekundách. Zavolaj k pultu; bod sa posiela ďalej.",
     "leave_title": "Odísť z obrazovky?",
-    "leave_text": "Body, ktoré ešte nie sú potvrdené, sa stratia.",
+    "leave_text": "Body, ktoré server ešte nepotvrdil, zostanú uložené v tomto telefóne. Odošlú sa, keď sa tento zápas znova otvorí na tomto telefóne.",
     "stay": "Zostať",
     "leave": "Odísť",
     "confirm_open": "Potvrdiť ukončenie setu",
