@@ -12,6 +12,7 @@ import { matches } from '../scoring/schema.js';
 import { nextMatchVersion } from '../scoring/service.js';
 import { lockTableQueues } from '../tables/service.js';
 import { emitBracketChanged, emitQueueChanged, emitRefresh, emitStandingsChanged } from '../live/service.js';
+import { playoffsService } from '../playoffs/service.js';
 import { players } from './schema.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -287,7 +288,11 @@ export async function mergePlayers(
       const queued = tablesOf(removeMatches.filter((m) => UNPLAYED.includes(m.status)));
       if (queued.length > 0) await emitQueueChanged(t, queued);
       if (removeMem || removeMatches.some((m) => m.stage === 'group')) await emitStandingsChanged(t, { tournamentId: tournamentId });
-      if (removeMatches.some((m) => m.stage !== 'group')) await emitBracketChanged(t, { tournamentId: tournamentId });
+      if (removeMatches.some((m) => m.stage !== 'group')) {
+        // BRK-005/BRK-006: the bracket and its placings follow the moved matches before the refresh (#903).
+        await playoffsService.advanceDecidedMatches(t, tournamentId);
+        await emitBracketChanged(t, { tournamentId: tournamentId });
+      }
 
       return { keptId: keepId, movedMatches: removeMatches.length, movedMembership: !!removeMem };
     };
