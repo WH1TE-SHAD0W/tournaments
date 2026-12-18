@@ -98,8 +98,8 @@ and `/turnaje` lists the tournaments.
   2026-12-18: owner decision (#1000): the TV footer keeps the prototype's "Späť na turnaj" exit link to the dashboard. Item 1 changed.
 
 ### DSH-008 The start page explains the app
-- **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Status:** implemented
+- **Delivered by:** #1031 (all items: `apps/web/src/features/start/StartPage.tsx`, `apps/web/src/routes/index.tsx`, tests `apps/web/src/features/start/__tests__/start-pages.test.tsx`, `e2e/start-and-turnaje.spec.ts`)
 - **Acceptance:**
   1. `/` is a static page, with no login and no tournament data, that explains in Slovak what the app
      is.
@@ -110,8 +110,8 @@ and `/turnaje` lists the tournaments.
   open question of #913 (what `/` shows).
 
 ### DSH-009 `/turnaje` lists the public tournaments
-- **Status:** accepted
-- **Delivered by:** #1026 (items 1, 3 and 4, server: `GET /api/public/tournaments`, `apps/server/src/modules/tournaments/public-routes.ts`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); the page (item 2, item 4's empty text) waits for #1031
+- **Status:** implemented
+- **Delivered by:** #1026 (items 1, 3 and 4, server: `GET /api/public/tournaments`, `apps/server/src/modules/tournaments/public-routes.ts`, test `apps/server/src/modules/tournaments/__tests__/tournaments.test.ts`); the page (items 1, 2 and 4: `apps/web/src/features/start/TournamentListPage.tsx`, `apps/web/src/routes/turnaje.tsx`, tests `apps/web/src/features/start/__tests__/start-pages.test.tsx`, `e2e/start-and-turnaje.spec.ts`): #1031
 - **Acceptance:**
   1. `/turnaje` needs no login and lists every tournament that is neither archived (ADM-012) nor
      deleted, whatever its state.
