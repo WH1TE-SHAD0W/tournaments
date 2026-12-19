@@ -282,6 +282,28 @@ async function refereeSignInByApi(request: APIRequestContext, stack: Stack) {
 }
 
 /**
+ * The phone's referee session. The referee cookie is always `Secure` (PLT-003 item 2), and WebKit keeps no Secure
+ * cookie on this plain-http test origin (as two-tournaments.spec.ts notes), so the PIN screen cannot hand it to the
+ * page here. The real sign-in answers the real signed cookie; it is given to the browser for this http origin, as a
+ * phone on https would hold it. Nothing is faked: every later call reaches the real server with it. The PIN screen
+ * itself is covered by the referee specs.
+ */
+async function signInPhone(page: Page, stack: Stack) {
+  const res = await page
+    .context()
+    .request.post(`${stack.web}/api/referee/t/current/signin`, { headers: { 'x-device-id': DEVICE, origin: stack.web }, data: { pin: PIN } });
+  expect(res.status(), 'referee sign-in').toBe(200);
+  const raw = res
+    .headersArray()
+    .filter((h) => h.name.toLowerCase() === 'set-cookie')
+    .map((h) => h.value)
+    .find((v) => v.startsWith('referee_session='));
+  expect(raw, 'the sign-in sets the referee cookie').toBeTruthy();
+  const value = raw!.split(';')[0]!.slice('referee_session='.length);
+  await page.context().addCookies([{ name: 'referee_session', value, url: stack.web, httpOnly: true, sameSite: 'Lax' }]);
+}
+
+/**
  * SCO-009 item 8: `current.timeoutPlayer` on both public table reads. `/tables/:id` shares one read per table for up
  * to a second (LIV-005 Default, `SNAPSHOT_KEEP_MS`), so both are polled until they agree, well within that bound.
  */
@@ -334,10 +356,8 @@ test.describe('SCO-009: the timeout view on the referee phone, the public table 
 
     // The referee phone keeps one device id, so the match started for it is locked to this page (SCO-003).
     await page.addInitScript((id) => localStorage.setItem('tournaments:device_id', id), DEVICE);
+    await signInPhone(page, s);
     await page.goto(`${s.web}/t/current/referee`);
-    await expect(page).toHaveURL(/\/referee\/pin$/);
-    await page.getByLabel('SPOLOČNÝ PIN', { exact: true }).fill(PIN);
-    await page.getByRole('button', { name: 'Pokračovať k stolom' }).click();
     await expect(page).toHaveURL(/\/referee\/?$/);
     const { match } = await startHeadMatch(request, s);
     const nameA = match.playerA.name;
