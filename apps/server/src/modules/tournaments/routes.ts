@@ -4,7 +4,7 @@ import { requirePlatformAdmin, type ConsoleEnv } from '../../lib/admin-middlewar
 import { requireApprovedAccount, requireTournamentAccess, type TournamentEnv } from '../../lib/tournament-access.js';
 import { AppError, errorResponse } from '../../lib/errors.js';
 import { validateRequest } from '../../lib/validator.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { archiveTournament, createTournament, deleteTournament, listConsoleTournaments, unarchiveTournament } from './service.js';
 import { createTournamentSchema } from './validation.js';
 
@@ -21,8 +21,8 @@ async function run<T>(c: Context, action: () => Promise<T>, status: 200 | 201 = 
 /**
  * `/api/admin/tournaments` (ADM-011 items 1, 2 and 4; ADM-012): the console's list, create, archive,
  * unarchive and delete. The console session middleware that mounts this router checks the sign-in;
- * every route about one tournament goes through `requireTournamentAccess` (an unknown id and another
- * organiser's tournament both answer `404`), and creating needs an approved account (`403`).
+ * every route about one tournament goes through `requireTournamentAccess` (an unknown id answers `404`,
+ * another organiser's tournament `403`), and creating needs an approved account (`403`).
  * Every write carries a request id (PLT-001) and writes its audit entry in the same transaction.
  */
 export function createTournamentsConsoleRoutes(db: Db) {
@@ -37,11 +37,18 @@ export function createTournamentsConsoleRoutes(db: Db) {
     .get('/', async (c) => c.json({ tournaments: await listConsoleTournaments(db, c.get('user')) }, 200))
     .post('/', requireApprovedAccount(), idempotency, validateRequest({ body: createTournamentSchema }), async (c) => {
       const input = createTournamentSchema.parse(await c.req.json());
-      return run(c, () => createTournament(db, c.get('user'), input), 201);
+      // PLT-001 item 2 (#758): the tournament, its default divisions and the stored reply commit together.
+      try {
+        const out = await answerInTransaction(c, db, 201, (tx) => createTournament(tx, c.get('user'), input), (view) => view);
+        return c.json(out.body, out.status);
+      } catch (err) {
+        if (err instanceof AppError) return errorResponse(c, err.status, err.code, err.field);
+        throw err;
+      }
     })
     .post('/:tournamentId/archive', access, idempotency, async (c: Context<TournamentEnv>) =>
       run(c, () => archiveTournament(db, c.get('tournament').id, c.get('user').email)))
-    // ADM-012 item 6: the access check first (another organiser's tournament stays a 404), then only a platform admin.
+    // ADM-012 item 6: the access check first (another organiser's tournament is a 403), then only a platform admin.
     .post('/:tournamentId/unarchive', access, requirePlatformAdmin(403), idempotency, async (c: Context<TournamentEnv>) =>
       run(c, () => unarchiveTournament(db, c.get('tournament').id, c.get('user').email)))
     .delete('/:tournamentId', access, idempotency, async (c: Context<TournamentEnv>) =>

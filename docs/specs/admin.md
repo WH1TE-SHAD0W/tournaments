@@ -1,6 +1,6 @@
 # Spec: admin console
 
-- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018
+- **Module:** admin sign-in and the console; `apps/server/src/modules/admin`, `apps/server/src/lib/auth`, `apps/server/src/lib/audit`, `apps/web/src/features/admin` · **Prefix:** ADM · **Epic:** #15, #16, #31, #32, #1018, #1121
 - **Intent:** `context.md` §2, §4 items 1, 9 · **ADRs:** 0007, 0009 · **Design:** `docs/02-flows.md` (Admin console)
 
 ## Purpose
@@ -68,8 +68,8 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** accepted
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 wait for #1067
+- **Status:** implemented
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
@@ -102,6 +102,8 @@ and manage every tournament.
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
   settled by default, 2026-12-18; the error codes in item 9 settled by default, 2026-12-18. Back to
   `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
+  2026-12-18: owner's answer (#1067): another organiser gets `403`, not `404` (tournaments are publicly
+  findable, so their existence is not hidden); item 6 keeps `403`, ADM-011 item 4 and ADR 0016 amended.
 
 ### ADM-005 Audit log
 - **Status:** accepted
@@ -212,8 +214,9 @@ and manage every tournament.
   3. The admin chooses a tournament from the list; every console screen (setup, players, divisions
      and groups, tables and the control room, referee PIN, audit log, results, exports and diplomas)
      then acts on that tournament only, names it on screen, and offers a way back to the list.
-  4. An organiser's request about a tournament they do not own is refused (`404`, `NOT_FOUND`) and
-     reveals nothing about it; no console response ever contains another owner's data.
+  4. An organiser's request about a tournament they do not own is refused (`403`, `FORBIDDEN`) and
+     reveals nothing about it; an unknown tournament id is `404` (`NOT_FOUND`); no console response ever
+     contains another owner's data.
   5. The audit log (ADM-005) of a tournament shows only that tournament's entries.
   6. Default: the list is sorted by date, newest first, then by name with Slovak collation
      (I18N-005); archived tournaments stay in the list with their state shown.
@@ -227,6 +230,8 @@ and manage every tournament.
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
   `tournament_id`, existing rows filled from the current tournament. Item 8 settled by default,
   2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028. 2026-12-18: the console screens delivered by #1033; status implemented.
+  2026-12-18: owner's answer (#1067): item 4's answer for another organiser's tournament is `403`, not
+  `404`; an unknown id stays `404` (ADR 0016 amendment).
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** implemented
@@ -242,13 +247,14 @@ and manage every tournament.
      with who, what and when.
   4. Neither action deletes a player's data; that happens only through PRV-003 and PRV-004.
   5. The tournament's owner and any platform admin may archive and delete it; another organiser is
-     refused (`404`, ADM-011 item 4).
+     refused (`403`, ADM-011 item 4).
   6. A platform admin can unarchive an archived tournament, which returns it to Completed and to
      `/turnaje`; an organiser cannot (`403`). Unarchiving writes an audit entry.
   7. Default: Archived is a tournament state of its own, next to Draft, Running and Completed, so
      the console list shows it as the tournament's state (ADM-011 item 1).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). 2026-12-18: owner's answer on #1001: items 5 and 6 added: the owner and any platform admin archive and
   delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024). 2026-12-18: the console screens delivered by #1033; status implemented.
+  2026-12-18: owner's answer (#1067): item 5's refusal is `403`, not `404` (ADM-011 item 4).
 
 ### ADM-013 The existing tournament moves to a generated ID
 - **Status:** implemented
@@ -290,3 +296,69 @@ and manage every tournament.
   6. Default: one help message per section, on the page heading, not on the navigation entries or on
      controls inside a section; the message opens on hover, focus and tap and holds plain text only.
 - **History:** 2026-12-18: added by owner's request (#1036). Item 6 settled by default, 2026-12-18.
+
+### ADM-015 The admin uploads the designer's diplomas and Gemini finds the name slot
+- **Status:** accepted
+- **Acceptance:**
+  1. In the export section the admin of a tournament uploads a diploma template: three finished
+     diplomas made by any designer in any tool, one each for 1st, 2nd and 3rd place, each with its
+     place already printed and only the player's name missing. One template per tournament, used for
+     every division; uploading again replaces it, and the admin can delete it.
+  2. Each file is PNG, JPEG or a one-page PDF (a longer PDF uses its first page), A4 portrait, at most
+     10 MB. The server checks the type by the file's content, not its name or `Content-Type`, refuses
+     SVG and any other type (`400`, `DIPLOMA_FILE_INVALID`) and strips the image's metadata.
+  3. For each diploma the server sends the artwork as an image to Google Gemini (a vision model) and
+     gets back structured data: the empty slot for the name as a box in millimetres on A4 (never the
+     signature or venue line), a text colour that matches the artwork and a font size. The server
+     validates the answer and keeps the box inside the page margins.
+  4. If Gemini finds no slot, gives an answer that fails validation, times out or fails, the upload is
+     refused (`422`, `DIPLOMA_SLOT_NOT_FOUND`, or `503`, `DIPLOMA_ANALYSIS_UNAVAILABLE`) and nothing
+     is saved; the admin can try again.
+  5. Only the artwork is sent to Gemini, never a player's name or other personal data. Gemini is
+     called once per uploaded file; its result is stored with the template (ADM-017), so printing
+     never calls it. The Gemini API key and model come from the server's `.env` and are never logged
+     or returned by an endpoint.
+  6. Before saving, the admin sees a preview of each of the three diplomas with a sample name from
+     `docs/05-slovak.md` in the detected slot, drawn as ADM-016 prints it.
+  7. Only an admin of the tournament (or a platform admin) can upload, view, replace or delete its
+     template (`403` otherwise). Uploading, replacing and deleting a template write audit entries
+     (ADM-005) without file contents.
+  8. Default: Gemini is called through a provider-neutral analyser interface; tests and CI use a fake
+     analyser that returns a fixed slot and never call Google. The request times out after 30 seconds.
+- **History:** 2026-12-18: added by owner's decisions on #1105 (three diplomas per tournament, the app
+  places only the full name, Google Gemini reads the diploma, files in Cloudflare R2, one bundled
+  font, low priority, after the event). Item 4's refusal and item 8 settled by default, 2026-12-18.
+
+### ADM-016 Diplomas are printed on the uploaded template
+- **Status:** accepted
+- **Acceptance:**
+  1. When the tournament has a diploma template, the diplomas PDF (ADM-008) has one A4 portrait page
+     per player placed 1 to 3 in the division: that place's diploma as the full-page background and
+     the player's full name written in the detected slot. Without a template, ADM-008's built-in
+     layout is used.
+  2. The name is written in the stored colour, in one bundled script font under the SIL Open Font
+     License that has every Slovak letter (I18N-004), centred in the slot. It starts at the stored
+     size and shrinks until it fits the slot's width and height; it is never cut off or wrapped.
+  3. The font is embedded (subset) in the PDF; PDF backgrounds stay vector, image backgrounds keep
+     their resolution.
+  4. Printing works without Gemini and without network access to it.
+- **History:** 2026-12-18: added by owner's decisions on #1105.
+
+### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
+- **Status:** accepted
+- **Acceptance:**
+  1. Postgres keeps each tournament's template: its three files' storage keys, their checksums and
+     content types, and the slot, colour and font size Gemini found for each place.
+  2. The files are kept in a private Cloudflare R2 bucket, read and written by the server through a
+     storage interface; the browser never gets a bucket URL. The bucket, endpoint and keys come from
+     the server's `.env` and are never logged.
+  3. Deleting a template or the tournament (ADM-012) deletes its files from R2.
+  4. Default: tests and CI use an in-memory or filesystem store and never call R2. Files are stored
+     under `tournaments/<tournamentId>/diplomas/<place>-<sha256>`.
+  5. One `diploma_template` row per tournament: `tournament_id` (unique, deleted with the
+     tournament), `places` (`jsonb`, keyed by place 1 to 3, each with the file's storage key, sha256,
+     content type, slot box in mm, colour and font size; validated by the server before it is saved)
+     and `updated_at`. The three places are saved, replaced and deleted together in one row.
+- **History:** 2026-12-18: added by owner's decisions on #1105 (tables in Postgres, files in R2).
+  2026-12-18: item 5, the table shape, is the owner's answer on #1122 (option a, one row per
+  tournament; rejected: one row per place).

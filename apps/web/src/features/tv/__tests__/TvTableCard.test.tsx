@@ -338,3 +338,49 @@ describe('DSH-007 AC2 on the TV screen: live from the table channel, errors hand
     expect(screen.queryAllByRole('article')).toHaveLength(0);
   });
 });
+
+describe('DSH-007 item 2: the stage line, the group or the playoff round (#1102)', () => {
+  const footer = (el: HTMLElement) => Array.from(el.querySelectorAll('.tv-court-footer > span')).map((s) => s.textContent);
+
+  it('DSH-007 item 2: a group match in play shows its group before the referee', () => {
+    const el = card(inPlay({ stage: { kind: 'group', groupId: 'g-b', groupName: 'Skupina B' }, refereeName: 'Martin Tóth' }));
+    expect(footer(el)).toEqual(['Skupina B', 'ROZHODCA: Martin Tóth']);
+  });
+
+  it('DSH-007 item 2, Default: a playoff match shows the round being played; a play-in, a big early round, a decider', () => {
+    const cases = [
+      [{ kind: 'playoff', round: 'quarter', number: 2 }, 'Štvrťfinále'],
+      [{ kind: 'playoff', round: 'semi', number: 3 }, 'Semifinále'],
+      [{ kind: 'playoff', round: 'final', number: 4 }, 'Finále'],
+      [{ kind: 'playoff', round: 'thirdPlace', number: 4 }, 'O 3. miesto'],
+      [{ kind: 'playoff', round: 'eighth', number: 1 }, 'Osemfinále'],
+      [{ kind: 'playoff', round: 'playIn', number: 0 }, 'Predkolo'],
+      [{ kind: 'playoff', round: 'round', number: 1 }, 'Kolo 1'],
+      [{ kind: 'decider' }, 'Rozhodujúci zápas'],
+    ] as const;
+    // Play-in, an early round of a big bracket and a decider: DSH-007 Default (settled by default, 2026-12-18).
+    for (const [stage, text] of cases) {
+      const el = card(inPlay({ stage }));
+      expect(el.querySelector('.tv-court-stage')?.textContent).toBe(text);
+      cleanup();
+    }
+  });
+
+  it('DSH-007 item 2: each queued game and a called match show their stage line', () => {
+    const table = inPlay({ stage: { kind: 'group', groupId: 'g-a', groupName: 'Skupina A' } });
+    table.queue = [
+      { ...queued('q1', 2, 'Ján Kováč', 'Peter Horváth'), stage: { kind: 'group', groupId: 'g-c', groupName: 'Skupina C' } },
+      { ...queued('q2', 3, 'Jozef Novák', 'Martin Tóth'), stage: { kind: 'playoff', round: 'semi', number: 2 } },
+    ];
+    expect(nextGames(card(table))).toEqual(['01 Ján Kováč proti Peter Horváth Skupina C', '02 Jozef Novák proti Martin Tóth Semifinále']);
+    cleanup();
+    const called = free({ queue: [{ ...queued('c1', 1, 'Ján Kováč', 'Peter Horváth', true), stage: { kind: 'playoff', round: 'final', number: 3 } }] });
+    expect(card(called).querySelector('.tv-court-stage')?.textContent).toBe('Finále');
+  });
+
+  it('DSH-007 item 2: a read without a stage line (an older server, or none) shows the card as before', () => {
+    const el = card(inPlay({ stage: null, refereeName: 'Martin Tóth' }));
+    expect(footer(el)).toEqual(['ROZHODCA: Martin Tóth']);
+    expect(el.querySelector('.tv-court-stage')).toBeNull();
+  });
+});

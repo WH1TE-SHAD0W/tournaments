@@ -45,6 +45,10 @@ overlap come later (#1114).
   upper limit; the list then reads "Vek 66 a viac".
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the new rule applies when players are suggested for a division.
+- Two divisions of the same sex may overlap in age (DIV-001 AC4); the save is accepted. A player whose age fits
+  both is suggested to the division with the narrower age range (on a tie, the one first by name) and is flagged as
+  fitting two divisions, so you can change it before you accept (DIV-002 AC5). The flag is in the suggestion the
+  server returns (`fitsTwo`); its mark on the review screen comes with the age timeline.
 
 ## Rename, split and merge
 - **Premenovať** changes the name only. The name must stay unique.

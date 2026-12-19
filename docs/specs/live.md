@@ -10,15 +10,18 @@ saved. Postgres is the only store; events leave with `NOTIFY` in the write's tra
 ## Requirements
 
 ### LIV-001 A tap is one transaction that writes the live state and sends the event
-- **Status:** implemented
-- **Delivered by:** #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`)
+- **Status:** accepted
+- **Delivered by:** #340 (`applyTap` in `apps/server/src/modules/scoring/tap.ts`); the timeout player of item 1 waits for its issue (#1086)
 - **Acceptance:**
   1. A tap updates the match's single `LiveMatchState` row (current set, points, first server,
-     timeout end, last tap sequence number) and, in the same transaction, issues `NOTIFY` on that
-     table's channel with the table's next sequence number.
+     timeout end, the player whose timeout runs (SCO-009 item 8), last tap sequence number) and, in
+     the same transaction, issues `NOTIFY` on that table's channel with the table's next sequence
+     number.
   2. If the transaction rolls back, no event is sent and the table's sequence number does not move.
   3. Individual points are not stored anywhere else.
 - **History:** 2026-12-14: imported from `docs/04-live-system.md`.
+  2026-12-18: owner's answer on #1086: the live state also holds the player whose timeout runs
+  (`timeout_player`, SCO-009 item 8). Item 1 changed; status back to accepted.
 
 ### LIV-002 Event shapes
 - **Status:** accepted

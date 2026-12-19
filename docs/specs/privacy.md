@@ -74,7 +74,7 @@ everything else is kept to the minimum and removed when no longer needed.
 
 ### PRV-005 Secrets are stored only as hashes and never leak
 - **Status:** accepted
-- **Delivered by:** AC1 (database scan) by #237 and #315; AC2 waits for its issue
+- **Delivered by:** AC1 (database scan) by #237 and #315, its PIN copy and item 4 by #1067; AC2 waits for its issue
 - **Acceptance:**
   1. Personal-link tokens and the registration key are stored only as hashes. The referee PIN is stored
      as a hash and, as the one documented exception, also as an encrypted copy (authenticated
@@ -84,12 +84,14 @@ everything else is kept to the minimum and removed when no longer needed.
   3. Logs and error reports (Sentry, PLT-006) never contain player names, tokens, keys or the PIN; a
      test sends a request with a token and a name and checks what is logged.
   4. The PIN leaves the server only in the response of the one admin endpoint of ADM-004 item 5
-     (`Cache-Control: no-store`, `401` or `403` for everyone else); it is in no public, referee, export,
+     (`Cache-Control: no-store`; `401` without a console session, `403` for an organiser of another
+     tournament or a referee or public request); it is in no public, referee, export,
      log, error or audit output.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §13. 2026-12-18: owner decision on #1067:
   the PIN also gets an encrypted copy; item 1 changed, item 4 added. Back to `accepted` if it was
   delivered. `context.md` §6 still says the PIN is stored only as a hash; it is human-owned and the
-  owner updates it.
+  owner updates it. 2026-12-18: item 4 says `403` for everyone with a session who may not see the PIN (owner's
+  answer on #1067).
 
 ### PRV-006 The hosting is allowed to hold this data
 - **Status:** accepted

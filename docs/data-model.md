@@ -43,6 +43,7 @@ work on the single stored tournament (the first by id, `lib/current-tournament.t
 | `settings` | text (JSON) | no | `'{}'` | settings object: `playerCap`, `waitlistEnabled`, `approvalMode`, `phoneEnabled`, `emailEnabled`, `matchFormats`, `standingsPoints`, `tiebreakOrder`, `queueDepth`, `noShowMinutes`, `tapToConfirm`, `targetGroupSize`, `groupCount` (`modules/tournament/validation.ts`) |
 | `registration_key_hash` | text | yes | | hash of the window key; not null = registration open (REG-001) |
 | `referee_pin_hash` | text | no | | hash of the shared referee PIN (SCO-001, ADM-004) |
+| `referee_pin_encrypted` | text | yes | | AES-256-GCM copy of the current PIN, key `PIN_ENCRYPTION_KEY` in `.env`; written with the hash and version; null when the PIN was set before the copy existed (ADM-004 item 4, PLT-013, PRV-005) |
 | `pin_version` | integer | no | `1` | raised on every PIN change; older referee cookies stop working |
 | `owner_id` | text | yes | | the organiser who owns it → `user.id` (restrict); null until the server's next start gives the migrated tournament to the first `.env` account (ADM-013) |
 

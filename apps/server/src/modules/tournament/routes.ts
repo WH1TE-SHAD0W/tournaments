@@ -9,6 +9,7 @@ import {
   StaleTournamentError,
   tournamentVersion,
   refereePinIsSet,
+  revealRefereePin,
 } from './service.js';
 import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
@@ -57,6 +58,14 @@ export function createTournamentRoutes(db: Db) {
     .get('/', async (c) => {
       // #1029: under `/api/admin/t/:tournamentId/tournament` the checked row of the route's tournament.
       return c.json(view(routeTournament(c) ?? (await getOrCreateTournament(db))));
+    })
+
+    // ADM-004 item 5: the current referee PIN, only on an explicit "Show PIN" (never part of the read above).
+    // Same guard as every route here: the old mount is platform admins only, the scoped one the owner and platform admins.
+    .get('/pin', async (c) => {
+      const pin = await revealRefereePin(db, actorOf(c), routeTournamentId(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json({ pin }, 200);
     })
 
     // Admin update of the details, settings, registration window and referee PIN (validated, idempotent, audited)

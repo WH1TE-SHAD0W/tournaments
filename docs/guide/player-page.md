@@ -31,5 +31,10 @@ has no table yet (it may be dealt and called at once); every 3 seconds while the
 the page is following a table. If a refresh fails, or the last answer is more than two minutes old,
 the page and the banner say the information may be old. The page keeps the last answer on screen.
 
+**Your QR code (Tvoj QR kód).** Near the bottom of the page a card shows your QR code for the buffet (BUF-008).
+Show it at the buffet: the buffet volunteer scans it to confirm your food. It holds only your player id, never
+your personal link. Turn your screen brightness up so it scans easily. If the page could not load your id, the
+card says the code cannot be shown; reload the page.
+
 **If the link is no longer valid** (for example your registration was removed), the page says the link is not
 valid. Ask at the desk.

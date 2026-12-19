@@ -1,0 +1,140 @@
+/* The players screen in the AI Studio style (#1117), ported from the turnajový manažér design (components/PlayersView.tsx):
+   the roster card, its toolbar band, the table head, 56 px rows, round initials, status badges and the category chip.
+   Scoped under .admin-players, so the other screens that share players.css keep their look. The design's hex colours are
+   replaced by theme variables; its 32-40 px controls stay at the 44 px touch target. */
+.admin-players .admin-panel {
+  overflow: hidden;
+  border-radius: 12px;
+  padding: 0;
+  background: var(--surface);
+}
+
+/* Toolbar band: search, category filter, import and add, with a hairline under it (design: px-6 pt-5 pb-4). */
+.admin-players .admin-player-toolbar {
+  gap: 10px;
+  margin: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 25%);
+  padding: 20px 24px 16px;
+}
+/* Search and filter on the left, import and add together on the right (the design's two groups). */
+.admin-players .admin-player-toolbar { justify-content: flex-start; }
+.admin-players .admin-player-toolbar > button:first-of-type { margin-left: auto; }
+.admin-players .admin-search { flex: 1 1 210px; max-width: 280px; height: 46px; border-radius: 8px; padding: 0 12px; }
+.admin-players .admin-search svg { width: 16px; height: 16px; }
+.admin-players .admin-select-wrap select { min-width: 180px; border-radius: 8px; padding-left: 12px; font-size: 14px; }
+.admin-players .admin-player-toolbar .admin-secondary-button,
+.admin-players .admin-player-toolbar .admin-primary-button { border-radius: 8px; padding: 0 16px; font-size: 13px; }
+.admin-players .admin-player-toolbar .admin-secondary-button { font-weight: 600; }
+.admin-players .admin-player-toolbar .admin-primary-button { font-weight: 700; }
+
+/* The parts between the toolbar and the table keep the card's inset. They are named one by one: a dialog's fixed
+   backdrop is also a child of the card and must keep covering the whole screen. */
+.admin-players .admin-panel > :is(.admin-review, .admin-players-notice, .admin-bulk-bar, .admin-player-form, .admin-players-error, .admin-form-error, .admin-players-status, .admin-empty-state) { margin-left: 24px; margin-right: 24px; }
+.admin-players .admin-panel > .admin-player-toolbar + * { margin-top: 14px; }
+.admin-players .admin-panel > .admin-player-toolbar + .admin-dialog-backdrop { margin-top: 0; }
+/* The waiting players and the duplicates: the design's diagnostics lines under the toolbar, in a quieter type. */
+.admin-players .admin-review-heading { font-size: 13px; }
+.admin-players .admin-review-quiet { font-size: 12px; }
+
+/* The bulk bar: the design's orange band (border, 10 % tint, orange count). */
+.admin-players .admin-bulk-bar {
+  border-color: color-mix(in srgb, var(--primary), transparent 65%);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary), transparent 90%);
+}
+.admin-players .admin-bulk-selected { color: var(--accent-text); font-size: 13px; }
+
+/* Table: mono uppercase head with wide tracking, 56 px rows split by hairlines, a soft hover. */
+.admin-players .admin-table-scroll { margin-top: 8px; border-top: 1px solid color-mix(in srgb, var(--border), transparent 25%); }
+.admin-players .admin-data-table th {
+  height: 42px;
+  padding: 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 25%);
+  font: 600 10px var(--font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.admin-players .admin-data-table td {
+  height: 56px;
+  padding: 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 45%);
+  font-size: 13px;
+}
+.admin-players .admin-data-table th:first-child,
+.admin-players .admin-data-table td:first-child { padding-left: 14px; }
+.admin-players .admin-data-table th:last-child,
+.admin-players .admin-data-table td:last-child { padding-right: 20px; }
+.admin-players .admin-data-table tbody tr { transition: background-color 120ms; }
+.admin-players .admin-data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2), transparent 40%); }
+.admin-players .admin-data-table tbody tr[aria-selected='true'] { background: color-mix(in srgb, var(--primary), transparent 95%); }
+.admin-players .admin-data-table td:nth-child(3) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* The player cell: 32 px round initials, coloured by status, and the name (struck through once withdrawn). */
+.admin-players .admin-player-cell { gap: 12px; }
+.admin-players .admin-player-cell strong { font-size: 13px; font-weight: 600; }
+.admin-players .admin-avatar {
+  width: 32px;
+  height: 32px;
+  border-color: color-mix(in srgb, var(--border), var(--foreground) 6%);
+  color: var(--accent-text);
+  background: var(--surface-2);
+  font: 700 10.5px var(--font-mono);
+}
+.admin-players .admin-avatar-pending,
+.admin-players .admin-avatar-waitlist { border-color: color-mix(in srgb, var(--warning), transparent 65%); color: color-mix(in srgb, var(--warning), var(--foreground) 35%); background: color-mix(in srgb, var(--warning), transparent 90%); }
+.admin-players .admin-avatar-withdrawn { border-color: color-mix(in srgb, var(--danger), transparent 70%); color: color-mix(in srgb, var(--danger), var(--foreground) 30%); background: color-mix(in srgb, var(--danger), transparent 90%); }
+.admin-players .admin-player-withdrawn strong { color: var(--muted-foreground); text-decoration: line-through; }
+
+/* Status badges (design: Aktívny neutral, Čaká amber, Odhlásený rose). */
+.admin-players .admin-status-pill { min-height: 24px; border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 600; }
+.admin-players .admin-status-pending,
+.admin-players .admin-status-waitlist {
+  border-color: color-mix(in srgb, var(--warning), transparent 60%);
+  color: color-mix(in srgb, var(--warning), var(--foreground) 35%);
+  background: color-mix(in srgb, var(--warning), transparent 90%);
+}
+.admin-players .admin-status-withdrawn {
+  border-color: color-mix(in srgb, var(--danger), transparent 65%);
+  color: color-mix(in srgb, var(--danger), var(--foreground) 30%);
+  background: color-mix(in srgb, var(--danger), transparent 90%);
+}
+
+/* The category chip (design: a small bordered chip with the category's name). */
+.admin-players .admin-division-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  min-height: 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--primary), transparent 65%);
+  border-radius: 6px;
+  padding: 0 8px;
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--primary), transparent 90%);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+/* Row actions: the design's rounded 8 px outline buttons, side by side at the right. */
+.admin-players .admin-row-actions { white-space: nowrap; }
+.admin-players .admin-row-actions .admin-secondary-button { margin-left: 6px; border-radius: 8px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+
+.admin-players .admin-table-footer { margin: 0; padding: 12px 24px 16px; }
+.admin-players .admin-players-status { min-height: 200px; }
+
+@media (max-width: 760px) {
+  .admin-players .admin-player-toolbar { padding: 16px; }
+  /* The toolbar stacks in a column here, so the search box must not grow along it (its basis would become its height). */
+  .admin-players .admin-search { flex: 0 0 auto; max-width: none; }
+  .admin-players .admin-player-toolbar > button:first-of-type { margin-left: 0; }
+  .admin-players .admin-panel > :is(.admin-review, .admin-players-notice, .admin-bulk-bar, .admin-player-form, .admin-players-error, .admin-form-error, .admin-players-status, .admin-empty-state) { margin-left: 16px; margin-right: 16px; }
+  .admin-players .admin-table-footer { padding: 12px 16px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-players .admin-data-table tbody tr { transition: none; }
+}
+
+/* The empty state (no players, nothing matches the search): the design's centred note with generous space. */
+.admin-players .admin-panel > .admin-empty-state { padding: 48px 0; text-align: center; }

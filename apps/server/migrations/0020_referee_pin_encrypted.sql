@@ -1,0 +1,1 @@
+ALTER TABLE "tournaments" ADD COLUMN "referee_pin_encrypted" text;

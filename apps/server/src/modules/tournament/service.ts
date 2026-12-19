@@ -9,6 +9,7 @@ import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standings
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
+import { decryptSecretCopy, encryptSecretCopy } from '../../lib/secret-copy.js';
 
 const scryptAsync = promisify(scrypt);
 
@@ -190,10 +191,16 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     if (input.refereePin !== undefined) {
+      // ADM-004 items 4 and 10: hash, copy and version change together in this transaction; the old copy is not kept.
       updateData.refereePinHash = refereePinHash;
+      updateData.refereePinEncrypted = encryptSecretCopy('referee-pin', tournamentId, input.refereePin);
       updateData.pinVersion = beforeState.pinVersion + 1;
     } else {
-      if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;
+      if (input.refereePinHash !== undefined) {
+        // A hash set directly has no matching copy: the old one would show a PIN that no longer signs in.
+        updateData.refereePinHash = input.refereePinHash;
+        updateData.refereePinEncrypted = null;
+      }
       if (input.pinVersion !== undefined) updateData.pinVersion = input.pinVersion;
     }
 
@@ -239,6 +246,31 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       ...afterState,
       rawRegistrationKey,
     };
+  });
+}
+
+/**
+ * ADM-004 items 5, 7 and 9: the current referee PIN of one tournament, read from its encrypted copy for the console's
+ * "Show PIN" action. No PIN set: `404 PIN_NOT_SET`. A PIN without a readable copy (set before the copy existed, or the
+ * key in `.env` changed): `409 PIN_COPY_UNAVAILABLE`; the referees' sign-in with that PIN keeps working. Each PIN shown
+ * writes an audit entry, in the same transaction as the read, that names who, which tournament and when, never the PIN.
+ */
+export async function revealRefereePin(db: Db, actorWho: string, tournamentIdInput?: string): Promise<string> {
+  return await db.transaction(async (tx) => {
+    const tournamentId = tournamentIdInput ?? (await getOrCreateTournament(tx as unknown as Db)).id;
+    const [row] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+    if (!row) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    if (!refereePinIsSet(row)) throw new AppError(404, ERROR_CODES.PIN_NOT_SET);
+    const pin = decryptSecretCopy('referee-pin', tournamentId, row.refereePinEncrypted);
+    if (pin === null) throw new AppError(409, ERROR_CODES.PIN_COPY_UNAVAILABLE);
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: 'tournament.referee_pin_show',
+      tournamentId,
+      before: null,
+      after: { version: row.pinVersion },
+    });
+    return pin;
   });
 }
 

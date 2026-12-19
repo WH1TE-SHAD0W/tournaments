@@ -169,15 +169,15 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     await db.delete(players).where(and(eq(players.tournamentId, ids.a), ne(players.id, playerA.id)));
   });
 
-  it('ADM-011 AC4: an organiser\'s request about a tournament they do not own is 404 NOT_FOUND, the same as an unknown id', async () => {
+  it('ADM-011 AC4: an organiser\'s request about a tournament they do not own is 403 FORBIDDEN, an unknown id 404 (owner\'s answer, 2026-12-18)', async () => {
     const foreign = await asOwnerA(`/t/${ids.b}/players`);
     const unknown = await asOwnerA('/t/neznamy123/players');
-    expect(foreign.status).toBe(404);
+    expect(foreign.status).toBe(403);
     expect(unknown.status).toBe(404);
-    expect(await foreign.json()).toEqual(await unknown.json());
+    expect(await foreign.json()).toEqual({ code: 'FORBIDDEN' });
     // Writes too: nothing is created in B.
     const before = await db.select().from(players).where(eq(players.tournamentId, ids.b));
-    expect((await asOwnerA(`/t/${ids.b}/players`, json({ name: 'Peter Novák', age: 30, sex: 'M' }))).status).toBe(404);
+    expect((await asOwnerA(`/t/${ids.b}/players`, json({ name: 'Peter Novák', age: 30, sex: 'M' }))).status).toBe(403);
     expect(await db.select().from(players).where(eq(players.tournamentId, ids.b))).toHaveLength(before.length);
     // Without a session: 401.
     expect((await consoleApp.request(`/api/admin/t/${ids.a}/players`)).status).toBe(401);
@@ -216,8 +216,8 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     expect((await at(`/api/admin/t/${ids.a}/divisions`, ownerA)).status).toBe(200);
     for (const path of [`/api/admin/t/${ids.b}/players`, `/api/admin/t/${ids.b}/divisions`]) {
       const res = await at(path, ownerA);
-      expect(res.status, path).toBe(404);
-      expect(await res.json()).toEqual({ code: 'NOT_FOUND' });
+      expect(res.status, path).toBe(403);
+      expect(await res.json()).toEqual({ code: 'FORBIDDEN' });
     }
     expect((await at(`/api/admin/t/${ids.b}/players`, platformAdmin)).status).toBe(200);
   });

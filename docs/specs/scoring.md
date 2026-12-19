@@ -169,12 +169,14 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   rules of item 1 settled by default (2026-12-17).
 
 ### SCO-009 Timeout
-- **Status:** implemented
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 by #1076 (`player` on start, `timeout_used_a/b`, `/timeout/remove` with audit `timeout.remove`; the per-player button and its confirmations in `ScoringScreen.tsx`, `ControlSheet.tsx`, `use-timeout.ts`; the used timeout on the public table and the TV, `PlayerMarks.tsx`, `TvTableCard.tsx`; the `tvTimeoutIcon` setting, `TvSettingsPanel.tsx`)
+- **Status:** accepted
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 by #1076 (`player` on start, `timeout_used_a/b`, `/timeout/remove` with audit `timeout.remove`; the per-player button and its confirmations in `ScoringScreen.tsx`, `ControlSheet.tsx`, `use-timeout.ts`; the used timeout on the public table and the TV, `PlayerMarks.tsx`, `TvTableCard.tsx`; the `tvTimeoutIcon` setting, `TvSettingsPanel.tsx`); the timeout view of item 1 on the TV card and the public table page, and item 8, wait for their issue (#1086)
 - **Acceptance:**
   1. Each player's card has its own timeout button (SCO-005 item 5). After a confirmation that names
      the player, it starts a one-minute countdown for that player, shown full-screen on the referee's
-     phone and on that table's TV card.
+     phone. While it runs, that table's TV card (DSH-007 item 2) and its public table card on the
+     Tables tab (DSH-002 item 3) switch to a timeout view; they return to the normal view when the
+     countdown ends, is cancelled (item 2) or the timeout is taken back (item 5).
   2. The countdown can be cancelled early.
   3. The timeout's end time exists only in the live state, set from the server clock.
   4. Each player has one timeout per match. Once it is started, the button is greyed and the server
@@ -188,6 +190,12 @@ panels, never by typing numbers. One device scores a match at a time; every chan
      timeout-icon setting is on (ADM-002 item 1). The icon is a generic timeout symbol, never the WTT
      name, logo or artwork.
   7. Undo (SCO-008) takes back points and sets only; it never takes back a timeout.
+  8. The live state records whose timeout runs: `live_match_states.timeout_player`, nullable, `A` or
+     `B` (a check constraint refuses any other value). `/timeout/start` sets it to the named player;
+     `/timeout/cancel` and `/timeout/remove` set it to null; once `timeout_end` has passed it is
+     ignored. The public table snapshot (`GET /api/public/tables` and `/tables/:id`) carries it as
+     `current.timeoutPlayer`: `"A"`, `"B"` or null, null whenever no timeout runs (none started,
+     cancelled, taken back, or `timeout_end` passed). It is a public field, not personal data.
 - **Default:** (item 4) the used timeouts are stored on the match as `matches.timeout_used_a` and
   `matches.timeout_used_b`, boolean, not null, default false; the start request names the player
   (`A` or `B`), and one without it is refused with `400` `VALIDATION_ERROR`. Starting, cancelling and
@@ -203,6 +211,12 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   stays one minute. The columns go on the match table, migrated before the 27 Dec freeze. The setting
   that controls the TV icon (default on, a settings key), the request field and the version rule settled by default
   (2026-12-18). 2026-12-18: implemented by #1076.
+  2026-12-18: owner's answers on #1086: while a timeout runs, the TV card and the public table card
+  switch to a timeout view, back to normal when the countdown ends, is cancelled or the timeout is
+  taken back (item 1 changed); the server records whose timeout runs in the new nullable column
+  `live_match_states.timeout_player` (`A`/`B`, check constraint), public as `current.timeoutPlayer`
+  (item 8 added), migrated before the 27 Dec freeze. Status back to accepted. Sound and how a
+  timeout is started or cancelled are unchanged (out of scope).
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted

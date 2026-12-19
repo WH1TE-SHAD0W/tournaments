@@ -238,7 +238,9 @@ jobs:
           # Two different throwaway secrets, generated per run; values are never printed.
           BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
           REFEREE_COOKIE_SECRET="$(openssl rand -hex 32)"
-          COMMON_ENV="-e NODE_ENV=production -e PORT=3000 -e DATABASE_URL=$DATABASE_URL -e APP_ORIGIN=https://ci.example.test -e BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET -e REFEREE_COOKIE_SECRET=$REFEREE_COOKIE_SECRET"
+          # PLT-013: production refuses to start without the PIN copy key.
+          PIN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          COMMON_ENV="-e NODE_ENV=production -e PORT=3000 -e DATABASE_URL=$DATABASE_URL -e APP_ORIGIN=https://ci.example.test -e BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET -e REFEREE_COOKIE_SECRET=$REFEREE_COOKIE_SECRET -e PIN_ENCRYPTION_KEY=$PIN_ENCRYPTION_KEY"
           # Same order as compose: migrate first (one-off, must exit 0), then app.
           docker run --rm --network host $COMMON_ENV tournaments:ci node apps/server/dist/db/migrate.js
           docker run -d --name app --network host $COMMON_ENV tournaments:ci

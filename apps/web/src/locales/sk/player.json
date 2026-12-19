@@ -92,5 +92,13 @@
   },
   "footer": {
     "series": "RALLY. TURNAJOVÁ SÉRIA"
+  },
+  "qr": {
+    "eyebrow": "BUFET",
+    "heading": "Tvoj QR kód",
+    "imageLabel": "QR kód hráča pre bufet",
+    "brightness": "Pri skenovaní zvýš jas obrazovky.",
+    "note": "Ukáž tento kód pri bufete.",
+    "unavailable": "QR kód sa teraz nedá zobraziť. Skús obnoviť stránku."
   }
 }
