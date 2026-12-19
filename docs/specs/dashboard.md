@@ -253,8 +253,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#913)
+- **Status:** implemented
+- **Delivered by:** #913 (all items: `apps/web/src/features/start/StartPage.tsx`, `apps/web/src/features/start/useShowcase.ts`, tests `apps/web/src/features/start/__tests__/showcase.test.tsx`, `e2e/showcase.spec.ts`)
 - **Acceptance:**
   1. Default: the showcase is the start page `/` (DSH-008) itself, as a short stack of full-screen
      sections, one idea each. No new route.
@@ -280,4 +280,4 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-19: added for #913. The owner asked for the defaults ("do only defaults, then we may
   change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
   (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
-  build. Items 1, 2, 5 and 7 settled by default, 2026-12-19.
+  build. Items 1, 2, 5 and 7 settled by default, 2026-12-19. 2026-12-19: all items delivered by #913.

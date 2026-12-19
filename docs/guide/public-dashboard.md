@@ -4,8 +4,13 @@ For everyone at the venue. The public site needs no login. It shows full names o
 (DSH-001, PRV-001). This page covers the Stoly, Zápasy, Skupiny, Play-off and Hráč tabs.
 
 **The start page and the tournament list.** `/` is the start page: it says in Slovak what the app does and
-needs no login (DSH-008). **Zoznam turnajov** opens `/turnaje`, and **Pre organizátorov** opens the organisers'
-sign-in (`/admin/sign-in`). `/turnaje` lists every tournament that is not archived, with its name, venue and
+needs no login (DSH-008). It is a showcase in seven full-screen sections (DSH-013): the hero, registration by QR
+code, tap-to-score, live everywhere, groups to bracket, running the day, and a closing section. Step through them
+with the arrows at the bottom of the screen, the keyboard's arrow keys (Left or Up back, Right or Down on), or by
+scrolling or swiping; the dots show which section is on screen and jump to any of them. **Zoznam turnajov** in the
+hero opens `/turnaje`; the closing section links to **Turnaje naživo** (`/turnaje`), **Návod na použitie**
+(`/navod`) and **Pre organizátorov**, the organisers' sign-in (`/admin/sign-in`). The pictures are samples with
+made-up names; the page loads no tournament data. `/turnaje` lists every tournament that is not archived, with its name, venue and
 date, newest first (DSH-009). Tapping a row opens that tournament's public site on its Stoly tab
 (`/t/<id>/tables`). With no tournament the page says "Zatiaľ tu nie sú žiadne turnaje." The list is read when
 the page opens; reload it to see a new tournament.
@@ -24,7 +29,7 @@ sign-in with this tournament already chosen). On a phone they are in one **Prihl
 everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
 says it is being prepared until the buffet sign-in is added.
 
-**The "How to use it" page.** **Návod na použitie** on the start page opens `/navod` (DSH-011): three numbered
+**The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
 walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
 is the same for every tournament, needs no login and loads no data.
 
