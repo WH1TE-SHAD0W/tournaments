@@ -133,6 +133,7 @@ export async function startMatch(
           pointsB: initial.player2CurrentPoints,
           firstServer: input.firstServer,
           timeoutEnd: null,
+          timeoutPlayer: null,
           lastTapSeq: 0,
           undoHistory: null,
         })
@@ -140,7 +141,7 @@ export async function startMatch(
           target: liveMatchStates.matchId,
           set: {
             currentSet: 1, pointsA: 0, pointsB: 0, firstServer: input.firstServer,
-            timeoutEnd: null, lastTapSeq: 0, undoHistory: null, updatedAt: now,
+            timeoutEnd: null, timeoutPlayer: null, lastTapSeq: 0, undoHistory: null, updatedAt: now,
           },
         });
 

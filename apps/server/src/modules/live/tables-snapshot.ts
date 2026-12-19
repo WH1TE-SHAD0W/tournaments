@@ -75,6 +75,7 @@ async function readTables<T>(
           firstServer: liveMatchStates.firstServer,
           startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
+          timeoutPlayer: liveMatchStates.timeoutPlayer,
           timeoutUsedA: matches.timeoutUsedA,
           timeoutUsedB: matches.timeoutUsedB,
           yellowCardA: matches.yellowCardA,

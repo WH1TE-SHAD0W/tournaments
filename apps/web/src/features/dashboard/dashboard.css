@@ -273,3 +273,14 @@
 .player-mark-card.mark-red { background: var(--danger); }
 .player-mark-timeout { display: inline-flex; color: var(--muted-foreground); }
 .player-mark-timeout svg { width: .9em; height: .9em; }
+
+/*
+ * DSH-002 item 3 (#1086): the timeout view on a table card, composed from the card's own parts: the set line
+ * (`table-set`, here with the TimerReset icon and "ODDYCHOVÝ ČAS"), the countdown in the table number's type in the
+ * accent, and the name of the player who took it; the match block with the score stays below it.
+ */
+.table-timeout-view { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.table-timeout-view .table-set { display: inline-flex; align-items: center; gap: 5px; }
+.table-timeout-view .table-set svg { width: 13px; height: 13px; color: var(--primary); }
+.table-timeout-left { color: var(--primary); font: 750 22px 'Geist Mono', monospace; }
+.table-timeout-who { flex-basis: 100%; font-weight: 650; }

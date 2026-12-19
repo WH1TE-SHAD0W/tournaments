@@ -337,3 +337,49 @@ describe('SCO-009 items 4 to 7: one timeout per player, taken back on a mis-tap,
     }
   });
 });
+
+describe('SCO-009 item 8 (#1086): the live row holds whose timeout runs', () => {
+  it('SCO-009 item 8: start sets timeout_player to the player; cancel clears it', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      expect((await send(f, 'start', body({ player: 'B' }), 'req-1086-s')).status).toBe(200);
+      expect(await live(f)).toMatchObject({ timeoutPlayer: 'B' });
+      expect((await send(f, 'cancel', body({ seq: 2 }), 'req-1086-c')).status).toBe(200);
+      expect(await live(f)).toMatchObject({ timeoutPlayer: null, timeoutEnd: null });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 item 8: with both timeouts used, taking back the running one ends it and clears the player; taking back the other leaves it running', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      // A used its timeout earlier (cancelled); B's countdown runs now.
+      expect((await send(f, 'start', body({ player: 'A' }), 'req-1086-a1')).status).toBe(200);
+      expect((await send(f, 'cancel', body({ seq: 2 }), 'req-1086-a2')).status).toBe(200);
+      expect((await send(f, 'start', body({ player: 'B', seq: 3 }), 'req-1086-b1')).status).toBe(200);
+      // Taking back A's (not running) leaves B's countdown and player as they are.
+      expect((await send(f, 'remove', body({ player: 'A', seq: 4 }), 'req-1086-a3')).status).toBe(200);
+      const still = await live(f);
+      expect(still.timeoutPlayer).toBe('B');
+      expect(still.timeoutEnd).not.toBeNull();
+      // Taking back B's ends it.
+      expect((await send(f, 'remove', body({ player: 'B', seq: 5 }), 'req-1086-b2')).status).toBe(200);
+      expect(await live(f)).toMatchObject({ timeoutPlayer: null, timeoutEnd: null });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('SCO-009 item 8: the column takes only A or B (check constraint)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      await expect(db.execute(sql`update live_match_states set timeout_player = 'C' where match_id = ${f.id}`)).rejects.toThrow();
+    } finally {
+      await cleanup();
+    }
+  });
+});

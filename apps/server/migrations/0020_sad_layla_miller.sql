@@ -1,0 +1,2 @@
+ALTER TABLE "live_match_states" ADD COLUMN "timeout_player" text;--> statement-breakpoint
+ALTER TABLE "live_match_states" ADD CONSTRAINT "live_match_states_timeout_player_check" CHECK ("live_match_states"."timeout_player" in ('A', 'B'));

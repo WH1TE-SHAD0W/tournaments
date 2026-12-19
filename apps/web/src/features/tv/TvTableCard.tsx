@@ -64,6 +64,27 @@ function TvTimeout({ leftMs }: { leftMs: number }) {
   );
 }
 
+/**
+ * The timeout view (SCO-009 item 1, DSH-007 item 2, #1086): while a player's timeout runs, the card's body shows who
+ * took it, the countdown in large type and the score, as the referee's phone does full screen. Composed (ADR 0015) from
+ * the card's own parts: the "ODDYCHOVÝ ČAS" countdown row (`tv-duration`, the TimerReset icon), the name in the
+ * player-name type, the two player rows with their points and the sets row's total.
+ */
+function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
+  const { t } = useTranslation('tv');
+  const left = formatElapsed(leftMs);
+  return (
+    <div className="tv-timeout-view" role="timer" aria-label={t('table.timeout.viewLabel', { name, left })}>
+      <div className="tv-duration tv-card-timeout">
+        <TimerReset aria-hidden="true" />
+        <span>{t('table.timeout.title')}</span>
+        <strong>{left}</strong>
+      </div>
+      <span className="tv-player-name tv-timeout-who">{t('table.timeout.who', { name })}</span>
+    </div>
+  );
+}
+
 type CurrentMatch = NonNullable<PublicTable['current']>;
 
 /** ms from an ISO stamp to `to`, or null when the stamp is missing or unreadable. */
@@ -189,6 +210,8 @@ export function TvTableCard({
   const setElapsed = running ? sinceStamp(setStamp, now) : null;
   const matchElapsed = running ? sinceStamp(current.matchStartedAt ?? null, now) : null;
   const unknown = t('table.duration.unknown');
+  // DSH-007 item 2 (#1086): whose timeout runs. A read without it (an older server) keeps the countdown row in the card.
+  const timeoutSide = timeoutLeft !== null && (current.timeoutPlayer === 'A' || current.timeoutPlayer === 'B') ? current.timeoutPlayer : null;
   const pill =
     current.bestOf === 3
       ? t('table.bestOf3')
@@ -197,6 +220,32 @@ export function TvTableCard({
         : current.bestOf === 7
           ? t('table.bestOf7')
           : null;
+  if (timeoutSide !== null && timeoutLeft !== null) {
+    const who = (timeoutSide === 'A' ? current.playerA : current.playerB) ?? t('table.unknownPlayer');
+    return (
+      <article className="tv-court-card tv-active-session tv-court-timeout" data-table-id={table.id} data-state="timeout" aria-label={label}>
+        <div className="tv-court-top">
+          <span>{label}</span>
+          {pill && <span className="tv-game-pill">{pill}</span>}
+        </div>
+        <TvTimeoutView leftMs={timeoutLeft} name={who} />
+        <div className="tv-player-row">
+          <span className="tv-player-name">{nameFirst ?? t('table.unknownPlayer')}</span>
+          <strong>{pointsFirst}</strong>
+        </div>
+        <div className="tv-player-row">
+          <span className="tv-player-name">{nameSecond ?? t('table.unknownPlayer')}</span>
+          <strong>{pointsSecond}</strong>
+        </div>
+        <div className="tv-set-history">
+          <span>{t('table.sets')}</span>
+          <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
+        </div>
+        {nextGames}
+      </article>
+    );
+  }
+
   return (
     <article
       className={`tv-court-card ${finished ? '' : 'tv-active-session'}`}

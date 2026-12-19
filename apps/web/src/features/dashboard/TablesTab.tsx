@@ -1,11 +1,27 @@
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, LayoutGrid, Wifi } from 'lucide-react';
+import { CircleAlert, LayoutGrid, TimerReset, Wifi } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { tableDisplay } from '@/features/player/player-model';
 import { dashboardKeys, fetchTables } from './public-api';
 import { tableCardView, type TableCardView } from './tables-model';
 import { PlayerMarks } from './PlayerMarks';
 import { usePublicLive } from './usePublicLive';
+import { formatElapsed } from '@/features/referee/server-clock';
+import { timeoutLeftMs, tvClockOffset } from '@/features/tv/tv-clock';
+
+/**
+ * The page's clock in server time (DSH-002 item 3, #1086), read once a second like the TV's (`useClock` in TvScreen):
+ * a timeout's countdown ticks from it. The offset comes from the tables read (tv-clock.ts).
+ */
+function useServerNow(): number {
+  const [now, setNow] = useState(() => Date.now() + tvClockOffset());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() + tvClockOffset()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
 
 const STATE_CLASS = { in_play: 'live', free: 'available', out_of_service: 'out' } as const;
 
@@ -25,6 +41,8 @@ export function TablesTab() {
   });
   const { refetch } = list;
   const live = usePublicLive(() => void refetch({ cancelRefetch: false }));
+  const views = (list.data ?? []).map((table) => tableCardView(table, table.current ? live.get(table.current.matchId) : undefined));
+  const now = useServerNow();
 
   if (list.isPending) {
     return <p className="tab-state" role="status">{t('tables.loading')}</p>;
@@ -54,16 +72,15 @@ export function TablesTab() {
   return (
     <section className="tables-tab" aria-label={t('tabs.tables')}>
       <ul className="table-view-grid">
-        {tables.map((table) => {
-          const view = tableCardView(table, table.current ? live.get(table.current.matchId) : undefined);
-          return <li key={table.id} className="table-view-item"><TableCard view={view} /></li>;
-        })}
+        {views.map((view) => (
+          <li key={view.id} className="table-view-item"><TableCard view={view} now={now} /></li>
+        ))}
       </ul>
     </section>
   );
 }
 
-function TableCard({ view }: { view: TableCardView }) {
+function TableCard({ view, now }: { view: TableCardView; now: number }) {
   const { t } = useTranslation('dashboard');
   const table = tableDisplay(view.label);
   const tableName = table?.hasWord ? table.text : t('match.table', { label: table?.text ?? view.label });
@@ -71,6 +88,9 @@ function TableCard({ view }: { view: TableCardView }) {
   const playing = view.status === 'in_play';
   const current = view.current;
   const next = view.next;
+  // DSH-002 item 3 (#1086): while a timeout runs the match block becomes the timeout view (who, the countdown, the score).
+  const timeoutLeft = current?.timeout ? timeoutLeftMs(current.timeout.endsAt, now) : null;
+  const timeoutName = current?.timeout ? ((current.timeout.side === 'A' ? current.playerA : current.playerB) ?? t('match.unknownPlayer')) : '';
   return (
     <article
       className={`table-card ${playing ? 'table-card-live' : ''}`}
@@ -85,6 +105,20 @@ function TableCard({ view }: { view: TableCardView }) {
           {t(`tables.status.${view.status}`)}
         </span>
       </div>
+      {current && timeoutLeft !== null && (
+        <div
+          className="table-timeout-view"
+          role="timer"
+          aria-label={t('tables.timeout.label', { name: timeoutName, left: formatElapsed(timeoutLeft) })}
+        >
+          <span className="table-set">
+            <TimerReset aria-hidden="true" />
+            {t('tables.timeout.title')}
+          </span>
+          <strong className="table-timeout-left">{formatElapsed(timeoutLeft)}</strong>
+          <span className="table-timeout-who">{timeoutName}</span>
+        </div>
+      )}
       {current ? (
         <div className="table-current" data-match-id={current.matchId}>
           <div className="table-match-player">

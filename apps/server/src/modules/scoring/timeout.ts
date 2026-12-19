@@ -77,27 +77,34 @@ export async function applyTimeout(
     const player = input.player;
 
     let timeoutEnd: Date | null;
+    // SCO-009 item 8 (#1086): whose timeout runs; null when none does.
+    let timeoutPlayer: 'A' | 'B' | null = running ? m.timeout_player : null;
     if (action === 'start') {
       // One timeout per player per match, and one countdown at a time (SCO-009 items 1, 4).
       if (!player || running || usedBefore[player]) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       timeoutEnd = new Date(now.getTime() + TIMEOUT_DURATION_MS);
+      timeoutPlayer = player;
       used[player] = true;
     } else if (action === 'cancel') {
       // A cancelled timeout stays used (SCO-009 item 4).
       if (previous === null) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       timeoutEnd = null;
+      timeoutPlayer = null;
     } else {
-      // Taking back a mis-tapped timeout (SCO-009 item 5): only a used one. A running countdown is that player's when
-      // the other player has not used theirs; then it ends too. With both used, the countdown is left as it is.
+      // Taking back a mis-tapped timeout (SCO-009 item 5): only a used one. A running countdown ends too when it is that
+      // player's (SCO-009 item 8). A row from before the column (no player) falls back to the old rule: the countdown is
+      // that player's when the other player has not used theirs.
       if (!player || !usedBefore[player]) throw new MatchConflictError(matchId, ERROR_CODES.INVALID_STATE);
       used[player] = false;
       const other = player === 'A' ? 'B' : 'A';
-      timeoutEnd = running && !usedBefore[other] ? null : previous;
+      const theirs = running && (m.timeout_player !== null ? m.timeout_player === player : !usedBefore[other]);
+      timeoutEnd = theirs ? null : previous;
+      if (theirs) timeoutPlayer = null;
     }
 
     await tx
       .update(liveMatchStates)
-      .set({ timeoutEnd, lastTapSeq: input.seq, updatedAt: now })
+      .set({ timeoutEnd, timeoutPlayer, lastTapSeq: input.seq, updatedAt: now })
       .where(eq(liveMatchStates.matchId, matchId));
     await tx
       .update(matches)

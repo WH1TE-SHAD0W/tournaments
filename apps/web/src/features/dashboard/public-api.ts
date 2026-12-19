@@ -1,3 +1,4 @@
+import { recordServerDate } from '@/features/tv/tv-clock';
 import type {
   PublicFixture,
   PublicMatches,
@@ -72,7 +73,10 @@ export async function fetchTableIds(signal?: AbortSignal): Promise<string[]> {
  * queue (names and the called flag). Public fields only: full names, never age or sex (PRV-001).
  */
 export async function fetchTables(signal?: AbortSignal): Promise<PublicTableSnapshot[]> {
+  const sentAt = Date.now();
   const res = await api.api.public.tables.$get({}, { init: { signal } });
+  // DSH-002 item 3 (#1086): a timeout counts down in server time, from the answer's Date header (as the TV does).
+  recordServerDate(res.headers?.get?.('date'), sentAt, Date.now());
   if (!res.ok) throw new Error('tables');
   const body = (await res.json()) as { tables: PublicTableSnapshot[] };
   return body.tables;

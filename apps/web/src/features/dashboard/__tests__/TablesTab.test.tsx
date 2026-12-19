@@ -213,3 +213,31 @@ describe('DSH-002 AC2: the cards and used timeouts of the match in play', () => 
     expect(el.querySelectorAll('.player-marks')).toHaveLength(0);
   });
 });
+
+describe('DSH-002 item 3 (#1086): the public table card switches to a timeout view while a timeout runs', () => {
+  it('DSH-002 item 3: the card names who took the timeout, counts down and keeps the score', async () => {
+    const ends = new Date(Date.now() + 40_000).toISOString();
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: { ...playing, timeoutEndsAt: ends, timeoutPlayer: 'A' } })] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    const view = within(item).getByRole('timer');
+    expect(view.textContent).toContain('ODDYCHOVÝ ČAS');
+    expect(view.querySelector('.table-timeout-who')?.textContent).toBe('Mária Kováčová');
+    expect(view.querySelector('.table-timeout-left')?.textContent).toMatch(/^00:(39|40)$/);
+    expect(view.getAttribute('aria-label')).toMatch(/^Oddychový čas: Mária Kováčová, zostáva 00:(39|40)$/);
+    // The score stays readable below: names with the sets won and the points of the set in play.
+    expect(item.querySelector('.table-current')?.textContent).toContain('SET 2 · 7 : 5');
+  });
+
+  it('DSH-002 item 3: no timeout view without a running timeout, once it ended, or without a player (an older server)', () => {
+    const past = new Date(Date.now() - 1_000).toISOString();
+    const soon = new Date(Date.now() + 30_000).toISOString();
+    expect(tableCardView(table({ status: 'in_play', current: playing }) as never, undefined).current?.timeout).toBeNull();
+    expect(tableCardView(table({ status: 'in_play', current: { ...playing, timeoutEndsAt: soon } }) as never, undefined).current?.timeout).toBeNull();
+    // The model keeps the end; the card shows the view only while the end is ahead of the clock.
+    expect(tableCardView(table({ status: 'in_play', current: { ...playing, timeoutEndsAt: past, timeoutPlayer: 'B' } }) as never, undefined).current?.timeout).toEqual({ side: 'B', endsAt: past });
+    // A live score that cancelled the timeout wins over the read.
+    const live = { match: 'm1', sets: [1, 0] as [number, number], points: [7, 5] as [number, number], server: 'A' as const, setIndex: 1, timeoutEndsAt: null };
+    expect(tableCardView(table({ status: 'in_play', current: { ...playing, timeoutEndsAt: soon, timeoutPlayer: 'B' } }) as never, live).current?.timeout).toBeNull();
+  });
+});

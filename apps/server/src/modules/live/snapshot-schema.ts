@@ -25,6 +25,12 @@ export const publicTableMatchSchema = z.strictObject({
   setIndex: z.number().int(),
   server: z.enum(['A', 'B']),
   timeoutEndsAt: z.string().nullable(),
+  /**
+   * SCO-009 item 8, DSH-002 item 3, DSH-007 item 2 (#1086): the player whose timeout runs now ('A' or 'B'), null when
+   * none runs (also once `timeoutEndsAt` has passed). The screens show the timeout view while it is set. Public: not
+   * personal. Optional for an older server.
+   */
+  timeoutPlayer: z.enum(['A', 'B']).nullable().optional(),
   /** The referee's typed name saved on the match (start or the latest referee takeover); null when none was typed. */
   refereeName: z.string().nullable(),
   /**
