@@ -160,6 +160,14 @@ const CASES = [
   ["developer", "shell", `git -C wt commit -am "feat: x"${TRAILER}${TRAILER}`, A],
   ["developer", "shell", 'git commit -m "docs: name the `' + CO + '` line"', D, "guard-only"],
   ["developer", "shell", "git commit --amend --no-edit", A],
+  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\n\n${CO} A <a@x>\nEOF\n)"`, A],
+  ["developer", "shell", `git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"`, D, "guard-only"],
+  ["developer", "shell", `git commit --message="feat: x" --message="${CO} A"`, A],
+  // only the commit's own message counts: not an echo before it, nor another commit's trailer
+  ["developer", "shell", `echo "${CO} A" && git commit -m "feat: x"`, D, "guard-only"],
+  ["developer", "shell", `git commit -m a && git commit -m b -m "${CO} A"`, D, "guard-only"],
+  ["developer", "shell", `git commit -m a -m "${CO} A"; git commit -m b -m "${CO} B"`, A],
+  ["developer", "shell", 'git commit -m "feat: x`n`n' + CO + ' A"', A],
   ["developer", "shell", `python3 - <<'EOF'\ns = '\`git commit -m "x"\`'\nEOF`, A, "guard-only"],
   ["developer", "shell", `cat <<'EOF' | git commit -F -\nfeat: x\nEOF`, D, "guard-only"],
   // reviewer: read-only shell
