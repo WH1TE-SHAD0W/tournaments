@@ -3,15 +3,73 @@
     "eyebrow": "STOLNÝ TENIS · TURNAJE",
     "title": "Turnaje v stolnom tenise na jednom mieste",
     "lead": "Rally vedie jednodňový turnaj od registrácie po finále: hráči sa prihlásia cez QR kód, rozhodcovia zapisujú skóre na mobile a výsledky, skupiny aj pavúk vidí každý naživo na mobile alebo na televízore v hale.",
-    "points": {
-      "label": "Čo Rally robí",
-      "register": "Registrácia cez QR kód a osobný odkaz pre každého hráča",
-      "score": "Zapisovanie skóre ťuknutím, so späť a oddychovým časom",
-      "live": "Živé stoly, zápasy, tabuľky skupín a pavúk play-off"
-    },
     "tournaments": "Zoznam turnajov",
     "organisers": "Pre organizátorov",
-    "guide": "Návod na použitie"
+    "guide": "Návod na použitie",
+    "showcase": {
+      "label": "Čo Rally robí",
+      "nav": "Prechádzanie sekcií",
+      "previous": "Predchádzajúca sekcia",
+      "next": "Ďalšia sekcia",
+      "goTo": "Sekcia {{index}} zo {{count}}: {{title}}",
+      "position": "{{index}} / {{count}}",
+      "hint": "Ďalej šípkami alebo posunutím",
+      "register": {
+        "eyebrow": "REGISTRÁCIA",
+        "title": "Prihlásenie cez QR kód",
+        "text": "Hráč v hale naskenuje QR kód, vyplní krátky formulár a dostane osobný odkaz. Na ňom vždy nájde svoju skupinu, ďalší zápas a stôl.",
+        "demoName": "Lucia Szabová",
+        "demoStatus": "Registrácia prijatá",
+        "demoLink": "Osobný odkaz",
+        "demoGroup": "Skupina B · ďalší zápas na stole 2"
+      },
+      "score": {
+        "eyebrow": "ROZHODCOVIA",
+        "title": "Skóre ťuknutím",
+        "text": "Rozhodca zapisuje body na mobile veľkými tlačidlami. Späť vráti posledný krok, oddychový čas sa odpočítava a aplikácia sama ponúkne koniec setu aj zápasu.",
+        "demoServe": "Podáva",
+        "demoUndo": "Späť",
+        "demoTimeout": "Oddychový čas",
+        "demoHome": "Jozef Horváth",
+        "demoAway": "Ján Varga"
+      },
+      "live": {
+        "eyebrow": "NAŽIVO",
+        "title": "Naživo všade",
+        "text": "Stoly, zápasy, tabuľky skupín aj pavúk sa menia hneď po každom bode, na mobile divákov aj na televízore v hale.",
+        "demoTable": "Stôl 3",
+        "demoLive": "Naživo",
+        "demoNext": "Ďalší: Lucia Szabová – Zuzana Balážová",
+        "demoHome": "Mária Kováčová",
+        "demoAway": "Katarína Molnárová"
+      },
+      "bracket": {
+        "eyebrow": "SKUPINY A PAVÚK",
+        "title": "Od skupín po finále",
+        "text": "Vyrovnané skupiny, v ktorých hrá každý s každým, potom pavúk na jeden prehratý zápas so zápasom o 3. miesto.",
+        "demoGroup": "Skupina A",
+        "demoPoints": "Body",
+        "demoFinal": "Finále",
+        "demoThird": "O 3. miesto",
+        "demoFirst": "Peter Novák",
+        "demoSecond": "Zuzana Balážová",
+        "demoThirdPlace": "Martin Tóth"
+      },
+      "admin": {
+        "eyebrow": "ORGANIZÁTOR",
+        "title": "Celý deň pod kontrolou",
+        "text": "Administrácia a tabuľa stolov riadia rady zápasov, vyvolávanie hráčov a opravy skóre. Na konci export výsledkov a diplomy pre prvých troch.",
+        "demoControl": "Tabuľa stolov",
+        "demoExport": "Export výsledkov",
+        "demoDiplomas": "Diplomy"
+      },
+      "closing": {
+        "eyebrow": "VYSKÚŠAJTE",
+        "title": "Pozrite sa, ako to funguje",
+        "text": "Otvorte turnaje naživo, prečítajte si návod alebo sa prihláste ako organizátor.",
+        "tournaments": "Turnaje naživo"
+      }
+    }
   },
   "list": {
     "eyebrow": "VEREJNÉ TURNAJE",
