@@ -205,7 +205,8 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
   await page.goto('/admin/t/t1/setup');
   await expect(page.getByLabel('NÁZOV TURNAJA')).toHaveValue('Rally Open');
   await expect(page.getByText('PIN zatiaľ nie je nastavený.')).toBeVisible();
-  await expect(page.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeVisible();
+  // ADM-004 item 11 e: no warning box while no PIN is set (the button reads "Uložiť PIN").
+  await expect(page.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeHidden();
 
   const pin = page.getByLabel('SPOLOČNÝ PIN ROZHODCOV');
   await expect(pin).toHaveAttribute('inputmode', 'numeric');
@@ -223,7 +224,16 @@ test('ADM-004 AC1-AC2: the admin sets the referee PIN, a change asks first, and 
   // A PIN is set now: a change asks for a confirmation first and sends nothing until it is confirmed.
   await expect(page.getByText('PIN je nastavený.', { exact: false })).toBeVisible();
   await pin.fill('51830276');
-  await page.getByRole('button', { name: /^Uložiť PIN$/ }).click();
+  // ADM-004 item 11 d: with a PIN set the button reads "Zmeniť PIN"; on the phone the first tap shows the warning only.
+  const change = page.getByRole('button', { name: 'Zmeniť PIN', exact: true });
+  if (phone) {
+    await change.tap();
+    await expect(page.getByRole('tooltip').filter({ hasText: 'Zmena PIN-u odhlási všetkých rozhodcov naraz' })).toBeVisible();
+    expect(sent).toHaveLength(1);
+    await change.tap();
+  } else {
+    await change.click();
+  }
   await expect(page.getByText('Naozaj zmeniť PIN?')).toBeVisible();
   expect(sent).toHaveLength(1);
   await page.getByRole('button', { name: 'Áno, zmeniť PIN', exact: true }).click();
