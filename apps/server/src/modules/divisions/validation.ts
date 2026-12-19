@@ -79,6 +79,7 @@ export const mergeDivisionsSchema = z.object({
 /**
  * The new division of a split: the create fields and limits without their defaults, so that a field left out still
  * takes the source division's value (the service fills it), as before #1208. The age check sees the create defaults.
+ * Keep its fields and limits in step with `createDivisionSchema`.
  */
 export const splitNewDivisionSchema = z.object({
   id: z.string().min(1),
