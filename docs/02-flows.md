@@ -17,7 +17,7 @@
 5. Everyone goes into the shared pool (REG-006).
 
 ## Admin console
-- Tournament setup: name, date, venue, divisions, match format per stage and round, table list (4 to 10), tiebreakers, registration settings (ADM-002, TAB-001).
+- Tournament setup: name, date, venue, divisions, match format per stage and round, table numbers (2 to 10, picked as numbered buttons), tiebreakers, registration settings (ADM-002, TAB-001).
 - Players: list, search, edit, withdraw, merge duplicates, bulk import, export, move between divisions, delete a player's data on request (ADM-003, REG-004, REG-007, PRV-004).
 - Referees: set and change the shared PIN, 4 to 8 digits. Changing it signs every referee out (ADM-004, SCO-001 AC2).
 - Divisions and groups: suggested splits from the pool, start a division, group size or count, random shuffle, pre-assigned and pinned players, swap, move, preview, lock (DIV-002 to DIV-008).

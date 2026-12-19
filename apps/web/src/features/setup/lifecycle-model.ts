@@ -1,5 +1,5 @@
 import type { DivisionFormatRecord } from './setup-api';
-import type { TableRow } from './tables-model';
+import { missingTables, type TableRow } from './tables-model';
 
 export type LifecycleStatus = 'Draft' | 'Running' | 'Completed';
 export type LifecycleKind = 'start' | 'complete';
@@ -10,13 +10,8 @@ export const TARGET_STATUS: Record<LifecycleKind, LifecycleStatus> = { start: 'R
 /** The status a change of this kind needs before it, as the server checks it. */
 export const SOURCE_STATUS: Record<LifecycleKind, LifecycleStatus> = { start: 'Draft', complete: 'Running' };
 
-/** The fewest tables an event has (TAB-001; the tables panel keeps the same floor). */
-export const MIN_TABLES = 4;
-
-/** Tables still missing to reach the floor: 0 when there are enough. */
-export function missingTables(count: number): number {
-  return Math.max(0, MIN_TABLES - count);
-}
+/** The fewest tables an event has and the tables still missing to reach it: the tables panel's floor (TAB-001, MIN_TABLES). */
+export { MIN_TABLES, missingTables } from './tables-model';
 
 /**
  * The facts the screen has, each one only when it was read in this check: `null` means it was not read (the read failed or

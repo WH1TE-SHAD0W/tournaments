@@ -4,7 +4,7 @@ For the status at the top of the setup screen, **Nastavenie** (ADM-002 item 2). 
 
 ## Start
 1. **Spustiť turnaj** asks first. The dialog says the status changes from Koncept to Prebieha.
-2. Before the dialog answers, it reads the tables, the categories and the status again (**Overuje sa…**, and the confirm is off meanwhile). It then lists what is still missing: fewer than 4 tables (**Chýbajú 2 stoly.**), **Rozhodcovia nemajú PIN.** or **Ešte nie je spustená žiadna kategória.** These are warnings only: you can still start.
+2. Before the dialog answers, it reads the tables, the categories and the status again (**Overuje sa…**, and the confirm is off meanwhile). It then lists what is still missing: fewer than 2 tables (**Chýba 1 stôl.**), **Rozhodcovia nemajú PIN.** or **Ešte nie je spustená žiadna kategória.** These are warnings only: you can still start.
    If one of the reads fails, the dialog names it (**Stoly sa nepodarilo overiť.**) and offers **Overiť znova**. The warning for that fact is then not shown, because nothing was read. You can still confirm.
 3. The focus starts on **Zrušiť**. Escape also cancels; nothing is changed until you confirm.
 

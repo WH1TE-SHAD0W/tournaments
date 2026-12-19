@@ -168,7 +168,7 @@ describe('RUL-012 & TAB-007: a group plays all its matches on one table', () => 
   it('TAB-007 AC7: deleting a table clears its groups\' table and they are assigned again and dealt', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
-      // Five tables (the minimum to delete one is more than four); group A waits on t5 with nothing dealt yet.
+      // Five tables (more than the minimum of two, so one can be deleted); group A waits on t5 with nothing dealt yet.
       const w = await world(db, ['t1', 't2', 't3', 't4', 't5'], [{ size: 4, tableId: 't5' }]);
       await db.update(tables).set({ status: 'out_of_service' }).where(eq(tables.id, 't5'));
       await tablesService.deleteTable(db, 't5', 'admin1@example.test');

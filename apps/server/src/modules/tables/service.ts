@@ -13,7 +13,7 @@ import type { DbTransaction } from '../../lib/events.js';
 import type { Match } from '../scoring/schema.js';
 import { divisions } from '../divisions/schema.js';
 import { groups, groupMemberships } from '../divisions/group-schema.js';
-import { bergerRounds, sortTablesByLabel, swapBlockedHeads } from '@tournaments/rules';
+import { bergerRounds, MAX_TABLES, MIN_TABLES, sortTablesByLabel, swapBlockedHeads } from '@tournaments/rules';
 import type { QueuedMatch, QueueTable } from '@tournaments/rules';
 import { planDeal, type PlanGroup, type PlanMatch } from './deal-plan.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
@@ -879,7 +879,8 @@ export const tablesService = {
       const [countRow] = await tx.select({ count: count() }).from(tables).where(eq(tables.tournamentId, tournId));
       const currentCount = countRow?.count ?? 0;
 
-      if (currentCount >= 10) {
+      // TAB-001 item 1: at most MAX_TABLES tables.
+      if (currentCount >= MAX_TABLES) {
         throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tableCount');
       }
 
@@ -994,7 +995,8 @@ export const tablesService = {
       const [countRow] = await tx.select({ count: count() }).from(tables).where(eq(tables.tournamentId, table.tournamentId));
       const currentCount = countRow?.count ?? 0;
 
-      if (currentCount <= 4) {
+      // TAB-001 item 1: at least MIN_TABLES tables stay (2 since the owner request of 19 Dec 2026).
+      if (currentCount <= MIN_TABLES) {
         throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'tableCount');
       }
 

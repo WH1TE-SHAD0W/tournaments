@@ -14,8 +14,8 @@ Do these in order the day before the event or earlier. Each step links the page 
 
 1. **Name, venue and date.** Fill them in and press **Uložiť nastavenie**
    ([admin-tournament.md](admin-tournament.md)).
-2. **Tables.** In **POČET STOLOV**, add one table per physical table, labelled the way the hall labels them
-   (`Stôl 1`, `Stôl 2`, …). The event needs 4 to 10 ([admin-tables.md](admin-tables.md)).
+2. **Tables.** In **POČET STOLOV**, tap one number per physical table (**1**, **2**, …), numbered the way the hall
+   numbers them. The event needs 2 to 10 ([admin-tables.md](admin-tables.md)).
 3. **Referee PIN.** In **SPOLOČNÝ PIN ROZHODCOV**, type or generate 6 to 8 digits and press **Uložiť PIN**.
    **Zobraziť aktuálny PIN** shows it again when you hand it to the referees. Changing it later signs every referee out
    ([admin-tournament.md](admin-tournament.md)).
@@ -30,7 +30,7 @@ Do these in order the day before the event or earlier. Each step links the page 
    **Kategórie** ([divisions-and-groups.md](divisions-and-groups.md)).
 8. **Open registration** in **Registrácia hráčov** and print the QR code ([registration.md](registration.md)).
 9. **Start the tournament** with **Spustiť turnaj** when play begins. The dialog warns about anything missing (fewer
-   than 4 tables, no PIN, no division started) but lets you go on ([admin-lifecycle.md](admin-lifecycle.md)).
+   than 2 tables, no PIN, no division started) but lets you go on ([admin-lifecycle.md](admin-lifecycle.md)).
 
 ## What the screen shows
 From top to bottom: the tournament's status (**Koncept**, **Prebieha** or **Ukončený**) with the start or

@@ -127,7 +127,7 @@ test('ADM-002 AC2: a draft asks before it starts, the safe button has the focus,
   const dialog = page.getByRole('dialog', { name: 'Spustiť turnaj?' });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zrušiť' })).toBeFocused();
-  await expect(dialog.getByText('Chýbajú 4 stoly.')).toBeVisible();
+  await expect(dialog.getByText('Chýbajú 2 stoly.')).toBeVisible();
   await expect(dialog.getByText(/Rozhodcovia nemajú PIN/)).toBeVisible();
   await expect(dialog.getByText('Ešte nie je spustená žiadna kategória.')).toBeVisible();
   // Tab stays inside the dialog.

@@ -86,6 +86,37 @@ describe('TAB-001 & PLT-001: tables routes', () => {
     } finally { await cleanup(); }
   }, 60000);
 
+  it('TAB-001 AC1: deleting is refused at the minimum of 2 tables and allowed at 3', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app } = await setup(db, 3);
+      expect((await call(app, 'DELETE', '/tbl-3')).status).toBe(200);
+      expect(await call(app, 'DELETE', '/tbl-2')).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
+      expect((await db.select().from(tables)).map((t) => t.id).sort()).toEqual(['tbl-1', 'tbl-2']);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC1: adding is allowed from 2 tables up to 10 and refused at 10', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app } = await setup(db, 2);
+      for (let k = 3; k <= 10; k++) expect((await call(app, 'POST', '/', { label: String(k) })).status).toBe(201);
+      expect(await call(app, 'POST', '/', { label: '11' })).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', field: 'tableCount' } });
+      expect(await db.select().from(tables)).toHaveLength(10);
+    } finally { await cleanup(); }
+  }, 60000);
+
+  it('TAB-001 AC1: a table with a queued match is not removed even above the minimum', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const { app } = await setup(db, 3);
+      await db.insert(divisions).values({ id: 'div-q', tournamentId: 'current', name: 'Muži 18–35' });
+      await db.insert(matches).values({ id: 'm-q', divisionId: 'div-q', stage: 'group', round: 1, tableId: 'tbl-3', status: 'called', bestOf: 3 });
+      expect(await call(app, 'DELETE', '/tbl-3')).toMatchObject({ status: 409, body: { code: 'MATCH_LOCKED' } });
+      expect(await db.select().from(tables)).toHaveLength(3);
+    } finally { await cleanup(); }
+  }, 60000);
+
   it('TAB-001 AC1 & LIV-002 AC2: a label or status change sends an event on the table, a no-change patch does not', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {

@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { TablesPanel } from '../TablesPanel';
-import { tablesKey } from '../tables-api';
 
 // Synthetic table labels and ids only. The fake answers the way the server's /api/admin/tables routes do; a test can
 // replace any answer with a refusal or a lost answer ('network') through `override`. Every X-Request-ID is recorded.
@@ -17,7 +16,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const refusal = (status: number, code: string, field?: string) => json(status, field ? { code, field } : { code });
 const row = (id: string, label: string, status: Row['status'] = 'free'): Row => ({ id, tournamentId: 'current', label, status, eventSeq: 0 });
 
-function fakeTables(initial: Row[], override?: Override) {
+function fakeTables(initial: Row[], override?: Override, busy: Set<string> = new Set()) {
   const rows = [...initial];
   const seen: Seen[] = [];
   let made = 0;
@@ -34,6 +33,20 @@ function fakeTables(initial: Row[], override?: Override) {
       const forced = override?.(entry, rows);
       if (forced === 'network') throw new TypeError('network down');
       if (forced) return forced;
+      // The control room board (TAB-006): each table with its live match and queue; `busy` tables have a waiting match.
+      if (method === 'GET' && url.pathname.endsWith('/board')) {
+        return json(200, {
+          tables: rows.map((r) => ({
+            id: r.id,
+            label: r.label,
+            status: r.status,
+            seq: 0,
+            current: null,
+            queue: busy.has(r.id) ? [{ matchId: `m-${r.id}`, position: 0, called: false, playerA: null, playerB: null, version: 1 }] : [],
+            groups: [],
+          })),
+        });
+      }
       if (method === 'GET') return json(200, rows);
       if (method === 'POST') {
         if (rows.length >= 10) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
@@ -44,16 +57,12 @@ function fakeTables(initial: Row[], override?: Override) {
       const id = url.pathname.split('/').pop() ?? '';
       const index = rows.findIndex((r) => r.id === id);
       if (index < 0) return refusal(404, 'NOT_FOUND');
-      if (method === 'PATCH') {
-        rows[index] = { ...rows[index], label: (body as { label: string }).label };
-        return json(200, rows[index]);
-      }
-      if (rows.length <= 4) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
+      if (rows.length <= 2) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
       rows.splice(index, 1);
       return json(200, { success: true });
     }),
   );
-  return { seen, rows };
+  return { seen, rows, busy };
 }
 
 function renderPanel() {
@@ -66,14 +75,14 @@ function renderPanel() {
   return client;
 }
 
-const labelInputs = () => screen.queryAllByLabelText(/NÁZOV STOLA/).map((el) => (el as HTMLInputElement).value);
-const addInput = () => screen.getByLabelText('NÁZOV NOVÉHO STOLA') as HTMLInputElement;
-const renameButtons = () => screen.getAllByRole('button', { name: 'Premenovať' });
-const fourTables = () => [row('t1', 'Stôl 1'), row('t2', 'Stôl 2'), row('t3', 'Stôl 3'), row('t4', 'Stôl 4')];
-const tenTables = () => Array.from({ length: 10 }, (_, i) => row(`t${i + 1}`, `Stôl ${i + 1}`));
-const LOST = 'Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Stlačte tlačidlo znova; odošle sa rovnaká žiadosť a zmena sa nepoužije dvakrát.';
+const pick = (label: string) => screen.getByRole('button', { name: `Stôl ${label}` });
+const pressed = (label: string) => pick(label).getAttribute('aria-pressed');
+const numbered = (n: number) => Array.from({ length: n }, (_, i) => row(`t${i + 1}`, String(i + 1)));
+const writes = (seen: Seen[]) => seen.filter((s) => s.method !== 'GET');
+const LOST = 'Odpoveď nedorazila, takže nevieme, či sa zmena uložila. Ťuknite na stôl znova; odošle sa rovnaká žiadosť a zmena sa nepoužije dvakrát.';
+const MIN_REASON = 'Podujatie musí mať aspoň 2 stoly, preto sa stôl nedá odstrániť.';
 
-describe('TAB-001 AC1: the tables panel', () => {
+describe('TAB-001 AC1: the tables picker', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('sk');
   });
@@ -82,413 +91,250 @@ describe('TAB-001 AC1: the tables panel', () => {
     vi.unstubAllGlobals();
   });
 
-  it('TAB-001 AC1: from 0 tables says the event is not ready and how many are missing, and still offers adding', async () => {
+  it('TAB-001 AC1: shows square number buttons 1 to 10 in order, each with its number as text; the existing tables are selected', async () => {
+    fakeTables([row('a', '3'), row('b', '1')]);
+    renderPanel();
+    await screen.findByText('2 stoly');
+    const list = screen.getByRole('list', { name: 'Čísla stolov' });
+    const buttons = Array.from(list.querySelectorAll('button'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(buttons.every((b) => b.classList.contains('admin-table-pick'))).toBe(true);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true', 'false', 'false', 'false', 'false', 'false', 'false', 'false']);
+    // Selected: the orange primary button; unselected: the outline button.
+    expect(pick('1')).toHaveClass('admin-primary-button');
+    expect(pick('2')).toHaveClass('admin-secondary-button');
+    expect(screen.queryByText('Premenovať')).toBeNull();
+    expect(screen.queryByLabelText('NÁZOV NOVÉHO STOLA')).toBeNull();
+  });
+
+  it('TAB-001 AC1: the count line counts the selected tables in the Slovak plural forms; under 2 it says how many are missing', async () => {
     fakeTables([]);
     renderPanel();
-    expect(await screen.findByText('Podujatie nie je pripravené. Chýbajú ešte 4 stoly.')).toBeInTheDocument();
-    expect(screen.getByText('0 stolov')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pridať stôl' })).toBeEnabled();
-  });
-
-  it('TAB-001 AC1: with 2 tables it says 2 are missing, and 1 table uses the singular form', async () => {
-    fakeTables([row('a', 'Stôl 1'), row('b', 'Stôl 2')]);
+    expect(await screen.findByText('0 stolov')).toBeInTheDocument();
+    expect(screen.getByText('Podujatie nie je pripravené. Chýbajú ešte 2 stoly.')).toBeInTheDocument();
+    cleanup();
+    fakeTables([row('a', '1')]);
     renderPanel();
-    expect(await screen.findByText('Podujatie nie je pripravené. Chýbajú ešte 2 stoly.')).toBeInTheDocument();
-    expect(screen.getByText('2 stoly')).toBeInTheDocument();
-  });
-
-  it('TAB-001 AC1: one table is "1 stôl" with 3 missing', async () => {
-    fakeTables([row('a', 'Stôl 1')]);
+    expect(await screen.findByText('1 stôl')).toBeInTheDocument();
+    expect(screen.getByText('Podujatie nie je pripravené. Chýba ešte 1 stôl.')).toBeInTheDocument();
+    cleanup();
+    fakeTables(numbered(5));
     renderPanel();
-    expect(await screen.findByText('Podujatie nie je pripravené. Chýbajú ešte 3 stoly.')).toBeInTheDocument();
-    expect(screen.getByText('1 stôl')).toBeInTheDocument();
-  });
-
-  it('TAB-001 AC1: 4 tables are ready and nothing is missing; the count reads "stoly" for 4', async () => {
-    fakeTables(fourTables());
-    renderPanel();
-    expect(await screen.findByText('4 stoly')).toBeInTheDocument();
+    expect(await screen.findByText('5 stolov')).toBeInTheDocument();
     expect(screen.queryByText(/Podujatie nie je pripravené/)).toBeNull();
   });
 
-  it('TAB-001 AC1: labels are listed in natural order: "Stôl 2" before "Stôl 10"', async () => {
-    fakeTables([row('a', 'Stôl 10'), row('b', 'Stôl 2'), row('c', 'Stôl 1'), row('d', 'Stôl 3')]);
+  it('TAB-001 AC1: selecting number k adds the table labelled "k" with a request id; the button turns selected and the count goes up', async () => {
+    const { seen } = fakeTables(numbered(2));
     renderPanel();
-    await screen.findByDisplayValue('Stôl 1');
-    expect(labelInputs()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 10']);
+    await screen.findByText('2 stoly');
+    fireEvent.click(pick('4'));
+    expect(await screen.findByText('Pridaný stôl: 4.')).toBeInTheDocument();
+    expect(writes(seen)).toEqual([expect.objectContaining({ method: 'POST', body: { label: '4' } })]);
+    expect(writes(seen)[0].requestId).toBeTruthy();
+    await waitFor(() => expect(pressed('4')).toBe('true'));
+    expect(screen.getByText('3 stoly')).toBeInTheDocument();
   });
 
-  it('TAB-001 AC1: at 10 tables adding is disabled and the reason is visible as text', async () => {
-    fakeTables(tenTables());
+  it('TAB-001 AC1: deselecting a table removes it at once (no dialog); the button turns unselected and the count goes down', async () => {
+    const { seen, rows } = fakeTables(numbered(3));
     renderPanel();
-    expect(await screen.findByText('Podujatie má najviac 10 stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pridať stôl' })).toBeDisabled();
-    expect(addInput()).toBeDisabled();
-  });
-
-  it('TAB-001 AC1: at 4 tables removing is disabled and the reason is visible as text', async () => {
-    fakeTables(fourTables());
-    renderPanel();
-    expect(await screen.findByText('Podujatie musí mať aspoň 4 stoly, preto sa stôl nedá odstrániť.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Odstrániť stôl s názvom Stôl 1' })).toBeDisabled();
-  });
-
-  it('TAB-001 AC1: a table with a status other than free shows it as text and has no control for it', async () => {
-    fakeTables([row('a', 'Stôl 1', 'in_play'), row('b', 'Stôl 2', 'out_of_service'), row('c', 'Stôl 3'), row('d', 'Stôl 4')]);
-    renderPanel();
-    expect(await screen.findByText('Hrá sa')).toBeInTheDocument();
-    expect(screen.getByText('Mimo prevádzky')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mimo prevádzky|Hrá sa/ })).toBeNull();
-  });
-
-  it('TAB-001 AC1: a label equal to another table is warned about, and the save is still sent', async () => {
-    const { seen } = fakeTables(fourTables());
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Stôl 1' } });
-    expect(screen.getByText('Iný stôl má rovnaký názov. Uložiť sa dá, ale stoly sa potom nedajú rozlíšiť.')).toBeInTheDocument();
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Stôl 1.')).toBeInTheDocument();
-    expect(seen.some((s) => s.method === 'PATCH')).toBe(true);
-  });
-
-  it('TAB-001 AC1: removing asks first and names the table; cancel sends nothing', async () => {
-    const { seen } = fakeTables([...fourTables(), row('t5', 'Stôl 5')]);
-    renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Odstrániť stôl s názvom Stôl 5?')).toBeInTheDocument();
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Zrušiť' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zrušiť' }));
+    await screen.findByText('3 stoly');
+    fireEvent.click(pick('2'));
+    expect(await screen.findByText('Odstránený stôl: 2.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(seen.some((s) => s.method === 'DELETE')).toBe(false);
+    expect(writes(seen)).toEqual([expect.objectContaining({ method: 'DELETE', path: '/api/admin/tables/t2' })]);
+    expect(rows.map((r) => r.label)).toEqual(['1', '3']);
+    await waitFor(() => expect(pressed('2')).toBe('false'));
+    expect(screen.getByText('2 stoly')).toBeInTheDocument();
   });
 
-  it('TAB-001 AC1: confirming removal sends one delete with a request id and drops the row', async () => {
-    const { seen } = fakeTables([...fourTables(), row('t5', 'Stôl 5')]);
+  it('TAB-001 AC1: at the minimum of 2 the selected buttons stay selected, are aria-disabled with the reason, and a press sends nothing', async () => {
+    const { seen } = fakeTables(numbered(2));
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Odstránený stôl: Stôl 5.')).toBeInTheDocument();
-    const deletes = seen.filter((s) => s.method === 'DELETE');
-    expect(deletes).toHaveLength(1);
-    expect(deletes[0].requestId).toBeTruthy();
-    await waitFor(() => expect(labelInputs()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 3', 'Stôl 4']));
+    await screen.findByText('2 stoly');
+    const one = pick('1');
+    expect(one).toHaveAttribute('aria-disabled', 'true');
+    expect(one).toHaveAttribute('aria-pressed', 'true');
+    expect(one).not.toBeDisabled(); // aria-disabled keeps focus and hover for the reason
+    const tip = document.getElementById(one.getAttribute('aria-describedby') ?? '');
+    expect(tip?.textContent).toBe(MIN_REASON);
+    expect(tip).not.toBeVisible();
+    fireEvent.click(one);
+    expect(tip).toBeVisible();
+    expect(writes(seen)).toEqual([]);
+    expect(pick('3')).not.toHaveAttribute('aria-disabled'); // adding is still on
   });
 
-  it('TAB-001 AC1: after a removal the focus goes to the add field, not to a disabled button', async () => {
-    fakeTables([...fourTables(), row('t5', 'Stôl 5')]);
+  it('TAB-001 AC1: the reason bubble opens on keyboard focus and on mouse hover, and Escape closes it', async () => {
+    fakeTables(numbered(2));
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Odstránený stôl: Stôl 5.')).toBeInTheDocument();
-    await waitFor(() => expect(document.activeElement).toBe(addInput()));
+    await screen.findByText('2 stoly');
+    const two = pick('2');
+    const tip = () => document.getElementById(two.getAttribute('aria-describedby') ?? '');
+    fireEvent.focus(two);
+    expect(tip()).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tip()).not.toBeVisible();
+    fireEvent.blur(two);
+    fireEvent.pointerEnter(two.parentElement as HTMLElement, { pointerType: 'mouse' });
+    expect(tip()).toBeVisible();
   });
 
-  it('TAB-001 AC1: a refused add at the limit (another admin added the tenth) says so, and the typed name stays', async () => {
-    fakeTables(Array.from({ length: 9 }, (_, i) => row(`t${i + 1}`, `Stôl ${i + 1}`)), (seen) =>
-      seen.method === 'POST' ? refusal(400, 'VALIDATION_ERROR', 'tableCount') : null,
+  it('TAB-001 AC1: at 10 tables the unselected buttons are off with the maximum as the reason (only the extra tables can be removed)', async () => {
+    const { seen } = fakeTables([...numbered(9), row('x', 'Hala B')]);
+    renderPanel();
+    await screen.findByText('10 stolov');
+    expect(pick('10')).toHaveAttribute('aria-disabled', 'true');
+    expect(document.getElementById(pick('10').getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Podujatie má najviac 10 stolov. Ak chcete pridať ďalší, najprv odstráňte jeden.',
     );
-    renderPanel();
-    const input = await screen.findByLabelText('NÁZOV NOVÉHO STOLA');
-    fireEvent.change(input, { target: { value: 'Stôl 10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Podujatie už má 10 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.')).toBeInTheDocument();
-    expect(input).toHaveValue('Stôl 10');
+    fireEvent.click(pick('10'));
+    expect(writes(seen)).toEqual([]);
   });
 
-  it('TAB-001 AC1: a refused remove at 4 tables (another admin removed one) says so and closes the dialog', async () => {
-    fakeTables([...fourTables(), row('t5', 'Stôl 5')], (seen) => (seen.method === 'DELETE' ? refusal(400, 'VALIDATION_ERROR', 'tableCount') : null));
+  it('TAB-001 AC1: a table with a match in play is off with its reason; one out of service can be removed', async () => {
+    fakeTables([row('a', '1', 'in_play'), row('b', '2', 'out_of_service'), row('c', '3')]);
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Podujatie musí mať aspoň 4 stoly, stôl sa neodstránil. Zoznam sa obnovil.')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await screen.findByText('3 stoly');
+    expect(pick('1')).toHaveAttribute('aria-disabled', 'true');
+    expect(document.getElementById(pick('1').getAttribute('aria-describedby') ?? '')?.textContent).toBe('Na stole sa práve hrá, preto sa nedá odstrániť.');
+    const out = screen.getByRole('button', { name: 'Stôl 2, mimo prevádzky' });
+    expect(out).not.toHaveAttribute('aria-disabled');
+    expect(out).toHaveAttribute('data-out', 'true');
+    expect(screen.getByText('Stôl s prerušovaným okrajom je mimo prevádzky.')).toBeInTheDocument();
   });
 
-  it('TAB-001 AC1: a table with a waiting or playing match is not removed, and the text says why', async () => {
-    fakeTables([...fourTables(), row('t5', 'Stôl 5')], (seen) => (seen.method === 'DELETE' ? refusal(409, 'MATCH_LOCKED', 'tableId') : null));
+  it('TAB-001 AC1: a table with matches waiting on it (from the board) is selected, off up front with its reason, and a press sends nothing', async () => {
+    const { seen } = fakeTables(numbered(3), undefined, new Set(['t3']));
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Odstrániť stôl s názvom Stôl 5' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Stôl sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByDisplayValue('Stôl 5')).toBeInTheDocument();
-  });
-
-  it('TAB-001 AC1: a table already removed (404) on rename: the message stays after the row leaves the list, and the typed text is dropped', async () => {
-    fakeTables(fourTables(), (seen, rows) => {
-      if (seen.method !== 'PATCH') return null;
-      rows.splice(rows.findIndex((r) => r.id === 't3'), 1); // another admin removed it
-      return refusal(404, 'NOT_FOUND');
-    });
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 3')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Stôl 33' } });
-    fireEvent.click(renameButtons()[2]);
-    expect(await screen.findByText('Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.')).toBeInTheDocument();
-    await waitFor(() => expect(labelInputs()).toEqual(['Stôl 1', 'Stôl 2', 'Stôl 4']));
-    expect(screen.getByText('Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.')).toBeInTheDocument();
-    expect(screen.queryByDisplayValue('Stôl 33')).toBeNull();
-  });
-
-  it('TAB-001 AC1: a session that ended is said so, and the add keeps the typed name', async () => {
-    fakeTables(fourTables(), (seen) => (seen.method === 'POST' ? refusal(401, 'UNAUTHORIZED') : null));
-    renderPanel();
-    const input = await screen.findByLabelText('NÁZOV NOVÉHO STOLA');
-    fireEvent.change(input, { target: { value: 'Stôl 5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Relácia skončila. Prihláste sa znova a zmenu skúste ešte raz.')).toBeInTheDocument();
-    expect(input).toHaveValue('Stôl 5');
-  });
-
-  it('TAB-001 AC1: a lost answer keeps the typed rename; the same untouched text is sent with the same request id', async () => {
-    let lose = true;
-    const { seen } = fakeTables(fourTables(), (entry) => (entry.method === 'PATCH' && lose ? 'network' : null));
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
-    expect(input).toHaveValue('Kurt 2');
-
-    fireEvent.click(renameButtons()[1]);
-    await waitFor(() => expect(seen.filter((s) => s.method === 'PATCH')).toHaveLength(2));
-    const [first, second] = seen.filter((s) => s.method === 'PATCH');
-    expect(first.requestId).toBeTruthy();
-    expect(second.requestId).toBe(first.requestId);
-
-    lose = false;
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 2.')).toBeInTheDocument();
-  });
-
-  it('TAB-001 AC1: a rename lost as "Kurt 2", saved as "Kurt 3", then "Kurt 2" again sends a new request id', async () => {
-    let lose = true;
-    const { seen } = fakeTables(fourTables(), (entry) =>
-      entry.method === 'PATCH' && lose && (entry.body as { label: string }).label === 'Kurt 2' ? 'network' : null,
+    await screen.findByText('3 stoly');
+    await waitFor(() => expect(pick('3')).toHaveAttribute('aria-disabled', 'true'));
+    expect(pressed('3')).toBe('true');
+    expect(document.getElementById(pick('3').getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Stôl má zápasy v rade alebo v hre, preto sa nedá odstrániť.',
     );
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
-    const lost = seen.filter((s) => s.method === 'PATCH')[0].requestId;
-
-    lose = false;
-    fireEvent.change(input, { target: { value: 'Kurt 3' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 3.')).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(within(input.closest('li') as HTMLElement).getByRole('button', { name: 'Premenovať' }));
-    await waitFor(() => expect(seen.filter((s) => s.method === 'PATCH')).toHaveLength(3));
-    const again = seen.filter((s) => s.method === 'PATCH')[2].requestId;
-    expect(again).toBeTruthy();
-    expect(again).not.toBe(lost);
+    expect(pick('2')).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(pick('3'));
+    expect(writes(seen)).toEqual([]);
   });
 
-  it('TAB-001 AC1: a lost add, the field cleared and the table removed by another admin, then the same label again sends a new request id', async () => {
-    let lose = true;
-    const { seen, rows } = fakeTables(fourTables(), (entry, list) => {
-      if (entry.method !== 'POST' || !lose) return null;
-      lose = false;
-      list.push(row('lost-1', 'Stôl 5')); // the server saved it; the answer was lost
-      return 'network';
-    });
-    renderPanel();
-    fireEvent.change(await screen.findByLabelText('NÁZOV NOVÉHO STOLA'), { target: { value: 'Stôl 5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
-    const lostId = seen.filter((s) => s.method === 'POST')[0].requestId;
-
-    rows.splice(rows.findIndex((r) => r.id === 'lost-1'), 1); // another admin removed it
-    fireEvent.change(addInput(), { target: { value: '' } });
-    fireEvent.change(addInput(), { target: { value: 'Stôl 5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Pridaný stôl: Stôl 5.')).toBeInTheDocument();
-    const posts = seen.filter((s) => s.method === 'POST');
-    expect(posts[1].requestId).toBeTruthy();
-    expect(posts[1].requestId).not.toBe(lostId);
-  });
-
-  it('TAB-001 AC1: a lost add at 10 tables keeps the add usable, and the same request replays the stored table once', async () => {
-    const replays = new Map<string, Row>();
-    let lose = true;
-    const { seen } = fakeTables(Array.from({ length: 9 }, (_, i) => row(`t${i + 1}`, `Stôl ${i + 1}`)), (entry, list) => {
-      if (entry.method !== 'POST') return null;
-      if (entry.requestId && replays.has(entry.requestId)) return json(201, replays.get(entry.requestId));
-      if (list.length >= 10) return refusal(400, 'VALIDATION_ERROR', 'tableCount');
-      const created = row(`new-${entry.requestId}`, (entry.body as { label: string }).label);
-      list.push(created);
-      if (entry.requestId) replays.set(entry.requestId, created);
-      if (lose) {
-        lose = false;
-        return 'network'; // stored, answer lost
+  it('TAB-001 AC1: a refusal the board did not foresee says why; the board is read again, the button turns off and keeps its focus', async () => {
+    const { seen, busy } = fakeTables(numbered(3), (s) => {
+      if (s.method === 'DELETE') {
+        busy.add('t3'); // a match was dealt to table 3 after the screen read the board
+        return refusal(409, 'MATCH_LOCKED', 'tableId');
       }
-      return json(201, created);
+      return null;
     });
     renderPanel();
-    fireEvent.change(await screen.findByLabelText('NÁZOV NOVÉHO STOLA'), { target: { value: 'Stôl 10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
-    await waitFor(() => expect(labelInputs()).toHaveLength(10));
-    expect(addInput()).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Pridať stôl' })).toBeEnabled();
+    await screen.findByText('3 stoly');
+    await waitFor(() => expect(seen.some((s) => s.path.endsWith('/board'))).toBe(true));
+    const three = pick('3');
+    three.focus();
+    fireEvent.click(three);
+    expect(await screen.findByText('Stôl 3 sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.')).toBeInTheDocument();
+    await waitFor(() => expect(pick('3')).toHaveAttribute('aria-disabled', 'true'));
+    expect(pick('3')).toBe(three); // not remounted
+    expect(document.activeElement).toBe(three);
+    expect(pressed('3')).toBe('true');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Pridaný stôl: Stôl 10.')).toBeInTheDocument();
-    const posts = seen.filter((s) => s.method === 'POST');
+  it('TAB-001 AC1: a refused remove at the minimum (another admin removed one) says so and the table stays', async () => {
+    fakeTables(numbered(3), (s, rows) => {
+      if (s.method === 'DELETE') {
+        rows.splice(0, 1);
+        return refusal(400, 'VALIDATION_ERROR', 'tableCount');
+      }
+      return null;
+    });
+    renderPanel();
+    await screen.findByText('3 stoly');
+    fireEvent.click(pick('3'));
+    expect(await screen.findByText('Podujatie musí mať aspoň 2 stoly, stôl sa neodstránil. Zoznam sa obnovil.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('2 stoly')).toBeInTheDocument());
+    expect(pressed('3')).toBe('true');
+  });
+
+  it('TAB-001 AC1 Default: a table whose label is not a number 1..10 is an extra outline button with its label that removes it, never renames it', async () => {
+    const { seen } = fakeTables([row('a', '1'), row('b', 'Stôl 2'), row('c', 'Hala B')]);
+    renderPanel();
+    await screen.findByText('3 stoly');
+    const others = screen.getByRole('list', { name: 'Ďalšie stoly' });
+    expect(Array.from(others.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Hala B', 'Stôl 2']);
+    expect(pressed('2')).toBe('false');
+    const hala = screen.getByRole('button', { name: 'Odstrániť stôl Hala B' });
+    expect(hala).toHaveClass('admin-secondary-button');
+    expect(hala).not.toHaveAttribute('aria-pressed');
+    fireEvent.click(hala);
+    expect(await screen.findByText('Odstránený stôl: Hala B.')).toBeInTheDocument();
+    expect(writes(seen)).toEqual([expect.objectContaining({ method: 'DELETE', path: '/api/admin/tables/c' })]);
+    expect(writes(seen).some((w) => w.method === 'PATCH')).toBe(false);
+  });
+
+  it('TAB-001 AC1: a lost answer says the change may be saved; pressing the same button again sends the same request id', async () => {
+    let lose = true;
+    const { seen } = fakeTables(numbered(2), (s) => {
+      if (s.method === 'POST' && lose) {
+        lose = false;
+        return 'network';
+      }
+      return null;
+    });
+    renderPanel();
+    await screen.findByText('2 stoly');
+    fireEvent.click(pick('5'));
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    await waitFor(() => expect(pick('5')).toHaveAttribute('aria-pressed', 'false'));
+    fireEvent.click(pick('5'));
+    expect(await screen.findByText('Pridaný stôl: 5.')).toBeInTheDocument();
+    const posts = writes(seen);
     expect(posts).toHaveLength(2);
     expect(posts[1].requestId).toBe(posts[0].requestId);
-    expect(labelInputs()).toHaveLength(10);
   });
 
-  it('TAB-001 AC1: a request still running (REQUEST_IN_PROGRESS) keeps its request id for the retry', async () => {
-    let first = true;
-    const { seen } = fakeTables(fourTables(), (entry) => {
-      if (entry.method !== 'PATCH' || !first) return null;
-      first = false;
-      return refusal(409, 'REQUEST_IN_PROGRESS');
+  it('TAB-001 AC1: after a lost answer a press of a different button sends a new request id', async () => {
+    let lose = true;
+    const { seen } = fakeTables(numbered(2), (s) => {
+      if (s.method === 'POST' && lose) {
+        lose = false;
+        return 'network';
+      }
+      return null;
     });
     renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Táto zmena sa ešte spracúva. Počkajte chvíľu a stlačte tlačidlo znova; odošle sa rovnaká žiadosť.')).toBeInTheDocument();
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 2.')).toBeInTheDocument();
-    const patches = seen.filter((s) => s.method === 'PATCH');
-    expect(patches[1].requestId).toBe(patches[0].requestId);
+    await screen.findByText('2 stoly');
+    fireEvent.click(pick('5'));
+    await screen.findByText(LOST);
+    fireEvent.click(pick('6'));
+    expect(await screen.findByText('Pridaný stôl: 6.')).toBeInTheDocument();
+    const posts = writes(seen);
+    expect(posts[1].requestId).not.toBe(posts[0].requestId);
   });
 
-  it('TAB-001 AC1: a gateway failure (522) keeps its request id for the retry and says the save may have happened', async () => {
-    let first = true;
-    const { seen } = fakeTables(fourTables(), (entry) => {
-      if (entry.method !== 'PATCH' || !first) return null;
-      first = false;
-      return refusal(522, 'INTERNAL_ERROR');
+  it('TAB-001 AC1: a rate limit is a refusal with its wait text, and the next press sends a new request id', async () => {
+    let limit = true;
+    const { seen } = fakeTables(numbered(2), (s) => {
+      if (s.method === 'POST' && limit) {
+        limit = false;
+        return new Response(JSON.stringify({ code: 'RATE_LIMITED' }), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '3' } });
+      }
+      return null;
     });
     renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 2.')).toBeInTheDocument();
-    const patches = seen.filter((s) => s.method === 'PATCH');
-    expect(patches[1].requestId).toBe(patches[0].requestId);
+    await screen.findByText('2 stoly');
+    fireEvent.click(pick('7'));
+    expect(await screen.findByText('Príliš veľa pokusov. Skúste to znova o 3 sekundy.')).toBeInTheDocument();
+    fireEvent.click(pick('7'));
+    expect(await screen.findByText('Pridaný stôl: 7.')).toBeInTheDocument();
+    const posts = writes(seen);
+    expect(posts[1].requestId).not.toBe(posts[0].requestId);
   });
 
-  it('TAB-001 AC1: a conflict gets its own text, the list is read again, and the retry sends a new request id', async () => {
-    let first = true;
-    const { seen } = fakeTables(fourTables(), (entry) => {
-      if (entry.method !== 'PATCH' || !first) return null;
-      first = false;
-      return refusal(409, 'CONFLICT');
-    });
+  it('TAB-001 AC1: a list that cannot be read says so and offers a retry', async () => {
+    fakeTables([], (s) => (s.method === 'GET' ? json(500, { code: 'INTERNAL_ERROR' }) : null));
     renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Zmenu sa nepodarilo uložiť, lebo medzitým prišla iná zmena. Zoznam sa obnovil; skontrolujte ho a skúste znova.')).toBeInTheDocument();
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 2.')).toBeInTheDocument();
-    const patches = seen.filter((s) => s.method === 'PATCH');
-    expect(patches[1].requestId).not.toBe(patches[0].requestId);
-  });
-
-  it('TAB-001 AC1: a rate limit is a refusal with its own wait text, and the retry sends a new request id', async () => {
-    let first = true;
-    const { seen } = fakeTables(fourTables(), (entry) => {
-      if (entry.method !== 'PATCH' || !first) return null;
-      first = false;
-      return json(429, { code: 'RATE_LIMITED', retryAfter: 2 });
-    });
-    renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Kurt 2' } });
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Príliš veľa pokusov. Skúste to znova o 2 sekundy.')).toBeInTheDocument();
-    expect(screen.queryByText(LOST)).toBeNull();
-    fireEvent.click(renameButtons()[1]);
-    expect(await screen.findByText('Uložený názov: Kurt 2.')).toBeInTheDocument();
-    const patches = seen.filter((s) => s.method === 'PATCH');
-    expect(patches[1].requestId).not.toBe(patches[0].requestId);
-  });
-
-  it('TAB-001 AC1: a background refetch does not lose a typed rename', async () => {
-    const { rows } = fakeTables(fourTables());
-    const client = renderPanel();
-    const input = (await screen.findByDisplayValue('Stôl 1')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'Hala A' } });
-    rows[3] = row('t4', 'Stôl 4 nový');
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: tablesKey });
-    });
-    await waitFor(() => expect(screen.getByDisplayValue('Stôl 4 nový')).toBeInTheDocument());
-    expect(input).toHaveValue('Hala A');
-  });
-
-  it('TAB-001 AC1: an unsaved rename survives another table being added and a refused save on a different table', async () => {
-    fakeTables(fourTables(), (entry) => (entry.method === 'PATCH' && entry.path.endsWith('/t3') ? refusal(404, 'NOT_FOUND') : null));
-    renderPanel();
-    const kept = (await screen.findByDisplayValue('Stôl 1')) as HTMLInputElement;
-    fireEvent.change(kept, { target: { value: 'Hala A' } });
-
-    const other = screen.getByDisplayValue('Stôl 3') as HTMLInputElement;
-    fireEvent.change(other, { target: { value: 'Hala B' } });
-    fireEvent.click(renameButtons()[2]);
-    expect(await screen.findByText('Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.')).toBeInTheDocument();
-
-    fireEvent.change(addInput(), { target: { value: 'Stôl 5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Pridaný stôl: Stôl 5.')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Hala A')).toBeInTheDocument();
-  });
-
-  it('TAB-001 AC1: a vanished table with an unsaved draft does not freeze the order: a new table sorts into place', async () => {
-    const { rows } = fakeTables(fourTables());
-    const client = renderPanel();
-    const draft = (await screen.findByDisplayValue('Stôl 3')) as HTMLInputElement;
-    fireEvent.change(draft, { target: { value: 'Hala B' } });
-    rows.splice(2, 1); // another admin removed Stôl 3 while the draft was typed
-    rows.push(row('t0', 'Stôl 0'));
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: tablesKey });
-    });
-    await waitFor(() => expect(labelInputs()[0]).toBe('Stôl 0'));
-    expect(labelInputs()).toEqual(['Stôl 0', 'Stôl 1', 'Stôl 2', 'Stôl 4']);
-  });
-
-  it('TAB-001 AC1: a 404 on removal drops the draft of that table, so the order is not frozen by it', async () => {
-    const { rows } = fakeTables([...fourTables(), row('t5', 'Stôl 5')], (entry, list) => {
-      if (entry.method !== 'DELETE') return null;
-      list.splice(list.findIndex((r) => r.id === 't2'), 1);
-      return refusal(404, 'NOT_FOUND');
-    });
-    const client = renderPanel();
-    const draft = (await screen.findByDisplayValue('Stôl 2')) as HTMLInputElement;
-    fireEvent.change(draft, { target: { value: 'Hala B' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Odstrániť stôl s názvom Stôl 2' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odstrániť stôl' }));
-    expect(await screen.findByText('Tento stôl už neexistuje. Iný správca ho medzitým odstránil. Zoznam sa obnovil.')).toBeInTheDocument();
-    rows.push(row('t0', 'Stôl 0'));
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: tablesKey });
-    });
-    await waitFor(() => expect(labelInputs()[0]).toBe('Stôl 0'));
-  });
-
-  it('TAB-001 AC1: an empty or too long label is refused on the screen before any request', async () => {
-    const { seen } = fakeTables(fourTables());
-    renderPanel();
-    fireEvent.change(await screen.findByLabelText('NÁZOV NOVÉHO STOLA'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Zadajte názov stola.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('NÁZOV NOVÉHO STOLA'), { target: { value: 'a'.repeat(41) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať stôl' }));
-    expect(await screen.findByText('Názov stola môže mať najviac 40 znakov.')).toBeInTheDocument();
-    expect(seen.some((s) => s.method === 'POST')).toBe(false);
+    expect(await screen.findByText('Stoly sa nepodarilo načítať')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Obnoviť|Načítať znova|Skúsiť znova/ })).toBeInTheDocument();
   });
 });

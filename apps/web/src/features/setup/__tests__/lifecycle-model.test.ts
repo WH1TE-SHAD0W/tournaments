@@ -11,15 +11,15 @@ const facts = (over: Partial<LifecycleFacts> = {}): LifecycleFacts => ({ tables:
 
 describe('ADM-002 AC2: what the start and complete warnings say', () => {
   it('ADM-002 AC2: a start warns about no tables, no referee PIN and no started division, from the facts read', () => {
-    expect(startMissing(facts({ tables: [], refereePinSet: false, divisions: [division('pool')] }))).toEqual([{ key: 'tables', count: 4 }, { key: 'noPin' }, { key: 'noDivisionStarted' }]);
+    expect(startMissing(facts({ tables: [], refereePinSet: false, divisions: [division('pool')] }))).toEqual([{ key: 'tables', count: 2 }, { key: 'noPin' }, { key: 'noDivisionStarted' }]);
   });
 
-  it("ADM-002 AC2: a start with 1 to 3 tables warns about the missing ones too, counted to the 4-table floor", () => {
-    expect(missingTables(0)).toBe(4);
-    expect(missingTables(3)).toBe(1);
-    expect(missingTables(4)).toBe(0);
-    expect(startMissing(facts({ tables: tables(1) }))).toEqual([{ key: 'tables', count: 3 }]);
-    expect(startMissing(facts({ tables: tables(4) }))).toEqual([]);
+  it("ADM-002 AC2: a start with 1 table warns about the missing one too, counted to the 2-table floor", () => {
+    expect(missingTables(0)).toBe(2);
+    expect(missingTables(1)).toBe(1);
+    expect(missingTables(2)).toBe(0);
+    expect(startMissing(facts({ tables: tables(1) }))).toEqual([{ key: 'tables', count: 1 }]);
+    expect(startMissing(facts({ tables: tables(2) }))).toEqual([]);
   });
 
   it('ADM-002 AC2: a start with everything in place warns about nothing', () => {
