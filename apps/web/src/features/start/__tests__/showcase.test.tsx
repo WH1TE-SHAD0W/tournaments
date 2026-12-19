@@ -72,6 +72,8 @@ describe('DSH-013 the start page showcase', () => {
     expect(sections.map((s) => s.querySelector('h1, h2')?.textContent)).toEqual(SECTION_TITLES);
     expect(within(sections[0] as HTMLElement).getByRole('link', { name: 'Zoznam turnajov' }).getAttribute('href')).toBe('/turnaje');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(SECTION_TITLES[0]);
+    expect((sections[0] as HTMLElement).querySelector('.showcase-brand')?.textContent).toBe('RALLY.');
+    expect((sections[0] as HTMLElement).querySelector('.showcase-brand .brand-mark')).toBeTruthy();
   });
 
   it('DSH-013 AC3: previous and next buttons and the arrow keys move between sections, and the indicator follows', async () => {
@@ -96,6 +98,30 @@ describe('DSH-013 the start page showcase', () => {
     expect(currentDot()).toBe(6);
     expect((screen.getByRole('button', { name: 'Ďalšia sekcia' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('7 / 7')).toBeTruthy();
+  });
+
+  it('DSH-013 AC3: stepping past either end scrolls nothing and keeps the indicator', async () => {
+    renderStart();
+    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    act(() => { fireEvent.keyDown(window, { key: 'ArrowUp' }); });
+    expect(currentDot()).toBe(0);
+    expect(scrolls).toEqual([]);
+  });
+
+  it('DSH-013 AC4: the arrow keys move the keyboard focus to the section they show', async () => {
+    renderStart();
+    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    act(() => { fireEvent.keyDown(window, { key: 'ArrowRight' }); });
+    expect(document.activeElement?.getAttribute('aria-labelledby')).toBe('showcase-register');
+  });
+
+  it('DSH-013 AC3: an arrow key another control already handled is left alone', async () => {
+    renderStart();
+    await screen.findByRole('region', { name: 'Čo Rally robí' });
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+    event.preventDefault();
+    act(() => { window.dispatchEvent(event); });
+    expect(currentDot()).toBe(0);
   });
 
   it('DSH-013 AC3: arrow keys with a modifier are left to the browser', async () => {

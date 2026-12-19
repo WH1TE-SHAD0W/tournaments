@@ -98,6 +98,7 @@ test('DSH-013 AC7: no horizontal scrolling, and each section fills the viewport'
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const sizes = await page.evaluate(() => ({
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    pageOverflowY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     showcase: (document.querySelector('.showcase') as HTMLElement).getBoundingClientRect().height,
     viewport: window.innerHeight,
     sections: [...document.querySelectorAll('.showcase > section')].map((s) => ({
@@ -106,10 +107,34 @@ test('DSH-013 AC7: no horizontal scrolling, and each section fills the viewport'
     })),
   }));
   expect(sizes.pageOverflow).toBeLessThanOrEqual(0);
+  // The page itself never scrolls: only the showcase does, so no section is cut off under a second scroller.
+  expect(sizes.pageOverflowY).toBeLessThanOrEqual(0);
   for (const section of sizes.sections) {
     expect(section.overflow).toBeLessThanOrEqual(0);
     expect(section.height).toBeGreaterThanOrEqual(sizes.showcase - 1);
   }
-  // The showcase fills the viewport below the top bar.
-  expect(sizes.viewport - sizes.showcase).toBeLessThanOrEqual(61);
+  // The showcase fills the viewport below the top bar (60 px on a phone, 69 px from 621 px wide).
+  expect(sizes.viewport - sizes.showcase).toBeLessThanOrEqual(69);
+});
+
+test('DSH-013 AC4: every button of the section nav is a tap target of at least 44×44 and fits the screen', async ({ page }) => {
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Prechádzanie sekcií' });
+  await expect(nav.getByRole('button')).toHaveCount(9);
+  const boxes = await nav.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+  expect(boxes).toHaveLength(9);
+  const width = page.viewportSize()!.width;
+  for (const box of boxes) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(width);
+  }
+});
+
+test('DSH-013 AC2: the hero carries the app\'s name and logo', async ({ page }) => {
+  await page.goto('/');
+  const hero = sections(page).first();
+  await expect(hero.locator('.showcase-brand')).toHaveText('RALLY.');
+  await expect(hero.locator('.showcase-brand .brand-mark')).toBeVisible();
 });

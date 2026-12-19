@@ -25,19 +25,25 @@ const STANDINGS = [
 /**
  * `/` (DSH-008, DSH-013): a static showcase of the platform in full-screen sections, stepped through by
  * the previous and next buttons, the arrow keys, or normal scrolling and swiping. It has no login,
- * calls no endpoint and loads no tournament data. No v0 design exists for it, so it is composed from
+ * calls no endpoint and loads no tournament data. The hero carries the app's name and logo (PLT-012) from
+ * the top bar's brand parts. The demo pictures are hidden from screen readers: the text beside them says it. No v0 design exists for it, so it is composed from
  * the public site's parts (ADR 0015): the top bar, the event strip, the dashboard panel, the table
  * card, the standings row and the outline action.
  */
 export function StartPage() {
   const { t } = useTranslation('start');
-  const { current, goTo, register } = useShowcase(SECTIONS.length);
+  const { t: tBrand } = useTranslation('dashboard');
+  const { current, goTo, register, root } = useShowcase(SECTIONS.length);
   const titleOf = (key: SectionKey) => (key === 'hero' ? t('home.title') : t(`home.showcase.${key}.title`));
 
   return (
-    <StartShell>
-      <div className="showcase" aria-label={t('home.showcase.label')} role="region">
+    <StartShell fill>
+      <div ref={root} className="showcase" aria-label={t('home.showcase.label')} role="region">
         <Section index={0} register={register} labelledBy="showcase-hero" className="showcase-hero">
+          <p className="brand showcase-brand">
+            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+            <span>{tBrand('brand.name')}<span className="brand-period">{tBrand('brand.period')}</span></span>
+          </p>
           <p className="start-eyebrow">{t('home.eyebrow')}</p>
           <h1 id="showcase-hero">{t('home.title')}</h1>
           <p className="start-lead">{t('home.lead')}</p>
@@ -51,12 +57,12 @@ export function StartPage() {
         </Section>
 
         <Feature index={1} sectionKey="register" register={register} icon={<QrCode />}>
-          <div className="dashboard-panel showcase-demo showcase-register">
-            <div className="showcase-qr" aria-hidden="true"><QrCode /></div>
+          <div className="dashboard-panel showcase-demo showcase-register" aria-hidden="true">
+            <div className="showcase-qr"><QrCode /></div>
             <div className="showcase-demo-lines">
               <strong>{t('home.showcase.register.demoName')}</strong>
               <span className="showcase-ok">{t('home.showcase.register.demoStatus')}</span>
-              <span className="showcase-muted"><Link2 aria-hidden="true" />{t('home.showcase.register.demoLink')}</span>
+              <span className="showcase-muted"><Link2 />{t('home.showcase.register.demoLink')}</span>
               <span className="showcase-muted">{t('home.showcase.register.demoGroup')}</span>
             </div>
           </div>
@@ -116,10 +122,10 @@ export function StartPage() {
         </Feature>
 
         <Feature index={5} sectionKey="admin" register={register} icon={<LayoutGrid />}>
-          <ul className="dashboard-panel showcase-demo start-points showcase-admin">
-            <li><span className="start-point-icon" aria-hidden="true"><LayoutGrid /></span><span>{t('home.showcase.admin.demoControl')}</span></li>
-            <li><span className="start-point-icon" aria-hidden="true"><FileDown /></span><span>{t('home.showcase.admin.demoExport')}</span></li>
-            <li><span className="start-point-icon" aria-hidden="true"><Trophy /></span><span>{t('home.showcase.admin.demoDiplomas')}</span></li>
+          <ul className="dashboard-panel showcase-demo start-points showcase-admin" aria-hidden="true">
+            <li><span className="start-point-icon"><LayoutGrid /></span><span>{t('home.showcase.admin.demoControl')}</span></li>
+            <li><span className="start-point-icon"><FileDown /></span><span>{t('home.showcase.admin.demoExport')}</span></li>
+            <li><span className="start-point-icon"><Trophy /></span><span>{t('home.showcase.admin.demoDiplomas')}</span></li>
           </ul>
         </Feature>
 
@@ -147,7 +153,7 @@ export function StartPage() {
       <nav className="showcase-nav" aria-label={t('home.showcase.nav')}>
         <button
           type="button"
-          className="icon-button"
+          className="icon-button showcase-prev"
           aria-label={t('home.showcase.previous')}
           disabled={current === 0}
           onClick={() => goTo(current - 1)}
@@ -172,7 +178,7 @@ export function StartPage() {
         </span>
         <button
           type="button"
-          className="icon-button"
+          className="icon-button showcase-next"
           aria-label={t('home.showcase.next')}
           disabled={current === SECTIONS.length - 1}
           onClick={() => goTo(current + 1)}
@@ -190,7 +196,7 @@ function Section({ index, register, labelledBy, className, children }: {
   index: number; register: Register; labelledBy: string; className?: string; children: ReactNode;
 }) {
   return (
-    <section ref={register(index)} className={`showcase-section ${className ?? ''}`} aria-labelledby={labelledBy} data-section={index}>
+    <section ref={register(index)} className={`showcase-section ${className ?? ''}`} aria-labelledby={labelledBy} data-section={index} tabIndex={-1}>
       <div className="showcase-inner">{children}</div>
     </section>
   );

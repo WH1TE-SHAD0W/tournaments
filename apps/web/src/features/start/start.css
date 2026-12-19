@@ -49,12 +49,18 @@
  * by the nav (previous, indicator, next) fixed at the bottom. Composed from .event-strip type,
  * .dashboard-panel, .table-card, .start-points and .outline-action; colours only from the theme vars.
  */
-.showcase { height: calc(100dvh - 60px); overflow-y: auto; overflow-x: hidden; scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+.app-shell-fill { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.showcase { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scroll-snap-type: y mandatory; scroll-behavior: smooth; }
 .showcase-section { min-height: 100%; display: flex; align-items: center; scroll-snap-align: start; scroll-snap-stop: always; border-bottom: 1px solid var(--border); }
 .showcase-section:nth-child(odd) { background: var(--surface); }
-.showcase-inner { width: min(100% - 32px, 1180px); margin-inline: auto; padding: 28px 0 96px; display: flex; flex-direction: column; gap: 14px; }
+.showcase-inner { width: min(100% - 32px, 1180px); margin-inline: auto; padding: 28px 0 132px; display: flex; flex-direction: column; gap: 14px; }
 .showcase-section h1, .showcase-section h2 { margin: 0; max-width: 22ch; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; }
 .showcase-section .start-eyebrow { display: inline-flex; align-items: center; gap: 10px; }
+.showcase-brand { margin: 0 0 6px; font-size: 26px; }
+.showcase-brand .brand-mark { width: 32px; height: 32px; }
+.showcase-section:focus { outline: none; }
+.showcase-section:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.showcase-section .start-actions { margin-left: 0; flex-wrap: wrap; }
 .showcase-hint { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--muted-foreground); font-size: 12px; }
 .showcase-hint svg { width: 16px; height: 16px; color: var(--primary); }
 .showcase-feature { display: flex; flex-direction: column; gap: 20px; }
@@ -92,14 +98,22 @@
 .showcase-final { border-color: var(--primary); color: var(--primary); }
 .showcase-final svg { width: 16px; height: 16px; }
 .showcase-admin { padding: 6px 16px; }
-.showcase-nav { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 6px; background: var(--surface); }
+/* Phone: the 44×44 dots on one row, previous and next on the row below; from 621px all on one row. */
+.showcase-nav { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; display: grid; grid-template-columns: 44px 1fr 44px; grid-template-areas: 'dots dots dots' 'prev . next'; align-items: center; border: 1px solid var(--border); border-radius: 22px; padding: 2px 6px; background: var(--surface); }
+.showcase-prev { grid-area: prev; }
+.showcase-next { grid-area: next; }
+.showcase-dots { grid-area: dots; }
 .showcase-nav .icon-button:disabled { opacity: 0.4; cursor: default; }
 .showcase-dots { list-style: none; display: flex; margin: 0; padding: 0; }
-.showcase-dot { width: 24px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.showcase-dot { width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; cursor: pointer; }
 .showcase-dot::after { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--border); }
 .showcase-dot[aria-current='step']::after { width: 10px; height: 10px; background: var(--primary); }
 .showcase-dot:focus-visible, .showcase-nav .icon-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
 .showcase-position { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 621px) {
+  .showcase-nav { grid-template-columns: 44px auto 44px; grid-template-areas: 'prev dots next'; border-radius: 999px; }
+  .showcase-inner { padding-bottom: 96px; }
+}
 @media (min-width: 900px) {
   .showcase-section h1, .showcase-section h2 { font-size: 44px; }
   .showcase-feature { flex-direction: row; align-items: center; justify-content: space-between; gap: 48px; }
@@ -108,4 +122,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .showcase { scroll-behavior: auto; }
+  .showcase .live-pulse { animation: none; }
 }
