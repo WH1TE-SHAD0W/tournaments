@@ -31,7 +31,6 @@
     "caption": "Zoznam hráčov a či dostali jedlo",
     "colName": "Hráč",
     "colReceived": "Jedlo",
-    "received": "Dostal",
     "notReceived": "Nedostal",
     "receivedAt": "Dostal o {{time}}",
     "count": "{{count}} hráčov",
