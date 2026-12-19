@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { divisionsKey, lockDivisionStage, playersKey, startDivisionStage, type LockReply, type StartReply } from './divisions-api';
-import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
+import { goesStraight, moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import type { AdminDivision } from './divisions-model';
 
 /** A line a stage move shows on its page: the success text or a refusal (DIV-004 AC2, DIV-008 AC1). */
@@ -60,7 +60,11 @@ export function useStageMove({
       closeStageDialogFor(input.divisionId);
       const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
       const matches: number = 'matchesCount' in reply ? reply.matchesCount : 0;
-      const done = input.move === 'start' ? t('screen.stage.started', { name: input.name }) : t('screen.stage.locked', { count: matches, name: input.name });
+      const straight = divisions.some((d) => d.id === input.divisionId && goesStraight(d));
+      const done =
+        input.move === 'start'
+          ? t(straight ? 'screen.stage.startedStraight' : 'screen.stage.started', { name: input.name })
+          : t('screen.stage.locked', { count: matches, name: input.name });
       notify({ tone: 'status', text: uneven ? `${done} ${t('screen.stage.unevenWarning')}` : done }, input.divisionId);
       await queryClient.invalidateQueries({ queryKey: divisionsKey });
       // The groups (and the schedule under them) and the players are read again: a start places players, a lock creates matches.
@@ -95,8 +99,8 @@ export function useStageMove({
 
   function openStage(divisionId: string, triggerId: string) {
     const division = divisions.find((item) => item.id === divisionId);
-    const move = division ? nextStageMove(division.stage) : null;
-    if (!division || !move || move.kind === 'bracket') return;
+    const move = division ? nextStageMove(division.stage, goesStraight(division)) : null;
+    if (!division || !move || (move.kind !== 'start' && move.kind !== 'lock')) return;
     notify(null, divisionId);
     stageReturnTo.current = triggerId;
     setStageDialog({ divisionId, move: move.kind, seenStage: division.stage, sent: false, failure: null });

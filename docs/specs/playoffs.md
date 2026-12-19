@@ -68,7 +68,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
 
 ### BRK-004 The bracket preview compares the modes
 - **Status:** accepted
-- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`); the preview's bracket drawn as the public tournament sheet by #1054 (`BracketBoard.tsx` on the shared `BracketSheet`)
+- **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`); the preview's bracket drawn as the public tournament sheet by #1054 (`BracketBoard.tsx` on the shared `BracketSheet`); items 4 to 6 by #1150 (`apps/server/src/modules/playoffs/straight.ts`: the audited draw kept in `divisions.bracket_draw`, `drawBracketOrder` and `swapBracketSeeds` in `packages/rules/src/bracketDraw.ts`, the swaps and the lock computed from the match statuses; `StraightBracketPreview.tsx`). The lifting of the lock in item 6 follows from the statuses; the action that resets a started match is the **Open:** line, so the status stays accepted
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
      matches each player would play under each.
@@ -120,6 +120,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: items 4 to 6 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): with no group stage the seed order is an audited random draw placed by RUL-011, the admin chooses only the mode, the third-place match exists as for any bracket; after the draw the admin may move or swap players by hand, each change audited, while no bracket match is started or finished (409 `MATCH_LOCKED`), the lock lifting by itself; item 2 stays retired for brackets seeded from group results. The reset action is an **Open:** line. Status back to accepted so items 4 to 6 are built and tested.
   2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
   2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused; a move into an empty (bye) slot is a swap with the seed whose slot it is. (settled by default, 2026-12-18)
+  2026-12-18: items 4 to 6 implemented by #1150 (the reset action of item 6 stays **Open:**).
 
 ### BRK-005 Winners advance
 - **Status:** accepted

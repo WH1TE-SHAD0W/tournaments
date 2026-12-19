@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
-import { confirmLines, moveFailureOf, nextStageMove, STAGES } from '../stage-model';
+import { confirmLines, moveFailureOf, nextStageMove, STAGES, bracketHref, goesStraight } from '../stage-model';
 
 // Synthetic data only: the errors are built from the server's codes (routes.ts and service.ts), no names or tokens.
 const refused = (status: number, code: string, field?: string) => new RpcError(status, code as never, field);
@@ -75,5 +75,26 @@ describe('DIV-004 AC2: every refusal has its own text, and only a lost answer ke
 
   it('DIV-004 AC2: any other refusal shows its code and reloads the list', () => {
     expect(moveFailureOf('lock', refused(500, 'INTERNAL_ERROR'))).toEqual({ failure: 'other', code: 'INTERNAL_ERROR', refresh: true, keepDialog: false });
+  });
+});
+
+describe('DIV-005 item 4 (#893): a division straight to its bracket', () => {
+  it('DIV-005 item 4: a started division straight to the bracket offers the bracket preview, never the lock', () => {
+    expect(nextStageMove('started', true)).toEqual({ kind: 'openBracket' });
+    expect(nextStageMove('started', false)).toEqual({ kind: 'lock' });
+    expect(nextStageMove('pool', true)).toEqual({ kind: 'start' });
+    expect(goesStraight({ smallDivisionChoice: 'straight_to_bracket' })).toBe(true);
+    expect(goesStraight({ smallDivisionChoice: 'one_group' })).toBe(false);
+    expect(goesStraight({})).toBe(false);
+  });
+
+  it('DIV-005 item 4: its start confirmation says no groups are made (and keeps the registration, time, rename and format lines)', () => {
+    expect(confirmLines('start', true)).toEqual(['start.straight', 'start.registration', 'start.time', 'start.noRename', 'start.format', 'noBack']);
+    expect(confirmLines('start', false)).toContain('start.draws');
+  });
+
+  it('DIV-005 item 4: the bracket link stays in the same tournament', () => {
+    expect(bracketHref('/admin/t/abc-1/divisions')).toBe('/admin/t/abc-1/bracket');
+    expect(bracketHref('/admin/t/abc-1/groups')).toBe('/admin/t/abc-1/bracket');
   });
 });

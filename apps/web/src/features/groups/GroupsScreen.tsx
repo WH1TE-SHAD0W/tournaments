@@ -1,4 +1,5 @@
 import './groups.css';
+import { goesStraight } from '../divisions/stage-model';
 import '../admin/admin-dialog.css';
 
 import { useEffect, useRef, useState } from 'react';
@@ -814,6 +815,7 @@ export function GroupsScreen({ initialDivision }: { /** The division to open fir
           busy={stage.stageBusy}
           onCancel={stage.closeStageDialog}
           onConfirm={stage.confirmStage}
+          straight={goesStraight(stage.stageDivision)}
         />
       )}
     </div>

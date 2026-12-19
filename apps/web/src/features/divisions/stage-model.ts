@@ -11,14 +11,24 @@ export const STAGES: readonly Stage[] = ['pool', 'started', 'group_stage', 'play
  * `bracket` is group_stage -> playoffs and playoffs -> completed: they are shown, not offered, until the bracket exists
  * (BRK-001 item 3: confirming the bracket moves the division on, and a stage never goes back).
  */
-export type StageMove = { kind: 'start' | 'lock' } | { kind: 'bracket'; next: 'playoffs' | 'completed' } | null;
+export type StageMove =
+  | { kind: 'start' | 'lock' }
+  | { kind: 'bracket'; next: 'playoffs' | 'completed' }
+  /** DIV-005 item 4 (#893): a started division straight to its bracket goes on in the bracket preview (draw, confirm). */
+  | { kind: 'openBracket' }
+  | null;
 
-export function nextStageMove(stage: Stage): StageMove {
+/** DIV-005 item 4 (#893): the division goes straight to its bracket (its saved small-division choice). */
+export function goesStraight(division: Pick<AdminDivision, 'smallDivisionChoice'>): boolean {
+  return division.smallDivisionChoice === 'straight_to_bracket';
+}
+
+export function nextStageMove(stage: Stage, straight = false): StageMove {
   switch (stage) {
     case 'pool':
       return { kind: 'start' };
     case 'started':
-      return { kind: 'lock' };
+      return straight ? { kind: 'openBracket' } : { kind: 'lock' };
     case 'group_stage':
       return { kind: 'bracket', next: 'playoffs' };
     case 'playoffs':
@@ -44,6 +54,7 @@ export type SentMove = 'start' | 'lock';
  */
 export type ConfirmLine =
   | 'start.draws'
+  | 'start.straight'
   | 'start.registration'
   | 'start.time'
   | 'start.stillEditable'
@@ -55,7 +66,9 @@ export type ConfirmLine =
   | 'lock.everyPlayer'
   | 'noBack';
 
-export function confirmLines(move: SentMove): ConfirmLine[] {
+export function confirmLines(move: SentMove, straight = false): ConfirmLine[] {
+  // DIV-005 item 4 (#893): straight to the bracket, the start creates no groups; the draw follows in the bracket preview.
+  if (move === 'start' && straight) return ['start.straight', 'start.registration', 'start.time', 'start.noRename', 'start.format', 'noBack'];
   return move === 'start'
     ? ['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']
     : ['lock.locks', 'lock.matches', 'lock.queues', 'lock.everyPlayer', 'noBack'];
@@ -136,4 +149,10 @@ export function lockSizeSummary(groups: readonly GroupSize[]): {
     players: groups.reduce((sum, group) => sum + group.players, 0),
     withoutMatches: groups.flatMap((group) => (group.players >= 2 ? [] : [{ name: group.name, kind: group.players === 0 ? ('empty' as const) : ('one' as const) }])),
   };
+}
+
+/** The tournament's bracket preview (`/admin/t/<id>/bracket`), from this admin screen's path (`/admin/t/<id>/<screen>`). */
+export function bracketHref(pathname: string = typeof window === 'undefined' ? '' : window.location.pathname): string {
+  const match = /^(\/admin\/t\/[^/]+)\//.exec(pathname);
+  return match ? `${match[1]}/bracket` : 'bracket';
 }

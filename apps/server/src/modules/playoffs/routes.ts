@@ -4,9 +4,9 @@ import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { requireInTournament } from '../../lib/tournament-scope.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
-import { completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
+import { bracketSwapSchema, completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
 import { MatchBusyError } from '../scoring/service.js';
-import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
+import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, drawStraightBracketOrder, swapStraightBracketSeeds, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
 
 /** The admin who made the request (the admin middleware sets the user); a fallback only without it (tests). */
 function actorOf(c: Context): string {
@@ -138,6 +138,28 @@ export function createPlayoffsRoutes(db: Db) {
       const result = await confirmBracket(db, c.req.param('divisionId') || '', input, actorOf(c));
       c.header('Cache-Control', 'no-store');
       return c.json(result, 201);
+    },
+  );
+
+  // BRK-004 item 4 (#893), PLT-001: the random seed order of a division that goes straight to its bracket; re-runs until
+  // the bracket is confirmed.
+  app.post('/:divisionId/bracket-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
+    const result = await drawStraightBracketOrder(db, c.req.param('divisionId') || '', actorOf(c));
+    c.header('Cache-Control', 'no-store');
+    return c.json(result);
+  });
+
+  // BRK-004 items 5 and 6 (#893), PLT-001: swap the players of two seed positions of that drawn bracket, until a
+  // bracket match is started or finished (409 MATCH_LOCKED).
+  app.post(
+    '/:divisionId/bracket-swap',
+    idempotency,
+    validateRequest({ param: divisionParamSchema, body: bracketSwapSchema }),
+    async (c) => {
+      const input = bracketSwapSchema.parse(await c.req.json());
+      const result = await swapStraightBracketSeeds(db, c.req.param('divisionId') || '', input, actorOf(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json(result);
     },
   );
 

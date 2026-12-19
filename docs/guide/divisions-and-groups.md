@@ -28,8 +28,9 @@ Two console sections do this: **Kategórie** (`/admin/t/<id>/divisions`) for the
    table queues at once ([tables-and-control-room.md](tables-and-control-room.md)).
 8. When the group matches are played, go on to [playoffs.md](playoffs.md).
 
-A division with fewer than 6 players offers **Malá kategória**: choose **Jedna skupina**. **Rovno do pavúka**
-(straight to the bracket) is not built yet (#893).
+A division with fewer than 6 players offers **Malá kategória**: **Jedna skupina** (one group), or **Rovno do pavúka**
+(straight to the bracket: no groups; after **Spustiť kategóriu** the division's card offers **Otvoriť pavúk**, where the seed
+order is drawn, see [playoffs.md](playoffs.md#straight-to-the-bracket)).
 
 ## What the screens show
 - **Kategórie**: one card per division with its age range, sex rule, active players, the stage track with the
