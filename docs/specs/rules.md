@@ -125,31 +125,33 @@ server is the authority; the phone uses the same functions for prompts and offli
      then head-to-head, then the points ratio (points won divided by points lost, higher first), then
      the admin's decision or a draw.
      Default: a player with points won and none lost has a higher ratio than any player who lost
-     points; 0:0 (for example only walkovers, which count no points) counts as a ratio of 1. Ratios
-     are compared exactly (no rounding).
+     points, and between two such players more points won is higher; 0:0 (for example only walkovers,
+     which count no points) counts as a ratio of 1. Ratios are compared exactly (no rounding).
   2. The order of these criteria is configurable per tournament. Matches won stays a criterion the
      admin can choose.
-     Default: when the stored order leaves out some criteria, they follow it in the default order of
-     item 1 (matches won is never added), so a tournament saved with an older list gets the new
-     criteria without a change to its data.
+     Default: a stored order equal to the earlier default (matches won, set difference, point
+     difference, head-to-head) is read as the default of item 1, because it was stored when nothing
+     else could be chosen. Any other stored order that leaves out some criteria is followed by them in
+     the default order of item 1 (matches won is never added). No data is changed.
   3. Head-to-head between more than two tied players uses only the matches among them (mini-table:
-     matches won, then set difference, then point difference). When the mini-table separates some of
-     them, the players still level are compared again on the matches among themselves only, until it
-     separates no one more.
+     matches won, a walkover counting as a won match, then set difference, then point difference).
+     While the group is being played it uses the matches among them played so far. When the
+     mini-table separates some of them, the players still level are compared again on the matches
+     among themselves only, until it separates no one more.
   4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
      the function never breaks it silently.
   5. The same ranking gives the order of every group table (the public Groups tab, TV mode, the
      player's view and the admin preview), where the cut line falls (BRK-002 item 2) and the group
-     positions passed to the qualifiers (RUL-009). Players are shown sharing a position only when this
-     ranking, with the division's tie criterion tried on what it leaves level (RUL-010 item 4), cannot
-     separate them.
+     positions passed to the qualifiers (RUL-009). Players are shown sharing a position only when it
+     cannot separate them.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
   mini-table rule). 2026-12-15: item 1 implemented via #224.
-  2026-12-19: owner's request (track 26, #1246): rank by standings points, sets, points, head-to-head,
-  then the points ratio ("points per each won ball"), instead of starting with matches won; item 3
-  repeats head-to-head for players the mini-table leaves level; item 5 added so the table, the cut line
-  and the qualifiers follow one ranking. Defaults under items 1 and 2 (ratio edge cases; a stored
-  shorter order is completed). (settled by default, 2026-12-19)
+  2026-12-19: owner's request (track 26): item 1 ranks by standings points, sets, points,
+  head-to-head, then the points ratio ("points per each won ball"), instead of starting with matches
+  won; the same ranking updates the line in the groups (item 5).
+  2026-12-19: from the gap analysis of #1246: item 3 repeats head-to-head for the players the
+  mini-table leaves level and uses the matches played so far; Defaults under items 1 and 2 (ratio
+  edge cases; an earlier default or shorter stored order). (settled by default, 2026-12-19)
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
