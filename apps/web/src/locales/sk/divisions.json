@@ -162,7 +162,8 @@
           "time": "Zapíše sa čas začatia kategórie.",
           "stillEditable": "Skupiny sa ešte dajú upravovať: hráčov možno presúvať, vymieňať a pripínať, kým ich nezamknete.",
           "noRename": "Názov, vek a pohlavie kategórie sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť.",
-          "format": "Formát zápasov (počet setov) tejto kategórie sa už nedá zmeniť."
+          "format": "Formát zápasov (počet setov) tejto kategórie sa už nedá zmeniť.",
+          "straight": "Skupiny sa nevytvoria: kategória ide rovno do pavúka. Nasadenie sa vylosuje v pavúku a dá sa vylosovať znova, kým pavúk nepotvrdíte."
         },
         "lock": {
           "locks": "Skupiny sa zamknú: hráčov už nebude možné vymieňať ani pripínať. Presunúť sa dá len hráč, ktorý ešte nehral.",
@@ -197,10 +198,56 @@
         "noAnswer": "Odpoveď servera nedorazila, takže nie je isté, či krok prebehol. Skúste to znova: krok sa odošle s rovnakou požiadavkou a server ho nevykoná dvakrát.",
         "retry": "Krok sa nepodarilo dokončiť, pretože iná akcia ešte prebieha. Zoznam sa obnovil; skontrolujte fázu a skúste znova.",
         "placedNoRoom": "Ručne zaradení hráči sa nezmestia do nového počtu skupín. Upravte ich miesta v obrazovke Skupiny.",
-        "smallChoice": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné spustiť. Vyberte Jedna skupina.",
-        "smallGroup": "Niektorá skupina má menej ako dvoch hráčov, preto sa skupiny nedajú zamknúť. Presuňte hráčov v obrazovke Skupiny a skúste to znova."
+        "smallChoice": "Rovno do pavúka sa dá spustiť len s 2 až 5 aktívnymi hráčmi. Upravte hráčov alebo vyberte Jedna skupina.",
+        "smallGroup": "Niektorá skupina má menej ako dvoch hráčov, preto sa skupiny nedajú zamknúť. Presuňte hráčov v obrazovke Skupiny a skúste to znova.",
+        "seeds": "Vybraných nasadených hráčov nebolo možné použiť (niektorý je pripnutý, už nie je v kategórii alebo je vybraný dvakrát). Skontrolujte výber a spustite znova."
       },
-      "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}."
+      "alreadyMoved": "Kategória {{name}} je už vo fáze {{stage}}.",
+      "openBracket": "Otvoriť pavúk",
+      "straightNext": "Kategória ide rovno do pavúka: vylosujte nasadenie a potvrďte pavúk.",
+      "startedStraight": "Kategória {{name}} začala bez skupín a registrácia do nej je uzavretá. Pokračujte v pavúku: vylosujte nasadenie a potvrďte ho.",
+      "preview": {
+        "groups": "Skupiny",
+        "matches": "Zápasy",
+        "qualifiers": "Postupujúci",
+        "lock_one": "Spustenie uzavrie prihlasovanie a rozdelí {{count}} hráča do skupín.",
+        "lock_few": "Spustenie uzavrie prihlasovanie a rozdelí {{count}} hráčov do skupín.",
+        "lock_many": "Spustenie uzavrie prihlasovanie a rozdelí {{count}} hráča do skupín.",
+        "lock_other": "Spustenie uzavrie prihlasovanie a rozdelí {{count}} hráčov do skupín.",
+        "lock": "Spustenie uzavrie prihlasovanie a rozdelí {{count}} hráčov do skupín.",
+        "straight": "Kategória ide rovno do pavúka, bez skupín.",
+        "uneven": "Skupiny nebudú rovnako veľké alebo niektorá bude mať menej ako 3 hráčov.",
+        "redraw": "Skupiny už sú rozlosované. Spustenie s nasadenými hráčmi ich rozlosuje znova: pripnutí a ručne zaradení hráči zostanú, nasadení idú prví, ostatní sa rozlosujú nanovo.",
+        "noRoom": "Pre niektorých nasadených hráčov nie je v skupinách voľné miesto (zaberajú ho pripnutí hráči). Zrušte ich nasadenie.",
+        "seedsTitle": "Nasadení hráči ({{count}})",
+        "seedsHint": "Kliknite na hráča pre pridanie alebo odstránenie nasadenia. Ostatní idú náhodne.",
+        "seedsNone": "Zatiaľ nie sú vybraní žiadni nasadení hráči — všetci budú rozdelení náhodne.",
+        "clearSeeds": "Zrušiť nasadenia",
+        "randomTitle": "Náhodný žreb ({{count}})",
+        "fixedTitle": "Pripnutí a ručne zaradení ({{count}})",
+        "fixedHint": "Zostanú vo svojej skupine; nasadiť ich nie je možné.",
+        "group": "Sk. {{letter}}",
+        "noPlace": "Bez miesta",
+        "seed": "Nasadiť",
+        "seedLabel": "Nasadiť hráča {{name}}",
+        "unseedLabel": "Odstrániť nasadenie hráča {{name}}",
+        "up": "Posunúť {{name}} vyššie",
+        "down": "Posunúť {{name}} nižšie",
+        "rank": "#{{rank}}",
+        "playerMeta": "{{age}} r. · {{sex}}",
+        "playerMetaNoAge": "{{sex}}",
+        "loading": "Načítavajú sa hráči kategórie…",
+        "loadError": "Hráčov sa nepodarilo načítať. Kategóriu môžete spustiť bez nasadenia.",
+        "retry": "Skúsiť znova",
+        "empty": "V kategórii nie sú aktívni hráči.",
+        "unseeded": "—",
+        "sexM": "M",
+        "sexF": "Ž",
+        "sexNone": "–",
+        "none": "—",
+        "keep": "Skupiny už sú rozlosované. Bez nasadenia zostane každý hráč vo svojej skupine a noví hráči sa do skupín doplnia.",
+        "poolTitle": "Hráči ({{count}})"
+      }
     },
     "rules": {
       "eyebrow": "Pravidlá kategórie",
@@ -349,8 +396,8 @@
     "saveError": "Voľbu sa nepodarilo uložiť. Voľba zostáva bez zmeny.",
     "noAnswer": "Odpoveď nepríšla. Voľba zostáva bez zmeny; skúste to znova.",
     "saving": "Ukladá sa…",
-    "straightHint": "Rovno do pavúka zatiaľ nejde žrebovať ani spustiť, kým nie je hotový pavúk bez skupín. Vyberte Jedna skupina.",
-    "refused": "Kategóriu s voľbou Rovno do pavúka zatiaľ nie je možné rozdeliť do skupín ani spustiť. Vyberte Jedna skupina."
+    "straightHint": "Rovno do pavúka: bez skupín, nasadenie určí žreb. Po spustení kategórie pokračujete v pavúku.",
+    "refused": "Pri voľbe Rovno do pavúka sa skupiny nevytvárajú. Kategóriu spustite a nasadenie vylosujte v pavúku, alebo vyberte Jedna skupina."
   },
   "timeline": {
     "label": "Časová os veku",

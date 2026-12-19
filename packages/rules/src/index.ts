@@ -30,5 +30,6 @@ export * from './tieDraw.js';
 export * from './bracketPreview.js';
 export * from './groupStage.js';
 export * from './sides.js';
+export * from './bracketDraw.js';
 export * from './matchStage.js';
 export * from './tableOrder.js';

@@ -18,7 +18,8 @@ interface SmallReading {
 const CHOICES: readonly Choice[] = ['one_group', 'straight_to_bracket'];
 
 /**
- * DIV-005 item 3: under 6 players the admin picks one group or going straight to the bracket. The panel shows the saved
+ * DIV-005 item 3: under 6 players the admin picks one group or going straight to the bracket (item 4, #893: no groups,
+ * the seed order is drawn in the bracket preview after the start). The panel shows the saved
  * choice and saves a new one through the division PATCH route. A failed send keeps the saved choice on screen.
  */
 export function SmallDivisionChoice({ division }: { division: AdminDivision }) {
@@ -66,7 +67,7 @@ export function SmallDivisionChoice({ division }: { division: AdminDivision }) {
             className={saved === choice ? 'admin-primary-button small-division-choice-button' : 'admin-secondary-button small-division-choice-button'}
             aria-pressed={saved === choice}
             aria-describedby={choice === 'straight_to_bracket' ? 'small-choice-straight-hint' : undefined}
-            disabled={pending !== null || choice === 'straight_to_bracket'}
+            disabled={pending !== null}
             onClick={() => save.mutate(choice)}
           >
             {choice === 'one_group' ? t('smallChoice.oneGroup') : t('smallChoice.straight')}

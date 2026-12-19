@@ -66,7 +66,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation). The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
@@ -78,7 +78,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -97,6 +97,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
   2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 active players is refused; from 6 on the choice no longer applies and the start clears it. (settled by default, 2026-12-18) 2026-12-18: item 1's input limits settled by default (#1116).
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
+  2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
@@ -167,8 +168,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default.
 
 ### DIV-011 Seeds picked when a division starts
-- **Status:** accepted
-- **Delivered by:** #1109, items 2 to 8 on the server (`seedPlayerIds` on `POST /api/admin/divisions/:id/start`, `startDivision` and `generateDivisionGroupsAndDraw` in `apps/server/src/modules/divisions/service.ts`) with #1108 (the seeded draw); item 1, the picker in the start confirmation, waits for #1113, so the status stays `accepted`.
+- **Status:** implemented
+- **Delivered by:** #1109, items 2 to 8 on the server (`seedPlayerIds` on `POST /api/admin/divisions/:id/start`, `startDivision` and `generateDivisionGroupsAndDraw` in `apps/server/src/modules/divisions/service.ts`) with #1108 (the seeded draw); item 1 by #1113 (the seed picker in the start confirmation, `StartPreview.tsx`).
 - **Acceptance:**
   1. The start confirmation of a division (DIV-004 items 2 and 3) lists the division's players, and
      the admin may pick some of them, in order, as seeds. Picking none starts the division as before.
@@ -192,4 +193,4 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   `context.md` §8 item 13 is now out of date and the owner updates it. Bracket seeds still come only
   from group results (BRK-004 unchanged). Items 3–7 settled by default, 2026-12-18, #1104.
   2026-12-18: item 8 is the owner's answer of 2026-12-18 (asked from #1109, option a): a seeded start
-  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109.
+  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109. 2026-12-19: item 1 implemented via #1113; status implemented.

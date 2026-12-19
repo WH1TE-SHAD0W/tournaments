@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Play, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey } from '../admin/admin-api';
-import { fetchGroups } from '../groups/api';
+import { fetchGroupSizes, fetchGroups } from '../groups/api';
+import { offersSmallChoice, type AdminDivision } from './divisions-model';
+import { StartPreview } from './StartPreview';
+import { useStartPreview } from './use-start-preview';
 import { confirmLines, lockSizeSummary, type ConfirmLine, type SentMove } from './stage-model';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
@@ -24,18 +27,28 @@ export function StageDialog({
   busy,
   onCancel,
   onConfirm,
+  division,
+  straight = false,
 }: {
   divisionId: string;
   name: string;
   move: SentMove;
+  /** DIV-005 item 4 (#893): the saved choice is straight to the bracket; under 6 players a start then creates no groups. */
+  straight?: boolean;
   /** The text of a lost answer, or null. Other refusals close the dialog and show their text on the page. */
   failure: string | null;
   busy: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** `seeds`: the players picked in the start preview (DIV-011), best first; empty for a lock. */
+  onConfirm: (seeds: string[]) => void;
+  /** The division, for the start preview (#1113); without it the start shows only its lines. */
+  division?: AdminDivision;
 }) {
   const { t } = useTranslation('divisions');
   const queryClient = useQueryClient();
+  // #1113: the seeds picked in the start preview; kept while the dialog is open, so a retry sends the same request.
+  const [picked, setPicked] = useState<string[]>([]);
+  const preview = useStartPreview(division, picked, move === 'start' && division !== undefined);
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const Icon = move === 'start' ? Play : Lock;
@@ -50,11 +63,25 @@ export function StageDialog({
     select: (groups) => groups.map((group) => ({ name: group.name, players: group.members.length })),
   });
   const summary = sizes.isSuccess && sizes.isFetchedAfterMount ? lockSizeSummary(sizes.data) : null;
-  const confirmReady = move === 'start' || summary !== null;
+  // DIV-005 items 3 and 4: a saved straight choice counts only under 6 active players (from 6 on the start draws
+  // groups as before), so a start with that choice reads the player count first.
+  const smallReading = useQuery({
+    queryKey: adminKey('divisions', divisionId, 'small-choice'),
+    queryFn: () => fetchGroupSizes(queryClient, divisionId) as Promise<{ playerCount: number }>,
+    enabled: move === 'start' && straight,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  const goesStraight = move === 'start' && straight && smallReading.isSuccess && offersSmallChoice(smallReading.data.playerCount);
+  // A start does not wait for its preview (nothing can be picked before it loads, so it sends no seeds); only seeds
+  // without a free place block it, since the server would refuse them.
+  const startReady = division === undefined || preview.failed || (!preview.noRoom && !preview.plan.blocked);
+  const confirmReady = move === 'start' ? (!straight || smallReading.isSuccess || smallReading.isError) && startReady : summary !== null;
   const loadingSizes = move === 'lock' && summary === null && !sizes.isError;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
     'start.draws': t('screen.stage.dialog.start.draws'),
+    'start.straight': t('screen.stage.dialog.start.straight'),
     'start.registration': t('screen.stage.dialog.start.registration'),
     'start.time': t('screen.stage.dialog.start.time'),
     'start.stillEditable': t('screen.stage.dialog.start.stillEditable'),
@@ -129,6 +156,7 @@ export function StageDialog({
             <X aria-hidden="true" />
           </button>
         </header>
+        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} />}
         <ul id="stage-text" className="admin-dialog-text">
           {summary && (
             <>
@@ -141,7 +169,7 @@ export function StageDialog({
               ))}
             </>
           )}
-          {confirmLines(move).map((line) => (
+          {confirmLines(move, goesStraight).map((line) => (
             <li key={line}>{lineText[line]}</li>
           ))}
         </ul>
@@ -169,7 +197,7 @@ export function StageDialog({
           <button ref={cancel} type="button" className="admin-text-button" onClick={onCancel} disabled={busy}>
             {t('screen.stage.dialog.cancel')}
           </button>
-          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy || !confirmReady}>
+          <button type="button" className="admin-primary-button" onClick={() => onConfirm(move === 'start' && !preview.failed ? preview.seeds : [])} disabled={busy || !confirmReady}>
             {t(move === 'start' ? 'screen.stage.dialog.startConfirm' : 'screen.stage.dialog.lockConfirm')}
           </button>
         </div>
