@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { CARD_QR_SVG } from './fixtures/card-qr';
 
 // The buffet page (BUF-004 to BUF-006) at phone (390x844) and TV (1920x1080) size. The buffet routes are route mocks;
 // the server side is covered by apps/server/src/modules/buffet/__tests__/buffet-page.test.ts. Synthetic names and PIN.
@@ -89,4 +90,62 @@ test('BUF-006 AC1: undo asks a second time before anything is sent', async ({ pa
   await dialog.getByRole('button', { name: 'Áno, zrušiť' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Potvrdenie je zrušené.');
   expect(deletes).toBe(1);
+});
+
+/**
+ * A fake back camera for the page: a canvas stream that shows the player card's QR (an SVG data URL drawn on a white
+ * canvas), so the page's own decoder (BarcodeDetector where present, else jsQR) reads a real code.
+ */
+async function fakeCamera(page: Page, svg: string | null) {
+  await page.addInitScript((markup) => {
+    const devices = navigator.mediaDevices ?? ({} as MediaDevices);
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: devices });
+    devices.getUserMedia = async () => {
+      if (markup === null) throw new DOMException('Permission denied', 'NotAllowedError');
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d')!;
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+      await img.decode();
+      const draw = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 480, 480);
+        ctx.drawImage(img, 40, 40, 400, 400);
+      };
+      draw();
+      setInterval(draw, 100);
+      return (canvas as HTMLCanvasElement & { captureStream(fps?: number): MediaStream }).captureStream(10);
+    };
+  }, svg);
+}
+
+async function signedIn(page: Page) {
+  await page.goto(`/t/${ID}/buffet`);
+  await page.getByLabel('PIN BUFETU').fill(PIN);
+  await page.getByLabel('TVOJE MENO').fill('Zuzana Balážová');
+  await page.getByRole('button', { name: /Prihlásiť sa/ }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+}
+
+test('BUF-009 AC1: scanning the player card\'s QR opens that player\'s popup', async ({ page }) => {
+  await fakeCamera(page, CARD_QR_SVG);
+  await serve(page);
+  await signedIn(page);
+  const scan = page.getByRole('button', { name: /Skenovať QR/ });
+  expect((await scan.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await scan.click();
+  await expect(page.getByRole('dialog', { name: 'Ábel Tóth' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('dialog', { name: 'Skenovanie QR kódu' })).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('BUF-009 AC3: a refused camera shows the search instead and says so', async ({ page }) => {
+  await fakeCamera(page, null);
+  await serve(page);
+  await signedIn(page);
+  await page.getByRole('button', { name: /Skenovať QR/ }).click();
+  await expect(page.getByText('Kamera nie je dostupná alebo prístup k nej nie je povolený. Hľadaj hráča podľa mena.')).toBeVisible();
+  await expect(page.getByLabel('Hľadať hráča')).toBeFocused();
 });

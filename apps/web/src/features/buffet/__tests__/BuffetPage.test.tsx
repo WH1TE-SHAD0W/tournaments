@@ -225,3 +225,14 @@ describe('BUF-005 AC1: the popup keeps the keyboard focus', () => {
     expect(document.activeElement?.textContent).toBe('Ábel Tóth');
   });
 });
+
+describe('BUF-009 AC3 on the page: no camera shows the search instead', () => {
+  it('BUF-009 AC3: "Skenovať QR" without a camera says so and puts the focus on the search', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: /Skenovať QR/ }));
+    expect(await screen.findByText('Kamera nie je dostupná alebo prístup k nej nie je povolený. Hľadaj hráča podľa mena.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Hľadať hráča')));
+  });
+});

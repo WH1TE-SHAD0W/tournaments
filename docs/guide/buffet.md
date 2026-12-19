@@ -18,6 +18,13 @@ pages, or `/t/<id>/buffet`.
 - Type part of a name in **Meno hráča**: the list narrows as you type, and accents do not matter (`stefan` finds
   `Štefan`).
 
+## Scan the player's QR code
+- Press **Skenovať QR** and point the phone's camera at the QR code on the player's page ("Tvoj QR kód"). The
+  player's popup opens by itself.
+- A code that is not one of this tournament's players says "Neznámy kód"; nothing is confirmed. Close the scanner with
+  the cross or Escape; the camera turns off.
+- If the phone has no camera or you did not allow it, the page says so and puts you in the search box.
+
 ## Confirm the food
 1. Tap the player's name. The popup shows the name and whether they have had food.
 2. Press **Potvrdiť jedlo**. The popup says "Jedlo je potvrdené o hh:mm" and the table shows the time.

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Check, LogOut, Search } from 'lucide-react';
+import { Check, LogOut, QrCode, Search } from 'lucide-react';
 import { RpcError } from '@/lib/rpc';
 import { buffetKeys, fetchBuffetPlayers, receivedTime, sortBuffetPlayers } from './buffet-api';
 
@@ -17,18 +17,28 @@ export function BuffetTable({
   tournamentId,
   serverName,
   onOpen,
+  onScan,
+  scanUnavailable,
   onSignOut,
   onSessionEnded,
 }: {
   tournamentId: string;
   serverName: string;
   onOpen: (playerId: string) => void;
+  /** BUF-009: opens the QR scanner. */
+  onScan: () => void;
+  /** BUF-009 item 3: the camera is denied or missing; the search is shown instead and the page says so. */
+  scanUnavailable: boolean;
   onSignOut: () => void;
   onSessionEnded: () => void;
 }) {
   const { t } = useTranslation('buffet');
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (scanUnavailable) search.current?.focus();
+  }, [scanUnavailable]);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
@@ -54,15 +64,22 @@ export function BuffetTable({
           <h1 id="buffet-table-heading" className="break-words">{t('table.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('table.signedInAs', { name: serverName })}</p>
         </div>
-        <button type="button" className="outline-action" onClick={onSignOut}>
-          <LogOut aria-hidden="true" /> {t('table.signOut')}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" className="ref-primary-button !w-auto" onClick={onScan}>
+            <QrCode aria-hidden="true" /> {t('scan.open')}
+          </button>
+          <button type="button" className="outline-action" onClick={onSignOut}>
+            <LogOut aria-hidden="true" /> {t('table.signOut')}
+          </button>
+        </div>
       </div>
+      {scanUnavailable && <p role="status" className="mt-3 text-sm text-muted-foreground">{t('scan.unavailable')}</p>}
 
       <label className="mt-3 flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 focus-within:border-primary">
         <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t('table.searchLabel')}</span>
         <input
+          ref={search}
           type="search"
           className="min-h-11 w-full min-w-0 bg-transparent text-base text-foreground outline-none"
           placeholder={t('table.searchPlaceholder')}

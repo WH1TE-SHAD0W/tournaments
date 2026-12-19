@@ -155,6 +155,7 @@ full acceptance criteria.
   - `BUF-005`: A row opens a popup with the name, the flag and one **Potvrdiť jedlo** button; confirming stores `received_at` once (`POST /api/buffet/t/<id>/players/<playerId>` with a request id; a second confirm is `409 ALREADY_RECEIVED` and the popup says when it was received), audited (#1090).
   - `BUF-006`: **Zrušiť potvrdenie** asks once more (**Áno, zrušiť**) and then removes the row (`DELETE /api/buffet/t/<id>/players/<playerId>`), audited with the time it had been received (#1090).
   - `BUF-007`: The player-id routes (look up, confirm, undo) accept only a buffet session of that tournament and return the name, the flag and the time only (#1090).
+  - `BUF-009`: **Skenovať QR** on the buffet page opens the back camera; a decoded player id opens that player's popup through the same lookup, any other code says "Neznámy kód", and a refused or missing camera shows the search instead. The decoder is the browser's `BarcodeDetector` where it reads QR codes, otherwise `jsqr`, loaded only then; the camera stops when the scanner closes (`apps/web/src/features/buffet/BuffetScanner.tsx`, #1091).
   - `BUF-010`: Any buffet session of the tournament may confirm or undo any of its players; the audit names who (#1090).
 
 #### Platform ([`docs/specs/platform.md`](docs/specs/platform.md))

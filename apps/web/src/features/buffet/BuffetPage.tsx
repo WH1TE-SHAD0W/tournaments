@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RpcError } from '@/lib/rpc';
 import { BuffetPlayerDialog } from './BuffetPlayerDialog';
+import { BuffetScanner } from './BuffetScanner';
 import { BuffetShell } from './BuffetShell';
 import { BuffetSignIn } from './BuffetSignIn';
 import { BuffetTable } from './BuffetTable';
@@ -18,6 +19,8 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanUnavailable, setScanUnavailable] = useState(false);
   const session = useQuery({
     queryKey: buffetKeys.session(tournamentId),
     queryFn: () => fetchBuffetSession(tournamentId),
@@ -28,6 +31,7 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
   const signedOut = session.error instanceof RpcError && session.error.status === 401;
   const sessionEnded = useCallback(() => {
     setOpen(null);
+    setScanning(false);
     setEnded(true);
     queryClient.removeQueries({ queryKey: buffetKeys.all(tournamentId) });
     void queryClient.invalidateQueries({ queryKey: buffetKeys.session(tournamentId) });
@@ -52,6 +56,11 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
             tournamentId={tournamentId}
             serverName={session.data.name}
             onOpen={setOpen}
+            onScan={() => {
+              setScanUnavailable(false);
+              setScanning(true);
+            }}
+            scanUnavailable={scanUnavailable}
             onSessionEnded={sessionEnded}
             onSignOut={() => {
               void signOutBuffet(tournamentId).finally(() => {
@@ -62,6 +71,21 @@ export function BuffetPage({ tournamentId }: { tournamentId: string }) {
               });
             }}
           />
+          {scanning && (
+            <BuffetScanner
+              tournamentId={tournamentId}
+              onFound={(id) => {
+                setScanning(false);
+                setOpen(id);
+              }}
+              onUnavailable={() => {
+                setScanning(false);
+                setScanUnavailable(true);
+              }}
+              onClose={() => setScanning(false)}
+              onSessionEnded={sessionEnded}
+            />
+          )}
           {open && <BuffetPlayerDialog tournamentId={tournamentId} playerId={open} onClose={() => setOpen(null)} onSessionEnded={sessionEnded} />}
         </>
       )}

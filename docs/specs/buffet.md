@@ -157,8 +157,10 @@ field, a buffet report for organisers.
   modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
 
 ### BUF-009 The buffet page scans the player's QR code
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1091)
+- **Status:** implemented
+- **Delivered by:** #1091 (`apps/web/src/features/buffet/BuffetScanner.tsx`, `qr-decode.ts`; the `jsqr` dependency;
+  tests `apps/web/src/features/buffet/__tests__/BuffetScanner.test.tsx`, `qr-decode.test.ts`, `BuffetPage.test.tsx`,
+  `e2e/buffet-page.spec.ts`)
 - **Acceptance:**
   1. A scan button on the buffet page opens the phone camera (HTTPS, WebKit phone); a decoded QR holding a player id
      opens the same lookup (BUF-007) and popup (BUF-005) as a search click, straight away.
@@ -172,6 +174,8 @@ field, a buffet report for organisers.
   5. A scan does not call any route beyond BUF-007 and sends nothing outside the app; the camera stream stops when the
      scanner closes.
 - **History:** 2026-12-18: new, owner decision on epic #1088. Item 4 is the epic's own constraint on the dependency.
+  2026-12-19: delivered by #1091: `BarcodeDetector` where it reads QR codes, otherwise `jsqr` (Apache-2.0, loaded only
+  then); the camera is the back one (`facingMode: environment`).
 
 ### BUF-010 Horizontal escalation between buffet servers is accepted
 - **Status:** implemented
