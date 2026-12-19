@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import type { AdminDivision, PlayerMembership, SmallDivisionChoice } from './divisions-model';
+import type { AdminDivision, PlayerMembership, RuleChange, SmallDivisionChoice } from './divisions-model';
 
 /**
  * The divisions router is mounted under the admin API, but 'createDivisionsRoutes' is not chained, so the
@@ -72,6 +72,15 @@ export async function updateDivisionRules(id: string, body: Record<string, unkno
  */
 export async function saveSmallDivisionChoice(id: string, choice: SmallDivisionChoice) {
   const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: { smallDivisionChoice: choice } });
+  return res.json();
+}
+
+/**
+ * DIV-001 AC2, DIV-003 AC1: saves part of an edit made on the age timeline (#1112): a new range, sex rule or name in one
+ * PATCH. Only the given fields are sent; the server refuses a division that has left the pool (MATCH_LOCKED).
+ */
+export async function patchDivision(id: string, change: RuleChange & { name?: string }) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
   return res.json();
 }
 
