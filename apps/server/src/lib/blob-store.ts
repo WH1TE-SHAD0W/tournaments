@@ -128,6 +128,8 @@ export interface R2Config {
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
+  /** The bucket's jurisdiction (`eu`), or undefined for the default endpoint. */
+  jurisdiction?: 'eu';
 }
 
 /** The R2 settings of the server's `.env` (validated by `parseR2Env`), or null when R2 is not configured. */
@@ -138,6 +140,7 @@ export function readR2Config(env: R2Env): R2Config | null {
     accessKeyId: env.R2_ACCESS_KEY_ID,
     secretAccessKey: env.R2_SECRET_ACCESS_KEY,
     bucket: env.R2_BUCKET,
+    jurisdiction: env.R2_JURISDICTION,
   };
 }
 
@@ -146,10 +149,16 @@ export interface S3Sender {
   send(command: unknown): Promise<unknown>;
 }
 
+/** The S3 endpoint of the account; a bucket in a jurisdiction answers only at the jurisdiction's endpoint. */
+export function r2Endpoint(config: Pick<R2Config, 'accountId' | 'jurisdiction'>): string {
+  const jurisdiction = config.jurisdiction ? `.${config.jurisdiction}` : '';
+  return `https://${config.accountId}${jurisdiction}.r2.cloudflarestorage.com`;
+}
+
 export function createR2Client(config: R2Config): S3Client {
   return new S3Client({
     region: 'auto',
-    endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+    endpoint: r2Endpoint(config),
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     // R2 does not accept every checksum the SDK sends by default; send them only where S3 requires them.
     requestChecksumCalculation: 'WHEN_REQUIRED',
