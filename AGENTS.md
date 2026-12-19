@@ -9,7 +9,7 @@ Phone-first Slovak table tennis app (QR signup, tap scoring, admin, TV). Monorep
 
 ## Sources of record
 - **Intent:** `context.md`; why: `context/brainstorm-log.md`; handover `context/handover-2026-12-14/` (read-only).
-- **Behaviour:** `docs/specs/` (ADR 0002, e.g. `RUL-004`); new/changed behaviour → spec PR first.
+- **Behaviour:** `docs/specs/` (ADR 0002, e.g. `RUL-004`); new/changed behaviour → spec PR first; its build branch starts only after that spec/docs PR is merged, from the main that contains it.
 - **Docs/tickets:** `docs/01-rules.md`–`docs/05-slovak.md`, `docs/architecture.md`, `docs/data-model.md`, `docs/adr/`, `docs/roadmap.md`. Issues on `origin`: fetch exact `#N` or stop; never substitute. Spec decides behaviour; ticket decides scope; report conflicts.
 
 ## Boundaries & architecture
