@@ -161,11 +161,11 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     await waitFor(() => expect(moveUp('Rozdiel setov')).toBeTruthy());
     fireEvent.click(moveUp('Rozdiel setov'));
     expect(orderItems()[0]).toMatch(/Rozdiel setov/);
-    expect(orderItems()[4]).toMatch(/Rozhodnutie správcu alebo žreb/);
+    expect(orderItems()[6]).toMatch(/Rozhodnutie správcu alebo žreb/);
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[0].body).toEqual({
-      settings: { tiebreakOrder: ['set_diff', 'matches_won', 'point_diff', 'head_to_head'] },
+      settings: { tiebreakOrder: ['set_diff', 'standings_points', 'point_diff', 'head_to_head', 'point_ratio', 'matches_won'] },
       expectedVersion: 'v1',
     });
   });
@@ -173,9 +173,9 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
   it('RUL-008 AC2: the top criterion cannot move up and the last one cannot move down', async () => {
     fakeServer(storedNow());
     renderPanel();
-    await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
-    expect(moveUp('Počet výhier')).toBeDisabled();
-    expect(moveDown('Vzájomný zápas')).toBeDisabled();
+    await waitFor(() => expect(moveUp('Body za zápasy')).toBeTruthy());
+    expect(moveUp('Body za zápasy')).toBeDisabled();
+    expect(moveDown('Počet výhier')).toBeDisabled();
   });
 
   it('RUL-008 AC2: a refused save (another admin changed the tournament) says so and keeps the typed order and points', async () => {
@@ -209,14 +209,14 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
   it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
     const server = fakeServer(storedNow(), { answerNext: { status: 524, code: 'INTERNAL_ERROR' } });
     renderPanel();
-    await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
-    fireEvent.click(moveDown('Počet výhier'));
+    await waitFor(() => expect(moveUp('Body za zápasy')).toBeTruthy());
+    fireEvent.click(moveDown('Body za zápasy'));
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toMatch(/^Spojenie zlyhalo a nevieme/));
     fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[1].requestId).toBe(server.patches[0].requestId);
-    expect(server.stored.settings.tiebreakOrder).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head']);
+    expect(server.stored.settings.tiebreakOrder).toEqual(['set_diff', 'standings_points', 'point_diff', 'head_to_head', 'point_ratio', 'matches_won']);
   });
 
   it('RUL-007 AC2: a failed load shows the load error and no points or order, never default values', async () => {

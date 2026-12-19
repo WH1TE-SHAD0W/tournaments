@@ -406,12 +406,14 @@
       "win": "Výhra",
       "playedLoss": "Prehra v zápase",
       "walkoverLoss": "Prehra kontumáciou",
-      "orderLegend": "Poradie kritérií pri rovnosti bodov",
+      "orderLegend": "Poradie kritérií v skupine",
       "criteria": {
-        "matches_won": "Počet výhier",
+        "standings_points": "Body za zápasy",
         "set_diff": "Rozdiel setov",
         "point_diff": "Rozdiel bodov",
-        "head_to_head": "Vzájomný zápas"
+        "head_to_head": "Vzájomný zápas",
+        "point_ratio": "Pomer bodov (získané : stratené)",
+        "matches_won": "Počet výhier"
       },
       "lastDecision": "Rozhodnutie správcu alebo žreb",
       "orderHint": "Kritériá sa berú zhora nadol. Rozhodnutie správcu alebo žreb je vždy posledné.",

@@ -1,4 +1,5 @@
 import type { Db } from '../../lib/db.js';
+import { resolveRankingCriteria, type RankingCriterion } from '@tournaments/rules';
 import { tournaments } from './schema.js';
 import { eq, sql } from 'drizzle-orm';
 import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../../lib/current-tournament.js';
@@ -414,7 +415,7 @@ export async function getTournamentSummary(
  */
 export async function getStandingsSettings(db: Db, tournamentId?: string): Promise<{
   points: { winPoints: number; playedLossPoints: number; walkoverLossPoints: number };
-  criteria: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
+  criteria: RankingCriterion[];
 }> {
   const [row] = await db.select({ settings: tournaments.settings }).from(tournaments).where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db)))).limit(1);
   let raw: Record<string, unknown> = {};
@@ -428,6 +429,7 @@ export async function getStandingsSettings(db: Db, tournamentId?: string): Promi
   const criteria = rankingCriterionEnum.array().min(1).safeParse(raw.tiebreakOrder);
   return {
     points: points.success ? points.data : { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 },
-    criteria: criteria.success ? criteria.data : ['matches_won', 'set_diff', 'point_diff', 'head_to_head'],
+    // RUL-008 item 2 Default: the earlier default reads as today's, a shorter order is completed, nothing valid is the default.
+    criteria: resolveRankingCriteria(criteria.success ? criteria.data : null),
   };
 }
