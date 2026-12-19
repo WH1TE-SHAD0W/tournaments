@@ -38,7 +38,6 @@ is merged, remove the row.
 
 | What you will see | Cause | Issue |
 |---|---|---|
-| Server errors never reach Sentry. | `SENTRY_DSN` is checked at start and used only in the Content Security Policy. No server code sends errors yet. | #124 |
 
 ## Order of the steps
 
@@ -468,7 +467,9 @@ DSN. A DSN is the address errors are sent to.
 3. `SENTRY_DSN` goes to step 7, one value per stack, and the same value serves the server and the browser.
    The server accepts only an `https` address with a path. The browser gets it from the server at run time
    (`GET /api/config`); there is no build variable. The server allows only that host in its Content Security
-   Policy.
+   Policy. The server sends its own unexpected errors (the ones answered with `500`) to the same DSN, with
+   no message, request body, query string, cookies or headers: only the error's class, its database code,
+   the stack frames and the method and path (tokens masked).
 
 Sentry is optional: an empty answer is accepted in step 7.
 
