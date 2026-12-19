@@ -133,7 +133,8 @@ export function checkTestRecord({ worktreePath, branch, prRef, base, cwd, runCom
  */
 export function refreshBase({ base, cwd, runCommand }) {
   const m = /^(?:refs\/remotes\/)?([^/]+)\/(.+)$/.exec(base);
-  if (!m) return false;
+  // A revision such as origin/main~1 is not a branch to fetch; it is used as it is.
+  if (!m || /[~^@:]/.test(m[2])) return false;
   const [, remote, branch] = m;
   const remotesRes = runCommand("git", ["remote"], cwd);
   const remotes = (remotesRes.stdout || "").split(/\r?\n/).filter(Boolean);

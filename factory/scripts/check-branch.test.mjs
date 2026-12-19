@@ -200,6 +200,7 @@ describe("check-branch (FAC-013 / #620)", () => {
     calls.length = 0;
     assert.equal(refreshBase({ base: "main", cwd: ".", runCommand: run(false) }), false);
     assert.equal(refreshBase({ base: "feat/12-x", cwd: ".", runCommand: run(false) }), false);
+    assert.equal(refreshBase({ base: "origin/main~1", cwd: ".", runCommand: run(false) }), false);
     assert.deepEqual(calls, ["remote"]);
     assert.throws(() => refreshBase({ base: "origin/main", cwd: ".", runCommand: run(true) }), /--base <ref>/);
   });
