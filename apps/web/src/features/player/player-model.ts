@@ -146,3 +146,12 @@ export function calledView(page: PlayerPageData): CalledView | null {
 export function divisionCompleted(page: PlayerPageData): boolean {
   return page.division?.stage === 'completed';
 }
+
+/**
+ * What the buffet QR holds (BUF-008 item 2): the player's existing id, exactly, and nothing more. No URL, no name,
+ * no token. An empty or missing id gives `null`: the card then draws no code (item 4).
+ */
+export function qrPayloadOf(player: { id?: string | null }): string | null {
+  const id = typeof player.id === 'string' ? player.id.trim() : '';
+  return id === '' ? null : id;
+}

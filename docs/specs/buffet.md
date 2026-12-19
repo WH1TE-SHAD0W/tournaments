@@ -131,8 +131,10 @@ field, a buffet report for organisers.
   without the buffet PIN nothing.
 
 ### BUF-008 The player card shows a QR code that encodes the player's id
-- **Status:** accepted
-- **Delivered by:** waits for its issue (#1092)
+- **Status:** implemented
+- **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
+  `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
+  `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`)
 - **Acceptance:**
   1. The player page (the personal link page, REG-003) shows a card "Tvoj QR kód" with a QR code large enough to scan
      from a phone screen, and a hint to raise the screen brightness.
@@ -144,7 +146,9 @@ field, a buffet report for organisers.
      code built from other data.
   5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
 - **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
-  2026-12-18.
+  2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
+  carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
+  modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
 
 ### BUF-009 The buffet page scans the player's QR code
 - **Status:** accepted
