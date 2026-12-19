@@ -50,6 +50,7 @@ function createTestApp() {
       403: { code: ERROR_CODES.REGISTRATION_CLOSED },
       404: { code: ERROR_CODES.NOT_FOUND },
       409: { code: ERROR_CODES.MATCH_ALREADY_LIVE },
+      422: { code: ERROR_CODES.DIPLOMA_SLOT_NOT_FOUND, field: 'place1' },
       429: { code: ERROR_CODES.RATE_LIMITED },
       503: { code: ERROR_CODES.SERVER_BUSY },
     };

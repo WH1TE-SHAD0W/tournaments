@@ -1,0 +1,23 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"found\": true, \"slot\": {\"x\": 32.5, \"y\": 128.4, \"width\": 145.2, \"height\": 21.7}, \"color\": \"#7A1F1F\", \"fontSize\": 40}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1342,
+    "candidatesTokenCount": 41,
+    "totalTokenCount": 1383
+  },
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "synthetic-response-0001"
+}

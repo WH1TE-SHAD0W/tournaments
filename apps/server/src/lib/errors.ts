@@ -42,12 +42,18 @@ export const ERROR_CODES = {
   ORDER_UNKNOWN: 'ORDER_UNKNOWN',
   RATE_LIMITED: 'RATE_LIMITED',
   SERVER_BUSY: 'SERVER_BUSY',
+  /** ADM-015 item 2: a diploma file that is not PNG, JPEG or PDF, not A4 portrait, empty or over 10 MB. */
+  DIPLOMA_FILE_INVALID: 'DIPLOMA_FILE_INVALID',
+  /** ADM-015 item 4: Gemini found no slot for the name, or its answer failed validation (422). */
+  DIPLOMA_SLOT_NOT_FOUND: 'DIPLOMA_SLOT_NOT_FOUND',
+  /** ADM-015 item 4: Gemini timed out, failed or is not configured (503). */
+  DIPLOMA_ANALYSIS_UNAVAILABLE: 'DIPLOMA_ANALYSIS_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
-export type ErrorHttpStatus = 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503;
+export type ErrorHttpStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503;
 
 export type ErrorResponse = {
   code: ErrorCode;

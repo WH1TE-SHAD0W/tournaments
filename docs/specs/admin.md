@@ -301,6 +301,7 @@ and manage every tournament.
 
 ### ADM-015 The admin uploads the designer's diplomas and Gemini finds the name slot
 - **Status:** accepted
+- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); storing the result and the routes wait for #1127
 - **Acceptance:**
   1. In the export section the admin of a tournament uploads a diploma template: three finished
      diplomas made by any designer in any tool, one each for 1st, 2nd and 3rd place, each with its
