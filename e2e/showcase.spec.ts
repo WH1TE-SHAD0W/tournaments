@@ -1,12 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * DSH-013: the start page `/` as a showcase in full-screen sections (WebKit, phone and TV size). Only
- * `/api/config` is stubbed, as on the other static pages; the showcase itself calls no endpoint.
+ * DSH-013: the start page `/` as a showcase in full-screen sections (WebKit, phone and TV size), against
+ * the real server. The showcase itself calls no endpoint beyond the app config the shell reads.
  */
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/config', (route) => route.fulfill({ json: { turnstileSiteKey: null, sentryDsn: null } }));
-});
 
 const sections = (page: import('@playwright/test').Page) => page.locator('.showcase > section');
 const currentDot = (page: import('@playwright/test').Page) => page.locator('.showcase-dot[aria-current="step"]');
