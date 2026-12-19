@@ -52,8 +52,10 @@ export function useStageMove({
     info.failure === 'other' ? translateErrorCode(info.code ?? 'INTERNAL_ERROR') : t(`screen.stage.error.${info.failure}`);
 
   const stageMutation = useMutation({
-    mutationFn: (input: { divisionId: string; move: SentMove; name: string }) =>
-      adminRequest<StartReply | LockReply>(queryClient, () => (input.move === 'start' ? startDivisionStage(input.divisionId) : lockDivisionStage(input.divisionId))),
+    mutationFn: (input: { divisionId: string; move: SentMove; name: string; seeds: readonly string[] }) =>
+      adminRequest<StartReply | LockReply>(queryClient, () =>
+        input.move === 'start' ? startDivisionStage(input.divisionId, input.seeds) : lockDivisionStage(input.divisionId),
+      ),
     onSuccess: async (reply, input) => {
       closeStageDialogFor(input.divisionId);
       const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
@@ -100,7 +102,8 @@ export function useStageMove({
     setStageDialog({ divisionId, move: move.kind, seenStage: division.stage, sent: false, failure: null });
   }
 
-  function confirmStage() {
+  /** `seeds`: the players picked in the start preview, best first (DIV-011); empty for a lock or no pick. */
+  function confirmStage(seeds: readonly string[] = []) {
     if (!stageDialog) return;
     const current = divisions.find((division) => division.id === stageDialog.divisionId);
     // The stage the admin saw must still be the stage: the check below closes the dialog for a changed stage; this one
@@ -108,7 +111,7 @@ export function useStageMove({
     if (!current || current.stage !== stageDialog.seenStage) return;
     notify(null, stageDialog.divisionId);
     setStageDialog({ ...stageDialog, sent: true, failure: null });
-    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move, name: current.name });
+    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move, name: current.name, seeds: stageDialog.move === 'start' ? seeds : [] });
   }
 
   function closeStageDialog() {

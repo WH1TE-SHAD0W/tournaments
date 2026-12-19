@@ -4,7 +4,13 @@ A division has five stages: **Prihlasovanie** (pool), **Začatá** (started), **
 
 The card shows the stage with its current step marked, and one button for the next move. A stage never goes back.
 
-**Spustiť kategóriu** (pool to started, DIV-004 AC3):
+**Spustiť kategóriu** (pool to started, DIV-004 AC3). The confirmation first shows what the start will make (#1113):
+the number of groups, round-robin matches and qualifiers, a warning when the groups come out uneven, the players who keep
+their place (pinned or hand-placed, with their group), and the seed picker. Press **Nasadiť** on a player to make them
+the next seed; the seeded list shows each seed's number and the group it lands in (**Sk. A**, **Sk. B**, …), with
+buttons to move a seed up or down or remove it, and **Zrušiť nasadenia** clears them all. When the groups are already
+drawn and seeds are picked, the dialog warns that the start draws the groups again. A seed with no free place (all taken
+by pinned players) shows **Bez miesta** and the start stays off until it is removed. Then:
 - the groups are generated now, and players who already have a place keep it;
 - seeds (DIV-011): the start may name some of the division's players, in order, as seeds. They are spread over the groups in snake order (seed 1 to A, 2 to B, … then back) and take the first places in their group. Everyone else is drawn at random around them; pinned and hand-placed players keep their place. Hand-placed and pinned players cannot be seeds. With seeds, the start draws the unpinned players again even if the groups were drawn before. Seeds stay pinned in their group, so a later re-shuffle keeps them. The seed order is kept only in the audit log;
 - registration for this division closes; other divisions stay open;

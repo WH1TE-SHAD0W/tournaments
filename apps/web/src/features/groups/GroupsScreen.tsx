@@ -807,6 +807,7 @@ export function GroupsScreen({ initialDivision }: { /** The division to open fir
       {stage.stageDialog && stage.stageDivision && stage.stageDialog.divisionId === divisionId && (
         <StageDialog
           divisionId={stage.stageDivision.id}
+          division={stage.stageDivision}
           name={stage.stageDivision.name}
           move={stage.stageDialog.move}
           failure={stage.stageDialog.failure}

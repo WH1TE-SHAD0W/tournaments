@@ -11,6 +11,11 @@ export interface AdminDivision {
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
   /** DIV-005 item 3: the admin's choice under 6 players; null until chosen. */
   smallDivisionChoice?: SmallDivisionChoice | null;
+  /** The group plan of the start preview (#1113): target group size, fixed group count, qualifier rule. */
+  groupSize?: number;
+  groupCount?: number | null;
+  qualifiersCount?: number;
+  qualifiersMode?: 'per_group' | 'total';
 }
 
 /** The two layouts a division under 6 players may take (DIV-005 item 3). */

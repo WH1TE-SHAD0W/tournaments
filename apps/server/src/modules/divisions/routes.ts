@@ -50,6 +50,7 @@ export function createDivisionsRoutes(db: Db) {
         groupSize: div.groupSize,
         groupCount: div.groupCount,
         qualifiersCount: div.qualifiersCount,
+        qualifiersMode: div.qualifiersMode,
         bracketMode: div.bracketMode,
         tieDecider: div.tieDecider,
         bestOfOverrides: JSON.parse(div.bestOfOverrides),

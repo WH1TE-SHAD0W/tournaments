@@ -442,6 +442,7 @@ export function DivisionsScreen() {
       {stage.stageDialog && stage.stageDivision && (
         <StageDialog
           divisionId={stage.stageDivision.id}
+          division={stage.stageDivision}
           name={stage.stageDivision.name}
           move={stage.stageDialog.move}
           failure={stage.stageDialog.failure}

@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Play, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey } from '../admin/admin-api';
 import { fetchGroups } from '../groups/api';
+import type { AdminDivision } from './divisions-model';
+import { StartPreview } from './StartPreview';
+import { useStartPreview } from './use-start-preview';
 import { confirmLines, lockSizeSummary, type ConfirmLine, type SentMove } from './stage-model';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
@@ -24,6 +27,7 @@ export function StageDialog({
   busy,
   onCancel,
   onConfirm,
+  division,
 }: {
   divisionId: string;
   name: string;
@@ -32,10 +36,16 @@ export function StageDialog({
   failure: string | null;
   busy: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** `seeds`: the players picked in the start preview (DIV-011), best first; empty for a lock. */
+  onConfirm: (seeds: string[]) => void;
+  /** The division, for the start preview (#1113); without it the start shows only its lines. */
+  division?: AdminDivision;
 }) {
   const { t } = useTranslation('divisions');
   const queryClient = useQueryClient();
+  // #1113: the seeds picked in the start preview; kept while the dialog is open, so a retry sends the same request.
+  const [picked, setPicked] = useState<string[]>([]);
+  const preview = useStartPreview(division, picked, move === 'start' && division !== undefined);
   const dialog = useRef<HTMLElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const Icon = move === 'start' ? Play : Lock;
@@ -50,7 +60,10 @@ export function StageDialog({
     select: (groups) => groups.map((group) => ({ name: group.name, players: group.members.length })),
   });
   const summary = sizes.isSuccess && sizes.isFetchedAfterMount ? lockSizeSummary(sizes.data) : null;
-  const confirmReady = move === 'start' || summary !== null;
+  // A start does not wait for its preview (nothing can be picked before it loads, so it sends no seeds); only seeds
+  // without a free place block it, since the server would refuse them.
+  const startReady = division === undefined || preview.failed || (!preview.noRoom && !preview.plan.blocked);
+  const confirmReady = move === 'start' ? startReady : summary !== null;
   const loadingSizes = move === 'lock' && summary === null && !sizes.isError;
   // Every line is a literal key, so the translation keys are checked (i18n types).
   const lineText: Record<ConfirmLine, string> = {
@@ -129,6 +142,7 @@ export function StageDialog({
             <X aria-hidden="true" />
           </button>
         </header>
+        {move === 'start' && division !== undefined && <StartPreview preview={preview} picked={picked} onPick={setPicked} busy={busy} />}
         <ul id="stage-text" className="admin-dialog-text">
           {summary && (
             <>
@@ -169,7 +183,7 @@ export function StageDialog({
           <button ref={cancel} type="button" className="admin-text-button" onClick={onCancel} disabled={busy}>
             {t('screen.stage.dialog.cancel')}
           </button>
-          <button type="button" className="admin-primary-button" onClick={onConfirm} disabled={busy || !confirmReady}>
+          <button type="button" className="admin-primary-button" onClick={() => onConfirm(move === 'start' && !preview.failed ? preview.seeds : [])} disabled={busy || !confirmReady}>
             {t(move === 'start' ? 'screen.stage.dialog.startConfirm' : 'screen.stage.dialog.lockConfirm')}
           </button>
         </div>
