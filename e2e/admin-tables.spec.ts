@@ -31,8 +31,8 @@ async function fakeAdmin(page: Page, state: State) {
   await page.route(/\/api\/admin\/t\/[^/]+\/tables\/?$/, async (route) => {
     const req = route.request();
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.tables) });
-    // POST: the server refuses a table beyond the maximum of 10 (tableCount) and otherwise makes the id.
-    if (state.tables.length >= 10) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"VALIDATION_ERROR","field":"tableCount"}' });
+    // POST: the server refuses a table beyond the maximum of 12 (tableCount) and otherwise makes the id.
+    if (state.tables.length >= 12) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"VALIDATION_ERROR","field":"tableCount"}' });
     const body = req.postDataJSON() as { label: string };
     const created: Table = { id: `t${state.nextId++}`, tournamentId: 'current', label: body.label.trim(), status: 'free', eventSeq: 0 };
     state.tables.push(created);
@@ -65,7 +65,7 @@ test('TAB-001 AC1: the number buttons fit the section width, are equal squares, 
   await page.goto('/admin/t/t1/setup');
   await expect(page.getByRole('heading', { name: 'Stoly podujatia' })).toBeVisible();
   const buttons = picker(page).getByRole('button');
-  await expect(buttons).toHaveCount(10);
+  await expect(buttons).toHaveCount(12);
   const layout = await picker(page).evaluate((list) => {
     const section = list.closest('section')!.getBoundingClientRect();
     return Array.from(list.querySelectorAll('button')).map((b) => {
@@ -130,11 +130,11 @@ test('TAB-001 AC1: at the minimum of 2 a selected table stays selected and its r
   await expect(one).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('TAB-001 AC1: at 10 tables an extra-labelled table is listed after the numbers and unselected numbers are off', async ({ page }) => {
-  await fakeAdmin(page, freshState([...numbers(9), 'Hala B']));
+test('TAB-001 AC1: at 12 tables an extra-labelled table is listed after the numbers and unselected numbers are off', async ({ page }) => {
+  await fakeAdmin(page, freshState([...numbers(11), 'Hala B']));
   await page.goto('/admin/t/t1/setup');
-  await expect(page.getByText('10 stolov', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stôl 10' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByText('12 stolov', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stôl 12' })).toHaveAttribute('aria-disabled', 'true');
   const hala = page.getByRole('list', { name: 'Ďalšie stoly' }).getByRole('button', { name: 'Odstrániť stôl Hala B' });
   await expect(hala).toBeVisible();
   await expect(hala).not.toHaveAttribute('aria-pressed');

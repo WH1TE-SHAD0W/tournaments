@@ -77,8 +77,9 @@
    service has a dashed edge. An off button is `aria-disabled` (it keeps hover
    and focus for its reason) and looks like a `:disabled` one; its bubble (`OffReason`, the console help's card) sits
    under the whole list, never wider than it, so it stays on screen wherever the button is. */
-.admin-setup .admin-tables-count { margin: 0; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
+.admin-setup .admin-tables-count { margin: 0; padding-top: 10px; color: var(--foreground); font: 600 14px 'Geist', sans-serif; }
 .admin-setup .admin-tables .admin-field-hint { margin: 2px 0 4px; }
+.admin-setup .admin-tables #tables-hint { padding-top: 10px; }
 .admin-setup .admin-table-picker { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .admin-setup .admin-table-pick-item { display: flex; }
 .admin-setup .admin-table-pick-item .admin-off-reason { display: flex; }
