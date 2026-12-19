@@ -275,6 +275,63 @@ describe('TAB-006 AC1: the control room board', () => {
     expect(card('3')).toHaveTextContent('NASLEDUJE');
   }, 20_000);
 
+  it("TAB-006 AC1: the live match shows each player's cards and used timeout beside their name (#1239)", async () => {
+    const board = makeBoard();
+    board[0]!.current = {
+      ...board[0]!.current!,
+      cards: { A: { yellow: true, red: false }, B: { yellow: false, red: false } },
+      timeoutUsed: { A: false, B: true },
+    };
+    fakeServer(() => reply(200, { tables: board }));
+    renderBoard();
+    await screen.findByRole('listitem', { name: 'Stôl 1' });
+    const playing = card('1');
+    const yellow = within(playing).getAllByRole('img', { name: 'Žltá karta' });
+    expect(yellow).toHaveLength(1);
+    expect(within(playing).queryByRole('img', { name: 'Červená karta' })).not.toBeInTheDocument();
+    const timeout = within(playing).getAllByRole('img', { name: 'Oddychový čas využitý' });
+    expect(timeout).toHaveLength(1);
+    // Each mark stands beside its own player: the yellow card after player A, the timeout after player B.
+    const html = playing.querySelector('strong')!.innerHTML;
+    expect(html.indexOf('Jozef Horváth')).toBeLessThan(html.indexOf('Žltá karta'));
+    expect(html.indexOf('Žltá karta')).toBeLessThan(html.indexOf('Peter Novák'));
+    expect(html.indexOf('Peter Novák')).toBeLessThan(html.indexOf('Oddychový čas využitý'));
+    // The queued match on another card carries no marks.
+    expect(card('2').querySelectorAll('.player-marks')).toHaveLength(0);
+  });
+
+  it('TAB-006 AC1: a card given during the match (a match refresh) reads the board again and shows the card (#1239)', async () => {
+    let board = makeBoard();
+    const server = fakeServer(() => reply(200, { tables: board }));
+    const seqs = new Map(board.map((t) => [t.id, t.seq]));
+    const loadTable: LiveTableLoader = async (id) => {
+      const c = board.find((t) => t.id === id)?.current;
+      return {
+        seq: seqs.get(id) ?? 0,
+        score: c
+          ? { match: c.matchId, sets: [c.sets[0]!, c.sets[1]!], points: [c.points[0]!, c.points[1]!], server: c.server, setIndex: c.setIndex, timeoutEndsAt: c.timeoutEndsAt }
+          : null,
+      };
+    };
+    renderBoard(loadTable);
+    await screen.findByRole('listitem', { name: 'Stôl 1' });
+    expect(within(card('1')).queryByRole('img', { name: 'Červená karta' })).not.toBeInTheDocument();
+    const socket = await connect(['t1', 't2', 't3', 't4']);
+    await new Promise((r) => setTimeout(r, 1_200));
+    const before = server.boardCalls();
+
+    board = makeBoard().map((t) =>
+      t.id === 't1' && t.current
+        ? { ...t, seq: 11, current: { ...t.current, cards: { A: { yellow: false, red: false }, B: { yellow: true, red: false } } } }
+        : t,
+    );
+    seqs.set('t1', 11);
+    socket.event(refresh('t1', 11, 'match'));
+
+    await waitFor(() => expect(server.boardCalls()).toBeGreaterThan(before), { timeout: 8_000 });
+    await waitFor(() => expect(within(card('1')).getByRole('img', { name: 'Žltá karta' })).toBeInTheDocument(), { timeout: 8_000 });
+  }, 20_000);
+
   it('TAB-006 AC2: the board lists the open flags, and a table event (a flag raised or resolved) reads them again', async () => {
     const server = fakeServer(() => reply(200, { tables: makeBoard() }));
     const seqs = new Map(makeBoard().map((t) => [t.id, t.seq]));

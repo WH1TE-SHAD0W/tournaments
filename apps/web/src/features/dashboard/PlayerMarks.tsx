@@ -1,9 +1,12 @@
+import './player-marks.css';
+
 import { useTranslation } from 'react-i18next';
 import { Timer } from 'lucide-react';
 import type { PlayerMarksView } from './player-marks';
 
 /**
- * The marks beside a player's name on the public Tables tab (DSH-002 item 2) and the TV (DSH-007 item 2), composed from
+ * The marks beside a player's name on the public Tables tab (DSH-002 item 2), the TV (DSH-007 item 2) and the admin
+ * control room (TAB-006 item 1), composed from
  * the referee screen's card shapes and its Timer icon, as the prototype has no card or used-timeout state. Each mark is
  * an image with its Slovak name. The timeout icon shows only when `showTimeout` (the TV's setting, ADM-002 item 1);
  * nothing renders when there is no mark.

@@ -122,8 +122,8 @@ move a whole group before it starts and rearrange single matches at any time.
   2026-12-17: settled by default: of two first matches that share a player the lower table id wins, as RUL-013 item 3 says, so the swap and the call agree (replaces the label order).
 
 ### TAB-006 The live control room
-- **Status:** accepted
-- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) by #382 and #403 (`MatchTakeoverControl.tsx`, `POST /api/admin/matches/:id/takeover`)
+- **Status:** implemented
+- **Delivered by:** item 1 server side by #303 (`GET /api/admin/tables/board`, `modules/tables`, the snapshot of every table with its sequence number) and the board screen by #325 (`apps/web/src/features/control-room/`); item 2 server side by #305 (`GET /api/admin/flags`, `POST /api/admin/flags/:id/resolve`, `modules/issue-flags`); the flags list with resolve on the board by #344 (`apps/web/src/features/control-room/IssueFlagsPanel.tsx`, `flags-api.ts`; the console's issues section stays a placeholder); item 3: marking a table out of service by #346 (`TableServiceControl.tsx`), moving matches (TAB-004) by #345 (`QueuePanel.tsx`); taking over a locked match (SCO-004) by #382 and #403 (`MatchTakeoverControl.tsx`, `POST /api/admin/matches/:id/takeover`); item 1's cards and used-timeout icon by #1239 (`cards` and `timeoutUsed` kept on the admin board's live match, `admin-board-schema.ts`, `snapshot.ts`; `PlayerMarks` on the board card, `ControlRoomBoard.tsx`)
 - **Acceptance:**
   1. The admin sees a board of all tables with status, the live match and each table's queue,
      updated live. On each player's side of the live match: the cards given (SCO-016) and the
@@ -140,6 +140,7 @@ move a whole group before it starts and rearrange single matches at any time.
   2026-12-19: owner request (#1239): item 1 adds the cards given and the used-timeout icon on each
   player's side of the live match; status back to accepted. The used-timeout icon shows on the board
   always, not bound by the TV's timeout-icon setting (ADM-002 item 1), settled by default, 2026-12-19.
+  2026-12-19: item 1's marks implemented (#1239).
 
 ### TAB-007 A group plays all its matches on one table
 - **Status:** accepted
