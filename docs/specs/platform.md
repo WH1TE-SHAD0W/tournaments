@@ -101,12 +101,13 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 2 in part: the restore command `compose/restore.sh` by #748 (test
+  `apps/server/src/lib/restore-script.test.ts`); item 1, the steps (#228) and the rehearsal test (#252) wait for their issues
 - **Acceptance:**
   1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
   2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
      `docs/development.md`.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: the restore command delivered by #748.
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
