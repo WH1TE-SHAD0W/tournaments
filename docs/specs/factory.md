@@ -210,7 +210,7 @@ answers (ADR 0013).
 
 ### FAC-012 A change that meets its spec merges without waiting for the owner
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 6: `.github/workflows/roadmap-refresh.yml` (#1198); items 1–5, 7 and 8 wait for their issues
 - **Acceptance:**
   1. An implementation pull request is merged without the owner when all of these hold: it is not a
      draft; every requirement it cites is `accepted` on `main` with no **Open:** line; CI is green on its head
@@ -235,7 +235,7 @@ answers (ADR 0013).
   8. The owner holds a pull request back by turning it into a draft.
 - **History:** 2026-12-14: carried over from the source factory; gated areas retargeted to this stack.
   Not built: until it is, the owner merges every pull request (ADR 0001). 2026-12-14: the factory made tool-neutral (ADR 0013): paths moved from `.claude/` to `factory/`
-  (skills to `.agents/skills/`).
+  (skills to `.agents/skills/`). 2026-12-19: item 6 delivered by #1198.
 
 ### FAC-013 A step with a fixed answer is a script or a check, not an agent
 - **Status:** implemented
@@ -272,8 +272,8 @@ answers (ADR 0013).
   (skills to `.agents/skills/`).
 
 ### FAC-015 CI keeps the roadmap's status current; an agent writes the rest of the public docs
-- **Status:** accepted
-- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-roadmap-refresh-writes-status-to-main.md`); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93)
+- **Status:** implemented
+- **Delivered by:** write-access boundary recorded in ADR 0014 (`docs/adr/0014-roadmap-refresh-writes-status-to-main.md`); status generator and workflow: `factory/scripts/refresh-roadmap.mjs`, `.github/workflows/roadmap-refresh.yml` (#93); item 6, the direct commit to `main` with its marker-only check (#1198)
 - **Acceptance:**
   1. The roadmap's status view is produced by a script from the GitHub issues: each issue's state
      and labels, its "blocked by" links, whether a cited requirement still has an **Open:** line,
@@ -298,6 +298,8 @@ answers (ADR 0013).
   marker boundary, and minimal workflow permissions.
   2026-12-15: the owner chose the direct-to-`main` exception for this generated status view; ADR
   0014 records the updated boundary.
+  2026-12-19: item 6 delivered: the workflow commits to `main` instead of opening refresh pull
+  requests, and also runs on pushes to `main` that change the specs, the roadmap or the generator (#1198).
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.
