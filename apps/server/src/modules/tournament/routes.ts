@@ -10,6 +10,8 @@ import {
   tournamentVersion,
   refereePinIsSet,
   revealRefereePin,
+  revealSharedPin,
+  buffetPinIsSet,
 } from './service.js';
 import type { tournaments } from './schema.js';
 import { updateTournamentSchema } from './validation.js';
@@ -40,6 +42,8 @@ function view(row: typeof tournaments.$inferSelect) {
     registrationOpen: row.registrationKeyHash !== null,
     /** ADM-004: yes or no only; the hash and the PIN version are never sent. */
     refereePinSet: refereePinIsSet(row),
+    /** BUF-001: yes or no only, as for the referee PIN. */
+    buffetPinSet: buffetPinIsSet(row),
     version: tournamentVersion(row),
   };
 }
@@ -64,6 +68,13 @@ export function createTournamentRoutes(db: Db) {
     // Same guard as every route here: the old mount is platform admins only, the scoped one the owner and platform admins.
     .get('/pin', async (c) => {
       const pin = await revealRefereePin(db, actorOf(c), routeTournamentId(c));
+      c.header('Cache-Control', 'no-store');
+      return c.json({ pin }, 200);
+    })
+
+    // BUF-001 item 2: the buffet PIN's "Show PIN", exactly as the referee PIN's above.
+    .get('/buffet-pin', async (c) => {
+      const pin = await revealSharedPin(db, 'buffet', actorOf(c), routeTournamentId(c));
       c.header('Cache-Control', 'no-store');
       return c.json({ pin }, 200);
     })

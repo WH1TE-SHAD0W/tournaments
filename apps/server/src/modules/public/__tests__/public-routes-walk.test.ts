@@ -26,7 +26,7 @@ type Db = TestDatabase['db'];
 type App = ReturnType<typeof createApp>;
 
 /** Prefixes that are not public: each GET under them must refuse a request without credentials. */
-const GUARDED_PREFIXES = ['/api/admin/', '/api/referee/', '/api/auth/'] as const;
+const GUARDED_PREFIXES = ['/api/admin/', '/api/referee/', '/api/auth/', '/api/buffet/'] as const;
 
 /** Public routes that write (registration and the PIN sign-in). A new one fails the walk until it is reviewed. */
 const KNOWN_PUBLIC_WRITES = [
@@ -37,6 +37,9 @@ const KNOWN_PUBLIC_WRITES = [
   // #1029: the same PIN sign-in and sign-out for one tournament (SCO-001 item 6).
   'POST /api/referee/t/:tournamentId/signin',
   'POST /api/referee/t/:tournamentId/signout',
+  // #1089: the buffet PIN sign-in and sign-out of one tournament (BUF-002).
+  'POST /api/buffet/t/:tournamentId/signin',
+  'POST /api/buffet/t/:tournamentId/signout',
 ];
 
 const REG_KEY = 'test-reg-key-not-real-431';

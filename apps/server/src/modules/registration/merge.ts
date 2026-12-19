@@ -14,6 +14,7 @@ import { lockTableQueues } from '../tables/service.js';
 import { emitBracketChanged, emitQueueChanged, emitRefresh, emitStandingsChanged } from '../live/service.js';
 import { playoffsService } from '../playoffs/service.js';
 import { players } from './schema.js';
+import { moveRefreshment } from '../buffet/service.js';
 import { findPossibleDuplicates, lockRegistrations } from './service.js';
 import { currentTournamentId } from '../../lib/current-tournament.js';
 
@@ -240,6 +241,9 @@ export async function mergePlayers(
         .update(divisions)
         .set({ tieDraw: null })
         .where(and(eq(divisions.tournamentId, tournamentId), sql`${divisions.tieDraw}::text like ${`%${removeId}%`}`));
+
+      // BUF-003: a confirmed meal of the removed record moves to the kept one (unless it has its own).
+      await moveRefreshment(t as unknown as Db, tournamentId, removeId, keepId);
 
       // Deleting the record also removes its personal-link hash: that link stops working.
       await t.delete(players).where(eq(players.id, removeId));
