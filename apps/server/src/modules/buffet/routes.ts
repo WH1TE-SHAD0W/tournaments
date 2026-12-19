@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
 import { createDeviceLimiter, Gate } from '../../lib/device-limit.js';
@@ -7,16 +7,22 @@ import { createLogger } from '../../lib/logger.js';
 import { routeTournament, scopePublicToTournament, TOURNAMENT_PARAM } from '../../lib/tournament-scope.js';
 import { validateRequest } from '../../lib/validator.js';
 import { getClientIp } from '../rate-limit/service.js';
-import { DEVICE_ID_HEADER, replaceRefereeSession } from '../scoring/service.js';
+import { DEVICE_ID_HEADER, deviceIdSchema, replaceRefereeSession } from '../scoring/service.js';
+import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { verifyPinHash } from '../tournament/service.js';
 import {
   BUFFET_SESSION_MS,
+  buffetActor,
   clearBuffetSession,
+  confirmRefreshment,
+  getBuffetPlayer,
+  listBuffetPlayers,
+  undoRefreshment,
   createBuffetAuthMiddleware,
   setBuffetSession,
   type BuffetSessionData,
 } from './service.js';
-import { buffetSigninSchema } from './validation.js';
+import { buffetPlayerParamSchema, buffetPlayersQuerySchema, buffetSigninSchema } from './validation.js';
 
 /** The buffet PIN's own gate for queued checks, so guessing it never delays a referee or an admin sign-in. */
 const buffetCheckGate = new Gate(2, 50);
@@ -47,12 +53,44 @@ export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}
     slowDownMs: options.slowDownMs,
   });
 
+  const idempotency = createIdempotencyMiddleware(db);
+  /** The audit's "who" (BUF-002 item 4): the typed name and the device id, never the PIN. */
+  const actorOf = (c: Context<{ Variables: { buffetSession: BuffetSessionData } }>) => {
+    const device = deviceIdSchema.safeParse(c.req.header(DEVICE_ID_HEADER));
+    return buffetActor(c.get('buffetSession').name, device.success ? device.data : null);
+  };
+
   const protectedRoutes = new Hono<{ Variables: { buffetSession: BuffetSessionData } }>()
     .use('*', createBuffetAuthMiddleware())
     // The buffet page asks who is signed in: the tournament and the typed name, never the PIN or its version.
     .get('/session', (c) => {
       const session = c.get('buffetSession');
       return c.json({ tournament: session.tournament, name: session.name });
+    })
+    // BUF-004: the table, every listed player with the received flag, in Slovak order; `?q=` ignores diacritics.
+    .get('/players', validateRequest({ query: buffetPlayersQuerySchema }), async (c) => {
+      const { q } = buffetPlayersQuerySchema.parse(c.req.query());
+      return c.json({ players: await listBuffetPlayers(db, routeTournament(c)!.id, q) });
+    })
+    // BUF-007 item 1: look up one player of this tournament (a search click or a scanned QR, BUF-009).
+    .get('/players/:playerId', validateRequest({ param: buffetPlayerParamSchema }), async (c) => {
+      const player = await getBuffetPlayer(db, routeTournament(c)!.id, c.req.param('playerId'));
+      if (!player) return errorResponse(c, 404, ERROR_CODES.NOT_FOUND);
+      return c.json({ player });
+    })
+    // BUF-005: confirm the food once; the request id makes a repeat answer the first result (ADR 0006).
+    .post('/players/:playerId', validateRequest({ param: buffetPlayerParamSchema }), idempotency, async (c) => {
+      const tournamentId = routeTournament(c)!.id;
+      const who = actorOf(c);
+      const out = await answerInTransaction(c, db, 200, (tx) => confirmRefreshment(tx, tournamentId, c.req.param('playerId'), who), (player) => ({ player }));
+      return c.json(out.body, out.status);
+    })
+    // BUF-006: undo a confirmation (the page asks "are you sure" first); audited with the time it had been received.
+    .delete('/players/:playerId', validateRequest({ param: buffetPlayerParamSchema }), idempotency, async (c) => {
+      const tournamentId = routeTournament(c)!.id;
+      const who = actorOf(c);
+      const out = await answerInTransaction(c, db, 200, (tx) => undoRefreshment(tx, tournamentId, c.req.param('playerId'), who), (player) => ({ player }));
+      return c.json(out.body, out.status);
     });
 
   const tournamentRoutes = new Hono()

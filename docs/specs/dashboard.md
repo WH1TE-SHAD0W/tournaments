@@ -226,12 +226,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
   `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
-  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen waits for #1090
+  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen by #1090
+  (`apps/web/src/features/buffet/BuffetSignIn.tsx`)
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
