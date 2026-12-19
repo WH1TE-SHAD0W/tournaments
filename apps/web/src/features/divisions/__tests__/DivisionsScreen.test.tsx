@@ -383,10 +383,10 @@ describe('DIV-003 AC1: the admin divisions screen', () => {
     fakeServer(setup({ divisions: [division('d-zeny', 'Ženy', { minAge: 18, maxAge: 120, sexRule: 'female', stage: 'started' })] }));
     renderScreen();
     const zeny = await region('Ženy');
-    expect(within(zeny).getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov možno zmeniť, kým sa skupiny nezamknú. Skupiny možno upravovať, kým ich nezamknete.')).toBeInTheDocument();
+    expect(within(zeny).getByText('Kategória už začala. Vek, pohlavie a formát zápasov sa už nedajú zmeniť a kategóriu nie je možné rozdeliť ani zlúčiť. Názov aj skupiny možno meniť, kým sa nezačnú zápasy v skupinách.')).toBeInTheDocument();
     expect(within(zeny).queryByText('Skupiny sú zamknuté.', { exact: false })).toBeNull();
     // DIV-004 AC1: the card offers the rename and the stage move; no split, merge or rule action is offered.
-    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Premenovať', 'Zamknúť skupiny']);
+    expect(within(zeny).getAllByRole('button').map((b) => b.textContent)).toEqual(['Premenovať', 'Začať zápasy v skupinách']);
   });
 
   it('DIV-003 AC1: a started division renames through the API and the new name is shown (#794)', async () => {

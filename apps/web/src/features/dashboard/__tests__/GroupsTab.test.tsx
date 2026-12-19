@@ -133,7 +133,7 @@ describe('DSH-004 AC1: standings and fixtures for each group of each division', 
     standingsGet.mockResolvedValue(okJson({ divisions: [{ id: 'd1', name: 'Ženy', stage: 'started', groups: [] }] }));
     renderTab(<GroupsTab />);
     expect(await screen.findByText('Žiadne skupiny')).toBeTruthy();
-    expect(screen.getByText('Skupiny sa zobrazia, keď ich organizátori uzamknú.')).toBeTruthy();
+    expect(screen.getByText('Skupiny sa zobrazia, keď sa začnú zápasy.')).toBeTruthy();
   });
 
   it('DSH-004 AC1: while the standings load it says so', () => {

@@ -30,8 +30,8 @@ describe('DIV-004 AC2: the confirmation lists what the server does', () => {
     expect(confirmLines('start')).toEqual(['start.draws', 'start.registration', 'start.time', 'start.stillEditable', 'start.noRename', 'start.format', 'noBack']);
   });
 
-  it('DIV-004 AC2: the lock lists the lock, the matches, the table queues, the every-player rule and that a stage never goes back', () => {
-    expect(confirmLines('lock')).toEqual(['lock.locks', 'lock.matches', 'lock.queues', 'lock.everyPlayer', 'noBack']);
+  it('DIV-004 AC2, DIV-008: starting the group matches leads with the matches and the table queues, then the groups freezing, the every-player rule and that a stage never goes back', () => {
+    expect(confirmLines('lock')).toEqual(['lock.matches', 'lock.queues', 'lock.locks', 'lock.everyPlayer', 'noBack']);
   });
 });
 

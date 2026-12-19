@@ -17,10 +17,14 @@ by pinned players) shows **Bez miesta** and the start stays off until it is remo
 - the start time is recorded;
 - groups can still be changed (players moved, swapped or pinned) until the lock; the name can still be changed (**Premenovať**) until the lock; age, sex and the match format (sets) can no longer be changed, and the division cannot be split or merged.
 
-**Zamknúť skupiny** (started to group stage, DIV-008):
-- the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;
-- the round-robin matches of every group are created; the table queues take the first matches at once, the others follow as tables free up;
+**Začať zápasy v skupinách** (started to group stage, DIV-008; the dialog asks **Začať zápasy v skupinách kategórie …?** and confirms with **Začať zápasy**):
+- the round-robin matches of every group are created; the table queues take the first matches at once and call them, the others follow as tables free up;
+- then the groups lock: players can no longer be swapped or pinned, and only a player who has not played yet can be moved;
 - every active player must have a group first.
+
+When it succeeds, the screen says **Zápasy v skupinách kategórie … sa začali** and how many matches were created. The
+step used to be called "Zamknúť skupiny"; the audit log still records it as **Uzamknutie skupín**, and a division past
+it says **Skupiny sú zamknuté**.
 
 A hand-placed player who does not fit the new group count refuses the start; adjust the places on the Skupiny screen first. If the groups are not yet drawn, a player has no group, the division is empty, another admin has already moved it, or the answer does not arrive, the screen says so and reloads the list. After a lost answer, the same move is sent again and the server does not apply it twice.
 

@@ -459,12 +459,12 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     fakeServer(fake);
     renderScreen();
     await screen.findByRole('region', { name: 'Skupina 1' });
-    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Zamknú sa 2 skupiny.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Zápasy sa začnú v 2 skupinách.')).toBeInTheDocument();
     expect(within(dialog).getByText('V skupinách sú 4 hráči.')).toBeInTheDocument();
     expect(within(dialog).getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeInTheDocument();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled());
     expect(fake.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
@@ -473,7 +473,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     fakeServer(fake);
     renderScreen();
     await screen.findByRole('region', { name: 'Skupina 1' });
-    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Začať zápasy v skupinách' })).not.toBeInTheDocument();
   });
 
   it('DIV-008 AC1: confirming the lock sends it, then reads the groups, the division list and the open schedule again', async () => {
@@ -492,14 +492,14 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     // The schedule is open before the lock: it must be read again after it, and then list the new fixtures.
     fireEvent.click(screen.getByRole('button', { name: 'Bergerov rozpis' }));
     expect(await screen.findByText(/Rozpis tejto skupiny ešte nie je/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' }));
-    expect(await screen.findByText('Skupiny kategórie Muži sú zamknuté. Vytvorili sa 3 zápasy.')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Začať zápasy' }));
+    expect(await screen.findByText('Zápasy v skupinách kategórie Muži sa začali. Vytvorili sa 3 zápasy.')).toBeInTheDocument();
     expect(fake.calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/admin/divisions/div-a/lock']);
     expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Začať zápasy v skupinách' })).not.toBeInTheDocument();
     const panel = screen.getByRole('region', { name: 'Rozpis skupinových zápasov' });
     expect(await within(panel).findByRole('region', { name: '1. kolo' })).toBeInTheDocument();
   });
@@ -550,10 +550,10 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     fake.divisions = [{ id: 'div-a', name: 'Muži', stage: 'group_stage' }];
   };
   const confirmLock = async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zamknúť skupiny' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Začať zápasy' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Začať zápasy' }));
   };
 
   it('DIV-008 AC1: a lost answer to the lock that the server applied shows the groups locked, with no move or lock left open', async () => {
@@ -570,7 +570,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     await confirmLock();
     await waitFor(() => expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument());
     expect(within(card('Skupina 1')).getAllByTestId('group-member')[0]).toHaveAttribute('draggable', 'false');
-    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Začať zápasy v skupinách' })).not.toBeInTheDocument();
   });
 
   it('DIV-008 AC1: another admin locked the groups first (409 MATCH_LOCKED): the board shows them locked and reads them again', async () => {
@@ -586,7 +586,7 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     await screen.findByRole('region', { name: 'Skupina 1' });
     await confirmLock();
     await waitFor(() => expect(within(card('Skupina 1')).getByText('ZAMKNUTÁ')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Zamknúť skupiny' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Začať zápasy v skupinách' })).not.toBeInTheDocument();
     expect(fake.calls.filter((c) => c.method === 'GET' && c.url.endsWith('/groups')).length).toBeGreaterThanOrEqual(2);
   });
 
@@ -594,9 +594,9 @@ describe('DIV-008 AC1: the groups screen locks the division and shows the schedu
     fake.groupsByDivision = { 'div-a': [] };
     fakeServer(fake);
     renderScreen();
-    fireEvent.click(await screen.findByRole('button', { name: 'Zamknúť skupiny' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Začať zápasy v skupinách' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Zamknúť skupiny kategórie Muži?' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Začať zápasy v skupinách kategórie Muži?' })).toBeInTheDocument();
   });
 
   it('DIV-008 AC1: a group that has a schedule is not shown as not locked, and a board that disagrees with it is read again', async () => {

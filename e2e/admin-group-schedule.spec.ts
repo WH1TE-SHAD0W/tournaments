@@ -131,7 +131,7 @@ function fresh(counts: number[], matchesCount: number) {
 test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmation names the group with no match', async ({ page }) => {
   await fakeServer(page, fresh([3, 1], 3));
   await page.goto('/admin/t/t1/groups');
-  await expect(page.getByRole('button', { name: 'Zamknúť skupiny' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Bergerov rozpis' }).click();
   await expect(page.getByRole('heading', { name: 'Rozpis skupinových zápasov' })).toBeVisible();
@@ -139,19 +139,19 @@ test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmat
   await expect(page.locator('.groups-schedule article')).toHaveCount(0);
   await page.getByRole('button', { name: 'Zavrieť rozpis' }).click();
 
-  await page.getByRole('button', { name: 'Zamknúť skupiny' }).click();
+  await page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Zamknú sa 2 skupiny.')).toBeVisible();
+  await expect(dialog.getByText('Zápasy sa začnú v 2 skupinách.')).toBeVisible();
   await expect(dialog.getByText('Skupina 2 má iba jedného hráča, takže v nej nebude žiadny zápas.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Zamknúť skupiny' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Začať zápasy', exact: true })).toBeEnabled();
   // The touch targets of the dialog are at least 44 px.
-  for (const name of ['Zrušiť', 'Zamknúť skupiny']) {
-    expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const name of ['Zrušiť', 'Začať zápasy']) {
+    expect((await dialog.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await dialog.getByRole('button', { name: 'Zamknúť skupiny' }).click();
+  await dialog.getByRole('button', { name: 'Začať zápasy', exact: true }).click();
 
-  await expect(page.getByRole('status').filter({ hasText: 'Skupiny kategórie Muži sú zamknuté. Vytvorili sa 3 zápasy.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Zamknúť skupiny' })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Zápasy v skupinách kategórie Muži sa začali. Vytvorili sa 3 zápasy.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true })).toHaveCount(0);
   // The focus goes to the board after the lock, since its button is gone.
   await expect(page.locator('#groups-top')).toBeFocused();
 });
@@ -159,8 +159,8 @@ test('DIV-008 AC1: the schedule is not there before the lock; the lock confirmat
 test('DIV-008 AC1: after the lock each group shows its fixtures by round, the resting player of an odd group, and no sideways scroll', async ({ page }, testInfo) => {
   await fakeServer(page, fresh([3, 1], 3));
   await page.goto('/admin/t/t1/groups');
-  await page.getByRole('button', { name: 'Zamknúť skupiny' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Zamknúť skupiny' }).click();
+  await page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Začať zápasy', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorili sa 3 zápasy.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Bergerov rozpis' }).click();
@@ -189,8 +189,8 @@ test('DIV-008 AC1: after the lock each group shows its fixtures by round, the re
 test('DIV-008 AC1: a group of nine has nine rounds, one resting player in each, and its long names wrap on a phone', async ({ page }, testInfo) => {
   await fakeServer(page, fresh([9], 36));
   await page.goto('/admin/t/t1/groups');
-  await page.getByRole('button', { name: 'Zamknúť skupiny' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Zamknúť skupiny' }).click();
+  await page.getByRole('button', { name: 'Začať zápasy v skupinách', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Začať zápasy', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorilo sa 36 zápasov.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Bergerov rozpis' }).click();
