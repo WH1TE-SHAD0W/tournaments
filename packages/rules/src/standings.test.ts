@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateMatchPoints, rankGroup, GroupPlayerStats, RankingCriterion } from './standings';
+import { calculateMatchPoints, rankGroup, resolveRankingCriteria, DEFAULT_RANKING_CRITERIA, GroupPlayerStats, RankingCriterion } from './standings';
 
 describe('Standings points (RUL-007)', () => {
   it('RUL-007 AC1: a win gives 2 points, a played loss 1, a walkover loss 0 by default', () => {
@@ -26,7 +26,7 @@ describe('Group ranking order (RUL-008)', () => {
   const p3: GroupPlayerStats = { playerId: 'p3', matchesWon: 1, matchesPlayed: 3, setsWon: 3, setsLost: 7, pointsWon: 70, pointsLost: 90 };
   const p4: GroupPlayerStats = { playerId: 'p4', matchesWon: 0, matchesPlayed: 3, setsWon: 1, setsLost: 9, pointsWon: 50, pointsLost: 100 };
 
-  it('RUL-008 AC1: Players are ranked by matches won, then set difference, then point difference, then head-to-head', () => {
+  it('RUL-008 AC1: a clear group is ranked best first with no tie', () => {
     const res = rankGroup([p3, p1, p4, p2]);
     expect(res.ranking).toEqual(['p1', 'p2', 'p3', 'p4']);
     expect(res.tiedGroups).toEqual([]);
@@ -77,5 +77,101 @@ describe('Group ranking order (RUL-008)', () => {
     const res = rankGroup([identical1, identical2], ['matches_won', 'set_diff', 'point_diff', 'head_to_head']);
     expect(res.tiedGroups).toEqual([['a', 'b']]);
     expect(res.ranking).toEqual(['a', 'b']);
+  });
+});
+
+describe('Group ranking tie-breaks, owner order of 2026-12-19 (RUL-008)', () => {
+  type Rec = { matchesWon: number; matchesLost: number; setsWon: number; setsLost: number; pointsWon: number; pointsLost: number };
+  const stat = (
+    playerId: string,
+    o: { won?: number; played?: number; sets?: [number, number]; points?: [number, number]; h2h?: Record<string, Rec> },
+  ): GroupPlayerStats => ({
+    playerId,
+    matchesWon: o.won ?? 0,
+    matchesPlayed: o.played ?? 0,
+    setsWon: o.sets?.[0] ?? 0,
+    setsLost: o.sets?.[1] ?? 0,
+    pointsWon: o.points?.[0] ?? 0,
+    pointsLost: o.points?.[1] ?? 0,
+    h2hAgainst: o.h2h ?? {},
+  });
+  const rec = (won: boolean, sets: [number, number], points: [number, number]): Rec => ({
+    matchesWon: won ? 1 : 0, matchesLost: won ? 0 : 1, setsWon: sets[0], setsLost: sets[1], pointsWon: points[0], pointsLost: points[1],
+  });
+
+  it('RUL-008 AC1: the default order is matches won, set difference, point difference, head-to-head, total points won', () => {
+    expect(DEFAULT_RANKING_CRITERIA).toEqual(['matches_won', 'set_diff', 'point_diff', 'head_to_head', 'points_won']);
+  });
+
+  it('RUL-008 AC1: matches won come first, ahead of a better set difference', () => {
+    const a = stat('A', { won: 2, played: 3, sets: [4, 3], points: [70, 70] });
+    const b = stat('B', { won: 1, played: 1, sets: [2, 0], points: [22, 10] });
+    expect(rankGroup([b, a]).ranking).toEqual(['A', 'B']);
+  });
+
+  it('RUL-008 AC1: equal wins, sets, point difference and no match between them are separated by total points won', () => {
+    // +2 both: 22:20 and 12:10; they have not played each other yet. A won more points.
+    const a = stat('A', { won: 1, played: 1, sets: [2, 1], points: [22, 20] });
+    const b = stat('B', { won: 1, played: 1, sets: [2, 1], points: [12, 10] });
+    const res = rankGroup([b, a]);
+    expect(res.ranking).toEqual(['A', 'B']);
+    expect(res.tiedGroups).toEqual([]);
+  });
+
+  it('RUL-008 AC1: head-to-head comes before total points won', () => {
+    const a = stat('A', { won: 1, played: 2, sets: [3, 3], points: [60, 58], h2h: { B: rec(true, [2, 1], [30, 28]) } });
+    const b = stat('B', { won: 1, played: 2, sets: [3, 3], points: [70, 68], h2h: { A: rec(false, [1, 2], [28, 30]) } });
+    // B won more points in all, but A won their match.
+    expect(rankGroup([b, a]).ranking).toEqual(['A', 'B']);
+  });
+
+  it('RUL-008 AC2: the order is configurable; total points won first puts the player with more points on top', () => {
+    const a = stat('A', { won: 2, played: 2, sets: [4, 0], points: [44, 10] });
+    const b = stat('B', { won: 1, played: 2, sets: [3, 2], points: [50, 40] });
+    expect(rankGroup([a, b], ['points_won', 'matches_won']).ranking).toEqual(['B', 'A']);
+  });
+
+  it('RUL-008 AC2 Default: a stored order that leaves out criteria is followed by them in the default order', () => {
+    const full = [...DEFAULT_RANKING_CRITERIA];
+    expect(resolveRankingCriteria(['matches_won', 'set_diff', 'point_diff', 'head_to_head'])).toEqual(full);
+    expect(resolveRankingCriteria(null)).toEqual(full);
+    expect(resolveRankingCriteria([])).toEqual(full);
+    expect(resolveRankingCriteria(['head_to_head', 'point_diff'])).toEqual(['head_to_head', 'point_diff', 'matches_won', 'set_diff', 'points_won']);
+    const mine: RankingCriterion[] = ['points_won', 'head_to_head', 'point_diff', 'set_diff', 'matches_won'];
+    expect(resolveRankingCriteria(mine)).toEqual(mine);
+  });
+
+  it('RUL-008 AC3: players the mini-table leaves level are compared again on their own match', () => {
+    // A beat B, B beat C, C beat A; all level overall (best of 5). In the mini-table C is best on sets (+2); A and B are level
+    // (-1 sets, -3 points each), and A beat B, so A is second.
+    const a = stat('A', { won: 2, played: 3, sets: [6, 4], points: [100, 90], h2h: { B: rec(true, [3, 1], [40, 35]), C: rec(false, [0, 3], [25, 33]) } });
+    const b = stat('B', { won: 2, played: 3, sets: [6, 4], points: [100, 90], h2h: { A: rec(false, [1, 3], [35, 40]), C: rec(true, [3, 2], [50, 48]) } });
+    const c = stat('C', { won: 2, played: 3, sets: [6, 4], points: [100, 90], h2h: { A: rec(true, [3, 0], [33, 25]), B: rec(false, [2, 3], [48, 50]) } });
+    const d = stat('D', { won: 0, played: 3, sets: [0, 6], points: [40, 66] });
+    const res = rankGroup([d, b, a, c], ['matches_won', 'set_diff', 'point_diff', 'head_to_head']);
+    expect(res.ranking).toEqual(['C', 'A', 'B', 'D']);
+    expect(res.tiedGroups).toEqual([]);
+  });
+
+  it('RUL-008 AC3: while the group is being played, only the matches played so far among them count', () => {
+    // A, B and C are level; only A v C is played among them. A has the one mini-table win; B and C are level in it.
+    const a = stat('A', { won: 1, played: 2, sets: [3, 3], points: [50, 50], h2h: { C: rec(true, [2, 1], [25, 22]) } });
+    const b = stat('B', { won: 1, played: 2, sets: [3, 3], points: [50, 50], h2h: {} });
+    const c = stat('C', { won: 1, played: 2, sets: [3, 3], points: [50, 50], h2h: { A: rec(false, [1, 2], [22, 25]) } });
+    const res = rankGroup([b, c, a], ['matches_won', 'set_diff', 'point_diff', 'head_to_head']);
+    expect(res.ranking[0]).toBe('A');
+    // B (0 sets, 0 points among them) is above C (-1 set, -3 points) in the same mini-table.
+    expect(res.ranking).toEqual(['A', 'B', 'C']);
+    expect(res.tiedGroups).toEqual([]);
+  });
+
+  it('RUL-008 AC4: a cycle that every criterion leaves level is returned as a tie, never broken by order', () => {
+    const r = (won: boolean): Rec => rec(won, won ? [2, 1] : [1, 2], [30, 30]);
+    const a = stat('A', { won: 1, played: 2, sets: [3, 3], points: [60, 60], h2h: { B: r(true), C: r(false) } });
+    const b = stat('B', { won: 1, played: 2, sets: [3, 3], points: [60, 60], h2h: { C: r(true), A: r(false) } });
+    const c = stat('C', { won: 1, played: 2, sets: [3, 3], points: [60, 60], h2h: { A: r(true), B: r(false) } });
+    const res = rankGroup([c, a, b]);
+    expect(res.tiedGroups).toEqual([['C', 'A', 'B']]);
+    expect(res.ranking).toEqual(['C', 'A', 'B']);
   });
 });

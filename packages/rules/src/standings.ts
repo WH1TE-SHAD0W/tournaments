@@ -36,7 +36,34 @@ export function calculateMatchPoints(
   }
 }
 
-export type RankingCriterion = 'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head';
+/**
+ * The ranking criteria in their default order (RUL-008 item 1, the owner's answer of 2026-12-19): matches won, set
+ * difference, point difference, head-to-head, then `points_won`, every point won in the counted matches (higher first).
+ * The admin's decision or a draw is not one of them: it always comes after.
+ */
+export const RANKING_CRITERIA = ['matches_won', 'set_diff', 'point_diff', 'head_to_head', 'points_won'] as const;
+export type RankingCriterion = (typeof RANKING_CRITERIA)[number];
+
+/** RUL-008 item 1: the default order. */
+export const DEFAULT_RANKING_CRITERIA: readonly RankingCriterion[] = RANKING_CRITERIA;
+
+/**
+ * RUL-008 item 2 Default: the full order to rank by, from the stored one. A stored order that leaves out criteria is followed
+ * by them in the default order (so the earlier four-item list gets total points won last); nothing stored is the default.
+ */
+export function resolveRankingCriteria(stored: readonly RankingCriterion[] | null | undefined): RankingCriterion[] {
+  const unique = [...new Set(stored ?? [])];
+  return [...unique, ...RANKING_CRITERIA.filter((c) => !unique.includes(c))];
+}
+
+export interface HeadToHeadRecord {
+  readonly matchesWon: number;
+  readonly matchesLost: number;
+  readonly setsWon: number;
+  readonly setsLost: number;
+  readonly pointsWon: number;
+  readonly pointsLost: number;
+}
 
 export interface GroupPlayerStats {
   readonly playerId: string;
@@ -46,15 +73,8 @@ export interface GroupPlayerStats {
   readonly setsLost: number;
   readonly pointsWon: number;
   readonly pointsLost: number;
-  // Map of opponent playerId to match outcome/details between them for head-to-head
-  readonly h2hAgainst?: Readonly<Record<string, {
-    readonly matchesWon: number;
-    readonly matchesLost: number;
-    readonly setsWon: number;
-    readonly setsLost: number;
-    readonly pointsWon: number;
-    readonly pointsLost: number;
-  }>>;
+  /** The results against each opponent, for head-to-head (RUL-008 item 3). */
+  readonly h2hAgainst?: Readonly<Record<string, HeadToHeadRecord>>;
 }
 
 export interface GroupRankingResult {
@@ -63,206 +83,79 @@ export interface GroupRankingResult {
 }
 
 /**
- * Ranks a group of players by the configured order of criteria (RUL-008).
- * Default criteria order: ['matches_won', 'set_diff', 'point_diff', 'head_to_head'].
- * Never breaks a tie silently; unresolvable ties are returned in tiedGroups.
+ * Ranks a group of players by the configured order of criteria (RUL-008). Each criterion splits the blocks the earlier ones
+ * left level; head-to-head is repeated on the players its mini-table leaves level (item 3). Never breaks a tie silently:
+ * what no criterion separates is returned in `tiedGroups` (item 4), its players next to each other in input order.
  */
 export function rankGroup(
   players: readonly GroupPlayerStats[],
-  criteria: readonly RankingCriterion[] = ['matches_won', 'set_diff', 'point_diff', 'head_to_head']
+  criteria: readonly RankingCriterion[] = DEFAULT_RANKING_CRITERIA,
 ): GroupRankingResult {
-  if (players.length === 0) {
-    return { ranking: [], tiedGroups: [] };
-  }
-
-  // Start with all players in a single tier
-  let tiers: readonly (readonly GroupPlayerStats[])[] = [players];
-
+  let tiers: GroupPlayerStats[][] = players.length === 0 ? [] : [[...players]];
   for (const criterion of criteria) {
-    const nextTiers: GroupPlayerStats[][] = [];
-
-    for (const tier of tiers) {
-      if (tier.length <= 1) {
-        nextTiers.push([...tier]);
-        continue;
-      }
-
-      // Sort or group tier members by criterion
-      const sorted = sortTierByCriterion(tier, criterion);
-      const subGroups = groupTiesByCriterion(sorted, criterion);
-
-      for (const sg of subGroups) {
-        nextTiers.push(sg);
-      }
-    }
-
-    tiers = nextTiers;
+    tiers = tiers.flatMap((tier) => (tier.length <= 1 ? [tier] : criterion === 'head_to_head' ? splitHeadToHead(tier) : splitBy(tier, valueOf(criterion))));
   }
-
   const ranking: string[] = [];
   const tiedGroups: string[][] = [];
-
   for (const tier of tiers) {
-    if (tier.length === 1) {
-      ranking.push(tier[0].playerId);
-    } else {
-      // Unresolved tie
-      const tiedIds = tier.map(p => p.playerId);
-      for (const id of tiedIds) {
-        ranking.push(id);
-      }
-      tiedGroups.push(tiedIds);
-    }
+    for (const p of tier) ranking.push(p.playerId);
+    if (tier.length > 1) tiedGroups.push(tier.map((p) => p.playerId));
   }
-
   return { ranking, tiedGroups };
 }
 
-interface H2hMetrics {
-  readonly matchesWon: number;
-  readonly setDiff: number;
-  readonly pointDiff: number;
-}
+/** A comparable value (higher is better) of one player for a criterion other than head-to-head. */
+type Value = (p: GroupPlayerStats) => number;
 
-function getH2hMetrics(player: GroupPlayerStats, tiedIds: Set<string>): H2hMetrics {
-  let matchesWon = 0;
-  let setsWon = 0;
-  let setsLost = 0;
-  let pointsWon = 0;
-  let pointsLost = 0;
-
-  if (player.h2hAgainst) {
-    for (const [oppId, rec] of Object.entries(player.h2hAgainst)) {
-      if (tiedIds.has(oppId)) {
-        matchesWon += rec.matchesWon;
-        setsWon += rec.setsWon;
-        setsLost += rec.setsLost;
-        pointsWon += rec.pointsWon;
-        pointsLost += rec.pointsLost;
-      }
-    }
-  }
-
-  return {
-    matchesWon,
-    setDiff: setsWon - setsLost,
-    pointDiff: pointsWon - pointsLost,
-  };
-}
-
-function sortTierByCriterion(tier: readonly GroupPlayerStats[], criterion: RankingCriterion): GroupPlayerStats[] {
-  const copy = [...tier];
-  copy.sort((a, b) => {
-    switch (criterion) {
-      case 'matches_won':
-        return b.matchesWon - a.matchesWon;
-      case 'set_diff': {
-        const diffA = a.setsWon - a.setsLost;
-        const diffB = b.setsWon - b.setsLost;
-        return diffB - diffA;
-      }
-      case 'point_diff': {
-        const diffA = a.pointsWon - a.pointsLost;
-        const diffB = b.pointsWon - b.pointsLost;
-        return diffB - diffA;
-      }
-      case 'head_to_head': {
-        if (tier.length === 2) {
-          const h2hA = a.h2hAgainst?.[b.playerId];
-          const h2hB = b.h2hAgainst?.[a.playerId];
-          if (h2hA && h2hB) {
-            const winsA = h2hA.matchesWon;
-            const winsB = h2hB.matchesWon;
-            if (winsA !== winsB) {
-              return winsB - winsA;
-            }
-            const setDiffA = h2hA.setsWon - h2hA.setsLost;
-            const setDiffB = h2hB.setsWon - h2hB.setsLost;
-            if (setDiffA !== setDiffB) {
-              return setDiffB - setDiffA;
-            }
-            const ptDiffA = h2hA.pointsWon - h2hA.pointsLost;
-            const ptDiffB = h2hB.pointsWon - h2hB.pointsLost;
-            return ptDiffB - ptDiffA;
-          }
-        } else if (tier.length > 2) {
-          // RUL-008 AC3: Head-to-head between more than two tied players uses only the matches among them (mini-table matches won, then set diff, then point diff).
-          const tiedIds = new Set(tier.map(p => p.playerId));
-          const metricsA = getH2hMetrics(a, tiedIds);
-          const metricsB = getH2hMetrics(b, tiedIds);
-
-          if (metricsA.matchesWon !== metricsB.matchesWon) {
-            return metricsB.matchesWon - metricsA.matchesWon;
-          }
-          if (metricsA.setDiff !== metricsB.setDiff) {
-            return metricsB.setDiff - metricsA.setDiff;
-          }
-          if (metricsA.pointDiff !== metricsB.pointDiff) {
-            return metricsB.pointDiff - metricsA.pointDiff;
-          }
-        }
-        return 0;
-      }
-      default:
-        return 0;
-    }
-  });
-  return copy;
-}
-
-function groupTiesByCriterion(sorted: readonly GroupPlayerStats[], criterion: RankingCriterion): GroupPlayerStats[][] {
-  const groups: GroupPlayerStats[][] = [];
-  let currentGroup: GroupPlayerStats[] = [];
-
-  for (let i = 0; i < sorted.length; i++) {
-    const player = sorted[i];
-    if (currentGroup.length === 0) {
-      currentGroup.push(player);
-    } else {
-      const prev = currentGroup[currentGroup.length - 1];
-      if (areEqualByCriterion(prev, player, criterion, sorted)) {
-        currentGroup.push(player);
-      } else {
-        groups.push(currentGroup);
-        currentGroup = [player];
-      }
-    }
-  }
-  if (currentGroup.length > 0) {
-    groups.push(currentGroup);
-  }
-  return groups;
-}
-
-function areEqualByCriterion(a: GroupPlayerStats, b: GroupPlayerStats, criterion: RankingCriterion, tier: readonly GroupPlayerStats[]): boolean {
+function valueOf(criterion: Exclude<RankingCriterion, 'head_to_head'>): Value {
   switch (criterion) {
     case 'matches_won':
-      return a.matchesWon === b.matchesWon;
+      return (p) => p.matchesWon;
     case 'set_diff':
-      return (a.setsWon - a.setsLost) === (b.setsWon - b.setsLost);
+      return (p) => p.setsWon - p.setsLost;
     case 'point_diff':
-      return (a.pointsWon - a.pointsLost) === (b.pointsWon - b.pointsLost);
-    case 'head_to_head':
-      if (tier.length === 2) {
-        const h2hA = a.h2hAgainst?.[b.playerId];
-        const h2hB = b.h2hAgainst?.[a.playerId];
-        const winsA = h2hA?.matchesWon ?? 0;
-        const winsB = h2hB?.matchesWon ?? 0;
-        const setDiffA = (h2hA?.setsWon ?? 0) - (h2hA?.setsLost ?? 0);
-        const setDiffB = (h2hB?.setsWon ?? 0) - (h2hB?.setsLost ?? 0);
-        const ptDiffA = (h2hA?.pointsWon ?? 0) - (h2hA?.pointsLost ?? 0);
-        const ptDiffB = (h2hB?.pointsWon ?? 0) - (h2hB?.pointsLost ?? 0);
-        return winsA === winsB && setDiffA === setDiffB && ptDiffA === ptDiffB;
-      } else if (tier.length > 2) {
-        const tiedIds = new Set(tier.map(p => p.playerId));
-        const metricsA = getH2hMetrics(a, tiedIds);
-        const metricsB = getH2hMetrics(b, tiedIds);
-        return metricsA.matchesWon === metricsB.matchesWon &&
-               metricsA.setDiff === metricsB.setDiff &&
-               metricsA.pointDiff === metricsB.pointDiff;
-      }
-      return true;
-    default:
-      return true;
+      return (p) => p.pointsWon - p.pointsLost;
+    case 'points_won':
+      return (p) => p.pointsWon;
   }
+}
+
+/** Splits a tier into blocks of equal value, best first; players with equal value keep their input order. */
+function splitBy(tier: readonly GroupPlayerStats[], value: Value): GroupPlayerStats[][] {
+  const scored = tier.map((p, i) => ({ p, v: value(p), i }));
+  scored.sort((x, y) => y.v - x.v || x.i - y.i);
+  const blocks: GroupPlayerStats[][] = [];
+  let prev: number | null = null;
+  for (const { p, v } of scored) {
+    if (prev !== null && prev === v) blocks[blocks.length - 1]!.push(p);
+    else blocks.push([p]);
+    prev = v;
+  }
+  return blocks;
+}
+
+/**
+ * RUL-008 item 3: the mini-table of the matches among the tied players only (matches won, then set and point difference),
+ * counting the matches played so far; the players it leaves level are compared again among themselves, until it separates
+ * no one more.
+ */
+function splitHeadToHead(tier: readonly GroupPlayerStats[]): GroupPlayerStats[][] {
+  const ids = new Set(tier.map((p) => p.playerId));
+  const mini = (p: GroupPlayerStats) => {
+    let won = 0, sets = 0, points = 0;
+    for (const [opp, rec] of Object.entries(p.h2hAgainst ?? {})) {
+      if (!ids.has(opp)) continue;
+      won += rec.matchesWon;
+      sets += rec.setsWon - rec.setsLost;
+      points += rec.pointsWon - rec.pointsLost;
+    }
+    return { won, sets, points };
+  };
+  const m = new Map(tier.map((p) => [p.playerId, mini(p)]));
+  let blocks: GroupPlayerStats[][] = [[...tier]];
+  for (const key of ['won', 'sets', 'points'] as const) {
+    blocks = blocks.flatMap((b) => (b.length <= 1 ? [b] : splitBy(b, (p) => m.get(p.playerId)![key])));
+  }
+  if (blocks.length === 1) return blocks;
+  return blocks.flatMap((b) => (b.length <= 1 ? [b] : splitHeadToHead(b)));
 }

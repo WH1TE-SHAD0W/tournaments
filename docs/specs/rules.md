@@ -119,7 +119,7 @@ server is the authority; the phone uses the same functions for prompts and offli
 
 ### RUL-008 Group ranking order
 - **Status:** accepted
-- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
+- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`); the owner's order of 2026-12-19, items 3 and 5: #1246 (`packages/rules/src/standings.ts`, `resolveRankingCriteria`)
 - **Acceptance:**
   1. Players are ranked by win percentage (matches won divided by matches played, counting the
      group's counted matches), then head-to-head, then set difference (sets won minus sets lost), then
@@ -151,10 +151,12 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: from the gap analysis of #1246: item 3 repeats head-to-head for the players the
   mini-table leaves level and uses the matches played so far; Default under item 2 (a shorter stored
   order is completed). (settled by default, 2026-12-19)
+  2026-12-19: items 1 to 5 of the order above implemented via #1246 (PR #1255).
   2026-12-19: owner's revised order (track 26), supersedes #1248's order: win percentage, then
   head-to-head, then set difference, then point difference; total points won is dropped. Defaults
   under items 1 and 2 (a walkover counts as played, no match is 0%; the stored "matches won" and the
-  earlier default list are read in the new order). (settled by default, 2026-12-19)
+  earlier default list are read in the new order). (settled by default, 2026-12-19) Items 1 and 2
+  await #1259.
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
