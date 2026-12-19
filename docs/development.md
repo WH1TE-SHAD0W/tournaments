@@ -1,6 +1,6 @@
 # Development and operations
 
-The pnpm workspace is scaffolded (commit `1ed1488`, Refs #70): three packages — `apps/web` (React SPA), `apps/server` (Hono on Node) and `packages/rules` (pure rules) — plus the root `package.json`, `pnpm-workspace.yaml` and `tsconfig.base.json`. Root scripts: `dev`, `build`, `typecheck`, `test`, `e2e`, `seed`, `db:up`, `db:down`; package scripts use `--filter` chains.
+The pnpm workspace is scaffolded (commit `1ed1488`, Refs #70): three packages — `apps/web` (React SPA), `apps/server` (Hono on Node) and `packages/rules` (pure rules) — plus the root `package.json`, `pnpm-workspace.yaml` and `tsconfig.base.json`. Root scripts now: `dev`, `build`, `typecheck`, `lint`, `format:check`, `test`, `e2e`, `seed`, `auto-play`, `load`, `db:up`, `db:down`; package scripts use `--filter` chains.
 
 ## Prerequisites
 Node >=20, pnpm >=12 (engines in the root `package.json`), Docker Desktop (local Postgres), the GitHub CLI.
@@ -23,8 +23,10 @@ The seed and rehearsal scripts (`pnpm seed`, `pnpm auto-play`, `pnpm load seed`,
 
 ## Checks
 ```
-pnpm typecheck
-pnpm test                         # Vitest: packages/rules + apps/server + apps/web (needs pnpm db:up and DATABASE_URL set, see above)
+pnpm lint                         # ESLint over the whole repository (eslint.config.mjs); a CI check
+pnpm typecheck                    # every package, plus e2e/ and load/
+pnpm --filter web run check:i18n  # Slovak keys and code agree both ways (I18N-001); a CI check
+pnpm test                         # Vitest: packages/rules + apps/server + apps/web (the server tests need pnpm db:up and DATABASE_URL set, see above)
 pnpm e2e                          # Playwright WebKit, phone and TV sizes
 pnpm exec vitest run --dir load   # the load test's report arithmetic (LIV-008, LIV-010)
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
@@ -35,7 +37,7 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 - The main checkout keeps the database `DATABASE_URL` names. Without `DATABASE_URL` nothing is chosen for you and the tests stop as above.
 - The log names the database, never the URL. A failed run with no failed test ends with a `REASON:` line saying why, for example a file that failed to run or never reported, a run cut before its end, or a crash.
 
-`pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
+`pnpm format:check` runs Prettier (`.prettierrc`); CI does not run it, and most files do not pass it yet. A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
 ## Environments (ADR 0004, PLT-008)
 | | Staging | Production |
@@ -184,7 +186,7 @@ tables, so the script asks for the stack's name as usual.
 | iPhone for the 28 December rehearsal | open |
 
 ## Scaffold verification (1ed1488, Refs #70)
-Results reported by `tester`; this agent does not run tests and does not re-verify them:
+A record of the scaffold commit only; the scripts have grown since (see Checks above). Results reported by `tester`; this agent does not run tests and does not re-verify them:
 - `pnpm install --frozen-lockfile`: clean, lockfile consistent, exit 0
 - `pnpm typecheck` (`pnpm -r run typecheck`): PASS — packages/rules, apps/server, apps/web all `tsc --noEmit` done, exit 0
 - `pnpm build` (`pnpm -r run build`): PASS — packages/rules tsc, apps/web vite build, apps/server tsc, exit 0

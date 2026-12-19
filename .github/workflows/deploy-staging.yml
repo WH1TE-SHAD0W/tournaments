@@ -1,0 +1,106 @@
+name: Deploy to staging
+
+# Continuous delivery to STAGING only. Runs on the self-hosted runner on the staging VM (labels
+# self-hosted, staging; installed by compose/ansible/runner.yml), which only connects out to GitHub.
+#
+# Safety: this repository is public, so the runner must never run pull request code. The only
+# triggers are a finished image build for a push to main (workflow_run always uses the workflow file
+# from the default branch) and a manual run, which needs write access. Production has no runner and
+# no workflow: it is deployed by hand (docs/runbooks/deploy-and-rollback.md).
+
+on:
+  workflow_run:
+    workflows: ['Push Docker Image to GHCR']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit SHA of an image already pushed to GHCR (default is the head of main)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy (staging)
+    # Only this repository (never a fork's copy). A manual run only from main's workflow file; an
+    # automatic run only after a successful image build for a push to main in this repository.
+    if: >-
+      github.repository == 'WH1TE-SHAD0W/tournaments' &&
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      )
+    runs-on: [self-hosted, staging]
+    timeout-minutes: 30
+
+    steps:
+      - name: Work out the commit to deploy
+        id: sha
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+          REF_SHA: ${{ github.sha }}
+        run: |
+          sha="${RUN_SHA:-${INPUT_SHA:-$REF_SHA}}"
+          case "$sha" in
+            *[!0-9a-f]* | '') echo "Not a lowercase hex SHA" >&2; exit 1 ;;
+          esac
+          [ "${#sha}" -eq 40 ] || { echo "SHA must be 40 characters" >&2; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # Check out main with its history, without keeping the token on disk, and refuse any SHA that
+      # is not on main before running anything from it: a manual run cannot deploy a branch or a
+      # pull request commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # An automatic run for a commit that main has already moved past is skipped: the newer push's
+      # run deploys the newer commit, so a slow build can never put an older version back on staging.
+      - name: Refuse a commit that is not on main, skip a stale automatic run
+        id: onmain
+        env:
+          SHA: ${{ steps.sha.outputs.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if ! git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null; then
+            echo "Commit $SHA is not on main. Nothing was deployed." >&2
+            exit 1
+          fi
+          if [ "$EVENT" = workflow_run ] && [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "::notice::main has moved past $SHA; the newer run deploys it. Nothing was deployed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+          git checkout --quiet --detach "$SHA"
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "Checkout did not reach $SHA" >&2; exit 1; }
+
+      - name: Install the pinned Ansible
+        if: steps.onmain.outputs.deploy == 'true'
+        run: |
+          python3 -m venv "$HOME/.venvs/tournaments-ansible"
+          "$HOME/.venvs/tournaments-ansible/bin/pip" install --quiet -r compose/ansible/requirements.txt
+
+      - name: Deploy to staging (backup, migrate, start, health check)
+        if: steps.onmain.outputs.deploy == 'true'
+        env:
+          RELEASE_SHA: ${{ steps.sha.outputs.sha }}
+        working-directory: compose/ansible
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          "$HOME/.venvs/tournaments-ansible/bin/ansible-playbook" deploy-local.yml \
+            -e "release_sha=$RELEASE_SHA" -e "app_image=$image"

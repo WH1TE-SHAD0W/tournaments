@@ -3,21 +3,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { createIdempotencyMiddleware } from '../idempotency/service.js';
 import { requireInTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 import { MatchBusyError } from '../scoring/lock-constants.js';
 import { listOpenFlags, raiseFlagBodySchema, raiseFlag, resolveFlag } from './service.js';
 
 const flagIdParamSchema = z.object({ id: z.string().uuid() });
-
-async function readJson(c: Context): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
-  }
-}
 
 /** The signed-in admin's email, the audit actor (ADM-005). Missing: 401, as in the scoring admin routes. */
 function adminEmailOf(c: Context): string {
@@ -33,7 +25,7 @@ function adminEmailOf(c: Context): string {
  */
 export function createRefereeFlagRoutes(db: Db) {
   return new Hono().post('/:id/flag', createIdempotencyMiddleware(db), validateRequest({ body: raiseFlagBodySchema }), async (c) => {
-    const input = raiseFlagBodySchema.parse(await readJson(c));
+    const input = validBody(c, raiseFlagBodySchema);
     c.header('Cache-Control', 'no-store');
     try {
       return c.json(await raiseFlag(db, c.req.param('id'), input), 201);

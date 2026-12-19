@@ -10,7 +10,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-001 Every mutation is a validated, idempotent, audited endpoint
 - **Status:** accepted
-- **Delivered by:** AC3 shared mechanism: #185; undo endpoint #363; finish endpoint #383; walkover endpoint #342 (`POST /api/referee/matches/:id/walkover`); retirement endpoint #404 (`POST /api/referee/matches/:id/retire`); correction endpoint #405 (`POST /api/referee/matches/:id/correct`); item 2's stored reply in the same transaction for the create routes by #758 (registration, adding a player, tables, divisions, split, group draw, start, group lock, tournaments); other endpoints wait for their issues
+- **Delivered by:** AC3 shared mechanism: #185; undo endpoint #363; finish endpoint #383; walkover endpoint #342 (`POST /api/referee/matches/:id/walkover`); retirement endpoint #404 (`POST /api/referee/matches/:id/retire`); correction endpoint #405 (`POST /api/referee/matches/:id/correct`); item 2's stored reply in the same transaction for the create routes by #758 (registration, adding a player, tables, divisions, split, group draw, start, group lock, tournaments) and for the playoffs routes that create a draw or matches by #1193 (seed draw, tie decider, bracket confirmation, straight bracket draw); item 1's routes read only the validated body and query, and a body that is not JSON is `400`, by #1191 (every module but divisions and playoffs); other endpoints wait for their issues
 - **Acceptance:**
   1. Every data change is an HTTP endpoint whose input is validated with zod; invalid input gets `400`
      with an error code and the failing field, never the input echoed back.
@@ -119,7 +119,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push workflow `.github/workflows/image.yml` (item 1, #139); remaining items wait for their issues
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push workflow `.github/workflows/image.yml` (item 1, #139); continuous delivery to staging: `.github/workflows/deploy-staging.yml`, `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml` (item 3, staging only, #1201); remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -134,7 +134,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      production host is chosen once staging runs.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7. 2026-12-14: owner's answer
   to `context.md` §8 item 10 (#51): staging host chosen by the owner, production later; item 6
-  added. 2026-12-15: item 1 GHCR push workflow delivered by #139.
+  added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
+  (self-hosted runner, workflow_run on main) added at the owner's request (#1201).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
@@ -205,9 +206,9 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
 - **Status:** accepted
-- **Delivered by:** #1093 for items 1 (the routes; the buffet page and its cookie with #1090, the cookie's server
-  side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
-  (`apps/web/src/routes/t.$tournamentId.buffet.tsx` with a placeholder page until #1090, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
+- **Delivered by:** #1093 for items 1 (the routes; the buffet page by #1090, `apps/web/src/features/buffet/`, its
+  cookie's server side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
+  (`apps/web/src/routes/t.$tournamentId.buffet.tsx`, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
   `apps/web/src/features/tournament-site/LegacyRedirect.tsx`, and the signed-out `/admin` rule in
   `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
   `e2e/sign-in-links.spec.ts`, `e2e/route-sweep.ts`)

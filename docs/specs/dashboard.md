@@ -226,12 +226,13 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
   `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
-  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen waits for #1090
+  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen by #1090
+  (`apps/web/src/features/buffet/BuffetSignIn.tsx`)
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
@@ -251,3 +252,33 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
   merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: items 1, 2, 4 and 5 delivered by
   #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.
+
+### DSH-013 The start page presents the platform in arrow-navigated sections
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#913)
+- **Acceptance:**
+  1. Default: the showcase is the start page `/` (DSH-008) itself, as a short stack of full-screen
+     sections, one idea each. No new route.
+  2. Default: the sections are, in this order: the hero (the app's name and logo, PLT-012, one line on
+     what it is, a button to `/turnaje`); register by QR (players sign up by scanning a code and keep a
+     personal link); tap-to-score (referees score on their phones with big buttons, undo and timeouts);
+     live everywhere (tables, matches, standings and the bracket update live on a phone or the venue TV);
+     groups to bracket (balanced round-robin groups, then a single-elimination bracket with a third-place
+     match); run the day (the admin console and live control room, results export and diplomas); and the
+     closing section.
+  3. The visitor moves between the sections with previous and next buttons on screen, with the keyboard's
+     arrow keys (Left or Up for the previous section, Right or Down for the next) and with normal scrolling or swiping on a phone. An indicator shows which section is shown.
+  4. The buttons and the indicator can be reached by keyboard and are labelled for screen readers. With
+     `prefers-reduced-motion` the page moves between sections without animation.
+  5. Default: the closing section links to `/turnaje` (DSH-009), `/navod` (DSH-011) and the organisers'
+     sign-in `/admin/sign-in` (ADM-001). It keeps DSH-008 item 1: no login, and the page calls no endpoint and
+     loads no tournament data, so it has no registration button.
+  6. Pictures are compositions of the real screens' parts (ADR 0015) with synthetic names only
+     (`docs/05-slovak.md`); never age or sex (PRV-001), no WTT branding. All copy comes from
+     `apps/web/src/locales/sk/`.
+  7. Default: the page is laid out for a phone (390×844) first with no horizontal scrolling, and the
+     sections fill the viewport on a TV-sized screen (1920×1080) too.
+- **History:** 2026-12-19: added for #913. The owner asked for the defaults ("do only defaults, then we may
+  change it"), so its four questions took the recommended answer: the showcase is `/` with no new route
+  (item 1), the seven sections of #913 (item 2), no registration button (item 5), and the spec before the
+  build. Items 1, 2, 5 and 7 settled by default, 2026-12-19.

@@ -2,27 +2,17 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { tablesService } from './service.js';
-import { confirmPendingSchema, createTableSchema, groupMoveSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
+import { confirmPendingSchema, createTableSchema, groupMoveSchema, listTablesQuerySchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
 import { moveGroup, readBoardGroups } from './group-move.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
 import { requireInTournament, routeTournamentId } from '../../lib/tournament-scope.js';
-import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { adminBoardSchema, getAdminTablesBoard } from '../live/service.js';
 
 /** The signed-in admin, set by the admin middleware; the audit actor (ADM-005). */
 function actorOf(c: Context): string | undefined {
   return (c.get('user' as never) as { email?: string } | undefined)?.email;
-}
-
-/** The JSON body; anything that is not JSON is a 400, never a 500. */
-async function readJson(c: Context): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR);
-  }
 }
 
 /**
@@ -34,9 +24,9 @@ export function createTablesRoutes(db: Db) {
   const app = new Hono();
 
   // Admin list of tables
-  app.get('/', async (c) => {
+  app.get('/', validateRequest({ query: listTablesQuerySchema }), async (c) => {
     // Under a tournament (ADM-011 item 3) its own tables only; the old mount keeps its `tournamentId` query.
-    const tournamentId = routeTournamentId(c) ?? (c.req.query('tournamentId') || undefined);
+    const tournamentId = routeTournamentId(c) ?? (validQuery(c, listTablesQuerySchema).tournamentId || undefined);
     const list = await tablesService.listTables(db, tournamentId);
     return c.json(list);
   });
@@ -62,7 +52,7 @@ export function createTablesRoutes(db: Db) {
     idempotency,
     validateRequest({ body: confirmPendingSchema }),
     async (c) => {
-      const input = confirmPendingSchema.parse(await readJson(c));
+      const input = validBody(c, confirmPendingSchema);
       return c.json(await tablesService.confirmPending(db, input.version, { tournamentId: routeTournamentId(c), actorWho: actorOf(c) }));
     }
   );
@@ -73,7 +63,7 @@ export function createTablesRoutes(db: Db) {
     idempotency,
     validateRequest({ body: createTableSchema }),
     async (c) => {
-      const input = createTableSchema.parse(await readJson(c));
+      const input = validBody(c, createTableSchema);
       // A table is created in the route's tournament; a `tournamentId` in the body counts only on the old mount.
       const scope = routeTournamentId(c);
       // PLT-001 item 2 (#758): the table and the stored reply commit together.
@@ -88,7 +78,7 @@ export function createTablesRoutes(db: Db) {
     idempotency,
     validateRequest({ body: queueChangeSchema }),
     async (c) => {
-      const input = queueChangeSchema.parse(await readJson(c));
+      const input = validBody(c, queueChangeSchema);
       const actor = actorOf(c);
       try {
         const result = await changeQueue(db, input, actor, routeTournamentId(c));
@@ -109,7 +99,7 @@ export function createTablesRoutes(db: Db) {
     idempotency,
     validateRequest({ body: groupMoveSchema }),
     async (c) => {
-      const input = groupMoveSchema.parse(await readJson(c));
+      const input = validBody(c, groupMoveSchema);
       try {
         return c.json(await moveGroup(db, input, actorOf(c), routeTournamentId(c)));
       } catch (err) {
@@ -130,7 +120,7 @@ export function createTablesRoutes(db: Db) {
     validateRequest({ body: updateTableSchema }),
     async (c) => {
       const id = c.req.param('id');
-      const input = updateTableSchema.parse(await readJson(c));
+      const input = validBody(c, updateTableSchema);
       const updated = await tablesService.updateTable(db, id, input, actorOf(c));
       return c.json(updated);
     }
