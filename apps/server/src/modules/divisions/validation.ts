@@ -76,9 +76,31 @@ export const mergeDivisionsSchema = z.object({
   targetDivisionId: z.string().min(1),
 });
 
+/**
+ * The new division of a split: the create fields and limits without their defaults, so that a field left out still
+ * takes the source division's value (the service fills it), as before #1208. The age check sees the create defaults.
+ */
+export const splitNewDivisionSchema = z.object({
+  id: z.string().min(1),
+  tournamentId: z.string().min(1).optional(),
+  name: z.string().min(1),
+  minAge: z.number().int().min(0).optional(),
+  maxAge: z.number().int().max(120).optional(),
+  sexRule: z.enum(['any', 'male', 'female']).optional(),
+  groupSize: z.number().int().min(2).max(16).optional(),
+  groupCount: z.number().int().min(1).max(24).optional(),
+  qualifiersCount: z.number().int().min(1).optional(),
+  bracketMode: z.enum(['byes', 'play_in']).optional(),
+  tieDecider: z.enum(['head_to_head', 'sets_diff', 'points_diff']).optional(),
+  bestOfOverrides: bestOfOverridesField.optional(),
+}).refine((data) => (data.minAge ?? 0) <= (data.maxAge ?? 120), {
+  message: 'minAge must be less than or equal to maxAge',
+  path: ['minAge'],
+});
+
 export const splitDivisionSchema = z.object({
   sourceDivisionId: z.string().min(1),
-  newDivision: createDivisionSchema,
+  newDivision: splitNewDivisionSchema,
   playerIds: z.array(z.string().min(1)).min(1),
 });
 
@@ -125,6 +147,20 @@ export type PinPlayerInput = z.infer<typeof pinPlayerSchema>;
 export type PinGroupInput = z.infer<typeof pinGroupSchema>;
 
 export const lockGroupsSchema = z.object({});
+
+/** A query text: a NUL character is invalid input (Postgres refuses it); empty or missing keeps its meaning. */
+const queryText = z.string().refine((v) => !v.includes('\u0000'));
+
+/** `GET /divisions` on the old mount: an optional `tournamentId`; empty means the current tournament (#1208). */
+export const listDivisionsQuerySchema = z.object({
+  tournamentId: queryText.optional(),
+});
+
+/** `GET /divisions/suggestion`: `tournamentId` as in the list; `includeAssigned` counts only as the text `true`. */
+export const divisionSuggestionQuerySchema = z.object({
+  tournamentId: queryText.optional(),
+  includeAssigned: z.string().optional(),
+});
 
 /** The division id in the path of a division read (DIV-007 groups board). */
 export const divisionIdParamSchema = z.object({ id: z.string().min(1) });
