@@ -55,6 +55,13 @@ now belong to **one tournament**; a PIN change signs out only that tournament's 
 No test result was provided; this record changes no code. The behaviour is tested by the issues that
 build it (WH1TE-SHAD0W/tournaments#1025, #1029, #1032, #1034).
 
+## Amendment (2026-12-18)
+Asked by the owner: an organiser's request about a tournament they do not own answers `403 FORBIDDEN`,
+not `404`. Tournaments are publicly findable (`/turnaje`, the public pages), so hiding that one exists
+protects nothing. A tournament id that does not exist still answers `404`, and a row of another
+tournament under a tournament's own routes (a table, match, division or flag) stays `404`. Nothing about
+the other tournament is ever in the answer. Implemented in `lib/tournament-access.ts` (#1067).
+
 ## Alternatives considered
 - **Keep two `.env` admins and add accounts by hand:** every new organiser needs a redeploy and gets
   every other organiser's data, which the privacy rules (minors, GDPR) do not allow.

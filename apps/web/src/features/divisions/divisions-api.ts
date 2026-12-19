@@ -12,6 +12,7 @@ interface DivisionsRoutes {
   $post: (args: Json) => Promise<Response>;
   ':id': {
     $patch: (args: { param: { id: string }; json: unknown }) => Promise<Response>;
+    $delete: (args: { param: { id: string } }) => Promise<Response>;
     start: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
     lock: { $post: (args: { param: { id: string }; json: unknown }) => Promise<Response> };
   };
@@ -57,11 +58,12 @@ export async function createDivision(id: string, input: { name: string; minAge: 
 }
 
 /**
- * DIV-001 AC2: edits a division's age range and sex rule. Only the fields in `change` are sent, so another admin's
- * change to another field is not overwritten (the server keeps no version of a division).
+ * The rules pop-up's save (#1116): DIV-001 AC2 (age range, sex rule), DIV-005 AC1 (group size or count) and DIV-010 AC2
+ * (the division's best-of overrides, as one JSON text). Only the fields in `body` are sent, so another admin's change
+ * to another field is not overwritten (the server keeps no version of a division).
  */
-export async function updateDivisionRule(id: string, change: RuleChange) {
-  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
+export async function updateDivisionRules(id: string, body: Record<string, unknown>) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: body });
   return res.json();
 }
 
@@ -72,6 +74,24 @@ export async function updateDivisionRule(id: string, change: RuleChange) {
 export async function saveSmallDivisionChoice(id: string, choice: SmallDivisionChoice) {
   const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: { smallDivisionChoice: choice } });
   return res.json();
+}
+
+/**
+ * DIV-001 AC2, DIV-003 AC1: saves part of an edit made on the age timeline (#1112): a new range, sex rule or name in one
+ * PATCH. Only the given fields are sent; the server refuses a division that has left the pool (MATCH_LOCKED).
+ */
+export async function patchDivision(id: string, change: RuleChange & { name?: string }) {
+  const res = await divisionsRoutes[':id'].$patch({ param: { id }, json: change });
+  return res.json();
+}
+
+/**
+ * DIV-003 AC1 (#1115): deletes a division from its card. The screen offers it only for an empty division in the pool;
+ * the server refuses one that has left the pool (MATCH_LOCKED).
+ */
+export async function deleteDivision(id: string) {
+  const res = await divisionsRoutes[':id'].$delete({ param: { id } });
+  return res.ok;
 }
 
 /** DIV-003 AC1: renames a division that has not locked its groups. */

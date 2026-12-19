@@ -71,6 +71,7 @@ export interface DivisionsService {
     counts: Array<{ divisionId: string; count: number }>;
     unplaced: string[];
     flagged: string[];
+    fitsTwo: string[];
   }>;
   acceptDivisionSplit(db: Db, input: AcceptSplitInput, actorWho?: string): Promise<{
     assignedCount: number;
@@ -117,7 +118,11 @@ async function computeDivisionSuggestion(
     return p.divisionId === null;
   });
 
-  const divisionRules: DivisionRule[] = openDivisions.map((d) => ({
+  // DIV-002 AC5: "listed first" breaks a tie between overlapping divisions of equal width, so list
+  // them as the divisions screen does (`sortDivisions`): by name, Slovak collation.
+  const collator = new Intl.Collator('sk');
+  const listed = [...openDivisions].sort((a, b) => collator.compare(a.name, b.name));
+  const divisionRules: DivisionRule[] = listed.map((d) => ({
     id: d.id,
     name: d.name,
     minAge: d.minAge,
@@ -798,6 +803,12 @@ export function createDivisionsService(): DivisionsService {
         if (current.stage !== 'pool') {
           throw new AppError(409, ERROR_CODES.MATCH_LOCKED);
         }
+        // DIV-003 Default (#1115): only an empty division is deleted. Players keep their division id (no foreign key),
+        // so a division with players, withdrawn ones included, is merged into another instead.
+        const [held] = await tx.select({ id: players.id }).from(players).where(eq(players.divisionId, id)).limit(1);
+        if (held) {
+          throw new AppError(409, ERROR_CODES.CONFLICT, 'players');
+        }
 
         await tx.delete(divisions).where(eq(divisions.id, id));
 
@@ -867,6 +878,8 @@ export function createDivisionsService(): DivisionsService {
         counts,
         unplaced: [...result.unplaced],
         flagged: [...result.flagged],
+        // DIV-002 AC5: players who fit more than one division, flagged so the admin can change them.
+        fitsTwo: [...result.fitsTwo],
       };
     },
 

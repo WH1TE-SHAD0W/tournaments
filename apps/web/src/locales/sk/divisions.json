@@ -205,6 +205,59 @@
       "openBracket": "Otvoriť pavúk",
       "straightNext": "Kategória ide rovno do pavúka: vylosujte nasadenie a potvrďte pavúk.",
       "startedStraight": "Kategória {{name}} začala bez skupín a registrácia do nej je uzavretá. Pokračujte v pavúku: vylosujte nasadenie a potvrďte ho."
+    },
+    "rules": {
+      "eyebrow": "Pravidlá kategórie",
+      "subtitle": "{{caption}} · {{players}}",
+      "close": "Zavrieť",
+      "players_one": "{{count}} aktívny hráč",
+      "players_few": "{{count}} aktívni hráči",
+      "players_many": "{{count}} aktívneho hráča",
+      "players_other": "{{count}} aktívnych hráčov",
+      "players": "{{count}} aktívnych hráčov",
+      "sizing": {
+        "title": "Rozdelenie do skupín",
+        "auto": "Automaticky",
+        "count": "Počet skupín",
+        "target": "Cieľová veľkosť",
+        "exactCount": "Presný počet skupín",
+        "countHint": "Hráči sa rozdelia čo najrovnomernejšie."
+      },
+      "validation": {
+        "groupSize": "Zadajte celé číslo od {{min}} do {{max}}.",
+        "groupCount": "Zadajte celé číslo od {{min}} do {{max}}."
+      },
+      "playoff": {
+        "title": "Play-off fáza",
+        "hint": "Počet setov v každom kole pavúka."
+      },
+      "format": {
+        "loading": "Formát turnaja sa načítava…",
+        "loadError": "Formát turnaja sa nepodarilo načítať, preto sa počet setov nedá zmeniť.",
+        "retry": "Skúsiť znova"
+      },
+      "preview": {
+        "title": "Náhľad výsledného rozdelenia",
+        "groups": "Skupín",
+        "matches": "Zápasov"
+      }
+    },
+    "captionShare": "{{caption}} · {{pct}} %",
+    "quick": {
+      "minAge": "Od veku",
+      "maxAge": "Do veku",
+      "ageLabel": "{{name}}: {{label}}",
+      "noPartner": "Pre zlúčenie nebola nájdená kategória opačného pohlavia s rovnakým vekovým rozsahom.",
+      "delete": "Odstrániť",
+      "deleteLabel": "Odstrániť kategóriu {{name}}",
+      "deleteBlocked": "Kategóriu s hráčmi nie je možné odstrániť. Najprv ju zlúčte s inou kategóriou.",
+      "confirmTitle": "Odstrániť kategóriu?",
+      "confirmText": "Kategória „{{name}}“ sa odstráni. Nie sú v nej žiadni hráči.",
+      "noUndo": "Odstránenie nie je možné vrátiť späť.",
+      "confirm": "Odstrániť",
+      "deleted": "Kategória „{{name}}“ bola odstránená.",
+      "mergeSexLabel": "Zlúčiť M+Ž: {{a}} + {{b}}",
+      "unchanged": "Vek sa nezmenil."
     }
   },
   "suggestion": {
@@ -334,6 +387,49 @@
     },
     "pct": "{{pct}} %",
     "track": "Vekové rozloženie hráčov. Šípkami vľavo a vpravo zvolíte vek.",
-    "small": "málo hráčov na skupinovú fázu"
+    "small": "málo hráčov na skupinovú fázu",
+    "edit": {
+      "newShort": "Nová kategória",
+      "createInGap": "Kliknite pre vytvorenie novej kategórie: {{name}}",
+      "splitAge": "Rozdeliť vek",
+      "splitAgeTitle": "Rozdeliť vekový rozsah na polovicu",
+      "splitAgeLabel": "Rozdeliť vek kategórie {{name}} na polovicu",
+      "splitSex": "Rozdeliť M/Ž",
+      "splitSexTitle": "Rozdeliť horizontálne na Muži a Ženy",
+      "splitSexLabel": "Rozdeliť kategóriu {{name}} na Muži a Ženy",
+      "mergeSex": "Zlúčiť M+Ž",
+      "mergeSexTitle": "Zlúčiť Muži a Ženy do spoločnej kategórie",
+      "mergeSexLabel": "Zlúčiť Muži a Ženy: {{a}} + {{b}}",
+      "mergeAgeTitle": "Zlúčiť so susednou vekovou kategóriou",
+      "mergeAgeLabel": "Zlúčiť so susednou vekovou kategóriou: {{a}} + {{b}}",
+      "edgeMin": "{{name}}: od veku",
+      "edgeMax": "{{name}}: do veku",
+      "readout": "Vek: {{age}}",
+      "lockedEdge": "Na tejto hranici je kategória, ktorá už začala. Hranicu nie je možné posunúť.",
+      "closeGaps": "Opraviť medzery",
+      "saved": {
+        "ranges": "Vekové hranice boli uložené.",
+        "created": "Kategória „{{name}}“ bola vytvorená.",
+        "split": "Rozdelené na „{{a}}“ a „{{b}}“.",
+        "merged": "Zlúčené do kategórie „{{name}}“.",
+        "gaps": "Medzery na časovej osi boli dorovnané."
+      },
+      "confirm": {
+        "mergeTitle": "Zlúčiť kategórie?",
+        "mergeText": "Všetci hráči kategórie „{{source}}“ prejdú do kategórie „{{target}}“ a kategória „{{source}}“ sa odstráni.",
+        "mergeResult": "Výsledok: „{{name}}“, vek {{range}}, {{sex}}.",
+        "noUndo": "Zlúčenie nie je možné vrátiť späť.",
+        "confirm": "Zlúčiť",
+        "cancel": "Zrušiť",
+        "close": "Zavrieť"
+      },
+      "partial": "Úprava sa uložila len čiastočne; zoznam kategórií je obnovený, skontrolujte ho."
+    },
+    "names": {
+      "men": "Muži",
+      "women": "Ženy",
+      "division": "Kategória",
+      "mixed": "Spoločná"
+    }
   }
 }

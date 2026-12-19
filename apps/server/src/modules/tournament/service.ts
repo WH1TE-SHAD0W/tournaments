@@ -9,6 +9,7 @@ import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standings
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
+import { decryptSecretCopy, encryptSecretCopy } from '../../lib/secret-copy.js';
 
 const scryptAsync = promisify(scrypt);
 
@@ -40,6 +41,22 @@ export async function verifyRegistrationKey(db: Db, rawKey?: string): Promise<{ 
   const valid = timingSafeEqual(storedHashBuf, inputHashBuf);
   return { open, valid };
 }
+/**
+ * Checks a PIN against a stored `salt:key` scrypt hash in constant time (BUF-002 item 3, as SCO-001 checks the referee
+ * PIN). A missing or malformed hash never matches.
+ */
+export async function verifyPinHash(storedHash: string | null, candidatePin: string): Promise<boolean> {
+  const [salt, keyHex] = (storedHash ?? '').split(':');
+  if (!salt || !keyHex) return false;
+  try {
+    const derived = (await scryptAsync(candidatePin, salt, 64)) as Buffer;
+    const stored = Buffer.from(keyHex, 'hex');
+    return derived.length === stored.length && timingSafeEqual(derived, stored);
+  } catch {
+    return false;
+  }
+}
+
 export async function hashPin(pin: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
   const derivedKey = (await scryptAsync(pin, salt, 64)) as Buffer;
@@ -53,7 +70,7 @@ export async function hashPin(pin: string): Promise<string> {
  * overwritten without notice. It holds no secret: the PIN is represented by its version number only.
  */
 export function tournamentVersion(row: typeof tournaments.$inferSelect): string {
-  const state = [row.name, row.date, row.venue, row.status, row.settings, row.registrationKeyHash, row.pinVersion];
+  const state = [row.name, row.date, row.venue, row.status, row.settings, row.registrationKeyHash, row.pinVersion, row.buffetPinVersion];
   return createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 32);
 }
 
@@ -62,7 +79,16 @@ export function tournamentVersion(row: typeof tournaments.$inferSelect): string 
  * reads it), so the screen learns yes or no and never the hash. The seeded placeholder has no such shape: no PIN yet.
  */
 export function refereePinIsSet(row: Pick<typeof tournaments.$inferSelect, 'refereePinHash'>): boolean {
-  const [salt, key] = row.refereePinHash.split(':');
+  return pinHashIsSet(row.refereePinHash);
+}
+
+/** BUF-001: whether a buffet PIN has been set (yes or no only, never the hash). */
+export function buffetPinIsSet(row: Pick<typeof tournaments.$inferSelect, 'buffetPinHash'>): boolean {
+  return pinHashIsSet(row.buffetPinHash);
+}
+
+function pinHashIsSet(hash: string | null): boolean {
+  const [salt, key] = (hash ?? '').split(':');
   return Boolean(salt && key);
 }
 
@@ -107,6 +133,8 @@ export interface TournamentInput {
   registrationKeyHash?: string;
   registrationAction?: 'open' | 'close';
   refereePin?: string;
+  /** BUF-001: the buffet PIN, hashed and copied like the referee PIN. */
+  buffetPin?: string;
   refereePinHash?: string;
   pinVersion?: number;
 }
@@ -152,6 +180,7 @@ export async function getOrCreateTournament(db: Db): Promise<typeof tournaments.
 export async function updateTournamentDetails(db: Db, input: TournamentInput, actorWho = 'admin@tournaments.sk', tournamentIdInput?: string) {
   // Hash the PIN before the transaction so the locks are held for less time.
   const refereePinHash = input.refereePin !== undefined ? await hashPin(input.refereePin) : undefined;
+  const buffetPinHash = input.buffetPin !== undefined ? await hashPin(input.buffetPin) : undefined;
   return await db.transaction(async (tx) => {
     // Queue lock first, then the tournament row lock, so a concurrent deal cannot deadlock with us and
     // two settings updates cannot overwrite each other.
@@ -190,11 +219,23 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     if (input.refereePin !== undefined) {
+      // ADM-004 items 4 and 10: hash, copy and version change together in this transaction; the old copy is not kept.
       updateData.refereePinHash = refereePinHash;
+      updateData.refereePinEncrypted = encryptSecretCopy('referee-pin', tournamentId, input.refereePin);
       updateData.pinVersion = beforeState.pinVersion + 1;
     } else {
-      if (input.refereePinHash !== undefined) updateData.refereePinHash = input.refereePinHash;
+      if (input.refereePinHash !== undefined) {
+        // A hash set directly has no matching copy: the old one would show a PIN that no longer signs in.
+        updateData.refereePinHash = input.refereePinHash;
+        updateData.refereePinEncrypted = null;
+      }
       if (input.pinVersion !== undefined) updateData.pinVersion = input.pinVersion;
+    }
+    if (input.buffetPin !== undefined) {
+      // BUF-001 items 2 and 3: hash, copy and the buffet version together; only this tournament's buffet sessions end.
+      updateData.buffetPinHash = buffetPinHash;
+      updateData.buffetPinEncrypted = encryptSecretCopy('buffet-pin', tournamentId, input.buffetPin);
+      updateData.buffetPinVersion = beforeState.buffetPinVersion + 1;
     }
 
     await tx.update(tournaments).set(updateData).where(eq(tournaments.id, tournamentId));
@@ -227,6 +268,16 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
         after: { version: afterState.pinVersion, refereesSignedOut: true },
       });
     }
+    if (input.buffetPin !== undefined) {
+      // BUF-001 item 4: its own entry, naming the tournament and the admin; the version only, never the PIN.
+      await auditService.record(tx as unknown as Db, {
+        who: actorWho,
+        what: 'tournament.buffet_pin_change',
+        tournamentId,
+        before: { version: beforeState.buffetPinVersion },
+        after: { version: afterState.buffetPinVersion, buffetSignedOut: true },
+      });
+    }
 
     // TAB-003 AC1: a changed queue depth refills in the same transaction; lowering never removes queued matches.
     // TAB-003 item 4: switching tap-to-confirm off applies what was waiting for the admin, in the same transaction.
@@ -240,6 +291,43 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       rawRegistrationKey,
     };
   });
+}
+
+/** Which shared PIN a "Show PIN" asks for: the referee PIN (ADM-004) or the buffet PIN (BUF-001 item 2). */
+export type SharedPinKind = 'referee' | 'buffet';
+
+/**
+ * ADM-004 items 5, 7 and 9 (and BUF-001 item 2 for the buffet PIN): the current PIN of one tournament, read from its
+ * encrypted copy for the console's "Show PIN" action. No PIN set: `404 PIN_NOT_SET`. A PIN without a readable copy
+ * (set before the copy existed, or the key in `.env` changed): `409 PIN_COPY_UNAVAILABLE`; sign-in with that PIN keeps
+ * working. Each PIN shown writes an audit entry, in the same transaction as the read, that names who, which
+ * tournament and when, never the PIN.
+ */
+export async function revealSharedPin(db: Db, kind: SharedPinKind, actorWho: string, tournamentIdInput?: string): Promise<string> {
+  return await db.transaction(async (tx) => {
+    const tournamentId = tournamentIdInput ?? (await getOrCreateTournament(tx as unknown as Db)).id;
+    const [row] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).limit(1);
+    if (!row) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+    const referee = kind === 'referee';
+    if (!(referee ? refereePinIsSet(row) : buffetPinIsSet(row))) throw new AppError(404, ERROR_CODES.PIN_NOT_SET);
+    const pin = referee
+      ? decryptSecretCopy('referee-pin', tournamentId, row.refereePinEncrypted)
+      : decryptSecretCopy('buffet-pin', tournamentId, row.buffetPinEncrypted);
+    if (pin === null) throw new AppError(409, ERROR_CODES.PIN_COPY_UNAVAILABLE);
+    await auditService.record(tx as unknown as Db, {
+      who: actorWho,
+      what: referee ? 'tournament.referee_pin_show' : 'tournament.buffet_pin_show',
+      tournamentId,
+      before: null,
+      after: { version: referee ? row.pinVersion : row.buffetPinVersion },
+    });
+    return pin;
+  });
+}
+
+/** ADM-004 item 5: the referee PIN's "Show PIN" (see `revealSharedPin`). */
+export function revealRefereePin(db: Db, actorWho: string, tournamentIdInput?: string): Promise<string> {
+  return revealSharedPin(db, 'referee', actorWho, tournamentIdInput);
 }
 
 export async function startTournament(db: Db, actorWho = 'admin@tournaments.sk', tournamentIdInput?: string) {

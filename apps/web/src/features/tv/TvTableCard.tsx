@@ -8,6 +8,7 @@ import type { LiveScore } from '@/lib/live';
 import type { PublicTable } from './tv-api';
 import { PlayerMarks } from '../dashboard/PlayerMarks';
 import { marksOf } from '../dashboard/player-marks';
+import { useStageText } from './stage-text';
 
 /** How many of the table's next games the card lists ("the next few games", DSH-007 item 2; the prototype shows 3). */
 export const TV_NEXT_GAMES = 3;
@@ -22,6 +23,7 @@ type QueueItem = PublicTable['queue'][number];
  */
 function TvNextGames({ queue }: { queue: QueueItem[] }) {
   const { t } = useTranslation('tv');
+  const stageText = useStageText();
   const next = queue.slice(0, TV_NEXT_GAMES);
   return (
     <section className="tv-upnext tv-card-upnext" aria-label={t('table.next.title')}>
@@ -41,11 +43,17 @@ function TvNextGames({ queue }: { queue: QueueItem[] }) {
               {item.playerA ?? t('table.unknownPlayer')} <i>{t('table.next.versus')}</i>{' '}
               {item.playerB ?? t('table.unknownPlayer')}
             </span>
+            <TvQueueStage text={stageText(item.stage)} />
           </div>
         ))
       )}
     </section>
   );
+}
+
+/** The queued game's stage line in the prototype's `tv-queue-meta` slot (DSH-007 item 2, #1102); nothing when it has none. */
+function TvQueueStage({ text }: { text: string | null }) {
+  return text ? <span className="tv-queue-meta">{text}</span> : null;
 }
 
 /**
@@ -60,6 +68,27 @@ function TvTimeout({ leftMs }: { leftMs: number }) {
       <TimerReset aria-hidden="true" />
       <span>{t('table.timeout.title')}</span>
       <strong>{left}</strong>
+    </div>
+  );
+}
+
+/**
+ * The timeout view (SCO-009 item 1, DSH-007 item 2, #1086): while a player's timeout runs, the card's body shows who
+ * took it, the countdown in large type and the score, as the referee's phone does full screen. Composed (ADR 0015) from
+ * the card's own parts: the "ODDYCHOVÝ ČAS" countdown row (`tv-duration`, the TimerReset icon), the name in the
+ * player-name type, the two player rows with their points and the sets row's total.
+ */
+function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
+  const { t } = useTranslation('tv');
+  const left = formatElapsed(leftMs);
+  return (
+    <div className="tv-timeout-view" role="timer" aria-label={t('table.timeout.viewLabel', { name, left })}>
+      <div className="tv-duration tv-card-timeout">
+        <TimerReset aria-hidden="true" />
+        <span>{t('table.timeout.title')}</span>
+        <strong>{left}</strong>
+      </div>
+      <span className="tv-player-name tv-timeout-who">{name}</span>
     </div>
   );
 }
@@ -108,8 +137,8 @@ function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
  * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
  * same match. A table with nothing in play shows its called match (TAB-005 item 1) or that it is free or out of
  * service. Under the sets, the prototype's footer with the referee's typed name once the match has started
- * ("ROZHODCA: …", "—" when none was typed; #358); the footer's division, group and round are left out, as the public
- * table read does not carry them. While a timeout runs, its countdown (#384). The sets row lists each finished set with
+ * ("ROZHODCA: …", "—" when none was typed; #358), led by the match's stage line, its group or playoff round (#1102,
+ * the prototype's group and round; the division is left out); a called match and each queued game show theirs too. While a timeout runs, its countdown (#384). The sets row lists each finished set with
  * its duration, and the prototype's "TRVANIE SETU" row runs the set time beside the status, with a "TRVANIE ZÁPASU" row
  * composed from it for the match time (#409): both tick on the TV's server-corrected clock from the server's stamps
  * (SCO-014 item 2), a dash when a stamp is missing, and stop once the match is over. Below, the next games of the
@@ -131,10 +160,13 @@ export function TvTableCard({
   showTimeoutIcon?: boolean;
 }) {
   const { t } = useTranslation('tv');
+  const stageText = useStageText();
   const current = table.current;
   const label = t('table.label', { label: table.label });
   const queue = [...table.queue].sort((a, b) => a.position - b.position);
   const called = !current && table.status !== 'out_of_service' && queue[0]?.called ? queue[0] : null;
+  // DSH-007 item 2 (#1102): the stage line of the card's own match (in play, or else the called one).
+  const stage = stageText(current ? current.stage : called?.stage);
   // The called head is the card's own match, so the next games start after it.
   const nextGames = table.status === 'out_of_service' ? null : <TvNextGames queue={called ? queue.slice(1) : queue} />;
 
@@ -152,6 +184,11 @@ export function TvTableCard({
             <div className="tv-player-row">
               <span className="tv-player-name">{called.playerB ?? t('table.unknownPlayer')}</span>
             </div>
+            {stage && (
+              <div className="tv-court-footer">
+                <span className="tv-court-stage">{stage}</span>
+              </div>
+            )}
             <div className="tv-duration tv-card-status">
               <small>{t('table.status.called')}</small>
             </div>
@@ -189,6 +226,8 @@ export function TvTableCard({
   const setElapsed = running ? sinceStamp(setStamp, now) : null;
   const matchElapsed = running ? sinceStamp(current.matchStartedAt ?? null, now) : null;
   const unknown = t('table.duration.unknown');
+  // DSH-007 item 2 (#1086): whose timeout runs. A read without it (an older server) keeps the countdown row in the card.
+  const timeoutSide = timeoutLeft !== null && (current.timeoutPlayer === 'A' || current.timeoutPlayer === 'B') ? current.timeoutPlayer : null;
   const pill =
     current.bestOf === 3
       ? t('table.bestOf3')
@@ -197,6 +236,38 @@ export function TvTableCard({
         : current.bestOf === 7
           ? t('table.bestOf7')
           : null;
+  if (timeoutSide !== null && timeoutLeft !== null) {
+    const who = (timeoutSide === 'A' ? current.playerA : current.playerB) ?? t('table.unknownPlayer');
+    return (
+      <article className="tv-court-card tv-active-session tv-court-timeout" data-table-id={table.id} data-state="timeout" aria-label={label}>
+        <div className="tv-court-top">
+          <span>{label}</span>
+          {pill && <span className="tv-game-pill">{pill}</span>}
+        </div>
+        <TvTimeoutView leftMs={timeoutLeft} name={who} />
+        <div className="tv-player-row">
+          <span className="tv-player-name">
+            {nameFirst ?? t('table.unknownPlayer')}
+            <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
+          </span>
+          <strong>{pointsFirst}</strong>
+        </div>
+        <div className="tv-player-row">
+          <span className="tv-player-name">
+            {nameSecond ?? t('table.unknownPlayer')}
+            <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
+          </span>
+          <strong>{pointsSecond}</strong>
+        </div>
+        <div className="tv-set-history">
+          <span>{t('table.sets')}</span>
+          <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
+        </div>
+        {nextGames}
+      </article>
+    );
+  }
+
   return (
     <article
       className={`tv-court-card ${finished ? '' : 'tv-active-session'}`}
@@ -229,6 +300,7 @@ export function TvTableCard({
         <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
       </div>
       <div className="tv-court-footer">
+        {stage && <span className="tv-court-stage">{stage}</span>}
         <span>{t('table.referee', { name: current.refereeName ?? t('table.noReferee') })}</span>
       </div>
       {timeoutLeft !== null && <TvTimeout leftMs={timeoutLeft} />}

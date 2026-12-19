@@ -5,7 +5,7 @@ import { tablesService } from './service.js';
 import { confirmPendingSchema, createTableSchema, groupMoveSchema, queueChangeSchema, tableIdParamSchema, updateTableSchema } from './validation.js';
 import { moveGroup, readBoardGroups } from './group-move.js';
 import { QueueChangeRefusedError, changeQueue } from './queue-service.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { validateRequest } from '../../lib/validator.js';
 import { requireInTournament, routeTournamentId } from '../../lib/tournament-scope.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
@@ -76,8 +76,9 @@ export function createTablesRoutes(db: Db) {
       const input = createTableSchema.parse(await readJson(c));
       // A table is created in the route's tournament; a `tournamentId` in the body counts only on the old mount.
       const scope = routeTournamentId(c);
-      const created = await tablesService.createTable(db, scope ? { ...input, tournamentId: scope } : input, actorOf(c));
-      return c.json(created, 201);
+      // PLT-001 item 2 (#758): the table and the stored reply commit together.
+      const out = await answerInTransaction(c, db, 201, (tx) => tablesService.createTable(tx, scope ? { ...input, tournamentId: scope } : input, actorOf(c)), (created) => created);
+      return c.json(out.body, out.status);
     }
   );
 

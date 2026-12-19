@@ -9,6 +9,7 @@ import { securityHeaders } from './lib/security-headers.js';
 import { staticCacheHeaders } from './lib/static-cache.js';
 import { createConsoleSessionMiddleware, requirePlatformAdmin } from './lib/admin-middleware.js';
 import { createTournamentRoutes } from './modules/tournament/routes.js';
+import { createBuffetRoutes } from './modules/buffet/routes.js';
 import { createTournamentScopedRoutes } from './modules/tournament/scoped-routes.js';
 import { createDivisionsRoutes } from './modules/divisions/routes.js';
 import { createTablesRoutes } from './modules/tables/routes.js';
@@ -109,6 +110,8 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/auth', createAuthRoutes(authInstance, database, { secret: authSettings.secret, appOrigin: authSettings.appOrigin, logger: options.logger }))
     .route('/admin', adminApi)
     .route('/referee', createRefereeAuthRoutes(database))
+    // BUF-002: the buffet PIN session of one tournament (`/api/buffet/t/<id>/…`).
+    .route('/buffet', createBuffetRoutes(database))
     .route('/register', createPublicRegistrationRoutes(database))
     // The two settings the browser needs at start (PLT-002 AC3): no login, no database, nothing else.
     .route('/config', createPublicConfigRoutes())

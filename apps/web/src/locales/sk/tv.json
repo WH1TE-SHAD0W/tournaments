@@ -43,7 +43,8 @@
     "noReferee": "—",
     "timeout": {
       "title": "ODDYCHOVÝ ČAS",
-      "label": "Oddychový čas, zostáva {{left}}"
+      "label": "Oddychový čas, zostáva {{left}}",
+      "viewLabel": "Oddychový čas: {{name}}, zostáva {{left}}"
     },
     "status": {
       "inPlay": "SET PREBIEHA",
@@ -55,6 +56,16 @@
       "queue": "RAD",
       "versus": "proti",
       "empty": "Rad je prázdny"
+    },
+    "stage": {
+      "playIn": "Predkolo",
+      "round": "Kolo {{number}}",
+      "eighth": "Osemfinále",
+      "quarter": "Štvrťfinále",
+      "semi": "Semifinále",
+      "final": "Finále",
+      "thirdPlace": "O 3. miesto",
+      "decider": "Rozhodujúci zápas"
     }
   },
   "standings": {

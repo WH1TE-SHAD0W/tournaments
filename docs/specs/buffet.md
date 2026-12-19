@@ -1,0 +1,192 @@
+# Spec: buffet
+
+- **Module:** the buffet role, the refreshments table and the buffet page; `apps/server/src/modules/buffet`, `apps/web/src/features/buffet` · **Prefix:** BUF · **Epic:** #1088
+- **Intent:** `context.md` §2 (roles), §6 (privacy) · **ADRs:** 0006, 0010 · **Design:** `docs/03-data-and-api.md`
+
+## Purpose
+A buffet volunteer signs in to one tournament with a shared PIN, finds a player by search or by scanning the QR on the
+player card, and confirms that the player received food, once. The PIN is the identity: several volunteers can use it.
+Owner decisions of 2026-12-18 (#1088): the owner accepts that any buffet server can confirm any player (a village
+tournament where everyone knows everyone). Out of scope: several servings or meal types, payments, a diet or allergy
+field, a buffet report for organisers.
+
+## Requirements
+
+### BUF-001 Each tournament has a buffet PIN, separate from the referee PIN
+- **Status:** implemented
+- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel)
+- **Acceptance:**
+  1. The admin or the tournament's organiser sets and changes the buffet PIN (4 to 8 digits) in a field of its own
+     next to the referee PIN (ADM-004); the buffet PIN and the referee PIN are independent: one never opens the other.
+  2. The PIN is stored as a hash plus an encrypted copy so the admin can show it again with "Show PIN", exactly as for
+     the referee PIN (ADM-004, #1067), and a PIN version on the tournament. The plain PIN is never stored, logged,
+     returned by a public route or written to the audit log.
+  3. Changing the PIN increases the buffet PIN version and signs every buffet session of that tournament out (BUF-002
+     item 2); referee sessions and other tournaments are untouched.
+  4. Each change writes an audit entry (ADM-005) without the PIN, naming the tournament and the admin.
+  5. A PIN shorter than 4 or longer than 8 digits, or with a non-digit, is refused with `400` and an error code; a
+     user without admin or organiser rights for that tournament gets `401` or `403` and nothing changes.
+  6. Schema (settled in this spec, the migration lands before the 27 Dec freeze): `tournament` gains
+     `buffet_pin_hash` (text, nullable), `buffet_pin_encrypted` (text, nullable) and `buffet_pin_version` (integer, not
+     null, default 1). Default: a tournament with no buffet PIN set refuses every buffet sign-in with `401`.
+- **History:** 2026-12-18: new, owner decision on epic #1088. Item 6 (nullable until set, version starts at 1) settled
+  by default, 2026-12-18. The migration (the `refreshments` table, BUF-003, and these columns) must land before the 27
+  Dec freeze; no migration after it. PR #1078 (not merged) changes ADM-004; this requirement refers to it by ID only.
+
+### BUF-002 A buffet server signs in with the PIN and a typed name
+- **Status:** accepted
+- **Delivered by:** items 1 to 3, 5, 6 and item 4's name kept on the device by #1089 (`apps/server/src/modules/buffet/`); item 4's audit of confirms and undos waits for #1090
+- **Acceptance:**
+  1. A correct PIN plus a name (1 to 60 characters, trimmed) gives the device a signed cookie valid for 12 hours that
+     names the tournament and carries its buffet PIN version. An empty or over-long name, or a missing PIN, is `400`.
+  2. After the admin changes the buffet PIN (BUF-001), every buffet cookie of that tournament stops working at its
+     next request (`401`, back to the buffet PIN screen).
+  3. A wrong PIN is `401`. After 5 wrong attempts from a device within 10 minutes, that device is refused (`429`)
+     until 10 minutes from the first wrong attempt have passed, counted in Postgres. Default: the device identity and
+     the shared-address protections are those of SCO-001 items 3 and 5, with counters kept apart from the referee's, so
+     failed buffet tries never count against referees.
+  4. The name is typed once at sign-in and kept on the device (not asked again until the cookie ends). Each confirm
+     and undo (BUF-005, BUF-006) writes an audit entry (ADM-005) that holds this name and the device id, never the PIN.
+     The name is not shown in the buffet table and not returned by any public route.
+  5. A buffet cookie is accepted only for the tournament it names; a request about another tournament is refused
+     (`401`).
+  6. The sign-in endpoint and cookie live under `/api/buffet/t/<id>`; the page under `/t/<id>/buffet` (PLT-014).
+- **History:** 2026-12-18: new, owner decision on epic #1088. Items 3 and 6 settled by default, 2026-12-18.
+
+### BUF-003 Refreshments are stored one row per player per tournament
+- **Status:** implemented
+- **Delivered by:** #1089 (`apps/server/src/modules/buffet/schema.ts`, migration 0021; the `409 ALREADY_RECEIVED` answer of item 2 is the confirm route's, BUF-005, #1090)
+- **Acceptance:**
+  1. Table `refreshments`: `id` (uuid, primary key), `tournament_id` (references the tournament, not null),
+     `player_id` (references the player, not null), `received_at` (timestamp with time zone, not null), with a unique
+     constraint on (`tournament_id`, `player_id`). A player has food received exactly when a row exists; `received_at`
+     is when it was confirmed.
+  2. A second insert for the same player and tournament is rejected by the constraint (the service answers
+     `409 ALREADY_RECEIVED`, BUF-005), never a second row.
+  3. Deleting a player (PRV-004) deletes their refreshments row; deleting a tournament deletes its rows.
+  4. The table holds no name, sex, age, contact or buffet server's name.
+- **History:** 2026-12-18: new, owner decision on epic #1088. Default: undo (BUF-006) deletes the row, the audit log
+  keeps the history; row removal on player and tournament delete by cascade, settled by default, 2026-12-18. Migration
+  before the 27 Dec freeze.
+
+### BUF-004 The buffet page lists the tournament's players with a received flag
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1090)
+- **Acceptance:**
+  1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
+     full name and a received flag only. It shows no sex, age, division, group, contact, token or personal link, and
+     the endpoint behind it returns only those two fields plus the player id and the received time.
+  2. Rows are sorted by `Intl.Collator('sk')` on the name (`Čech` after `Cyril`, as Slovak collation orders them).
+  3. A search box filters the rows while typing; matching ignores diacritics and case (`stefan` finds `Štefan`), using
+     the app's search column (`unaccent`, I18N).
+  4. Without a buffet session the page shows the PIN screen and the endpoint answers `401`; a referee, an admin
+     session in the same browser, or a player's personal-link token does not open it.
+  5. Slovak text only from `apps/web/src/locales/sk/`; errors are codes. Withdrawn or cancelled registrations
+     (REG-007) are not listed.
+- **History:** 2026-12-18: new, owner decision on epic #1088. Item 5's exclusion of withdrawn or cancelled players
+  settled by default, 2026-12-18.
+
+### BUF-005 Clicking a player opens a popup that confirms the food once
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1090)
+- **Acceptance:**
+  1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name, the received flag and one
+     Confirm button (and, if already received, no Confirm button and the time as `hh:mm`).
+  2. Confirm sends a request id; the server inserts the row with `received_at` now and the table shows the flag true.
+  3. A second confirm for a player already received changes nothing and answers `409 ALREADY_RECEIVED`; the popup shows
+     "already received at hh:mm" using the stored time.
+  4. The same request id sent twice answers the first result (`200`) and leaves one row and one audit entry
+     (idempotent, ADR 0006); two different request ids racing for one player produce one row and one `409`.
+  5. A player id that is not a player of this tournament is `404`; a confirm without a buffet session is `401`.
+  6. Each successful confirm writes an audit entry with the player id, the time and the server's name (BUF-002 item 4).
+- **History:** 2026-12-18: new, owner decision on epic #1088 (only once a `received_at`; reject another).
+
+### BUF-006 A confirmation can be undone with confirmation, and is audited
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1090)
+- **Acceptance:**
+  1. A player already received shows an Undo action in the popup; it asks "are you sure" (a second explicit tap) before
+     sending anything.
+  2. Confirmed undo removes the row (BUF-003) and the flag becomes false; the player can then be confirmed again.
+  3. Undo of a player who has no row is `404` and changes nothing; undo without a buffet session is `401`.
+  4. Each undo writes an audit entry with the player id, the time the food had been received and the server's name.
+- **History:** 2026-12-18: new, owner decision on epic #1088 (undo with confirmation, audited).
+
+### BUF-007 Two routes by player id accept only a buffet session
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1090)
+- **Acceptance:**
+  1. Exactly two routes take a player id from a buffet session: look up one player (`GET
+     /api/buffet/t/<id>/players/<playerId>`) and confirm that player (`POST` on it, BUF-005). Undo (BUF-006) acts on
+     the same player id and is accepted only in a buffet session too.
+  2. Both return only the full name, the received flag and the received time. Neither returns the personal-link token
+     or hash, sex, age, contact, division, matches or standing.
+  3. Without a buffet session, with a referee or admin cookie only, or with a session of another tournament, every one
+     of these routes answers `401`, whatever the id.
+  4. The player id is never accepted on any other route of a signed-out or non-buffet visitor, and it opens no player
+     page, match, standing or personal view: knowing the id (it is public, in `apps/server/src/modules/public/schemas.ts`)
+     gives nothing beyond item 1.
+- **History:** 2026-12-18: new, owner decision on epic #1088 (reuse the player's existing id, no new column; it works
+  only inside a signed-in buffet session). The id is already public, so a shared or screenshotted QR gives a person
+  without the buffet PIN nothing.
+
+### BUF-008 The player card shows a QR code that encodes the player's id
+- **Status:** implemented
+- **Delivered by:** #1092 (`apps/web/src/features/player/PlayerQrCard.tsx` on `PlayerPage.tsx`; the id comes in the
+  `player.id` field of `GET /api/player?token=`, `apps/server/src/modules/public/player-page.ts`; tests
+  `apps/web/src/features/player/__tests__/PlayerQrCard.test.tsx`, `PlayerPage.test.tsx`, `e2e/player-page.spec.ts`)
+- **Acceptance:**
+  1. The player page (the personal link page, REG-003) shows a card "Tvoj QR kód" with a QR code large enough to scan
+     from a phone screen, and a hint to raise the screen brightness.
+  2. The QR payload equals the player's existing id exactly (nothing more: no URL, no name, no token, no tournament
+     data); a test decodes it and compares. It never contains the personal-link token or its hash.
+  3. The QR is generated in the browser from the id the player page already has; no new player column and no new
+     server route are added for it.
+  4. If the id is not available (the page failed to load) no QR is drawn and the card shows an error state, never a
+     code built from other data.
+  5. The public pages (DSH-006) never show the QR card; only the player's own personal-link page does (PRV-001).
+- **History:** 2026-12-18: new, owner decision on epic #1088. Payload settled as the bare id, settled by default,
+  2026-12-18. 2026-12-19: delivered by #1092; the player page's answer had no id, so `GET /api/player?token=` now
+  carries the player's own (already public) id; no new column or route (item 3). Item 2's check compares the drawn
+  modules with a reference encoding of the bare id; a camera decode comes with BUF-009.
+
+### BUF-009 The buffet page scans the player's QR code
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1091)
+- **Acceptance:**
+  1. A scan button on the buffet page opens the phone camera (HTTPS, WebKit phone); a decoded QR holding a player id
+     opens the same lookup (BUF-007) and popup (BUF-005) as a search click, straight away.
+  2. An id that is not a player of this tournament (`404`) or text that is not an id shows a clear "unknown code"
+     state; nothing is confirmed.
+  3. If camera permission is denied or no camera exists, the page shows the search instead and says so; the page stays
+     usable.
+  4. The decoder is the browser `BarcodeDetector` where available, with a library only as the fallback; any new
+     dependency lands in its own PR, never in parallel with another PR adding a dependency or editing `app.ts`. The
+     choice is recorded under *Decisions taken* in that PR.
+  5. A scan does not call any route beyond BUF-007 and sends nothing outside the app; the camera stream stops when the
+     scanner closes.
+- **History:** 2026-12-18: new, owner decision on epic #1088. Item 4 is the epic's own constraint on the dependency.
+
+### BUF-010 Horizontal escalation between buffet servers is accepted
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1090)
+- **Acceptance:**
+  1. Any signed-in buffet session of a tournament can look up, confirm and undo any player of that tournament; there
+     is no per-server limit.
+  2. The accountability for it is the typed name in the audit log (BUF-002 item 4), not an access check.
+  3. The acceptance ends at the tournament: a buffet session cannot read or change another tournament's players or
+     refreshments (`401`, BUF-002 item 5).
+- **History:** 2026-12-18: recorded as an owner decision on epic #1088: a village tournament where people know who is
+  who; any buffet server may confirm any player.
+
+### BUF-011 A browser holds one PIN role at a time
+- **Status:** implemented
+- **Delivered by:** #1089 (`modules/buffet/routes.ts`, `modules/scoring/auth.ts`)
+- **Acceptance:**
+  1. Signing in as a buffet server in a browser that holds a referee session replaces that referee session, and
+     signing in as a referee replaces a buffet session: afterwards only the newer role's cookie is valid in that
+     browser, and the replaced role's next request answers `401`.
+  2. Replacement happens only after the new PIN is accepted; a wrong PIN leaves the current session untouched.
+  3. The admin session (Better Auth) is separate and is neither ended nor replaced by either PIN sign-in.
+  4. The replacement is per browser only; other devices' sessions are not affected.
+- **History:** 2026-12-18: new, owner decision on epic #1088 ("that session is scrambled and changed").

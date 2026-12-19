@@ -11,7 +11,16 @@ export interface AdminDivision {
   stage: 'pool' | 'started' | 'group_stage' | 'playoffs' | 'completed';
   /** DIV-005 item 3: the admin's choice under 6 players; null until chosen. */
   smallDivisionChoice?: SmallDivisionChoice | null;
+  /** DIV-005 AC1: the target group size (the server's default is 4). */
+  groupSize?: number;
+  /** DIV-005 AC1: a fixed group count, or null when the target size decides. */
+  groupCount?: number | null;
+  /** DIV-010 AC2: the division's own best-of values (see setup-model.ts). */
+  bestOfOverrides?: Record<string, unknown>;
 }
+
+/** The server's default target group size (DIV-005 AC1). */
+export const DEFAULT_GROUP_SIZE = 4;
 
 /** The two layouts a division under 6 players may take (DIV-005 item 3). */
 export type SmallDivisionChoice = 'one_group' | 'straight_to_bracket';
@@ -188,4 +197,30 @@ export function isSmallChoiceRefusal(error: unknown): boolean {
 /** The id of a division's card: the age timeline's blocks take the admin there (#1111). */
 export function divisionCardId(divisionId: string): string {
   return `division-card-${divisionId}`;
+}
+
+/**
+ * The card badge's monogram (#1115), ported from the design's `getCategoryMonogram`: two letters of a one-word name
+ * ("Deti" → "DE"), the first letter and the first number for "Muži 18–35" ("M18"), else the two initials ("Ženy B" → "ŽB").
+ */
+export function divisionMonogram(name: string): string {
+  const words = name
+    .replace(/[&·\-–()+]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const upper = (text: string) => text.toLocaleUpperCase('sk');
+  const [first, second] = words;
+  if (!first) return upper('K');
+  if (!second) return upper(first.slice(0, 2));
+  if (/^\d/.test(second)) return upper(`${first[0]}${second.match(/^\d+/)?.[0] ?? ''}`.slice(0, 3));
+  return upper(`${first[0]}${second[0]}`);
+}
+
+/**
+ * DIV-003 item 1 (#1115): a division may be deleted from its card only while it is in the pool and has no players at
+ * all. The server refuses a division that has left the pool; it does not move the players of a deleted division, so a
+ * division with players is merged instead.
+ */
+export function canDeleteDivision(division: Pick<AdminDivision, 'stage'>, members: DivisionMembers | undefined): boolean {
+  return division.stage === 'pool' && members !== undefined && members.everyone === 0;
 }

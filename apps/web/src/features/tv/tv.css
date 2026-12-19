@@ -103,6 +103,15 @@
 .tv-card-timeout > strong { color: var(--primary); font-size: clamp(15px, 1.6vw, 30px); }
 
 /*
+ * DSH-007 item 2 (#1086): the timeout view. The same countdown row, its figure grown to the size of the points so it
+ * reads across the hall, and the name of the player who took it in the player-name type; the score rows follow.
+ */
+.tv-timeout-view { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.tv-timeout-view .tv-card-timeout { margin: 0; border-top: 0; padding-top: 0; }
+.tv-timeout-view .tv-card-timeout > strong { font: 750 clamp(29px, 3.2vw, 43px) 'Geist Mono', monospace; }
+.tv-timeout-who { color: var(--primary); }
+
+/*
  * DSH-007 item 2 (#357): the table's next games, the prototype's "NASLEDUJÚCE ZÁPASY" rules (.tv-upnext …
  * .tv-queue-players, with its 620 px rules) in the theme variables, placed inside the card for that table's own
  * queue. The queue meta (table and time) is not built: the table is the card's own and the queue has no times.
@@ -119,6 +128,8 @@
 .tv-card-upnext .tv-upnext-head { min-height: 34px; }
 .tv-card-upnext .tv-queue-row { min-height: 38px; }
 .tv-queue-empty .tv-queue-players { color: var(--muted-foreground); }
+/* DSH-007 item 2 (#1102): the queued game's stage line in the prototype's .tv-queue-meta, in the theme variables. */
+.tv-queue-meta { display: flex; gap: 13px; color: var(--muted-foreground); font: 600 clamp(9px, .7vw, 13px) 'Geist Mono', monospace; }
 @media (max-width: 620px) {
   .tv-upnext { margin-top: 12px; }
   .tv-upnext-head { min-height: 34px; padding-inline: 11px; font-size: 8px; }
@@ -126,6 +137,7 @@
   .tv-queue-position { font-size: 9px; }
   .tv-queue-players { font-size: 11px; }
   .tv-queue-players i { padding-inline: 3px; }
+  .tv-queue-meta { flex-direction: column; gap: 2px; align-items: end; font-size: 7px; }
 }
 
 /*

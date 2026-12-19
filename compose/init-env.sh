@@ -227,7 +227,10 @@ POSTGRES_DB=tournaments
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 REFEREE_COOKIE_SECRET=$(openssl rand -hex 32)
-[ "${#POSTGRES_PASSWORD}" -eq 48 ] && [ "${#BETTER_AUTH_SECRET}" -eq 64 ] && [ "${#REFEREE_COOKIE_SECRET}" -eq 64 ] ||
+# PLT-013: the key of the stored referee PIN copy, 32 bytes as 64 hex characters.
+PIN_ENCRYPTION_KEY=$(openssl rand -hex 32)
+[ "${#POSTGRES_PASSWORD}" -eq 48 ] && [ "${#BETTER_AUTH_SECRET}" -eq 64 ] && [ "${#REFEREE_COOKIE_SECRET}" -eq 64 ] &&
+  [ "${#PIN_ENCRYPTION_KEY}" -eq 64 ] ||
   die 'openssl did not give random values'
 DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB"
 
@@ -249,6 +252,7 @@ CONTENT=$(
   line DATABASE_URL "$DATABASE_URL"
   line BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"
   line REFEREE_COOKIE_SECRET "$REFEREE_COOKIE_SECRET"
+  line PIN_ENCRYPTION_KEY "$PIN_ENCRYPTION_KEY"
   line CLOUDFLARE_TUNNEL_TOKEN "$CLOUDFLARE_TUNNEL_TOKEN"
   line TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
   line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
@@ -276,7 +280,7 @@ chmod 600 "$TARGET"
 printf '%s\n' "$CONTENT" >"$TARGET"
 
 printf '\nWritten: %s (mode 600), for the %s stack\n' "$TARGET" "$STACK" >&2
-printf 'Generated: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET (values are not shown).\n' >&2
+printf 'Generated: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET, PIN_ENCRYPTION_KEY (values are not shown).\n' >&2
 printf 'Keep a copy of this file in a password manager. Nothing else holds the secrets.\n' >&2
 if [ -z "$TURNSTILE_SECRET_KEY" ] || [ -z "$TURNSTILE_SITE_KEY" ]; then
   printf 'Warning: Turnstile is not complete. Without both keys every registration is refused.\n' >&2

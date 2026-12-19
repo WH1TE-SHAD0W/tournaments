@@ -32,7 +32,7 @@ const OTHER = 'test-token-not-real-b2';
 /** A reply the placeholder gets from the typed client: resolves for 200, rejects with the given error otherwise. */
 /** A working link: the server's page (synthetic names, no contact data). */
 const PAGE = {
-  player: { name: 'Jakub Kováč', withdrawn: false },
+  player: { id: 'p-self', name: 'Jakub Kováč', withdrawn: false },
   division: null,
   group: null,
   matches: [],

@@ -16,17 +16,45 @@ Above the division cards, the **Časová os veku** shows every division as a blo
 - **Max. vek** (60, 80, 90, 100 or 120) only changes how much of the axis is shown; a range that goes on past it reads
   "18–100+". Nothing is saved.
 - Press a block (or focus it and press Enter) to go to its card. On a phone the axis scrolls sideways.
-Editing the divisions on the timeline comes later (#1112, #1114).
+
+### Editing on the timeline
+Only divisions that have not started can be changed here; a started division keeps its edges, and an edge it shares
+with a neighbour does not move either (#1112):
+- **Drag an edge** of a block to change its age range. The age is shown above the track while you drag, and the range
+  is saved when you let go. Neighbours that touch the same edge (the same sex, or a division for any sex) move with it,
+  so divisions stay edge to edge. With the keyboard, focus an edge (**… od veku** / **… do veku**) and press ← or → to
+  move it by one year; each press is saved.
+- **Click a gap** to create a division over exactly those ages, for that sex ("Muži 36–39"; "Kategória 18–20" with one row).
+- **Opraviť medzery** (shown while an age is uncovered) gives every gap to the division just below it; a gap at the
+  bottom goes to the division just above it.
+- **Rozdeliť vek** cuts the range in half: the older half becomes a new division with the same sex and takes the
+  players older than the cut. A division named after its range ("Muži 36–65") is renamed to its new range.
+- **Rozdeliť M/Ž** (a division for any sex) turns it into "… · Muži" and a new "… · Ženy" that takes its women.
+- The round button on the seam between two neighbours of the same sex, and **Zlúčiť M+Ž** between a men's and a
+  women's division, merge them after a confirmation: every player of one moves into the other, which then covers both
+  ranges, and the emptied division is removed. No undo.
+The buttons show when you point at a block or focus it; on a touch screen they are always shown. Free ranges that
+overlap come later (#1114).
 
 ## Create
 1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.
 2. Press **Vytvoriť kategóriu**. The new division starts empty; players are not moved into it here.
 
-## Age range and sex rule
-- **Upraviť pravidlá** changes the lowest age, the highest age and the sex rule. Tick **Bez hornej hranice** for no
-  upper limit; the list then reads "Vek 66 a viac".
+## Age range, sex rule, groups and sets
+- **Upraviť pravidlá** opens the division's rules pop-up. It changes the lowest age, the highest age and the sex rule;
+  tick **Bez hornej hranice** for no upper limit, and the list then reads "Vek 66 a viac".
+- **Rozdelenie do skupín** (DIV-005): **Automaticky** sizes the groups from a target size (2 to 16 players per group);
+  **Počet skupín** sets the number of groups (1 to 24). The preview below shows the group sizes and the number of
+  matches for the current active players. A set count stays until you switch back to Automaticky.
+- **Sets** (DIV-010): the best-of for the group stage and, under **Play-off fáza**, for the preliminary round and each
+  playoff round. "As the tournament" uses the tournament's setting from the setup screen.
+- **Uložiť pravidlá** saves only what you changed; **Zrušiť** closes without saving.
 - Only the fields you changed are saved. Players already in the division stay there, even if they no longer fit the
   new rule; the new rule applies when players are suggested for a division.
+- Two divisions of the same sex may overlap in age (DIV-001 AC4); the save is accepted. A player whose age fits
+  both is suggested to the division with the narrower age range (on a tie, the one first by name) and is flagged as
+  fitting two divisions, so you can change it before you accept (DIV-002 AC5). The flag is in the suggestion the
+  server returns (`fitsTwo`); its mark on the review screen comes with the age timeline.
 
 ## Rename, split and merge
 - **Premenovať** changes the name only. The name must stay unique.
@@ -35,6 +63,17 @@ Editing the divisions on the timeline comes later (#1112, #1114).
   The screen says how many players will move before you press **Rozdeliť rovnomerne**.
 - **Zlúčiť** moves every player of this division (withdrawn ones included) into the division you choose and removes
   this division. First press **Zlúčiť hráčov**, then **Potvrdiť zlúčenie**; the confirmation names the players. No undo.
+
+## Card badge, share and quick row
+Each card shows a badge with the division's short mark ("M18" for Muži 18–35, "DE" for Deti) in the division's colour,
+the same colour as its block on the timeline, and its share of all active players next to the age and sex (#1115).
+While the division has not started, a row at the bottom of the card offers:
+- **Od veku** / **Do veku**: type an age (0 to 120) and press Enter or leave the field. It is saved like a dragged edge:
+  a neighbour that touches the same edge moves too. Anything else puts the saved age back.
+- **Zlúčiť M+Ž** (a men's or women's division): merges it with the division of the other sex over exactly the same ages,
+  after a confirmation; the result is one division for any sex. Off when there is no such division.
+- The bin: deletes the division after a confirmation. Only an empty division (no players at all, withdrawn ones
+  included) can be deleted; a division with players is merged into another instead.
 
 ## Divisions with too few players
 A division with fewer than 3 active players shows a warning. Merge it with another division.

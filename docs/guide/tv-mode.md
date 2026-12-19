@@ -17,6 +17,13 @@ lists **NASLEDUJÚCE ZÁPASY**: the next three games of that table's own queue, 
 says **Rad je prázdny**; a table out of service shows no list (DSH-007 item 2). Names are always full; age and
 sex are never shown (PRV-001).
 
+**Stage line.** Each match on a card says which part of the event it belongs to: the match in play, before
+**ROZHODCA**, a called match under its players, and each queued game at the end of its row. A group match shows
+its group (**Skupina B**). A playoff match shows the round being played, named from the bracket size:
+**Osemfinále** (16 players), **Štvrťfinále** (8), **Semifinále** (4), **Finále**, and **O 3. miesto** for the
+third-place match. A play-in round shows **Predkolo**, an earlier round of a bigger bracket shows **Kolo 1**, **Kolo 2**, …,
+and a tie decider shows **Rozhodujúci zápas** (DSH-007 item 2).
+
 **Sets and times.** In the **SETY** row, each finished set shows its score (**11–7**) with how long it took under
 it (**08:12**), in the order played. Under the referee, **TRVANIE SETU** runs the time of the set in play beside the
 status, and **TRVANIE ZÁPASU** the time since the match's first set started, second by second (DSH-007 item 2). Both
@@ -24,9 +31,11 @@ come from the times the server stamped, on the server's clock (SCO-014), so ever
 the venue computer's clock says. A set or match without a stamped start shows **—** for its time; once the match is
 over, the running times stop and the finished sets stay until the table moves on.
 
-**Time-out.** When a referee starts a time-out, that table's card shows **ODDYCHOVÝ ČAS** with a countdown from
-**01:00** in orange, second by second; it disappears when the minute is over or the referee ends the time-out
-early (SCO-009 item 1). The end time comes from the server, and the screen reads the server's clock from each
+**Time-out.** When a referee starts a time-out, that table's card switches to a time-out view: **ODDYCHOVÝ ČAS**
+with a countdown from **01:00** in large orange type, second by second, the full name of the player who took it, and
+the score (both names with the points of the set in play, and the sets won). The next games stay below. The card
+returns to normal when the minute is over, the referee ends the time-out early or takes it back (SCO-009 item 1,
+DSH-007 item 2). Only that table's card changes; the pages and the rotation go on as usual. The end time comes from the server, and the screen reads the server's clock from each
 answer, so a venue computer whose clock is a few minutes off still counts down the right time.
 
 **Cards and used time-outs.** Beside each player's name the card shows a yellow or red card once the referee gives

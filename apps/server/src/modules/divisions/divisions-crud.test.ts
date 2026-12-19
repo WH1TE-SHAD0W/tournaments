@@ -61,6 +61,34 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
+  it('DIV-003 AC1: a division in the pool that still has a player (a withdrawn one too) is not deleted (#1115)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({ id: 'current', name: 'Slovak Open 2026', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', refereePinHash: 'dummyhash' });
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: 'div-kept',
+        tournamentId: 'current',
+        name: 'Deti',
+        minAge: 0,
+        maxAge: 17,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'byes',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+      await db.insert(players).values({ tournamentId: 'current', id: randomUUID(), name: 'Ján Novák', age: 12, sex: 'male', divisionId: 'div-kept', status: 'withdrawn', source: 'admin', personalTokenHash: 'dummy-hash' });
+
+      await expect(service.deleteDivision(db, 'div-kept')).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+      expect(await service.listDivisions(db, 'current')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('DIV-003 AC1/AC2: should prevent deletion when division is started, and allow its rename (#794)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
@@ -277,7 +305,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
-  it('DIV-002 AC1, AC4 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
+  it('DIV-002 AC1, AC4, AC5 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tournamentId = 'current';
@@ -325,6 +353,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         counts: Array<{ divisionId: string; count: number }>;
         unplaced: string[];
         flagged: string[];
+        fitsTwo: string[];
       };
 
       // Only 3 pool players should be suggested (Assigned Man excluded)
@@ -338,8 +367,13 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const kidsCount = data.counts.find((c) => c.divisionId === `${tournamentId}-kids`)?.count;
       expect(kidsCount).toBe(2);
 
+      // DIV-002 AC5: Peter (25) fits both 18–35 divisions; equal width, so the one listed first by
+      // name ("Assigned Div" before "Muži 18–35") gets him, and he is flagged as fitting two.
+      const peter = insertedPlayers.find((p) => p.name === 'Peter Men')!;
+      expect(data.assignments.find((a) => a.playerId === peter.id)?.divisionId).toBe('123e4567-e89b-12d3-a456-426614174000');
+      expect(data.fitsTwo).toEqual([peter.id]);
       const menCount = data.counts.find((c) => c.divisionId === `${tournamentId}-men-18-35`)?.count;
-      expect(menCount).toBe(1);
+      expect(menCount).toBe(0);
 
       // Assert unplaced
       expect(data.unplaced).toHaveLength(0);

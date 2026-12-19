@@ -1,0 +1,263 @@
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
+const expect = baseExpect.configure({ timeout: 15000 });
+
+interface Division { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string }
+interface Player { id: string; divisionId: string | null; status: string; age: number | null; sex: 'M' | 'F' | null }
+interface Sent { method: string; path: string; body: unknown }
+
+// Synthetic data only: the server's default divisions and made-up player ids and ages.
+function state(divisions?: Division[]) {
+  const pid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const players: Player[] = [
+    { id: pid(1), divisionId: 'deti', status: 'active', age: 6, sex: 'M' },
+    { id: pid(2), divisionId: 'deti', status: 'active', age: 12, sex: 'F' },
+    { id: pid(3), divisionId: 'deti', status: 'active', age: 15, sex: 'M' },
+    { id: pid(4), divisionId: 'm18', status: 'active', age: 25, sex: 'M' },
+    { id: pid(5), divisionId: 'm36', status: 'active', age: 50, sex: 'M' },
+    { id: pid(6), divisionId: 'zeny', status: 'active', age: 30, sex: 'F' },
+  ];
+  return {
+    divisions: divisions ?? [
+      { id: 'deti', name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any', stage: 'pool' },
+      { id: 'm18', name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male', stage: 'pool' },
+      { id: 'm36', name: 'Muži 36–65', minAge: 36, maxAge: 65, sexRule: 'male', stage: 'pool' },
+      { id: 'm66', name: 'Muži 65+', minAge: 66, maxAge: 120, sexRule: 'male', stage: 'started' },
+      { id: 'zeny', name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+    ],
+    players,
+    sent: [] as Sent[],
+  };
+}
+type State = ReturnType<typeof state>;
+
+// The divisions routes answer from `data` like the server: PATCH, create, split and merge change it.
+async function fakeAdmin(page: Page, data: State) {
+  await page.route('**/api/auth/get-session', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
+  );
+  await page.route('**/api/public/tournament', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
+  );
+  await page.route('**/api/admin/t/*/players', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: data.players.map((p) => ({ ...p, name: 'Test', phone: null, email: null })) }) }),
+  );
+  await page.route('**/api/admin/t/*/divisions**', (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace(/^\/api\/admin\/t\/[^/]+/, '');
+    const body = req.postDataJSON() as Record<string, unknown> | null;
+    const json = (status: number, payload: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
+    if (req.method() === 'GET' && path === '/divisions') return json(200, data.divisions.map((d) => ({ ...d, bestOfOverrides: {} })));
+    if (req.method() !== 'GET') data.sent.push({ method: req.method(), path, body });
+    if (req.method() === 'PATCH') {
+      const found = data.divisions.find((d) => d.id === path.split('/').pop());
+      if (!found) return json(404, { code: 'NOT_FOUND' });
+      if (found.stage !== 'pool') return json(409, { code: 'MATCH_LOCKED' });
+      Object.assign(found, body);
+      return json(200, found);
+    }
+    if (req.method() === 'POST' && path === '/divisions') {
+      const created = { ...(body as Omit<Division, 'stage'>), stage: 'pool' };
+      data.divisions.push(created);
+      return json(201, created);
+    }
+    if (req.method() === 'POST' && path === '/divisions/split') {
+      const b = body as { sourceDivisionId: string; newDivision: Division; playerIds: string[] };
+      data.divisions.push({ ...b.newDivision, stage: 'pool' });
+      data.players = data.players.map((p) => (b.playerIds.includes(p.id) ? { ...p, divisionId: b.newDivision.id } : p));
+      return json(201, b.newDivision);
+    }
+    if (req.method() === 'POST' && path === '/divisions/merge') {
+      const b = body as { sourceDivisionIds: string[]; targetDivisionId: string };
+      data.players = data.players.map((p) => (p.divisionId && b.sourceDivisionIds.includes(p.divisionId) ? { ...p, divisionId: b.targetDivisionId } : p));
+      data.divisions = data.divisions.filter((d) => !b.sourceDivisionIds.includes(d.id));
+      return json(200, data.divisions.find((d) => d.id === b.targetDivisionId));
+    }
+    return json(404, { code: 'NOT_FOUND' });
+  });
+}
+
+async function open(page: Page, data: State) {
+  await fakeAdmin(page, data);
+  await page.goto('/admin/t/t1/divisions');
+  await expect(page.getByRole('region', { name: 'Časová os veku' })).toBeVisible();
+}
+
+const changes = (data: State) => data.sent.map(({ method, path, body }) => ({ method, path, body }));
+
+test('DIV-001 AC4: dragging a shared edge moves the neighbour too and saves both with PATCH', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const track = page.getByTestId('age-timeline-track');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  const edge = page.getByTestId('age-timeline-edge-m18-right');
+  const handle = (await edge.boundingBox())!;
+  // A quarter down the handle: its middle holds the seam's merge button (as in the design).
+  const grabY = handle.y + handle.height / 4;
+  await page.mouse.move(handle.x + handle.width / 2, grabY);
+  await page.mouse.down();
+  // The boundary between ages 40 and 41 on the 0–100 axis. Either handle of the seam may be on top: the readout shows
+  // the dragged edge's age (40 for Muži 18–35's upper age, 41 for Muži 36–65's lower age).
+  await page.mouse.move(box.x + (41 / 101) * box.width, grabY, { steps: 5 });
+  await expect(page.getByTestId('age-timeline-readout')).toHaveText(/^Vek: 4[01]$/);
+  await page.mouse.up();
+  await expect(page.getByRole('status').filter({ hasText: 'Vekové hranice boli uložené.' })).toBeVisible();
+  expect(changes(data)).toEqual(
+    expect.arrayContaining([
+      { method: 'PATCH', path: '/divisions/m36', body: { minAge: 41 } },
+      { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 40 } },
+    ]),
+  );
+  expect(data.sent).toHaveLength(2);
+  await expect(page.getByTestId('age-timeline-edge-m18-right')).toHaveAttribute('aria-valuenow', '40');
+});
+
+test('DIV-001 AC4: the arrow keys move a focused edge by one year, and the focus stays on it', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const edge = page.getByRole('slider', { name: 'Muži 18–35: do veku' });
+  await edge.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(edge).toHaveAttribute('aria-valuenow', '34');
+  await expect(edge).toBeFocused();
+  await expect(edge).not.toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(edge).toHaveAttribute('aria-valuenow', '33');
+  expect(changes(data)).toEqual([
+    { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 34 } },
+    { method: 'PATCH', path: '/divisions/m36', body: { minAge: 35 } },
+    { method: 'PATCH', path: '/divisions/m18', body: { maxAge: 33 } },
+    { method: 'PATCH', path: '/divisions/m36', body: { minAge: 34 } },
+  ]);
+});
+
+test('DIV-001 AC4: a tap on an edge saves nothing, and an open range keeps its end at the axis end', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const edge = page.getByTestId('age-timeline-edge-zeny-right');
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.getByRole('slider', { name: 'Ženy: do veku' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('slider', { name: 'Ženy: do veku' })).toHaveAttribute('aria-valuenow', '120');
+  expect(data.sent).toEqual([]);
+});
+
+test('DIV-003 AC1: a started division cannot be edited on the timeline, and nor can an edge it shares', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await expect(page.getByTestId('age-timeline-edge-m66-left')).toHaveCount(0);
+  await page.getByRole('slider', { name: 'Muži 36–65: do veku' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Na tejto hranici je kategória, ktorá už začala. Hranicu nie je možné posunúť.')).toBeVisible();
+  expect(data.sent).toEqual([]);
+});
+
+test('DIV-001 AC4: a click on a gap creates a division over the gap for its sex', async ({ page }) => {
+  const data = state([
+    { id: 'deti', name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any', stage: 'pool' },
+    { id: 'm18', name: 'Muži 18–35', minAge: 18, maxAge: 35, sexRule: 'male', stage: 'pool' },
+    { id: 'm40', name: 'Muži 40+', minAge: 40, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'zeny', name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+  await open(page, data);
+  await page.getByRole('button', { name: 'Kliknite pre vytvorenie novej kategórie: Medzera (nepriradení): vek 36–39, Muži' }).click();
+  await expect(page.getByText('Kategória „Muži 36–39“ bola vytvorená.')).toBeVisible();
+  expect(data.sent).toHaveLength(1);
+  expect(data.sent[0]).toMatchObject({ method: 'POST', path: '/divisions', body: { name: 'Muži 36–39', minAge: 36, maxAge: 39, sexRule: 'male' } });
+  await expect(page.getByTestId('age-timeline-gap')).toHaveCount(0);
+});
+
+test('DIV-001 AC5: "Opraviť medzery" gives each gap to the division below it', async ({ page }) => {
+  const data = state([
+    { id: 'deti', name: 'Deti', minAge: 0, maxAge: 15, sexRule: 'any', stage: 'pool' },
+    { id: 'm', name: 'Muži', minAge: 18, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'z', name: 'Ženy', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+  await open(page, data);
+  await page.getByRole('button', { name: 'Opraviť medzery' }).click();
+  await expect(page.getByText('Medzery na časovej osi boli dorovnané.')).toBeVisible();
+  expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 17 } }]);
+  await expect(page.getByRole('button', { name: 'Opraviť medzery' })).toHaveCount(0);
+});
+
+test('DIV-003 AC1: the age seam merges two neighbours after an in-app confirmation', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await page.getByTestId('age-timeline-block-m18').hover();
+  await page.getByRole('button', { name: 'Zlúčiť so susednou vekovou kategóriou: Muži 18–35 + Muži 36–65' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zlúčiť kategórie?' });
+  await expect(dialog).toContainText('Všetci hráči kategórie „Muži 36–65“ prejdú do kategórie „Muži 18–35“');
+  await expect(dialog).toContainText('Výsledok: „Muži 18–65“, vek 18–65, Muži.');
+  await dialog.getByRole('button', { name: 'Zlúčiť' }).click();
+  await expect(page.getByText('Zlúčené do kategórie „Muži 18–65“.')).toBeVisible();
+  expect(changes(data)).toEqual([
+    { method: 'POST', path: '/divisions/merge', body: { sourceDivisionIds: ['m36'], targetDivisionId: 'm18' } },
+    { method: 'PATCH', path: '/divisions/m18', body: { minAge: 18, maxAge: 65, name: 'Muži 18–65' } },
+  ]);
+});
+
+// A men's and a women's division over the same range: the M/Ž seam's only partner (other ranges would overlap).
+function sameRange() {
+  return state([
+    { id: 'deti', name: 'Deti', minAge: 0, maxAge: 17, sexRule: 'any', stage: 'pool' },
+    { id: 'm18', name: 'Muži 18+', minAge: 18, maxAge: 120, sexRule: 'male', stage: 'pool' },
+    { id: 'z18', name: 'Ženy 18+', minAge: 18, maxAge: 120, sexRule: 'female', stage: 'pool' },
+  ]);
+}
+
+test('DIV-003 AC1: the M/Ž seam merges a men\'s and a women\'s division of the same range after a confirmation', async ({ page }) => {
+  const data = sameRange();
+  await open(page, data);
+  await page.getByTestId('age-timeline-block-m18').hover();
+  await page.getByRole('region', { name: 'Časová os veku' }).getByRole('button', { name: 'Zlúčiť Muži a Ženy: Muži 18+ + Ženy 18+' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zlúčiť kategórie?' });
+  await expect(dialog).toContainText('Výsledok: „Spoločná 18+“, vek 18+, Bez rozdielu.');
+  await dialog.getByRole('button', { name: 'Zlúčiť' }).click();
+  await expect(page.getByText('Zlúčené do kategórie „Spoločná 18+“.')).toBeVisible();
+  expect(changes(data)).toEqual([
+    { method: 'POST', path: '/divisions/merge', body: { sourceDivisionIds: ['z18'], targetDivisionId: 'm18' } },
+    { method: 'PATCH', path: '/divisions/m18', body: { minAge: 18, maxAge: 120, sexRule: 'any', name: 'Spoločná 18+' } },
+  ]);
+});
+
+test('DIV-003 AC1: there is no M/Ž merge between different ranges, and cancelling a merge sends nothing', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await page.getByTestId('age-timeline-block-m18').hover();
+  await expect(page.getByRole('region', { name: 'Časová os veku' }).getByRole('button', { name: /^Zlúčiť Muži a Ženy/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zlúčiť so susednou vekovou kategóriou: Muži 18–35 + Muži 36–65' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Zrušiť' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(data.sent).toEqual([]);
+});
+
+test('DIV-003 AC1: "Rozdeliť vek" splits the range and moves the older players with the existing split', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await page.getByTestId('age-timeline-block-deti').hover();
+  await page.getByRole('button', { name: 'Rozdeliť vek kategórie Deti na polovicu' }).click();
+  await expect(page.getByText('Rozdelené na „Deti“ a „Deti 9–17“.')).toBeVisible();
+  const [split, patch] = changes(data);
+  expect(split).toMatchObject({
+    method: 'POST',
+    path: '/divisions/split',
+    body: { sourceDivisionId: 'deti', newDivision: { name: 'Deti 9–17', minAge: 9, maxAge: 17, sexRule: 'any' }, playerIds: [data.players[1]!.id, data.players[2]!.id] },
+  });
+  expect(patch).toEqual({ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 8 } });
+});
+
+test('DIV-003 AC1: "Rozdeliť M/Ž" makes a men\'s and a women\'s division', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await page.getByTestId('age-timeline-block-deti').hover();
+  await page.getByRole('button', { name: 'Rozdeliť kategóriu Deti na Muži a Ženy' }).click();
+  await expect(page.getByText('Rozdelené na „Deti · Muži“ a „Deti · Ženy“.')).toBeVisible();
+  const [split, patch] = changes(data);
+  expect(split).toMatchObject({ path: '/divisions/split', body: { newDivision: { name: 'Deti · Ženy', sexRule: 'female' }, playerIds: [data.players[1]!.id] } });
+  expect(patch).toEqual({ method: 'PATCH', path: '/divisions/deti', body: { sexRule: 'male', name: 'Deti · Muži' } });
+});

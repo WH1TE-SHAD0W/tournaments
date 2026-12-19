@@ -1,7 +1,7 @@
 # Admin: tournament setup
 
 For the console's setup screen, **Nastavenie** (ADM-002 AC1, ADM-004). It holds the tournament's name,
-venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
+venue and date, the tables (see `admin-tables.md`), the shared referee PIN and the buffet PIN.
 
 ## Change the details
 1. Open **Nastavenie**. The form shows the saved name, venue and date.
@@ -11,7 +11,23 @@ venue and date, the tables (see `admin-tables.md`), and the shared referee PIN.
 ## Set or change the referee PIN
 1. In **SPOLOČNÝ PIN ROZHODCOV** type 4 to 8 digits; leading zeros stay. **Zobraziť PIN** shows what you typed; **Vygenerovať PIN** makes a random 6-digit one.
 2. Press **Uložiť PIN**. A change asks you to confirm, because it signs every referee out at once.
-3. Change the PIN before play starts: the phones then sign in without the quick path. The screen cannot show the PIN again, only whether one is set, so pass the new PIN on yourself.
+3. Change the PIN before play starts: the phones then sign in without the quick path.
+
+## Show the current referee PIN
+Once a PIN is set, **Zobraziť aktuálny PIN** shows it under **AKTUÁLNY PIN ROZHODCOV** (ADM-004 item 5); **Skryť
+aktuálny PIN** hides it again. Only the tournament's owner and platform admins can see it. Each press is written to the
+audit log as **Zobrazenie PIN rozhodcov**, without the PIN. The server keeps the PIN as a hash plus an encrypted copy
+whose key is `PIN_ENCRYPTION_KEY` in the server's `.env` (PLT-013).
+- **Uložený PIN sa nedá zobraziť. Nastavte nový PIN; nahradí ten starý.** The PIN was set before the copy existed, or the
+  key in `.env` changed. Referees can still sign in with it; set a new PIN to be able to show it again.
+
+## Set, change or show the buffet PIN
+Below the referee PIN, **SPOLOČNÝ PIN BUFETU** works the same way (BUF-001): 4 to 8 digits, **Uložiť PIN bufetu**, and
+**Zobraziť aktuálny PIN bufetu** once one is set. It is independent: the referee PIN never opens the buffet and the
+buffet PIN never opens the referees' sign-in. Changing it signs every buffet volunteer of this tournament out; referees
+stay signed in. A volunteer signs in at `/api/buffet/t/<id>/signin` with the PIN and their name (the buffet page comes
+with #1090). One phone holds one PIN role: signing in as buffet ends that phone's referee session, and the other way
+round (BUF-011).
 
 ## What the screen tells you
 - **Nič sa nezmenilo.** The form has the saved values, so nothing is sent.

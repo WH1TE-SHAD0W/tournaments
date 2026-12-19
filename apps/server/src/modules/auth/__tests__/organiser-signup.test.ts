@@ -327,7 +327,7 @@ describe('Organiser sign-up, approval and the per-tournament access check (ADM-0
     expect(logLines.join('\n')).not.toContain(password);
   });
 
-  it('ADM-011 AC4: the shared check lets the owner and any platform admin into a tournament; another organiser and an unknown id get the same 404', async () => {
+  it('ADM-011 AC4: the shared check lets the owner and any platform admin into a tournament; another organiser gets 403 and an unknown id 404 (owner\'s answer, 2026-12-18)', async () => {
     const owner = await verifiedOrganiser(email('vlastnik'));
     const stranger = await verifiedOrganiser(email('cudzi.org'));
     await db.update(user).set({ approvalStatus: 'approved' }).where(and(eq(user.role, 'organiser')));
@@ -344,11 +344,11 @@ describe('Organiser sign-up, approval and the per-tournament access check (ADM-0
 
     const foreign = await get(`/t/${mine}`, stranger.cookie);
     const unknown = await get('/t/neexistuje', stranger.cookie);
-    expect(foreign.status).toBe(404);
+    expect(foreign.status).toBe(403);
     expect(unknown.status).toBe(404);
-    expect(await foreign.json()).toEqual({ code: 'NOT_FOUND' });
+    expect(await foreign.json()).toEqual({ code: 'FORBIDDEN' });
     expect(await unknown.json()).toEqual({ code: 'NOT_FOUND' });
-    expect((await get(`/t/${unowned}`, owner.cookie)).status).toBe(404);
+    expect((await get(`/t/${unowned}`, owner.cookie)).status).toBe(403);
     expect((await get(`/t/${mine}`)).status).toBe(401);
   });
 

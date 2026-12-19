@@ -37,7 +37,8 @@ function DivisionCell({ divisionId, lookup }: { divisionId: string | null; looku
   if (divisionId === null) return <EmptyValue />;
   if (lookup.state === 'loading') return t('division.loading');
   if (lookup.state === 'failed') return t('division.failed');
-  return lookup.names.get(divisionId) ?? t('division.unknown');
+  const name = lookup.names.get(divisionId);
+  return name === undefined ? t('division.unknown') : <span className="admin-division-chip">{name}</span>;
 }
 
 /** The selection checkbox: its own 44 px box, so a finger hits the box and not just the 20 px square. */
@@ -98,8 +99,8 @@ function PlayerRow({
         {player.status !== 'active' ? null : <SelectBox label={t('bulk.selectPlayer', { name: player.name })} checked={selected} onChange={() => onToggle(player.id)} disabled={selectionDisabled} />}
       </td>
       <td>
-        <span className="admin-player-cell">
-          <span className="admin-avatar" aria-hidden="true">
+        <span className={`admin-player-cell ${withdrawn ? 'admin-player-withdrawn' : ''}`}>
+          <span className={`admin-avatar admin-avatar-${player.status}`} aria-hidden="true">
             {initialsOf(player.name)}
           </span>
           <strong>{player.name}</strong>
@@ -108,7 +109,7 @@ function PlayerRow({
       <td>{player.age === null ? <EmptyValue /> : player.age}</td>
       <td>{player.sex === null ? <EmptyValue /> : t(`sex.${player.sex}`)}</td>
       <td>
-        <span className="admin-status-pill">{t(`status.${player.status}`)}</span>
+        <span className={`admin-status-pill admin-status-${player.status}`}>{t(`status.${player.status}`)}</span>
       </td>
       <td>{t(`source.${player.source}`)}</td>
       <td>

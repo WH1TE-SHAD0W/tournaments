@@ -3,6 +3,12 @@
 For finding, adding and editing players (ADM-003 AC1 and AC2, REG-007 AC1). Open it from the console section
 **Hráči**. Withdrawing is on [its own page](admin-withdraw-player.md); [importing a list](admin-import.md) is on its own page; merging, exporting and deleting come later.
 
+## How the list looks
+The list is one card (#1117, the turnajový manažér look): search and the category filter on the left, **Importovať
+hráčov** and **Pridať hráča** on the right, then the waiting players and possible duplicates, then the table. Each row
+shows the player's initials in a circle, the status as a badge (**Aktívny** plain, waiting states amber, **Odhlásený**
+red and the name struck through) and the category as a small chip. Nothing about what the list does has changed.
+
 ## Find a player
 - **Hľadať meno hráča…**: accents do not matter, so `kovac` finds **Mária Kováčová**.
 - **Filtrovať podľa kategórie**: show one division, or **Všetky kategórie**.

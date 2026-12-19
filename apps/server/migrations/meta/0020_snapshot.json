@@ -1,5 +1,5 @@
 {
-  "id": "6cbc2c07-35b3-4c38-a8d3-e0b437f5ee35",
+  "id": "5fd5d375-9e4a-420d-82fe-403a5784ff4c",
   "prevId": "cfe09a17-fbea-41dd-bfc6-1264f0111c13",
   "version": "7",
   "dialect": "postgresql",
@@ -317,6 +317,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "referee_pin_encrypted": {
+          "name": "referee_pin_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "pin_version": {
           "name": "pin_version",
@@ -934,12 +940,6 @@
         "small_division_choice": {
           "name": "small_division_choice",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bracket_draw": {
-          "name": "bracket_draw",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }
