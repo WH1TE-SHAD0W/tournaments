@@ -135,6 +135,41 @@
   failed_when: false
   changed_when: true
 
+# A deploy from the self-hosted runner (deploy-local.yml) writes to a public workflow log, and the
+# script's output can carry container logs with personal data. There it goes to a 0600 file on the VM
+# and the log shows only the exit code and where the file is.
+- name: Create the private deploy log folder
+  ansible.builtin.file:
+    path: "{{ app_root }}/deploy-logs"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0700"
+  when: release_public_log | default(false) | bool
+
+- name: Write the deploy.sh output to a private file on the VM
+  ansible.builtin.copy:
+    dest: "{{ app_root }}/deploy-logs/{{ release_sha }}.log"
+    content: |
+      exit code {{ release_deploy_result.rc }}
+      {{ release_deploy_result.stdout }}
+      {{ release_deploy_result.stderr }}
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+  when: release_public_log | default(false) | bool
+
+- name: Stop without the script's output when the deploy failed (public log)
+  ansible.builtin.fail:
+    msg: >-
+      deploy.sh failed (exit code {{ release_deploy_result.rc }}). The clone at {{ repo_dir }} stays at
+      {{ release_sha }}. Its full output, with its own way back, is on the VM in
+      {{ app_root }}/deploy-logs/{{ release_sha }}.log (readable by {{ deploy_user }} only).
+  when:
+    - release_deploy_result.rc != 0
+    - release_public_log | default(false) | bool
+
 - name: Stop with the script's own output when the deploy failed
   ansible.builtin.fail:
     msg: |
@@ -147,6 +182,7 @@
 - name: Show the deploy.sh output
   ansible.builtin.debug:
     var: release_deploy_result.stderr_lines
+  when: not (release_public_log | default(false) | bool)
 
 - name: Find the app container of this stack
   ansible.builtin.command:

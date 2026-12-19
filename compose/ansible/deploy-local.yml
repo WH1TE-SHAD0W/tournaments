@@ -12,6 +12,8 @@
   vars:
     stack: staging
     release_mode: deploy
+    # The workflow log is public: deploy.sh output goes to a private file on the VM instead.
+    release_public_log: true
   pre_tasks:
     - name: Refuse to run as anyone but the deploy user
       ansible.builtin.assert:
