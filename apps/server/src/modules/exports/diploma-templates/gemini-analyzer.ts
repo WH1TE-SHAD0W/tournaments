@@ -13,7 +13,7 @@ import { A4_MM } from './diploma-file.js';
 const emptyAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
 
 /** The model used when `GEMINI_MODEL` is not set: a fast vision model. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
 
 /**
  * ADM-015 item 5: the Gemini key and model from the server's `.env`. They are never logged or returned; a malformed
