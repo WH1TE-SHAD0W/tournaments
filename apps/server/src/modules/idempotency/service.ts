@@ -388,7 +388,19 @@ async function runClaimed(
     return;
   }
 
-  const textBody = await c.res.clone().text();
+  // Read the reply once and answer with a fresh copy, never `c.res.clone()` (#1174). Node's fetch
+  // registers a cloned Response for clean-up; a middleware that sets a header after the answer exists
+  // (`c.header()`, or a later `c.res =`) makes Hono move the original's body into a new Response, and
+  // when the original object is garbage-collected the clean-up cancels that shared body: the caller got
+  // "Body has already been read".
+  const original = c.res;
+  const textBody = await original.text();
+  // A status that must have no body (204, 304) keeps none: `new Response('', { status: 204 })` throws.
+  c.res = new Response(original.body === null ? null : textBody, {
+    status: original.status,
+    statusText: original.statusText,
+    headers: original.headers,
+  });
   for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
     try {
       await storeReply(db, requestId, route, status, textBody);

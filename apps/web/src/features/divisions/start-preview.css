@@ -1,0 +1,41 @@
+/* The start preview (#1113), ported from the design's launch preview drawer with theme variables for its hex colours.
+   It is the body of the start confirmation dialog, so it uses the dialog's width and scroll. */
+.start-preview { display: flex; flex-direction: column; gap: 12px; }
+.start-preview-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.start-preview-stats > div { border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: var(--surface-2); }
+.start-preview-stats dd { margin: 0; color: var(--foreground); font: 700 24px var(--font-mono); font-variant-numeric: tabular-nums; }
+.start-preview-stats dt { margin-top: 2px; color: var(--muted-foreground); font-size: 11px; }
+.start-preview-accent { color: var(--accent-text) !important; }
+
+.start-preview-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 10px; color: var(--muted-foreground); background: var(--background); font-size: 12px; line-height: 1.45; }
+.start-preview-notice svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 1px; color: var(--accent-text); }
+
+.start-preview-warnings { display: flex; flex-direction: column; gap: 6px; margin: 0; border: 1px solid color-mix(in srgb, var(--warning), transparent 60%); border-radius: 6px; padding: 10px; list-style: none; color: color-mix(in srgb, var(--warning), var(--foreground) 35%); background: color-mix(in srgb, var(--warning), transparent 90%); font-size: 12px; line-height: 1.45; }
+.start-preview-warnings li { display: flex; gap: 6px; }
+.start-preview-warnings svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 2px; }
+
+.start-preview-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.start-preview-section-head h3 { margin: 0; color: var(--foreground); font-size: 12px; font-weight: 600; }
+.start-preview-section-head p { margin: 2px 0 0; color: var(--muted-foreground); font-size: 11px; }
+.start-preview-empty { margin: 0; border: 1px dashed var(--border); border-radius: 6px; padding: 12px; color: var(--muted-foreground); font-size: 12px; }
+
+.start-preview-list { margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 0; list-style: none; background: var(--surface); }
+.start-preview-seeded { border-color: color-mix(in srgb, var(--primary), transparent 65%); }
+.start-preview-list > li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 8px; font-size: 12px; }
+.start-preview-list > li + li { border-top: 1px solid color-mix(in srgb, var(--border), transparent 30%); }
+.start-preview-pick { flex: 1; min-height: 44px; display: flex; align-items: center; gap: 8px; border: 0; padding: 0; color: inherit; background: transparent; text-align: left; font: inherit; }
+.start-preview-pick:hover:not(:disabled) .start-preview-seed { border-color: var(--primary); color: var(--accent-text); }
+.start-preview-pick:disabled { cursor: not-allowed; opacity: .6; }
+.start-preview-rank { min-width: 32px; height: 22px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; color: var(--foreground); background: var(--background); font: 700 10px var(--font-mono); }
+.start-preview-rank svg { width: 12px; height: 12px; color: var(--muted-foreground); }
+.start-preview-top { border-color: color-mix(in srgb, var(--primary), transparent 45%); color: var(--accent-text); background: color-mix(in srgb, var(--primary), transparent 85%); }
+.start-preview-name { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.start-preview-name strong { overflow: hidden; color: var(--foreground); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.start-preview-name small { color: var(--muted-foreground); font: 400 10px var(--font-mono); }
+.start-preview-group { flex: 0 0 auto; border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; color: var(--foreground); background: var(--background); font: 600 10px var(--font-mono); white-space: nowrap; }
+.start-preview-group-none { border-color: color-mix(in srgb, var(--warning), transparent 60%); color: color-mix(in srgb, var(--warning), var(--foreground) 35%); background: color-mix(in srgb, var(--warning), transparent 90%); }
+.start-preview-seed { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; color: var(--muted-foreground); background: var(--background); font-size: 10px; font-weight: 500; }
+.start-preview-seed svg { width: 10px; height: 10px; }
+.start-preview-moves { display: inline-flex; flex: 0 0 auto; gap: 2px; }
+.start-preview-moves .admin-icon-button { min-width: 44px; min-height: 44px; }
+.start-preview-error { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

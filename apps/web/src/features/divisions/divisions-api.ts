@@ -150,10 +150,11 @@ export interface LockReply {
 
 /**
  * DIV-004 AC3: starts a division from `pool` (generates its groups, closes its registration, records the start time).
- * The request carries no body fields; an identical unanswered request is sent again with the same request id (rpc.ts).
+ * DIV-011 (#1113): the picked seeds go with it, best first; none picked sends an empty body as before. An identical
+ * unanswered request is sent again with the same request id (rpc.ts).
  */
-export async function startDivisionStage(id: string): Promise<StartReply> {
-  const res = await divisionsRoutes[':id'].start.$post({ param: { id }, json: {} });
+export async function startDivisionStage(id: string, seedPlayerIds: readonly string[] = []): Promise<StartReply> {
+  const res = await divisionsRoutes[':id'].start.$post({ param: { id }, json: seedPlayerIds.length > 0 ? { seedPlayerIds: [...seedPlayerIds] } : {} });
   return (await res.json()) as unknown as StartReply;
 }
 
