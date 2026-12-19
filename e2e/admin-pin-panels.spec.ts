@@ -1,16 +1,39 @@
-import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test';
 import { signInAdminPage, startSweepStack, type SweepStack } from './route-sweep';
 
 // ADM-004 item 11 and BUF-001 item 7 (#1264): the two PIN panels of the setup screen at phone (390x844) and TV
 // (1920x1080) size. Nothing of our own server is faked (#733): the route sweep's stack runs the real server against a
 // fresh, migrated Postgres database seeded with one tournament (`current`) whose referee PIN and buffet PIN are both
-// set. The "no PIN set" state ("Uložiť PIN", no show button) is covered by the component test PinPanels.test.tsx.
+// set. The "no PIN set" state ("Uložiť PIN", no show button) is covered by the component test PinPanels.test.tsx; item
+// 11 f (#1276) also checks its layout here on a tournament created through the real console API.
 
 const expect = baseExpect.configure({ timeout: 15000 });
 const SETUP = '/admin/t/current/setup';
 
 const panel = (page: Page, heading: string) =>
   page.locator('section.admin-setup-pin').filter({ has: page.getByRole('heading', { name: heading }) });
+/**
+ * ADM-004 item 11 f: each line of the action buttons, as the gaps from the group's edges (the panel's content box) to
+ * the line's first and last button. A line is the buttons whose tops match within 1 px.
+ */
+const buttonLines = (section: Locator) =>
+  section.locator('.admin-setup-pin-actions').evaluate((group) => {
+    const box = group.getBoundingClientRect();
+    const lines: { top: number; left: number; right: number; count: number }[] = [];
+    for (const child of Array.from(group.children)) {
+      const r = child.getBoundingClientRect();
+      const line = lines.find((l) => Math.abs(l.top - r.top) <= 1);
+      if (line) Object.assign(line, { left: Math.min(line.left, r.left), right: Math.max(line.right, r.right), count: line.count + 1 });
+      else lines.push({ top: r.top, left: r.left, right: r.right, count: 1 });
+    }
+    return lines.map((l) => ({ count: l.count, leftGap: l.left - box.left, rightGap: box.right - l.right }));
+  });
+const expectCentred = async (section: Locator, buttons: number) => {
+  const lines = await buttonLines(section);
+  expect(lines.reduce((n, l) => n + l.count, 0)).toBe(buttons);
+  for (const line of lines) expect(Math.abs(line.leftGap - line.rightGap), JSON.stringify(lines)).toBeLessThanOrEqual(1);
+};
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe('PIN panels on the setup screen', () => {
@@ -91,6 +114,30 @@ test.describe('PIN panels on the setup screen', () => {
         await expect(tip).toBeHidden();
       }
       await section.getByLabel(kind.field).fill('');
+    }
+  });
+
+  test('ADM-004 AC11 (f), BUF-001 AC7: every line of the action buttons is centred in both panels, PIN set and not set', async ({ page }) => {
+    await signInAdminPage(page, stack.fixture.web);
+    // PIN set: the seeded tournament. PIN not set: a tournament created now through the real console API (ADM-011).
+    const created = await page.request.post(`${stack.fixture.web}/api/admin/tournaments`, {
+      headers: { 'x-request-id': randomUUID(), origin: stack.fixture.web },
+      data: { name: 'Zimný turnaj Žilina', date: '2027-01-16', venue: 'Žilina' },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    for (const state of [
+      { url: SETUP, status: ['PIN je nastavený. Nový PIN ho nahradí.', 'PIN bufetu je nastavený. Nový PIN ho nahradí.'], save: /^Zmeniť PIN/ },
+      { url: `/admin/t/${id}/setup`, status: ['PIN zatiaľ nie je nastavený', 'PIN bufetu zatiaľ nie je nastavený'], save: /^Uložiť PIN/ },
+    ]) {
+      await page.goto(`${stack.fixture.web}${state.url}`);
+      for (const [i, heading] of ['Spoločný PIN rozhodcov', 'Spoločný PIN bufetu'].entries()) {
+        const section = panel(page, heading);
+        await expect(section.getByText(state.status[i]!)).toBeVisible();
+        await expect(section.getByRole('button', { name: state.save })).toBeVisible();
+        await expectCentred(section, 3);
+      }
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
     }
   });
 
