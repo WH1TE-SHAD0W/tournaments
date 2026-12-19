@@ -213,6 +213,17 @@ Unique `refreshments_tournament_player_unique` (`tournament_id`, `player_id`).
 
 No name, sex, age, contact or the buffet server's name (BUF-003 item 4); the server's typed name is in the audit entry.
 
+### `diploma_template` (module `exports`)
+One row per tournament: its diploma template (ADM-017 items 1 and 5; owner's answer on #1122, one row per tournament). The three files live in the file store (Cloudflare R2, ADM-017 item 2), never here.
+
+| Column | Type | Null | Default | What it is for |
+|---|---|---|---|---|
+| `tournament_id` | text, PK | no | | → `tournaments.id` (cascade); one template per tournament |
+| `places` | jsonb | no | | keyed `"1"` to `"3"`, each `{ storageKey, sha256, contentType, slot: { x, y, width, height }, color, fontSize }`: the file's key `tournaments/<tournamentId>/diplomas/<place>-<sha256>`, its checksum, `image/png`, `image/jpeg` or `application/pdf`, the name slot in mm on A4 from the top-left corner, `#rrggbb` and the font size in points (6 to 144). Validated with zod before every write (`apps/server/src/modules/exports/diploma-templates/places.ts`) |
+| `updated_at` | timestamptz | no | now | when it was last saved |
+
+No personal data: artwork only, never a player's name.
+
 ### `audit_entries` (module `audit`)
 Who changed what (ADM-005, PLT-001 AC4). Not written for taps. No foreign keys, so an entry outlives what it names.
 
@@ -346,3 +357,6 @@ after a deletion do not hold the data.
 
 ### The buffet PIN and refreshments (migration 0021, #1089)
 `tournaments.buffet_pin_hash`, `buffet_pin_encrypted` (text, nullable) and `buffet_pin_version` (integer, not null, default 1), and the `refreshments` table (BUF-001, BUF-003).
+
+### Diploma templates (migration 0024, #1123)
+The `diploma_template` table (ADM-017). Lands after the 29 December event: no migrations after the 27 December freeze.

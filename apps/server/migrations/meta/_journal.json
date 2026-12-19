@@ -169,6 +169,13 @@
       "when": 1797642567797,
       "tag": "0023_perpetual_infant_terrible",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797646900374,
+      "tag": "0024_spotty_the_santerians",
+      "breakpoints": true
     }
   ]
 }
