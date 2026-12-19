@@ -5,6 +5,7 @@ import { StageControl } from './StageControl';
 import {
   checkName,
   checkRule,
+  divisionCardId,
   hasLockedGroups,
   isDivisionClosed,
   isOpenEnd,
@@ -68,7 +69,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const membersKnown = members !== undefined;
 
   return (
-    <section className={`admin-division-card ${small ? 'division-small' : ''}`} aria-label={division.name}>
+    <section id={divisionCardId(division.id)} tabIndex={-1} className={`admin-division-card ${small ? 'division-small' : ''}`} aria-label={division.name}>
       <div className="admin-division-card-main">
         <span className="admin-division-badge" aria-hidden="true">
           {division.name.slice(0, 1).toLocaleUpperCase('sk')}

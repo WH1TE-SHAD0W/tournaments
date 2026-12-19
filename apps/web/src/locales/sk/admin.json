@@ -188,9 +188,9 @@
       },
       "bracket": {
         "label": "Pavúk",
-        "eyebrow": "PLAY-OFF",
-        "title": "Náhľad pavúka",
-        "description": "Skontroluj postupujúcich, porovnaj režimy pavúka a potvrď ho.",
+        "eyebrow": "VYRAĎOVACIA FÁZA",
+        "title": "Play-off pavúk",
+        "description": "Prehľad postupových pavúkov pre všetky kategórie. Skontroluj postupujúcich, porovnaj režimy pavúka a potvrď ho.",
         "help": "Postupujúci zo skupín, rozhodnutie zhôd a vyraďovací pavúk so zápasom o 3. miesto. Skontroluj ho a potvrď."
       },
       "control": {
