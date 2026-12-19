@@ -154,7 +154,7 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
     expect(await labelsInDb()).not.toContain('10');
   });
 
-  it('TAB-001 AC1: removing a table with a waiting match is refused by the server; its button stays selected and says why', async () => {
+  it('TAB-001 AC1: a table with a waiting match (read from the real board) is selected and off before any tap, with its reason; the database keeps it', async () => {
     for (let i = 1; i <= 2; i++) await addRow(String(i));
     const busy = await addRow('3');
     await database.db.insert(matchesRef).values({
@@ -170,12 +170,16 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
       status: 'scheduled',
     });
     renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: 'Stôl 3' }));
-    expect(await screen.findByText('Stôl 3 sa nedá odstrániť, kým má zápasy v rade alebo v hre. Stôl sa neodstránil.')).toBeTruthy();
-    expect(await labelsInDb()).toContain('3');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stôl 3' }).getAttribute('aria-disabled')).toBe('true'));
     const three = screen.getByRole('button', { name: 'Stôl 3' });
     expect(three.getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(three.getAttribute('aria-disabled')).toBe('true'));
+    expect(document.getElementById(three.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Stôl má zápasy v rade alebo v hre, preto sa nedá odstrániť.',
+    );
+    fireEvent.click(three);
+    expect(await labelsInDb()).toContain('3');
+    expect(screen.queryByText(/Odstránený stôl/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stôl 2' }).getAttribute('aria-disabled')).toBeNull();
   });
 
   it('TAB-001 AC1: deselecting a table with nothing waiting deletes it; at 2 tables removal is off with its reason', async () => {
