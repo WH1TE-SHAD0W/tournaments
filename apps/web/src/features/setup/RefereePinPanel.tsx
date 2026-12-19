@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Eye, EyeOff, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, Eye, EyeOff, KeyRound, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
-import { saveRefereePin, setupKey, type SetupRecord } from './setup-api';
+import { fetchRefereePin, saveRefereePin, setupKey, type SetupRecord } from './setup-api';
 import { checkRefereePin, generateRefereePin, sanitizeRefereePin, type PinProblem } from './setup-model';
 
 /** What the page shows after a result: the same shape as the details form's notice. */
@@ -29,9 +29,10 @@ interface RefereePinPanelProps {
 type Restore = 'save' | null;
 
 /**
- * The shared referee PIN (ADM-004 item 1), ported from the prototype's "SPOLOČNÝ PIN ROZHODCOV" field. The server keeps
- * only a hash, so the field starts empty and the screen says only whether a PIN is set. The typed PIN lives in this
- * component's state and is sent in the request body only.
+ * The shared referee PIN (ADM-004 item 1), ported from the prototype's "SPOLOČNÝ PIN ROZHODCOV" field. The field starts
+ * empty and the screen says only whether a PIN is set; the current PIN is asked for only by "Show current PIN" (ADM-004
+ * item 5, composed from the panel's secondary button and field label). The typed PIN lives in this component's state and
+ * is sent in the request body only.
  *
  * The version is pinned when the admin starts typing (or generates a PIN): a background refetch then cannot let this
  * save replace a PIN another admin saved in between. A refused save (409) releases the pin once the fresh record has
@@ -54,6 +55,27 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   const restoreFocus = useRef<Restore>(null);
   const pinSet = record.refereePinSet === true;
   const busy = pending || detailsBusy;
+  // ADM-004 item 5: the current PIN, asked for only on "Show PIN" and kept in this component's state only.
+  // Kept with the version it was read at: a new version may carry a new PIN, so the old one is no longer shown.
+  const [revealed, setRevealed] = useState<{ pin: string | null; error: string | null; version: string } | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const current = revealed?.version === record.version ? revealed : null;
+  const currentPin = current?.pin ?? null;
+  const revealError = current?.error ?? null;
+
+  async function reveal() {
+    const version = record.version;
+    setRevealing(true);
+    setRevealed(null);
+    try {
+      const pin = await adminRequest(queryClient, () => fetchRefereePin());
+      setRevealed({ pin, error: null, version });
+    } catch (error) {
+      setRevealed({ pin: null, error: error instanceof RpcError ? translateErrorCode(error.code) : t('setup.error.network'), version });
+    } finally {
+      setRevealing(false);
+    }
+  }
 
   // Focus: the question takes it when it opens; otherwise a step's end puts it back on the form.
   useEffect(() => {
@@ -141,6 +163,37 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
     <section className="admin-panel admin-setup-pin">
       <PanelHeading eyebrow={t('setup.pin.eyebrow')} title={t('setup.pin.title')} />
       <p className="admin-field-hint">{pinSet ? t('setup.pin.isSet') : t('setup.pin.notSet')}</p>
+      {pinSet && (
+        <div className="admin-setup-pin-current">
+          {currentPin !== null && (
+            <label className="admin-field admin-field-wide">
+              {t('setup.pin.current')}
+              <output id="setup-pin-current" className="admin-setup-pin-value" aria-live="polite">
+                {currentPin}
+              </output>
+            </label>
+          )}
+          <div className="admin-pin-tools">
+            <button
+              className="admin-secondary-button"
+              type="button"
+              aria-controls={currentPin !== null ? 'setup-pin-current' : undefined}
+              aria-expanded={currentPin !== null}
+              disabled={revealing}
+              onClick={() => (currentPin !== null ? setRevealed(null) : void reveal())}
+            >
+              <KeyRound aria-hidden="true" />
+              {currentPin !== null ? t('setup.pin.conceal') : revealing ? t('setup.pin.revealing') : t('setup.pin.reveal')}
+            </button>
+          </div>
+          <small className="admin-field-hint">{t('setup.pin.currentHint')}</small>
+          {revealError && (
+            <p className="admin-field-error" role="alert">
+              {revealError}
+            </p>
+          )}
+        </div>
+      )}
       <p className="admin-notice admin-notice-warning">
         <TriangleAlert aria-hidden="true" />
         {t('setup.pin.warning')}

@@ -11,6 +11,10 @@ export const ERROR_CODES = {
   UNAUTHORIZED: 'UNAUTHORIZED',
   INVALID_PIN: 'INVALID_PIN',
   PIN_VERSION_MISMATCH: 'PIN_VERSION_MISMATCH',
+  /** ADM-004 item 9: the tournament has no referee PIN yet, so there is nothing to show. */
+  PIN_NOT_SET: 'PIN_NOT_SET',
+  /** ADM-004 item 9: a PIN is set but its stored copy cannot be read (older than the copy, or the key changed). */
+  PIN_COPY_UNAVAILABLE: 'PIN_COPY_UNAVAILABLE',
   FORBIDDEN: 'FORBIDDEN',
   /** ADM-009 item 2: the organiser account waits for a platform admin's approval. */
   ACCOUNT_PENDING: 'ACCOUNT_PENDING',

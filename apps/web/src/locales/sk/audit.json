@@ -76,6 +76,7 @@
     "table_deal_queues": "Rozdelenie zápasov do frontov",
     "tournament_update": "Úprava turnaja",
     "tournament_referee_pin_change": "Zmena PIN rozhodcov",
+    "tournament_referee_pin_show": "Zobrazenie PIN rozhodcov",
     "tournament_start": "Turnaj spustený",
     "tournament_complete": "Turnaj ukončený",
     "other": "Iná zmena"

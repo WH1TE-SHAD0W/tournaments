@@ -4,6 +4,8 @@
   "UNAUTHORIZED": "Na túto akciu je potrebné prihlásenie.",
   "INVALID_PIN": "Nesprávny PIN rozhodcu. Skúste to znova.",
   "PIN_VERSION_MISMATCH": "PIN rozhodcu bol zmenený. Zadajte prosím aktuálny PIN.",
+  "PIN_NOT_SET": "PIN rozhodcov zatiaľ nie je nastavený.",
+  "PIN_COPY_UNAVAILABLE": "Uložený PIN sa nedá zobraziť. Nastavte nový PIN; nahradí ten starý.",
   "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
   "ACCOUNT_PENDING": "Váš účet čaká na schválenie správcom platformy. Turnaj zatiaľ nemôžete vytvoriť.",
   "ACCOUNT_REJECTED": "Váš účet nebol schválený. Turnaj nemôžete vytvoriť.",

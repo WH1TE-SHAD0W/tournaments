@@ -50,7 +50,10 @@ export function AdminConsole() {
     enabled: chosen !== null,
     retry: false,
   });
-  const notFound = chosen !== null && tournament.error instanceof RpcError && tournament.error.status === 404;
+  // An unknown tournament is 404; another organiser's is 403 (owner's answer, 2026-12-18). Both show the same screen,
+  // whose copy already says the account may have no access to it.
+  const notFound =
+    chosen !== null && tournament.error instanceof RpcError && (tournament.error.status === 404 || tournament.error.status === 403);
   // Shown only when the session answer gives a name or an email.
   const user = useQuery({ queryKey: adminKey('user'), queryFn: getSessionUser, retry: false, gcTime: 0 });
 

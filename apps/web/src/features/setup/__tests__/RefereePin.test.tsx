@@ -13,12 +13,18 @@ interface Stored { name: string; venue: string; date: string; status: 'Draft'; r
 
 const PIN = '51830276';
 
-function fakeServer(stored: Stored, options: { pinStatus?: number } = {}) {
+function fakeServer(stored: Stored, options: { pinStatus?: number; reveal?: { status: number; body: unknown } } = {}) {
   const calls: Array<{ body: Record<string, unknown> }> = [];
+  const reveals: string[] = [];
   let counter = 1;
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
+    if (url.pathname === '/api/admin/tournament/pin') {
+      reveals.push(stored.version);
+      const answer = options.reveal ?? { status: 200, body: { pin: PIN } };
+      return json(answer.status, answer.body);
+    }
     if (url.pathname !== '/api/admin/tournament') return json(404, {});
     if ((init?.method ?? 'GET').toUpperCase() === 'GET') return json(200, stored);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
@@ -32,7 +38,7 @@ function fakeServer(stored: Stored, options: { pinStatus?: number } = {}) {
     return json(200, stored);
   });
   vi.stubGlobal('fetch', mock);
-  return { calls };
+  return { calls, reveals };
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -97,7 +103,7 @@ describe('ADM-004: the shared referee PIN on the setup screen', () => {
   it('ADM-004 AC2 (point 3): when a PIN is set, the warning is shown and a change asks first; cancel sends nothing', async () => {
     const { calls } = fakeServer(fresh(true));
     renderScreen();
-    expect(await screen.findByText('PIN je nastavený. Z bezpečnostných dôvodov sa nedá zobraziť; nový PIN ho nahradí.')).toBeInTheDocument();
+    expect(await screen.findByText('PIN je nastavený. Nový PIN ho nahradí.')).toBeInTheDocument();
     expect(screen.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeInTheDocument();
     fireEvent.change(pinInput(), { target: { value: PIN } });
     savePin();
@@ -180,5 +186,48 @@ describe('ADM-004: the shared referee PIN on the setup screen', () => {
     await waitFor(() => expect(screen.getByText(/PIN je uložený/)).toBeInTheDocument());
     expect(JSON.stringify(client.getQueryCache().getAll().map((q) => q.state.data))).not.toContain(PIN);
     expect(window.location.href).not.toContain(PIN);
+  });
+
+  it('ADM-004 AC5: the current PIN is fetched only after "Show current PIN" is pressed, and hidden again on request', async () => {
+    const { reveals } = fakeServer(fresh(true));
+    renderScreen();
+    await screen.findByText(/PIN je nastavený/);
+    expect(reveals).toHaveLength(0);
+    expect(screen.queryByText(PIN)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zobraziť aktuálny PIN' }));
+    expect(await screen.findByText(PIN)).toBeInTheDocument();
+    expect(reveals).toHaveLength(1);
+    expect(screen.getByText('Každé zobrazenie sa zapíše do záznamu zmien (bez PIN-u).')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skryť aktuálny PIN' }));
+    expect(screen.queryByText(PIN)).toBeNull();
+  });
+
+  it('ADM-004 AC5: with no PIN set there is no "Show current PIN" action', async () => {
+    fakeServer(fresh(false));
+    renderScreen();
+    await screen.findByText(/PIN zatiaľ nie je nastavený/);
+    expect(screen.queryByRole('button', { name: 'Zobraziť aktuálny PIN' })).toBeNull();
+  });
+
+  it('ADM-004 AC9: a PIN without a readable copy shows a clear message telling the admin to set a new PIN, not an empty field', async () => {
+    fakeServer(fresh(true), { reveal: { status: 409, body: { code: 'PIN_COPY_UNAVAILABLE' } } });
+    renderScreen();
+    await screen.findByText(/PIN je nastavený/);
+    fireEvent.click(screen.getByRole('button', { name: 'Zobraziť aktuálny PIN' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Uložený PIN sa nedá zobraziť. Nastavte nový PIN; nahradí ten starý.');
+    expect(screen.queryByText('AKTUÁLNY PIN ROZHODCOV')).toBeNull();
+  });
+
+  it('ADM-004 AC10: after the PIN is changed the old one is no longer shown', async () => {
+    fakeServer(fresh(true));
+    renderScreen();
+    await screen.findByText(/PIN je nastavený/);
+    fireEvent.click(screen.getByRole('button', { name: 'Zobraziť aktuálny PIN' }));
+    expect(await screen.findByText(PIN)).toBeInTheDocument();
+    fireEvent.change(pinInput(), { target: { value: '0472' } });
+    savePin();
+    fireEvent.click(await screen.findByRole('button', { name: 'Áno, zmeniť PIN' }));
+    await screen.findByText(/PIN je zmenený/);
+    await waitFor(() => expect(screen.queryByText(PIN)).toBeNull());
   });
 });

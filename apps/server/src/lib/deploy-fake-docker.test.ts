@@ -110,6 +110,7 @@ function makeLab(envOverrides: Record<string, string> = {}): Lab {
     DATABASE_URL: 'postgresql://tournaments:' + 'c'.repeat(48) + '@postgres:5432/tournaments',
     BETTER_AUTH_SECRET: SECRET_A,
     REFEREE_COOKIE_SECRET: SECRET_B,
+    PIN_ENCRYPTION_KEY: 'd'.repeat(64),
     CLOUDFLARE_TUNNEL_TOKEN: 'made-up-tunnel-token',
     ...envOverrides,
   };
@@ -443,6 +444,16 @@ describe.skipIf(process.platform === 'win32')(
       expect(deploy(lab, T1).stderr).toContain('mode 600');
       const short = makeLab({ REFEREE_COOKIE_SECRET: 'too-short' });
       expect(deploy(short, T1).stderr).toContain('shorter than 32');
+    });
+
+    it('PLT-013 AC2: refuses a .env without a 64-hex PIN_ENCRYPTION_KEY, before anything changes', () => {
+      for (const key of ['', 'g'.repeat(64), 'a'.repeat(63)]) {
+        const bad = makeLab({ PIN_ENCRYPTION_KEY: key });
+        const result = deploy(bad, T1);
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('PIN_ENCRYPTION_KEY in the .env must be 64 hex characters');
+        expect(result.stderr).not.toContain(key || 'never-empty');
+      }
     });
 
     it('PLT-008 AC3: --skip-backup is only for going back to a tag the script recorded as healthy', () => {

@@ -182,8 +182,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   owner's paddle logo instead of the v0 `icon.svg`. Item 4 changed.
 
 ### PLT-013 A server key encrypts the referee PIN copy
-- **Status:** accepted
-- **Delivered by:** waits for #1067
+- **Status:** implemented
+- **Delivered by:** #1067 (`PIN_ENCRYPTION_KEY` in `lib/env.ts`, the Compose files, `compose/init-env.sh` and `compose/deploy.sh`)
 - **Acceptance:**
   1. The key that encrypts the stored PIN copy (ADM-004) is read from the server's `.env` (documented in
      `.env.example` with no real value); it is never in the repository, a log, an error report or an audit
