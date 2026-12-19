@@ -160,12 +160,12 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     renderPanel();
     await waitFor(() => expect(moveUp('Rozdiel setov')).toBeTruthy());
     fireEvent.click(moveUp('Rozdiel setov'));
-    expect(orderItems()[0]).toMatch(/Rozdiel setov/);
-    expect(orderItems()[5]).toMatch(/Rozhodnutie správcu alebo žreb/);
+    expect(orderItems()[1]).toMatch(/Rozdiel setov/);
+    expect(orderItems()[4]).toMatch(/Rozhodnutie správcu alebo žreb/);
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[0].body).toEqual({
-      settings: { tiebreakOrder: ['set_diff', 'matches_won', 'point_diff', 'head_to_head', 'points_won'] },
+      settings: { tiebreakOrder: ['win_pct', 'set_diff', 'head_to_head', 'point_diff'] },
       expectedVersion: 'v1',
     });
   });
@@ -173,9 +173,9 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
   it('RUL-008 AC2: the top criterion cannot move up and the last one cannot move down', async () => {
     fakeServer(storedNow());
     renderPanel();
-    await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
-    expect(moveUp('Počet výhier')).toBeDisabled();
-    expect(moveDown('Získané body spolu')).toBeDisabled();
+    await waitFor(() => expect(moveUp('Percento výhier')).toBeTruthy());
+    expect(moveUp('Percento výhier')).toBeDisabled();
+    expect(moveDown('Rozdiel bodov')).toBeDisabled();
   });
 
   it('RUL-008 AC2: a refused save (another admin changed the tournament) says so and keeps the typed order and points', async () => {
@@ -188,7 +188,7 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toBe('Údaje medzitým zmenil iný správca. Nastavenie sa neuložilo. Skontrolujte ho a uložte znova.'));
     expect(field(/^Výhra$/).value).toBe('4');
-    expect(orderItems()[1]).toMatch(/Rozdiel bodov/);
+    expect(orderItems()[2]).toMatch(/Rozdiel bodov/);
   });
 
   it('PLT-001 AC2: a lost answer keeps the attempt: the retry sends the same request id and the change is applied once', async () => {
@@ -209,14 +209,14 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
   it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id', async () => {
     const server = fakeServer(storedNow(), { answerNext: { status: 524, code: 'INTERNAL_ERROR' } });
     renderPanel();
-    await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
-    fireEvent.click(moveDown('Počet výhier'));
+    await waitFor(() => expect(moveUp('Percento výhier')).toBeTruthy());
+    fireEvent.click(moveDown('Vzájomný zápas'));
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toMatch(/^Spojenie zlyhalo a nevieme/));
     fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[1].requestId).toBe(server.patches[0].requestId);
-    expect(server.stored.settings.tiebreakOrder).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head', 'points_won']);
+    expect(server.stored.settings.tiebreakOrder).toEqual(['win_pct', 'set_diff', 'head_to_head', 'point_diff']);
   });
 
   it('RUL-007 AC2: a failed load shows the load error and no points or order, never default values', async () => {

@@ -33,8 +33,8 @@ export interface GroupTableRow {
 }
 
 /**
- * Computes the group table from players and finished matches (RUL-008 AC1).
- * Ranking order: matches won (points), then set difference, then point difference.
+ * Computes the group table rows (RUL-007 points, matches, sets and points for and against) from players and finished
+ * matches. The rows are only the figures: the group's order is `rankGroup` (RUL-008), never this function's row order.
  */
 export function groupTable(
   playerIds: readonly string[],

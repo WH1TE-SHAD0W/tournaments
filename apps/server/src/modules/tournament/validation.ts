@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_RANKING_CRITERIA, RANKING_CRITERIA } from '@tournaments/rules';
+import { DEFAULT_RANKING_CRITERIA, RANKING_CRITERIA, STORED_RANKING_CRITERIA } from '@tournaments/rules';
 
 /** Table queue depth (TAB-002 AC1, TAB-003 AC1): matches each table's queue holds; default 3. */
 export const DEFAULT_QUEUE_DEPTH = 3;
@@ -104,6 +104,8 @@ export const standingsPointsSchema = z.object({
 
 /** RUL-008 item 2: the criteria an admin can order (the rules package's list). */
 export const rankingCriterionEnum = z.enum(RANKING_CRITERIA);
+/** RUL-008 item 2 Default: what a stored order may hold, read only: "matches won", stored before 2026-12-19, reads as win percentage. */
+export const storedRankingCriterionEnum = z.enum(STORED_RANKING_CRITERIA);
 
 export const tournamentSettingsSchema = registrationSettingsSchema.extend({
   matchFormats: matchFormatsSchema.optional(),
