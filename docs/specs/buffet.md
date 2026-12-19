@@ -15,7 +15,7 @@ field, a buffet report for organisers.
 
 ### BUF-001 Each tournament has a buffet PIN, separate from the referee PIN
 - **Status:** accepted
-- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel)
+- **Delivered by:** #1089 (`apps/server/src/modules/tournament/`, migration 0021; the setup screen's buffet PIN panel); item 7 waits for #1264's build
 - **Acceptance:**
   1. The admin or the tournament's organiser sets and changes the buffet PIN (4 to 8 digits) in a field of its own
      next to the referee PIN (ADM-004); the buffet PIN and the referee PIN are independent: one never opens the other.
