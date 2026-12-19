@@ -30,10 +30,10 @@ pnpm exec vitest run --dir load   # the load test's report arithmetic (LIV-008, 
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
 ```
 `node factory/scripts/run-tests.mjs <package>` (`server`, `web` or `rules`) runs one package's Vitest suite and records the result for the commit; agents run it before they push. In a linked git worktree it tests against that worktree's own database (#948), so several worktrees can run the database tests at the same time without counting each other's rows:
-- The name is `tournaments_<worktree folder>` (lowercase, only `a-z`, `0-9` and `_`, at most 63 characters), on the same server `DATABASE_URL` names. It is created when missing and never dropped; remove old ones by hand.
-- The role in `DATABASE_URL` needs `CREATEDB`. The tests need it anyway, because each one creates a fresh database of its own.
+- The name is `tournaments_<worktree folder>` (lowercase; every run of other characters becomes one `_`; at most 63 characters; `tournaments_worktree` if nothing is left), on the same server `DATABASE_URL` names. It is created when missing and never dropped; remove old ones by hand.
+- The role in `DATABASE_URL` needs `CREATEDB`. The database tests need it anyway, because each creates a fresh database of its own.
 - The main checkout keeps the database `DATABASE_URL` names. Without `DATABASE_URL` nothing is chosen for you and the tests stop as above.
-- The log names the database, never the URL. A failed run with no failed test ends with a `REASON:` line saying why (a file that failed to run or never reported, or a crash).
+- The log names the database, never the URL. A failed run with no failed test ends with a `REASON:` line saying why, for example a file that failed to run or never reported, a run cut before its end, or a crash.
 
 `pnpm lint` is not wired yet (the scaffold has no lint script). A schema change needs a new migration: `pnpm --filter server db:generate`, then review the SQL — never edit an applied migration (ADR 0010).
 
