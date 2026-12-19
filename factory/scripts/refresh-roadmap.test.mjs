@@ -575,7 +575,7 @@ describe("refresh-roadmap (FAC-015)", () => {
 
   it("FAC-015 AC5: any change to an issue starts the refresh with no agent (#1198)", () => {
     const wf = readFileSync(WORKFLOW_PATH, "utf8");
-    const types = /\n  issues:\n    types: \[([^\]]+)\]/.exec(wf);
+    const types = /\n {2}issues:\n {4}types: \[([^\]]+)\]/.exec(wf);
     assert.ok(types, "the workflow runs on issue events");
     const list = types[1].split(",").map((t) => t.trim());
     for (const t of ["opened", "edited", "closed", "reopened", "labeled", "unlabeled", "milestoned", "demilestoned"]) {
@@ -595,7 +595,7 @@ describe("refresh-roadmap (FAC-015)", () => {
     assert.match(wf, /git push origin HEAD:main\b/);
     assert.match(wf, /--verify-markers-only --base/);
     const refreshJob = wf.slice(wf.indexOf("\n  refresh:"));
-    const perms = /\n    permissions:\n((?:      .+\n)+)/.exec(refreshJob);
+    const perms = /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(refreshJob);
     assert.ok(perms, "refresh job declares its permissions");
     assert.deepEqual(
       perms[1].trim().split("\n").map((l) => l.trim()).sort(),
