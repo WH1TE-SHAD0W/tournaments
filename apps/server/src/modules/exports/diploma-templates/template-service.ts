@@ -7,7 +7,7 @@ import { AppError, ERROR_CODES } from '../../../lib/errors.js';
 import { auditService } from '../../audit/service.js';
 import { analyzeDiploma, type DiplomaAnalyzer } from './analyzer.js';
 import { prepareDiplomaFile, type PreparedDiplomaFile } from './diploma-file.js';
-import { DIPLOMA_PLACES, diplomaTemplatePlacesSchema, type DiplomaPlaceNumber, type DiplomaTemplatePlaces } from './places.js';
+import { DIPLOMA_PLACES, diplomaTemplatePlaceSchema, diplomaTemplatePlacesSchema, type DiplomaPlaceNumber, type DiplomaTemplatePlaces } from './places.js';
 import { createDiplomaDocument, renderDiplomaPage } from './render.js';
 import { deleteDiplomaTemplate, getDiplomaTemplate, saveDiplomaTemplate, type DiplomaTemplate } from './service.js';
 
@@ -44,12 +44,26 @@ function draftKey(): Buffer {
   return Buffer.from(hkdfSync('sha256', getPinEncryptionKey(), Buffer.alloc(0), 'tournaments/diploma-template/draft-v1', 32));
 }
 
+const draftPlaceSchema = diplomaTemplatePlaceSchema.omit({ storageKey: true });
 const draftSchema = z
-  .object({ v: z.literal(1), tournamentId: z.string().min(1), exp: z.number().int(), places: diplomaTemplatePlacesSchema })
+  .object({
+    v: z.literal(1),
+    tournamentId: z.string().min(1),
+    exp: z.number().int(),
+    places: z.object({ '1': draftPlaceSchema, '2': draftPlaceSchema, '3': draftPlaceSchema }).strict(),
+  })
   .strict();
 
+/** The draft carries no storage key (ADM-017 item 2): each is rebuilt from the tournament, place and checksum. */
 function signDraft(tournamentId: string, places: DiplomaTemplatePlaces, now: number): string {
-  const payload = Buffer.from(JSON.stringify({ v: 1, tournamentId, exp: now + DRAFT_TTL_MS, places })).toString('base64url');
+  const withoutKeys = Object.fromEntries(
+    DIPLOMA_PLACES.map((place) => {
+      const { storageKey: _key, ...rest } = places[placeKey(place)];
+      void _key;
+      return [String(place), rest];
+    }),
+  );
+  const payload = Buffer.from(JSON.stringify({ v: 1, tournamentId, exp: now + DRAFT_TTL_MS, places: withoutKeys })).toString('base64url');
   const mac = createHmac('sha256', draftKey()).update(payload).digest('base64url');
   return `${payload}.${mac}`;
 }
@@ -70,7 +84,13 @@ export function openDraft(token: unknown, tournamentId: string, now: number): Di
     throw refuse();
   }
   if (parsed.tournamentId !== tournamentId || parsed.exp < now) throw refuse();
-  return parsed.places;
+  const places = Object.fromEntries(
+    DIPLOMA_PLACES.map((place) => {
+      const entry = parsed.places[placeKey(place)];
+      return [String(place), { ...entry, storageKey: diplomaFileKey(tournamentId, place, entry.sha256) }];
+    }),
+  );
+  return diplomaTemplatePlacesSchema.parse(places);
 }
 
 /**
@@ -201,12 +221,20 @@ async function removeFiles(store: BlobStore, keys: Iterable<string>) {
  * Step 3 (ADM-015 items 1 and 7, ADM-017 items 3 and 5): saves the signed draft as the template, replacing the old
  * one, with an audit entry in the same transaction (`tx`). Returns what to remove once the transaction committed.
  */
-export async function saveDiplomaDraft(tx: Db, tournamentId: string, token: unknown, who: string, deps: DiplomaTemplateDeps) {
+/**
+ * Before the save's transaction (no file store call inside it): the draft's places, once its signature and its
+ * files are checked. A draft whose files are gone (the template was deleted since) is `400 VALIDATION_ERROR` `draft`.
+ */
+export async function openDraftForSave(tournamentId: string, token: unknown, deps: DiplomaTemplateDeps): Promise<DiplomaTemplatePlaces> {
   if (!deps.store) throw unavailable();
   const places = openDraft(token, tournamentId, (deps.now ?? Date.now)());
   for (const key of storageKeys(places)) {
-    if (!(await deps.store.get(key))) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'draft');
+    if (!(await deps.store.exists(key))) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'draft');
   }
+  return places;
+}
+
+export async function saveDiplomaDraft(tx: Db, tournamentId: string, places: DiplomaTemplatePlaces, who: string) {
   const { saved, replaced } = await saveDiplomaTemplate(tx, tournamentId, places);
   await auditService.record(tx, {
     tournamentId,
@@ -220,8 +248,14 @@ export async function saveDiplomaDraft(tx: Db, tournamentId: string, token: unkn
   return { saved, stale };
 }
 
-export async function afterSave(deps: DiplomaTemplateDeps, stale: string[]) {
-  if (deps.store) await removeFiles(deps.store, stale);
+/**
+ * After the save committed: removes the replaced files, but never one the template now saved uses (another save may
+ * have committed meanwhile with the same content-addressed file).
+ */
+export async function afterSave(db: Db, tournamentId: string, deps: DiplomaTemplateDeps, stale: string[]) {
+  if (!deps.store || stale.length === 0) return;
+  const current = storageKeys((await getDiplomaTemplate(db, tournamentId))?.places);
+  await removeFiles(deps.store, stale.filter((key) => !current.has(key)));
 }
 
 /** ADM-015 item 1, ADM-017 items 3 and 5: deletes the template with an audit entry; `404` when there is none. */
@@ -238,5 +272,9 @@ export async function deleteDiplomaTemplateWithAudit(tx: Db, tournamentId: strin
  */
 export async function deleteDiplomaFiles(store: BlobStore | null, tournamentId: string): Promise<void> {
   if (!store) return;
-  await store.deletePrefix(diplomaPrefix(tournamentId)).catch(() => undefined);
+  try {
+    await store.deletePrefix(diplomaPrefix(tournamentId));
+  } catch {
+    // The row is already gone; a file left behind is artwork in a private bucket, removed with the next delete.
+  }
 }

@@ -112,6 +112,10 @@ describe('ADM-015, ADM-017: diploma template routes', () => {
     const checked = await (await check(id)).text();
     expect(checked).not.toMatch(/storageKey|tournaments\/|r2\.|https?:/);
     const { draft } = JSON.parse(checked) as { draft: string };
+    // The signed draft is readable by the console: it must not carry storage keys either.
+    const decoded = Buffer.from(draft.split('.')[0]!, 'base64url').toString('utf8');
+    expect(decoded).toContain('"sha256"');
+    expect(decoded).not.toMatch(/storageKey|tournaments\/|r2\.|https?:/);
     const saved = await (await call(id, '/', json('PUT', { draft }))).text();
     const read = await (await call(id, '/')).text();
     for (const text of [saved, read]) expect(text).not.toMatch(/storageKey|tournaments\/|r2\.|https?:/);
@@ -250,14 +254,66 @@ describe('ADM-015, ADM-017: diploma template routes', () => {
     const id = await newTournament();
     const store = createMemoryBlobStore();
     const analyzer = createFakeDiplomaAnalyzer();
-    const { checkDiplomaUpload, saveDiplomaDraft } = await import('../template-service.js');
+    const { checkDiplomaUpload, openDraftForSave } = await import('../template-service.js');
     const t0 = Date.parse('2026-12-29T08:00:00Z');
     const { draft } = await checkDiplomaUpload(db, id, { 1: files.place1, 2: files.place2, 3: files.place3 }, { store, analyzer, now: () => t0 });
-    await expect(
-      saveDiplomaDraft(db, id, draft, 'admin@example.test', { store, analyzer, now: () => t0 + 60 * 60 * 1000 + 1 }),
-    ).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR', field: 'draft' });
-    const ok = await saveDiplomaDraft(db, id, draft, 'admin@example.test', { store, analyzer, now: () => t0 + 60 * 60 * 1000 });
-    expect(ok.saved.tournamentId).toBe(id);
+    await expect(openDraftForSave(id, draft, { store, analyzer, now: () => t0 + 60 * 60 * 1000 + 1 })).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      field: 'draft',
+    });
+    const places = await openDraftForSave(id, draft, { store, analyzer, now: () => t0 + 60 * 60 * 1000 });
+    expect(places['1'].storageKey).toMatch(new RegExp(`^tournaments/${id}/diplomas/1-[0-9a-f]{64}$`));
+  });
+
+  it('ADM-015 AC6: the preview refuses a changed, foreign or stale draft; a deleted template\'s draft is refused', async () => {
+    const id = await newTournament();
+    const otherId = await newTournament();
+    const { call, check, json } = setup();
+    const { draft } = (await (await check(id)).json()) as { draft: string };
+    for (const [tournament, body] of [
+      [otherId, { draft }],
+      [id, { draft: `${draft}x` }],
+      [id, { draft: 'a.b' }],
+    ] as const) {
+      const res = await call(tournament, '/preview', json('POST', body));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ code: 'VALIDATION_ERROR', field: 'draft' });
+    }
+    await call(id, '/', json('PUT', { draft }));
+    await call(id, '/', { method: 'DELETE' });
+    // The files went with the template: the old draft can no longer be previewed or saved.
+    expect((await call(id, '/preview', json('POST', { draft }))).status).toBe(404);
+    const again = await call(id, '/', json('PUT', { draft }));
+    expect(again.status).toBe(400);
+    expect(await again.json()).toEqual({ code: 'VALIDATION_ERROR', field: 'draft' });
+  });
+
+  it('ADM-015 AC5: a repeated check with the same request id answers the first draft and calls Gemini no more', async () => {
+    const id = await newTournament();
+    const { app, analyzer } = setup();
+    const requestId = randomUUID();
+    const send = () => {
+      const body = new FormData();
+      for (const [field, bytes] of Object.entries(files)) body.append(field, new Blob([new Uint8Array(bytes)]), `${field}.bin`);
+      return app.request(`/api/admin/t/${id}/diploma-template/check`, { method: 'POST', body, headers: { Cookie: adminCookie, 'X-Request-ID': requestId } });
+    };
+    const first = await send();
+    const second = await send();
+    expect(second.status).toBe(200);
+    expect(second.headers.get('x-idempotent-replay')).toBe('true');
+    expect(await second.json()).toEqual(await first.json());
+    expect((analyzer as ReturnType<typeof createFakeDiplomaAnalyzer>).calls).toHaveLength(3);
+  });
+
+  it('ADM-015 AC2: a body larger than three 10 MB files is refused before it is read', async () => {
+    const id = await newTournament();
+    const { check, analyzer } = setup();
+    const big = new Uint8Array(11 * 1024 * 1024);
+    const res = await check(id, { place1: big, place2: big, place3: big });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe('DIPLOMA_FILE_INVALID');
+    expect((analyzer as ReturnType<typeof createFakeDiplomaAnalyzer>).calls).toHaveLength(0);
   });
 
   it('ADM-015 AC7: only an admin of the tournament or a platform admin; another organiser 403, no session 401', async () => {

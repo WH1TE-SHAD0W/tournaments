@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
@@ -60,6 +61,10 @@ function fakeS3(options: { failWith?: Error; pageSize?: number } = {}) {
         if (!found) throw Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey' });
         return { Body: { transformToByteArray: async () => found.body }, ContentType: found.contentType };
       }
+      if (command instanceof HeadObjectCommand) {
+        if (!objects.has(String(input.Key))) throw Object.assign(new Error('Not Found'), { name: 'NotFound' });
+        return {};
+      }
       if (command instanceof DeleteObjectCommand) {
         objects.delete(String(input.Key));
         return {};
@@ -105,6 +110,10 @@ function sharedContract(label: string, make: () => BlobStore) {
       const store = make();
       const key = diplomaFileKey('t1', 2, SHA);
       expect(await store.get(key)).toBeNull();
+      expect(await store.exists(key)).toBe(false);
+      await store.put(key, bytes('x'), 'image/png');
+      expect(await store.exists(key)).toBe(true);
+      await store.delete(key);
       await expect(store.delete(key)).resolves.toBeUndefined();
     });
 
@@ -211,6 +220,7 @@ describe('blob store (ADM-017)', () => {
     });
     const store = createR2BlobStore({ bucket: 'b' }, fakeS3({ failWith: noBucket }).sender);
     expect(await codeOf(() => store.get(diplomaFileKey('t1', 1, SHA)))).toBe('BLOB_STORE_FAILED');
+    expect(await codeOf(() => store.exists(diplomaFileKey('t1', 1, SHA)))).toBe('BLOB_STORE_FAILED');
   });
 
   it('ADM-017 AC2: a DeleteObjects answer with errors fails the prefix delete', async () => {
