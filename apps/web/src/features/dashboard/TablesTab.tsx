@@ -120,7 +120,7 @@ function TableCard({ view, now }: { view: TableCardView; now: number }) {
         </div>
       )}
       {current ? (
-        <div className="table-current" data-match-id={current.matchId}>
+        <div className={`table-current ${timeoutLeft !== null ? 'table-current-timeout' : ''}`} data-match-id={current.matchId}>
           <div className="table-match-player">
             <span>
               {current.playerA ?? t('match.unknownPlayer')}

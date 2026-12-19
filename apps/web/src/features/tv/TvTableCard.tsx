@@ -80,7 +80,7 @@ function TvTimeoutView({ leftMs, name }: { leftMs: number; name: string }) {
         <span>{t('table.timeout.title')}</span>
         <strong>{left}</strong>
       </div>
-      <span className="tv-player-name tv-timeout-who">{t('table.timeout.who', { name })}</span>
+      <span className="tv-player-name tv-timeout-who">{name}</span>
     </div>
   );
 }
@@ -230,11 +230,17 @@ export function TvTableCard({
         </div>
         <TvTimeoutView leftMs={timeoutLeft} name={who} />
         <div className="tv-player-row">
-          <span className="tv-player-name">{nameFirst ?? t('table.unknownPlayer')}</span>
+          <span className="tv-player-name">
+            {nameFirst ?? t('table.unknownPlayer')}
+            <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
+          </span>
           <strong>{pointsFirst}</strong>
         </div>
         <div className="tv-player-row">
-          <span className="tv-player-name">{nameSecond ?? t('table.unknownPlayer')}</span>
+          <span className="tv-player-name">
+            {nameSecond ?? t('table.unknownPlayer')}
+            <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
+          </span>
           <strong>{pointsSecond}</strong>
         </div>
         <div className="tv-set-history">

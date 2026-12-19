@@ -284,3 +284,6 @@
 .table-timeout-view .table-set svg { width: 13px; height: 13px; color: var(--primary); }
 .table-timeout-left { color: var(--primary); font: 750 22px 'Geist Mono', monospace; }
 .table-timeout-who { flex-basis: 100%; font-weight: 650; }
+/* While the view shows, the score below it grows so it stays readable (not shrunk away): the sets and the set line. */
+.table-current-timeout .table-match-player strong { font-size: 18px; }
+.table-current-timeout .table-set { color: var(--foreground); font-size: 14px; }

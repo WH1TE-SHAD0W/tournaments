@@ -241,3 +241,24 @@ describe('DSH-002 item 3 (#1086): the public table card switches to a timeout vi
     expect(tableCardView(table({ status: 'in_play', current: { ...playing, timeoutEndsAt: soon, timeoutPlayer: 'B' } }) as never, live).current?.timeout).toBeNull();
   });
 });
+
+describe('DSH-002 item 3 (#1086): the public card returns to its normal view', () => {
+  it('DSH-002 item 3: a timeout whose end has passed shows the normal card, the score at its normal size', async () => {
+    const past = new Date(Date.now() - 2_000).toISOString();
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: { ...playing, timeoutEndsAt: past, timeoutPlayer: 'B' } })] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    expect(within(item).queryByRole('timer')).toBeNull();
+    expect(item.querySelector('.table-current')?.classList.contains('table-current-timeout')).toBe(false);
+    expect(item.querySelector('.table-current')?.textContent).toContain('SET 2 · 7 : 5');
+  });
+
+  it('DSH-002 item 3: while it runs the score block takes the grown timeout style', async () => {
+    const ends = new Date(Date.now() + 30_000).toISOString();
+    tablesGet.mockResolvedValue(okJson({ tables: [table({ status: 'in_play', current: { ...playing, timeoutEndsAt: ends, timeoutPlayer: 'B' } })] }));
+    renderTab(<TablesTab />);
+    const item = await card('Stôl 1');
+    expect(item.querySelector('.table-current')?.classList.contains('table-current-timeout')).toBe(true);
+    expect(within(item).getByRole('timer').querySelector('.table-timeout-who')?.textContent).toBe('Peter Novák');
+  });
+});
