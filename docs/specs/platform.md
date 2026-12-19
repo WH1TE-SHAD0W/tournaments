@@ -119,7 +119,7 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
-- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push workflow `.github/workflows/image.yml` (item 1, #139); remaining items wait for their issues
+- **Delivered by:** `Dockerfile` (item 1 — #97); GHCR push workflow `.github/workflows/image.yml` (item 1, #139); continuous delivery to staging: `.github/workflows/deploy-staging.yml`, `compose/ansible/deploy-local.yml`, `compose/ansible/runner.yml` (item 3, staging only, #1201); remaining items wait for their issues
 - **Acceptance:**
   1. GitHub Actions builds one Docker image (server + built SPA) and pushes it to GHCR, tagged with the
      commit.
@@ -134,7 +134,8 @@ The conventions every module follows, and what it takes to run the app reliably 
      production host is chosen once staging runs.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.1, §17.7. 2026-12-14: owner's answer
   to `context.md` §8 item 10 (#51): staging host chosen by the owner, production later; item 6
-  added. 2026-12-15: item 1 GHCR push workflow delivered by #139.
+  added. 2026-12-15: item 1 GHCR push workflow delivered by #139. 2026-12-19: continuous delivery to staging
+  (self-hosted runner, workflow_run on main) added at the owner's request (#1201).
 
 ### PLT-009 CI on every pull request
 - **Status:** implemented
