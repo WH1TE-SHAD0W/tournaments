@@ -287,12 +287,12 @@ describe("run-tests worktree noise (#946)", () => {
       mkdirSync(join(root, "apps", "server", "node_modules", "hono"), { recursive: true });
       git(root, "worktree", "add", "-b", "chore/946-y", wt, "main");
       const lines = [];
-      const linked = linkMissingDeps(wt, join(wt, "apps", "server"), { log: (l) => lines.push(l) });
+      const linked = linkMissingDeps(wt, { log: (l) => lines.push(l) });
       assert.deepEqual(linked, [join(wt, "apps", "server", "node_modules")]);
       assert.ok(existsSync(join(wt, "apps", "server", "node_modules", "hono")));
       assert.equal(lines.length, 1);
       // The main checkout itself links nothing.
-      assert.deepEqual(linkMissingDeps(root, join(root, "apps", "server")), []);
+      assert.deepEqual(linkMissingDeps(root), []);
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(dirname(wt), { recursive: true, force: true });
