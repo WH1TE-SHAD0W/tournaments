@@ -195,9 +195,10 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: added for #1067 (settled by default, 2026-12-18).
 
 ### PLT-014 Every tournament has its own web routes for the public site and each sign-in
-- **Status:** implemented
-- **Delivered by:** #1093 (`apps/web/src/routes/t.$tournamentId.buffet.tsx` with the page placeholder until #1090,
-  `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
+- **Status:** accepted
+- **Delivered by:** #1093 for items 1 (the routes; the buffet page and its cookie with #1090, the cookie's server
+  side by #1089), 2 (for `/admin` as in its Default, pending the owner), 3 and 4
+  (`apps/web/src/routes/t.$tournamentId.buffet.tsx` with a placeholder page until #1090, `t.$tournamentId.admin.tsx`, the old global `referee.tsx`, `register.tsx`, `player.tsx` through
   `apps/web/src/features/tournament-site/LegacyRedirect.tsx`, and the signed-out `/admin` rule in
   `apps/web/src/features/admin/AdminGuard.tsx`; tests `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`,
   `e2e/sign-in-links.spec.ts`, `e2e/route-sweep.ts`)
@@ -208,7 +209,12 @@ The conventions every module follows, and what it takes to run the app reliably 
      SCO-001 item 6).
   2. The old global routes `/referee`, `/admin`, `/register` and `/player` redirect (`302`) to the matching
      `/t/<tournament>/…` route while exactly one tournament is active; with several or none active they open the
-     tournament list (DSH-009) and never guess.
+     tournament list (DSH-009) and never guess. Default: "active" is a tournament `/turnaje` lists (neither archived nor
+     deleted; that list carries no state); the query string travels with the move (`?token=`, `?t=`); a list that
+     cannot be read in 5 s counts as "several or none". Default, pending the owner (asked in #1093): the web app makes
+     the move and replaces the address in the history instead of an HTTP `302` from the server; for `/admin` only a
+     visitor without an admin session is sent on (to the sign-in of `/t/<id>/admin`), and a signed-in admin keeps the
+     tournament list at `/admin` (ADM-011 item 1).
   3. An unknown or deleted `<tournament>` in any of these routes shows the not-found screen (DSH-010); `/buffet`,
      `/referee` and `/admin` of a tournament reveal no data without their role's session (`401`, BUF-007, SCO-001).
   4. Registration stays linked per tournament (`/t/<tournament>/register`, REG-001).
@@ -217,8 +223,6 @@ The conventions every module follows, and what it takes to run the app reliably 
 - **History:** 2026-12-18: new, owner decision on epic #1088 ("all tournaments have to have their own routes"). The
   routes `/t/<id>/…` and `/t/<id>/referee` already exist (DSH-001 item 4, SCO-001 item 7); this requirement adds the
   buffet and admin routes and the redirects. Item 2's redirect rule settled by default, 2026-12-18. Item 5 flags the
-  new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: delivered by #1093; settled by default,
-  2026-12-19: "active" is a tournament `/turnaje` lists (that list has no state); the redirect is done by the web app
-  (it replaces the address, as a 302 would) rather than by the server; the query string travels with it (`?token=`,
-  `?t=`). Item 2 for `/admin`: only a visitor without an admin session is sent on (to `/t/<id>/admin`'s sign-in); a
-  signed-in admin keeps the tournament list at `/admin` (ADM-011 item 1), pending the owner's answer.
+  new public routes for the owner's confirmation (AGENTS §1). 2026-12-19: items 1 to 4 delivered by #1093, apart from
+  the buffet page itself (#1090); item 2's Default settled by default, 2026-12-19, its `/admin` part and the in-app move
+  pending the owner (#1093).

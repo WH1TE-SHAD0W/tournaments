@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "@tanstack/react-router"
 import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { SignInLinks } from "../tournament-site/SignInLinks"
 import { getDeviceId } from "../../lib/device"
 import { useTournament } from "../dashboard/useTournament"
 import { scopeApiUrlToPage, useTournamentId } from "@/lib/tournament-path"
@@ -80,6 +81,9 @@ export function RefereePinScreen() {
         <div className="ref-header-event">
           <span className="ref-event-dot" />
           {eventPrefix}{commonT.t("terms.referee", "ROZHODCA")}
+        </div>
+        <div className="ref-header-actions">
+          <SignInLinks tournamentId={tournamentId} />
         </div>
       </header>
 

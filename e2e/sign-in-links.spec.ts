@@ -83,3 +83,31 @@ test('DSH-012 AC2: the registration page header keeps the links and does not scr
   await expect(page.locator(`header.player-flow-header ${phone ? 'summary[aria-label="Prihlásenie"]' : '.sign-in-links-wide'}`)).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
+
+test('DSH-012 AC2: the player page and the referee PIN page keep the links and do not scroll sideways', async ({ page }, testInfo) => {
+  await site(page);
+  await page.route(/\/api\/(public\/t\/[^/]+\/)?player\?/, (route) =>
+    route.fulfill({
+      json: {
+        player: { id: 'p-self', name: 'Jakub Kováč', withdrawn: false },
+        division: null, group: null, matches: [], nextMatch: null, called: null,
+      },
+    }),
+  );
+  const phone = testInfo.project.name.startsWith('phone');
+  const links = phone ? 'summary[aria-label="Prihlásenie"]' : '.sign-in-links-wide';
+  for (const path of [`/t/${ID}/player?token=e2e_personal_token_links_01`, `/t/${ID}/referee/pin`]) {
+    await page.goto(path);
+    const header = page.locator('header').first();
+    await expect(header.locator(links)).toBeVisible();
+    expect(await overflow(page), path).toBeLessThanOrEqual(0);
+  }
+  if (phone) {
+    // The menu closes on Escape.
+    const summary = page.locator('header summary[aria-label="Prihlásenie"]');
+    await summary.click();
+    await expect(page.locator('header .sign-in-menu-list').getByRole('link', { name: 'Admin' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('header .sign-in-menu-list').getByRole('link', { name: 'Admin' })).toBeHidden();
+  }
+});

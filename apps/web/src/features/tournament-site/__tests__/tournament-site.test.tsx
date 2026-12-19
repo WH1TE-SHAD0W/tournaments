@@ -245,3 +245,28 @@ describe('PLT-014 item 4 and DSH-012 item 3: registration per tournament; the li
     expect(router.state.location.pathname).toBe('/admin/t/t-archived/setup');
   });
 });
+
+describe('PLT-014 item 2: the signed-in /admin and a stalled list', () => {
+  it('PLT-014 AC2 (Default): a signed-in admin at /admin keeps the tournament list, even with exactly one active tournament', async () => {
+    publicList = [{ id: 't-archived', name: 'Vianočný turnaj', venue: 'Bratislava', date: '2026-12-29' }];
+    const base = vi.mocked(fetch);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (new URL(url, 'http://localhost').pathname === '/api/auth/get-session') {
+        return json({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test', approvalStatus: 'approved' } });
+      }
+      return base(input, init);
+    }));
+    const router = renderAt('/admin', { browser: true });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
+  it('PLT-014 AC2: a list that does not answer in time counts as "several or none" and never guesses', async () => {
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError')));
+    })));
+    const { fetchSoleTournamentId } = await import('../../start/public-tournaments');
+    expect(await fetchSoleTournamentId(30)).toBeNull();
+  });
+});

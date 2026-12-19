@@ -180,8 +180,9 @@ export const SWEEP_ROUTES: SweepRoute[] = [
 ];
 
 /** Paths of the tree that are not screens of their own, each with the reason. */
-// `/admin`, `/admin/t/$tournamentId`, `/referee` and `/register` are each a layout and an index route on one path (the tree's
-// `/x` and `/x/`): `routeTreePaths()` folds the two into one path, swept once above.
+// `/admin` and `/admin/t/$tournamentId` are each a layout and an index route on one path (the tree's `/x` and `/x/`):
+// `routeTreePaths()` folds the two into one path, swept once above. The old global `/referee`, `/register` and
+// `/player` only redirect (PLT-014 item 2) and are skipped here with that reason.
 export const SKIPPED_ROUTES: Record<string, string> = {
   '/referee': 'no screen: the old global address redirects (PLT-014 item 2); tournament-site.test.tsx covers it',
   '/register': 'no screen: the old global address redirects (PLT-014 item 2); tournament-site.test.tsx covers it',
