@@ -129,10 +129,11 @@ server is the authority; the phone uses the same functions for prompts and offli
      which count no points) counts as a ratio of 1. Ratios are compared exactly (no rounding).
   2. The order of these criteria is configurable per tournament. Matches won stays a criterion the
      admin can choose.
-     Default: a stored order equal to the earlier default (matches won, set difference, point
-     difference, head-to-head) is read as the default of item 1, because it was stored when nothing
-     else could be chosen. Any other stored order that leaves out some criteria is followed by them in
-     the default order of item 1 (matches won is never added). No data is changed.
+     Default: the setup screen lists every criterion, matches won last (after the points ratio), and
+     the server ranks by the same full list. A stored order equal to the earlier default (matches won,
+     set difference, point difference, head-to-head) is read as the default, because it was stored
+     when nothing else could be chosen. Any other stored order that leaves out some criteria is
+     followed by them in that same order. No data is changed.
   3. Head-to-head between more than two tied players uses only the matches among them (mini-table:
      matches won, a walkover counting as a won match, then set difference, then point difference).
      While the group is being played it uses the matches among them played so far. When the
