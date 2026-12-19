@@ -51,6 +51,16 @@ and manage every tournament.
      co-organisers; helpers share that login) and has a generated ID, never a readable slug, which
      its public URLs use (`/t/<id>/…`, DSH-001).
   4. The generated ID is 10 random characters from lowercase letters and digits (`a`–`z`, `0`–`9`).
+  5. On the setup screen (Nastavenie), the panel under the pointer gets the page-title card's
+     background treatment, but its gradient fades from a dark green to the background colour; when
+     the pointer moves to another panel, the first returns to its normal background. The title card
+     keeps its own gradient; borders, layout, spacing and content do not change.
+     Default: every panel below the title card; the same gradient shape and direction as the title
+     card, its green start colour a theme CSS variable with a dark and a light value; a panel with
+     keyboard focus inside it (focus-visible) gets the same background, but at most one panel is
+     green at a time and the hovered panel wins over a focused one; no effect on touch screens
+     (`hover: hover` only); a fade of about 150 ms, none under reduced motion (settled by default,
+     2026-12-19, #1281).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §5, §10. 2026-12-18: owner's decision
   (multi-tournament platform): item 3 changed from "one tournament exists at a time" to many
   tournaments, each owned by one organiser, with a generated ID.
@@ -59,6 +69,7 @@ and manage every tournament.
   (settled by default, 2026-12-18). 2026-12-18: the TV timeout icon of item 1 delivered by #1076.
   2026-12-19: owner request 19 Dec 2026 (#1214): the start warning of item 2 counts against the minimum of 2 tables (TAB-001 item 1), not 4 (settled by default, 2026-12-19).
   2026-12-19: item 2's start warning at 2 tables delivered by #1219.
+  2026-12-19: changed, owner's request, 2026-12-19, #1281 (screenshot): item 5 added (the hovered setup panel turns dark green like the title card). Its Default (which panels, gradient variable, keyboard focus, touch, fade) settled by default, 2026-12-19.
 
 ### ADM-003 Players list
 - **Status:** accepted
