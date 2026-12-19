@@ -67,6 +67,8 @@ export interface RefereeMatchState {
     pointsB: number;
     firstServer: 'A' | 'B';
     timeoutEnd: string | null;
+    /** SCO-009 item 1: whose timeout runs; null when none does. */
+    timeoutPlayer: 'A' | 'B' | null;
     lastTapSeq: number;
   } | null;
   games: { index: number; pointsA: number; pointsB: number }[];
@@ -126,6 +128,7 @@ export async function readRefereeMatchStateIn(db: Db | DbTransaction, matchId: s
           pointsB: live.pointsB,
           firstServer: live.firstServer,
           timeoutEnd: live.timeoutEnd ? live.timeoutEnd.toISOString() : null,
+          timeoutPlayer: live.timeoutEnd ? (live.timeoutPlayer ?? null) : null,
           lastTapSeq: live.lastTapSeq,
         }
       : null,

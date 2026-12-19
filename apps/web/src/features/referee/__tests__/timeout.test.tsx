@@ -24,14 +24,24 @@ function json(status: number, body: unknown = null): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function Harness({ nextSeq = 3, idle = true }: { nextSeq?: number; idle?: boolean }) {
-  const tmo = useTimeout({ matchId: 'm1', version: 4, nextSeq, idle, seqUsed });
+// Synthetic names (docs/05-slovak.md): the countdown names the player whose timeout runs (SCO-009 item 1).
+const NAMES = { A: 'Jozef Horváth', B: 'Mária Kováčová' } as const;
+
+const named = (key: string, name: string) => `${key}${JSON.stringify({ name })}`;
+const TITLE_A = named('timeout.title_named', NAMES.A);
+const CANCEL_A = named('timeout.cancel_named', NAMES.A);
+
+type HarnessProps = { nextSeq?: number; idle?: boolean; listedEndsAt?: string | null; listedPlayer?: 'A' | 'B' | null };
+
+function Harness({ nextSeq = 3, idle = true, listedEndsAt, listedPlayer }: HarnessProps) {
+  const tmo = useTimeout({ matchId: 'm1', version: 4, nextSeq, idle, seqUsed, listedEndsAt, listedPlayer });
   return (
     <div>
       <button type="button" onClick={() => tmo.start("A")}>timeout.open</button>
       {tmo.running && tmo.endsAt && (
         <TimeoutCountdown
           endsAt={tmo.endsAt}
+          playerName={tmo.player ? NAMES[tmo.player] : null}
           busy={tmo.busy}
           error={tmo.error}
           canRetry={tmo.canRetry}
@@ -41,11 +51,12 @@ function Harness({ nextSeq = 3, idle = true }: { nextSeq?: number; idle?: boolea
         />
       )}
       {tmo.error && !tmo.running && <p role="alert">{`err:${tmo.error}`}</p>}
+      {tmo.subject && <p data-testid="subject">{tmo.subject}</p>}
     </div>
   );
 }
 
-function renderHarness(props: { nextSeq?: number; idle?: boolean } = {}) {
+function renderHarness(props: HarnessProps = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -89,7 +100,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
 
-    expect(screen.getByRole('dialog', { name: 'timeout.title' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: TITLE_A })).toBeTruthy();
     expect(screen.getByTestId('timeout-clock').textContent).toBe('01:00');
     const [url, init] = timeoutCalls()[0] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/timeout/start');
@@ -115,7 +126,7 @@ describe('SCO-009 AC1: the timeout starts a one-minute countdown shown full-scre
     await act(async () => {
       vi.advanceTimersByTime(50_000 + TIMEOUT_TICK_MS);
     });
-    expect(screen.queryByRole('dialog', { name: 'timeout.title' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: TITLE_A })).toBeNull();
   });
 
   it('SCO-009 AC1: the countdown uses the server clock offset, not the phone clock', async () => {
@@ -149,8 +160,8 @@ describe('SCO-009 AC1: the countdown is a modal that takes focus', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
-    const dialog = screen.getByRole('dialog', { name: 'timeout.title' });
-    const cancel = screen.getByRole('button', { name: 'timeout.cancel' });
+    const dialog = screen.getByRole('dialog', { name: TITLE_A });
+    const cancel = screen.getByRole('button', { name: CANCEL_A });
     await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement).toBe(cancel);
 
@@ -172,10 +183,10 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'timeout.cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: CANCEL_A }));
     });
 
-    expect(screen.queryByRole('dialog', { name: 'timeout.title' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: TITLE_A })).toBeNull();
     const [url, init] = timeoutCalls()[1] as [string, RequestInit];
     expect(url).toBe('/api/referee/matches/m1/timeout/cancel');
     expect(JSON.parse(init.body as string)).toMatchObject({ version: 4, seq: 4 });
@@ -193,7 +204,7 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'timeout.cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: CANCEL_A }));
     });
     expect(screen.getByRole('alert').textContent).toBe('err:nothing_to_cancel');
   });
@@ -223,14 +234,14 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'timeout.cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: CANCEL_A }));
     });
     expect(screen.getByRole('alert').textContent).toBe('timeout.no_answer');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.retry' }));
     });
 
-    expect(screen.queryByRole('dialog', { name: 'timeout.title' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: TITLE_A })).toBeNull();
     const [, first] = timeoutCalls()[1] as [string, RequestInit];
     const [, second] = timeoutCalls()[2] as [string, RequestInit];
     expect((first.headers as Record<string, string>)['X-Request-ID']).toBe((second.headers as Record<string, string>)['X-Request-ID']);
@@ -248,9 +259,56 @@ describe('SCO-009 AC2: the countdown can be cancelled early', () => {
       fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'timeout.cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: CANCEL_A }));
     });
     expect(screen.getByRole('alert').textContent).toBe('timeout.stale');
-    expect(screen.getByRole('dialog', { name: 'timeout.title' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: TITLE_A })).toBeTruthy();
+  });
+});
+
+describe('SCO-009 AC1 (#1236): every timeout view names the player whose timeout it is', () => {
+  it('SCO-009 AC1: the countdown of a timeout started for player A names that player in its title, its text and its cancel', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    replies.push(json(200, { timeout: { seq: 3, timeoutEndsAt: new Date(T0.getTime() + 60_000).toISOString() } }));
+    renderHarness();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    });
+    const dialog = screen.getByRole('dialog', { name: TITLE_A });
+    expect(dialog.textContent).toContain(named('timeout.text_named', NAMES.A));
+    expect(screen.getByRole('button', { name: CANCEL_A })).toBeTruthy();
+  });
+
+  it('SCO-009 AC1: a phone reloaded or taken over during a timeout names the player from the list, not from a tap of its own', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    renderHarness({ listedEndsAt: new Date(T0.getTime() + 30_000).toISOString(), listedPlayer: 'B' });
+    expect(screen.getByRole('dialog', { name: named('timeout.title_named', NAMES.B) })).toBeTruthy();
+    expect(screen.getByRole('button', { name: named('timeout.cancel_named', NAMES.B) })).toBeTruthy();
+    expect(timeoutCalls()).toHaveLength(0);
+  });
+
+  it('SCO-009 AC1: a start while another player\'s timeout runs names that player on the countdown and in the notice', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const running = new Date(T0.getTime() + 40_000).toISOString();
+    replies.push(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: running, timeoutPlayer: 'B' } } }));
+    renderHarness();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    });
+    expect(screen.getByRole('dialog', { name: named('timeout.title_named', NAMES.B) })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(named('timeout.already_running_named', NAMES.B));
+  });
+
+  it('SCO-009 AC1: a refused start of a used timeout concerns the player whose timeout was asked for', async () => {
+    replies.push(json(409, { code: 'INVALID_STATE', match: { live: { timeoutEnd: null } } }));
+    renderHarness();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'timeout.open' }));
+    });
+    expect(screen.getByRole('alert').textContent).toBe('err:used');
+    expect(screen.getByTestId('subject').textContent).toBe('A');
   });
 });

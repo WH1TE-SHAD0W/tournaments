@@ -71,7 +71,7 @@ describe('I18N-001 AC1: the scoring screen says "oddychový čas"', () => {
       </QueryClientProvider>,
     );
     // One timeout button per player (SCO-009 item 1).
-    expect(await screen.findAllByRole('button', { name: 'Oddychový čas' })).toHaveLength(2);
+    expect(await screen.findAllByRole('button', { name: /^Oddychový čas: (Jozef Horváth|Mária Kováčová)$/ })).toHaveLength(2);
     expect(document.body.textContent ?? '').not.toMatch(/time-?out/i);
   });
 

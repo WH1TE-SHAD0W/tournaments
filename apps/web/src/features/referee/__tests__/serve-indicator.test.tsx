@@ -60,8 +60,8 @@ async function servingSide(): Promise<"A" | "B" | null> {
   return chip.closest("button")?.getAttribute("aria-label")?.includes("Jozef Horváth") ? "A" : "B";
 }
 
-const panelA = () => screen.getByRole('button', { name: /Jozef Horváth/ });
-const panelB = () => screen.getByRole('button', { name: /Mária Kováčová/ });
+const panelA = () => screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ });
+const panelB = () => screen.getByRole('button', { name: /panel_label.*Mária Kováčová/ });
 
 beforeEach(() => {
   // Waiting taps are kept per match and device (SCO-013 AC1): a test must not find the taps of another one.
@@ -83,14 +83,14 @@ afterEach(() => {
 describe('SCO-005 AC2: the serve is shown on the panel of the player who serves', () => {
   it('SCO-005 AC2: at 0-0 the first server is shown; the marker is on that player only', async () => {
     renderScreen(match({ firstServer: 'A' }));
-    await screen.findByRole('button', { name: /Jozef Horváth/ });
+    await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
     expect(await servingSide()).toBe('A');
     expect(screen.getAllByTestId('serving')).toHaveLength(1);
   });
 
   it('SCO-005 AC2: the serve changes every 2 points: 1-0 A, 2-0 B, 2-1 B, 2-2 A', async () => {
     renderScreen(match({ firstServer: 'A' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await servingSide()).toBe('A');
     fireEvent.click(panelA());
     expect(await servingSide()).toBe('B');
@@ -102,14 +102,14 @@ describe('SCO-005 AC2: the serve is shown on the panel of the player who serves'
 
   it('SCO-005 AC2: a won match shows no serve marker (the score is decided)', async () => {
     renderScreen(match({ firstServer: 'A', bestOf: 3, currentSet: 3, games: [{ index: 1, pointsA: 11, pointsB: 9 }, { index: 2, pointsA: 11, pointsB: 9 }] }));
-    await screen.findByRole('button', { name: /Jozef Horváth/ });
+    await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
     expect(screen.queryByTestId('serving')).toBeNull();
   });
 
   it('RUL-002 AC2: from 10-10 the serve changes every point', async () => {
     renderScreen(match({ firstServer: 'A', points: [10, 10] }));
     expect(await servingSide()).toBe('A');
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await servingSide()).toBe('B');
   });
 
@@ -145,7 +145,7 @@ describe('RUL-002 AC1: the serve is the function of the stored first server, the
   it('RUL-002 AC1: without a stored first server (no live row) no serve is shown', async () => {
     const m = match();
     renderScreen({ ...m, score: { ...m.score, firstServer: undefined as unknown as 'A' } });
-    await screen.findByRole('button', { name: /Jozef Horváth/ });
+    await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
     expect(screen.queryByTestId('serving')).toBeNull();
   });
 });

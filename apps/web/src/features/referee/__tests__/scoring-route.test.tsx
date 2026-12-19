@@ -77,15 +77,15 @@ describe('SCO-005 AC1: the scoring route gives each match its own screen', () =>
       </QueryClientProvider>
     );
     const view = render(tree());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }, { timeout: 3000 }));
     expect(await screen.findByText('score.pending{"count":1}')).toBeTruthy();
 
     routeParams.id = 'm2';
     view.rerender(tree());
 
-    expect(await screen.findByRole('button', { name: /Tomáš Baláž/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /panel_label.*Tomáš Baláž/ })).toBeTruthy();
     expect(screen.queryByText('score.pending{"count":1}')).toBeNull();
-    expect((screen.getByRole('button', { name: /Tomáš Baláž/ }) as HTMLButtonElement).textContent).toContain('0');
+    expect((screen.getByRole('button', { name: /panel_label.*Tomáš Baláž/ }) as HTMLButtonElement).textContent).toContain('0');
     // Only the first match's tap went to the server: the other match sends nothing.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/referee/matches/m1/tap');

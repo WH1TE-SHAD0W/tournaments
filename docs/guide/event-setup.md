@@ -17,8 +17,8 @@ Do these in order the day before the event or earlier. Each step links the page 
 2. **Tables.** In **POČET STOLOV**, tap one number per physical table (**1**, **2**, …), numbered the way the hall
    numbers them. The event needs 2 to 10 ([admin-tables.md](admin-tables.md)).
 3. **Referee PIN.** In **SPOLOČNÝ PIN ROZHODCOV**, type or generate 6 to 8 digits and press **Uložiť PIN**.
-   **Zobraziť aktuálny PIN** shows it again when you hand it to the referees. Changing it later signs every referee out
-   ([admin-tournament.md](admin-tournament.md)).
+   **Zobraziť aktuálny PIN** shows it again when you hand it to the referees. Changing it later (**Zmeniť PIN**) signs
+   every referee out ([admin-tournament.md](admin-tournament.md)).
 4. **Registration settings.** The player limit, the waiting list, approval of new players, and whether the form
    asks for a phone and an e-mail ([admin-tournament.md](admin-tournament.md#registration-settings)).
 5. **Points and tiebreak order.** The defaults (2 for a win, 1 for a played loss, 0 for a walkover loss) fit

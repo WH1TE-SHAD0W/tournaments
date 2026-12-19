@@ -55,7 +55,7 @@ function renderScreen() {
 
 const fresh = (refereePinSet = false): Stored => ({ name: 'Rally — Slovenský pohár', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet, version: 'v1' });
 const pinInput = () => screen.getByLabelText(/SPOLOČNÝ PIN ROZHODCOV/) as HTMLInputElement;
-const savePin = () => fireEvent.click(screen.getByRole('button', { name: /^Uložiť PIN$/ }));
+const savePin = () => fireEvent.click(screen.getByRole('button', { name: /^(Uložiť|Zmeniť) PIN$/ }));
 
 describe('ADM-004: the shared referee PIN on the setup screen', () => {
   beforeEach(async () => {
@@ -100,11 +100,11 @@ describe('ADM-004: the shared referee PIN on the setup screen', () => {
     expect(pinInput()).toHaveValue('');
   });
 
-  it('ADM-004 AC2 (point 3): when a PIN is set, the warning is shown and a change asks first; cancel sends nothing', async () => {
+  it('ADM-004 AC2 (point 3): when a PIN is set, the warning is the change button\'s description and a change asks first; cancel sends nothing', async () => {
     const { calls } = fakeServer(fresh(true));
     renderScreen();
     expect(await screen.findByText('PIN je nastavený. Nový PIN ho nahradí.')).toBeInTheDocument();
-    expect(screen.getByText(/Zmena PIN-u odhlási všetkých rozhodcov naraz/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zmeniť PIN' })).toHaveAccessibleDescription(/Zmena PIN-u odhlási všetkých rozhodcov naraz/);
     fireEvent.change(pinInput(), { target: { value: PIN } });
     savePin();
     expect(await screen.findByText('Naozaj zmeniť PIN? Všetci rozhodcovia sa odhlásia a prihlásia sa novým PIN-om.')).toBeInTheDocument();
