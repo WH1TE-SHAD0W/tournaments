@@ -15,6 +15,7 @@
  * - privacy
  * - idempotency
  * - buffet
+ * - exports (diploma templates)
  */
 export * from '../modules/idempotency/schema.js';
 export * from '../modules/audit/schema.js';
@@ -28,3 +29,4 @@ export * from '../modules/tables/schema.js';
 export * from '../modules/scoring/schema.js';
 export * from '../modules/scoring/live-schema.js';
 export * from '../modules/buffet/schema.js';
+export * from '../modules/exports/schema.js';
