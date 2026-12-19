@@ -7,11 +7,14 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
  *
  * It opens on mouse hover and on keyboard focus (focus from a tap does not count). A touch screen has no hover, so the
  * first tap only opens the popup and sends nothing; a second tap while it is open is the button's click, so the
- * panel's confirmation question follows (ADM-004 Default). A mouse leaving, the keyboard focus leaving, a tap outside
- * or Escape closes it (WCAG 1.4.13). It is always in the document (hidden when closed) as the button's description.
+ * panel's confirmation question follows (ADM-004 Default). A tap while the popup already shows (opened by focus, for
+ * example the focus coming back after "Zrušiť") is a second tap. A click with no pointer (`detail === 0`: Enter or Space
+ * on the button, or Enter in the field) always passes. A mouse leaving, the keyboard focus leaving, a tap outside or
+ * Escape closes it (WCAG 1.4.13). It is always in the document (hidden when closed) as the button's description.
  */
 export function PinChangeWarning({ tipId, warning, children }: { tipId: string; warning: string; children: ReactNode }) {
   const root = useRef<HTMLSpanElement>(null);
+  // The pointer type of the press in progress; cleared when it ends without a click (a scroll, a long-press).
   const pointer = useRef<string | null>(null);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -44,10 +47,10 @@ export function PinChangeWarning({ tipId, warning, children }: { tipId: string; 
   const isMouse = (e: PointerEvent) => e.pointerType === 'mouse';
 
   function onClickCapture(e: MouseEvent) {
-    const touch = pointer.current !== null && pointer.current !== 'mouse';
+    const touch = e.detail !== 0 && pointer.current !== null && pointer.current !== 'mouse';
     pointer.current = null;
     if (!touch) return;
-    if (!pinned) {
+    if (!open) {
       // The first tap only shows the warning; the form is not sent.
       e.preventDefault();
       e.stopPropagation();
@@ -66,6 +69,9 @@ export function PinChangeWarning({ tipId, warning, children }: { tipId: string; 
       onPointerLeave={(e) => isMouse(e) && setHover(false)}
       onPointerDown={(e) => {
         pointer.current = e.pointerType || 'mouse';
+      }}
+      onPointerCancel={() => {
+        pointer.current = null;
       }}
       onFocus={() => {
         if (pointer.current === null) setFocus(true);

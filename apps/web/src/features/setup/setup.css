@@ -53,6 +53,8 @@
 /* The warning popup on "Zmeniť PIN": the console help card (console.css) under the button, kept inside the screen. */
 .admin-setup .admin-pin-change { position: relative; display: inline-flex; align-self: flex-start; }
 .admin-setup .admin-pin-change-tip { top: calc(100% + 4px); left: 0; width: min(320px, calc(100vw - 64px)); max-width: none; text-align: left; }
+/* A transparent bridge over the 4 px gap, so the mouse can move onto the popup without leaving it (WCAG 1.4.13). */
+.admin-setup .admin-pin-change-tip::before { content: ''; position: absolute; right: 0; bottom: 100%; left: 0; height: 6px; }
 .admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
 
