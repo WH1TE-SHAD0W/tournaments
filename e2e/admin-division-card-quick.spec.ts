@@ -158,3 +158,44 @@ test('DIV-003 AC1: an empty division is deleted after an in-app confirmation; on
   expect(data.sent).toEqual([{ method: 'DELETE', path: '/divisions/z36', body: null }]);
   await expect(page.getByRole('region', { name: 'Ženy 36+', exact: true })).toHaveCount(0);
 });
+
+test('DIV-003 AC1 (#1211): an off quick action shows why in a small bubble on hover, focus and tap, and never on an on one', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const reason = 'Pre zlúčenie nebola nájdená kategória opačného pohlavia s rovnakým vekovým rozsahom.';
+  const women = page.getByRole('region', { name: 'Ženy 36+', exact: true });
+  const off = women.getByRole('button', { name: 'Zlúčiť M+Ž', exact: true });
+  const bubble = women.getByRole('tooltip').filter({ hasText: reason });
+  await expect(bubble).toBeHidden();
+  await off.hover();
+  await expect(bubble).toBeVisible();
+  // The bubble stays within the phone's width.
+  const box = await bubble.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box !== null && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  // Escape hides it while the pointer stays, with focus elsewhere (WCAG 1.4.13).
+  await expect(off).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(bubble).toBeHidden();
+  // Keyboard focus alone shows the delete's reason.
+  await page.mouse.move(0, 0);
+  const deti = page.getByRole('region', { name: 'Deti', exact: true });
+  await deti.getByRole('button', { name: 'Odstrániť kategóriu Deti' }).focus();
+  await expect(deti.getByRole('tooltip')).toBeVisible();
+  await expect(deti.getByRole('tooltip')).toHaveText('Kategóriu s hráčmi nie je možné odstrániť. Najprv ju zlúčte s inou kategóriou.');
+  // A tap (a click on a phone) opens it too, and a tap elsewhere closes it.
+  await page.mouse.move(0, 0);
+  await deti.getByRole('button', { name: 'Odstrániť kategóriu Deti' }).blur();
+  // force: Playwright treats an aria-disabled button as not clickable; a person's tap still reaches it.
+  await off.click({ force: true });
+  await expect(bubble).toBeVisible();
+  await page.getByRole('region', { name: 'Ženy 36+', exact: true }).getByRole('heading').click();
+  await expect(bubble).toBeHidden();
+  expect(data.sent).toEqual([]);
+  // On buttons that work there is no bubble at all.
+  await expect(women.getByRole('button', { name: 'Odstrániť kategóriu Ženy 36+' })).not.toHaveAttribute('aria-disabled');
+  await expect(women.locator('[role="tooltip"]')).toHaveCount(1);
+  const merge = page.getByRole('region', { name: 'Muži 18–35', exact: true }).getByRole('button', { name: 'Zlúčiť M+Ž: Muži 18–35 + Ženy 18–35' });
+  await expect(merge).not.toHaveAttribute('aria-disabled');
+  await expect(merge).not.toHaveAttribute('aria-describedby');
+});

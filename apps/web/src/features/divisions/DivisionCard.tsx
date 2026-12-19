@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowDownUp, CircleAlert, Combine, Pencil, Shuffle, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { OffReason } from './OffReason';
 import { RulesDialog } from './RulesDialog';
 import { StageControl } from './StageControl';
 import type { RulesChange } from './rules-model';
 import {
   checkName,
+  deleteBlockReason,
   divisionCardId,
   divisionMonogram,
   OPEN_END_AGE,
@@ -32,6 +34,13 @@ export interface QuickActions {
   canDelete: boolean;
   onDelete: (triggerId: string) => void;
 }
+
+/** The text of each reason the card's delete is off (#1211). */
+const DELETE_REASON = {
+  loading: 'screen.quick.deleteLoading',
+  failed: 'screen.quick.deleteFailed',
+  players: 'screen.quick.deleteBlocked',
+} as const;
 
 /** Pause before the merge confirmation can be sent (see MergeForm). */
 const CONFIRM_ARM_MS = 600;
@@ -87,6 +96,12 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const membersKnown = members !== undefined;
   // The delete hint only when the players are known and there are some (while they load, the bin is just off).
   const deleteBlocked = quick !== undefined && !quick.canDelete && members !== undefined && members.everyone > 0;
+  // #1211: why each quick action is off, shown in a small bubble on hover and focus. A busy card (a save on its way)
+  // only greys the buttons out for a moment and gives no reason.
+  const deleteBlock = quick === undefined || quick.canDelete ? null : (deleteBlockReason(members, membersFailed) ?? 'loading');
+  // (The screen's count may lag this card's: an off bin always has a reason, so it never becomes clickable here.)
+  const deleteReason = deleteBlock === null ? null : t(DELETE_REASON[deleteBlock]);
+  const mergeSexReason = quick?.sexPartnerName === undefined ? t('screen.quick.noPartner') : null;
 
   return (
     <section id={divisionCardId(division.id)} tabIndex={-1} className={`admin-division-card ${small ? 'division-small' : ''}`} aria-label={division.name}>
@@ -185,38 +200,46 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
           <div className="admin-division-quick-actions">
             {division.sexRule !== 'any' && (
               // The accessible name starts with the visible text (WCAG 2.5.3); the reason it is off is its description.
-              <button
-                id={triggerId('mergeSex')}
-                type="button"
-                className="admin-action-button"
-                disabled={busy || quick.sexPartnerName === undefined}
-                title={quick.sexPartnerName === undefined ? t('screen.quick.noPartner') : t('timeline.edit.mergeSexTitle')}
-                aria-label={quick.sexPartnerName === undefined ? undefined : t('screen.quick.mergeSexLabel', { a: division.name, b: quick.sexPartnerName })}
-                aria-describedby={quick.sexPartnerName === undefined ? `${triggerId('mergeSex')}-why` : undefined}
-                onClick={() => quick.onMergeSex(triggerId('mergeSex'))}
-              >
-                <Combine aria-hidden="true" />
-                <span>{t('timeline.edit.mergeSex')}</span>
-                <span id={`${triggerId('mergeSex')}-why`} hidden>
-                  {t('screen.quick.noPartner')}
-                </span>
-              </button>
+              // Off for a reason, it stays focusable (aria-disabled) so its bubble can show; a click then does nothing.
+              <OffReason tipId={`${triggerId('mergeSex')}-why`} reason={mergeSexReason}>
+                <button
+                  id={triggerId('mergeSex')}
+                  type="button"
+                  className="admin-action-button"
+                  disabled={busy}
+                  aria-disabled={mergeSexReason !== null ? true : undefined}
+                  title={mergeSexReason === null ? t('timeline.edit.mergeSexTitle') : undefined}
+                  aria-label={quick.sexPartnerName === undefined ? undefined : t('screen.quick.mergeSexLabel', { a: division.name, b: quick.sexPartnerName })}
+                  aria-describedby={mergeSexReason !== null ? `${triggerId('mergeSex')}-why` : undefined}
+                  onClick={() => {
+                    if (mergeSexReason === null) quick.onMergeSex(triggerId('mergeSex'));
+                  }}
+                >
+                  <Combine aria-hidden="true" />
+                  <span>{t('timeline.edit.mergeSex')}</span>
+                </button>
+              </OffReason>
             )}
-            <button
-              id={triggerId('delete')}
-              type="button"
-              className="admin-icon-button admin-danger-icon"
-              disabled={busy || !quick.canDelete}
-              title={deleteBlocked ? t('screen.quick.deleteBlocked') : t('screen.quick.delete')}
-              aria-label={t('screen.quick.deleteLabel', { name: division.name })}
-              aria-describedby={deleteBlocked ? `${triggerId('delete')}-why` : undefined}
-              onClick={() => quick.onDelete(triggerId('delete'))}
-            >
-              <Trash2 aria-hidden="true" />
-            </button>
+            <OffReason tipId={`${triggerId('delete')}-why`} reason={deleteReason}>
+              <button
+                id={triggerId('delete')}
+                type="button"
+                className="admin-icon-button admin-danger-icon"
+                disabled={busy}
+                aria-disabled={deleteReason !== null ? true : undefined}
+                title={deleteReason === null ? t('screen.quick.delete') : undefined}
+                aria-label={t('screen.quick.deleteLabel', { name: division.name })}
+                aria-describedby={deleteReason !== null ? `${triggerId('delete')}-why` : undefined}
+                onClick={() => {
+                  if (deleteReason === null) quick.onDelete(triggerId('delete'));
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </button>
+            </OffReason>
           </div>
           {deleteBlocked && (
-            <p id={`${triggerId('delete')}-why`} className="admin-division-quick-hint">
+            <p className="admin-division-quick-hint">
               {t('screen.quick.deleteBlocked')}
             </p>
           )}
