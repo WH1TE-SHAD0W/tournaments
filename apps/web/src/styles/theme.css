@@ -47,6 +47,8 @@
   --warning: #FACC15;
   --danger: #EF4444;
   --radius: 0.75rem;
+  /* ADM-002 item 6 (#1281): the start colour of a hovered setup panel's gradient (the title card's shape, in green). */
+  --setup-panel-hover: #0F3B24;
   /* Division colours on the age timeline and the division cards (#1111), by the division's place in the list: the
      design's palette (COLOR_PALETTE); the light theme uses darker shades of the same hues. */
   --division-1: #F97316;
@@ -74,6 +76,7 @@
   --warning: #CA8A04;
   --danger: #DC2626;
   --radius: 0.75rem;
+  --setup-panel-hover: #CDEBD7;
   --division-1: #EA580C;
   --division-2: #0284C7;
   --division-3: #E11D48;
