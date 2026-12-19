@@ -36,7 +36,7 @@
 .age-timeline-block:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 /* DIV-003: a started division is locked in place; drawn with a dashed edge and a lock. */
 .age-timeline-block-locked { border-style: dashed; }
-.age-timeline-colour-text { color: var(--block-colour); }
+.age-timeline-colour-text { color: color-mix(in srgb, var(--block-colour), var(--foreground) 35%); }
 .age-timeline-share-track { background: color-mix(in srgb, var(--background), transparent 65%); }
 .age-timeline-share { background: var(--block-colour); }
 

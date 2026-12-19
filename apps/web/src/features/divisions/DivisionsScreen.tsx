@@ -3,7 +3,7 @@ import '../admin/admin-dialog.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, GitMerge, Plus, RefreshCw } from 'lucide-react';
+import { CircleAlert, GitMerge, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
@@ -12,12 +12,15 @@ import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
 import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
+import { divisionColour, sharePercent } from './timeline-model';
+import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
-import { planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type EditStep, type NameWords } from './timeline-edit-model';
+import { createDivision, deleteDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { linkedEdgeMove, sexPartner, planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type EditStep, type NameWords } from './timeline-edit-model';
 import { useStageMove } from './use-stage-move';
 import {
+  canDeleteDivision,
   checkDivisionForm,
   divisionCardId,
   isDivisionClosed,
@@ -220,7 +223,7 @@ export function DivisionsScreen() {
   // Edits made on the age timeline (#1112): the requests of one edit are sent in order. A refusal or a lost answer part
   // way through reloads the list, so the screen shows what the server kept.
   const timelineMutation = useMutation({
-    mutationFn: async (input: { steps: EditStep[]; done: string }) => {
+    mutationFn: async (input: { steps: EditStep[]; done: string; returnFocus?: string }) => {
       for (const [index, step] of input.steps.entries()) {
         try {
           await adminRequest(queryClient, () => sendStep(step));
@@ -231,6 +234,7 @@ export function DivisionsScreen() {
       }
     },
     onSuccess: (_data, input) => {
+      if (input.returnFocus) returnFocusTo.current = input.returnFocus;
       setPendingMerge(null);
       return succeeded(input.done, true);
     },
@@ -247,8 +251,28 @@ export function DivisionsScreen() {
     },
   });
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+  // #1115: an empty division waiting for the delete confirmation.
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: (input: { id: string; name: string }) => adminRequest(queryClient, () => deleteDivision(input.id)),
+    onSuccess: (_data, input) => {
+      setPendingDelete(null);
+      returnFocusTo.current = LIST_ID;
+      return succeeded(t('screen.quick.deleted', { name: input.name }), false);
+    },
+    onError: async (error) => {
+      setPendingDelete(null);
+      await showFailure({ ...failureOf(error), refresh: true });
+    },
+  });
   const busy =
-    createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending || ruleMutation.isPending || timelineMutation.isPending;
+    createMutation.isPending ||
+    renameMutation.isPending ||
+    splitMutation.isPending ||
+    mergeMutation.isPending ||
+    ruleMutation.isPending ||
+    timelineMutation.isPending ||
+    deleteMutation.isPending;
 
   // Focus goes back once the form has closed and no request is running: to the opener, or to the list when the
   // opener has gone (a merge removes its source).
@@ -275,6 +299,8 @@ export function DivisionsScreen() {
   const anySettling = divisions.some((division) => settlingNow(division.id));
   const countKnown = (id: string) => membersLoaded && !settlingNow(id);
   const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
+  // Every active player of the tournament, with or without an age or a division: the base of a division's share.
+  const activePlayers = (membershipQuery.data ?? []).filter((player) => player.status === 'active').length;
 
 
   const words: NameWords = {
@@ -290,7 +316,7 @@ export function DivisionsScreen() {
     timelineMutation.mutate({ steps, done });
   };
   /** A merge from the timeline is confirmed first: it moves every player and removes a division (no undo). */
-  const askMerge = (steps: EditStep[] | null, target: AdminDivision, source: AdminDivision) => {
+  const askMerge = (steps: EditStep[] | null, target: AdminDivision, source: AdminDivision, triggerId?: string) => {
     if (!steps) return;
     const patch = steps.find((step): step is EditStep & { kind: 'patch' } => step.kind === 'patch');
     const change = patch?.change ?? {};
@@ -302,6 +328,8 @@ export function DivisionsScreen() {
       name: change.name ?? target.name,
       range: rangeName(change.minAge ?? target.minAge, change.maxAge ?? target.maxAge),
       sexRule: change.sexRule ?? target.sexRule,
+      // After the dialog the focus goes back to the opener, or to the list when the opener is gone.
+      triggerId: triggerId ?? LIST_ID,
     });
   };
   // A split moves players by age or sex, so editing waits until the players are loaded and current.
@@ -339,6 +367,40 @@ export function DivisionsScreen() {
           onCloseGaps: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.gaps')),
         }
       : undefined;
+
+  /** The card's quick row (#1115): the same edits as on the timeline, over every age (0–120). */
+  function quickAge(division: AdminDivision, side: 'left' | 'right', age: number): boolean {
+    const move = linkedEdgeMove(divisions, division.id, side, age, OPEN_END_AGE);
+    if (!move) return false;
+    if (move.locked) {
+      setNotice({ tone: 'error', text: t('timeline.edit.lockedEdge') });
+      return false;
+    }
+    if (move.changes.length === 0) {
+      setNotice({ tone: 'status', text: t('screen.quick.unchanged') });
+      return false;
+    }
+    timelineEdit?.onRanges(move.changes);
+    return true;
+  }
+
+  function quickMergeSex(division: AdminDivision, triggerId: string) {
+    const partner = sexPartner(divisions, division);
+    if (partner) askMerge(planSexMerge(divisions, division, partner, words), division, partner, triggerId);
+  }
+
+  function quickDelete(division: AdminDivision, triggerId: string) {
+    setNotice(null);
+    returnFocusTo.current = triggerId;
+    setPendingDelete({ id: division.id, name: division.name });
+  }
+
+  /** A dialog closed without a save: the focus goes back to its opener (or to the list when the opener is gone). */
+  function focusBack() {
+    const target = returnFocusTo.current;
+    returnFocusTo.current = null;
+    (document.getElementById(target ?? LIST_ID) ?? document.getElementById(LIST_ID))?.focus();
+  }
 
   function splitDone(steps: EditStep[] | null, source: AdminDivision): string {
     const first = steps?.[0];
@@ -501,7 +563,7 @@ export function DivisionsScreen() {
           divisions={divisions}
           players={membersLoaded ? membershipQuery.data : undefined}
           countOf={(id) => (countKnown(id) ? members.get(id)?.active ?? 0 : undefined)}
-          activeTotal={(membershipQuery.data ?? []).filter((player) => player.status === 'active').length}
+          activeTotal={activePlayers}
           edit={timelineEdit}
           onSelect={(id) => {
             const card = document.getElementById(divisionCardId(id));
@@ -554,6 +616,19 @@ export function DivisionsScreen() {
                 stageBusy={stage.stageBusyFor(division.id)}
                 onOpenStage={(triggerId) => stage.openStage(division.id, triggerId)}
                 ruleFailure={openKind === 'rule' ? ruleFailure : null}
+                colour={divisionColour(divisions.indexOf(division))}
+                share={countKnown(division.id) ? sharePercent(members.get(division.id)?.active ?? 0, activePlayers) : undefined}
+                quick={
+                  timelineEdit
+                    ? {
+                        onAge: (side, age) => quickAge(division, side, age),
+                        sexPartnerName: sexPartner(divisions, division)?.name,
+                        onMergeSex: (triggerId) => quickMergeSex(division, triggerId),
+                        canDelete: canDeleteDivision(division, countKnown(division.id) ? members.get(division.id) ?? EMPTY_MEMBERS : undefined),
+                        onDelete: (triggerId) => quickDelete(division, triggerId),
+                      }
+                    : undefined
+                }
                 onRule={(change) => {
                   setNotice(null);
                   setRuleFailure(null);
@@ -584,8 +659,29 @@ export function DivisionsScreen() {
           cancelLabel={t('timeline.edit.confirm.cancel')}
           closeLabel={t('timeline.edit.confirm.close')}
           busy={timelineMutation.isPending}
-          onCancel={() => setPendingMerge(null)}
-          onConfirm={() => timelineMutation.mutate({ steps: pendingMerge.steps, done: t('timeline.edit.saved.merged', { name: pendingMerge.name }) })}
+          onCancel={() => {
+            const opener = pendingMerge.triggerId;
+            setPendingMerge(null);
+            (document.getElementById(opener) ?? document.getElementById(LIST_ID))?.focus();
+          }}
+          onConfirm={() => timelineMutation.mutate({ steps: pendingMerge.steps, done: t('timeline.edit.saved.merged', { name: pendingMerge.name }), returnFocus: pendingMerge.triggerId })}
+        />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          icon={<Trash2 aria-hidden="true" />}
+          title={t('screen.quick.confirmTitle')}
+          lines={[t('screen.quick.confirmText', { name: pendingDelete.name }), t('screen.quick.noUndo')]}
+          confirmLabel={t('screen.quick.confirm')}
+          cancelLabel={t('timeline.edit.confirm.cancel')}
+          closeLabel={t('timeline.edit.confirm.close')}
+          busy={deleteMutation.isPending}
+          onCancel={() => {
+            setPendingDelete(null);
+            focusBack();
+          }}
+          onConfirm={() => deleteMutation.mutate(pendingDelete)}
         />
       )}
 
@@ -626,6 +722,7 @@ interface PendingMerge {
   name: string;
   range: string;
   sexRule: AdminDivision['sexRule'];
+  triggerId: string;
 }
 
 /** The id of a division a timeline edit creates (made by the client, as for a create or split on this screen). */
