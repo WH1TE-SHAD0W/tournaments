@@ -284,8 +284,8 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 - **History:** 2026-12-14: imported from Product Spec v0.3 §7.1 and `docs/04-live-system.md`.
 
 ### SCO-015 The referee sets the players' sides at the start, and the screens follow them
-- **Status:** accepted
-- **Delivered by:** items 1 to 7 by #1070
+- **Status:** implemented
+- **Delivered by:** items 1 to 7 by #1070; item 8 by #1265 (`apps/web/src/features/referee/ChangeEndsDialog.tsx`, `reachesChangeOfEnds` in `sides.ts`, `ScoringScreen.tsx`)
 - **Acceptance:**
   1. The start dialog (SCO-003 item 1) shows the two players in two columns, as they stand at the
      table from the referee's point of view: the left column is the player on the referee's left. At
@@ -336,6 +336,7 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   2026-12-19: owner's request #1257: item 8 added (the change-of-ends popup at 5 points in the deciding set);
   the issue's defaults taken: the referee dismisses it (not a toast), taps are blocked until then, no TV or public popup.
   The item 8 Default (when it opens, its Späť button) settled by default (2026-12-19).
+  2026-12-19: item 8 implemented by #1265.
 
 ### SCO-016 Yellow and red cards
 - **Status:** implemented

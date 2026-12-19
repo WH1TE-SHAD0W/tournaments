@@ -12,7 +12,8 @@ import { useScoring } from "./use-scoring";
 import { isSetToConfirm, isStoredWon, toBestOf, type Notice, type Stop } from "./tap-queue";
 import { useDialogFocus } from "./use-dialog-focus";
 import { servingIndex } from "./serve";
-import { panelOrder } from "./sides";
+import { panelOrder, pastChangeOfEnds, reachesChangeOfEnds, type EndsScore } from "./sides";
+import { ChangeEndsDialog } from "./ChangeEndsDialog";
 import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
 import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
@@ -129,6 +130,22 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   // (an undo that reopens one changes them back), and in the deciding set once more at 5 points, from the shown score
   // (an undo below 5 changes them back). Display only: taps, points and sets stay keyed by player A and B.
   const order = panelOrder(match?.score?.startLeft, confirmed?.currentSet ?? 1, { bestOf: match?.bestOf, points: shown.points });
+  // SCO-015 AC8: the change-of-ends popup, opened when the shown score reaches 5 in the deciding set on this screen (not
+  // on the first score it shows), closed by the referee or when an undo takes the score below 5 again. Nothing is stored.
+  const ends: EndsScore | null = panelsShown && confirmed
+    ? { startLeft: match?.score?.startLeft, setNumber: confirmed.currentSet, bestOf: match?.bestOf, points: shown.points }
+    : null;
+  const [endsOpen, setEndsOpen] = useState(false);
+  const endsKey = ends ? `${ends.startLeft ?? ""}|${ends.setNumber}|${ends.bestOf ?? ""}|${ends.points[0]}|${ends.points[1]}` : "";
+  // The score the popup last read, updated while rendering when the score changes (React's state-on-change pattern).
+  // Only this phone's tap opens it (SCO-015 Default): a list refresh that brings 5 (a stale list on opening) does not.
+  const [localTaps, setLocalTaps] = useState(0);
+  const [lastEnds, setLastEnds] = useState<{ key: string; ends: EndsScore | null; taps: number }>({ key: "", ends: null, taps: 0 });
+  if (lastEnds.key !== endsKey) {
+    setLastEnds({ key: endsKey, ends, taps: localTaps });
+    if (ends !== null && localTaps !== lastEnds.taps && reachesChangeOfEnds(lastEnds.ends, ends)) setEndsOpen(true);
+    else if (endsOpen && (ends === null || !pastChangeOfEnds(ends))) setEndsOpen(false);
+  }
 
   return (
     <RefereeShell offline={s.offline}>
@@ -198,9 +215,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                         type="button"
                         data-side={column === 0 ? "left" : "right"}
                         className="ref-score-player"
-                        disabled={!canTap || frozen}
+                        disabled={!canTap || frozen || endsOpen}
                         aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
-                        onClick={() => tap(side)}
+                        onClick={() => {
+                          setLocalTaps((n) => n + 1);
+                          tap(side);
+                        }}
                       >
                         <strong>{name}</strong>
                         <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
@@ -348,6 +368,16 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
             deskHint={s.deskHint}
             onConfirm={s.confirmFinish}
             onCancel={s.cancelFinish}
+            fallbackFocus={() => undoRef.current}
+          />
+        )}
+
+        {/* SCO-015 AC8: the change of ends; one question at a time with the set, finish and leave questions. */}
+        {endsOpen && s.blocker.status !== "blocked" && !s.promptOpen && !s.finishOpen && (
+          <ChangeEndsDialog
+            canUndo={s.canUndo && !frozen}
+            onDismiss={() => setEndsOpen(false)}
+            onUndo={s.undoLast}
             fallbackFocus={() => undoRef.current}
           />
         )}
