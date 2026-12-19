@@ -164,15 +164,15 @@ describe('PRV-003: age, sex, phone and email are removed after the event (#438)'
     expect(await rowsContaining(db, EMAIL)).not.toEqual([]);
   });
 
-  it('PRV-003 AC1: it runs only with confirmation, and another organiser cannot reach it (404)', async () => {
+  it('PRV-003 AC1: it runs only with confirmation, and another organiser cannot reach it (403)', async () => {
     await db.update(divisions).set({ stage: 'completed' }).where(eq(divisions.id, divisionId));
     expect(await (await asOwner('/event-data')).json()).toEqual({ available: true, reason: null, playersWithData: 3 });
     for (const body of [{}, { confirm: false }, { confirm: 'true' }]) {
       expect((await asOwner('/event-data/remove', post(body))).status).toBe(400);
     }
     const foreign = await consoleApp.request(`/api/admin/t/${ids.a}/players/event-data/remove`, { ...post({ confirm: true }), headers: { ...post({}).headers, cookie: stranger } });
-    expect(foreign.status).toBe(404);
-    expect((await consoleApp.request(`/api/admin/t/${ids.a}/players/event-data`, { headers: { cookie: stranger } })).status).toBe(404);
+    expect(foreign.status).toBe(403);
+    expect((await consoleApp.request(`/api/admin/t/${ids.a}/players/event-data`, { headers: { cookie: stranger } })).status).toBe(403);
     const [z] = await db.select().from(players).where(eq(players.id, people.zuzana));
     expect(z!.phone).toBe(PHONE);
   });

@@ -27,11 +27,11 @@ vi.mock('@tanstack/react-router', () => ({
 
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
 
-function fakeServer(opts: { user?: unknown; tournament?: unknown; signOut?: () => Response }) {
+function fakeServer(opts: { user?: unknown; tournament?: unknown; signOut?: () => Response; refused?: number }) {
   const m = vi.fn(async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
     if (url === '/api/auth/get-session') return reply(200, opts.user === undefined ? null : { session: { id: 's' }, user: opts.user });
-    if (url.endsWith(`/api/admin/t/${TID}/tournament`)) return opts.tournament === undefined ? reply(404, { code: 'NOT_FOUND' }) : reply(200, { date: '2026-12-29', status: 'Draft', ...(opts.tournament as object) });
+    if (url.endsWith(`/api/admin/t/${TID}/tournament`)) return opts.tournament === undefined ? (opts.refused === 403 ? reply(403, { code: 'FORBIDDEN' }) : reply(404, { code: 'NOT_FOUND' })) : reply(200, { date: '2026-12-29', status: 'Draft', ...(opts.tournament as object) });
     if (url === '/api/auth/sign-out') return opts.signOut!();
     throw new Error(`unexpected ${url}`);
   });
@@ -99,6 +99,14 @@ describe('ADM-001 AC2: admin console frame', () => {
     renderConsole();
     expect(await screen.findByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' })).toBeInTheDocument();
     expect(screen.queryByText('Zatiaľ tu nič nie je')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Záznam zmien' })).toBeNull();
+  });
+
+  it('ADM-011 AC4: another owner\'s tournament answers 403 (owner\'s answer, 2026-12-18) and shows the same "not found" screen', async () => {
+    fakeServer({ refused: 403 });
+    renderConsole();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' })).toBeInTheDocument();
+    expect(screen.getByText(/k nemu váš účet nemá prístup/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Záznam zmien' })).toBeNull();
   });
 
