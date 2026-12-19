@@ -8,7 +8,7 @@ import { getPublicBracket } from './bracket.js';
 import { createPublicRouter, publicRoute } from './respond.js';
 import { bracketQuerySchema, matchesQuerySchema, standingsQuerySchema } from './queries.js';
 import { publicBracketSchema, publicMatchesSchema, publicStandingsSchema, publicTablesSchema, publicTournamentSchema } from './schemas.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validQuery } from '../../lib/validator.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
 import { tournamentOf } from '../../lib/tournament-scope.js';
 import { getTournamentSummary } from '../tournament/service.js';
@@ -48,17 +48,17 @@ function createTournamentPublicRoutes(db: Db, logger?: Logger) {
     .get(
       '/standings',
       validateRequest({ query: standingsQuerySchema }),
-      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, standingsQuerySchema.parse(c.req.query()), tournamentParam(c)), logger),
+      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema), tournamentParam(c)), logger),
     )
     .get(
       '/matches',
       validateRequest({ query: matchesQuerySchema }),
-      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, matchesQuerySchema.parse(c.req.query()), tournamentParam(c)), logger),
+      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema), tournamentParam(c)), logger),
     )
     .get(
       '/bracket',
       validateRequest({ query: bracketQuerySchema }),
-      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, bracketQuerySchema.parse(c.req.query()), tournamentParam(c)), logger),
+      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema), tournamentParam(c)), logger),
     )
     .get('/tables', publicRoute(publicTablesSchema, (c) => getTablesSnapshot(db, undefined, tournamentParam(c)), logger))
     .get(
@@ -84,17 +84,17 @@ export function createPublicRoutes(db: Db, logger?: Logger) {
     .get(
       '/standings',
       validateRequest({ query: standingsQuerySchema }),
-      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, standingsQuerySchema.parse(c.req.query())), logger),
+      publicRoute(publicStandingsSchema, (c) => getPublicStandings(db, validQuery(c, standingsQuerySchema)), logger),
     )
     .get(
       '/matches',
       validateRequest({ query: matchesQuerySchema }),
-      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, matchesQuerySchema.parse(c.req.query())), logger),
+      publicRoute(publicMatchesSchema, (c) => getPublicMatches(db, validQuery(c, matchesQuerySchema)), logger),
     )
     .get(
       '/bracket',
       validateRequest({ query: bracketQuerySchema }),
-      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, bracketQuerySchema.parse(c.req.query())), logger),
+      publicRoute(publicBracketSchema, (c) => getPublicBracket(db, validQuery(c, bracketQuerySchema)), logger),
     )
     .get('/tables', publicRoute(publicTablesSchema, () => getTablesSnapshot(db), logger))
     .get('/tables/:id', validateRequest({ param: tableIdParamSchema }), publicRoute(publicTableSnapshotSchema, (c) => getTableSnapshot(db, c.req.param('id') ?? ''), logger))

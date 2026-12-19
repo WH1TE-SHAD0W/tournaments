@@ -6,7 +6,7 @@ import type { Db } from '../../lib/db.js';
 import { getOrCreateTournament } from '../tournament/service.js';
 import { setAppCookie, clearAppCookie } from '../../lib/cookies.js';
 import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { createRefereeMatchRoutes } from './routes.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
 import { createDeviceLimiter, Gate } from '../../lib/device-limit.js';
@@ -215,9 +215,10 @@ export function createRefereeAuthRoutes(db: Db, options: { slowDownMs?: number }
 
         let isValid: boolean;
         try {
-          const body = await c.req.json();
+          // The validated body (#1191): checked before the attempt is counted, so a missing or empty PIN is a 400.
+          const { pin } = validBody(c, pinSigninSchema);
           // Only this tournament's PIN (SCO-001 item 6).
-          isValid = await verifyPin(tournament.refereePinHash, body.pin);
+          isValid = await verifyPin(tournament.refereePinHash, pin);
         } catch (err) {
           attempt.release();
           throw err;

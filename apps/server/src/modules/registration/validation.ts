@@ -58,6 +58,19 @@ export const removeEventDataSchema = z.strictObject({
   confirm: z.literal(true),
 });
 
+/** Free text from a query: Postgres refuses a NUL character in text, so it is invalid input, not a 500. */
+const queryTextSchema = z.string().refine((v) => !v.includes('\u0000'));
+
+/**
+ * The admin players list filters (ADM-003). Each is optional and an empty value means no filter, as before
+ * #1191; a status outside the player statuses is invalid input (it used to reach Postgres and answer 500).
+ */
+export const adminPlayersQuerySchema = z.object({
+  status: z.union([z.enum(['active', 'withdrawn', 'waitlist', 'pending']), z.literal('')]).optional(),
+  divisionId: queryTextSchema.optional(),
+  q: queryTextSchema.optional(),
+});
+
 export type AddPlayerInput = z.infer<typeof addPlayerSchema>;
 export type EditPlayerInput = z.infer<typeof editPlayerSchema>;
 export const playerIdParamSchema = z.object({

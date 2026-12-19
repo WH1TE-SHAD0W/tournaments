@@ -2,8 +2,8 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getAdminPlayers, listDuplicatePairs, addPlayerByHand, registerPlayer, editPlayer, withdrawPlayer, previewBulkImport, executeBulkImport, acceptPlayer } from './service.js';
-import { validateRequest } from '../../lib/validator.js';
-import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
+import { validateRequest, validBody, validQuery } from '../../lib/validator.js';
+import { addPlayerSchema, adminPlayersQuerySchema, deletePlayerSchema, editPlayerSchema, importPreviewSchema, mergePlayersSchema, playerIdParamSchema, removeEventDataSchema } from './validation.js';
 import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
@@ -44,10 +44,8 @@ export function createRegistrationRoutes(db: Db) {
   // and every service call below is scoped to that tournament (`routeTournamentId`).
   return new Hono()
     .use('*', scopeConsoleToTournament(db))
-    .get('/', async (c) => {
-      const status = c.req.query('status');
-      const divisionId = c.req.query('divisionId');
-      const q = c.req.query('q');
+    .get('/', validateRequest({ query: adminPlayersQuerySchema }), async (c) => {
+      const { status, divisionId, q } = validQuery(c, adminPlayersQuerySchema);
       const playersList = await getAdminPlayers(db, { status, divisionId, q }, routeTournamentId(c));
       return c.json({ players: playersList });
     })
@@ -80,7 +78,7 @@ export function createRegistrationRoutes(db: Db) {
     })
     .post('/', idempotency, validateRequest({ body: addPlayerSchema }), async (c) => {
       try {
-        const body = addPlayerSchema.parse(await c.req.json());
+        const body = validBody(c, addPlayerSchema);
         const actorWho = actorOf(c);
         // PLT-001 item 2 (#758): the player and the stored reply commit together.
         const out = await answerInTransaction(c, db, 201, (tx) => addPlayerByHand(tx, body, actorWho, false, routeTournamentId(c)), (result) => result);
@@ -98,7 +96,7 @@ export function createRegistrationRoutes(db: Db) {
       const playerId = c.req.param('id');
       try {
         // The parsed body: the schema turns a blank age, sex, phone or email into null (PRV-003).
-        const body = editPlayerSchema.parse(await c.req.json());
+        const body = validBody(c, editPlayerSchema);
         const actorWho = actorOf(c);
         const updated = await editPlayer(db, playerId, body, actorWho, routeTournamentId(c));
         if (!updated) {
@@ -142,7 +140,7 @@ export function createRegistrationRoutes(db: Db) {
     // REG-004 AC2: merge a duplicate into the kept player. Registered before the '/:id' routes.
     .post('/merge', idempotency, validateRequest({ body: mergePlayersSchema }), async (c) => {
       try {
-        const body = (await c.req.json()) as { keepId: string; removeId: string };
+        const body = validBody(c, mergePlayersSchema);
         const result = await mergePlayers(db, body.keepId, body.removeId, actorOf(c), {
           tournamentId: routeTournamentId(c),
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
@@ -164,7 +162,7 @@ export function createRegistrationRoutes(db: Db) {
     // and the record's version; the answer holds no name and no personal data.
     .post('/:id/delete', idempotency, validateRequest({ param: playerIdParamSchema, body: deletePlayerSchema }), async (c) => {
       try {
-        const body = deletePlayerSchema.parse(await c.req.json());
+        const body = validBody(c, deletePlayerSchema);
         const result = await deletePlayerData(db, c.req.param('id'), body.version, actorOf(c), {
           tournamentId: routeTournamentId(c),
           requestId: c.req.header('x-request-id') || c.req.query('requestId'),
@@ -199,7 +197,7 @@ export function createRegistrationRoutes(db: Db) {
     // middleware would persist the response (names and ages) in idempotency_requests.
     .post('/import/preview', validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
-        const body = await c.req.json();
+        const body = validBody(c, importPreviewSchema);
         const rows = await previewBulkImport(db, body.content, { parentConfirmed: body.parentConfirmed === true, tournamentId: routeTournamentId(c) });
         return c.json({ rows });
       } catch (err) {
@@ -212,7 +210,7 @@ export function createRegistrationRoutes(db: Db) {
     })
     .post('/import/execute', idempotency, validateRequest({ body: importPreviewSchema }), async (c) => {
       try {
-        const body = await c.req.json();
+        const body = validBody(c, importPreviewSchema);
         const actorWho = actorOf(c);
         const requestId = c.req.header('x-request-id') || c.req.query('requestId');
         const result = await executeBulkImport(db, body.content, actorWho, {
@@ -268,7 +266,7 @@ export function createPublicRegistrationRoutes(db: Db) {
   return new Hono()
     .use('*', scopePublicToTournament(db))
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
-      const t = c.req.query('t');
+      const { t } = validQuery(c, publicCheckQuerySchema);
       const { open, valid } = await keyCheck(c, t);
       // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
       const fields = valid ? await fieldsOf(c) : { phone: false, email: false };
@@ -276,7 +274,7 @@ export function createPublicRegistrationRoutes(db: Db) {
     })
     .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
-        const parsedBody = publicRegisterBodySchema.parse(await c.req.json());
+        const parsedBody = validBody(c, publicRegisterBodySchema);
         const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;
 
         const remoteIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip');

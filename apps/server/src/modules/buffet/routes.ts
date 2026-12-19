@@ -5,7 +5,7 @@ import { createDeviceLimiter, Gate } from '../../lib/device-limit.js';
 import { ERROR_CODES, errorResponse, registerErrorHandlers } from '../../lib/errors.js';
 import { createLogger } from '../../lib/logger.js';
 import { routeTournament, scopePublicToTournament, TOURNAMENT_PARAM } from '../../lib/tournament-scope.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { getClientIp } from '../rate-limit/service.js';
 import { DEVICE_ID_HEADER, replaceRefereeSession } from '../scoring/service.js';
 import { verifyPinHash } from '../tournament/service.js';
@@ -58,7 +58,7 @@ export function createBuffetRoutes(db: Db, options: { slowDownMs?: number } = {}
   const tournamentRoutes = new Hono()
     .post('/signin', validateRequest({ body: buffetSigninSchema }), async (c) => {
       const tournament = routeTournament(c)!;
-      const body = buffetSigninSchema.parse(await c.req.json());
+      const body = validBody(c, buffetSigninSchema);
       const attempt = await limiter.begin(c, `buffet-pin:${tournament.id}:v${tournament.buffetPinVersion}`);
       if (attempt.busy) {
         c.header('Retry-After', String(attempt.busy.retryAfterSeconds));

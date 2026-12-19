@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { Db } from '../../lib/db.js';
 import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { requireInTournament, tournamentOf } from '../../lib/tournament-scope.js';
 import type { RefereeSessionData } from './auth.js';
 import { createIdempotencyMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
@@ -55,7 +55,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: startMatchBodySchema }),
       async (c) => {
-        const input = startMatchBodySchema.parse(await c.req.json());
+        const input = validBody(c, startMatchBodySchema);
         try {
           const result = await startMatch(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -75,7 +75,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: tapBodySchema }),
       async (c) => {
-        const input = tapBodySchema.parse(await c.req.json());
+        const input = validBody(c, tapBodySchema);
         try {
           const result = await applyTap(db, c.req.param('id'), input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -92,7 +92,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: confirmSetBodySchema }),
       async (c) => {
-        const input = confirmSetBodySchema.parse(await c.req.json());
+        const input = validBody(c, confirmSetBodySchema);
         try {
           const result = await confirmSetForMatch(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -109,7 +109,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: finishMatchBodySchema }),
       async (c) => {
-        const input = finishMatchBodySchema.parse(await c.req.json());
+        const input = validBody(c, finishMatchBodySchema);
         try {
           const result = await finishMatch(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -126,7 +126,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: walkoverBodySchema }),
       async (c) => {
-        const input = walkoverBodySchema.parse(await c.req.json());
+        const input = validBody(c, walkoverBodySchema);
         try {
           const result = await recordWalkover(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -143,7 +143,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: retireBodySchema }),
       async (c) => {
-        const input = retireBodySchema.parse(await c.req.json());
+        const input = validBody(c, retireBodySchema);
         try {
           const result = await retireMatch(db, c.req.param('id'), input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -160,7 +160,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: cardBodySchema }),
       async (c) => {
-        const input = cardBodySchema.parse(await c.req.json());
+        const input = validBody(c, cardBodySchema);
         try {
           const result = await applyCard(db, c.req.param('id'), 'give', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -177,7 +177,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: cardRemoveBodySchema }),
       async (c) => {
-        const input = cardRemoveBodySchema.parse(await c.req.json());
+        const input = validBody(c, cardRemoveBodySchema);
         try {
           const result = await applyCard(db, c.req.param('id'), 'remove', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -194,7 +194,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: correctionBodySchema }),
       async (c) => {
-        const input = correctionBodySchema.parse(await c.req.json());
+        const input = validBody(c, correctionBodySchema);
         const result = await correctMatch(db, c.req.param('id'), input, { stored: storedReplyScope(c) });
         if (!result.ok) return c.json(result.body, result.status);
         return c.json(result.value, 200);
@@ -205,7 +205,7 @@ export function createRefereeMatchRoutes(db: Db) {
       '/:id/correct/preview',
       validateRequest({ body: correctionBodySchema }),
       async (c) => {
-        const input = correctionBodySchema.parse(await c.req.json());
+        const input = validBody(c, correctionBodySchema);
         try {
           const result = await previewCorrection(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -222,7 +222,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: timeoutPlayerBodySchema }),
       async (c) => {
-        const input = timeoutPlayerBodySchema.parse(await c.req.json());
+        const input = validBody(c, timeoutPlayerBodySchema);
         try {
           const result = await applyTimeout(db, c.req.param('id'), 'start', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -238,7 +238,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: timeoutBodySchema }),
       async (c) => {
-        const input = timeoutBodySchema.parse(await c.req.json());
+        const input = validBody(c, timeoutBodySchema);
         try {
           const result = await applyTimeout(db, c.req.param('id'), 'cancel', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -255,7 +255,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: timeoutPlayerBodySchema }),
       async (c) => {
-        const input = timeoutPlayerBodySchema.parse(await c.req.json());
+        const input = validBody(c, timeoutPlayerBodySchema);
         try {
           const result = await applyTimeout(db, c.req.param('id'), 'remove', input, { stored: storedReplyScope(c) });
           if (!result.ok) return c.json(result.body, result.status);
@@ -272,7 +272,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: undoBodySchema }),
       async (c) => {
-        const input = undoBodySchema.parse(await c.req.json());
+        const input = validBody(c, undoBodySchema);
         try {
           const result = await applyUndo(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -289,7 +289,7 @@ export function createRefereeMatchRoutes(db: Db) {
       idempotent,
       validateRequest({ body: takeoverBodySchema }),
       async (c) => {
-        const input = takeoverBodySchema.parse(await c.req.json());
+        const input = validBody(c, takeoverBodySchema);
         try {
           const result = await takeOverMatch(db, c.req.param('id'), input);
           if (!result.ok) return c.json(result.body, result.status);
@@ -326,7 +326,7 @@ export function createAdminMatchRoutes(db: Db) {
     validateRequest({ body: adminTakeoverBodySchema }),
     async (c) => {
       const email = adminEmailOf(c);
-      const input = adminTakeoverBodySchema.parse(await c.req.json());
+      const input = validBody(c, adminTakeoverBodySchema);
       try {
         const result = await takeOverMatchAsAdmin(db, c.req.param('id'), { ...input, email });
         if (!result.ok) return c.json(result.body, result.status);
@@ -350,7 +350,7 @@ export function createAdminMatchRoutes(db: Db) {
     requireInTournament(db, 'match', 'id'),
     validateRequest({ body: adminEditBodySchema }),
     async (c) => {
-      const input = adminEditBodySchema.parse(await c.req.json());
+      const input = validBody(c, adminEditBodySchema);
       try {
         const result = await previewAdminEdit(db, c.req.param('id'), input);
         if (!result.ok) return c.json(result.body, result.status);
@@ -370,7 +370,7 @@ export function createAdminMatchRoutes(db: Db) {
     validateRequest({ body: adminEditBodySchema }),
     async (c) => {
       const email = adminEmailOf(c);
-      const input = adminEditBodySchema.parse(await c.req.json());
+      const input = validBody(c, adminEditBodySchema);
       try {
         const result = await editMatchAsAdmin(db, c.req.param('id'), input, email, { stored: storedReplyScope(c) });
         if (!result.ok) return c.json(result.body, result.status);

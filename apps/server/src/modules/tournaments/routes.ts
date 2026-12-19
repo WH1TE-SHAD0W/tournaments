@@ -3,7 +3,7 @@ import type { Db } from '../../lib/db.js';
 import { requirePlatformAdmin, type ConsoleEnv } from '../../lib/admin-middleware.js';
 import { requireApprovedAccount, requireTournamentAccess, type TournamentEnv } from '../../lib/tournament-access.js';
 import { AppError, errorResponse } from '../../lib/errors.js';
-import { validateRequest } from '../../lib/validator.js';
+import { validateRequest, validBody } from '../../lib/validator.js';
 import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { archiveTournament, createTournament, deleteTournament, listConsoleTournaments, unarchiveTournament } from './service.js';
 import { createTournamentSchema } from './validation.js';
@@ -36,7 +36,7 @@ export function createTournamentsConsoleRoutes(db: Db) {
     })
     .get('/', async (c) => c.json({ tournaments: await listConsoleTournaments(db, c.get('user')) }, 200))
     .post('/', requireApprovedAccount(), idempotency, validateRequest({ body: createTournamentSchema }), async (c) => {
-      const input = createTournamentSchema.parse(await c.req.json());
+      const input = validBody(c, createTournamentSchema);
       // PLT-001 item 2 (#758): the tournament, its default divisions and the stored reply commit together.
       try {
         const out = await answerInTransaction(c, db, 201, (tx) => createTournament(tx, c.get('user'), input), (view) => view);
