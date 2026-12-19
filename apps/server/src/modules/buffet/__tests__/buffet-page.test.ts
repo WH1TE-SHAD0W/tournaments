@@ -8,14 +8,18 @@ import { createTestDatabase } from '../../../lib/test-db.js';
 import { auditEntries } from '../../audit/schema.js';
 import { players } from '../../registration/schema.js';
 import { hashPin } from '../../tournament/service.js';
+import { createAuth } from '../../auth/auth.js';
+import { user } from '../../auth/schema.js';
+import { hashPersonalToken } from '../../registration/service.js';
 import { tournaments } from '../../tournament/schema.js';
 import { refreshments } from '../schema.js';
 
 // BUF-004 to BUF-007 and BUF-010 through the routes, against a real Postgres. Synthetic names (docs/05-slovak.md),
 // synthetic PINs; every test builds its own tournament.
 const BUFFET_PIN = '48203917';
-const SERVER = 'Zuzana Kováčová';
+const SERVER = 'Zuzana Balážová';
 const DEVICE = 'e2e-buffet-device-01';
+const REFEREE_PIN = '71935028';
 
 describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and undo', () => {
   let db: Db;
@@ -34,7 +38,7 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     const id = `t${randomUUID().replace(/-/g, '').slice(0, 9)}`;
     await db.insert(tournaments).values({
       id, name: 'Turnaj Prešov', date: '2026-12-29', venue: 'Prešov', status: 'Running',
-      settings: '{}', refereePinHash: 'default_pin_hash', buffetPinHash: await hashPin(BUFFET_PIN),
+      settings: '{}', refereePinHash: await hashPin(REFEREE_PIN), buffetPinHash: await hashPin(BUFFET_PIN),
     });
     return id;
   }
@@ -100,10 +104,32 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     expect((await req(cookie, 'GET', `/api/buffet/t/${t}/players?q=${'a'.repeat(61)}`)).status).toBe(400);
   });
 
-  it('BUF-004 AC4, BUF-007 AC3: without a buffet session, with no cookie or a referee cookie, every route answers 401', async () => {
+  it('BUF-004 AC4, BUF-007 AC3: without a buffet session (none, forged, a real referee cookie, a signed-in admin, a personal-link token) every route answers 401', async () => {
     const t = await seedTournament();
     const p = await addPlayer(t, 'Lucia Szabová');
-    for (const cookie of [null, 'referee_session=forged.value', 'buffet_session=forged.value']) {
+    // A real referee session of this tournament.
+    const ref = await app.request(`/api/referee/t/${t}/signin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-device-id': DEVICE, 'X-Forwarded-For': '192.168.61.20' },
+      body: JSON.stringify({ pin: REFEREE_PIN }),
+    });
+    expect(ref.status).toBe(200);
+    const refereeCookie = ref.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    // A signed-in platform admin (Better Auth).
+    const auth = createAuth(db);
+    const address = `spravca.${randomUUID().slice(0, 8)}@example.test`;
+    const password = `pw-${randomUUID()}`;
+    await auth.api.signUpEmail({ body: { email: address, password, name: 'Správca Test' }, asResponse: false });
+    await db.update(user).set({ role: 'platform_admin', approvalStatus: 'approved', emailVerified: true }).where(eq(user.email, address));
+    const adminRes = await auth.api.signInEmail({ body: { email: address, password }, asResponse: true });
+    const adminCookie = adminRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    // A player's personal-link token, in the query string as the player page sends it.
+    const token = `test-token-not-real-${randomUUID()}`;
+    await db.update(players).set({ personalTokenHash: hashPersonalToken(token) }).where(eq(players.id, p.id));
+    for (const path of [`/api/buffet/t/${t}/players?token=${token}`, `/api/buffet/t/${t}/players/${p.id}?token=${token}`]) {
+      expect((await req(null, 'GET', path)).status, path).toBe(401);
+    }
+    for (const cookie of [null, 'referee_session=forged.value', 'buffet_session=forged.value', refereeCookie, adminCookie]) {
       expect((await req(cookie, 'GET', `/api/buffet/t/${t}/players`)).status).toBe(401);
       expect((await req(cookie, 'GET', `/api/buffet/t/${t}/players/${p.id}`)).status).toBe(401);
       expect((await req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)).status).toBe(401);
@@ -185,6 +211,7 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     const answers = await Promise.all([1, 2].map(() => req(cookie, 'POST', `/api/buffet/t/${t}/players/${p.id}`)));
     expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await db.select().from(refreshments).where(eq(refreshments.playerId, p.id))).toHaveLength(1);
+    expect(await db.select().from(auditEntries).where(and(eq(auditEntries.playerId, p.id), eq(auditEntries.what, 'buffet.confirm')))).toHaveLength(1);
   });
 
   it('BUF-006 AC2, AC3, AC4: undo removes the row, is audited with the received time, and a player with no row is 404', async () => {

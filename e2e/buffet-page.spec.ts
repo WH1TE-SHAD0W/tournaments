@@ -22,7 +22,7 @@ async function serve(page: Page) {
     const url = new URL(route.request().url());
     const method = route.request().method();
     if (url.pathname.endsWith('/session')) {
-      return state.signedIn ? route.fulfill({ json: { tournament: ID, name: 'Zuzana Kováčová' } }) : route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } });
+      return state.signedIn ? route.fulfill({ json: { tournament: ID, name: 'Zuzana Balážová' } }) : route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } });
     }
     if (url.pathname.endsWith('/signin')) {
       const body = route.request().postDataJSON() as { pin: string };
@@ -48,7 +48,7 @@ test('BUF-004 AC1, AC4, BUF-005 AC1, AC2: sign in, see the table, confirm one pl
   await expect(page.getByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await page.getByLabel('PIN BUFETU').fill(PIN);
-  await page.getByLabel('TVOJE MENO').fill('Zuzana Kováčová');
+  await page.getByLabel('TVOJE MENO').fill('Zuzana Balážová');
   await page.getByRole('button', { name: /Prihlásiť sa/ }).click();
 
   const table = page.getByRole('table', { name: 'Zoznam hráčov a či dostali jedlo' });
@@ -75,7 +75,7 @@ test('BUF-006 AC1: undo asks a second time before anything is sent', async ({ pa
   await serve(page);
   await page.goto(`/t/${ID}/buffet`);
   await page.getByLabel('PIN BUFETU').fill(PIN);
-  await page.getByLabel('TVOJE MENO').fill('Zuzana Kováčová');
+  await page.getByLabel('TVOJE MENO').fill('Zuzana Balážová');
   await page.getByRole('button', { name: /Prihlásiť sa/ }).click();
   let deletes = 0;
   page.on('request', (req) => {

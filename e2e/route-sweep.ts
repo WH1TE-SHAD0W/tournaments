@@ -576,7 +576,7 @@ export async function openRoute(
     try {
       const res = await api.post('/api/buffet/t/current/signin', {
         headers: { 'x-device-id': SWEEP_DEVICE },
-        data: { pin: BUFFET_PIN, name: 'Zuzana Kováčová' },
+        data: { pin: BUFFET_PIN, name: 'Zuzana Balážová' },
       });
       expect(res.status(), 'buffet sign-in').toBe(200);
       const { cookies } = await api.storageState();

@@ -96,9 +96,22 @@ export function BuffetPlayerDialog({
     if (query.isError && query.error instanceof RpcError && query.error.status === 401) onSessionEnded();
   }, [query.isError, query.error, onSessionEnded]);
 
+  // Focus: onto Close when the popup opens, back onto the row (or scan button) that opened it when it closes.
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
+
+  // A finished action replaces the button that had the focus (Confirm becomes Undo, and so on): keep the focus inside.
+  useEffect(() => {
+    if (busy) return;
+    const sheetEl = sheet.current;
+    if (!sheetEl || sheetEl.contains(document.activeElement)) return;
+    (sheetEl.querySelector<HTMLElement>('.admin-dialog-actions button:not([disabled])') ?? sheetEl).focus();
+  }, [busy, player?.received, asking]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -112,7 +125,11 @@ export function BuffetPlayerDialog({
       if (items.length === 0) return;
       const first = items[0]!;
       const last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) {
+      const outside = !(document.activeElement instanceof Node) || !sheet.current.contains(document.activeElement);
+      if (outside) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {

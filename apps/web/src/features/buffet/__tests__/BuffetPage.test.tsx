@@ -41,7 +41,7 @@ beforeEach(() => {
     calls.push({ method, path: url.pathname, search: url.search, body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: new Headers(init?.headers) });
     const p = url.pathname;
     if (p === `/api/public/tournaments/${T}`) return json({ id: T, name: 'Vianočný pohár', venue: 'Bratislava', date: '2026-12-29' });
-    if (p === `/api/buffet/t/${T}/session`) return signedIn ? json({ tournament: T, name: 'Zuzana Kováčová' }) : json({ code: 'UNAUTHORIZED' }, 401);
+    if (p === `/api/buffet/t/${T}/session`) return signedIn ? json({ tournament: T, name: 'Zuzana Balážová' }) : json({ code: 'UNAUTHORIZED' }, 401);
     if (p === `/api/buffet/t/${T}/signin`) {
       const body = JSON.parse(String(init?.body)) as { pin: string };
       if (body.pin !== PIN) return json({ code: 'UNAUTHORIZED' }, 401);
@@ -95,7 +95,7 @@ function renderPage() {
 
 const playerRequests = () => calls.filter((c) => c.path.includes('/players'));
 
-async function signInAs(name = 'Zuzana Kováčová') {
+async function signInAs(name = 'Zuzana Balážová') {
   renderPage();
   await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
   fireEvent.change(screen.getByLabelText('PIN BUFETU'), { target: { value: PIN } });
@@ -111,13 +111,13 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
     expect(playerRequests()).toEqual([]);
   });
 
-  it('BUF-002 AC1, AC4: sign-in sends the PIN and the trimmed name with the device id; the name is kept on the device', async () => {
+  it('BUF-002 AC1, AC4: sign-in sends the PIN and the trimmed name with the device id; the session keeps the name, the browser stores none', async () => {
     await signInAs();
     const signin = calls.find((c) => c.path.endsWith('/signin'))!;
-    expect(signin.body).toEqual({ pin: PIN, name: 'Zuzana Kováčová' });
+    expect(signin.body).toEqual({ pin: PIN, name: 'Zuzana Balážová' });
     expect(signin.headers.get('x-device-id')).toBeTruthy();
-    expect(localStorage.getItem('rally_buffet_name')).toBe('Zuzana Kováčová');
-    expect(screen.getByText('Prihlásený: Zuzana Kováčová')).toBeTruthy();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Zuzana');
+    expect(screen.getByText('Prihlásený: Zuzana Balážová')).toBeTruthy();
   });
 
   it('BUF-002 AC1, AC3: a wrong PIN says so and keeps the PIN screen; a short PIN or an empty name is not sent', async () => {
@@ -207,5 +207,21 @@ describe('BUF-005 and BUF-006: the popup confirms once and undoes with a second 
     fireEvent.click(screen.getByRole('button', { name: 'Otvoriť: Ábel Tóth' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeTruthy();
     expect(screen.getByText('Prihlásenie do bufetu skončilo. Prihlás sa znova.')).toBeTruthy();
+  });
+});
+
+describe('BUF-005 AC1: the popup keeps the keyboard focus', () => {
+  it('BUF-005 AC1: after Confirm the focus stays in the popup, and closing it returns the focus to the row', async () => {
+    await signInAs();
+    const row = await screen.findByRole('button', { name: 'Otvoriť: Ábel Tóth' });
+    row.focus();
+    fireEvent.click(row);
+    const dialog = await screen.findByRole('dialog', { name: 'Ábel Tóth' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ }));
+    await within(dialog).findByRole('button', { name: 'Zrušiť potvrdenie' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement?.textContent).toBe('Ábel Tóth');
   });
 });

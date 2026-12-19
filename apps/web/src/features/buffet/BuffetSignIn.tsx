@@ -6,17 +6,6 @@ import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { RpcError } from '@/lib/rpc';
 import { signInBuffet } from './buffet-api';
 
-const NAME_KEY = 'rally_buffet_name';
-
-/** The name typed last time on this device (BUF-002 item 4: typed once, kept on the device). */
-function storedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
 /**
  * The buffet PIN screen (BUF-002 items 1 to 3, BUF-004 item 4), composed from the referee PIN screen's aside, card,
  * label, input and primary button (`pin.tsx`, ADR 0015) with a second field for the server's name. The limits mirror
@@ -25,7 +14,9 @@ function storedName(): string {
 export function BuffetSignIn({ tournamentId, ended, onSignedIn }: { tournamentId: string; ended: boolean; onSignedIn: () => void }) {
   const { t } = useTranslation('buffet');
   const [pin, setPin] = useState('');
-  const [name, setName] = useState(storedName);
+  // BUF-002 item 4: the name is typed once per sign-in; the session cookie keeps it until it ends. Nothing is stored
+  // in the browser, so the next volunteer on a shared phone never signs in under the last one's name (BUF-010 item 2).
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -38,11 +29,6 @@ export function BuffetSignIn({ tournamentId, ended, onSignedIn }: { tournamentId
     setError('');
     try {
       await signInBuffet(tournamentId, { pin, name: trimmed });
-      try {
-        localStorage.setItem(NAME_KEY, trimmed);
-      } catch {
-        // A browser without storage only asks for the name again next time.
-      }
       setPin('');
       onSignedIn();
     } catch (err) {

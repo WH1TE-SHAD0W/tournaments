@@ -6,8 +6,8 @@ pages, or `/t/<id>/buffet`.
 ## Sign in
 1. Enter the **PIN BUFETU** the organiser gave you (4 to 8 digits; it is not the referee PIN) and **TVOJE MENO**, your
    name. Press **Prihlásiť sa**.
-2. Your name is kept on this phone, so next time it is filled in. It is saved with every confirmation in the admin's
-   audit log; it is not shown in the table.
+2. Your name stays with this sign-in until you sign out or the sign-in ends (12 hours); the next person on this phone
+   types their own. It is saved with every confirmation in the admin's audit log; it is not shown in the table.
 3. A wrong PIN says so. After 5 wrong tries in 10 minutes this phone has to wait until the 10 minutes are over.
 4. Signing in at the buffet signs this browser out of the referee pages, and the other way round. When the organiser
    changes the buffet PIN, the page goes back to the PIN screen and says the sign-in ended.
