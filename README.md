@@ -175,10 +175,12 @@ The remaining application modules (`SCO` beyond the items listed, `LIV` beyond t
 - **Implemented:**
   - `FAC-008`: The whole factory is described in one place (`factory/scripts/check-factory-docs.mjs`, `.github/workflows/factory.yml`).
   - `FAC-014`: The factory files describe this repository (`factory/scripts/check-factory-drift.mjs`, `.github/workflows/factory.yml`).
+  - `FAC-015`: CI keeps the roadmap's status view current: `factory/scripts/refresh-roadmap.mjs` generates it from the issues and the specs' **Open:** lines (issues closed as not planned or duplicate are listed apart and left out of the counts), and `.github/workflows/roadmap-refresh.yml` commits it straight to `main` after any issue change or a push that changes the specs or the roadmap, refusing any change outside its markers (ADR 0014; #1196, #1198).
 - **Partially delivered (remaining items await their issues):**
   - `FAC-003` (item 2): PR template requires test-to-requirement mapping (`.github/pull_request_template.md`).
   - `FAC-005` (items 1, 2, 4 — README capability list and the guide): this list in `README.md`, kept current by each feature PR; the guide's quick start and one page per module the owner uses, indexed in [`docs/guide/README.md`](docs/guide/README.md) (#150, #172); roadmap updates and the README CI check await their issues.
   - `FAC-006` (item 1): PR template includes a **Lessons** section (`.github/pull_request_template.md`).
+  - `FAC-012` (item 6): the roadmap refresh commits only its generated status view directly to `main`, with no pull request (`.github/workflows/roadmap-refresh.yml`, ADR 0014).
   - `FAC-013` (items 1, 3, 4, 5): ticket gatherer script (`factory/scripts/gather-ticket.mjs`) and automated `status:*` issue labels (`.github/workflows/issue-status.yml`, `factory/scripts/issue-status-labels.mjs`); PR-body CI check (item 2) awaits its issue.
   - `FAC-016` (item 1): secrets guard blocks committing, printing, or copying `.env` files or real secrets (`factory/guards/secrets-guard.mjs`); tracked-`.env` CI check (item 2) awaits its issue.
 

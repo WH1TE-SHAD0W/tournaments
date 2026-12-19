@@ -4,7 +4,7 @@
 // Zero external npm dependencies; runs on Node 22+.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractRequirementIds, loadSpecs, resolveRepo } from "./gather-ticket.mjs";
 
@@ -128,6 +128,9 @@ export function parseArgs(argv) {
 
   if (mode === "verify" && !basePath) {
     throw new Error("--verify-markers-only needs --base <path to the roadmap before the refresh>.");
+  }
+  if (mode !== "verify" && basePath) {
+    throw new Error("--base is used only with --verify-markers-only.");
   }
   return { mode, inputPath, roadmapPath, specsDir, repo, basePath };
 }
@@ -329,6 +332,19 @@ function epicShortTitle(epicIssue, epicNumber) {
   const clean = epicIssue.title.replace(/^Epic:\s*/i, "").trim();
   const short = clean.length > 44 ? `${clean.slice(0, 41).trimEnd()}...` : clean;
   return `#${epicNumber} ${short}`;
+}
+
+/**
+ * Make an issue title safe to commit inside the status view: no HTML (so no marker
+ * look-alike such as `<!-- roadmap-status:end -->`) and no line breaks.
+ * @param {string} title
+ */
+export function escapeTitle(title) {
+  return String(title)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function escapeMermaidText(text) {
@@ -760,7 +776,7 @@ export function renderRoadmapStatus(status) {
     lines.push(`- **Startable (${groups.startable.length}):**`);
     for (const t of groups.startable) {
       const waveTag = t.wave.label === "—" ? "Factory" : `Wave ${t.wave.label}`;
-      lines.push(`  - ${waveTag}: ${issueLink(t, repo)} ${t.title}`);
+      lines.push(`  - ${waveTag}: ${issueLink(t, repo)} ${escapeTitle(t.title)}`);
     }
   }
 
@@ -911,6 +927,25 @@ export function verifyOnlyMarkersChanged(before, after) {
 }
 
 /**
+ * Check `git status --porcelain` output: the only change in the work tree may be an edit of
+ * `roadmapRelPath` (ADR 0014). Nothing at all is also fine.
+ * @param {string} porcelain
+ * @param {string} [roadmapRelPath]
+ * @returns {{ ok: boolean, reason: string | null }}
+ */
+export function verifyOnlyRoadmapFileChanged(porcelain, roadmapRelPath = "docs/roadmap.md") {
+  const entries = String(porcelain ?? "")
+    .split("\n")
+    .map((l) => l.replace(/\r$/, ""))
+    .filter((l) => l.length > 0);
+  const others = entries.filter((l) => l !== ` M ${roadmapRelPath}` && l !== `M  ${roadmapRelPath}`);
+  if (others.length > 0) {
+    return { ok: false, reason: `Files other than ${roadmapRelPath} changed: ${others.join("; ")}.` };
+  }
+  return { ok: true, reason: null };
+}
+
+/**
  * Fetch all issues from GitHub GraphQL API using `GITHUB_TOKEN` + `fetch`,
  * falling back to `gh api graphql` when no token is provided.
  */
@@ -1017,6 +1052,24 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
 
   if (opts.mode === "verify") {
+    const roadmapAbs = resolve(opts.roadmapPath);
+    const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dirname(roadmapAbs), encoding: "utf8" });
+    if (top.status !== 0) {
+      console.error(`Refusing the refresh: ${opts.roadmapPath} is not in a git work tree.`);
+      process.exit(1);
+    }
+    const repoRoot = top.stdout.trim();
+    const status = spawnSync("git", ["status", "--porcelain"], { cwd: repoRoot, encoding: "utf8" });
+    if (status.status !== 0) {
+      console.error(`Refusing the refresh: git status failed: ${(status.stderr || "").trim()}`);
+      process.exit(1);
+    }
+    const rel = relative(realpathSync(repoRoot), realpathSync(roadmapAbs)).split(sep).join("/");
+    const files = verifyOnlyRoadmapFileChanged(status.stdout, rel);
+    if (!files.ok) {
+      console.error(`Refusing the refresh (ADR 0014): ${files.reason}`);
+      process.exit(1);
+    }
     const result = verifyOnlyMarkersChanged(
       readFileSync(opts.basePath, "utf8"),
       readFileSync(opts.roadmapPath, "utf8"),
@@ -1025,7 +1078,7 @@ async function main() {
       console.error(`Refusing the refresh: ${result.reason} Only the status view between the markers may change (ADR 0014).`);
       process.exit(1);
     }
-    console.log("Only the status view between the roadmap markers changed.");
+    console.log(`Only the status view between the markers of ${rel} changed.`);
     return;
   }
   const repo = opts.repo || process.env.GITHUB_REPOSITORY || resolveRepo();

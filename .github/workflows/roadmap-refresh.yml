@@ -42,7 +42,8 @@ jobs:
 
   refresh:
     # The bot's own push cannot start this again: pushes made with GITHUB_TOKEN start no
-    # workflow, and the actor check below keeps it that way if the token ever changes.
+    # workflow. The actor check is a second guard for the default token, and a rerun would
+    # find nothing to change anyway: the generator's output has no timestamp.
     if: >-
       github.event_name == 'issues' ||
       github.event_name == 'workflow_dispatch' ||
@@ -84,12 +85,8 @@ jobs:
               exit 0
             fi
 
-            changed="$(git status --porcelain)"
-            if [ "$changed" != " M docs/roadmap.md" ]; then
-              echo "::error::The refresh changed more than docs/roadmap.md:"
-              echo "$changed"
-              exit 1
-            fi
+            # Refuses unless docs/roadmap.md is the only changed file and nothing outside
+            # its status markers changed.
             node factory/scripts/refresh-roadmap.mjs --verify-markers-only --base "$base"
 
             git add docs/roadmap.md

@@ -30,11 +30,14 @@ permissions, or ability to bypass repository rules without revisiting this decis
 
 ## Verification
 Implemented by #1198 (2026-12-19). `.github/workflows/roadmap-refresh.yml` regenerates the block on
-`main`. It refuses the commit unless `docs/roadmap.md` is the only changed file and
-`node factory/scripts/refresh-roadmap.mjs --verify-markers-only` finds no change outside the
-markers. It pushes to `main` without force and retries when `main` has moved. Its job has only
-`contents: write` and `issues: read`. `factory/scripts/refresh-roadmap.test.mjs` tests the marker
-check and these properties of the workflow (`FAC-015 AC6`).
+`main`. Before committing, `node factory/scripts/refresh-roadmap.mjs --verify-markers-only` refuses
+unless `docs/roadmap.md` is the only changed file and nothing outside its markers changed. The
+workflow pushes to `main` without force and, when `main` has moved, regenerates and retries up to
+three times. Its job has only `contents: write` and `issues: read`. Issue titles are escaped so
+that none can add HTML or a marker. `factory/scripts/refresh-roadmap.test.mjs` tests both checks
+and the escaping against a real git work tree, and checks the workflow file for the push to `main`,
+the permissions, the absence of any pull request or force push, and its triggers (`FAC-015`). The
+retry itself is not exercised by a test.
 
 ## Alternatives considered
 - **Keep the refresh PR and merge it automatically after CI:** retains branch and PR machinery for
