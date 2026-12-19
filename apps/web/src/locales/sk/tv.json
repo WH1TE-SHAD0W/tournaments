@@ -43,7 +43,8 @@
     "noReferee": "—",
     "timeout": {
       "title": "ODDYCHOVÝ ČAS",
-      "label": "Oddychový čas, zostáva {{left}}"
+      "label": "Oddychový čas, zostáva {{left}}",
+      "viewLabel": "Oddychový čas: {{name}}, zostáva {{left}}"
     },
     "status": {
       "inPlay": "SET PREBIEHA",

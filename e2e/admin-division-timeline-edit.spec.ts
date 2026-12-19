@@ -214,7 +214,7 @@ test('DIV-003 AC1: the M/Ž seam merges a men\'s and a women\'s division of the 
   const data = sameRange();
   await open(page, data);
   await page.getByTestId('age-timeline-block-m18').hover();
-  await page.getByRole('button', { name: 'Zlúčiť Muži a Ženy: Muži 18+ + Ženy 18+' }).click();
+  await page.getByRole('region', { name: 'Časová os veku' }).getByRole('button', { name: 'Zlúčiť Muži a Ženy: Muži 18+ + Ženy 18+' }).click();
   const dialog = page.getByRole('dialog', { name: 'Zlúčiť kategórie?' });
   await expect(dialog).toContainText('Výsledok: „Spoločná 18+“, vek 18+, Bez rozdielu.');
   await dialog.getByRole('button', { name: 'Zlúčiť' }).click();
@@ -229,7 +229,7 @@ test('DIV-003 AC1: there is no M/Ž merge between different ranges, and cancelli
   const data = state();
   await open(page, data);
   await page.getByTestId('age-timeline-block-m18').hover();
-  await expect(page.getByRole('button', { name: /^Zlúčiť Muži a Ženy/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Časová os veku' }).getByRole('button', { name: /^Zlúčiť Muži a Ženy/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Zlúčiť so susednou vekovou kategóriou: Muži 18–35 + Muži 36–65' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Zrušiť' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -46,8 +46,29 @@ the details in the server's log by the time and the path.
 - **Every screen says the live connection is down.** The screens keep working by asking every 3 seconds. Check
   `/health`.
 
+## Backups every 15 minutes (PLT-007 item 1)
+`compose/backup.sh <stack>` makes one dump of the running database and copies it to the backup host; on event day cron
+runs it every 15 minutes (`compose/backup.crontab`).
+- Each dump is `backups/periodic/<stack>-<UTC time>.dump` next to the `.env` (custom format, mode 600, checked with
+  `pg_restore --list`). The newest `BACKUP_KEEP` are kept (default 96, 24 hours); older ones are deleted.
+- The copy is rsync over SSH to `BACKUP_REMOTE` (`user@host:/folder`), with the key `backup_ed25519` (mode 600) and the
+  pinned host key `backup_known_hosts` next to the `.env`. Once the VM holds the full `BACKUP_KEEP`, the backup host
+  holds exactly the same dumps of that stack: a dump rotated out on the VM is deleted there too. With fewer on the VM (a
+  rebuilt VM, a lost folder) nothing is deleted there. Other files in that folder are left alone.
+- Needs rsync on both hosts, and the deploy user in the `docker` group. `BACKUP_REMOTE` is added to
+  `/srv/tournaments/.env` by hand (`init-env.sh` does not ask for it). Preparing the backup host, the key and the cron
+  line step by step: the backups runbook (#680) and the backup host (#91).
+- It never starts the database and skips its run while a deploy holds the deploy lock (the deploy takes its own
+  backup). A deploy that starts during a dump can make that one run fail; the next run 15 minutes later is normal.
+- One log line per run: `ok: ...`, `FAILED: ...` (exit code 1, nothing new kept) or `NOT COPIED: ...` (exit code 2,
+  the dump is on the VM only; the next run copies it). No password, host name or player data is printed.
+- Every dump holds personal data. A player deleted on event day stays in the dumps taken before the deletion until
+  they age out (24 hours by default); dumps taken afterwards hold no trace of them (PRV-004 item 2). The same holds for
+  age, sex, phone and email after the event-data removal (PRV-003): dumps age out only while cron runs, so when cron is
+  turned off after the event, the dumps left on both hosts must be deleted by hand.
+
 ## Not built yet
-- Backups every 15 minutes to another host (PLT-007: #205), the backup target (#91), the restore runbook (#228) and its
-  test at the rehearsal (#252). Until they are merged and tried, do not restore a dump yourself.
+- The backup target (#91), the restore runbook (#228) and its test at the rehearsal (#252). Until they are merged and
+  tried, do not restore a dump yourself.
 - The external uptime monitor (PLT-005 item 2: #282).
 - The runbooks for backups and monitoring (#680) and for the event day (#682).

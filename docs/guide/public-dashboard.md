@@ -13,8 +13,16 @@ the page opens; reload it to see a new tournament.
 **Each tournament's own address.** Everything of one tournament lives under `/t/<id>/`: the tabs, the TV
 (`/t/<id>/tv`), registration, the personal link and the referee screens (DSH-001). An address whose
 tournament does not exist, or was deleted, shows "Turnaj sa nenašiel" and nothing else, with a link to
-**Zoznam turnajov** (DSH-010). The old addresses without a tournament (`/tables`, `/tv`, `/register`,
-`/player`, `/referee`) show the same screen; they are not redirected (ADM-013).
+**Zoznam turnajov** (DSH-010). The old addresses `/tables`, `/tv` and the other tabs without a tournament
+show the same screen (ADM-013). The old `/referee`, `/register` and `/player` go to that page of the one
+active tournament (a personal link's `?token=` comes along); with several tournaments or none they open the
+tournament list (PLT-014).
+
+**Sign-in links (Bufet, Rozhodca, Admin).** The header of every tournament page has three small links on the
+right: **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
+sign-in with this tournament already chosen). On a phone they are in one **Prihlásenie** menu. They are for
+everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
+says it is being prepared until the buffet sign-in is added.
 
 **The "How to use it" page.** **Návod na použitie** on the start page opens `/navod` (DSH-011): three numbered
 walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page
@@ -23,7 +31,7 @@ is the same for every tournament, needs no login and loads no data.
 **Stoly (tables).** One card per table (DSH-002). The corner says whether the table is "VOĽNÝ" (free),
 "NAŽIVO" (in play) or "MIMO PREVÁDZKY" (out of service). A table in play shows both players with the sets
 they have won and the set in play with its points, live tap by tap, and beside a name any yellow or red card
-the player has been given and a timer icon once they have used their time-out (DSH-002 item 2). Under it, "ĎALŠÍ ZÁPAS" names the next
+the player has been given and a timer icon once they have used their time-out (DSH-002 item 2). While a time-out runs, the card shows **ODDYCHOVÝ ČAS** with the countdown and the name of the player who took it above the score, until the minute is over or the referee ends it (DSH-002 item 3). Under it, "ĎALŠÍ ZÁPAS" names the next
 match of that table's own queue, marked "VYHLÁSENÝ" once it is called; an empty queue says so. A list
 that cannot be loaded says so, with "Skúsiť znova".
 

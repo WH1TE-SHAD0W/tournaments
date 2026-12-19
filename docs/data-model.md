@@ -181,6 +181,7 @@ The live score of a match in play (LIV-001). PK and FK `match_id` → `matches.i
 | `points_a`, `points_b` | integer | no | `0` | points in the current set |
 | `first_server` | text | no | `A` | `A` or `B`: who served first (serve indicator, RUL-002) |
 | `timeout_end` | timestamptz | yes | | end of a running timeout (SCO-009) |
+| `timeout_player` | text | yes | | `'A'` or `'B'` (check constraint): whose timeout runs; set on start, cleared on cancel and take-back, ignored once `timeout_end` has passed (SCO-009 item 8, #1086) |
 | `last_tap_seq` | integer | no | `0` | last applied tap; the next must be `+1` (LIV-003) |
 | `undo_history` | jsonb | yes | | point order of the current and finished sets, for undo only (RUL-003, SCO-008) |
 | `created_at`, `updated_at` | timestamptz | no | now | |

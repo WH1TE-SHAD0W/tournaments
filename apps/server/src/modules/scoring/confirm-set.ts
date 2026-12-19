@@ -102,13 +102,13 @@ export async function confirmSetForMatch(db: Db, matchId: string, input: Confirm
       if (matchWon) {
         await tx
           .update(liveMatchStates)
-          .set({ lastTapSeq: input.seq, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, updatedAt: now })
+          .set({ lastTapSeq: input.seq, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, timeoutPlayer: null, updatedAt: now })
           .where(eq(liveMatchStates.matchId, matchId));
       } else {
         await tx.insert(games).values({ id: randomUUID(), matchId, index: index + 1, startedAt: now });
         await tx
           .update(liveMatchStates)
-          .set({ currentSet: index + 1, pointsA: 0, pointsB: 0, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, lastTapSeq: input.seq, updatedAt: now })
+          .set({ currentSet: index + 1, pointsA: 0, pointsB: 0, undoHistory: { pointHistory: [], setPointHistory: nextSetHistory }, timeoutEnd: null, timeoutPlayer: null, lastTapSeq: input.seq, updatedAt: now })
           .where(eq(liveMatchStates.matchId, matchId));
       }
 
