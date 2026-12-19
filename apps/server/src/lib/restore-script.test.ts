@@ -49,7 +49,8 @@ case "$sub" in
     esac
     exit 0 ;;
   # Through a pipe, as docker compose exec -T gives the command its input.
-  exec) [ "$1" = -T ] && shift; shift; cat | "$@"; exit $? ;;
+  # The command's own messages go to a file the test shows on failure (the script itself discards them).
+  exec) [ "$1" = -T ] && shift; shift; cat | "$@" 2>>"$FAKE_DIR/server-messages.log"; exit $? ;;
   stop) echo stopped >> "$FAKE_DIR/app.log"; exit 0 ;;
   up) echo started >> "$FAKE_DIR/app.log"; exit 0 ;;
 esac
@@ -198,6 +199,15 @@ function restore(lab: Lab, args: string[]) {
   });
 }
 
+/** What psql and pg_restore said (synthetic data only); shown when an assertion fails. */
+function serverMessages(lab: Lab): string {
+  try {
+    return readFileSync(join(lab.fakeDir, 'server-messages.log'), 'utf8').slice(-2000);
+  } catch {
+    return '';
+  }
+}
+
 function appLog(lab: Lab): string[] {
   try {
     return readFileSync(join(lab.fakeDir, 'app.log'), 'utf8').trim().split('\n').filter(Boolean);
@@ -235,7 +245,7 @@ describe.skipIf(process.platform === 'win32')('compose/restore.sh (PLT-007 AC2, 
     await query(lab.liveUrl, `INSERT INTO later_notes SELECT 1, id FROM players LIMIT 1`);
 
     const result = restore(lab, [file, '--confirm', 'staging']);
-    expect(result.stderr).toContain('The app is healthy');
+    expect(result.stderr, serverMessages(lab)).toContain('The app is healthy');
     expect(result.status).toBe(0);
 
     // the live name now holds the backup: the later table and the newer migration are gone, the rows are back
@@ -341,7 +351,7 @@ describe.skipIf(process.platform === 'win32')('compose/restore.sh (PLT-007 AC2, 
     const result = restore(lab, [file, '--confirm', 'staging']);
     expect(result.status).toBe(1);
     const kept = (await databasesLike(`${lab.live}_before_`))[0];
-    expect(result.stderr).toContain('RESTORE FAILED');
+    expect(result.stderr, serverMessages(lab)).toContain('RESTORE FAILED');
     expect(result.stderr).toContain(`--go-back ${kept} --env-file ${lab.envFile} --confirm staging`);
   });
 
