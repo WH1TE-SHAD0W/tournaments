@@ -88,6 +88,7 @@ A division with its rules and stage (DIV-001, DIV-004). FK `tournament_id` → `
 | `bracket_mode` | text | no | `byes` | `byes`, `play_in` (BRK-004) |
 | `tie_decider` | text | no | `head_to_head` | `head_to_head`, `sets_diff`, `points_diff` (RUL-010) |
 | `tie_draw` | jsonb | yes | | recorded random draws, ids only (see the notes below) |
+| `bracket_draw` | jsonb | yes | | a division straight to its bracket: its seed draw `{ seed, order }`, ids only (BRK-004 item 4, #893) |
 | `best_of_overrides` | text (JSON) | no | `'{}'` | best-of per stage or round (DIV-010) |
 | `stage` | text | no | `pool` | `pool`, `started`, `group_stage`, `playoffs`, `completed` (DIV-004) |
 | `start_time` | timestamptz | yes | | when the division started |
@@ -325,6 +326,7 @@ after a deletion do not hold the data.
 ### Columns added for the playoffs (migration 0012, #186)
 - `divisions.qualifiers_mode` (text, `per_group` default; `qualifiers_count` holds the number for either mode).
 - `divisions.small_division_choice` (text, nullable, no default, no index; `one_group` or `straight_to_bracket`; migration 0015, #206). The admin's choice for a division under 6 active players (DIV-005 item 3); null until chosen. Set (or cleared with null) only through `PATCH /api/admin/divisions/:id`, refused at 6 or more active players and from the group lock on, and audited as `division.small_choice`. Group generation uses `one_group` as one group; `straight_to_bracket` refuses group generation until the bracket can start without groups.
+- `divisions.bracket_draw` (jsonb, nullable, #893, owner's answer 2026-12-18): the random seed draw of a division that goes straight to its bracket (DIV-005 item 4, BRK-004 item 4): `{ seed, order }`, the RNG seed and the player ids in seed order, ids only (no names). The admin's swaps rewrite `order` (BRK-004 item 5); a duplicate merge replaces a removed player's id with the kept one, or clears the draw when the kept one is drawn already. Read with zod; a value that cannot be read counts as not drawn.
 - `divisions.tie_draw` (jsonb, nullable): the recorded random draws of the division, a list: `{ version: 1, draws: [{ kind, key, position, players, seed, chosen, spots? }] }`, ids only (no names). `kind` is `seed_order` (level players of different groups who all qualify, RUL-010 Default) or `tie_decider` (the admin's decider for a tie for the last spot, BRK-003: `decider` is `play_in`, `mini_round_robin` or `draw`; a draw keeps its `seed` and `chosen`, the other two keep their `matchIds`). `key` names the tie (finishing position plus the exact players and groups); a draw is used only for a tie with that key and only if drawing again from its `seed` gives its `chosen`. Read entry by entry with zod; an entry that cannot be read is ignored but kept when the column is written, and a column that is not this envelope is never overwritten.
 - `divisions.bracket_mode` values replaced by `byes` / `play_in`; existing rows became `byes`.
 - `matches.next_match_slot`, `matches.loser_next_match_slot` (text `A`/`B`, nullable).
