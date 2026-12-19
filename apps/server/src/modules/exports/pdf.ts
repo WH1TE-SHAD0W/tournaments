@@ -27,7 +27,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const fontCache = new Map<string, Buffer>();
 
 /** Candidate folders: `dist/assets/fonts` (production copy), then `apps/server/assets/fonts` (dev, tests). */
-function fontFile(name: string): Buffer {
+export function fontFile(name: string): Buffer {
   const cached = fontCache.get(name);
   if (cached) return cached;
   const file = [join(here, '..', '..', 'assets', 'fonts', name), join(here, '..', '..', '..', 'assets', 'fonts', name)]

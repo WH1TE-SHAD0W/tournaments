@@ -17,6 +17,8 @@ import { createAuditRoutes } from './modules/audit/routes.js';
 import { createIssueFlagAdminRoutes } from './modules/issue-flags/routes.js';
 import { createAdminExportRoutes } from './modules/admin/routes.js';
 import { createExportsRoutes } from './modules/exports/routes.js';
+import { createBlobStoreFromEnv, type BlobStore } from './lib/blob-store.js';
+import { parseR2Env } from './lib/env.js';
 import { createPublicConfigRoutes } from './modules/config/routes.js';
 import { createPlayoffsRoutes } from './modules/playoffs/routes.js';
 import { createPublicRoutes } from './modules/public/routes.js';
@@ -54,6 +56,8 @@ export interface CreateAppOptions {
   authSettings?: AuthSettings;
   /** Receives each unexpected error once (PLT-006 item 1); defaults to one redacted log line. */
   reportError?: ErrorReporter;
+  /** The file store of uploaded diploma templates (ADM-017); defaults to R2 from `.env`, or memory outside production. */
+  blobStore?: BlobStore | null;
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -79,6 +83,10 @@ function getDefaultDb(): Db {
 export function createApp(options: CreateAppOptions = {}) {
   const staticDir = options.staticDir ? resolve(options.staticDir) : DEFAULT_STATIC_DIR;
   const database = options.db ?? getDefaultDb();
+  const blobStore =
+    options.blobStore !== undefined
+      ? options.blobStore
+      : createBlobStoreFromEnv({ ...parseR2Env(), NODE_ENV: process.env.NODE_ENV === 'production' ? 'production' : process.env.NODE_ENV === 'test' ? 'test' : 'development' });
   // One Better Auth on the app's own database instance (no second pool).
   const authSettings = options.authSettings ?? readAuthSettings();
   const authInstance = createAuth(database, authSettings);
@@ -89,7 +97,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // ADM-011, ADM-012: the tournament list, create, archive and delete; each route checks its own access.
     .route('/tournaments', createTournamentsConsoleRoutes(database))
     // ADM-011 items 3 and 4: every console route about one tournament, behind requireTournamentAccess (#1027, #1028 add theirs).
-    .route('/t/:tournamentId', createTournamentScopedRoutes(database))
+    .route('/t/:tournamentId', createTournamentScopedRoutes(database, { blobStore }))
     // Routes that still act on one fixed tournament: platform admins only until #1026 to #1028
     // move them under a tournament id with requireTournamentAccess (lib/tournament-access.ts).
     .use('*', requirePlatformAdmin(401))
@@ -102,7 +110,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .route('/playoffs', createPlayoffsRoutes(database))
     .route('/audit', createAuditRoutes(database))
     .route('/export', createAdminExportRoutes(database))
-    .route('/export', createExportsRoutes(database))
+    .route('/export', createExportsRoutes(database, { store: blobStore }))
     .route('/matches', createAdminMatchRoutes(database))
     .all('*', (c) => errorResponse(c, 404, ERROR_CODES.NOT_FOUND));
 
