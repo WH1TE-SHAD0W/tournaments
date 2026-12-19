@@ -17,8 +17,17 @@
 // never share one. A failed record with no failed test always states why: the file that failed to
 // run or never reported, or the crash class.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linkWorktreeDeps } from "./link-worktree-deps.mjs";
 
@@ -118,12 +127,27 @@ export function restoreRouteTreeNoise(cwd, { log = () => {} } = {}) {
   return true;
 }
 
-/** The folders that may hold the root `node_modules`: this worktree, then the main checkout. */
+const real = (p) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+};
+
+/**
+ * This checkout, then the main checkout when this is a linked worktree. A linked worktree is told
+ * apart by its own git folder differing from the common one, not by comparing paths, so a main
+ * checkout reached through a link or with another drive-letter case is never taken for one.
+ */
 function rootCandidates(cwd) {
-  const roots = [cwd];
+  const roots = [resolve(cwd)];
+  const own = defaultGit(cwd, ["rev-parse", "--absolute-git-dir"]);
   const common = defaultGit(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  if (common.status === 0 && common.stdout.trim()) roots.push(dirname(common.stdout.trim()));
-  return [...new Set(roots.map((r) => resolve(r)))];
+  if (own.status === 0 && common.status === 0 && common.stdout.trim()) {
+    if (real(own.stdout.trim()) !== real(common.stdout.trim())) roots.push(dirname(real(common.stdout.trim())));
+  }
+  return roots;
 }
 
 /**
@@ -207,6 +231,7 @@ try {
 
 /** Creates the database when it is missing. Returns "created" or "exists"; never prints the URL. */
 export function defaultEnsureDatabase(serverDir, adminUrl, name) {
+  if (!/^[a-z0-9_]{1,63}$/.test(name)) throw new Error(`Not a safe database name: ${name}`);
   const res = spawnSync(process.execPath, ["--input-type=module", "-e", ENSURE_DATABASE], {
     cwd: serverDir,
     encoding: "utf8",
@@ -230,27 +255,38 @@ const CRASH_CLASSES = [
   [/Timeout (?:starting|calling)|onTaskUpdate/i, "a Vitest timeout"],
 ];
 
-/** Test files Vitest reported a result for (passed, failed or skipped). */
-export function reportedFiles(output) {
-  const files = new Set();
-  for (const line of output.split(/\r?\n/)) {
-    const m = /^\s*(?:✓|√|×|✗|↓|❯|FAIL)\s+(\S+\.test\.[cm]?[jt]sx?)/.exec(line);
-    if (m) files.add(m[1].replace(/\\/g, "/"));
+export const REPORT_NAME = "run-tests-vitest.json";
+
+/**
+ * The test files Vitest's JSON report gives a result for, relative to the package folder, or null
+ * when it wrote no report (the run was cut before its end). Vitest prints no line for a passed
+ * file when its output is a pipe, so the report, not the output, says which files reported.
+ */
+export function readReport(reportFile, pkgDir) {
+  if (!existsSync(reportFile)) return null;
+  try {
+    const report = JSON.parse(readFileSync(reportFile, "utf8"));
+    return new Set(
+      (report.testResults ?? []).map((r) => relative(pkgDir, String(r.name ?? "")).split(sep).join("/")),
+    );
+  } catch {
+    return null;
   }
-  return files;
 }
 
 /**
  * Why a failed run failed when no test failed (#948): the files that failed to run or never
  * reported, and the crash class. Null when a test failed (its summary says why).
  * @param {string} output Vitest output without colour codes
- * @param {() => string[]} listFiles the files Vitest would run, read only when needed
+ * @param {{ reported?: Set<string> | null, listFiles?: () => string[] }} [options] `reported` from
+ *   readReport; `listFiles` gives the files Vitest would run and is called only when needed
  */
-export function explainFailure(output, listFiles = () => []) {
+export function explainFailure(output, { reported = null, listFiles = () => [] } = {}) {
   if (/^\s*Tests\s+.*\b[1-9]\d* failed\b/m.test(output)) return null;
   const parts = [];
   const broken = crashedFiles(output);
   if (broken.length) parts.push(`${broken.join(", ")} failed to run`);
+  else if (reported === null) parts.push("Vitest wrote no per-file report, so the run was cut before its end");
   else {
     let listed = [];
     try {
@@ -258,16 +294,15 @@ export function explainFailure(output, listFiles = () => []) {
     } catch {
       listed = [];
     }
-    const reported = reportedFiles(output);
     const missing = listed.filter((f) => !reported.has(f));
-    if (missing.length && missing.length < listed.length) {
+    if (missing.length) {
       const shown = missing.slice(0, 3).join(", ") + (missing.length > 3 ? ` and ${missing.length - 3} more` : "");
       parts.push(`${shown} never reported`);
     }
   }
   const crash = CRASH_CLASSES.find(([re]) => re.test(output));
   if (crash) parts.push(`crash class: ${crash[1]}`);
-  if (!parts.length) parts.push("no file is missing and no crash class was recognised; read the Vitest output");
+  if (!parts.length) parts.push("the guard could not tell which file; read the Vitest output");
   return `no test failed, but ${parts.join("; ")}`;
 }
 
@@ -283,12 +318,13 @@ export function defaultListFiles(pkgDir, env = process.env) {
 }
 
 /** Runs vitest in the package folder with node directly, so no shell is needed on Windows. */
-export function defaultRunVitest(pkgDir, files, env = process.env) {
+export function defaultRunVitest(pkgDir, files, env = process.env, reportFile = null) {
   const bin = join(pkgDir, "node_modules", "vitest", "vitest.mjs");
   if (!existsSync(bin)) {
     throw new Error(`Vitest is not installed in ${pkgDir} (run pnpm install first)`);
   }
-  const res = spawnSync(process.execPath, [bin, "run", ...files], {
+  const report = reportFile ? ["--reporter=default", "--reporter=json", `--outputFile.json=${reportFile}`] : [];
+  const res = spawnSync(process.execPath, [bin, "run", ...report, ...files], {
     cwd: pkgDir,
     env,
     encoding: "utf8",
@@ -351,7 +387,9 @@ export function runTests({
     log(`test database: ${database} (${state}; one per worktree)`);
   }
 
-  const first = runVitest(pkgDir, [], env);
+  const reportFile = gitOut(cwd, ["rev-parse", "--path-format=absolute", "--git-path", REPORT_NAME]);
+  rmSync(reportFile, { force: true });
+  const first = runVitest(pkgDir, [], env, reportFile);
   restoreRouteTreeNoise(cwd, { log });
   const firstClass = classify({ exitCode: first.exitCode, output: first.output.replace(ANSI, "") });
   const runs = [{ files: "all", exitCode: first.exitCode, result: firstClass.result }];
@@ -386,7 +424,10 @@ export function runTests({
 
   // A failed record never stands without a reason that names the file or the crash (#948).
   if (result === "failed" && runs.length === 1) {
-    const why = explainFailure(first.output.replace(ANSI, ""), () => listFiles(pkgDir, env));
+    const why = explainFailure(first.output.replace(ANSI, ""), {
+      reported: readReport(reportFile, pkgDir),
+      listFiles: () => listFiles(pkgDir, env),
+    });
     if (why) reason = `${why} (${reason})`;
   }
 

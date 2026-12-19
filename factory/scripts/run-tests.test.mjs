@@ -13,6 +13,7 @@ import {
   hasOtherFailure,
   linkMissingDeps,
   parseTotals,
+  readReport,
   readTestRecord,
   restoreRouteTreeNoise,
   runTests,
@@ -394,52 +395,77 @@ describe("run-tests database per worktree and failure reasons (#948)", () => {
     }
   });
 
-  it("names the file that never reported when a run fails with no failed test", () => {
-    const cut = [
-      " ✓ src/a.test.ts (4 tests) 120ms",
-      " ↓ src/b.test.ts (2 tests | 2 skipped)",
-      "",
-      " Test Files  2 passed (3)",
-      "      Tests  4 passed | 2 skipped (6)",
-    ].join("\n");
-    const listed = () => ["src/a.test.ts", "src/b.test.ts", "src/c.test.ts"];
-    assert.equal(explainFailure(cut, listed), "no test failed, but src/c.test.ts never reported");
-    assert.equal(explainFailure(ASSERTION, listed), null);
+  // Vitest 5 prints no line for a passed file when its output is a pipe: only RUN and the summary.
+  const CUT = [" RUN  v5.1.2 /repo/apps/server", "", " Test Files  2 passed (3)", "      Tests  4 passed (4)"].join("\n");
+  const LISTED = () => ["src/a.test.ts", "src/b.test.ts", "src/c.test.ts"];
+
+  it("names the file that never reported, from the JSON report, when a run fails with no failed test", () => {
+    const reported = new Set(["src/a.test.ts", "src/b.test.ts"]);
+    assert.equal(explainFailure(CUT, { reported, listFiles: LISTED }), "no test failed, but src/c.test.ts never reported");
+    assert.equal(explainFailure(ASSERTION, { reported, listFiles: LISTED }), null);
     assert.equal(
-      explainFailure(`${cut}\nError: [vitest-worker]: Worker exited unexpectedly`, listed),
+      explainFailure(`${CUT}\nError: [vitest-worker]: Worker exited unexpectedly`, { reported, listFiles: LISTED }),
       "no test failed, but src/c.test.ts never reported; crash class: a worker crash",
     );
     assert.equal(
-      explainFailure(CRASH_OUTPUT, listed),
+      explainFailure(CRASH_OUTPUT, { reported, listFiles: LISTED }),
       `no test failed, but ${PLAYERS} failed to run; crash class: a worker crash`,
     );
-    assert.match(explainFailure("Error: something", () => []), /no file is missing and no crash class/);
+    assert.equal(
+      explainFailure(CUT, { reported: null, listFiles: LISTED }),
+      "no test failed, but Vitest wrote no per-file report, so the run was cut before its end",
+    );
+    assert.equal(
+      explainFailure(CUT, { reported: new Set(LISTED()), listFiles: LISTED }),
+      "no test failed, but the guard could not tell which file; read the Vitest output",
+    );
   });
 
-  it("records the reason of a cut run, and the last output line states it", () => {
+  it("reads the JSON report's files relative to the package", () => {
+    const root = mkdtempSync(join(tmpdir(), "run-tests-report-"));
+    try {
+      const pkgDir = join(root, "apps", "server");
+      const file = join(root, "report.json");
+      writeFileSync(file, JSON.stringify({ testResults: [{ name: join(pkgDir, "src", "a.test.ts") }] }), "utf8");
+      assert.deepEqual([...readReport(file, pkgDir)], ["src/a.test.ts"]);
+      assert.equal(readReport(join(root, "missing.json"), pkgDir), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("records the reason of a cut run, and the CLI's last output line states it", () => {
     const root = makeRepo();
     try {
-      const cut = [" ✓ src/a.test.ts (4 tests) 120ms", "", " Test Files  1 passed (2)", "      Tests  4 passed (4)"].join(
-        "\n",
+      // A fake Vitest: `list` names three files, `run` reports two of them and exits 1, as a cut run does.
+      const bin = join(root, "apps", "server", "node_modules", "vitest");
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(
+        join(bin, "vitest.mjs"),
+        [
+          'import { writeFileSync } from "node:fs";',
+          'import { join } from "node:path";',
+          "const args = process.argv.slice(2);",
+          'if (args[0] === "list") { console.log("src/a.test.ts\\nsrc/b.test.ts\\nsrc/c.test.ts"); process.exit(0); }',
+          'const out = args.find((a) => a.startsWith("--outputFile.json="));',
+          'if (out) writeFileSync(out.slice(18), JSON.stringify({ testResults: ["a", "b"].map((n) => ({ name: join(process.cwd(), "src", n + ".test.ts") })) }));',
+          `console.log(${JSON.stringify(CUT)});`,
+          "process.exit(1);",
+        ].join("\n"),
+        "utf8",
       );
-      const { runVitest } = fakeVitest({ exitCode: 1, output: cut });
-      const record = runTests({
-        cwd: root,
-        pkg: "server",
-        runVitest,
-        env: {},
-        listFiles: () => ["src/a.test.ts", "src/b.test.ts"],
-      });
-      assert.equal(record.result, "failed");
-      assert.equal(record.reason, "no test failed, but src/b.test.ts never reported (exit code 1)");
-      assert.equal(readTestRecord(root).reason, record.reason);
-      assert.match(summaryLine(record), /src\/b\.test\.ts never reported/);
-
-      const cli = spawnSync(process.execPath, [join(import.meta.dirname, "run-tests.mjs"), "nope"], {
+      const env = { ...process.env };
+      delete env.DATABASE_URL;
+      const cli = spawnSync(process.execPath, [join(import.meta.dirname, "run-tests.mjs"), "server"], {
         cwd: root,
         encoding: "utf8",
+        env,
       });
-      assert.notEqual(cli.status, 0);
+      assert.equal(cli.status, 1);
+      const lines = cli.stdout.trim().split("\n");
+      assert.equal(lines.at(-1), "REASON: no test failed, but src/c.test.ts never reported (exit code 1)");
+      assert.equal(readTestRecord(root).reason, "no test failed, but src/c.test.ts never reported (exit code 1)");
+      assert.match(summaryLine(readTestRecord(root)), /src\/c\.test\.ts never reported/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
