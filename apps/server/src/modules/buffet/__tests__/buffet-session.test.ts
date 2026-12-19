@@ -293,7 +293,7 @@ describe('BUF-001, BUF-002, BUF-003, BUF-011: the buffet PIN, its session and th
     expect(clears(out, 'buffet_session')).toBe(true);
   });
 
-  it('BUF-003 AC1: one row per player per tournament with received_at; the columns and the unique constraint', async () => {
+  it('BUF-003 AC1: one row per serving with received_at; the columns', async () => {
     const id = await seedTournament();
     const player = await addPlayer(id);
     const at = new Date('2026-12-29T12:30:00Z');
@@ -311,15 +311,18 @@ describe('BUF-001, BUF-002, BUF-003, BUF-011: the buffet PIN, its session and th
     ]);
   });
 
-  it('BUF-003 AC2: a second row for the same player and tournament is refused by the constraint', async () => {
+  it('BUF-003 AC2: the unique constraint is gone: a second row for the same player and tournament is stored', async () => {
     const id = await seedTournament();
     const player = await addPlayer(id);
     await db.insert(refreshments).values({ tournamentId: id, playerId: player.id, receivedAt: new Date() });
-    await expect(db.insert(refreshments).values({ tournamentId: id, playerId: player.id, receivedAt: new Date() })).rejects.toThrow();
-    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, player.id))).toHaveLength(1);
+    await db.insert(refreshments).values({ tournamentId: id, playerId: player.id, receivedAt: new Date() });
+    expect(await db.select().from(refreshments).where(eq(refreshments.playerId, player.id))).toHaveLength(2);
+    const unique = await db.execute(sql`
+      SELECT conname FROM pg_constraint WHERE conrelid = 'refreshments'::regclass AND contype = 'u'`);
+    expect(unique.rows).toEqual([]);
   });
 
-  it('BUF-003 AC3: deleting a player (removed or anonymised) or the tournament deletes the rows; a merge keeps one', async () => {
+  it('BUF-003 AC3: deleting a player (removed or anonymised) or the tournament deletes the rows; a merge moves them all', async () => {
     const id = await seedTournament();
     const removed = await addPlayer(id, 'Mária Horváthová');
     await db.insert(refreshments).values({ tournamentId: id, playerId: removed.id, receivedAt: new Date() });
@@ -345,21 +348,21 @@ describe('BUF-001, BUF-002, BUF-003, BUF-011: the buffet PIN, its session and th
       SELECT confdeltype FROM pg_constraint WHERE conname = 'refreshments_tournament_id_tournaments_id_fk'`);
     expect(constraint.rows).toEqual([{ confdeltype: 'c' }]);
 
-    // A merge moves the removed record's row to the kept one, unless the kept one has its own.
+    // A merge moves the removed record's rows to the kept one (BUF-003 AC5).
     const keep = await addPlayer(third, 'Eva Szabóová');
     const gone = await addPlayer(third, 'Eva Szabóová');
     await db.insert(refreshments).values({ tournamentId: third, playerId: gone.id, receivedAt: new Date() });
     await moveRefreshment(db, third, gone.id, keep.id);
     expect(await db.select().from(refreshments).where(eq(refreshments.playerId, keep.id))).toHaveLength(1);
-    // When both records have a row, the kept one's stays and nothing is counted twice.
+    // When both records have rows, all of them end on the kept one: every serving was really given.
     const both = await addPlayer(third, 'Tomáš Varga');
     const bothGone = await addPlayer(third, 'Tomáš Varga');
     const keptAt = new Date('2026-12-29T11:00:00Z');
     await db.insert(refreshments).values([{ tournamentId: third, playerId: both.id, receivedAt: keptAt }, { tournamentId: third, playerId: bothGone.id, receivedAt: new Date() }]);
     await moveRefreshment(db, third, bothGone.id, both.id);
     const kept = await db.select().from(refreshments).where(eq(refreshments.playerId, both.id));
-    expect(kept).toHaveLength(1);
-    expect(kept[0]!.receivedAt.toISOString()).toBe(keptAt.toISOString());
+    expect(kept).toHaveLength(2);
+    expect(kept.map((r) => r.receivedAt.toISOString())).toContain(keptAt.toISOString());
   });
 
   it('BUF-003 AC4: the table holds no name, sex, age, contact or server name', async () => {

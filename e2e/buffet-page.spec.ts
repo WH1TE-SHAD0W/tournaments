@@ -70,7 +70,7 @@ test.describe('buffet page', () => {
   test('BUF-004 AC1, AC4, BUF-005 AC1, AC2: the table, sorted; confirm one player; 44 px targets, no sideways scroll', async ({ page }) => {
     await signInBuffetPage(page, stack.fixture.web);
     await page.goto(`${stack.fixture.web}${BUFFET}`);
-    const table = page.getByRole('table', { name: 'Zoznam hráčov a či dostali jedlo' });
+    const table = page.getByRole('table', { name: 'Zoznam hráčov a časy, keď dostali jedlo' });
     await expect(table).toBeVisible();
     await expect(table.getByRole('button')).toHaveText([...SWEEP_PLAYER_NAMES].sort(collator.compare));
     for (const button of await table.getByRole('button').all()) expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -97,7 +97,7 @@ test.describe('buffet page', () => {
     await expect(page.getByRole('row').filter({ hasText: name })).toContainText(/Dostal o \d{2}:\d{2}/);
   });
 
-  test('BUF-006 AC1: undo asks a second time before anything is sent', async ({ page }) => {
+  test('BUF-005 AC2, AC3, BUF-004 AC1, BUF-006 AC1, AC2: a second serving keeps the first; undo asks first, then removes only the latest', async ({ page }) => {
     await signInBuffetPage(page, stack.fixture.web);
     await page.goto(`${stack.fixture.web}${BUFFET}`);
     const name = 'Ján Varga';
@@ -105,20 +105,36 @@ test.describe('buffet page', () => {
     const dialog = page.getByRole('dialog', { name });
     await dialog.getByRole('button', { name: /Potvrdiť jedlo/ }).click();
     await expect(dialog.getByRole('status')).toHaveText(/Jedlo je potvrdené o \d{2}:\d{2}\./);
+    await expect(dialog.getByText(/^Jedlo dostal o \d{2}:\d{2}\.$/)).toBeVisible();
+
+    // Another serving: not refused, and both times are listed in the popup and the table row.
+    const again = dialog.getByRole('button', { name: /Potvrdiť ďalšie jedlo/ });
+    expect((await again.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const second = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/buffet/t/current/players/'));
+    await again.click();
+    expect((await second).status()).toBe(200);
+    await expect(dialog.getByText(/^Jedlo dostal o \d{2}:\d{2}, \d{2}:\d{2}\.$/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: name })).toContainText(/Dostal o \d{2}:\d{2}, \d{2}:\d{2}/);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
 
     let deletes = 0;
     page.on('request', (req) => {
       if (req.method() === 'DELETE') deletes += 1;
     });
-    await dialog.getByRole('button', { name: 'Zrušiť potvrdenie' }).click();
-    await expect(dialog.getByText('Naozaj zrušiť potvrdenie jedla?')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Zrušiť posledné potvrdenie' }).click();
+    await expect(dialog.getByText(/^Naozaj zrušiť posledné potvrdenie jedla o \d{2}:\d{2}\?$/)).toBeVisible();
     expect(deletes).toBe(0);
     const answer = page.waitForResponse((res) => res.request().method() === 'DELETE');
     await dialog.getByRole('button', { name: 'Áno, zrušiť' }).click();
     expect((await answer).status()).toBe(200);
-    await expect(dialog.getByRole('status')).toHaveText('Potvrdenie je zrušené.');
+    await expect(dialog.getByRole('status')).toHaveText('Posledné potvrdenie je zrušené.');
     expect(deletes).toBe(1);
+    // The first serving stays, on the server too.
+    await expect(dialog.getByText(/^Jedlo dostal o \d{2}:\d{2}\.$/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('row').filter({ hasText: name })).toContainText(/Dostal o \d{2}:\d{2}$/);
   });
+
   test('BUF-009 AC1: scanning the QR on the player\'s own page opens that player\'s popup', async ({ page }) => {
     // BUF-008: the first seeded player's page shows their QR; take it from there, as a phone held up to the camera would.
     await page.goto(`${stack.fixture.web}/t/current/player?token=${encodeURIComponent(stack.fixture.playerToken)}`);

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { clearAppCookie, getAppCookie, setAppCookie } from '../../lib/cookies.js';
@@ -108,17 +108,11 @@ export function createBuffetAuthMiddleware(): MiddlewareHandler {
 }
 
 /**
- * A duplicate merge (REG-004) keeps one record: the removed record's refreshment moves to the kept one unless the
- * kept one already has its own, so a confirmed meal is not lost and never counted twice (BUF-003 items 1 and 2).
- * Call it in the merge's transaction, before the removed player is deleted.
+ * A duplicate merge (REG-004) keeps one record: every serving of the removed record moves to the kept one, so no
+ * confirmed serving is lost (BUF-003 item 5, one row per serving). Call it in the merge's transaction, before the
+ * removed player is deleted.
  */
 export async function moveRefreshment(tx: Db, tournamentId: string, removeId: string, keepId: string): Promise<void> {
-  const [kept] = await tx
-    .select({ id: refreshments.id })
-    .from(refreshments)
-    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, keepId)))
-    .limit(1);
-  if (kept) return;
   await tx
     .update(refreshments)
     .set({ playerId: keepId })
@@ -126,39 +120,55 @@ export async function moveRefreshment(tx: Db, tournamentId: string, removeId: st
 }
 
 /**
- * BUF-003 item 3: deleting a player's data (PRV-004) deletes their refreshment, also when the player's row stays
+ * BUF-003 item 3: deleting a player's data (PRV-004) deletes all their refreshments, also when the player's row stays
  * anonymised (the foreign key's cascade covers only a removed row). Call it in the deletion's transaction.
  */
 export async function deleteRefreshments(tx: Db, playerId: string): Promise<void> {
   await tx.delete(refreshments).where(eq(refreshments.playerId, playerId));
 }
 
-/** One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the player's id, full name and received state only. */
+/**
+ * One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the player's id, full name and servings only.
+ * `receivedTimes` is every serving's time, oldest first (BUF-004 Default); `receivedAt` is the latest, or null.
+ */
 export interface BuffetPlayer {
   id: string;
   name: string;
   received: boolean;
   receivedAt: string | null;
+  receivedTimes: string[];
 }
 
 const listedStatus = sql`${players.status} <> 'withdrawn'`;
 
-function rowOf(row: { id: string; name: string; receivedAt: Date | null }): BuffetPlayer {
-  return { id: row.id, name: row.name, received: row.receivedAt !== null, receivedAt: row.receivedAt?.toISOString() ?? null };
+/**
+ * Every serving's time of the player, oldest first (ISO strings; `[]` when none). Used with the left join on the
+ * player's refreshments and a `GROUP BY` on the player, so each player stays one row.
+ */
+const servingTimes = sql<string[]>`coalesce(array_agg(
+  to_char(${refreshments.receivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  order by ${refreshments.receivedAt}, ${refreshments.id}
+) filter (where ${refreshments.id} is not null), '{}')`;
+const servingsJoin = and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, players.tournamentId));
+
+function rowOf(row: { id: string; name: string; receivedTimes: string[] }): BuffetPlayer {
+  const times = row.receivedTimes;
+  return { id: row.id, name: row.name, received: times.length > 0, receivedAt: times.at(-1) ?? null, receivedTimes: times };
 }
 
 /**
- * BUF-004 items 1 to 3 and 5: every listed player of the tournament with the received flag, in Slovak order
+ * BUF-004 items 1 to 3 and 5: every listed player of the tournament with all their serving times, in Slovak order
  * (`sk_sk_icu`); `query` matches the name ignoring diacritics and case (`unaccent`, I18N-006). Withdrawn
  * registrations are not listed. Nothing else about a player is read.
  */
 export async function listBuffetPlayers(db: Db, tournamentId: string, query?: string): Promise<BuffetPlayer[]> {
   const term = query?.trim();
   const rows = await db
-    .select({ id: players.id, name: players.name, receivedAt: refreshments.receivedAt })
+    .select({ id: players.id, name: players.name, receivedTimes: servingTimes })
     .from(players)
-    .leftJoin(refreshments, and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, tournamentId)))
+    .leftJoin(refreshments, servingsJoin)
     .where(and(eq(players.tournamentId, tournamentId), listedStatus, term ? searchName(players.name, term) : undefined))
+    .groupBy(players.id)
     .orderBy(sql`${players.name} COLLATE "sk_sk_icu" ASC`, players.id);
   return rows.map(rowOf);
 }
@@ -166,10 +176,11 @@ export async function listBuffetPlayers(db: Db, tournamentId: string, query?: st
 /** BUF-007 item 1: one listed player of the tournament, or null (a `404` for an id of another tournament or none). */
 export async function getBuffetPlayer(db: Db, tournamentId: string, playerId: string): Promise<BuffetPlayer | null> {
   const [row] = await db
-    .select({ id: players.id, name: players.name, receivedAt: refreshments.receivedAt })
+    .select({ id: players.id, name: players.name, receivedTimes: servingTimes })
     .from(players)
-    .leftJoin(refreshments, and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, tournamentId)))
+    .leftJoin(refreshments, servingsJoin)
     .where(and(eq(players.id, playerId), eq(players.tournamentId, tournamentId), listedStatus))
+    .groupBy(players.id)
     .limit(1);
   return row ? rowOf(row) : null;
 }
@@ -180,8 +191,9 @@ export function buffetActor(name: string, deviceId: string | null): string {
 }
 
 /**
- * BUF-005 items 2, 3, 5 and 6: records that the player received food now. The unique constraint decides a race
- * (BUF-003 item 2): a player already received is `409 ALREADY_RECEIVED` and nothing changes. Writes one audit entry.
+ * BUF-005 items 2, 3, 5 and 6: records another serving for the player, now; earlier servings stay and there is no
+ * limit (BUF-003 items 1 and 2). The request id makes a repeat answer the first result (route, ADR 0006). Writes one
+ * audit entry.
  */
 export async function confirmRefreshment(db: Db, tournamentId: string, playerId: string, who: string): Promise<BuffetPlayer> {
   const player = await getBuffetPlayer(db, tournamentId, playerId);
@@ -189,24 +201,28 @@ export async function confirmRefreshment(db: Db, tournamentId: string, playerId:
   const [inserted] = await db
     .insert(refreshments)
     .values({ tournamentId, playerId, receivedAt: new Date() })
-    .onConflictDoNothing({ target: [refreshments.tournamentId, refreshments.playerId] })
     .returning({ receivedAt: refreshments.receivedAt });
-  if (!inserted) throw new AppError(409, ERROR_CODES.ALREADY_RECEIVED);
-  const receivedAt = inserted.receivedAt.toISOString();
+  const receivedAt = inserted!.receivedAt.toISOString();
   await auditService.record(db, { who, what: 'buffet.confirm', playerId, tournamentId, after: { receivedAt } });
-  return { ...player, received: true, receivedAt };
+  return (await getBuffetPlayer(db, tournamentId, playerId))!;
 }
 
 /**
- * BUF-006 items 2 to 4: removes the player's refreshment so they can be confirmed again; a player with none is `404`.
- * The audit entry keeps when the food had been received.
+ * BUF-006 items 2 to 4: removes only the player's latest serving (newest `received_at`, one row on a tie); earlier
+ * servings stay. A player with none is `404`. The audit entry keeps when the removed serving had been received.
  */
 export async function undoRefreshment(db: Db, tournamentId: string, playerId: string, who: string): Promise<BuffetPlayer> {
   const player = await getBuffetPlayer(db, tournamentId, playerId);
   if (!player) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const latest = db
+    .select({ id: refreshments.id })
+    .from(refreshments)
+    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, playerId)))
+    .orderBy(desc(refreshments.receivedAt), desc(refreshments.id))
+    .limit(1);
   const [removed] = await db
     .delete(refreshments)
-    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, playerId)))
+    .where(eq(refreshments.id, sql`(${latest})`))
     .returning({ receivedAt: refreshments.receivedAt });
   if (!removed) throw new AppError(404, ERROR_CODES.NOT_FOUND);
   await auditService.record(db, {
@@ -216,5 +232,5 @@ export async function undoRefreshment(db: Db, tournamentId: string, playerId: st
     tournamentId,
     before: { receivedAt: removed.receivedAt.toISOString() },
   });
-  return { ...player, received: false, receivedAt: null };
+  return (await getBuffetPlayer(db, tournamentId, playerId))!;
 }

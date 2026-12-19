@@ -4,13 +4,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Check, LogOut, QrCode, Search } from 'lucide-react';
 import { RpcError } from '@/lib/rpc';
-import { buffetKeys, fetchBuffetPlayers, receivedTime, sortBuffetPlayers } from './buffet-api';
+import { buffetKeys, fetchBuffetPlayers, receivedTimesText, sortBuffetPlayers } from './buffet-api';
 
 /** How long the search waits after the last key before it asks the server (BUF-004 item 3: "while typing"). */
 export const SEARCH_DELAY_MS = 200;
 
 /**
- * The buffet table (BUF-004): every player of the tournament with the received flag, the full name only, in Slovak
+ * The buffet table (BUF-004): every player of the tournament with all serving times, the full name only, in Slovak
  * order; the search asks the server, which ignores diacritics and case. A row opens the player's popup (BUF-005).
  * Composed from the player page's panel, table rows and eyebrow (`player-page.css`, ADR 0015).
  */
@@ -126,8 +126,8 @@ export function BuffetTable({
                     </td>
                     <td className="py-0 text-right">
                       {p.received ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-success">
-                          <Check aria-hidden="true" className="h-4 w-4" /> {t('table.receivedAt', { time: receivedTime(p.receivedAt) })}
+                        <span className="inline-flex items-center justify-end gap-1 font-semibold text-success" data-serving-count={p.receivedTimes.length}>
+                          <Check aria-hidden="true" className="h-4 w-4 shrink-0" /> {t('table.receivedAt', { times: receivedTimesText(p.receivedTimes) })}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">{t('table.notReceived')}</span>

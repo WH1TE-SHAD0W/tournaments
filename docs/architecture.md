@@ -158,10 +158,10 @@ Only per tournament (BUF-002 item 6); an unknown tournament is `404`.
 | `POST /signin` | no | buffet PIN plus a typed name (1 to 60 characters): counted per device in Postgres apart from the referee's, sets `buffet_session` (12 hours) and clears a referee session (BUF-002, BUF-011) |
 | `POST /signout` | no | clears the cookie |
 | `GET /session` | yes | the tournament and the typed name |
-| `GET /players?q=` | yes | every listed player of the tournament: id, full name, received flag and time only, Slovak order; `q` ignores diacritics (BUF-004) |
+| `GET /players?q=` | yes | every listed player of the tournament: id, full name, received flag, the latest time and every serving's time (`receivedTimes`, oldest first) only, Slovak order; `q` ignores diacritics (BUF-004) |
 | `GET /players/:playerId` | yes | one player of this tournament, the same fields; another tournament's or an unknown id is `404` (BUF-007) |
-| `POST /players/:playerId` | yes | confirms the food once (request id, idempotent; a second confirm is `409 ALREADY_RECEIVED`), audited (BUF-005) |
-| `DELETE /players/:playerId` | yes | undoes a confirmation (`404` with none), audited with the time it had been received (BUF-006) |
+| `POST /players/:playerId` | yes | adds a serving with the time now; no limit, never `409` (request id, idempotent: a repeat answers the first result), audited (BUF-005) |
+| `DELETE /players/:playerId` | yes | removes only the latest serving (`404` with none; request id, idempotent), audited with the time it had been received (BUF-006) |
 
 ### Referee (`/api/referee`)
 

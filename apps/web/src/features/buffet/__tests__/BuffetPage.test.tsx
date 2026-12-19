@@ -11,24 +11,28 @@ import '@/lib/i18n';
 const T = 't-bufet';
 const PIN = '48203917';
 
-interface Row { id: string; name: string; received: boolean; receivedAt: string | null }
+interface Row { id: string; name: string; received: boolean; receivedAt: string | null; receivedTimes: string[] }
 interface Call { method: string; path: string; search: string; body?: unknown; headers: Headers }
 
 let signedIn = false;
 let rows: Row[] = [];
-let confirmAnswer: 'ok' | 'already' = 'ok';
+/** Another volunteer undoes the latest serving just before this page's undo arrives. */
+let undoRace = false;
 const calls: Call[] = [];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 beforeEach(() => {
   signedIn = false;
-  confirmAnswer = 'ok';
   calls.length = 0;
+  undoRace = false;
   rows = [
-    { id: '11111111-1111-4111-8111-111111111111', name: 'Čech Peter', received: false, receivedAt: null },
-    { id: '22222222-2222-4222-8222-222222222222', name: 'Cyril Hudák', received: true, receivedAt: '2026-12-29T11:05:00.000Z' },
-    { id: '33333333-3333-4333-8333-333333333333', name: 'Ábel Tóth', received: false, receivedAt: null },
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Čech Peter', received: false, receivedAt: null, receivedTimes: [] },
+    {
+      id: '22222222-2222-4222-8222-222222222222', name: 'Cyril Hudák', received: true, receivedAt: '2026-12-29T13:40:00.000Z',
+      receivedTimes: ['2026-12-29T11:05:00.000Z', '2026-12-29T13:40:00.000Z'],
+    },
+    { id: '33333333-3333-4333-8333-333333333333', name: 'Ábel Tóth', received: false, receivedAt: null, receivedTimes: [] },
   ];
   try {
     localStorage.clear();
@@ -58,17 +62,20 @@ beforeEach(() => {
       const row = rows.find((r) => r.id === m[1]);
       if (!row) return json({ code: 'NOT_FOUND' }, 404);
       if (method === 'GET') return json({ player: row });
+      const settle = (times: string[]) => Object.assign(row, { received: times.length > 0, receivedAt: times.at(-1) ?? null, receivedTimes: times });
       if (method === 'POST') {
-        if (row.received || confirmAnswer === 'already') {
-          if (!row.received) Object.assign(row, { received: true, receivedAt: '2026-12-29T11:00:00.000Z' });
-          return json({ code: 'ALREADY_RECEIVED' }, 409);
-        }
-        Object.assign(row, { received: true, receivedAt: '2026-12-29T11:30:00.000Z' });
+        // BUF-005 AC2: every confirm adds a serving 30 minutes after the last one (a fixed, synthetic clock).
+        const next = new Date(Date.parse(row.receivedAt ?? '2026-12-29T11:00:00.000Z') + 30 * 60_000).toISOString();
+        settle([...row.receivedTimes, next]);
         return json({ player: row });
       }
       if (method === 'DELETE') {
         if (!row.received) return json({ code: 'NOT_FOUND' }, 404);
-        Object.assign(row, { received: false, receivedAt: null });
+        if (undoRace) {
+          settle(row.receivedTimes.slice(0, -1));
+          return json({ code: 'NOT_FOUND' }, 404);
+        }
+        settle(row.receivedTimes.slice(0, -1));
         return json({ player: row });
       }
     }
@@ -143,13 +150,16 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('PIN nesúhlasí. Skontroluj zadaný PIN.'));
   });
 
-  it('BUF-004 AC1, AC2: the table shows each player\'s full name and received flag only, in Slovak order', async () => {
+  it('BUF-004 AC1, AC2: the table shows each player\'s full name and all serving times only, in Slovak order', async () => {
     await signInAs();
-    const table = await screen.findByRole('table', { name: 'Zoznam hráčov a či dostali jedlo' });
+    const table = await screen.findByRole('table', { name: 'Zoznam hráčov a časy, keď dostali jedlo' });
     const names = within(table).getAllByRole('button').map((b) => b.textContent);
     expect(names).toEqual(['Ábel Tóth', 'Cyril Hudák', 'Čech Peter']);
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hráč', 'Jedlo']);
-    expect(within(table).getByText(/Dostal o/).textContent).toMatch(/Dostal o \d{2}:\d{2}/);
+    // Both of Cyril's servings, oldest first, as hh:mm.
+    expect(within(table).getByText(/Dostal o/).textContent).toMatch(/Dostal o \d{2}:\d{2}, \d{2}:\d{2}$/);
+    const [first, second] = /(\d{2}:\d{2}), (\d{2}:\d{2})/.exec(within(table).getByText(/Dostal o/).textContent!)!.slice(1);
+    expect(first! < second!).toBe(true);
     expect(within(table).getAllByText('Nedostal')).toHaveLength(2);
   });
 
@@ -164,8 +174,8 @@ describe('BUF-004 and BUF-002 on the buffet page', () => {
   });
 });
 
-describe('BUF-005 and BUF-006: the popup confirms once and undoes with a second tap', () => {
-  it('BUF-005 AC1, AC2: a row opens the popup with the name and one Confirm; Confirm marks the player received', async () => {
+describe('BUF-005 and BUF-006: the popup confirms another serving and undoes the latest with a second tap', () => {
+  it('BUF-005 AC1, AC2: a row opens the popup with the name and one Confirm; Confirm records a serving', async () => {
     await signInAs();
     fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Ábel Tóth' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ábel Tóth' });
@@ -174,36 +184,52 @@ describe('BUF-005 and BUF-006: the popup confirms once and undoes with a second 
     expect((await within(dialog).findByRole('status')).textContent).toMatch(/Jedlo je potvrdené o \d{2}:\d{2}\./);
     const post = calls.find((c) => c.method === 'POST' && c.path.includes('/players/'))!;
     expect(post.headers.get('x-request-id')).toBeTruthy();
-    expect(within(dialog).queryByRole('button', { name: /Potvrdiť jedlo/ })).toBeNull();
+    expect(await within(dialog).findByText(/^Jedlo dostal o \d{2}:\d{2}\.$/)).toBeTruthy();
     await waitFor(() => expect(within(screen.getByRole('table')).getAllByText(/Dostal o/)).toHaveLength(2));
   });
 
-  it('BUF-005 AC1, AC3: a player already received shows the time and no Confirm; a racing confirm says "already received at hh:mm"', async () => {
+  it('BUF-005 AC1, AC3: a player who already had food shows every time and still a Confirm, which adds another serving', async () => {
     await signInAs();
     fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
     const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
-    expect((await within(dialog).findByText(/Jedlo už dostal o/)).textContent).toMatch(/\d{2}:\d{2}/);
-    expect(within(dialog).queryByRole('button', { name: /Potvrdiť jedlo/ })).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zavrieť' }));
-
-    confirmAnswer = 'already';
-    fireEvent.click(screen.getByRole('button', { name: 'Otvoriť: Čech Peter' }));
-    const second = await screen.findByRole('dialog', { name: 'Čech Peter' });
-    fireEvent.click(await within(second).findByRole('button', { name: /Potvrdiť jedlo/ }));
-    expect((await within(second).findByText(/Hráč už dostal jedlo o/)).textContent).toMatch(/o \d{2}:\d{2}\. Nič sa nezmenilo\./);
+    expect((await within(dialog).findByText(/Jedlo dostal o/)).textContent).toMatch(/^Jedlo dostal o \d{2}:\d{2}, \d{2}:\d{2}\.$/);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Potvrdiť ďalšie jedlo/ }));
+    await within(dialog).findByText(/^Jedlo dostal o \d{2}:\d{2}, \d{2}:\d{2}, \d{2}:\d{2}\.$/);
+    expect(calls.filter((c) => c.method === 'POST' && c.path.includes('/players/'))).toHaveLength(1);
+    await waitFor(() => expect(within(screen.getByRole('table')).getByText(/Dostal o/).textContent).toMatch(/(\d{2}:\d{2}, ){2}\d{2}:\d{2}$/));
   });
 
-  it('BUF-006 AC1, AC2: Undo asks "are you sure" first and sends nothing until the second tap; then the flag is false', async () => {
+  it('BUF-006 AC1, AC2: Undo asks "are you sure" first and sends nothing until the second tap; then only the latest serving goes', async () => {
     await signInAs();
     fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
     const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Zrušiť potvrdenie' }));
-    expect(within(dialog).getByText('Naozaj zrušiť potvrdenie jedla?')).toBeTruthy();
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Zrušiť posledné potvrdenie' }));
+    expect(within(dialog).getByText(/^Naozaj zrušiť posledné potvrdenie jedla o \d{2}:\d{2}\?$/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /Potvrdiť/ })).toBeNull();
     expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Áno, zrušiť' }));
-    expect((await within(dialog).findByRole('status')).textContent).toBe('Potvrdenie je zrušené.');
+    expect((await within(dialog).findByRole('status')).textContent).toBe('Posledné potvrdenie je zrušené.');
     expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    // One serving is left: still received, with one time.
+    expect(await within(dialog).findByText(/^Jedlo dostal o \d{2}:\d{2}\.$/)).toBeTruthy();
+    // Undoing the last one: "not received" again, and Confirm reads as the first serving.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zrušiť posledné potvrdenie' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Áno, zrušiť' }));
+    expect(await within(dialog).findByText('Jedlo ešte nedostal.')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Zrušiť posledné potvrdenie' })).toBeNull();
     expect(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ })).toBeTruthy();
+  });
+
+  it('BUF-006 AC3: an undo that finds nothing left (another volunteer was first) says so and shows the player as now', async () => {
+    rows[1]!.receivedTimes = [rows[1]!.receivedAt!];
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
+    undoRace = true;
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Zrušiť posledné potvrdenie' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Áno, zrušiť' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Potvrdenie už medzitým zrušil niekto iný. Skontroluj časy hráča.');
+    expect(await within(dialog).findByText('Jedlo ešte nedostal.')).toBeTruthy();
   });
 
   it('BUF-002 AC2: a session that ends (the PIN changed) sends the page back to the PIN screen and says so', async () => {
@@ -224,7 +250,7 @@ describe('BUF-005 AC1: the popup keeps the keyboard focus', () => {
     fireEvent.click(row);
     const dialog = await screen.findByRole('dialog', { name: 'Ábel Tóth' });
     fireEvent.click(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ }));
-    await within(dialog).findByRole('button', { name: 'Zrušiť potvrdenie' });
+    await within(dialog).findByRole('button', { name: 'Zrušiť posledné potvrdenie' });
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
