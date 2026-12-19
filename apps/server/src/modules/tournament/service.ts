@@ -429,7 +429,7 @@ export async function getStandingsSettings(db: Db, tournamentId?: string): Promi
   const criteria = rankingCriterionEnum.array().min(1).safeParse(raw.tiebreakOrder);
   return {
     points: points.success ? points.data : { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 },
-    // RUL-008 item 2 Default: the earlier default reads as today's, a shorter order is completed, nothing valid is the default.
+    // RUL-008 item 2 Default: a shorter stored order is completed in the default order; nothing valid is the default.
     criteria: resolveRankingCriteria(criteria.success ? criteria.data : null),
   };
 }
