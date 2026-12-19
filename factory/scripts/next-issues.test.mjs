@@ -7,7 +7,7 @@ const issue = (number, labels, extra = {}) => ({ number, title: `Issue ${number}
 describe("next-issues order (#1071)", () => {
   it("orders by priority, then features and frontend, then chores, then factory lessons", () => {
     const { queue } = buildQueue([
-      issue(1, ["factory:lesson", "priority:high"]),
+      issue(1, ["factory:lesson", "status:ready", "priority:high"]),
       issue(2, ["type:chore", "priority:high"]),
       issue(3, ["type:feature", "priority:low"]),
       issue(4, ["area:web", "type:chore", "priority:high"]),
@@ -61,6 +61,18 @@ describe("next-issues exclusions (#1071)", () => {
       excluded.map((e) => e.reason),
       ["owner:action", "status:blocked", "status:in-progress", "status:in-review", "type:epic"],
     );
+  });
+
+  it("leaves out factory lessons the owner has not approved", () => {
+    const { queue, excluded } = buildQueue([
+      issue(40, ["factory:lesson", "status:triage"]),
+      issue(41, ["factory:lesson", "status:ready"]),
+    ]);
+    assert.deepEqual(
+      queue.map((i) => i.number),
+      [41],
+    );
+    assert.deepEqual(excluded, [{ number: 40, reason: "lesson not approved" }]);
   });
 
   it("leaves out Stripe and Wave 7", () => {
@@ -134,7 +146,7 @@ describe("next-issues GitHub reads (#1071)", () => {
       if (path.includes("/issues?") && path.endsWith("page=1")) return [...page1.slice(0, 99), { number: 500, pull_request: {} }];
       if (path.includes("/issues?")) return [issue(200, ["type:feature"]), issue(201, ["type:feature"])];
       if (path.includes("/pulls?")) return [{ number: 600, body: "Closes #201", head: { ref: "feat/201-x" } }];
-      if (path.endsWith("/200/dependencies/blocked_by")) return [{ number: 7, state: "open" }, { number: 300, state: "closed" }];
+      if (path.endsWith("/200/dependencies/blocked_by")) return [{ number: 7, state: "open" }, { number: 3, state: "closed" }];
       return [];
     };
     const issues = fetchOpenIssues("o/r", { run });

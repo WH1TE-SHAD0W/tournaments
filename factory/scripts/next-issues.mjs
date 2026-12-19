@@ -9,9 +9,10 @@
 // Order: priority:high, medium, low, none; within a priority, type:feature/type:bug/area:web first,
 // then the rest (chores, docs), then factory:lesson; then the earlier wave milestone; then the
 // lower issue number. Left out: epics, owner:action, status:blocked, status:in-progress,
-// status:in-review, Stripe (#449, #450 and their children), Wave 7, issues with an open pull
+// status:in-review, factory lessons not yet approved (no status:ready), Stripe (#449, #450 and their children), Wave 7, issues with an open pull
 // request, and any issue whose
-// "Depends on:" / "Blocked by:" issues or GitHub blocked-by links are still open.
+// "Depends on:" / "Blocked by:" issues or GitHub blocked-by links are still open. If the blocked-by
+// links of an issue cannot be read, it prints a warning and judges that issue by its body alone.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -76,6 +77,7 @@ export function exclusionReason(issue, openNumbers) {
   const labels = labelNames(issue);
   const label = EXCLUDED_LABELS.find((l) => labels.includes(l));
   if (label) return label;
+  if (labels.includes("factory:lesson") && !labels.includes("status:ready")) return "lesson not approved";
   const epic = extractEpicNumber({ parent: issue.parent ?? null, body: issue.body ?? "" });
   if (STRIPE_ISSUES.has(issue.number) || STRIPE_ISSUES.has(epic) || /stripe/i.test(milestoneTitle(issue))) {
     return "Stripe";
@@ -119,6 +121,7 @@ export function buildQueue(issues) {
     });
   }
   queue.sort((a, b) => a.priority - b.priority || a.kind - b.kind || a.wave - b.wave || a.number - b.number);
+  for (const item of queue) if (!Number.isFinite(item.wave)) item.wave = null;
   excluded.sort((a, b) => a.number - b.number);
   return { queue, excluded };
 }
@@ -164,7 +167,7 @@ export function fetchOpenIssues(repo, { cwd = DEFAULT_ROOT, run = gh } = {}) {
     if (exclusionReason({ ...issue, body: "" }, new Set())) continue;
     try {
       const links = run(["api", `repos/${repo}/issues/${issue.number}/dependencies/blocked_by`], cwd) ?? [];
-      issue.blockedBy = links.filter((b) => b.state === "open" || openNumbers.has(b.number)).map((b) => b.number);
+      issue.blockedBy = links.filter((b) => b.state === "open").map((b) => b.number);
     } catch (err) {
       process.stderr.write(`warning: blocked-by links of #${issue.number} not read: ${err.message}\n`);
     }
