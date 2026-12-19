@@ -106,7 +106,7 @@ export async function seedLoadTournament(options: SeedOptions): Promise<SeedSumm
         Array.from({ length: options.tables }, (_, i) => ({
           id: `load-table-${i + 1}`,
           tournamentId,
-          label: `Stôl ${i + 1}`,
+          label: String(i + 1),
         })),
       );
 
