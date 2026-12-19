@@ -15,6 +15,7 @@ import {
   diplomaFileKey,
   diplomaPrefix,
   isValidBlobKey,
+  r2Endpoint,
   readR2Config,
   type BlobStore,
   type S3Sender,
@@ -254,6 +255,32 @@ describe('R2 settings (ADM-017 item 2)', () => {
       bucket: R2_ENV.R2_BUCKET,
     });
     expect(createBlobStoreFromEnv({ ...env, NODE_ENV: 'production' })).not.toBeNull();
+  });
+
+  it('ADM-017 AC2: R2_JURISDICTION=eu selects the EU endpoint; empty keeps the default endpoint', () => {
+    const eu = readR2Config(parseR2Env({ ...R2_ENV, R2_JURISDICTION: 'eu' }));
+    expect(eu?.jurisdiction).toBe('eu');
+    expect(r2Endpoint(eu!)).toBe(`https://${R2_ENV.R2_ACCOUNT_ID}.eu.r2.cloudflarestorage.com`);
+    expect(readR2Config(parseR2Env({ ...R2_ENV, R2_JURISDICTION: ' EU ' }))?.jurisdiction).toBe('eu');
+
+    const plain = readR2Config(parseR2Env({ ...R2_ENV, R2_JURISDICTION: '' }));
+    expect(plain?.jurisdiction).toBeUndefined();
+    expect(r2Endpoint(plain!)).toBe(`https://${R2_ENV.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`);
+    expect(createBlobStoreFromEnv({ ...parseR2Env({ ...R2_ENV, R2_JURISDICTION: 'eu' }), NODE_ENV: 'production' })).not.toBeNull();
+  });
+
+  it('ADM-017 AC2: an unknown R2_JURISDICTION stops the start, naming only the variable', () => {
+    const error = (() => {
+      try {
+        parseR2Env({ ...R2_ENV, R2_JURISDICTION: 'mars' });
+        return null;
+      } catch (caught) {
+        return caught as EnvValidationError;
+      }
+    })();
+    expect(error).toBeInstanceOf(EnvValidationError);
+    expect(error!.issues.map((i) => i.variable)).toEqual(['R2_JURISDICTION']);
+    expect(error!.message).not.toContain('mars');
   });
 
   it('ADM-017 AC2: empty values count as absent', () => {

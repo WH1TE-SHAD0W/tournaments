@@ -1,9 +1,9 @@
 /**
- * TAB-001 item 1: an event has 2 to 10 tables, each labelled with its number. One place for both limits, shared by the
+ * TAB-001 item 1: an event has 2 to 12 tables, each labelled with its number. One place for both limits, shared by the
  * server's checks and the setup screen's picker (owner request 19 Dec 2026, #1214).
  */
 export const MIN_TABLES = 2;
-export const MAX_TABLES = 10;
+export const MAX_TABLES = 12;
 
 /** The picker's number for a label: a whole number from 1 to MAX_TABLES written plainly ("3", not "03" or "Stôl 3"), else null. */
 export function tableNumberOf(label: string): number | null {

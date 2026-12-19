@@ -75,6 +75,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   A repeated request id is not counted once its first answer is stored: it is answered from that reply before the
   limiter runs. A repeat sent while the first request is still running is counted.
   2026-12-18: owner's decision (multi-tournament platform): item 4 added; its numbers settled by default, 2026-12-18.
+  2026-12-19: REG-001 has no key any more (#1226), so bots are stopped by Turnstile (REG-002) and this limit; the
+  limit itself is unchanged.
 
 ### PLT-005 Health check and uptime monitor
 - **Status:** accepted

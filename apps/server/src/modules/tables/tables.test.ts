@@ -10,8 +10,8 @@ import { registerErrorHandlers } from '../../lib/errors.js';
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
 
-describe('TAB-001 & PLT-001: Table definition, 2-10 limits, relabeling, and removal checks', () => {
-  it('TAB-001 AC1 & PLT-001: should define 2 to 10 tables, support relabeling and removal checks, with validation, idempotency, and audit', async () => {
+describe('TAB-001 & PLT-001: Table definition, 2-12 limits, relabeling, and removal checks', () => {
+  it('TAB-001 AC1 & PLT-001: should define 2 to 12 tables, support relabeling and removal checks, with validation, idempotency, and audit', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tournamentId = 'current';

@@ -143,15 +143,15 @@ describe('TAB-001 AC1: the tables panel against the real server', () => {
   });
 
   it('TAB-001 AC1: the server refuses a table beyond the maximum when another admin added the last one after the screen loaded', async () => {
-    for (let i = 1; i <= 9; i++) await addRow(String(i));
+    for (let i = 1; i <= 11; i++) await addRow(String(i));
     renderPanel();
-    await screen.findByText('9 stolov');
+    await screen.findByText('11 stolov');
     await addRow('Hala B');
-    fireEvent.click(screen.getByRole('button', { name: 'Stôl 10' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stôl 12' }));
     expect(
-      await screen.findByText('Podujatie už má 10 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.'),
+      await screen.findByText('Podujatie už má 12 stolov, nový stôl sa nepridal. Zoznam sa obnovil. Ak chcete pridať ďalší, najprv odstráňte jeden stôl.'),
     ).toBeTruthy();
-    expect(await labelsInDb()).not.toContain('10');
+    expect(await labelsInDb()).not.toContain('12');
   });
 
   it('TAB-001 AC1: a table with a waiting match (read from the real board) is selected and off before any tap, with its reason; the database keeps it', async () => {
