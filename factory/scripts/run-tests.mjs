@@ -6,15 +6,22 @@
 // and no timeout. The test files Vitest named are then run once more, one at a time. Any other
 // failure is "failed" and nothing is repeated. The record lives in the worktree's git folder, and
 // check-branch.mjs refuses an app branch whose record is not a pass for its HEAD commit.
+//
+// Worktree noise is handled without a manual step (#946): a `routeTree.gen.ts` that Vitest rewrote
+// with line-ending or end-of-line whitespace changes only is restored before the clean check and
+// after the run; in a linked worktree, every missing `node_modules` folder is linked
+// to the main checkout's; and a package with no `node_modules/vitest` gets a link to the root's.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { linkWorktreeDeps } from "./link-worktree-deps.mjs";
 
 export const CRASH_EXIT_CODES = [3221226505, -1073740791]; // 0xC0000409, as unsigned and signed
 export const RECORD_NAME = "run-tests.json";
 const TEST_FILE = /[\w./\\-]+\.test\.[cm]?[jt]sx?/g;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"); // ESC [ ... m colour codes
+export const ROUTE_TREE = "apps/web/src/routeTree.gen.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(HERE, "../..");
 
@@ -89,6 +96,75 @@ function gitOut(cwd, args) {
   return res.stdout.trim();
 }
 
+/**
+ * Restores the generated route tree when its only change is line endings or end-of-line
+ * whitespace, which Vitest's router plugin leaves behind in a worktree (#946). A real route change
+ * is left in place, so the clean check still refuses it.
+ * @returns {boolean} whether the file was restored
+ */
+export function restoreRouteTreeNoise(cwd, { log = () => {} } = {}) {
+  if (!existsSync(join(cwd, ROUTE_TREE))) return false;
+  const changed = defaultGit(cwd, ["diff", "--quiet", "--", ROUTE_TREE]);
+  if (changed.status !== 1) return false;
+  const real = defaultGit(cwd, ["diff", "--quiet", "--ignore-cr-at-eol", "--ignore-space-at-eol", "--", ROUTE_TREE]);
+  if (real.status !== 0) return false;
+  gitOut(cwd, ["checkout", "--", ROUTE_TREE]);
+  log(`restored ${ROUTE_TREE} (line-ending changes only)`);
+  return true;
+}
+
+/** The folders that may hold the root `node_modules`: this worktree, then the main checkout. */
+function rootCandidates(cwd) {
+  const roots = [cwd];
+  const common = defaultGit(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (common.status === 0 && common.stdout.trim()) roots.push(dirname(common.stdout.trim()));
+  return [...new Set(roots.map((r) => resolve(r)))];
+}
+
+/**
+ * Links `<pkg>/node_modules/vitest` to the root's Vitest when a fresh worktree has none (#946).
+ * @returns {string | null} the linked target, or null when nothing was linked
+ */
+export function ensureVitestLink(pkgDir, roots, { log = () => {} } = {}) {
+  const link = join(pkgDir, "node_modules", "vitest");
+  if (existsSync(join(link, "vitest.mjs"))) return null;
+  const found = roots.map((r) => join(r, "node_modules", "vitest")).find((t) => existsSync(join(t, "vitest.mjs")));
+  if (!found) return null;
+  // Link to the real folder: the package's node_modules may itself be a link into the main
+  // checkout, and a link through this worktree's path would dangle once the worktree is removed.
+  const target = realpathSync(found);
+  let present = false;
+  try {
+    lstatSync(link);
+    present = true;
+  } catch {
+    present = false;
+  }
+  if (present) {
+    // Something is there but broken: leave it for a person, and say what to do.
+    log(`${link} exists but has no vitest.mjs; remove it or run pnpm install`);
+    return null;
+  }
+  mkdirSync(dirname(link), { recursive: true });
+  symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+  log(`linked ${link} -> ${target}`);
+  return target;
+}
+
+/**
+ * In a linked worktree, links every missing `node_modules` folder (the root's and each package's,
+ * since web tests import server code) to the main checkout's (link-worktree-deps.mjs), so a fresh
+ * worktree needs no install (#946).
+ * @returns {string[]} the folders linked
+ */
+export function linkMissingDeps(cwd, { log = () => {}, link = linkWorktreeDeps } = {}) {
+  const [worktreeRoot, mainRoot] = rootCandidates(cwd);
+  if (!mainRoot) return [];
+  const { linked } = link({ worktreeRoot, mainRoot });
+  for (const item of linked) log(`linked ${item.target} -> ${item.source}`);
+  return linked.map((item) => item.target);
+}
+
 /** Runs vitest in the package folder with node directly, so no shell is needed on Windows. */
 export function defaultRunVitest(pkgDir, files) {
   const bin = join(pkgDir, "node_modules", "vitest", "vitest.mjs");
@@ -125,9 +201,12 @@ export function writeTestRecord(dir, record) {
  * Runs the package's suite once; repeats only the files named after a known crash.
  * @param {{ cwd?: string, pkg: string, runVitest?: typeof defaultRunVitest }} options
  */
-export function runTests({ cwd = DEFAULT_ROOT, pkg, runVitest = defaultRunVitest }) {
+export function runTests({ cwd = DEFAULT_ROOT, pkg, runVitest = defaultRunVitest, log = () => {} }) {
   if (!pkg || String(pkg).trim() === "") throw new Error("Usage: node factory/scripts/run-tests.mjs <package>");
   const pkgDir = packageDir(cwd, pkg);
+  restoreRouteTreeNoise(cwd, { log });
+  linkMissingDeps(cwd, { log });
+  ensureVitestLink(pkgDir, rootCandidates(cwd), { log });
 
   const dirty = gitOut(cwd, ["status", "--porcelain", "--untracked-files=no"]);
   if (dirty) {
@@ -136,6 +215,7 @@ export function runTests({ cwd = DEFAULT_ROOT, pkg, runVitest = defaultRunVitest
   const commit = gitOut(cwd, ["rev-parse", "HEAD"]);
 
   const first = runVitest(pkgDir, []);
+  restoreRouteTreeNoise(cwd, { log });
   const firstClass = classify({ exitCode: first.exitCode, output: first.output.replace(ANSI, "") });
   const runs = [{ files: "all", exitCode: first.exitCode, result: firstClass.result }];
   let result = firstClass.result === "passed" ? "passed" : "failed";
@@ -146,6 +226,7 @@ export function runTests({ cwd = DEFAULT_ROOT, pkg, runVitest = defaultRunVitest
     result = "passed";
     for (const file of firstClass.files) {
       const again = runVitest(pkgDir, [file]);
+      restoreRouteTreeNoise(cwd, { log });
       const againClass = classify({ exitCode: again.exitCode, output: again.output.replace(ANSI, "") });
       runs.push({ files: file, exitCode: again.exitCode, result: againClass.result });
       if (againClass.result === "passed") {
@@ -187,7 +268,11 @@ export function summaryLine(record) {
 }
 
 function main() {
-  const record = runTests({ cwd: process.cwd(), pkg: process.argv[2] });
+  const record = runTests({
+    cwd: process.cwd(),
+    pkg: process.argv[2],
+    log: (line) => process.stdout.write(`${line}\n`),
+  });
   process.stdout.write(`RESULT: ${summaryLine(record)}\n`);
   if (record.totals?.testFiles) process.stdout.write(`${record.totals.testFiles}\n`);
   if (record.totals?.tests) process.stdout.write(`${record.totals.tests}\n`);
