@@ -118,8 +118,8 @@ server is the authority; the phone uses the same functions for prompts and offli
   retirement is a played match (its sets are kept, RUL-014). 2026-12-15: implemented via #223.
 
 ### RUL-008 Group ranking order
-- **Status:** accepted
-- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
+- **Status:** implemented
+- **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`); the owner's order of 2026-12-19, items 3 and 5: #1246 (`packages/rules/src/standings.ts`, `resolveRankingCriteria`)
 - **Acceptance:**
   1. Players are ranked by matches won, then set difference, then point difference, then
      head-to-head, then total points won (every point the player won in the group's counted matches,
@@ -147,6 +147,7 @@ server is the authority; the phone uses the same functions for prompts and offli
   2026-12-19: from the gap analysis of #1246: item 3 repeats head-to-head for the players the
   mini-table leaves level and uses the matches played so far; Default under item 2 (a shorter stored
   order is completed). (settled by default, 2026-12-19)
+  2026-12-19: items 1 to 5 implemented via #1246.
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented

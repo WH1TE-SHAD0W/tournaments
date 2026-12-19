@@ -16,6 +16,10 @@ export interface BoardMatch {
   setIndex: number;
   server: 'A' | 'B';
   timeoutEndsAt: string | null;
+  /** SCO-016 item 7, TAB-006 item 1 (#1239): the cards given, by side; absent from an older server's answer. */
+  cards?: Record<'A' | 'B', { yellow: boolean; red: boolean }>;
+  /** SCO-009 item 6, TAB-006 item 1 (#1239): which player has used their timeout; absent from an older server's answer. */
+  timeoutUsed?: Record<'A' | 'B', boolean>;
   /** The match's optimistic-lock version, on the admin board only (#902). */
   version: number;
 }

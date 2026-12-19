@@ -8,6 +8,9 @@ import { TvScreen } from '../TvScreen';
 import type { PublicTable } from '../tv-api';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
 import '@/lib/i18n';
+/** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
+const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
+
 
 const tablesGet = vi.fn();
 const standingsGet = vi.fn();
@@ -105,7 +108,7 @@ function card(table: PublicTable, live?: LiveScore) {
 const rows = (el: HTMLElement) =>
   Array.from(el.querySelectorAll('.tv-player-row')).map((row) => [
     row.querySelector('.tv-player-name')?.textContent,
-    row.querySelector('strong')?.textContent ?? null,
+    row.querySelector('.tv-row-points')?.textContent ?? null,
   ]);
 
 beforeEach(() => {
@@ -146,16 +149,28 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
     ]);
     const sets = el.querySelector('.tv-set-history') as HTMLElement;
     expect(within(sets).getByText('SETY')).toBeTruthy();
-    expect(sets.querySelector('strong')?.textContent).toBe('1 : 0');
+    expect(setsOf(el)).toBe('1 : 0');
     expect(within(sets).queryByText('Zatiaľ bez ukončeného setu')).toBeNull();
     expect(within(el).getByText('SET PREBIEHA')).toBeTruthy();
     expect(el.className).toContain('tv-active-session');
   });
 
+  it("DSH-007 AC2 (#1250): each player's row shows their sets won beside their points; the history row has no separate total", () => {
+    const el = card(inPlay());
+    const rowsEl = Array.from(el.querySelectorAll('.tv-player-row'));
+    expect(rowsEl.map((r) => [r.querySelector('.tv-row-sets')?.textContent, r.querySelector('.tv-row-points')?.textContent])).toEqual([
+      ['1', '7'],
+      ['0', '5'],
+    ]);
+    expect(rowsEl[0]!.querySelector('.tv-row-score')?.getAttribute('aria-label')).toBe('Sety 1, body 7');
+    expect(el.querySelector('.tv-score-head')?.textContent).toBe('SETYBODY');
+    expect(el.querySelector('.tv-set-history > strong')).toBeNull();
+  });
+
   it('DSH-007 AC2: before the first set ends the sets row says no set is finished yet', () => {
     const el = card(inPlay({ sets: [0, 0], points: [0, 0], setIndex: 0 }));
     expect(within(el).getByText('Zatiaľ bez ukončeného setu')).toBeTruthy();
-    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('0 : 0');
+    expect(setsOf(el)).toBe('0 : 0');
     expect(rows(el)).toEqual([
       ['Mária Kováčová', '0'],
       ['Lucia Szabová', '0'],
@@ -164,20 +179,20 @@ describe('DSH-007 AC2: one card per table with label, status, players, sets won 
 
   it('DSH-007 AC2: a set won moves the sets won and the live score wins over the read', () => {
     const el = card(inPlay(), score({ sets: [2, 0], points: [0, 0], setIndex: 2 }));
-    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('2 : 0');
+    expect(setsOf(el)).toBe('2 : 0');
     expect(rows(el).map((row) => row[1])).toEqual(['0', '0']);
     expect(within(el).getByText('SET PREBIEHA')).toBeTruthy();
   });
 
   it('DSH-007 AC2: a live score of another match is ignored', () => {
     const el = card(inPlay(), score({ match: 'm-other', sets: [2, 2], points: [10, 10] }));
-    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0');
+    expect(setsOf(el)).toBe('1 : 0');
     expect(rows(el).map((row) => row[1])).toEqual(['7', '5']);
   });
 
   it('DSH-007 AC2: a finished match shows the final sets and that the match is over, no longer highlighted', () => {
     const el = card(inPlay(), score({ sets: [3, 1], points: [11, 8], setIndex: 3 }));
-    expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('3 : 1');
+    expect(setsOf(el)).toBe('3 : 1');
     expect(within(el).getByText('ZÁPAS UKONČENÝ')).toBeTruthy();
     expect(within(el).queryByText('SET PREBIEHA')).toBeNull();
     expect(el.className).not.toContain('tv-active-session');
@@ -317,7 +332,7 @@ describe('DSH-007 AC2 on the TV screen: live from the table channel, errors hand
   it('DSH-007 AC2: a score event that wins a set moves the sets and points on the card', async () => {
     const { queryClient } = renderTab(<TvScreen />);
     const el = (await screen.findAllByRole('article'))[0];
-    await waitFor(() => expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 0'));
+    await waitFor(() => expect(setsOf(el)).toBe('1 : 0'));
     act(() => {
       queryClient.setQueryData<LiveTableEntry>(liveKeys.table('t1'), { seq: 4, score: score({ points: [10, 5] }) });
     });
@@ -327,7 +342,7 @@ describe('DSH-007 AC2 on the TV screen: live from the table channel, errors hand
         score: score({ sets: [2, 0], points: [0, 0], setIndex: 2 }),
       });
     });
-    await waitFor(() => expect(el.querySelector('.tv-set-history strong')?.textContent).toBe('2 : 0'));
+    await waitFor(() => expect(setsOf(el)).toBe('2 : 0'));
     expect(rows(el).map((row) => row[1])).toEqual(['0', '0']);
   });
 

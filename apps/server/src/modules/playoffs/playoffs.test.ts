@@ -134,21 +134,21 @@ describe('BRK-002 AC1: qualifiers per group and for the division', () => {
   });
 
   it('BRK-002 Default: a withdrawal removes a tie inside a group, and a whole group withdrawn sends nobody', async () => {
-    const settings = JSON.stringify({ tiebreakOrder: ['matches_won'] });
     await withApp(async ({ db, get }) => {
-      await seedBase(db, { settings, mode: 'per_group', count: 1, tieDecider: 'sets_diff' });
+      await seedBase(db, { mode: 'per_group', count: 1, tieDecider: 'sets_diff' });
       const p = await addPlayers(db, ['x', 'w', 'y']);
       const a = await addPlayers(db, ['a']);
       await addGroup(db, 'ga', [a.a!, p.x!, p.w!, p.y!]);
-      // wins: a 2 (x, w), x 2 (w, y), w 1 (y), y 1 (a): a and x are level on wins at the top
-      await beat(db, 'ga', a.a!, p.x!); await beat(db, 'ga', a.a!, p.w!); await beat(db, 'ga', p.x!, p.w!); await beat(db, 'ga', p.x!, p.y!); await beat(db, 'ga', p.w!, p.y!);
-      const ymatch = await beat(db, 'ga', p.y!, a.a!);
+      // a > x > w > a, every set 11-5, and each of them beats y: a, x and w are level on every criterion (RUL-008), a tie at the top
+      await beat(db, 'ga', a.a!, p.x!); await beat(db, 'ga', p.x!, p.w!); await beat(db, 'ga', p.w!, a.a!);
+      await beat(db, 'ga', p.x!, p.y!); await beat(db, 'ga', p.w!, p.y!);
+      const ymatch = await beat(db, 'ga', a.a!, p.y!);
       const before = (await get('d1/qualifiers')).body;
       expect(before.status).toBe('ties_to_settle');
-      expect(before.groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 2, heldBack: true });
-      // A withdraws: his last match becomes a walkover for Y, and the tie at the top is gone: X goes through
+      expect(before.groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 3, heldBack: true });
+      // A withdraws: his match against Y becomes a walkover for Y, and the tie at the top is gone: X beat W, so X goes through
       await db.update(players).set({ status: 'withdrawn' }).where(eq(players.id, a.a!));
-      await db.update(matches).set({ status: 'walkover' }).where(eq(matches.id, ymatch));
+      await db.update(matches).set({ status: 'walkover', winnerId: p.y! }).where(eq(matches.id, ymatch));
       await db.delete(games).where(eq(games.matchId, ymatch));
       const after = (await get('d1/qualifiers')).body;
       expect(after.status).toBe('settled');
@@ -273,26 +273,31 @@ describe('BRK-002 AC1 / RUL-010: ties', () => {
     });
   });
 
-  it("BRK-002 AC1 / RUL-010 AC4: the division's criterion is tried first inside a group; what it separates is settled", async () => {
-    // The group ranking here uses only wins, so the cycle x > y > z > x stays a tie. The division's own
-    // criterion points difference separates x (+16) from y and z (-8 each); set difference separates
-    // nothing (every one of them is 0), so that tie stays and is held back.
+  it("BRK-002 AC1 / RUL-010 AC4: the division's criterion is tried on what the group ranking leaves level; what stays level is held back", async () => {
+    // Since RUL-008 completes every stored order (item 2 Default), the group ranking always holds set and point difference and
+    // head-to-head, so the division's criterion is only tried on what all of them leave level. The cycle x > y > z > x with
+    // every set 11-5 is level on all of them: neither criterion separates it, and the tie is held back.
     const settings = JSON.stringify({ tiebreakOrder: ['matches_won'] });
     for (const tieDecider of ['points_diff', 'sets_diff'] as const) {
       await withApp(async ({ db, get }) => {
         await seedBase(db, { settings, mode: 'per_group', count: 1, tieDecider });
         const p = await addPlayers(db, ['x', 'y', 'z']);
         await addGroup(db, 'ga', [p.x!, p.y!, p.z!]);
+        await beat(db, 'ga', p.x!, p.y!); await beat(db, 'ga', p.y!, p.z!); await beat(db, 'ga', p.z!, p.x!);
+        const { body } = await get('d1/qualifiers');
+        expect(body.status).toBe('ties_to_settle');
+        expect(body.groupTies[0]).toMatchObject({ positionFrom: 1, positionTo: 3, heldBack: true });
+      });
+      // RUL-008 item 2 Default: a stored order of wins alone is completed, so a cycle that point difference separates is no tie.
+      await withApp(async ({ db, get }) => {
+        await seedBase(db, { settings, mode: 'per_group', count: 1, tieDecider });
+        const p = await addPlayers(db, ['x', 'y', 'z']);
+        await addGroup(db, 'ga', [p.x!, p.y!, p.z!]);
         await beat(db, 'ga', p.x!, p.y!, [[11, 1], [11, 1]]); await beat(db, 'ga', p.y!, p.z!, [[11, 5], [11, 5]]); await beat(db, 'ga', p.z!, p.x!, [[11, 9], [11, 9]]);
         const { body } = await get('d1/qualifiers');
-        if (tieDecider === 'points_diff') {
-          expect(body.status).toBe('settled');
-          expect(ids(body.qualifiers)).toEqual([p.x]);
-          expect(body.groupTies).toEqual([]);
-        } else {
-          expect(body.status).toBe('ties_to_settle');
-          expect(body.groupTies[0]).toMatchObject({ heldBack: true });
-        }
+        expect(body.status).toBe('settled');
+        expect(ids(body.qualifiers)).toEqual([p.x]);
+        expect(body.groupTies).toEqual([]);
       });
     }
   });

@@ -60,7 +60,7 @@ test.describe('DSH-002 AC1: the Tables tab', () => {
     await expect(first).toContainText('NAŽIVO');
     await expect(first).toContainText('Mária Kováčová');
     await expect(first).toContainText('Peter Novák');
-    await expect(first).toContainText('SET 2 · 7 : 5');
+    await expect(first.locator('.table-points')).toHaveText(['7', '5']);
     await expect(first.locator('.table-next')).toContainText('Ján Horváth');
     await expect(first.locator('.table-next')).toContainText('VYHLÁSENÝ');
 
@@ -86,9 +86,9 @@ test.describe('DSH-002 AC1: the Tables tab', () => {
     await serve(page, current);
     await page.goto('/t/e2e/tables');
     const first = card(page, 'STÔL 1');
-    await expect(first).toContainText('SET 2 · 7 : 5');
+    await expect(first.locator('.table-points')).toHaveText(['7', '5']);
 
     current.body = tables([8, 5]);
-    await expect(first).toContainText('SET 2 · 8 : 5', { timeout: 10_000 });
+    await expect(first.locator('.table-points')).toHaveText(['8', '5'], { timeout: 10_000 });
   });
 });
