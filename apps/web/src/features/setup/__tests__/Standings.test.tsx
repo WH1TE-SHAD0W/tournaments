@@ -161,11 +161,11 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     await waitFor(() => expect(moveUp('Rozdiel setov')).toBeTruthy());
     fireEvent.click(moveUp('Rozdiel setov'));
     expect(orderItems()[0]).toMatch(/Rozdiel setov/);
-    expect(orderItems()[4]).toMatch(/Rozhodnutie správcu alebo žreb/);
+    expect(orderItems()[5]).toMatch(/Rozhodnutie správcu alebo žreb/);
     fireEvent.click(save());
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[0].body).toEqual({
-      settings: { tiebreakOrder: ['set_diff', 'matches_won', 'point_diff', 'head_to_head'] },
+      settings: { tiebreakOrder: ['set_diff', 'matches_won', 'point_diff', 'head_to_head', 'points_won'] },
       expectedVersion: 'v1',
     });
   });
@@ -175,7 +175,7 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     renderPanel();
     await waitFor(() => expect(moveUp('Počet výhier')).toBeTruthy());
     expect(moveUp('Počet výhier')).toBeDisabled();
-    expect(moveDown('Vzájomný zápas')).toBeDisabled();
+    expect(moveDown('Získané body spolu')).toBeDisabled();
   });
 
   it('RUL-008 AC2: a refused save (another admin changed the tournament) says so and keeps the typed order and points', async () => {
@@ -216,7 +216,7 @@ describe('RUL-007 and RUL-008: the standings settings panel on the setup screen'
     fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
     await waitFor(() => expect(notice()).toBe('Body a poradie sú uložené.'));
     expect(server.patches[1].requestId).toBe(server.patches[0].requestId);
-    expect(server.stored.settings.tiebreakOrder).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head']);
+    expect(server.stored.settings.tiebreakOrder).toEqual(['set_diff', 'matches_won', 'point_diff', 'head_to_head', 'points_won']);
   });
 
   it('RUL-007 AC2: a failed load shows the load error and no points or order, never default values', async () => {

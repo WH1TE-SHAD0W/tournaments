@@ -121,23 +121,31 @@ function TableCard({ view, now }: { view: TableCardView; now: number }) {
       )}
       {current ? (
         <div className={`table-current ${timeoutLeft !== null ? 'table-current-timeout' : ''}`} data-match-id={current.matchId}>
+          {/* DSH-002 item 1 (#1250): a scoreboard row per player, the sets won beside the points of the set in play. */}
+          <div className="table-score-head" aria-hidden="true">
+            <span>{t('tables.setsCaption')}</span>
+            <span>{t('tables.pointsCaption')}</span>
+          </div>
           <div className="table-match-player">
             <span>
               {current.playerA ?? t('match.unknownPlayer')}
               <PlayerMarks marks={current.marksA} />
             </span>
-            <strong>{current.setsA}</strong>
+            <span className="table-score" aria-label={t('tables.scoreLabel', { sets: current.setsA, points: current.pointsA })}>
+              <strong className="table-sets">{current.setsA}</strong>
+              <strong className="table-points">{current.pointsA}</strong>
+            </span>
           </div>
           <div className="table-match-player muted-player">
             <span>
               {current.playerB ?? t('match.unknownPlayer')}
               <PlayerMarks marks={current.marksB} />
             </span>
-            <strong>{current.setsB}</strong>
+            <span className="table-score" aria-label={t('tables.scoreLabel', { sets: current.setsB, points: current.pointsB })}>
+              <strong className="table-sets">{current.setsB}</strong>
+              <strong className="table-points">{current.pointsB}</strong>
+            </span>
           </div>
-          <span className="table-set">
-            {t('tables.set', { set: current.setNumber, a: current.pointsA, b: current.pointsB })}
-          </span>
         </div>
       ) : (
         <div className="available-table">

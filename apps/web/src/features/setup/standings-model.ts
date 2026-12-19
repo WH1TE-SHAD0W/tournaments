@@ -4,16 +4,22 @@
  * (`standingsPointsSchema`, `rankingCriterionEnum`); the server stays the check.
  */
 
-/** The four criteria the server accepts, in its default order. The admin's decision or a draw is not one of them: it always comes last. */
-export const RANKING_CRITERIA = ['matches_won', 'set_diff', 'point_diff', 'head_to_head'] as const;
-export type RankingCriterion = (typeof RANKING_CRITERIA)[number];
+import { RANKING_CRITERIA, resolveRankingCriteria, type RankingCriterion } from '@tournaments/rules';
+
+/**
+ * The criteria the server accepts, in their default order (RUL-008 item 1). The admin's decision or a draw is not one of
+ * them: it always comes last.
+ */
+export { RANKING_CRITERIA };
+export type { RankingCriterion };
 
 export interface StandingsSettings {
   winPoints: number;
   playedLossPoints: number;
   walkoverLossPoints: number;
   tiebreakOrder: RankingCriterion[];
-  /** True when the stored order named only some criteria: the screen shows all four, and the next save writes all four. */
+  /** True when the stored order left out some criteria: the screen shows the full list the server ranks by, and the next save
+   *  writes it. */
   orderPartial: boolean;
 }
 
@@ -31,7 +37,7 @@ export const DEFAULT_STANDINGS: StandingsSettings = {
   winPoints: 2,
   playedLossPoints: 1,
   walkoverLossPoints: 0,
-  tiebreakOrder: [...RANKING_CRITERIA],
+  tiebreakOrder: resolveRankingCriteria(null),
   orderPartial: false,
 };
 
@@ -42,17 +48,14 @@ export function standingsOf(settings: unknown): StandingsSettings {
   const record = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
   const points = record.standingsPoints && typeof record.standingsPoints === 'object' ? (record.standingsPoints as Record<string, unknown>) : {};
   const whole = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
-  // The server takes any list of the criteria (RUL-008 AC2), and ranks by the list it holds. A list that names only some of
-  // them keeps its stored order, with the missing criteria after it, so the screen shows the order in use. A list with an
+  // The server takes any list of the criteria (RUL-008 AC2) and ranks by the full list `resolveRankingCriteria` makes of it
+  // (a shorter list is completed in the default order), so the screen shows that list. A list with an
   // unknown or repeated value is not a valid order: the default is shown.
   const order = Array.isArray(record.tiebreakOrder) ? record.tiebreakOrder : null;
-  const valid = order !== null && order.every(isCriterion) && new Set(order).size === order.length;
+  const valid = order !== null && order.length > 0 && order.every(isCriterion) && new Set(order).size === order.length;
   const stored = valid ? (order as RankingCriterion[]) : null;
-  const tiebreakOrder =
-    stored === null
-      ? [...DEFAULT_STANDINGS.tiebreakOrder]
-      : [...stored, ...RANKING_CRITERIA.filter((criterion) => !stored.includes(criterion))];
-  const orderPartial = stored !== null && stored.length < RANKING_CRITERIA.length;
+  const tiebreakOrder = resolveRankingCriteria(stored);
+  const orderPartial = stored !== null && (stored.length !== tiebreakOrder.length || stored.some((c, i) => c !== tiebreakOrder[i]));
   return {
     winPoints: whole(points.winPoints, DEFAULT_STANDINGS.winPoints),
     playedLossPoints: whole(points.playedLossPoints, DEFAULT_STANDINGS.playedLossPoints),

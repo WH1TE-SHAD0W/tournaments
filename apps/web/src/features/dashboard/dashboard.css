@@ -252,6 +252,11 @@
 .table-current { display: flex; flex-direction: column; gap: 6px; }
 .table-match-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
 .table-match-player strong { color: var(--primary); font: 700 12px 'Geist Mono', monospace; }
+/* DSH-002 item 1 (#1250): the sets won and the points side by side on each player's row, under small captions. */
+.table-score, .table-score-head { display: inline-grid; grid-template-columns: repeat(2, 34px); justify-items: center; flex-shrink: 0; }
+.table-score-head { align-self: flex-end; margin-bottom: -4px; color: var(--muted-foreground); font: 600 7px 'Geist Mono', monospace; letter-spacing: .06em; }
+.table-match-player .table-points { color: var(--foreground); }
+.muted-player .table-points { color: var(--muted-foreground); }
 .muted-player { color: var(--muted-foreground); }
 .table-set { color: var(--muted-foreground); font: 600 9px 'Geist Mono', monospace; letter-spacing: .04em; }
 .available-table { min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted-foreground); font-size: 11px; }
@@ -287,6 +292,5 @@
 .table-timeout-view .table-set svg { width: 13px; height: 13px; color: var(--primary); }
 .table-timeout-left { color: var(--primary); font: 750 22px 'Geist Mono', monospace; }
 .table-timeout-who { flex-basis: 100%; font-weight: 650; }
-/* While the view shows, the score below it grows so it stays readable (not shrunk away): the sets and the set line. */
+/* While the view shows, the score below it grows so it stays readable (not shrunk away): the sets and the points. */
 .table-current-timeout .table-match-player strong { font-size: 18px; }
-.table-current-timeout .table-set { color: var(--foreground); font-size: 14px; }

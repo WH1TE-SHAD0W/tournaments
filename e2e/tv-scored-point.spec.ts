@@ -301,8 +301,8 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
     const rows = card.locator('.tv-player-row');
     await expect(rows.nth(0)).toContainText(head!.playerA.name);
     await expect(rows.nth(1)).toContainText(head!.playerB.name);
-    await expect(rows.nth(0).locator('strong')).toHaveText('0');
-    await expect(rows.nth(1).locator('strong')).toHaveText('0');
+    await expect(rows.nth(0).locator('.tv-row-points')).toHaveText('0');
+    await expect(rows.nth(1).locator('.tv-row-points')).toHaveText('0');
     // DSH-007 item 2 (#1102): the card's stage line names the group of the match in play, and each queued game's too.
     await expect(card.locator('.tv-court-footer .tv-court-stage')).toHaveText(/^Skupina \S+$/);
     await expect(card.locator('.tv-card-upnext .tv-queue-row .tv-queue-meta').first()).toHaveText(/^Skupina \S+$/);
@@ -325,8 +325,8 @@ test.describe('DSH-007 and LIV-001: a scored point on the TV card', () => {
       const tap = (await referee(request, s, head!.id, 'tap', { version, seq, player })) as { tap: { version: number; seq: number } };
       version = tap.tap.version;
       seq = tap.tap.seq;
-      await expect(rows.nth(0).locator('strong')).toHaveText(wantA, { timeout: 2_000 });
-      await expect(rows.nth(1).locator('strong')).toHaveText(wantB, { timeout: 2_000 });
+      await expect(rows.nth(0).locator('.tv-row-points')).toHaveText(wantA, { timeout: 2_000 });
+      await expect(rows.nth(1).locator('.tv-row-points')).toHaveText(wantB, { timeout: 2_000 });
     }
     expect(socketClosed, 'the live socket stayed open').toBe(false);
 

@@ -398,7 +398,7 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   await expect(card).toContainText('NAŽIVO', { timeout: 30_000 });
   await expect(card).toContainText(match.playerA.name);
   await expect(card).toContainText(match.playerB.name);
-  await expect(card).toContainText('SET 1 · 0 : 0');
+  await expect(card.locator('.table-points')).toHaveText(['0', '0']);
   await expect(row).toHaveAttribute('data-status', 'in_play', { timeout: 30_000 });
   await expect(tabs.groups.page.locator('.standings-row')).toHaveCount(NAMES.length, { timeout: 30_000 });
   for (const name of NAMES) await expect(cells(name).nth(1)).toHaveText('0');
@@ -411,7 +411,7 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
   ];
   for (const [player, a, b] of points) {
     await scorer.tap(player);
-    await expect(card).toContainText(`SET 1 · ${a} : ${b}`, { timeout: within });
+    await expect(card.locator('.table-points')).toHaveText([String(a), String(b)], { timeout: within });
   }
 
   // Player A takes the set 11:1; once it is confirmed, Matches lists it as a finished set and Tables opens set 2.
@@ -420,11 +420,12 @@ async function followOneMatch(tabs: Awaited<ReturnType<typeof openTabs>>, scorer
     expect(tap.setFinished).toBe(a === 11);
   }
   expect(await scorer.confirmSet(), 'one set does not win the match').toBe(false);
-  await expect(card).toContainText('SET 2 · 0 : 0', { timeout: within });
+  await expect(card.locator('.table-sets')).toHaveText(['1', '0'], { timeout: within });
+  await expect(card.locator('.table-points')).toHaveText(['0', '0'], { timeout: within });
   await expect(scoresA.first()).toHaveText('11', { timeout: within });
   await expect(scoresB.first()).toHaveText('1', { timeout: within });
   await scorer.tap('B');
-  await expect(card).toContainText('SET 2 · 0 : 1', { timeout: within });
+  await expect(card.locator('.table-points')).toHaveText(['0', '1'], { timeout: within });
 
   // Player A wins every set needed (best of 3, 5 or 7: the server says when the match is won) and the match is
   // finished; the Groups standings then count it.

@@ -132,6 +132,30 @@ function TvFinishedSets({ games }: { games: CurrentMatch['games'] }) {
 }
 
 /**
+ * DSH-007 item 2 (#1250): the scoreboard on each player's row, the sets won (accent) beside the points of the set in
+ * play, under the small "SETY" / "BODY" captions of `TvScoreHead`.
+ */
+function TvRowScore({ sets, points }: { sets: number; points: number }) {
+  const { t } = useTranslation('tv');
+  return (
+    <span className="tv-row-score" aria-label={t('table.scoreLabel', { sets, points })}>
+      <strong className="tv-row-sets">{sets}</strong>
+      <strong className="tv-row-points">{points}</strong>
+    </span>
+  );
+}
+
+function TvScoreHead() {
+  const { t } = useTranslation('tv');
+  return (
+    <div className="tv-score-head" aria-hidden="true">
+      <span>{t('table.sets')}</span>
+      <span>{t('table.points')}</span>
+    </div>
+  );
+}
+
+/**
  * One table on the TV (DSH-007 item 2), ported from the prototype's `LiveTvMode` card: the label and the match
  * format, both full names with the points of the set in play, the sets won ("SETY … 1 : 0") and the status
  * ("SET PREBIEHA" / "ZÁPAS UKONČENÝ"). The live score of the table's channel wins over the read when it is for the
@@ -245,23 +269,20 @@ export function TvTableCard({
           {pill && <span className="tv-game-pill">{pill}</span>}
         </div>
         <TvTimeoutView leftMs={timeoutLeft} name={who} />
+        <TvScoreHead />
         <div className="tv-player-row">
           <span className="tv-player-name">
             {nameFirst ?? t('table.unknownPlayer')}
             <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
           </span>
-          <strong>{pointsFirst}</strong>
+          <TvRowScore sets={setsFirst} points={pointsFirst} />
         </div>
         <div className="tv-player-row">
           <span className="tv-player-name">
             {nameSecond ?? t('table.unknownPlayer')}
             <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
           </span>
-          <strong>{pointsSecond}</strong>
-        </div>
-        <div className="tv-set-history">
-          <span>{t('table.sets')}</span>
-          <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
+          <TvRowScore sets={setsSecond} points={pointsSecond} />
         </div>
         {nextGames}
       </article>
@@ -279,25 +300,25 @@ export function TvTableCard({
         <span>{label}</span>
         {pill && <span className="tv-game-pill">{pill}</span>}
       </div>
+      <TvScoreHead />
       <div className="tv-player-row">
         <span className="tv-player-name">
           {nameFirst ?? t('table.unknownPlayer')}
           <PlayerMarks marks={marksFirst} showTimeout={showTimeoutIcon} />
         </span>
-        <strong>{pointsFirst}</strong>
+        <TvRowScore sets={setsFirst} points={pointsFirst} />
       </div>
       <div className="tv-player-row">
         <span className="tv-player-name">
           {nameSecond ?? t('table.unknownPlayer')}
           <PlayerMarks marks={marksSecond} showTimeout={showTimeoutIcon} />
         </span>
-        <strong>{pointsSecond}</strong>
+        <TvRowScore sets={setsSecond} points={pointsSecond} />
       </div>
       <div className="tv-set-history">
         <span>{t('table.sets')}</span>
         <TvFinishedSets games={games} />
         {games.length === 0 && setsFirst + setsSecond === 0 && <i>{t('table.noFinishedSet')}</i>}
-        <strong>{t('table.setsValue', { a: setsFirst, b: setsSecond })}</strong>
       </div>
       <div className="tv-court-footer">
         {stage && <span className="tv-court-stage">{stage}</span>}
