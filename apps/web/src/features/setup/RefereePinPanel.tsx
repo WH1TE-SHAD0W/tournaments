@@ -227,7 +227,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             </small>
           </label>
         </div>
-        <div className="admin-pin-tools">
+        <div className="admin-pin-tools admin-setup-pin-actions">
           <button
             className="admin-secondary-button"
             type="button"
@@ -252,13 +252,30 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             <RefreshCw aria-hidden="true" />
             {t(`${copy}.generate`)}
           </button>
+          {/* ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup. Item 11 f:
+              it wraps with the two buttons above as one group, every line centred. */}
+          {!confirming && (
+            pinSet ? (
+              <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
+                <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy} aria-describedby={`${ids}-warning`}>
+                  {pending ? t(`${copy}.saving`) : t(`${copy}.change`)}
+                  <Check aria-hidden="true" />
+                </button>
+              </PinChangeWarning>
+            ) : (
+              <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
+                {pending ? t(`${copy}.saving`) : t(`${copy}.save`)}
+                <Check aria-hidden="true" />
+              </button>
+            )
+          )}
         </div>
         {problem && (
           <p id={`${ids}-error`} className="admin-field-error" role="alert">
             {t(`${copy}.validation.${problem}`)}
           </p>
         )}
-        {confirming ? (
+        {confirming && (
           <div className="admin-notice admin-notice-warning" role="group" aria-label={t(`${copy}.confirmText`)}>
             <p id={`${ids}-question`} role="alert">
               {t(`${copy}.confirmText`)}
@@ -278,21 +295,6 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
               {t(`${copy}.cancel`)}
             </button>
           </div>
-        ) : (
-          // ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup.
-          pinSet ? (
-            <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
-              <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy} aria-describedby={`${ids}-warning`}>
-                {pending ? t(`${copy}.saving`) : t(`${copy}.change`)}
-                <Check aria-hidden="true" />
-              </button>
-            </PinChangeWarning>
-          ) : (
-            <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
-              {pending ? t(`${copy}.saving`) : t(`${copy}.save`)}
-              <Check aria-hidden="true" />
-            </button>
-          )
         )}
       </form>
     </section>
