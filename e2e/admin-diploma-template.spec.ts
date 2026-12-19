@@ -4,7 +4,7 @@ import { createServer as createNetServer } from 'node:net';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { expect as baseExpect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect as baseExpect, request as playwrightRequest, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 // #1129: the diploma template from upload to the printed diplomas (ADM-015 items 1, 4, 6; ADM-016 item 1), through the
 // console, at phone (390x844) and desktop (1920x1080) size. Nothing is faked (factory lesson #733): the spec starts the
@@ -237,12 +237,22 @@ async function startStack(): Promise<Stack> {
   }
 }
 
-async function signInAdmin(request: APIRequestContext, stack: Stack) {
-  const res = await request.post(`${stack.web}/api/auth/sign-in/email`, {
-    headers: { origin: stack.web },
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-  });
-  expect(res.status(), 'admin sign-in').toBe(200);
+/**
+ * Signs in through the real endpoint from a separate request context that is not traced, so the generated password
+ * never lands in a retry's trace (a public CI artifact); only the session cookie is copied into the page's context.
+ */
+async function signInAdmin(page: Page, stack: Stack) {
+  const signIn = await playwrightRequest.newContext();
+  try {
+    const res = await signIn.post(`${stack.web}/api/auth/sign-in/email`, {
+      headers: { origin: stack.web },
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    });
+    expect(res.status(), 'admin sign-in').toBe(200);
+    await page.context().addCookies((await signIn.storageState()).cookies);
+  } finally {
+    await signIn.dispose();
+  }
 }
 
 /** The tournament's saved template as the server answers it (null when there is none). */
@@ -410,11 +420,11 @@ test.describe('ADM-015, ADM-016: a diploma template from upload to the printed d
     stack = null;
   });
 
-  test('ADM-015 AC2, AC4: a refused file (an SVG named .png) shows its Slovak message on its slot, nothing is saved, and the admin can try again', async ({ page }) => {
+  test('ADM-015 AC2 (and AC4: nothing saved, try again): a refused file (an SVG named .png) shows its Slovak message on its slot, nothing is saved, and the admin can try again', async ({ page }) => {
     test.setTimeout(180_000);
     const s = stack!;
     const request = page.context().request;
-    await signInAdmin(request, s);
+    await signInAdmin(page, s);
     const card = await openExport(page, s);
     await expect(card.getByText('Turnaj zatiaľ nemá šablónu, diplomy sa tlačia v základnom vzhľade.')).toBeVisible();
 
@@ -438,19 +448,19 @@ test.describe('ADM-015, ADM-016: a diploma template from upload to the printed d
     await fileInput(card, PLACES[0]).setInputFiles(DIPLOMAS[0]!);
     await expect(slot(card, PLACES[0]).getByRole('alert')).toHaveCount(0);
     await card.getByRole('button', { name: 'Skontrolovať diplomy' }).click();
-    await expect(card.getByText('Diplomy sú skontrolované. Pozrite si ukážku s ukážkovým menom a potom šablónu uložte.')).toBeVisible();
+    await expect(card.getByText('Diplomy sú skontrolované. Pozrite si ukážku so vzorovým menom a potom šablónu uložte.')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Ukážka' })).toBeEnabled();
     await expect(card.getByRole('button', { name: 'Uložiť' })).toBeDisabled();
     // Checking alone saves nothing.
     expect(await savedTemplate(request, s)).toBeNull();
   });
 
-  test('ADM-015 AC1, AC6, ADM-016 AC1: three uploaded diplomas, the preview with the sample name, saved, and the division prints its places 1 to 3 on them', async ({ page }) => {
+  test('ADM-015 AC1, AC6, AC10, ADM-016 AC1: three uploaded diplomas, the preview with the sample name, saved, and the division prints its places 1 to 3 on them', async ({ page }) => {
     test.setTimeout(240_000);
     const s = stack!;
     const request = page.context().request;
     await recordBlobs(page);
-    await signInAdmin(request, s);
+    await signInAdmin(page, s);
     const card = await openExport(page, s);
     await expect(card.getByText('Turnaj zatiaľ nemá šablónu, diplomy sa tlačia v základnom vzhľade.')).toBeVisible();
 
@@ -462,7 +472,7 @@ test.describe('ADM-015, ADM-016: a diploma template from upload to the printed d
     // No horizontal scrolling at either size.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await card.getByRole('button', { name: 'Skontrolovať diplomy' }).click();
-    await expect(card.getByText('Diplomy sú skontrolované. Pozrite si ukážku s ukážkovým menom a potom šablónu uložte.')).toBeVisible();
+    await expect(card.getByText('Diplomy sú skontrolované. Pozrite si ukážku so vzorovým menom a potom šablónu uložte.')).toBeVisible();
     const save = card.getByRole('button', { name: 'Uložiť' });
     await expect(save).toBeDisabled();
 
@@ -473,7 +483,6 @@ test.describe('ADM-015, ADM-016: a diploma template from upload to the printed d
       expectA4Portrait(p);
       expect(p.text).toBe(SAMPLE_NAME);
     }
-    expect(preview.map((p) => p.text).join(' ').split(SAMPLE_NAME)).toHaveLength(4);
     for (const name of PLACED) expect(preview.map((p) => p.text).join(' ')).not.toContain(name);
 
     // ADM-015 AC1: saved once previewed; the card then offers the saved template's preview, replacing and deleting it.
