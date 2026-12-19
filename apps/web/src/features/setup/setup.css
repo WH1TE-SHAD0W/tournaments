@@ -122,3 +122,24 @@
 .admin-setup .admin-icon-button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--background); }
 .admin-setup .admin-icon-button:disabled { cursor: not-allowed; opacity: .5; }
 .admin-setup .admin-icon-button svg { width: 15px; height: 15px; }
+
+/* ADM-002 item 6 (#1281): the panel under the pointer gets the title card's gradient (lifecycle.css, admin-setup-hero),
+   starting from a dark green (--setup-panel-hover, theme.css) instead of the orange. The lifecycle panel holds the title
+   card and keeps its own look. A panel with keyboard focus inside gets it too, but the hovered panel wins, so at most one
+   is green. Touch screens get nothing (hover: hover). The start colour is a registered property so the gradient fades. */
+@property --admin-panel-tint { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@media (hover: hover) {
+  .admin-setup .admin-panel:not(.admin-setup-lifecycle) {
+    --admin-panel-tint: var(--surface);
+    background: linear-gradient(110deg, var(--admin-panel-tint), var(--surface) 55%);
+    transition: --admin-panel-tint 150ms ease;
+  }
+  .admin-setup .admin-panel:not(.admin-setup-lifecycle):hover,
+  .admin-setup .admin-panel:not(.admin-setup-lifecycle):has(:focus-visible) { --admin-panel-tint: var(--setup-panel-hover); }
+  .admin-setup:has(.admin-panel:not(.admin-setup-lifecycle):hover) .admin-panel:not(.admin-setup-lifecycle):not(:hover) {
+    --admin-panel-tint: var(--surface);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .admin-setup .admin-panel:not(.admin-setup-lifecycle) { transition: none; }
+}

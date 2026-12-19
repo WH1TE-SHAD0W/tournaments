@@ -18,6 +18,10 @@ venue and date, the tables (see `admin-tables.md`), the shared referee PIN and t
 On a wide screen the referee PIN panel and the buffet PIN panel sit side by side, the referee PIN on the left; on a
 phone the buffet PIN panel comes below.
 
+With a mouse, the panel under the pointer turns green (dark green on the dark theme), like the title card (**Stav turnaja**);
+moving to another panel turns that one green instead. A panel with the keyboard focus inside it is green too. On a
+phone nothing changes (ADM-002 item 6).
+
 ## Show the current referee PIN
 Once a PIN is set, **Zobraziť aktuálny PIN** shows it under **AKTUÁLNY PIN ROZHODCOV** (ADM-004 item 5); **Skryť
 aktuálny PIN** hides it again. Only the tournament's owner and platform admins can see it. Each press is written to the
