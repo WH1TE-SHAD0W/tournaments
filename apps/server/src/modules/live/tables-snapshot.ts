@@ -1,11 +1,13 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { sortTablesByLabel } from '@tournaments/rules';
 import type { Db } from '../../lib/db.js';
 import { tables } from '../tables/schema.js';
 import { matches, games } from '../scoring/schema.js';
 import { liveMatchStates } from '../scoring/live-schema.js';
 import { players } from '../registration/schema.js';
-import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
+import { groups } from '../divisions/group-schema.js';
+import { buildAdminTableSnapshot, buildTableSnapshot, setRowColumns, stageColumns, type SetRow, type TableMatchRow, type TableRow } from './snapshot.js';
 import type { PublicTableSnapshot } from './snapshot-schema.js';
 import type { AdminTableSnapshot } from './admin-board-schema.js';
 
@@ -13,8 +15,8 @@ import type { AdminTableSnapshot } from './admin-board-schema.js';
  * Every table in the shape of `getTableSnapshot` (DSH-002 AC1, PLT-002 AC1), each with its own sequence
  * number, in ONE repeatable-read read-only transaction: a tap that commits during the read is seen by none
  * of the queries. Three queries however many tables there are (the tables, the open matches of all of them
- * with names and live state, the set rows of the matches in play with their stamps). Tables are listed by label in the
- * Slovak collation, then by id.
+ * with names and live state, the set rows of the matches in play with their stamps). Tables are listed by label in natural
+ * order (Slovak collation, numbers as numbers: "2" before "10", #1094), then by id.
  */
 export function readTablesSnapshot(
   db: Db,
@@ -48,11 +50,13 @@ async function readTables<T>(
 ): Promise<{ tables: T[] }> {
   return db.transaction(
     async (tx) => {
-      const tableRows = await tx
-        .select({ id: tables.id, label: tables.label, status: tables.status, seq: tables.eventSeq })
-        .from(tables)
-        .where(tournamentId === undefined ? undefined : eq(tables.tournamentId, tournamentId))
-        .orderBy(sql`${tables.label} COLLATE "sk_sk_icu" ASC`, asc(tables.id));
+      // Natural order (#1094): "2" before "10". The ICU collation in SQL compares digits as text, so sort here.
+      const tableRows = sortTablesByLabel(
+        await tx
+          .select({ id: tables.id, label: tables.label, status: tables.status, seq: tables.eventSeq })
+          .from(tables)
+          .where(tournamentId === undefined ? undefined : eq(tables.tournamentId, tournamentId)),
+      );
       if (tableRows.length === 0) return { tables: [] };
       await betweenReads?.();
 
@@ -81,11 +85,13 @@ async function readTables<T>(
           yellowCardB: matches.yellowCardB,
           redCardA: matches.redCardA,
           redCardB: matches.redCardB,
+          ...stageColumns,
         })
         .from(matches)
         .leftJoin(playerA, eq(playerA.id, matches.playerAId))
         .leftJoin(playerB, eq(playerB.id, matches.playerBId))
         .leftJoin(liveMatchStates, eq(liveMatchStates.matchId, matches.id))
+        .leftJoin(groups, eq(groups.id, matches.groupId))
         .where(
           and(
             inArray(matches.tableId, tableRows.map((t) => t.id)),

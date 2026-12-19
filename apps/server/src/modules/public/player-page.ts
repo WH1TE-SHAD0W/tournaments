@@ -50,7 +50,7 @@ export async function getPublicPlayerPage(db: Db, token: string, tournamentId?: 
       const calledMatch = list.find((m) => m.status === 'called') ?? null;
 
       return {
-        player: { name: player.name, withdrawn: player.status === 'withdrawn' },
+        player: { id: player.id, name: player.name, withdrawn: player.status === 'withdrawn' },
         division: division ? { id: division.id, name: division.name, stage: division.stage } : null,
         group: shownGroup
           ? {

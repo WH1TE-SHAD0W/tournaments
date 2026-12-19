@@ -69,6 +69,15 @@ export async function saveSharedPin(kind: SharedPinKind, pin: string, expectedVe
 }
 
 /**
+ * ADM-004 item 5: the current referee PIN, asked for only when the admin presses "Show PIN". The caller keeps it in
+ * component state; it never goes into the query cache, the URL or storage (the answer is `Cache-Control: no-store`).
+ */
+export async function fetchRefereePin(): Promise<string> {
+  const res = await api.api.admin.tournament.pin.$get();
+  return ((await res.json()) as { pin: string }).pin;
+}
+
+/**
  * Saves the tournament's match format (DIV-010 items 1 and 2): a `settings` change of `matchFormats` only, against the
  * version the admin was looking at (a different current version is refused with STALE_VERSION).
  */

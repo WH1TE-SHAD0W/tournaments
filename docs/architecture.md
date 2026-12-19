@@ -98,7 +98,7 @@ module copies.
 | `audit` | audit entries: write helper and the admin list (ADM-005) | `/api/admin/audit` |
 | `admin` | the all-matches CSV export (ADM-007) | `/api/admin/export/matches.csv` |
 | `exports` | per-division placings CSV, results PDF, diplomas PDF (ADM-007, ADM-008) | `/api/admin/export/divisions/…` |
-| `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2) | (middleware) |
+| `idempotency` | stored replies per request id, the middleware every mutation uses (PLT-001 AC2); a route that writes stores its reply in its own transaction (`checkAndStore`, or `answerInTransaction` for the create routes, #758), so the change and its answer commit together | (middleware) |
 | `rate-limit` | Postgres counters and the rate-limit middleware (PLT-004) | (middleware) |
 | `health` | `/health`: database and LISTEN connection (PLT-005) | `/health` |
 

@@ -310,7 +310,7 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
     expect(writes.sort()).toEqual([...KNOWN_PUBLIC_WRITES].sort());
   }));
 
-  it('PRV-001 AC2, PLT-002 AC1: the player page by token shows the token holder their name and results only: no age, sex, contact detail, token, hash or status other than withdrawn', () => withSeed(async (ctx) => {
+  it('PRV-001 AC2, PLT-002 AC1, BUF-008 AC3: the player page by token shows the token holder their id, name and results only: no age, sex, contact detail, token, hash or status other than withdrawn', () => withSeed(async (ctx) => {
     const { app, seeded } = ctx;
     for (const key of ['m4', 'k0', 'kw']) {
       const p = seeded[key]!;
@@ -318,10 +318,10 @@ describe('PRV-001 AC2 / PLT-002 AC2: every public endpoint returns public fields
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('no-store');
       const text = await res.text();
-      const body = JSON.parse(text) as { player: { name: string; withdrawn: boolean } };
+      const body = JSON.parse(text) as { player: { id: string; name: string; withdrawn: boolean } };
       expectPublicResponse(body, publicPlayerPageSchema);
       expectNoPrivateData(ctx, '/api/player', `/api/player (${key})`, text);
-      expect(body.player).toEqual({ name: p.name, withdrawn: key === 'kw' });
+      expect(body.player).toEqual({ id: p.id, name: p.name, withdrawn: key === 'kw' });
     }
     // Neither a pool player's link nor a made-up token returns another player's page.
     const pending = await app.request(`/api/player?token=${encodeURIComponent(seeded.pending!.token)}`);

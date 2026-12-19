@@ -91,10 +91,11 @@ describe('LIV-005 AC1: a table snapshot with its sequence number', () => {
           startLeft: null,
           timeoutUsed: { A: false, B: false },
           cards: { A: { yellow: false, red: false }, B: { yellow: false, red: false } },
+          stage: null, // DSH-007 item 2 (#1102): these seeded matches have no group
         },
         queue: [
-          { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová' },
-          { matchId: 'm-next', position: 3, called: false, playerA: 'Jozef Horváth', playerB: 'Ján Kováč' },
+          { matchId: 'm-called', position: 2, called: true, playerA: 'Ján Kováč', playerB: 'Zuzana Kováčová', stage: null },
+          { matchId: 'm-next', position: 3, called: false, playerA: 'Jozef Horváth', playerB: 'Ján Kováč', stage: null },
         ],
       });
       expectPublicResponse(body, publicTableSnapshotSchema);
