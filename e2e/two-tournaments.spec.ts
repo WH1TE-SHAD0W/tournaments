@@ -613,7 +613,7 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
       seq: (started.match.live?.lastTapSeq ?? 0) + 1,
       player: 'A',
     });
-    await expect(cardA.locator('.tv-player-row').nth(0).locator('strong')).toHaveText('1', {
+    await expect(cardA.locator('.tv-player-row').nth(0).locator('.tv-row-points')).toHaveText('1', {
       timeout: 5_000,
     });
     await expectNone(tvB, [A.name, ...A.players]);

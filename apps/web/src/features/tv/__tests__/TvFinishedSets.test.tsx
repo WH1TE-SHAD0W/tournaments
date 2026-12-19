@@ -8,7 +8,10 @@ import { TV_TICK_MS, TvScreen } from '../TvScreen';
 import { resetTvClock } from '../tv-clock';
 import type { PublicTable, PublicTables } from '../tv-api';
 import { okJson, renderTab } from '../../dashboard/__tests__/tab-helpers';
-import '@/lib/i18n';
+import '@/lib/i18n';
+/** DSH-007 item 2 (#1250): the sets won, read from each player's row, as "a : b". */
+const setsOf = (root: ParentNode) => Array.from(root.querySelectorAll('.tv-row-sets')).map((s) => s.textContent).join(' : ');
+
 
 // #409: every finished set's score and duration, the running set time and the match time on the TV card (DSH-007 item 2),
 // from the server's stamps on the TV's server-corrected clock (SCO-014 item 2). Synthetic names (docs/05-slovak.md).
@@ -118,7 +121,7 @@ describe('DSH-007 AC2: finished sets with their durations on the TV card (#409)'
     ]);
     const first = document.querySelector('[data-set-index="1"]');
     expect(first?.getAttribute('aria-label')).toBe('1. set 11–7, trvanie 08:12');
-    expect(document.querySelector('.tv-set-history strong')?.textContent).toBe('1 : 1');
+    expect(setsOf(document)).toBe('1 : 1');
     expect(screen.queryByText('Zatiaľ bez ukončeného setu')).toBeNull();
   });
 
@@ -246,6 +249,6 @@ describe('DSH-007 AC2, SCO-014 AC2 on the TV screen: injected clock and live upd
     );
     expect(setTime()).toBe('00:30');
     expect(matchTime()).toBe('26:00');
-    expect(document.querySelector('.tv-set-history strong')?.textContent).toBe('2 : 1');
+    expect(setsOf(document)).toBe('2 : 1');
   });
 });
