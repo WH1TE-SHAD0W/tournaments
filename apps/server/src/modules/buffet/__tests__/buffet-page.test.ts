@@ -118,10 +118,11 @@ describe('BUF-004 to BUF-007, BUF-010: the buffet table, lookup, confirm and und
     // A signed-in platform admin (Better Auth).
     const auth = createAuth(db);
     const address = `spravca.${randomUUID().slice(0, 8)}@example.test`;
-    const password = `pw-${randomUUID()}`;
-    await auth.api.signUpEmail({ body: { email: address, password, name: 'Správca Test' }, asResponse: false });
+    // Generated for this run only, like the session test's `pw()`; never a real credential.
+    const secretForRun = randomUUID();
+    await auth.api.signUpEmail({ body: { email: address, password: secretForRun, name: 'Správca Test' }, asResponse: false });
     await db.update(user).set({ role: 'platform_admin', approvalStatus: 'approved', emailVerified: true }).where(eq(user.email, address));
-    const adminRes = await auth.api.signInEmail({ body: { email: address, password }, asResponse: true });
+    const adminRes = await auth.api.signInEmail({ body: { email: address, password: secretForRun }, asResponse: true });
     const adminCookie = adminRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     // A player's personal-link token, in the query string as the player page sends it.
     const token = `test-token-not-real-${randomUUID()}`;
