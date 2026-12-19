@@ -86,6 +86,7 @@ answers (ADR 0013).
 |---|---|
 | `block-dangerous-commands` | blocks destructive shell commands (deletes, force pushes, dropping data, volumes, `drizzle-kit push`) for every agent |
 | `secrets-guard` | blocks printing, copying or staging a `.env` file, and putting real-looking secrets into committed config (FAC-016) |
+| `commit-trailer` | refuses an agent's `git commit` whose message (`-m`, a heredoc, `-F <file>`) has no `Co-Authored-By:` line, or two different ones; the rule for which one is in the implement skill (#949). OpenCode's rules cannot see the message |
 | `bash-guard` | per-agent shell modes: GitHub read-only, fully read-only, docs-only commits, branch push only, PR comments only; a `gh` write is refused even inside a loop, `if`, brackets, `$(...)`, backticks, after an assignment or after `command` |
 | `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
 | `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
@@ -98,6 +99,7 @@ answers (ADR 0013).
 
 | Script / check | Step (FAC-013) | What it does |
 |---|---|---|
+| `factory/scripts/next-issues.mjs` | before item 1 (pick the next issue) | Lists the open, unblocked issues in pick order from their labels, with `gh api` REST only (#1071): `priority:high`, `medium`, `low`; within one, features, bugs and `area:web` before chores and docs, `factory:lesson` last; then the earlier wave, then the lower number. Leaves out epics, `owner:action`, `status:blocked`/`in-progress`/`in-review`, lessons without `status:ready`, Stripe (#449, #450), Wave 7, issues with an open PR and issues with an open `Depends on:` or blocked-by issue |
 | `factory/scripts/gather-ticket.mjs` | item 1 (gather a ticket) | Fetches a GitHub issue from `origin`, extracts cited requirement IDs, loads their full sections from `docs/specs/`, and flags any missing, not `accepted`, or with an **Open:** line |
 | `factory/scripts/check-pr-body.mjs` (`.github/workflows/pr-body.yml`) | item 2 (PR-body check) | Fails a PR whose body lacks a non-empty `## Lessons` section, a `Closes #N` line (except `chore/roadmap-refresh` under FAC-012 item 6, and `Refs #N` for the branch's own issue on a `docs/<N>-…` branch), or a test line in `## Tests` for every requirement ID its linked issue cites |
 | `factory/scripts/refresh-roadmap.mjs` (`.github/workflows/roadmap-refresh.yml`) | FAC-015 (roadmap refresh) | Generates and checks the roadmap status view between `<!-- roadmap-status:start -->` and `<!-- roadmap-status:end -->` in `docs/roadmap.md` from live GitHub Issues and spec **Open:** lines |

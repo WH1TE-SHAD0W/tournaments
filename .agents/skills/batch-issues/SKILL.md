@@ -17,15 +17,13 @@ When the user invokes `/batch-issues`, **do not implement any code**. Instead, i
 
 ## 1. Inspect live startable issues
 
-Run:
-```bash
-node factory/scripts/refresh-roadmap.mjs
-```
-(If `$ARGUMENTS` names specific issues or a wave filter, filter to those; otherwise include Wave 1 startable issues first, then Wave 2+ startable issues.)
+**Pick order (#1071):** `node factory/scripts/next-issues.mjs` lists the open, unblocked issues in the order to take them, from their labels alone (priority, then features and frontend, then chores, then approved factory lessons; epics, `owner:action`, blocked, in-review, unapproved lessons, Stripe, Wave 7, issues with an open PR or an open dependency left out; `--json` also gives each left-out issue's reason). Fill tracks in that order, and whenever a track frees up, give it the first listed issue that touches none of a running track's files. Never keep a queue of your own in notes.
 
-Also check `gh pr list --state open --json number,title,headRefName` so you don't schedule issues that already have an open PR.
+Then run `node factory/scripts/refresh-roadmap.mjs` for the wave and dependency picture. If `$ARGUMENTS` names specific issues or a wave filter, keep only those, still in the script's order.
 
-When chaining follow-up issues across stages (or when startable issues in the requested wave(s) are sparse), also query `blockedBy` for open issues in those milestones via `gh api graphql` so you can schedule locked issues into later stages once their prerequisites are scheduled in earlier stages.
+Also check the open pull requests (`gh api repos/{owner}/{repo}/pulls?state=open`) so you don't schedule issues that already have one; the script leaves those out too.
+
+When chaining follow-up issues across stages, read each open issue's blockers with `gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by` and its `Depends on:` lines (GraphQL is blocked in cloud sessions), so you can schedule locked issues into later stages once their prerequisites are scheduled in earlier stages.
 
 ## 2. Group into conflict-free tracks (up to 4–6 tracks, max 7 stages)
 
