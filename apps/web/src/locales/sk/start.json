@@ -18,7 +18,7 @@
         "eyebrow": "REGISTRÁCIA",
         "title": "Prihlásenie cez QR kód",
         "text": "Hráč v hale naskenuje QR kód, vyplní krátky formulár a dostane osobný odkaz. Na ňom vždy nájde svoju skupinu, ďalší zápas a stôl.",
-        "demoName": "Lucia Szabová",
+        "demoName": "Lucia Sokolová",
         "demoStatus": "Registrácia prijatá",
         "demoLink": "Osobný odkaz",
         "demoGroup": "Skupina B · ďalší zápas na stole 2"
@@ -30,8 +30,8 @@
         "demoServe": "Podáva",
         "demoUndo": "Späť",
         "demoTimeout": "Oddychový čas",
-        "demoHome": "Jozef Horváth",
-        "demoAway": "Ján Varga"
+        "demoHome": "Jozef Hruška",
+        "demoAway": "Ján Vlček"
       },
       "live": {
         "eyebrow": "NAŽIVO",
@@ -39,9 +39,9 @@
         "text": "Stoly, zápasy, tabuľky skupín aj pavúk sa menia hneď po každom bode, na mobile divákov aj na televízore v hale.",
         "demoTable": "Stôl 3",
         "demoLive": "Naživo",
-        "demoNext": "Ďalší: Lucia Szabová – Zuzana Balážová",
+        "demoNext": "Ďalší: Lucia Sokolová – Zuzana Bieliková",
         "demoHome": "Mária Kováčová",
-        "demoAway": "Katarína Molnárová"
+        "demoAway": "Katarína Mlynárová"
       },
       "bracket": {
         "eyebrow": "SKUPINY A PAVÚK",
@@ -52,8 +52,8 @@
         "demoFinal": "Finále",
         "demoThird": "O 3. miesto",
         "demoFirst": "Peter Novák",
-        "demoSecond": "Zuzana Balážová",
-        "demoThirdPlace": "Martin Tóth"
+        "demoSecond": "Zuzana Bieliková",
+        "demoThirdPlace": "Martin Tomčík"
       },
       "admin": {
         "eyebrow": "ORGANIZÁTOR",
