@@ -227,7 +227,8 @@ const PLAYER_TOKEN = randomBytes(24).toString('base64url');
 export const SWEEP_DEVICE = `sweep-${randomUUID()}`;
 const DIVISION = 'sweep-muzi';
 const TABLE = 'sweep-tbl-1';
-const NAMES = ['Jozef Horváth', 'Peter Novák', 'Martin Tóth', 'Ján Varga'];
+/** The seeded division's four players, in seed order; the first holds the personal token. */
+export const SWEEP_PLAYER_NAMES = ['Jozef Horváth', 'Peter Novák', 'Martin Tóth', 'Ján Varga'];
 
 interface ViteModule {
   createServer: (
@@ -339,7 +340,7 @@ function seedRows() {
         qualifiersCount: 2,
       },
     ],
-    players: NAMES.map((name, i) => ({
+    players: SWEEP_PLAYER_NAMES.map((name, i) => ({
       tournamentId: 'current',
       name,
       age: 25 + i,
@@ -511,6 +512,27 @@ export interface LoadProblems {
   requests: string[];
 }
 
+/**
+ * Signs `page` in to the seeded tournament's buffet (BUF-002) as `name`: through the real endpoint with a request
+ * context of its own, then hands the page the cookie without `Secure`, since WebKit never sends a Secure cookie to this
+ * run's plain-http 127.0.0.1 (as for the referee); the server still checks the signature and the PIN version.
+ */
+export async function signInBuffetPage(page: Page, web: string, name = 'Zuzana Balážová'): Promise<void> {
+  const api = await playwrightRequest.newContext({ baseURL: web, extraHTTPHeaders: { origin: web } });
+  try {
+    const res = await api.post('/api/buffet/t/current/signin', {
+      headers: { 'x-device-id': SWEEP_DEVICE },
+      data: { pin: BUFFET_PIN, name },
+    });
+    expect(res.status(), 'buffet sign-in').toBe(200);
+    const { cookies } = await api.storageState();
+    expect(cookies.length, 'the sign-in set a session cookie').toBeGreaterThan(0);
+    await page.context().addCookies(cookies.map((c) => ({ ...c, secure: false })));
+  } finally {
+    await api.dispose();
+  }
+}
+
 /** Opens `route` as its audience on a fresh page and waits until it has loaded; returns everything that went wrong. */
 export async function openRoute(
   page: Page,
@@ -569,23 +591,7 @@ export async function openRoute(
       await api.dispose();
     }
   }
-  if (route.audience === 'buffet') {
-    // As for the referee: sign in through the real endpoint, then hand the page the cookie without `Secure` (WebKit
-    // never sends a Secure cookie to plain-http 127.0.0.1); the server still checks the signature and the PIN version.
-    const api = await playwrightRequest.newContext({ baseURL: f.web, extraHTTPHeaders: { origin: f.web } });
-    try {
-      const res = await api.post('/api/buffet/t/current/signin', {
-        headers: { 'x-device-id': SWEEP_DEVICE },
-        data: { pin: BUFFET_PIN, name: 'Zuzana Balážová' },
-      });
-      expect(res.status(), 'buffet sign-in').toBe(200);
-      const { cookies } = await api.storageState();
-      expect(cookies.length, 'the sign-in set a session cookie').toBeGreaterThan(0);
-      await page.context().addCookies(cookies.map((c) => ({ ...c, secure: false })));
-    } finally {
-      await api.dispose();
-    }
-  }
+  if (route.audience === 'buffet') await signInBuffetPage(page, f.web);
   if (route.audience === 'admin') {
     const res = await page.context().request.post(`${f.web}/api/auth/sign-in/email`, {
       headers: { origin: f.web },
