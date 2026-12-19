@@ -86,6 +86,7 @@ answers (ADR 0013).
 |---|---|
 | `block-dangerous-commands` | blocks destructive shell commands (deletes, force pushes, dropping data, volumes, `drizzle-kit push`) for every agent |
 | `secrets-guard` | blocks printing, copying or staging a `.env` file, and putting real-looking secrets into committed config (FAC-016) |
+| `commit-trailer` | refuses an agent's `git commit` whose message (`-m`, a heredoc, `-F <file>`) has no `Co-Authored-By:` line, or two different ones; the rule for which one is in the implement skill (#949). OpenCode's rules cannot see the message |
 | `bash-guard` | per-agent shell modes: GitHub read-only, fully read-only, docs-only commits, branch push only, PR comments only; a `gh` write is refused even inside a loop, `if`, brackets, `$(...)`, backticks, after an assignment or after `command` |
 | `tmp-write-guard` | lets `pr-manager` and `pr-reviewer` write only temp files |
 | `design-guard` | stops `developer` and `tester` from writing under `design/`, the owner's v0 designs (ADR 0012) |
