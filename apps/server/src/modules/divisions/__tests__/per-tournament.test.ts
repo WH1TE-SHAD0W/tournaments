@@ -182,9 +182,9 @@ describe('Divisions and groups per tournament (ADM-011 items 3 and 4, #1027)', (
     for (const id of ps.b) expect(text).not.toContain(id);
   });
 
-  it('ADM-011 AC4: an organiser cannot reach another owner\'s tournament (404); a platform admin can', async () => {
+  it('ADM-011 AC4: an organiser cannot reach another owner\'s tournament (403); a platform admin can', async () => {
     const foreign = await consoleApp.request(`/api/admin/t/${t.b}/divisions`, { headers: { cookie: ownerA } });
-    expect(foreign.status).toBe(404);
+    expect(foreign.status).toBe(403);
     const asAdmin = await consoleApp.request(`/api/admin/t/${t.b}/divisions`, { headers: { cookie: platformAdmin } });
     expect(asAdmin.status).toBe(200);
     expect(((await asAdmin.json()) as Array<{ id: string }>).map((d) => d.id)).toEqual([div.b]);

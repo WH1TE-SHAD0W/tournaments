@@ -68,8 +68,8 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** accepted
-- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 wait for #1067
+- **Status:** implemented
+- **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
   2. Changing it increases the PIN version and signs every referee out (SCO-001).
@@ -102,6 +102,8 @@ and manage every tournament.
   item 1 changed (hash plus an encrypted copy). Who may see it (item 6) and the PIN being per tournament
   settled by default, 2026-12-18; the error codes in item 9 settled by default, 2026-12-18. Back to
   `accepted` so the change is built and tested. The new column must migrate before the 27 December freeze.
+  2026-12-18: owner's answer (#1067): another organiser gets `403`, not `404` (tournaments are publicly
+  findable, so their existence is not hidden); item 6 keeps `403`, ADM-011 item 4 and ADR 0016 amended.
 
 ### ADM-005 Audit log
 - **Status:** accepted
@@ -212,8 +214,9 @@ and manage every tournament.
   3. The admin chooses a tournament from the list; every console screen (setup, players, divisions
      and groups, tables and the control room, referee PIN, audit log, results, exports and diplomas)
      then acts on that tournament only, names it on screen, and offers a way back to the list.
-  4. An organiser's request about a tournament they do not own is refused (`404`, `NOT_FOUND`) and
-     reveals nothing about it; no console response ever contains another owner's data.
+  4. An organiser's request about a tournament they do not own is refused (`403`, `FORBIDDEN`) and
+     reveals nothing about it; an unknown tournament id is `404` (`NOT_FOUND`); no console response ever
+     contains another owner's data.
   5. The audit log (ADM-005) of a tournament shows only that tournament's entries.
   6. Default: the list is sorted by date, newest first, then by name with Slovak collation
      (I18N-005); archived tournaments stay in the list with their state shown.
@@ -227,6 +230,8 @@ and manage every tournament.
   2026-12-18. 2026-12-18: owner's answer on #1001: item 7 added: `players` and `audit_entries` get a
   `tournament_id`, existing rows filled from the current tournament. Item 8 settled by default,
   2026-12-18. 2026-12-18: items 3 and 5 (server side of tables, flags, playoffs, exports, takeover and audit) delivered by #1028. 2026-12-18: the console screens delivered by #1033; status implemented.
+  2026-12-18: owner's answer (#1067): item 4's answer for another organiser's tournament is `403`, not
+  `404`; an unknown id stays `404` (ADR 0016 amendment).
 
 ### ADM-012 Archiving and deleting a tournament
 - **Status:** implemented
@@ -242,13 +247,14 @@ and manage every tournament.
      with who, what and when.
   4. Neither action deletes a player's data; that happens only through PRV-003 and PRV-004.
   5. The tournament's owner and any platform admin may archive and delete it; another organiser is
-     refused (`404`, ADM-011 item 4).
+     refused (`403`, ADM-011 item 4).
   6. A platform admin can unarchive an archived tournament, which returns it to Completed and to
      `/turnaje`; an organiser cannot (`403`). Unarchiving writes an audit entry.
   7. Default: Archived is a tournament state of its own, next to Draft, Running and Completed, so
      the console list shows it as the tournament's state (ADM-011 item 1).
 - **History:** 2026-12-18: added by owner's decision (multi-tournament platform). 2026-12-18: owner's answer on #1001: items 5 and 6 added: the owner and any platform admin archive and
   delete; only a platform admin unarchives, audited. Item 7 settled by owner, 2026-12-18 (#1024). 2026-12-18: the console screens delivered by #1033; status implemented.
+  2026-12-18: owner's answer (#1067): item 5's refusal is `403`, not `404` (ADM-011 item 4).
 
 ### ADM-013 The existing tournament moves to a generated ID
 - **Status:** implemented

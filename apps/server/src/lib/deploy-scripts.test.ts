@@ -161,7 +161,7 @@ describe('compose/init-env.sh (PLT-008 AC4, #700)', { timeout: 60_000 }, () => {
     runInit(b);
     const first = parseEnvFile(a);
     const second = parseEnvFile(b);
-    for (const name of ['POSTGRES_PASSWORD', 'BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET']) {
+    for (const name of ['POSTGRES_PASSWORD', 'BETTER_AUTH_SECRET', 'REFEREE_COOKIE_SECRET', 'PIN_ENCRYPTION_KEY']) {
       expect(first[name]).not.toBe(second[name]);
     }
   });

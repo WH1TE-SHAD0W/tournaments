@@ -642,14 +642,15 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
       // Mária's archived tournament is hers alone, too.
       if (mine === A) await expect(list).not.toContainText(C.name);
 
-      // The other organiser's tournament, by its address: not found, nothing of it on screen (ADM-011 item 4).
+      // The other organiser's tournament, by its address: the not-found screen, nothing of it on screen (ADM-011 item 4).
       await page.goto(`${s.web}/admin/t/${other.id}/setup`);
       await expect(
         page.getByRole('heading', { level: 1, name: 'Turnaj sa nenašiel' }),
       ).toBeVisible();
       await expectNone(page, [other.name, ...other.players]);
+      // Owner's answer of 2026-12-18: another organiser's tournament answers 403 (an unknown id stays 404).
       const res = await page.context().request.get(`${s.web}/api/admin/t/${other.id}/tournament`);
-      expect(res.status()).toBe(404);
+      expect(res.status()).toBe(403);
     }
   });
 

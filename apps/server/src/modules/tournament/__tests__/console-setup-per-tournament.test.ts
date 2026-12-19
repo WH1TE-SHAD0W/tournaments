@@ -116,7 +116,7 @@ describe('The setup routes act on the chosen tournament (ADM-011 items 3 to 5, #
     expect(whats).toEqual(expect.arrayContaining(['tournament.update', 'tournament.referee_pin_change', 'tournament.start', 'tournament.complete']));
   });
 
-  it("ADM-011 AC4: another organiser's read, change, start and complete answer 404 NOT_FOUND and change nothing", async () => {
+  it("ADM-011 AC4: another organiser's read, change, start and complete answer 403 FORBIDDEN and change nothing", async () => {
     const id = await seedTournament('jozef', { name: 'Len Jozefov', date: '2026-11-06' });
     const before = await rowOf(id);
     for (const [method, path, body] of [
@@ -126,9 +126,9 @@ describe('The setup routes act on the chosen tournament (ADM-011 items 3 to 5, #
       ['POST', `/api/admin/t/${id}/tournament/complete`, undefined],
     ] as const) {
       const res = await call('maria', method, path, body);
-      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(res.status, `${method} ${path}`).toBe(403);
       const text = await res.text();
-      expect(JSON.parse(text)).toEqual({ code: 'NOT_FOUND' });
+      expect(JSON.parse(text)).toEqual({ code: 'FORBIDDEN' });
       expect(text).not.toContain('Len Jozefov');
     }
     expect(await rowOf(id)).toEqual(before);

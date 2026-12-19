@@ -27,16 +27,28 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
 
 ### DSH-002 Tables tab
-- **Status:** implemented
-- **Delivered by:** #304 (`GET /api/public/tables`); #326 (the Tables tab, `apps/web/src/features/dashboard/TablesTab.tsx`); item 2 by #1076 (`cards` and `timeoutUsed` on the public table snapshot, `PlayerMarks.tsx` on `TablesTab.tsx`)
+- **Status:** accepted
+- **Delivered by:** #304 (`GET /api/public/tables`); #326 (the Tables tab, `apps/web/src/features/dashboard/TablesTab.tsx`); item 2 by #1076 (`cards` and `timeoutUsed` on the public table snapshot, `PlayerMarks.tsx` on `TablesTab.tsx`); item 3 waits for its issue (#1086)
 - **Acceptance:**
   1. One card per table with its status (free, in play, out of service), the current match with live
      sets and points, and the next match in that table's own queue.
   2. The current match shows each card given (SCO-016 item 7) and each timeout used (SCO-009 item 6)
      on that player's side.
+  3. While a timeout runs (`current.timeoutPlayer` is not null, SCO-009 item 8), the table's card
+     switches to a timeout view showing the full name of the player who took the timeout, the
+     countdown to `timeout_end` (server clock), and the score: the sets won and the points of the set
+     in play, clearly readable, not shrunk away. When the countdown ends, is cancelled or the timeout
+     is taken back, the card returns to its normal view.
+  4. Default: the timeout view is composed from the card's existing prototype parts (ADR 0015), with
+     no sound; it replaces only that table's card body, the other cards are unchanged, and the next
+     match of the table's queue stays shown below it. A screen that was offline while a timeout's
+     end passed shows the normal view when it catches up.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11. 2026-12-18: implemented by #326.
   2026-12-18: owner decision on #1076 (cards and used timeouts are visible on the public table): item 2
   added. 2026-12-18: implemented by #1076.
+  2026-12-18: owner's answers on #1086: the public table card (phone and the dashboard's Tables tab)
+  switches to a timeout view while a timeout runs, showing who took it, the countdown and the score;
+  item 3 added, status back to accepted. Item 4 settled by default, 2026-12-18.
 
 ### DSH-003 Matches tab
 - **Status:** implemented
@@ -82,15 +94,23 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-17: settled by default (#331): the defaults in the Default line above.
 
 ### DSH-007 TV mode
-- **Status:** implemented
-- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`)
+- **Status:** accepted
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the timeout view of item 2 waits for its issue (#1086)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except one: the footer's
      "Späť na turnaj" link back to the public dashboard's Tables tab.
   2. One card per table: label, status, the players, the referee name once started, sets won, points
      in the current set, every finished set's score and duration, a running set timer and total match
-     time (from server timestamps, SCO-014), a timeout countdown (SCO-009), and the next few games of
-     that table's own queue. Each match, the one in play and each queued game, carries a stage line:
+     time (from server timestamps, SCO-014), and the next few games of that table's own queue. While a
+     timeout runs (`current.timeoutPlayer` is not null, SCO-009 item 8), the card's body switches to a
+     timeout view showing the full name of the player who took the timeout, the countdown (on the
+     TV's server clock), and the score: the sets won and the points of the set in play, clearly
+     readable, not shrunk away; it returns to the normal body when the countdown ends, is cancelled
+     or the timeout is taken back (SCO-009 item 1). Default: the timeout view is composed from the
+     card's existing prototype parts (ADR 0015), with no sound; it replaces the body of that table's
+     card only, the other cards, the pages (item 3) and the rotation (item 4) are unchanged, and the
+     next games of the table's queue stay below it; a TV that was offline while a timeout's end
+     passed shows the normal body when it catches up. Each match, the one in play and each queued game, carries a stage line:
      a group-stage match shows its group ("Skupina B"); a playoff match shows the round being played
      ("Štvrťfinále", "Semifinále", "Finále", "O 3. miesto"). The public table snapshot
      (`GET /api/public/tables` and `/tables/:id`) gives, for `current` and each queue item, only codes
@@ -118,6 +138,11 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   Default: a round of more than 16 is shown as "Kolo <n>" (n counted from the first round); the
   label sits on the card for both the match in play and the queued games; the Tables tab and the
   player view are unchanged (a later issue).
+  2026-12-18: owner's answers on #1086: while a timeout runs, the table's TV card switches to a
+  timeout view (who took it, the countdown, the score), replacing the countdown shown inside the
+  normal card; item 2 changed, status back to accepted. The view's composition, its scope (that card
+  only, pages and rotation unchanged, the queue below) and the offline catch-up settled by default,
+  2026-12-18.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
@@ -194,3 +219,23 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-18: added by owner's decision on #914 ("Use the defaults"): the path is
   `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
+
+### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
+- **Status:** accepted
+- **Delivered by:** waits for its issue (#1093)
+- **Acceptance:**
+  1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
+     "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
+     each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014).
+  2. At 390 px width the three collapse into one "Prihlásenie" menu holding the same three entries; the header does not
+     overflow horizontally.
+  3. The buttons are always shown, also when a session exists; a signed-in visitor opening the matching button lands on
+     that role's own page. Signing in as the other PIN role replaces the current PIN session (BUF-011); the admin
+     session is separate.
+  4. The buttons are links only: a visitor without a session sees the PIN or password screen and no data (BUF-004
+     item 4, SCO-001); the PIN or password is the lock, not the link.
+  5. Slovak labels come only from `apps/web/src/locales/sk/`; the header on the start page `/` and `/turnaje`, which
+     belong to no tournament, shows none.
+- **History:** 2026-12-18: new, owner decision on epic #1088 (buttons for everyone, "Rozhodca" label, collapse on a
+  phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
+  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only.

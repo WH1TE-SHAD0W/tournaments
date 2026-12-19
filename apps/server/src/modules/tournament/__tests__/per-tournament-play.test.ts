@@ -89,8 +89,8 @@ describe('ADM-011 AC3: tables, flags, playoffs, exports and takeover act on the 
     expect(board.status).toBe(200);
     expect(((await board.json()) as { tables: Array<{ id: string }> }).tables.map((x) => x.id)).toEqual(['t-a']);
 
-    // Owner A cannot reach B at all, and B's table under A's id is unknown.
-    expect((await call(ownerA, 'GET', `/api/admin/t/${B}/tables`)).status).toBe(404);
+    // Owner A cannot reach B at all (403), and B's table under A's id is unknown (404).
+    expect((await call(ownerA, 'GET', `/api/admin/t/${B}/tables`)).status).toBe(403);
     expect((await call(ownerA, 'PATCH', `/api/admin/t/${A}/tables/t-b`, { label: '9' })).status).toBe(404);
     expect((await call(ownerA, 'DELETE', `/api/admin/t/${A}/tables/t-b`)).status).toBe(404);
     const [tb] = await t.db.select().from(tables).where(eq(tables.id, 't-b'));
@@ -155,7 +155,7 @@ describe('ADM-011 AC5: audit entries carry their tournament; the log reads one t
     const logB = (await (await call(ownerB, 'GET', `/api/admin/t/${B}/audit`)).json()) as { entries: Array<{ what: string; tournamentId: string }>; total: number };
     expect(logB.entries.map((e) => e.what).sort()).toEqual(['table.create', 'test.match_entry']);
     expect(logB.entries.every((e) => e.tournamentId === B)).toBe(true);
-    expect((await call(ownerA, 'GET', `/api/admin/t/${B}/audit`)).status).toBe(404);
+    expect((await call(ownerA, 'GET', `/api/admin/t/${B}/audit`)).status).toBe(403);
   });
 });
 

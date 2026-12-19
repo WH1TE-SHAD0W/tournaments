@@ -211,9 +211,9 @@ describe('ADM-004 / SCO-001 AC6: a PIN change in one tournament signs out only i
     expect(JSON.stringify(entries[0])).not.toContain(NEW_PIN);
   });
 
-  it('ADM-004 / ADM-011 AC3: another organiser cannot read or change A\'s PIN (404); B\'s own change leaves A alone', async () => {
-    expect((await adminCall(ownerB, 'GET', `/api/admin/t/${A}/tournament`)).status).toBe(404);
-    expect((await adminCall(ownerB, 'PATCH', `/api/admin/t/${A}/tournament`, { refereePin: '12345678' })).status).toBe(404);
+  it('ADM-004 / ADM-011 AC3: another organiser cannot read or change A\'s PIN (403); B\'s own change leaves A alone', async () => {
+    expect((await adminCall(ownerB, 'GET', `/api/admin/t/${A}/tournament`)).status).toBe(403);
+    expect((await adminCall(ownerB, 'PATCH', `/api/admin/t/${A}/tournament`, { refereePin: '12345678' })).status).toBe(403);
     const cookieA = await refereeCookie(A, PIN_A);
     const res = await adminCall(ownerB, 'PATCH', `/api/admin/t/${B}/tournament`, { refereePin: String(randomInt(10_000_000, 99_999_999)) });
     expect(res.status).toBe(200);

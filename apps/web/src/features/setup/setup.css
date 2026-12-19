@@ -41,6 +41,8 @@
 .admin-setup .admin-notice-warning { border-color: var(--warning); }
 .admin-setup .admin-notice-warning svg { width: 16px; height: 16px; flex: none; color: var(--warning); }
 .admin-setup .admin-pin-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-setup .admin-setup-pin-current { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.admin-setup .admin-setup-pin-value { font-family: var(--font-mono, monospace); font-size: 1.5rem; letter-spacing: 0.2em; }
 .admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
 
