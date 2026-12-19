@@ -50,7 +50,14 @@ case "$sub" in
     exit 0 ;;
   # Through a pipe, as docker compose exec -T gives the command its input.
   # The command's own messages go to a file the test shows on failure (the script itself discards them).
-  exec) [ "$1" = -T ] && shift; shift; cat | "$@" 2>>"$FAKE_DIR/server-messages.log"; exit $? ;;
+  exec)
+    [ "$1" = -T ] && shift; shift
+    if [ -n "\${FAKE_PG_IMAGE:-}" ]; then
+      # The Postgres image's own tools, as on a VM (the machine's client is another major version).
+      cat | "$FAKE_REAL_DOCKER" run --rm -i --network host -e PGHOST -e PGPORT -e PGPASSWORD "$FAKE_PG_IMAGE" "$@" 2>>"$FAKE_DIR/server-messages.log"
+      exit $?
+    fi
+    cat | "$@" 2>>"$FAKE_DIR/server-messages.log"; exit $? ;;
   stop) echo stopped >> "$FAKE_DIR/app.log"; exit 0 ;;
   up) echo started >> "$FAKE_DIR/app.log"; exit 0 ;;
 esac
@@ -178,22 +185,30 @@ function pgEnv(): Record<string, string> {
 /** A backup made the way deploy.sh makes one: custom format, mode 600, named by stack and UTC time. */
 /**
  * On a VM, pg_dump and pg_restore run inside the stack's own Postgres container, so they always match the server.
- * A machine's client can be newer (a dump from pg_dump 17 sets transaction_timeout, which Postgres 16 refuses), so
- * these tests use the client tools of the server's major version: from /usr/lib/postgresql/<major>/bin when the
- * client on PATH is another version.
+ * A machine's client can be newer (pg_restore 17 and later send transaction_timeout, which Postgres 16 refuses), so
+ * these tests use tools of the server's major version: the machine's own when they match, else
+ * /usr/lib/postgresql/<major>/bin, else the postgres:<major>-alpine image through the real docker (the CI runner).
  */
 let pgBin = '';
+let pgImage = '';
+let realDocker = '';
 beforeAll(async () => {
   const [{ server_version_num: num }] = await query<{ server_version_num: string }>(rootUrl(), 'SHOW server_version_num');
   const major = String(Math.floor(Number(num) / 10000));
   const clientMajor = /\b(\d+)\.\d+/.exec(spawnSync('pg_restore', ['--version'], { encoding: 'utf8' }).stdout)?.[1];
   if (clientMajor === major) return;
   const dir = `/usr/lib/postgresql/${major}/bin`;
-  if (!existsSync(join(dir, 'pg_restore'))) {
-    throw new Error(`pg_restore on PATH is ${clientMajor}, the server is ${major}, and ${dir} has no client tools`);
+  if (existsSync(join(dir, 'pg_restore'))) {
+    pgBin = dir;
+    return;
   }
-  pgBin = dir;
-});
+  realDocker = spawnSync('sh', ['-c', 'command -v docker'], { encoding: 'utf8' }).stdout.trim();
+  const image = `postgres:${major}-alpine`;
+  if (!realDocker || spawnSync(realDocker, ['run', '--rm', image, 'pg_restore', '--version']).status !== 0) {
+    throw new Error(`pg_restore on PATH is ${clientMajor}, the server is ${major}; neither ${dir} nor the image ${image} can be used`);
+  }
+  pgImage = image;
+}, 180_000);
 
 function withPgBin(path: string): string {
   return pgBin ? `${pgBin}${delimiter}${path}` : path;
@@ -201,11 +216,12 @@ function withPgBin(path: string): string {
 
 function backUp(lab: Lab, stamp = '20261228T080000Z'): string {
   const file = join(lab.root, 'backups', `staging-${stamp}.dump`);
-  const result = spawnSync('pg_dump', ['--format=custom', `--dbname=${lab.liveUrl}`, `--file=${file}`], {
-    encoding: 'utf8',
-    env: { ...process.env, PATH: withPgBin(process.env.PATH ?? '') },
-  });
-  expect(result.status).toBe(0);
+  const args = ['--format=custom', `--dbname=${lab.liveUrl}`];
+  const result = pgImage
+    ? spawnSync(realDocker, ['run', '--rm', '--network', 'host', pgImage, 'pg_dump', ...args], { maxBuffer: 256 * 1024 * 1024 })
+    : spawnSync('pg_dump', args, { env: { ...process.env, PATH: withPgBin(process.env.PATH ?? '') }, maxBuffer: 256 * 1024 * 1024 });
+  expect(result.status, String(result.stderr)).toBe(0);
+  writeFileSync(file, result.stdout, { mode: 0o600 });
   chmodSync(file, 0o600);
   return file;
 }
@@ -219,6 +235,8 @@ function restore(lab: Lab, args: string[]) {
       ...pgEnv(),
       PATH: `${join(lab.root, 'bin')}${delimiter}${withPgBin(process.env.PATH ?? '')}`,
       FAKE_DIR: lab.fakeDir,
+      FAKE_PG_IMAGE: pgImage,
+      FAKE_REAL_DOCKER: realDocker,
     },
   });
 }
