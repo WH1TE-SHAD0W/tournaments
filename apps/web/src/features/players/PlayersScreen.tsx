@@ -1,4 +1,5 @@
 import './players.css';
+import './players-roster.css';
 import '../admin/admin-dialog.css';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -341,7 +342,7 @@ export function PlayersScreen() {
   }
 
   return (
-    <div className="admin-screen-content">
+    <div className="admin-screen-content admin-players">
       <section className="admin-panel" aria-busy={players.isFetching}>
         <div className="admin-player-toolbar">
           <div className="admin-search">
