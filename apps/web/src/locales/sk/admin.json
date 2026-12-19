@@ -216,7 +216,7 @@
         "eyebrow": "EXPORT",
         "title": "Export údajov",
         "description": "Stiahni CSV súbory z aktuálnych údajov turnaja.",
-        "help": "Výsledky a zoznamy na stiahnutie ako CSV a diplomy na tlač pre prvé tri miesta v každej kategórii."
+        "help": "Výsledky a zoznamy na stiahnutie ako CSV a diplomy na tlač pre prvé tri miesta v každej kategórii. Tu nahráš aj vlastnú šablónu diplomu: tri hotové diplomy, na ktoré aplikácia dopíše meno."
       },
       "accounts": {
         "label": "Účty",

@@ -300,8 +300,8 @@ and manage every tournament.
 - **History:** 2026-12-18: added by owner's request (#1036). Item 6 settled by default, 2026-12-18.
 
 ### ADM-015 The admin uploads the designer's diplomas and Gemini finds the name slot
-- **Status:** accepted
-- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); items 1, 4, 6 and 7 on the server by #1127 (`apps/server/src/modules/exports/diploma-templates/routes.ts` under `/api/admin/t/:tournamentId/diploma-template`, `template-service.ts`: check and analyse into a signed draft, preview, save, delete, audit entries; test `diploma-templates/__tests__/routes.test.ts`); the screen waits for #1128
+- **Status:** implemented
+- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); items 1, 4, 6 and 7 on the server by #1127 (`apps/server/src/modules/exports/diploma-templates/routes.ts` under `/api/admin/t/:tournamentId/diploma-template`, `template-service.ts`: check and analyse into a signed draft, preview, save, delete, audit entries; test `diploma-templates/__tests__/routes.test.ts`); items 1, 4 and 6 in the console by #1128 (the "Šablóna diplomu" card in the export section: `apps/web/src/features/exports/DiplomaTemplateCard.tsx`, `diploma-template-api.ts`, `openForPrinting` in `exports-api.ts`, styles in `exports.css`; texts in `apps/web/src/locales/sk/exports-screen.json`, the export section's help text (ADM-014) in `locales/sk/admin.json`)
 - **Acceptance:**
   1. In the export section the admin of a tournament uploads a diploma template: three finished
      diplomas made by any designer in any tool, one each for 1st, 2nd and 3rd place, each with its
@@ -334,10 +334,13 @@ and manage every tournament.
      PNG and JPEG, and a stored PDF is never served inline from the app's origin. The slot is kept
      10 mm inside the page edges; a slot smaller than 30 × 6 mm after that counts as no slot
      (`DIPLOMA_SLOT_NOT_FOUND`). The font size is kept between 6 and 144 pt.
+  10. Default: the console offers Save only after the admin has opened the preview, which opens as a PDF in a
+      new tab (saved as a file when the browser blocks the tab); a file over 10 MB is refused on its slot before it
+      is sent.
 - **History:** 2026-12-18: added by owner's decisions on #1105 (three diplomas per tournament, the app
   places only the full name, Google Gemini reads the diploma, files in Cloudflare R2, one bundled
   font, low priority, after the event). Item 4's refusal and item 8 settled by default, 2026-12-18.
-  Item 9 settled by default, 2026-12-19 (#1125).
+  Item 9 settled by default, 2026-12-19 (#1125). Item 10 settled by default, 2026-12-19 (#1128). 2026-12-19: implemented via #1125, #1127 and #1128.
 
 ### ADM-016 Diplomas are printed on the uploaded template
 - **Status:** implemented
