@@ -79,16 +79,29 @@ Every push to `main` is deployed to **staging only**, after `image.yml` has push
 opened. Production has no runner and no workflow: promote by hand (section 4).
 
 One-time install, from WSL, after the VM is set up (server-setup steps 1 to 7). Create a registration token on
-GitHub (repository Settings, Actions, Runners, New self-hosted runner) and pass it once; it is never stored:
+GitHub (repository Settings, Actions, Runners, New self-hosted runner) and pass it once in the environment, so it is
+not in the shell history or the process list; it is never stored:
 
 ```
+read -rs GITHUB_RUNNER_TOKEN && export GITHUB_RUNNER_TOKEN
 ~/.venvs/tournaments-ansible/bin/ansible-playbook -i ~/.config/tournaments/inventory.yml runner.yml \
-  -e github_runner_token=<token> --ask-become-pass
+  --limit vm-staging --ask-become-pass
+unset GITHUB_RUNNER_TOKEN
 ```
 
-Rules: the runner must never run pull request code (the workflow runs only from `main` or by hand), the runner
-group should be limited to this repository, and the staging VM's `.env` stays by hand. A deploy that fails
-stops with the script's own output and its way back; deploys queue one at a time. To redeploy or go back by
+The role also installs a job guard on the VM (`/usr/local/libexec/tournaments-runner-guard.sh`, owned by root, run by
+the runner before every job through `ACTIONS_RUNNER_HOOK_JOB_STARTED`). It fails every job except
+`deploy-staging.yml` from `main` of this repository, started by `workflow_run` or by hand. This is what stops a
+branch or a pull request that edits a workflow to ask for the `staging` runner: the workflow file alone cannot.
+
+Rules: the runner must never run pull request code (the workflow runs only from `main` or by hand, and refuses a
+SHA that is not on `main`; the job guard refuses everything else), the runner is registered on this repository only
+(a repository owned by a user account has no runner groups), and the staging VM's `.env` stays by hand. Because the repository is public, also set Settings, Actions, General, "Fork pull request workflows
+from outside collaborators" to **Require approval for all outside collaborators**: a fork's pull request can
+change a workflow to ask for the `staging` runner; the approval is the second barrier, after the job guard. A deploy that fails
+stops with its exit code; the script's own output and its way back are in
+`/srv/tournaments/deploy-logs/<sha>.log` on the VM (mode 600, the deploy user only), never in the public workflow
+log. Deploys queue one at a time, and an automatic run for a commit `main` has already moved past is skipped. To redeploy or go back by
 hand, run the workflow from the Actions tab with a full SHA, or use 2.0.
 
 ### 2.1 Check out the SHA

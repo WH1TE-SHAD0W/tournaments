@@ -18,3 +18,5 @@ github_runner_sha256:
   aarch64: e281e58381a03c67a5f4387b0323ac57c879e24872a46e14570b1ef0690f49d0
 github_runner_dir: "{{ app_root }}/actions-runner"
 github_runner_labels: staging
+# Root-owned job guard (ACTIONS_RUNNER_HOOK_JOB_STARTED): only deploy-staging.yml from main may run.
+github_runner_guard: /usr/local/libexec/tournaments-runner-guard.sh

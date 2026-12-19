@@ -43,6 +43,11 @@ The files are also at the addresses below, opened while signed in as an admin.
 - One A4 portrait page per player placed 1, 2 and 3 (the fourth place gets none), in that order: the brand,
   the tournament's name, **DIPLOM**, **za 1. miesto**, the player's name, **v kategórii** and the division,
   then the date and venue. Print it at 100 % (actual size) on A4.
+- **On the tournament's own diplomas** (ADM-016): when the tournament has a diploma template, each page is instead that
+  place's uploaded diploma as the full page, with only the player's full name written in the empty slot found when it
+  was uploaded. The name is in the bundled script font Great Vibes, in the colour found then, centred and made smaller
+  until it fits; it is never cut off or split over two lines. Printing does not contact Google. If a template file
+  cannot be read, the download fails (the server answers an error) rather than printing the built-in layout instead.
 
 ## Players' data after the event
 The last card on this screen, **Údaje hráčov po turnaji**, removes every player's age, sex, phone and e-mail once the

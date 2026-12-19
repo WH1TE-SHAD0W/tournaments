@@ -27,7 +27,7 @@ tournament list (PLT-014).
 right: **Bufet** (`/t/<id>/buffet`), **Rozhodca** (`/t/<id>/referee`) and **Admin** (`/t/<id>/admin`, the admin
 sign-in with this tournament already chosen). On a phone they are in one **Prihlásenie** menu. They are for
 everyone and stay after you sign in; each page still asks for its PIN or password (DSH-012). The buffet page
-says it is being prepared until the buffet sign-in is added.
+is described in `buffet.md`.
 
 **The "How to use it" page.** **Návod na použitie** in the start page's closing section opens `/navod` (DSH-011): three numbered
 walkthroughs in Slovak, for the organiser, the player and the referee, with a link at the top to each. The page

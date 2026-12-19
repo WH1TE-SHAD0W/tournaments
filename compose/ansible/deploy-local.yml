@@ -1,0 +1,27 @@
+---
+# Deploy one full commit SHA to STAGING from the staging VM itself. The self-hosted runner
+# (labels: self-hosted, staging) runs this; nothing connects in from outside, so no inbound port is
+# needed. The stack is fixed to staging here, so this path can never touch production.
+# Usage (on the VM, as the deploy user):
+#   ansible-playbook deploy-local.yml -e release_sha=<full-40-character-sha> -e app_image=ghcr.io/<owner>/tournaments
+- name: Deploy one commit to the staging stack on this VM
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  vars:
+    stack: staging
+    release_mode: deploy
+    # The workflow log is public: deploy.sh output goes to a private file on the VM instead.
+    release_public_log: true
+  pre_tasks:
+    - name: Refuse to run as anyone but the deploy user
+      ansible.builtin.assert:
+        that: ansible_facts['user_id'] == deploy_user
+        fail_msg: "Run this as {{ deploy_user }} (the runner service user). Nothing was changed."
+    - name: Refuse a missing image name
+      ansible.builtin.assert:
+        that: app_image is defined and (app_image | length > 0)
+        fail_msg: "Give -e app_image=ghcr.io/<owner>/tournaments (lowercase, no tag). Nothing was changed."
+  roles:
+    - release

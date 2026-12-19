@@ -1,11 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { clearAppCookie, getAppCookie, setAppCookie } from '../../lib/cookies.js';
 import { getRefereeCookieSecret } from '../../lib/env.js';
-import { ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { AppError, ERROR_CODES, errorResponse } from '../../lib/errors.js';
+import { searchName } from '../../lib/search.js';
 import { routeTournament } from '../../lib/tournament-scope.js';
+import { auditService } from '../audit/service.js';
+import { players } from '../registration/schema.js';
 import { refreshments } from './schema.js';
 
 /** BUF-002: the buffet session cookie. BUF-011: a buffet sign-in clears the referee cookie and the other way round. */
@@ -128,4 +131,90 @@ export async function moveRefreshment(tx: Db, tournamentId: string, removeId: st
  */
 export async function deleteRefreshments(tx: Db, playerId: string): Promise<void> {
   await tx.delete(refreshments).where(eq(refreshments.playerId, playerId));
+}
+
+/** One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the player's id, full name and received state only. */
+export interface BuffetPlayer {
+  id: string;
+  name: string;
+  received: boolean;
+  receivedAt: string | null;
+}
+
+const listedStatus = sql`${players.status} <> 'withdrawn'`;
+
+function rowOf(row: { id: string; name: string; receivedAt: Date | null }): BuffetPlayer {
+  return { id: row.id, name: row.name, received: row.receivedAt !== null, receivedAt: row.receivedAt?.toISOString() ?? null };
+}
+
+/**
+ * BUF-004 items 1 to 3 and 5: every listed player of the tournament with the received flag, in Slovak order
+ * (`sk_sk_icu`); `query` matches the name ignoring diacritics and case (`unaccent`, I18N-006). Withdrawn
+ * registrations are not listed. Nothing else about a player is read.
+ */
+export async function listBuffetPlayers(db: Db, tournamentId: string, query?: string): Promise<BuffetPlayer[]> {
+  const term = query?.trim();
+  const rows = await db
+    .select({ id: players.id, name: players.name, receivedAt: refreshments.receivedAt })
+    .from(players)
+    .leftJoin(refreshments, and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, tournamentId)))
+    .where(and(eq(players.tournamentId, tournamentId), listedStatus, term ? searchName(players.name, term) : undefined))
+    .orderBy(sql`${players.name} COLLATE "sk_sk_icu" ASC`, players.id);
+  return rows.map(rowOf);
+}
+
+/** BUF-007 item 1: one listed player of the tournament, or null (a `404` for an id of another tournament or none). */
+export async function getBuffetPlayer(db: Db, tournamentId: string, playerId: string): Promise<BuffetPlayer | null> {
+  const [row] = await db
+    .select({ id: players.id, name: players.name, receivedAt: refreshments.receivedAt })
+    .from(players)
+    .leftJoin(refreshments, and(eq(refreshments.playerId, players.id), eq(refreshments.tournamentId, tournamentId)))
+    .where(and(eq(players.id, playerId), eq(players.tournamentId, tournamentId), listedStatus))
+    .limit(1);
+  return row ? rowOf(row) : null;
+}
+
+/** Who did it, for the audit entry (BUF-002 item 4): the typed name and the device id, never the PIN. */
+export function buffetActor(name: string, deviceId: string | null): string {
+  return `buffet: ${name}${deviceId ? ` (${deviceId})` : ''}`;
+}
+
+/**
+ * BUF-005 items 2, 3, 5 and 6: records that the player received food now. The unique constraint decides a race
+ * (BUF-003 item 2): a player already received is `409 ALREADY_RECEIVED` and nothing changes. Writes one audit entry.
+ */
+export async function confirmRefreshment(db: Db, tournamentId: string, playerId: string, who: string): Promise<BuffetPlayer> {
+  const player = await getBuffetPlayer(db, tournamentId, playerId);
+  if (!player) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const [inserted] = await db
+    .insert(refreshments)
+    .values({ tournamentId, playerId, receivedAt: new Date() })
+    .onConflictDoNothing({ target: [refreshments.tournamentId, refreshments.playerId] })
+    .returning({ receivedAt: refreshments.receivedAt });
+  if (!inserted) throw new AppError(409, ERROR_CODES.ALREADY_RECEIVED);
+  const receivedAt = inserted.receivedAt.toISOString();
+  await auditService.record(db, { who, what: 'buffet.confirm', playerId, tournamentId, after: { receivedAt } });
+  return { ...player, received: true, receivedAt };
+}
+
+/**
+ * BUF-006 items 2 to 4: removes the player's refreshment so they can be confirmed again; a player with none is `404`.
+ * The audit entry keeps when the food had been received.
+ */
+export async function undoRefreshment(db: Db, tournamentId: string, playerId: string, who: string): Promise<BuffetPlayer> {
+  const player = await getBuffetPlayer(db, tournamentId, playerId);
+  if (!player) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  const [removed] = await db
+    .delete(refreshments)
+    .where(and(eq(refreshments.tournamentId, tournamentId), eq(refreshments.playerId, playerId)))
+    .returning({ receivedAt: refreshments.receivedAt });
+  if (!removed) throw new AppError(404, ERROR_CODES.NOT_FOUND);
+  await auditService.record(db, {
+    who,
+    what: 'buffet.undo',
+    playerId,
+    tournamentId,
+    before: { receivedAt: removed.receivedAt.toISOString() },
+  });
+  return { ...player, received: false, receivedAt: null };
 }

@@ -1,0 +1,238 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
+import { routeTree } from '@/routeTree.gen';
+import '@/lib/i18n';
+
+// BUF-002, BUF-004 to BUF-006 on the page, through the real route tree with the browser's `fetch` faked as the
+// buffet routes answer. Synthetic names (docs/05-slovak.md) and a synthetic PIN.
+const T = 't-bufet';
+const PIN = '48203917';
+
+interface Row { id: string; name: string; received: boolean; receivedAt: string | null }
+interface Call { method: string; path: string; search: string; body?: unknown; headers: Headers }
+
+let signedIn = false;
+let rows: Row[] = [];
+let confirmAnswer: 'ok' | 'already' = 'ok';
+const calls: Call[] = [];
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+beforeEach(() => {
+  signedIn = false;
+  confirmAnswer = 'ok';
+  calls.length = 0;
+  rows = [
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Čech Peter', received: false, receivedAt: null },
+    { id: '22222222-2222-4222-8222-222222222222', name: 'Cyril Hudák', received: true, receivedAt: '2026-12-29T11:05:00.000Z' },
+    { id: '33333333-3333-4333-8333-333333333333', name: 'Ábel Tóth', received: false, receivedAt: null },
+  ];
+  try {
+    localStorage.clear();
+  } catch {
+    // no storage
+  }
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url, 'http://localhost');
+    const method = (init?.method ?? 'GET').toUpperCase();
+    calls.push({ method, path: url.pathname, search: url.search, body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: new Headers(init?.headers) });
+    const p = url.pathname;
+    if (p === `/api/public/tournaments/${T}`) return json({ id: T, name: 'Vianočný pohár', venue: 'Bratislava', date: '2026-12-29' });
+    if (p === `/api/buffet/t/${T}/session`) return signedIn ? json({ tournament: T, name: 'Zuzana Balážová' }) : json({ code: 'UNAUTHORIZED' }, 401);
+    if (p === `/api/buffet/t/${T}/signin`) {
+      const body = JSON.parse(String(init?.body)) as { pin: string };
+      if (body.pin !== PIN) return json({ code: 'UNAUTHORIZED' }, 401);
+      signedIn = true;
+      return json({ success: true });
+    }
+    if (!signedIn) return json({ code: 'UNAUTHORIZED' }, 401);
+    if (p === `/api/buffet/t/${T}/players`) {
+      const q = (url.searchParams.get('q') ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+      return json({ players: rows.filter((r) => r.name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(q)) });
+    }
+    const m = /^\/api\/buffet\/t\/[^/]+\/players\/([^/]+)$/.exec(p);
+    if (m) {
+      const row = rows.find((r) => r.id === m[1]);
+      if (!row) return json({ code: 'NOT_FOUND' }, 404);
+      if (method === 'GET') return json({ player: row });
+      if (method === 'POST') {
+        if (row.received || confirmAnswer === 'already') {
+          if (!row.received) Object.assign(row, { received: true, receivedAt: '2026-12-29T11:00:00.000Z' });
+          return json({ code: 'ALREADY_RECEIVED' }, 409);
+        }
+        Object.assign(row, { received: true, receivedAt: '2026-12-29T11:30:00.000Z' });
+        return json({ player: row });
+      }
+      if (method === 'DELETE') {
+        if (!row.received) return json({ code: 'NOT_FOUND' }, 404);
+        Object.assign(row, { received: false, receivedAt: null });
+        return json({ player: row });
+      }
+    }
+    return json({ code: 'NOT_FOUND' }, 404);
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+function renderPage() {
+  const path = `/t/${T}/buffet`;
+  window.history.replaceState(null, '', path);
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [path] }) });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>,
+  );
+}
+
+const playerRequests = () => calls.filter((c) => c.path.includes('/players'));
+
+async function signInAs(name = 'Zuzana Balážová') {
+  renderPage();
+  await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
+  fireEvent.change(screen.getByLabelText('PIN BUFETU'), { target: { value: PIN } });
+  fireEvent.change(screen.getByLabelText('TVOJE MENO'), { target: { value: `  ${name}  ` } });
+  fireEvent.click(screen.getByRole('button', { name: /Prihlásiť sa/ }));
+  await screen.findByRole('heading', { level: 1, name: 'Hráči a jedlo' });
+}
+
+describe('BUF-004 and BUF-002 on the buffet page', () => {
+  it('BUF-004 AC4: without a buffet session the page shows the PIN screen and reads no player', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeTruthy();
+    expect(playerRequests()).toEqual([]);
+  });
+
+  it('BUF-002 AC1, AC4: sign-in sends the PIN and the trimmed name with the device id; the session keeps the name, the browser stores none', async () => {
+    await signInAs();
+    const signin = calls.find((c) => c.path.endsWith('/signin'))!;
+    expect(signin.body).toEqual({ pin: PIN, name: 'Zuzana Balážová' });
+    expect(signin.headers.get('x-device-id')).toBeTruthy();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Zuzana');
+    expect(screen.getByText('Prihlásený: Zuzana Balážová')).toBeTruthy();
+  });
+
+  it('BUF-002 AC1, AC3: a wrong PIN says so and keeps the PIN screen; a short PIN or an empty name is not sent', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' });
+    fireEvent.change(screen.getByLabelText('PIN BUFETU'), { target: { value: '123' } });
+    fireEvent.change(screen.getByLabelText('TVOJE MENO'), { target: { value: 'Zuzana' } });
+    fireEvent.click(screen.getByRole('button', { name: /Prihlásiť sa/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe('PIN musí mať 4 až 8 číslic.');
+    fireEvent.change(screen.getByLabelText('PIN BUFETU'), { target: { value: '11112222' } });
+    fireEvent.change(screen.getByLabelText('TVOJE MENO'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Prihlásiť sa/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Zadaj svoje meno (1 až 60 znakov).');
+    expect(calls.filter((c) => c.path.endsWith('/signin'))).toEqual([]);
+    fireEvent.change(screen.getByLabelText('TVOJE MENO'), { target: { value: 'Zuzana' } });
+    fireEvent.click(screen.getByRole('button', { name: /Prihlásiť sa/ }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('PIN nesúhlasí. Skontroluj zadaný PIN.'));
+  });
+
+  it('BUF-004 AC1, AC2: the table shows each player\'s full name and received flag only, in Slovak order', async () => {
+    await signInAs();
+    const table = await screen.findByRole('table', { name: 'Zoznam hráčov a či dostali jedlo' });
+    const names = within(table).getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Ábel Tóth', 'Cyril Hudák', 'Čech Peter']);
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hráč', 'Jedlo']);
+    expect(within(table).getByText(/Dostal o/).textContent).toMatch(/Dostal o \d{2}:\d{2}/);
+    expect(within(table).getAllByText('Nedostal')).toHaveLength(2);
+  });
+
+  it('BUF-004 AC3: typing searches the server, which ignores diacritics ("stefan" style: "cech" finds "Čech")', async () => {
+    await signInAs();
+    await screen.findByRole('table');
+    fireEvent.change(screen.getByLabelText('Hľadať hráča'), { target: { value: 'cech' } });
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/players') && c.search === '?q=cech')).toBe(true));
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Čech Peter']));
+    fireEvent.change(screen.getByLabelText('Hľadať hráča'), { target: { value: 'xyz' } });
+    expect(await screen.findByText('Žiadny hráč sa nenašiel.')).toBeTruthy();
+  });
+});
+
+describe('BUF-005 and BUF-006: the popup confirms once and undoes with a second tap', () => {
+  it('BUF-005 AC1, AC2: a row opens the popup with the name and one Confirm; Confirm marks the player received', async () => {
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Ábel Tóth' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ábel Tóth' });
+    await within(dialog).findByText('Jedlo ešte nedostal.');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Potvrdiť jedlo/ }));
+    expect((await within(dialog).findByRole('status')).textContent).toMatch(/Jedlo je potvrdené o \d{2}:\d{2}\./);
+    const post = calls.find((c) => c.method === 'POST' && c.path.includes('/players/'))!;
+    expect(post.headers.get('x-request-id')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /Potvrdiť jedlo/ })).toBeNull();
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByText(/Dostal o/)).toHaveLength(2));
+  });
+
+  it('BUF-005 AC1, AC3: a player already received shows the time and no Confirm; a racing confirm says "already received at hh:mm"', async () => {
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
+    expect((await within(dialog).findByText(/Jedlo už dostal o/)).textContent).toMatch(/\d{2}:\d{2}/);
+    expect(within(dialog).queryByRole('button', { name: /Potvrdiť jedlo/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zavrieť' }));
+
+    confirmAnswer = 'already';
+    fireEvent.click(screen.getByRole('button', { name: 'Otvoriť: Čech Peter' }));
+    const second = await screen.findByRole('dialog', { name: 'Čech Peter' });
+    fireEvent.click(await within(second).findByRole('button', { name: /Potvrdiť jedlo/ }));
+    expect((await within(second).findByText(/Hráč už dostal jedlo o/)).textContent).toMatch(/o \d{2}:\d{2}\. Nič sa nezmenilo\./);
+  });
+
+  it('BUF-006 AC1, AC2: Undo asks "are you sure" first and sends nothing until the second tap; then the flag is false', async () => {
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Zrušiť potvrdenie' }));
+    expect(within(dialog).getByText('Naozaj zrušiť potvrdenie jedla?')).toBeTruthy();
+    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Áno, zrušiť' }));
+    expect((await within(dialog).findByRole('status')).textContent).toBe('Potvrdenie je zrušené.');
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+    expect(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ })).toBeTruthy();
+  });
+
+  it('BUF-002 AC2: a session that ends (the PIN changed) sends the page back to the PIN screen and says so', async () => {
+    await signInAs();
+    await screen.findByRole('table');
+    signedIn = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Otvoriť: Ábel Tóth' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeTruthy();
+    expect(screen.getByText('Prihlásenie do bufetu skončilo. Prihlás sa znova.')).toBeTruthy();
+  });
+});
+
+describe('BUF-005 AC1: the popup keeps the keyboard focus', () => {
+  it('BUF-005 AC1: after Confirm the focus stays in the popup, and closing it returns the focus to the row', async () => {
+    await signInAs();
+    const row = await screen.findByRole('button', { name: 'Otvoriť: Ábel Tóth' });
+    row.focus();
+    fireEvent.click(row);
+    const dialog = await screen.findByRole('dialog', { name: 'Ábel Tóth' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ }));
+    await within(dialog).findByRole('button', { name: 'Zrušiť potvrdenie' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement?.textContent).toBe('Ábel Tóth');
+  });
+});
+
+describe('BUF-009 AC3 on the page: no camera shows the search instead', () => {
+  it('BUF-009 AC3: "Skenovať QR" without a camera says so and puts the focus on the search', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: /Skenovať QR/ }));
+    expect(await screen.findByText('Kamera nie je dostupná alebo prístup k nej nie je povolený. Hľadaj hráča podľa mena.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Hľadať hráča')));
+  });
+});

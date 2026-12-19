@@ -4,7 +4,7 @@
 // Zero external npm dependencies; runs on Node 22+.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractRequirementIds, loadSpecs, resolveRepo } from "./gather-ticket.mjs";
 
@@ -27,6 +27,7 @@ const GRAPHQL_QUERY = `query($owner: String!, $name: String!, $endCursor: String
         number
         title
         state
+        stateReason
         url
         body
         milestone {
@@ -65,6 +66,7 @@ export function parseArgs(argv) {
   let roadmapPath = DEFAULT_ROADMAP_PATH;
   let specsDir = DEFAULT_SPECS_DIR;
   let repo = null;
+  let basePath = null;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -82,6 +84,20 @@ export function parseArgs(argv) {
       }
       mode = "check";
       modeSet = true;
+      continue;
+    }
+    if (arg === "--verify-markers-only") {
+      if (modeSet && mode !== "verify") {
+        throw new Error("Use only one of --write, --check and --verify-markers-only.");
+      }
+      mode = "verify";
+      modeSet = true;
+      continue;
+    }
+    if (arg === "--base") {
+      const next = argv[++i];
+      if (!next) throw new Error("Missing value for --base.");
+      basePath = next;
       continue;
     }
     if (arg === "--input") {
@@ -111,7 +127,13 @@ export function parseArgs(argv) {
     throw new Error(`Unknown option: ${arg}`);
   }
 
-  return { mode, inputPath, roadmapPath, specsDir, repo };
+  if (mode === "verify" && !basePath) {
+    throw new Error("--verify-markers-only needs --base <path to the roadmap before the refresh>.");
+  }
+  if (mode !== "verify" && basePath) {
+    throw new Error("--base is used only with --verify-markers-only.");
+  }
+  return { mode, inputPath, roadmapPath, specsDir, repo, basePath };
 }
 
 /**
@@ -159,6 +181,8 @@ export function normalizeIssue(raw) {
     throw new Error(`Invalid issue number: ${raw?.number}`);
   }
   const state = String(raw?.state ?? "OPEN").toUpperCase() === "CLOSED" ? "CLOSED" : "OPEN";
+  const rawReason = raw?.stateReason ?? raw?.state_reason ?? null;
+  const stateReason = rawReason ? String(rawReason).toUpperCase() : null;
   const milestone = raw?.milestone
     ? {
         number: Number.isInteger(raw.milestone.number) ? raw.milestone.number : null,
@@ -171,6 +195,7 @@ export function normalizeIssue(raw) {
     number,
     title: String(raw?.title ?? ""),
     state,
+    stateReason,
     url: raw?.url ? String(raw.url) : null,
     body: typeof raw?.body === "string" ? raw.body : "",
     milestone,
@@ -180,6 +205,17 @@ export function normalizeIssue(raw) {
       ? { number: Number(raw.parent.number), title: String(raw.parent.title ?? "") }
       : null,
   };
+}
+
+/** GitHub close reasons that mean the work was dropped, not delivered. */
+const NOT_PLANNED_REASONS = new Set(["NOT_PLANNED", "DUPLICATE"]);
+
+/**
+ * Whether a normalized issue was closed without being delivered (not planned or duplicate).
+ * @param {{ state: string, stateReason?: string | null }} issue
+ */
+export function isNotPlanned(issue) {
+  return issue.state === "CLOSED" && NOT_PLANNED_REASONS.has(issue.stateReason ?? "");
 }
 
 /**
@@ -311,6 +347,19 @@ function epicShortTitle(epicIssue, epicNumber) {
   const clean = epicIssue.title.replace(/^Epic:\s*/i, "").trim();
   const short = clean.length > 44 ? `${clean.slice(0, 41).trimEnd()}...` : clean;
   return `#${epicNumber} ${short}`;
+}
+
+/**
+ * Make an issue title safe to commit inside the status view: no HTML (so no marker
+ * look-alike such as `<!-- roadmap-status:end -->`) and no line breaks.
+ * @param {string} title
+ */
+export function escapeTitle(title) {
+  return String(title)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function escapeMermaidText(text) {
@@ -583,9 +632,16 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
   const issuesByNumber = new Map(normalized.map((i) => [i.number, i]));
 
   const classifiedTasks = [];
+  const notPlanned = [];
   for (const issue of normalized) {
     const wave = classifyWave(issue);
     if (!wave) continue;
+    // Dropped work is neither done nor pending: keep it out of the counts and the graph.
+    // As a blocker it still counts as closed (see openBlockers below).
+    if (isNotPlanned(issue)) {
+      notPlanned.push({ ...issue, wave });
+      continue;
+    }
 
     const nativeBlockers = issue.blockedBy.map((b) => b.number);
     const bodyBlockers = extractBodyBlockers(issue.body);
@@ -629,6 +685,7 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
   }
 
   classifiedTasks.sort((a, b) => a.wave.order - b.wave.order || a.number - b.number);
+  notPlanned.sort((a, b) => a.wave.order - b.wave.order || a.number - b.number);
 
   const waveMap = new Map();
   for (const task of classifiedTasks) {
@@ -662,6 +719,7 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
     startable: classifiedTasks.filter((t) => t.group === "startable"),
     needsOwner: classifiedTasks.filter((t) => t.group === "needs-owner"),
     locked: classifiedTasks.filter((t) => t.group === "locked"),
+    notPlanned,
   };
 
   const totals = {
@@ -742,7 +800,7 @@ export function renderRoadmapStatus(status) {
     lines.push(`- **Startable (${groups.startable.length}):**`);
     for (const t of groups.startable) {
       const waveTag = t.wave.label === "—" ? "Factory" : `Wave ${t.wave.label}`;
-      lines.push(`  - ${waveTag}: ${issueLink(t, repo)} ${t.title}`);
+      lines.push(`  - ${waveTag}: ${issueLink(t, repo)} ${escapeTitle(t.title)}`);
     }
   }
 
@@ -786,6 +844,19 @@ export function renderRoadmapStatus(status) {
       return `${waveTag} (${items.length})`;
     });
     lines.push(`- **Locked (${groups.locked.length}):** ${byWave.join(", ")}`);
+  }
+
+  // Not planned: closed as not planned or duplicate; outside every count above
+  const notPlanned = groups.notPlanned ?? [];
+  if (notPlanned.length === 0) {
+    lines.push("- **Not planned (0, not counted):** none");
+  } else {
+    const byWave = groupByWave(notPlanned).map(({ wave, items }) => {
+      const waveTag = wave.label === "—" ? "Factory" : `Wave ${wave.label}`;
+      const links = items.map((t) => issueLink(t, repo)).join(", ");
+      return `${waveTag} (${items.length}): ${links}`;
+    });
+    lines.push(`- **Not planned (${notPlanned.length}, not counted):** ${byWave.join("; ")}`);
   }
 
   if (mermaidGraph) {
@@ -865,6 +936,50 @@ export function checkRoadmapStatus(roadmapContent, statusMarkdown) {
     committed,
     expected,
   };
+}
+
+/**
+ * Check that `after` differs from `before` only strictly between the status markers
+ * (ADR 0014: the refresh commit to `main` may change nothing else).
+ * @param {string} before
+ * @param {string} after
+ * @returns {{ ok: boolean, reason: string | null }}
+ */
+export function verifyOnlyMarkersChanged(before, after) {
+  let b;
+  let a;
+  try {
+    b = locateMarkers(before);
+    a = locateMarkers(after);
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+  if (before.slice(0, b.contentStart) !== after.slice(0, a.contentStart)) {
+    return { ok: false, reason: `Content before ${START_MARKER} changed.` };
+  }
+  if (before.slice(b.contentEnd) !== after.slice(a.contentEnd)) {
+    return { ok: false, reason: `Content after ${END_MARKER} changed.` };
+  }
+  return { ok: true, reason: null };
+}
+
+/**
+ * Check `git status --porcelain` output: the only change in the work tree may be an edit of
+ * `roadmapRelPath` (ADR 0014). Nothing at all is also fine.
+ * @param {string} porcelain
+ * @param {string} [roadmapRelPath]
+ * @returns {{ ok: boolean, reason: string | null }}
+ */
+export function verifyOnlyRoadmapFileChanged(porcelain, roadmapRelPath = "docs/roadmap.md") {
+  const entries = String(porcelain ?? "")
+    .split("\n")
+    .map((l) => l.replace(/\r$/, ""))
+    .filter((l) => l.length > 0);
+  const others = entries.filter((l) => l !== ` M ${roadmapRelPath}` && l !== `M  ${roadmapRelPath}`);
+  if (others.length > 0) {
+    return { ok: false, reason: `Files other than ${roadmapRelPath} changed: ${others.join("; ")}.` };
+  }
+  return { ok: true, reason: null };
 }
 
 /**
@@ -972,6 +1087,37 @@ export function loadIssuesFromFile(inputPath) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+
+  if (opts.mode === "verify") {
+    const roadmapAbs = resolve(opts.roadmapPath);
+    const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dirname(roadmapAbs), encoding: "utf8" });
+    if (top.status !== 0) {
+      console.error(`Refusing the refresh: ${opts.roadmapPath} is not in a git work tree.`);
+      process.exit(1);
+    }
+    const repoRoot = top.stdout.trim();
+    const status = spawnSync("git", ["status", "--porcelain"], { cwd: repoRoot, encoding: "utf8" });
+    if (status.status !== 0) {
+      console.error(`Refusing the refresh: git status failed: ${(status.stderr || "").trim()}`);
+      process.exit(1);
+    }
+    const rel = relative(realpathSync(repoRoot), realpathSync(roadmapAbs)).split(sep).join("/");
+    const files = verifyOnlyRoadmapFileChanged(status.stdout, rel);
+    if (!files.ok) {
+      console.error(`Refusing the refresh (ADR 0014): ${files.reason}`);
+      process.exit(1);
+    }
+    const result = verifyOnlyMarkersChanged(
+      readFileSync(opts.basePath, "utf8"),
+      readFileSync(opts.roadmapPath, "utf8"),
+    );
+    if (!result.ok) {
+      console.error(`Refusing the refresh: ${result.reason} Only the status view between the markers may change (ADR 0014).`);
+      process.exit(1);
+    }
+    console.log(`Only the status view between the markers of ${rel} changed.`);
+    return;
+  }
   const repo = opts.repo || process.env.GITHUB_REPOSITORY || resolveRepo();
   const issues = opts.inputPath
     ? loadIssuesFromFile(opts.inputPath)

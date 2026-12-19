@@ -40,6 +40,10 @@ const KNOWN_PUBLIC_WRITES = [
   // #1089: the buffet PIN sign-in and sign-out of one tournament (BUF-002).
   'POST /api/buffet/t/:tournamentId/signin',
   'POST /api/buffet/t/:tournamentId/signout',
+  // #1090: confirm and undo a player's food, behind the buffet session (401 without it, BUF-007 item 3;
+  // apps/server/src/modules/buffet/__tests__/buffet-page.test.ts).
+  'POST /api/buffet/t/:tournamentId/players/:playerId',
+  'DELETE /api/buffet/t/:tournamentId/players/:playerId',
 ];
 
 const REG_KEY = 'test-reg-key-not-real-431';

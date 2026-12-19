@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { Db } from '../../lib/db.js';
 import { validateRequest } from '../../lib/validator.js';
 import { requireInTournament } from '../../lib/tournament-scope.js';
-import { createIdempotencyMiddleware } from '../idempotency/service.js';
+import { answerInTransaction, createIdempotencyMiddleware } from '../idempotency/service.js';
 import { bracketSwapSchema, completeDivisionSchema, confirmBracketSchema, divisionParamSchema, forceCancelSchema, forceWalkoverSchema, qualifiersRuleSchema, tieDeciderSchema, unplayedMatchParamSchema } from './schemas.js';
 import { MatchBusyError } from '../scoring/service.js';
 import { chooseTieDecider, completeDivision, confirmBracket, drawSeedTies, drawStraightBracketOrder, swapStraightBracketSeeds, forceCancel, forceWalkover, getFinalPlacings, getBracketPreview, getGroupStage, getQualifiers, listUnplayedGroupMatches, setQualifiersRule } from './service.js';
@@ -45,11 +45,13 @@ export function createPlayoffsRoutes(db: Db) {
     },
   );
 
-  // RUL-010 Default (seed order): record the draw for level players of different groups, once per tie.
+  // RUL-010 Default (seed order): record the draw for level players of different groups, once per tie. PLT-001 item 2
+  // (#1193): seed-draw, tie-decider, bracket and bracket-draw create a draw or matches, so each stores its reply in its own transaction.
   app.post('/:divisionId/seed-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
-    const result = await drawSeedTies(db, c.req.param('divisionId') || '', actorOf(c));
+    const divisionId = c.req.param('divisionId') || '';
+    const out = await answerInTransaction(c, db, 200, (tx) => drawSeedTies(tx, divisionId, actorOf(c)), (r) => r);
     c.header('Cache-Control', 'no-store');
-    return c.json(result);
+    return c.json(out.body, out.status);
   });
 
   // BRK-003 AC1, PLT-001: the admin's decider for a tie the criterion left level (play-in, mini round-robin or draw).
@@ -59,9 +61,10 @@ export function createPlayoffsRoutes(db: Db) {
     validateRequest({ param: divisionParamSchema, body: tieDeciderSchema }),
     async (c) => {
       const input = tieDeciderSchema.parse(await c.req.json());
-      const result = await chooseTieDecider(db, c.req.param('divisionId') || '', input, actorOf(c));
+      const divisionId = c.req.param('divisionId') || '';
+      const out = await answerInTransaction(c, db, 200, (tx) => chooseTieDecider(tx, divisionId, input, actorOf(c)), (r) => r);
       c.header('Cache-Control', 'no-store');
-      return c.json(result);
+      return c.json(out.body, out.status);
     },
   );
 
@@ -135,18 +138,20 @@ export function createPlayoffsRoutes(db: Db) {
     validateRequest({ param: divisionParamSchema, body: confirmBracketSchema }),
     async (c) => {
       const input = confirmBracketSchema.parse(await c.req.json());
-      const result = await confirmBracket(db, c.req.param('divisionId') || '', input, actorOf(c));
+      const divisionId = c.req.param('divisionId') || '';
+      const out = await answerInTransaction(c, db, 201, (tx) => confirmBracket(tx, divisionId, input, actorOf(c)), (r) => r);
       c.header('Cache-Control', 'no-store');
-      return c.json(result, 201);
+      return c.json(out.body, out.status);
     },
   );
 
   // BRK-004 item 4 (#893), PLT-001: the random seed order of a division that goes straight to its bracket; re-runs until
   // the bracket is confirmed.
   app.post('/:divisionId/bracket-draw', idempotency, validateRequest({ param: divisionParamSchema }), async (c) => {
-    const result = await drawStraightBracketOrder(db, c.req.param('divisionId') || '', actorOf(c));
+    const divisionId = c.req.param('divisionId') || '';
+    const out = await answerInTransaction(c, db, 200, (tx) => drawStraightBracketOrder(tx, divisionId, actorOf(c)), (r) => r);
     c.header('Cache-Control', 'no-store');
-    return c.json(result);
+    return c.json(out.body, out.status);
   });
 
   // BRK-004 items 5 and 6 (#893), PLT-001: swap the players of two seed positions of that drawn bracket, until a
