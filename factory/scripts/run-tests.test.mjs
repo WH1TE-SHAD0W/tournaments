@@ -9,12 +9,16 @@ import {
   classify,
   crashedFiles,
   ensureVitestLink,
+  explainFailure,
   hasOtherFailure,
   linkMissingDeps,
   parseTotals,
   readTestRecord,
   restoreRouteTreeNoise,
   runTests,
+  summaryLine,
+  withDatabase,
+  worktreeDatabaseName,
 } from "./run-tests.mjs";
 
 const CRASH = 3221226505;
@@ -263,7 +267,7 @@ describe("run-tests worktree noise (#946)", () => {
 
       const lines = [];
       const { runVitest } = fakeVitest({ exitCode: 0, output: CLEAN });
-      const record = runTests({ cwd: wt, pkg: "server", runVitest, log: (l) => lines.push(l) });
+      const record = runTests({ cwd: wt, pkg: "server", runVitest, env: {}, log: (l) => lines.push(l) });
       assert.equal(record.result, "passed");
       const link = join(wt, "apps", "server", "node_modules", "vitest");
       assert.ok(existsSync(join(link, "vitest.mjs")));
@@ -320,6 +324,122 @@ describe("run-tests worktree noise (#946)", () => {
     try {
       assert.equal(ensureVitestLink(join(root, "apps", "server"), [root]), null);
       assert.equal(existsSync(join(root, "apps", "server", "node_modules")), false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("run-tests database per worktree and failure reasons (#948)", () => {
+  const LOCAL = "postgres://tournaments:tournaments@localhost:5432/tournaments";
+
+  it("gives a linked worktree its own database, created when missing, and passes it to Vitest", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-db-")), "Slot-B.2");
+    try {
+      git(root, "worktree", "add", "-b", "chore/948-x", wt, "main");
+      assert.equal(worktreeDatabaseName(root), null);
+      assert.equal(worktreeDatabaseName(wt), "tournaments_slot_b_2");
+
+      const ensured = [];
+      const seen = [];
+      const lines = [];
+      const runVitest = (pkgDir, files, env) => {
+        seen.push(env.DATABASE_URL);
+        return { exitCode: 0, output: CLEAN };
+      };
+      const ensureDatabase = (serverDir, adminUrl, name) => {
+        ensured.push([adminUrl, name]);
+        return "created";
+      };
+      const record = runTests({
+        cwd: wt,
+        pkg: "server",
+        runVitest,
+        ensureDatabase,
+        env: { DATABASE_URL: LOCAL },
+        log: (l) => lines.push(l),
+      });
+      assert.deepEqual(ensured, [[LOCAL, "tournaments_slot_b_2"]]);
+      assert.deepEqual(seen, ["postgres://tournaments:tournaments@localhost:5432/tournaments_slot_b_2"]);
+      assert.equal(record.database, "tournaments_slot_b_2");
+      assert.ok(lines.includes("test database: tournaments_slot_b_2 (created; one per worktree)"));
+      assert.ok(!lines.some((l) => l.includes("tournaments:tournaments@")), "the URL is never logged");
+
+      // Two worktrees never share a database.
+      const other = join(dirname(wt), "slot-c");
+      git(root, "worktree", "add", "-b", "chore/948-y", other, "main");
+      assert.notEqual(worktreeDatabaseName(other), worktreeDatabaseName(wt));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the main checkout's database and invents none without DATABASE_URL", () => {
+    const root = makeRepo();
+    try {
+      const seen = [];
+      const runVitest = (pkgDir, files, env) => {
+        seen.push(env.DATABASE_URL);
+        return { exitCode: 0, output: CLEAN };
+      };
+      const ensureDatabase = () => assert.fail("no database is created in the main checkout");
+      runTests({ cwd: root, pkg: "server", runVitest, ensureDatabase, env: { DATABASE_URL: LOCAL } });
+      runTests({ cwd: root, pkg: "server", runVitest, ensureDatabase, env: {} });
+      assert.deepEqual(seen, [LOCAL, undefined]);
+      assert.equal(withDatabase(LOCAL, "tournaments_x"), `${LOCAL}_x`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("names the file that never reported when a run fails with no failed test", () => {
+    const cut = [
+      " ✓ src/a.test.ts (4 tests) 120ms",
+      " ↓ src/b.test.ts (2 tests | 2 skipped)",
+      "",
+      " Test Files  2 passed (3)",
+      "      Tests  4 passed | 2 skipped (6)",
+    ].join("\n");
+    const listed = () => ["src/a.test.ts", "src/b.test.ts", "src/c.test.ts"];
+    assert.equal(explainFailure(cut, listed), "no test failed, but src/c.test.ts never reported");
+    assert.equal(explainFailure(ASSERTION, listed), null);
+    assert.equal(
+      explainFailure(`${cut}\nError: [vitest-worker]: Worker exited unexpectedly`, listed),
+      "no test failed, but src/c.test.ts never reported; crash class: a worker crash",
+    );
+    assert.equal(
+      explainFailure(CRASH_OUTPUT, listed),
+      `no test failed, but ${PLAYERS} failed to run; crash class: a worker crash`,
+    );
+    assert.match(explainFailure("Error: something", () => []), /no file is missing and no crash class/);
+  });
+
+  it("records the reason of a cut run, and the last output line states it", () => {
+    const root = makeRepo();
+    try {
+      const cut = [" ✓ src/a.test.ts (4 tests) 120ms", "", " Test Files  1 passed (2)", "      Tests  4 passed (4)"].join(
+        "\n",
+      );
+      const { runVitest } = fakeVitest({ exitCode: 1, output: cut });
+      const record = runTests({
+        cwd: root,
+        pkg: "server",
+        runVitest,
+        env: {},
+        listFiles: () => ["src/a.test.ts", "src/b.test.ts"],
+      });
+      assert.equal(record.result, "failed");
+      assert.equal(record.reason, "no test failed, but src/b.test.ts never reported (exit code 1)");
+      assert.equal(readTestRecord(root).reason, record.reason);
+      assert.match(summaryLine(record), /src\/b\.test\.ts never reported/);
+
+      const cli = spawnSync(process.execPath, [join(import.meta.dirname, "run-tests.mjs"), "nope"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      assert.notEqual(cli.status, 0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
