@@ -1,9 +1,21 @@
 # Keep the status view in docs/roadmap.md current with GitHub Issues (FAC-015, ADR 0014).
+# The refresh commits the generated block straight to main (FAC-012 item 6); it opens no
+# branch or pull request, so it never waits on checks that GITHUB_TOKEN events cannot start.
 name: roadmap-refresh
 on:
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
   workflow_dispatch:
+  # A spec's **Open:** line moves tasks in and out of the needs-owner group, and a merged
+  # roadmap or generator change must be regenerated too.
+  push:
+    branches: [main]
+    paths:
+      - docs/specs/**
+      - docs/roadmap.md
+      - factory/scripts/refresh-roadmap.mjs
+      - factory/scripts/gather-ticket.mjs
+      - .github/workflows/roadmap-refresh.yml
   pull_request:
     paths:
       - docs/roadmap.md
@@ -29,7 +41,13 @@ jobs:
         run: node factory/scripts/refresh-roadmap.mjs --check
 
   refresh:
-    if: github.event_name == 'issues' || github.event_name == 'workflow_dispatch'
+    # The bot's own push cannot start this again: pushes made with GITHUB_TOKEN start no
+    # workflow. The actor check is a second guard for the default token, and a rerun would
+    # find nothing to change anyway: the generator's output has no timestamp.
+    if: >-
+      github.event_name == 'issues' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.actor != 'github-actions[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -37,84 +55,47 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
-      pull-requests: write
       issues: read
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate roadmap status view
+      - name: Commit the refreshed status view to main (ADR 0014)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node factory/scripts/refresh-roadmap.mjs --write
-      - name: Commit, push, and open or update refresh PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs/roadmap.md; then
-            echo "Roadmap status view is already up to date."
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base="$RUNNER_TEMP/roadmap-base.md"
 
-          git checkout -B chore/roadmap-refresh
-          git add docs/roadmap.md
-          git commit -m "chore(docs): refresh roadmap status view"
+          # If main moves between the generation and the push, the push is rejected (never
+          # forced): start again from the new main, a bounded number of times.
+          for attempt in 1 2 3; do
+            git fetch --quiet origin main
+            git checkout --quiet --force -B roadmap-refresh-work origin/main
+            cp docs/roadmap.md "$base"
 
-          has_remote_branch=0
-          if git ls-remote --exit-code --heads origin chore/roadmap-refresh >/dev/null 2>&1; then
-            git fetch origin chore/roadmap-refresh
-            has_remote_branch=1
-          fi
-
-          open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head chore/roadmap-refresh --state open --json number --jq '.[0].number // ""')
-          if [ -n "$open_pr" ] && [ "$has_remote_branch" -eq 1 ]; then
-            if git diff --quiet origin/chore/roadmap-refresh HEAD -- docs/roadmap.md; then
-              echo "Existing refresh PR #$open_pr already has identical docs/roadmap.md."
+            node factory/scripts/refresh-roadmap.mjs --write
+            if [ -z "$(git status --porcelain)" ]; then
+              echo "Roadmap status view on main is already up to date."
               exit 0
             fi
-          fi
 
-          git push --force-with-lease origin HEAD:refs/heads/chore/roadmap-refresh
+            # Refuses unless docs/roadmap.md is the only changed file and nothing outside
+            # its status markers changed.
+            node factory/scripts/refresh-roadmap.mjs --verify-markers-only --base "$base"
 
-          if [ -n "$open_pr" ]; then
-            echo "Updated existing roadmap refresh PR #$open_pr."
-            exit 0
-          fi
-
-          printf '%s\n' \
-            '## Problem' \
-            'Keep the generated status view in `docs/roadmap.md` current with live GitHub Issues (FAC-015).' \
-            '' \
-            '## Approach' \
-            'Automated refresh run by `.github/workflows/roadmap-refresh.yml` (`node factory/scripts/refresh-roadmap.mjs --write`), updating only the content between `<!-- roadmap-status:start -->` and `<!-- roadmap-status:end -->`.' \
-            '' \
-            '## Tests' \
-            '- Verified by `node factory/scripts/refresh-roadmap.mjs --check` in CI (FAC-015 AC1, AC3).' \
-            '' \
-            '## Risk' \
-            'Low — changes only the generated status markers in `docs/roadmap.md` (ADR 0014, FAC-012 item 6).' \
-            '' \
-            '## Exclusions' \
-            'none' \
-            '' \
-            '## Questions' \
-            'none' \
-            '' \
-            '## Lessons' \
-            'none — automated roadmap refresh under FAC-012 item 6 / FAC-015' \
-            > /tmp/refresh-pr-body.md
-
-          gh pr create \
-            --repo "$GITHUB_REPOSITORY" \
-            --base main \
-            --head chore/roadmap-refresh \
-            --title "chore(docs): refresh roadmap status view" \
-            --body-file /tmp/refresh-pr-body.md
+            git add docs/roadmap.md
+            git commit --quiet -m "chore(docs): refresh roadmap status view"
+            if git push origin HEAD:main; then
+              echo "Committed the refreshed status view to main ($(git rev-parse HEAD))."
+              exit 0
+            fi
+            echo "main moved during attempt $attempt; regenerating on the new main."
+          done
+          echo "::error::Could not push the refreshed status view after 3 attempts."
+          exit 1

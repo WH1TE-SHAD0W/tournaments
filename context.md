@@ -85,8 +85,11 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
   once the event is over and its divisions are final.
 - A "delete this player" action removes or anonymises everything about that player, including
   audit entries and backups taken afterwards.
-- Personal-link tokens, the registration key and the referee PIN are stored only as hashes. Pages
-  send `Referrer-Policy: no-referrer`. Names and tokens are stripped from logs and error reports.
+- Personal-link tokens and the registration key are stored only as hashes. The referee PIN is stored
+  as a hash and, as the one documented exception, also as an encrypted copy (authenticated
+  encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
+  plaintext PIN is ever stored, and a database dump alone does not reveal it. Pages send
+  `Referrer-Policy: no-referrer`. Names and tokens are stripped from logs and error reports.
 - The repository is public: code, fixtures, issues and PRs use synthetic data only (the Slovak
   sample names in `docs/05-slovak.md`).
 
