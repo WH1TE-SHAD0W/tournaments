@@ -61,6 +61,34 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
+  it('DIV-003 AC1: a division in the pool that still has a player (a withdrawn one too) is not deleted (#1115)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await db.insert(tournaments).values({ id: 'current', name: 'Slovak Open 2026', date: '2026-12-29', venue: 'Bratislava', status: 'Draft', refereePinHash: 'dummyhash' });
+      const service = createDivisionsService();
+      await service.createDivision(db, {
+        id: 'div-kept',
+        tournamentId: 'current',
+        name: 'Deti',
+        minAge: 0,
+        maxAge: 17,
+        sexRule: 'any',
+        groupSize: 4,
+        qualifiersCount: 2,
+        bracketMode: 'byes',
+        tieDecider: 'head_to_head',
+        bestOfOverrides: '{}',
+        stage: 'pool',
+      });
+      await db.insert(players).values({ tournamentId: 'current', id: randomUUID(), name: 'Ján Novák', age: 12, sex: 'male', divisionId: 'div-kept', status: 'withdrawn', source: 'admin', personalTokenHash: 'dummy-hash' });
+
+      await expect(service.deleteDivision(db, 'div-kept')).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+      expect(await service.listDivisions(db, 'current')).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('DIV-003 AC1/AC2: should prevent deletion when division is started, and allow its rename (#794)', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
