@@ -25,6 +25,13 @@ stated. Whether DkIT may host this data at all is still open (`context.md` §8 i
 ## Verification
 No test result was provided.
 
+## Amendment (2026-12-19)
+Owner decision #1226: the registration key was removed. The registration QR code and address are the
+tournament's plain `/t/<id>/register`, and the open or closed registration window is the only gate
+(REG-001), so there is no key to store; the sentence above about "the registration key" no longer applies.
+Personal-link tokens and the referee PIN are still stored only as hashes (the PIN also as an encrypted
+copy, PRV-005). Implemented by #1238.
+
 ## Alternatives considered
 - **Keep everything forever:** not lawful for age and sex once the divisions are final.
 - **Anonymise everything after the event:** loses the tournament history the organisers want.

@@ -11,7 +11,7 @@ console, and a live public dashboard (with a TV mode for a projector) shows ever
 match, the group standings and the playoff bracket. Each division plays a balanced round-robin
 group stage, then a single-elimination bracket with a third-place match.
 
-Built for 32 to 100 players and 4 to 10 tables, but flexible for any number of players. One
+Built for 32 to 100 players and 2 to 12 tables, but flexible for any number of players. One
 tournament at a time, one day. Reusable for later events and flexible to their needs.
 
 ## §2 Who it is for
@@ -85,7 +85,8 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
   once the event is over and its divisions are final.
 - A "delete this player" action removes or anonymises everything about that player, including
   audit entries and backups taken afterwards.
-- Personal-link tokens and the registration key are stored only as hashes. The referee PIN is stored
+- Personal-link tokens are stored only as hashes. Registration has no key: the open or closed window is
+  the gate (REG-001). The referee PIN is stored
   as a hash and, as the one documented exception, also as an encrypted copy (authenticated
   encryption, key only in the server's `.env`, PLT-013) so the admin can show it (ADM-004); no
   plaintext PIN is ever stored, and a database dump alone does not reveal it. Pages send
