@@ -153,6 +153,75 @@ async function computeDivisionSuggestion(
   };
 }
 
+/** Every division of the tournament, plus any extra ids (a division about to be created), locked in sorted order. */
+async function lockTournamentDivisions(tx: Db, tournamentId: string, extraIds: ReadonlyArray<string> = []): Promise<void> {
+  const read = async () =>
+    [...new Set([...(await tx.select({ id: divisions.id }).from(divisions).where(eq(divisions.tournamentId, tournamentId))).map((d) => d.id), ...extraIds])].sort();
+  // As withdrawInTx: a division created between the read and the locks is locked on the next round.
+  let ids = await read();
+  for (;;) {
+    await lockDivisions(tx, ids);
+    const again = await read();
+    if (again.length === ids.length && again.every((id, i) => id === ids[i])) return;
+    ids = again;
+  }
+}
+
+/**
+ * DIV-001 item 6 (#1273): after a timeline edit (range, sex rule, create, merge, split) is saved, every active player
+ * in an open division (stage `pool`, not drawn) whose age and sex now fit another open division moves there, in the
+ * same transaction. The target comes from the rules' `suggestSplit` (narrowest range, tie: listed first, DIV-002
+ * item 5). A manual move is kept (DIV-002 item 3), and so is a player placed in a group by hand (DIV-006: placed
+ * and pinned players stay); a player who fits no division stays put, and a started or drawn division neither gives
+ * nor takes players. The caller holds every division lock of the tournament. One audit entry
+ * with counts per division and no names; none when nobody moves.
+ */
+async function reassignByAge(tx: Db, tournamentId: string, actorWho: string): Promise<number> {
+  const { openDivisionIds, allPlayers, result } = await computeDivisionSuggestion(tx, tournamentId, { includeAssigned: true });
+  const placedRows =
+    openDivisionIds.size === 0
+      ? []
+      : await tx
+          .select({ playerId: groupMemberships.playerId })
+          .from(groupMemberships)
+          .innerJoin(groups, eq(groupMemberships.groupId, groups.id))
+          .where(inArray(groups.divisionId, [...openDivisionIds]));
+  const placed = new Set(placedRows.map((r) => r.playerId));
+  const byTarget = new Map<string, string[]>();
+  const moved: Array<{ id: string; from: string }> = [];
+  for (const p of allPlayers) {
+    if (p.status !== 'active' || p.divisionManual || placed.has(p.id) || p.divisionId === null || !openDivisionIds.has(p.divisionId)) continue;
+    const target = result.assignments.get(p.id);
+    if (!target || target === p.divisionId || !openDivisionIds.has(target)) continue;
+    byTarget.set(target, [...(byTarget.get(target) ?? []), p.id]);
+    moved.push({ id: p.id, from: p.divisionId });
+  }
+  if (moved.length === 0) return 0;
+
+  for (const [target, ids] of byTarget.entries()) {
+    await updatePlayersDivision(tx, ids, target, { manual: false });
+  }
+
+  const counts = new Map<string, { in: number; out: number }>();
+  const bump = (id: string, key: 'in' | 'out', n: number) => {
+    const c = counts.get(id) ?? { in: 0, out: 0 };
+    c[key] += n;
+    counts.set(id, c);
+  };
+  for (const [target, ids] of byTarget.entries()) bump(target, 'in', ids.length);
+  for (const { from } of moved) bump(from, 'out', 1);
+  await auditService.record(tx, {
+    who: actorWho,
+    what: 'division.reassign_by_age',
+    after: {
+      tournamentId,
+      movedCount: moved.length,
+      divisions: [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([divisionId, c]) => ({ divisionId, ...c })),
+    },
+  });
+  return moved.length;
+}
+
 /**
  * Advisory locks (transaction-scoped). LOCK ORDER, never reversed anywhere in the server:
  *   1. `players.duplicate-check` (registration), only when the function also needs a division lock
@@ -545,6 +614,9 @@ export function createDivisionsService(): DivisionsService {
         const divisionId = input.id;
         const tournamentId = input.tournamentId || (await currentTournamentId(tx));
 
+        // DIV-001 item 6: a new division in stage `pool` can take players, so every division lock is held first.
+        const reassigns = (input.stage ?? 'pool') === 'pool';
+        if (reassigns) await lockTournamentDivisions(tx as unknown as Db, tournamentId, [divisionId]);
         const [existing] = await tx.select().from(divisions).where(eq(divisions.id, divisionId)).limit(1);
         if (existing) {
           throw new AppError(409, ERROR_CODES.CONFLICT);
@@ -575,6 +647,7 @@ export function createDivisionsService(): DivisionsService {
           what: 'division.create',
           after: created as unknown as Record<string, unknown>,
         });
+        if (reassigns) await reassignByAge(tx as unknown as Db, tournamentId, actorWho);
 
         return created;
       });
@@ -583,8 +656,14 @@ export function createDivisionsService(): DivisionsService {
     async updateDivision(db, id, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
         // The division lock comes before the read, as in the stage, delete, merge and split paths: two partial edits
-        // cannot both check the old range, and an edit cannot slip in beside a start.
-        await lockDivisionGroups(tx as unknown as Db, id);
+        // cannot both check the old range, and an edit cannot slip in beside a start. A change of the age range or the
+        // sex rule reassigns players (DIV-001 item 6), so it takes every division lock of the tournament, in order.
+        const reassigns = input.minAge !== undefined || input.maxAge !== undefined || input.sexRule !== undefined;
+        const [owner] = reassigns
+          ? await tx.select({ tournamentId: divisions.tournamentId }).from(divisions).where(eq(divisions.id, id)).limit(1)
+          : [];
+        if (owner) await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId, [id]);
+        else await lockDivisionGroups(tx as unknown as Db, id);
         const [current] = await tx.select().from(divisions).where(eq(divisions.id, id)).limit(1);
         if (!current) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -653,6 +732,7 @@ export function createDivisionsService(): DivisionsService {
             after: { smallDivisionChoice: afterState.smallDivisionChoice },
           });
         }
+        if (reassigns) await reassignByAge(tx as unknown as Db, afterState.tournamentId, actorWho);
 
         return afterState;
       });
@@ -660,7 +740,10 @@ export function createDivisionsService(): DivisionsService {
 
     async mergeDivisions(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
-        await lockDivisions(tx as unknown as Db, [input.targetDivisionId, ...input.sourceDivisionIds]);
+        // DIV-001 item 6: a merge reassigns players afterwards, so every division lock of the tournament is held.
+        const [owner] = await tx.select({ tournamentId: divisions.tournamentId }).from(divisions).where(eq(divisions.id, input.targetDivisionId)).limit(1);
+        if (owner) await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId, [input.targetDivisionId, ...input.sourceDivisionIds]);
+        else await lockDivisions(tx as unknown as Db, [input.targetDivisionId, ...input.sourceDivisionIds]);
         const uniqueSourceIds = Array.from(new Set(input.sourceDivisionIds));
         if (uniqueSourceIds.includes(input.targetDivisionId)) {
           throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'targetDivisionId');
@@ -709,6 +792,7 @@ export function createDivisionsService(): DivisionsService {
           before: { sourceDivisionIds: uniqueSourceIds, targetDivisionId: input.targetDivisionId },
           after: updatedTarget as unknown as Record<string, unknown>,
         });
+        await reassignByAge(tx as unknown as Db, targetDivision.tournamentId, actorWho);
 
         return updatedTarget;
       });
@@ -716,7 +800,10 @@ export function createDivisionsService(): DivisionsService {
 
     async splitDivision(db, input, actorWho = 'admin@tournaments.sk') {
       return await db.transaction(async (tx) => {
-        await lockDivisions(tx as unknown as Db, [input.sourceDivisionId, input.newDivision.id]);
+        // DIV-001 item 6: a split reassigns players afterwards, so every division lock of the tournament is held.
+        const [owner] = await tx.select({ tournamentId: divisions.tournamentId }).from(divisions).where(eq(divisions.id, input.sourceDivisionId)).limit(1);
+        if (owner) await lockTournamentDivisions(tx as unknown as Db, owner.tournamentId, [input.sourceDivisionId, input.newDivision.id]);
+        else await lockDivisions(tx as unknown as Db, [input.sourceDivisionId, input.newDivision.id]);
         const [sourceDivision] = await tx.select().from(divisions).where(eq(divisions.id, input.sourceDivisionId)).limit(1);
         if (!sourceDivision) {
           throw new AppError(404, ERROR_CODES.NOT_FOUND);
@@ -774,7 +861,8 @@ export function createDivisionsService(): DivisionsService {
             )
             .returning({ id: groupMemberships.id });
           removedMemberships = removed.length;
-          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId, { manual: true });
+          // A split chosen by hand marks the players manual (DIV-002 item 3); a timeline split by age keeps each one's flag.
+          await updatePlayersDivision(tx as unknown as Db, input.playerIds, newDivId, { manual: input.byAge ? undefined : true });
         }
 
         await auditService.record(tx as unknown as Db, {
@@ -787,6 +875,7 @@ export function createDivisionsService(): DivisionsService {
             removedGroupMemberships: removedMemberships,
           },
         });
+        await reassignByAge(tx as unknown as Db, sourceDivision.tournamentId, actorWho);
 
         return createdNew;
       });

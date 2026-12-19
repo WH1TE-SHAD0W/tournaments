@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112
+- **Status:** implemented
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112; item 6 by #1273 (`reassignByAge` in the divisions service, run by the range, sex-rule, create, merge and split saves; `__tests__/reassign-by-age.test.ts`, `e2e/admin-division-reassign.spec.ts`)
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -40,8 +40,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   admin sets them in free mode (item 4); the defaults still do not overlap. Item 5 settled by
   default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented. 2026-12-19: owner's decision on #1273, 2026-12-19: the timeline reassigns players on release
   (item 6); manual moves kept, pool-stage only, narrowest range, gap stays put, one audit entry with
-  counts, and all timeline edits included settled by default, 2026-12-19, #1273. Status back to accepted.
-- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272).
+  counts, and all timeline edits included settled by default, 2026-12-19, #1273. Status back to accepted. 2026-12-19: a player placed or pinned in a group by hand keeps their division (settled by default, #1273). Item 6 implemented via #1273; status implemented.
+- **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272). Item 6: a player placed or pinned in a group by hand (DIV-006) keeps their division like a manual move, and a division whose groups are drawn neither gives nor takes players; only active players move (settled by default, 2026-12-19, #1273).
 
 ### DIV-002 The app suggests how to split the pool
 - **Status:** implemented

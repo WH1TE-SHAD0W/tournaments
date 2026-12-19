@@ -103,6 +103,8 @@ export const splitDivisionSchema = z.object({
   sourceDivisionId: z.string().min(1),
   newDivision: splitNewDivisionSchema,
   playerIds: z.array(z.string().min(1)).min(1),
+  /** DIV-001 item 6: a timeline quick split places players by age, not by hand, so they are not marked manual. */
+  byAge: z.boolean().optional(),
 });
 
 export const movePlayersSchema = z.object({

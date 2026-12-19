@@ -35,6 +35,13 @@ with a neighbour does not move either (#1112):
   ranges, and the emptied division is removed. No undo.
 The buttons show when you point at a block or focus it; on a touch screen they are always shown.
 
+**Players follow the ages (#1273).** Every saved edit (a released drag, a typed edge, a gap division, a seam merge, a
+quick split or **Opraviť medzery**, and an age or sex change in the rules pop-up) moves the players whose age and sex
+now fit another division there, in the same save; the cards' counts and shares update at once. Only divisions that have
+not started and are not drawn take part. A player you moved by hand, or placed or pinned in a group, keeps their
+division. A player who fits two divisions goes to the narrower range (tie: the one listed first); a player whose age
+falls in a gap stays where they are. The audit log shows one entry, **Preradenie hráčov podľa veku**, with the counts per division.
+
 ### Linked or free boundaries
 **Prepojené hranice** (the default) keeps divisions edge to edge as described above. **Voľný rozsah** (#1114) moves only
 the edge you drag or type, also from the card's **Od veku** / **Do veku**, so two divisions of the same sex may cover the
