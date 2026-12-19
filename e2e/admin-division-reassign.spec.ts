@@ -54,8 +54,8 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
   test.describe.configure({ mode: 'serial' });
   let stack: SweepStack;
 
-  test.beforeAll(async ({}, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone-webkit', 'A phone flow (#1273).');
+  test.beforeAll(async () => {
+    if (test.info().project.name !== 'phone-webkit') return;
     test.setTimeout(240_000);
     stack = await startSweepStack();
   });
@@ -64,7 +64,8 @@ test.describe('DIV-001 item 6: players follow a released timeline edge', () => {
     await stack?.stop();
   });
 
-  test('DIV-001 AC6, DIV-002 AC3, DIV-003: after the edge is released the counts and shares follow the ages; a hand-moved player and a started division stay', async ({ page }) => {
+  test('DIV-001 AC6, DIV-002 AC3, DIV-003: after the edge is released the counts and shares follow the ages; a hand-moved player and a started division stay', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone-webkit', 'A phone flow (#1273).');
     const web = stack.fixture.web;
     await signInAdminPage(page, web);
     await seed(page, web);
