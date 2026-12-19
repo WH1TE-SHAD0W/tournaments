@@ -17,7 +17,7 @@ import { OPEN_END_AGE } from './divisions-model';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
 import { createDivision, deleteDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
-import { linkedEdgeMove, sexPartner, planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type EditStep, type NameWords } from './timeline-edit-model';
+import { edgeMove, sexPartner, planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type BoundaryMode, type EditStep, type NameWords } from './timeline-edit-model';
 import { useStageMove } from './use-stage-move';
 import {
   canDeleteDivision,
@@ -251,6 +251,8 @@ export function DivisionsScreen() {
     },
   });
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+  // #1114: linked (default) or free boundaries, shared by the timeline and the cards' age inputs; view state only.
+  const [boundaryMode, setBoundaryMode] = useState<BoundaryMode>('linked');
   // #1115: an empty division waiting for the delete confirmation.
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const deleteMutation = useMutation({
@@ -337,6 +339,8 @@ export function DivisionsScreen() {
     membersLoaded && !membershipQuery.isError && !anySettling
       ? {
           busy,
+          mode: boundaryMode,
+          onMode: setBoundaryMode,
           onRanges: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges')),
           onGap: (gap) => {
             const step = planGapDivision(divisions, gap, words, newDivisionId());
@@ -370,7 +374,7 @@ export function DivisionsScreen() {
 
   /** The card's quick row (#1115): the same edits as on the timeline, over every age (0–120). */
   function quickAge(division: AdminDivision, side: 'left' | 'right', age: number): boolean {
-    const move = linkedEdgeMove(divisions, division.id, side, age, OPEN_END_AGE);
+    const move = edgeMove(boundaryMode, divisions, division.id, side, age, OPEN_END_AGE);
     if (!move) return false;
     if (move.locked) {
       setNotice({ tone: 'error', text: t('timeline.edit.lockedEdge') });

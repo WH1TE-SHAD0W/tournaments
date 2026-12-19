@@ -1,4 +1,5 @@
 "use client";
+import { SignInLinks } from "@/features/tournament-site/SignInLinks";
 import { useTournamentId } from "@/lib/tournament-path";
 
 import { useEffect, useMemo, useState } from "react";
@@ -82,9 +83,12 @@ export function RegistrationConfirmation({ player }: { player: PlayerInfo }) {
         <div className={`register-top-label flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full ${status === "active" ? "bg-emerald-500/10 text-emerald-500" : "bg-muted text-muted-foreground"}`}>
           <span className={`registration-complete-mark w-4 h-4 rounded-full text-white flex items-center justify-center ${status === "active" ? "bg-emerald-500" : "bg-muted-foreground"}`}><Check className="w-3 h-3" /></span> {status === "active" ? t("completeMark") : t("recordedMark")}
         </div>
-        <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
+        <div className="flex items-center gap-1">
+          <SignInLinks tournamentId={tournamentId} />
+          <Link className="register-back-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-11 -my-3" to="/t/$tournamentId/register" params={{ tournamentId }}>
           <ArrowLeft className="w-4 h-4" /> {t("backLink")}
         </Link>
+        </div>
       </header>
 
       <div className="confirmation-layout grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto w-full my-auto">

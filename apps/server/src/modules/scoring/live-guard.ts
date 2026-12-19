@@ -20,6 +20,8 @@ export interface LiveMatchRow {
   first_server: 'A' | 'B';
   /** A raw `tx.execute` returns timestamps as strings, not Date objects. */
   timeout_end: string | null;
+  /** SCO-009 item 8: the player whose timeout runs ('A' or 'B'), or null. */
+  timeout_player: 'A' | 'B' | null;
   last_tap_seq: number;
   undo_history: unknown;
 }
@@ -69,7 +71,7 @@ export async function loadLiveMatch(
   await tx.execute(sql`SELECT set_config('lock_timeout', ${`${START_LOCK_TIMEOUT_MS}ms`}, true)`);
   const read = await tx.execute(sql`
     select m.status, m.table_id, m.referee_name, m.lock_device_id, m.version, m.best_of,
-           l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end,
+           l.current_set, l.points_a, l.points_b, l.first_server, l.timeout_end, l.timeout_player,
            l.last_tap_seq, l.undo_history
     from matches m join live_match_states l on l.match_id = m.id
     where m.id = ${matchId} for update of m, l`);

@@ -1,7 +1,7 @@
 import './age-timeline.css';
 
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { AlertTriangle, CircleAlert, Columns2, Combine, GitMerge, Lock, Plus, Rows2, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, CircleAlert, Columns2, Combine, GitMerge, Link2, Lock, Plus, Rows2, SlidersHorizontal, Unlink2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isTooSmall, type AdminDivision } from './divisions-model';
 import {
@@ -22,12 +22,15 @@ import {
   type Lane,
   type TimelinePlayer,
 } from './timeline-model';
-import { applyRanges, closeGaps, linkedEdgeMove, rightAgeNeighbour, sexPartner, type EdgeSide, type RangeChange } from './timeline-edit-model';
+import { applyRanges, closeGaps, edgeMove, rightAgeNeighbour, sexPartner, type BoundaryMode, type EdgeSide, type RangeChange } from './timeline-edit-model';
 
 /** What the screen does with an edit made on the timeline (#1112); every call saves through the divisions API. */
 export interface TimelineEditing {
   /** A save is running: nothing else can be edited until it ends. */
   busy: boolean;
+  /** Linked (the default) or free boundaries (#1114, DIV-001 item 4); the card's age inputs follow the same mode. */
+  mode: BoundaryMode;
+  onMode: (mode: BoundaryMode) => void;
   onRanges: (changes: RangeChange[]) => void;
   onGap: (gap: AgeSegment) => void;
   onSplitAge: (divisionId: string, axisMax: number) => void;
@@ -93,7 +96,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   const blocks = useMemo(() => placeBlocks([...divisions], maxAge), [divisions, maxAge]);
   const histogram = useMemo(() => buildHistogram(players ?? [], maxAge), [players, maxAge]);
   const density = useMemo(() => densityPaths(histogram), [histogram]);
-  const { gaps } = useMemo(() => coverage(divisions, maxAge), [divisions, maxAge]);
+  const { gaps, overlaps } = useMemo(() => coverage(divisions, maxAge), [divisions, maxAge]);
   const ticks = useMemo(() => axisTicks(maxAge), [maxAge]);
   const dual = usesDualLanes(divisions);
   const playersKnown = players !== undefined;
@@ -125,7 +128,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
     if (!drag) return;
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_THRESHOLD) return;
-    const move = linkedEdgeMove(saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
+    const move = edgeMove(edit?.mode ?? 'linked', saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
     if (!move) return;
     if (move.locked) {
       setEdgeNote(t('timeline.edit.lockedEdge'));
@@ -142,7 +145,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
       setDrag(null);
       return;
     }
-    const move = linkedEdgeMove(saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
+    const move = edgeMove(edit?.mode ?? 'linked', saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
     setDrag(null);
     if (move && !move.locked && move.changes.length > 0) edit?.onRanges(move.changes);
   }
@@ -155,7 +158,7 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
     if (!canEdit) return;
     const division = saved.find((d) => d.id === id)!;
     const from = side === 'left' ? division.minAge : Math.min(division.maxAge, maxAge);
-    const move = linkedEdgeMove(saved, id, side, from + step, maxAge);
+    const move = edgeMove(edit?.mode ?? 'linked', saved, id, side, from + step, maxAge);
     if (!move) return;
     if (move.locked) {
       setEdgeNote(t('timeline.edit.lockedEdge'));
@@ -205,6 +208,22 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
             <span>{t('timeline.edit.closeGaps')}</span>
           </button>
         )}
+        {edit && (
+          <div className="age-timeline-modes inline-flex rounded-md border border-border bg-background p-0.5" role="group" aria-label={t('timeline.mode.label')}>
+            {(['linked', 'free'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={edit.mode === mode}
+                onClick={() => edit.onMode(mode)}
+                className={`age-timeline-mode inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-xs font-medium ${edit.mode === mode ? 'age-timeline-mode-on' : ''}`}
+              >
+                {mode === 'linked' ? <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Unlink2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{t(`timeline.mode.${mode}`)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <label
           htmlFor={selectId}
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs text-muted-foreground"
@@ -228,6 +247,23 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
           </select>
         </label>
       </div>
+
+      {overlaps.length > 0 && (
+        <p className="age-timeline-overlap-warning text-xs" role="status" data-testid="age-timeline-overlap-warning">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            {t('timeline.overlap.warning', {
+              list: overlaps
+                .map((overlap) =>
+                  overlap.start === overlap.end
+                    ? t('timeline.overlap.itemOne', { age: overlap.start, lane: t(`timeline.lane.${overlap.lane}`) })
+                    : t('timeline.overlap.item', { min: overlap.start, max: overlap.end, lane: t(`timeline.lane.${overlap.lane}`) }),
+                )
+                .join(', '),
+            })}
+          </span>
+        </p>
+      )}
 
       {edgeNote && (
         <p className="age-timeline-note text-xs" role="status">
@@ -497,6 +533,22 @@ export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, o
                           <div className={`age-timeline-edge-line h-full w-[2px] ${dragging && drag?.side === side ? 'age-timeline-edge-line-active' : ''}`} />
                         </div>
                       ))}
+                  </div>
+                );
+              })}
+
+              {/* Ages of a sex that two divisions cover (free mode, DIV-001 item 4): hatched, with a label when wide enough. */}
+              {overlaps.map((overlap) => {
+                const widthPct = agePercent(overlap.end - overlap.start + 1, maxAge);
+                return (
+                  <div
+                    key={`overlap-${overlap.lane}-${overlap.start}`}
+                    data-testid="age-timeline-overlap"
+                    aria-hidden="true"
+                    className="age-timeline-overlap pointer-events-none absolute z-[34] rounded border"
+                    style={{ left: `${agePercent(overlap.start, maxAge)}%`, width: `${widthPct}%`, ...laneStyle(overlap.lane, dual) }}
+                  >
+                    {widthPct >= 6 && <span className="age-timeline-overlap-label absolute left-1/2 top-1 -translate-x-1/2 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold">{t('timeline.overlap.label')}</span>}
                   </div>
                 );
               })}

@@ -171,7 +171,11 @@
     "set": "SET {{set}} · {{a}} : {{b}}",
     "nextMatch": "ĎALŠÍ ZÁPAS",
     "versus": "proti",
-    "noNext": "Vo fronte stola nie sú ďalšie zápasy"
+    "noNext": "Vo fronte stola nie sú ďalšie zápasy",
+    "timeout": {
+      "title": "ODDYCHOVÝ ČAS",
+      "label": "Oddychový čas: {{name}}, zostáva {{left}}"
+    }
   },
   "marks": {
     "yellow": "Žltá karta",

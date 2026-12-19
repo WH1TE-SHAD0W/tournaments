@@ -27,8 +27,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: item 6 settled by default, 2026-12-18 (owner's "all ★" on #1001). 2026-12-18: items 5 and 6, server side, delivered by #1028. 2026-12-18: item 4 delivered by #1030.
 
 ### DSH-002 Tables tab
-- **Status:** accepted
-- **Delivered by:** #304 (`GET /api/public/tables`); #326 (the Tables tab, `apps/web/src/features/dashboard/TablesTab.tsx`); item 2 by #1076 (`cards` and `timeoutUsed` on the public table snapshot, `PlayerMarks.tsx` on `TablesTab.tsx`); item 3 waits for its issue (#1086)
+- **Status:** implemented
+- **Delivered by:** #304 (`GET /api/public/tables`); #326 (the Tables tab, `apps/web/src/features/dashboard/TablesTab.tsx`); item 2 by #1076 (`cards` and `timeoutUsed` on the public table snapshot, `PlayerMarks.tsx` on `TablesTab.tsx`); item 3 by #1152 (the timeout view on the Tables tab card, `TablesTab.tsx`, `tables-model.ts`; the clock offset from the tables answer's `Date` header)
 - **Acceptance:**
   1. One card per table with its status (free, in play, out of service), the current match with live
      sets and points, and the next match in that table's own queue.
@@ -49,6 +49,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: owner's answers on #1086: the public table card (phone and the dashboard's Tables tab)
   switches to a timeout view while a timeout runs, showing who took it, the countdown and the score;
   item 3 added, status back to accepted. Item 4 settled by default, 2026-12-18.
+  2026-12-18: items 3 and 4 implemented by #1152.
 
 ### DSH-003 Matches tab
 - **Status:** implemented
@@ -94,8 +95,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-17: settled by default (#331): the defaults in the Default line above.
 
 ### DSH-007 TV mode
-- **Status:** accepted
-- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 waits for its issue (#1086)
+- **Status:** implemented
+- **Delivered by:** items 1 and 5 by #319 (`/tv`, `apps/web/src/features/tv/`: the screen at 1920×1080 with no controls, one card per table with full names and the points, live); item 4, the rotation timing and the group standings by #319 (`rotation.ts`) and the bracket by #439 (`TvScreen.tsx`: the Playoffs tab's `DivisionBracket` scaled to the screen, one division per rotation); item 6, the last data kept with an offline badge, by #360 (`TvScreen.tsx`); of item 2, the label, status, players, sets won and points of the set in play by #337 (`TvTableCard.tsx`) the next games of the table's own queue by #357 (`TvTableCard.tsx`) and the timeout countdown by #384 (`TvTableCard.tsx`, `tv-clock.ts`); the referee name (`current.refereeName` on the public table snapshot) by #971 and on the card by #358 (`TvTableCard.tsx`, the prototype's `tv-court-footer`); item 3, two even pages that alternate, by #359 (`tvTablePages` in `rotation.ts`, `TvScreen.tsx`); the footer's exit link of item 1 by #1000 (`TvScreen.tsx`, the prototype's `tv-exit`); the rest of item 2, every finished set's score and duration and the running set and match time, by #993 (`current.games`, `setStartedAt` and `matchStartedAt` on the public table snapshot) and #409 (`TvTableCard.tsx`, on the TV's server clock from `tv-clock.ts`); the cards and the used-timeout icon of item 2 by #1076 (`TvTableCard.tsx`, `PlayerMarks.tsx`, following `tvTimeoutIcon`); the stage line of item 2 by #1137 (`stage` on `current` and each queue item of the public table snapshot from `stageColumns` in `snapshot.ts` and `playoffRoundCode` in `packages/rules`; `stage-text.ts`, `TvTableCard.tsx`); the timeout view of item 2 by #1152 (`TvTimeoutView` in `TvTableCard.tsx`, from `current.timeoutPlayer`)
 - **Acceptance:**
   1. TV mode runs in a plain browser at 1920×1080, with large type, high contrast and no controls except one: the footer's
      "Späť na turnaj" link back to the public dashboard's Tables tab.
@@ -146,6 +147,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   normal card; item 2 changed, status back to accepted. The view's composition, its scope (that card
   only, pages and rotation unchanged, the queue below) and the offline catch-up settled by default,
   2026-12-18.
+  2026-12-18: the timeout view of item 2 implemented by #1152.
 
 ### DSH-008 The start page explains the app
 - **Status:** implemented
@@ -225,20 +227,27 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
 - **Status:** accepted
-- **Delivered by:** waits for its issue (#1093)
+- **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
+  (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
+  the player page, the referee pages and the buffet page; tests
+  `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
+  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen waits for #1090
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
      each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014).
   2. At 390 px width the three collapse into one "Prihlásenie" menu holding the same three entries; the header does not
-     overflow horizontally.
+     overflow horizontally. Default: below 400 px the menu shows its icon only, its name kept for screen readers; it
+     closes when an entry is picked or on Escape.
   3. The buttons are always shown, also when a session exists; a signed-in visitor opening the matching button lands on
      that role's own page. Signing in as the other PIN role replaces the current PIN session (BUF-011); the admin
      session is separate.
   4. The buttons are links only: a visitor without a session sees the PIN or password screen and no data (BUF-004
      item 4, SCO-001); the PIN or password is the lock, not the link.
   5. Slovak labels come only from `apps/web/src/locales/sk/`; the header on the start page `/` and `/turnaje`, which
-     belong to no tournament, shows none.
+     belong to no tournament, shows none. Default: the TV page (`/t/<id>/tv`) shows none either (TV mode has no
+     controls).
 - **History:** 2026-12-18: new, owner decision on epic #1088 (buttons for everyone, "Rozhodca" label, collapse on a
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
-  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only.
+  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: items 1, 2, 4 and 5 delivered by
+  #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.

@@ -261,3 +261,41 @@ test('DIV-003 AC1: "Rozdeliť M/Ž" makes a men\'s and a women\'s division', asy
   expect(split).toMatchObject({ path: '/divisions/split', body: { newDivision: { name: 'Deti · Ženy', sexRule: 'female' }, playerIds: [data.players[1]!.id] } });
   expect(patch).toEqual({ method: 'PATCH', path: '/divisions/deti', body: { sexRule: 'male', name: 'Deti · Muži' } });
 });
+
+test('DIV-001 AC4: in free mode a moved edge changes only its division; the overlap is hatched with a warning', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  const timeline = page.getByRole('region', { name: 'Časová os veku' });
+  await expect(timeline.getByRole('button', { name: 'Prepojené hranice' })).toHaveAttribute('aria-pressed', 'true');
+  await timeline.getByRole('button', { name: 'Voľný rozsah' }).click();
+  await expect(timeline.getByRole('button', { name: 'Voľný rozsah' })).toHaveAttribute('aria-pressed', 'true');
+
+  const edge = page.getByRole('slider', { name: 'Muži 18–35: do veku' });
+  await edge.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(edge).toHaveAttribute('aria-valuenow', '36');
+  expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/m18', body: { maxAge: 36 } }]);
+
+  // Muži 36–65 still starts at 36: age 36 of men is in two divisions.
+  await expect(page.getByTestId('age-timeline-overlap')).toHaveCount(1);
+  await expect(page.getByTestId('age-timeline-overlap-warning')).toContainText('Kategórie sa prekrývajú: vek 36 (Muži)');
+
+  // Back to linked mode: the edge moves its neighbour again.
+  await timeline.getByRole('button', { name: 'Prepojené hranice' }).click();
+  await page.getByRole('slider', { name: 'Deti: do veku' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('slider', { name: 'Deti: do veku' })).toHaveAttribute('aria-valuenow', '16');
+  expect(data.sent.slice(1).map((sent) => sent.path).sort()).toEqual(['/divisions/deti', '/divisions/m18', '/divisions/zeny']);
+});
+
+test('DIV-001 AC4: in free mode the card\'s age input changes only its own division', async ({ page }) => {
+  const data = state();
+  await open(page, data);
+  await page.getByRole('region', { name: 'Časová os veku' }).getByRole('button', { name: 'Voľný rozsah' }).click();
+  const input = page.getByRole('spinbutton', { name: 'Deti: Do veku' });
+  await input.fill('19');
+  await input.press('Enter');
+  await expect(page.getByText('Vekové hranice boli uložené.')).toBeVisible();
+  expect(changes(data)).toEqual([{ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 19 } }]);
+  await expect(page.getByTestId('age-timeline-overlap')).toHaveCount(2);
+});

@@ -1,0 +1,23 @@
+/* DSH-012: the header's sign-in links. Quieter than the main tabs: small, muted, no fill; the theme's colours only. */
+.sign-in-link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 7px; padding: 0 10px; color: var(--muted-foreground); text-decoration: none; font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.sign-in-link:hover, .sign-in-link:focus-visible { border-color: var(--border); color: var(--foreground); }
+.sign-in-link svg { width: 14px; height: 14px; }
+
+/* Phone (below 621 px): one "Prihlásenie" menu. */
+.sign-in-links-wide { display: none; }
+.sign-in-menu { position: relative; }
+.sign-in-summary { min-width: 44px; justify-content: center; list-style: none; }
+.sign-in-summary-text, .sign-in-summary .sign-in-chevron { display: none; }
+@media (min-width: 400px) {
+  .sign-in-summary-text { display: inline; }
+  .sign-in-summary .sign-in-chevron { display: inline-block; }
+}
+.sign-in-summary::-webkit-details-marker { display: none; }
+.sign-in-menu[open] .sign-in-chevron { transform: rotate(180deg); }
+.sign-in-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 7px; padding: 4px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--background), transparent 40%); }
+.sign-in-menu-list .sign-in-link { width: 100%; }
+
+@media (min-width: 621px) {
+  .sign-in-links-wide { display: flex; align-items: center; gap: 2px; }
+  .sign-in-menu { display: none; }
+}

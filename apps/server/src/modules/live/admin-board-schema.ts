@@ -11,7 +11,7 @@ import { publicTableMatchSchema, publicTableQueueItemSchema, publicTableSnapshot
 // The referee's typed name is public on the TV (#971) but the board never needed it (TAB-006 item 1): it stays off,
 // and so do the TV card's set stamps (`games`, `setStartedAt`, `matchStartedAt`, #993) and its stage line (#1102).
 export const adminTableMatchSchema = publicTableMatchSchema
-  .omit({ refereeName: true, games: true, setStartedAt: true, matchStartedAt: true, startLeft: true, timeoutUsed: true, cards: true, stage: true }).extend({ version: matchVersionSchema });
+  .omit({ refereeName: true, games: true, setStartedAt: true, matchStartedAt: true, startLeft: true, timeoutUsed: true, cards: true, stage: true, timeoutPlayer: true }).extend({ version: matchVersionSchema });
 export const adminTableQueueItemSchema = publicTableQueueItemSchema.omit({ stage: true }).extend({ version: matchVersionSchema });
 
 export const adminTableSnapshotSchema = publicTableSnapshotSchema.extend({

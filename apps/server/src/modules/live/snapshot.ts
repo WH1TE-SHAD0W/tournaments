@@ -57,6 +57,7 @@ export async function readTableSnapshot(
           firstServer: liveMatchStates.firstServer,
           startLeft: matches.startLeft,
           timeoutEnd: liveMatchStates.timeoutEnd,
+          timeoutPlayer: liveMatchStates.timeoutPlayer,
           timeoutUsedA: matches.timeoutUsedA,
           timeoutUsedB: matches.timeoutUsedB,
           yellowCardA: matches.yellowCardA,
@@ -170,6 +171,8 @@ export interface TableMatchRow {
   /** SCO-015: the player on the referee's left at the start; null before the start (read as 'A'). */
   startLeft?: string | null;
   timeoutEnd: Date | null;
+  /** SCO-009 item 8: the player whose timeout runs; null when none (read as null when absent). */
+  timeoutPlayer?: 'A' | 'B' | null;
   /** SCO-009 item 6, SCO-016 item 7: the used timeouts and the cards given, by side (public; read as false when absent). */
   timeoutUsedA?: boolean;
   timeoutUsedB?: boolean;
@@ -194,6 +197,8 @@ export function buildTableSnapshot(
   table: TableRow,
   rows: readonly TableMatchRow[],
   sets: readonly SetRow[],
+  /** The read's time: a timeout whose end has passed is not running (SCO-009 item 8). */
+  now: Date = new Date(),
 ): PublicTableSnapshot {
   const playing = rows.find((r) => r.status === 'in_play') ?? null;
   let current: PublicTableSnapshot['current'] = null;
@@ -228,6 +233,10 @@ export function buildTableSnapshot(
       setIndex,
       server: server === 1 ? 'A' : 'B',
       timeoutEndsAt: playing.timeoutEnd ? playing.timeoutEnd.toISOString() : null,
+      timeoutPlayer:
+        playing.timeoutEnd && playing.timeoutEnd.getTime() > now.getTime() && (playing.timeoutPlayer === 'A' || playing.timeoutPlayer === 'B')
+          ? playing.timeoutPlayer
+          : null,
       refereeName: playing.refereeName ?? null,
       startLeft: playing.startLeft === 'A' || playing.startLeft === 'B' ? playing.startLeft : null,
       timeoutUsed: { A: playing.timeoutUsedA === true, B: playing.timeoutUsedB === true },
@@ -288,8 +297,8 @@ export function buildAdminTableSnapshot(
 /** The admin board keeps its shape without the referee's name, the TV card's set stamps and sides (see `adminTableMatchSchema`). */
 function adminMatch<T extends PublicTableMatch>(
   match: T,
-): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards' | 'stage'> {
-  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, stage: _stage, ...rest } =
+): Omit<T, 'refereeName' | 'games' | 'setStartedAt' | 'matchStartedAt' | 'startLeft' | 'timeoutUsed' | 'cards' | 'stage' | 'timeoutPlayer'> {
+  const { refereeName: _name, games: _games, setStartedAt: _set, matchStartedAt: _match, startLeft: _left, timeoutUsed: _used, cards: _cards, stage: _stage, timeoutPlayer: _player, ...rest } =
     match;
   return rest;
 }

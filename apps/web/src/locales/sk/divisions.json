@@ -378,7 +378,8 @@
     "storedAfterLost_other": "Návrh bol uložený: zaradených {{count}} hráčov.",
     "storedAfterLost": "Návrh bol uložený: zaradených {{count}} hráčov.",
     "reloaded": "Zoznam sa znovu načítal.",
-    "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh."
+    "reloadFailed": "Zoznam sa nepodarilo načítať: obnovte návrh.",
+    "fitsTwo": "Hodí sa do dvoch kategórií"
   },
   "smallChoice": {
     "title": "Malá kategória",
@@ -469,6 +470,17 @@
       "women": "Ženy",
       "division": "Kategória",
       "mixed": "Spoločná"
+    },
+    "mode": {
+      "label": "Hranice kategórií",
+      "linked": "Prepojené hranice",
+      "free": "Voľný rozsah"
+    },
+    "overlap": {
+      "label": "Prekrytie",
+      "item": "vek {{min}}–{{max}} ({{lane}})",
+      "warning": "Kategórie sa prekrývajú: {{list}}. Hráči v prekrytí sa hodia do dvoch kategórií; návrh rozdelenia ich označí.",
+      "itemOne": "vek {{age}} ({{lane}})"
     }
   }
 }

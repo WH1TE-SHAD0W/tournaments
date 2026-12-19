@@ -103,6 +103,20 @@ export const SWEEP_ROUTES: SweepRoute[] = [
     ready: (p) => p.locator('input').first(),
   },
   { path: '/t/$tournamentId/referee', audience: 'referee', url: () => '/t/current/referee', phoneTapScreen: true },
+  // PLT-014: the buffet page (a placeholder until #1090) and the admin sign-in with the tournament chosen.
+  {
+    path: '/t/$tournamentId/buffet',
+    audience: 'public',
+    url: () => '/t/current/buffet',
+    phoneTapScreen: true,
+    ready: (p) => p.locator('h1'),
+  },
+  {
+    path: '/t/$tournamentId/admin',
+    audience: 'public',
+    url: () => '/t/current/admin',
+    landsOn: /\/admin\/sign-in\?next=%2Fadmin%2Ft%2Fcurrent%2Fsetup$/,
+  },
   {
     path: '/t/$tournamentId/referee/match/$id',
     audience: 'referee',
@@ -166,9 +180,14 @@ export const SWEEP_ROUTES: SweepRoute[] = [
 ];
 
 /** Paths of the tree that are not screens of their own, each with the reason. */
-// Empty today. `/admin`, `/admin/t/$tournamentId`, `/referee` and `/register` are each a layout and an index route on one path (the tree's
-// `/x` and `/x/`): `routeTreePaths()` folds the two into one path, swept once above.
-export const SKIPPED_ROUTES: Record<string, string> = {};
+// `/admin` and `/admin/t/$tournamentId` are each a layout and an index route on one path (the tree's `/x` and `/x/`):
+// `routeTreePaths()` folds the two into one path, swept once above. The old global `/referee`, `/register` and
+// `/player` only redirect (PLT-014 item 2) and are skipped here with that reason.
+export const SKIPPED_ROUTES: Record<string, string> = {
+  '/referee': 'no screen: the old global address redirects (PLT-014 item 2); tournament-site.test.tsx covers it',
+  '/register': 'no screen: the old global address redirects (PLT-014 item 2); tournament-site.test.tsx covers it',
+  '/player': 'no screen: the old global address redirects (PLT-014 item 2); tournament-site.test.tsx covers it',
+};
 
 /** The full paths in the router's generated tree (`apps/web/src/routeTree.gen.ts`, `FileRoutesByFullPath`). */
 export function routeTreePaths(): string[] {

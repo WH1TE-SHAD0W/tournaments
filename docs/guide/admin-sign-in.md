@@ -43,7 +43,9 @@ The server side is `GET /api/admin/accounts/pending` and `POST /api/admin/accoun
 
 ## Sign in
 1. Open `/admin/sign-in` (any address under `/admin` sends you there when you are signed out, and brings you
-   back to the page you asked for after you sign in).
+   back to the page you asked for after you sign in). **Admin** in a tournament's header (`/t/<id>/admin`)
+   signs you in straight to that tournament's console. With exactly one active tournament, a signed-out
+   `/admin` does the same; signed in, `/admin` stays the tournament list (PLT-014).
 2. Enter your email and password and press **Prihlásiť sa**.
 3. A wrong email and a wrong password give the same message on purpose. After too many wrong tries the screen
    shows how long to wait.
