@@ -8,7 +8,7 @@ current after merges; feature PRs never edit it.
 
 ## Status
 <!-- roadmap-status:start -->
-Generated from live GitHub Issues: **452 wave/factory tasks** across **39 epics** (**430 done**, **1 startable**, **6 needs the owner's decision**, **15 locked**).
+Generated from live GitHub Issues: **453 wave/factory tasks** across **39 epics** (**430 done**, **2 startable**, **6 needs the owner's decision**, **15 locked**).
 
 | Wave | Milestone | Total | Done | Startable | Needs owner | Locked |
 |---|---|---|---|---|---|---|
@@ -20,11 +20,12 @@ Generated from live GitHub Issues: **452 wave/factory tasks** across **39 epics*
 | 5 | [Wave 5 · 22–23 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/6) | 43 | 43 | 0 | 0 | 0 |
 | 6 | [Wave 6 · 24–25 Dec](https://github.com/WH1TE-SHAD0W/tournaments/milestone/7) | 38 | 34 | 0 | 1 | 3 |
 | 7 | [Wave 7 · 26–27 Dec (freeze)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/8) | 11 | 5 | 1 | 0 | 5 |
-| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 15 | 15 | 0 | 0 | 0 |
-| **Total** | **Waves 0–7 + Factory** | **452** | **430** | **1** | **6** | **15** |
+| — | [Factory (if it saves time)](https://github.com/WH1TE-SHAD0W/tournaments/milestone/9) | 16 | 15 | 1 | 0 | 0 |
+| **Total** | **Waves 0–7 + Factory** | **453** | **430** | **2** | **6** | **15** |
 
-- **Startable (1):**
+- **Startable (2):**
   - Wave 7: [#682](https://github.com/WH1TE-SHAD0W/tournaments/issues/682) docs: write the event-day runbook
+  - Factory: [#1213](https://github.com/WH1TE-SHAD0W/tournaments/issues/1213) chore(agents): add the manager runbook for parallel queue runs
 - **Needs the owner's decision (6):**
   - Wave 0 (5): [#50](https://github.com/WH1TE-SHAD0W/tournaments/issues/50) (`owner:action`), [#52](https://github.com/WH1TE-SHAD0W/tournaments/issues/52) (`owner:action`), [#53](https://github.com/WH1TE-SHAD0W/tournaments/issues/53) (`owner:action`; open: I18N-007), [#54](https://github.com/WH1TE-SHAD0W/tournaments/issues/54) (`owner:action`), [#71](https://github.com/WH1TE-SHAD0W/tournaments/issues/71) (`owner:action`)
   - Wave 6 (1): [#72](https://github.com/WH1TE-SHAD0W/tournaments/issues/72) (`owner:action`)
@@ -132,7 +133,7 @@ flowchart TB
   end
   subgraph WF["Factory (if it saves time)"]
     direction LR
-    g69["#38 Factory automation (13/13)"]
+    g69["#38 Factory automation (13/14)"]
     g70["#1196 fix(factory): roadmap refresh counts issu... (1/1)"]
     g71["#1198 fix(factory): roadmap refresh commits its... (1/1)"]
   end
@@ -293,8 +294,8 @@ flowchart TB
   classDef needsOwner fill:#FF6A13,color:#0B0B10,stroke:#2563EB,stroke-width:3px
   classDef locked fill:#334155,color:#CBD5E1,stroke:#475569
   classDef lockedOwner fill:#7C2D12,color:#FED7AA,stroke:#9A3412
-  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g55,g56,g57,g59,g60,g61,g62,g64,g69,g70,g71 done
-  class g66 startable
+  class g1,g3,g4,g6,g7,g8,g9,g11,g13,g14,g15,g16,g19,g20,g21,g22,g23,g24,g25,g26,g27,g28,g29,g30,g31,g32,g33,g34,g35,g36,g37,g38,g39,g40,g41,g42,g43,g44,g45,g46,g47,g48,g49,g50,g51,g52,g53,g55,g56,g57,g59,g60,g61,g62,g64,g70,g71 done
+  class g66,g69 startable
   class g0,g2,g54 needsOwner
   class g68 locked
   class g5,g10,g12,g17,g18,g58,g63,g65,g67 lockedOwner
