@@ -37,7 +37,7 @@ pnpm --filter server db:generate && git status --porcelain apps/server/migration
 | Where | its own VM on the DkIT XCP-ng cluster | its own VM on the DkIT XCP-ng cluster |
 | Stack (`compose/`) | `staging.yml`: app, Postgres (with named volume `staging_pgdata`), one-off `migrate` container running before app, and two `cloudflared` replicas (`cloudflared-1`, `cloudflared-2`) | `production.yml`: app, Postgres (with named volume `prod_pgdata`), one-off `migrate` container, and two `cloudflared` replicas |
 | Image | `ghcr.io/wh1te-shad0w/tournaments:<tag>` (built by GitHub Actions GHCR workflow on push) | same image tag, promoted after staging verification |
-| Secrets | `.env` on the VM outside the repository (containing `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REFEREE_COOKIE_SECRET`, `CLOUDFLARE_TUNNEL_TOKEN`, etc.), readable only by the deploy user | same |
+| Secrets | `.env` on the VM outside the repository (containing `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REFEREE_COOKIE_SECRET`, `PIN_ENCRYPTION_KEY`, `CLOUDFLARE_TUNNEL_TOKEN`, etc.), readable only by the deploy user | same |
 
 ### Deployment and Rollback
 The steps (VMs and `.env` in [server-setup.md](runbooks/server-setup.md); deploy, admin accounts, health checks, promotion, rollback and the freeze in [deploy-and-rollback.md](runbooks/deploy-and-rollback.md)) live only in the runbooks. Scripts: `compose/deploy.sh`, `compose/init-env.sh`.

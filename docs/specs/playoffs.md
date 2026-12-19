@@ -67,7 +67,7 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
   2026-12-18: Default under item 1: a flashing notice while the tie is open opens its resolution, the choice of decider. (owner's answer, 2026-12-18 (#413))
 
 ### BRK-004 The bracket preview compares the modes
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** server side of item 1 by #401 (`GET /api/admin/playoffs/:divisionId/bracket-preview`, `previewBracket` in `packages/rules/src/bracketPreview.ts`); item 3 by #412 (`POST /api/admin/playoffs/:divisionId/bracket`, `planBracketMatches`); the preview screen (items 1 and 3) by #413 (`apps/web/src/features/playoffs/BracketPreviewScreen.tsx`); the preview's bracket drawn as the public tournament sheet by #1054 (`BracketBoard.tsx` on the shared `BracketSheet`)
 - **Acceptance:**
   1. The preview shows the bracket in mode **byes** (default) or **play-in** (RUL-011), and how many
@@ -81,10 +81,45 @@ spot, confirms, and the winners advance round by round to a final and a third-pl
      Default: every bracket match is created `scheduled`; a match whose player is not known yet keeps that slot
      empty and waits in the pool. The matches whose two players are known are dealt into the table queues at once,
      ahead of the group matches other divisions still wait for, lower rounds first.
+  4. A division that goes straight to the bracket (DIV-005 item 4) has no group results, so the
+     admin chooses only the mode (item 1) and the seed order is a random draw (RUL-006 item 1). The
+     draw writes an audit entry, as the group draw does, and its order is placed by RUL-011: seed 1
+     meets the lowest seed, byes or play-in as the admin chose. The third-place match exists as for
+     any bracket (RUL-011 item 1): with 4 or 5 players there is one; with 2 or 3 there is none
+     (BRK-006 item 1). The drawn order is stored in the division's nullable column
+     `divisions.bracket_draw` (jsonb: the draw's RNG seed and the player ids in seed order; ids only,
+     no names), with its own migration (owner's answer, 2026-12-18).
+     Default: the preview opens as soon as the division starts (there are no group matches to wait
+     for, BRK-001 item 1). The flow is: pick the mode, draw, optionally move or swap (item 5), then
+     confirm (item 3), which creates the matches as for any bracket. The draw can be re-run, each run
+     a fresh random order with its own audit entry, until the bracket is confirmed; after the
+     confirmation the draw is refused (409 `INVALID_STATE`) and only the manual changes of item 5
+     remain, until the lock (item 6).
+  5. After the draw of item 4, the admin can change that bracket by hand: move a player into an empty
+     (bye) slot, or swap the players of two slots. Each change writes an audit entry (DIV-003 item 3).
+     This applies only to a bracket drawn under item 4; item 2 stays retired for a bracket seeded from
+     group results, where a manual change is refused (409 `INVALID_STATE`) and nothing changes.
+     Default: a move into an empty (bye) slot is made as a swap with the seed whose slot it is: the byes
+     stay where RUL-011 puts them (the top seeds), so moving a player there gives that player the bye.
+     Default: a move or swap changes only which player stands in which slot; the byes and the play-in
+     pairings follow the slots in the chosen mode, and nobody is seeded again. Before the
+     confirmation the change is part of the preview; after it, the change updates the players of the
+     created matches.
+  6. The bracket is locked while at least one of its matches is started or finished (status
+     `in_play`, `completed`, `walkover` or `retired`); a manual change (item 5) is then refused with
+     409 `MATCH_LOCKED` and nothing changes. The lock is computed from the match statuses, not
+     stored: it lifts by itself when such a match is back to not started (`scheduled` or `called`)
+     and no other match of the bracket has started or finished.
+- **Open:** the specs have no action yet that resets a started match to not started; it is a separate
+  action to specify before the lifting of the lock in item 6 can be built or tested (owner's note on
+  #893, 18 Dec 2026). The refusal in item 6 does not depend on it.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.4 and `docs/02-flows.md`. 2026-12-14:
   owner's answer to `context.md` §8 item 13 (#48, option b): no seeds; item 2 retired.
   2026-12-18: Default under item 3: bracket matches are created `scheduled` and the known pairings are dealt ahead of waiting group matches. (settled by default, 2026-12-18)
   2026-12-18: Default under item 1: the match counts are hidden at first behind a toggle and shown once, with a note. (owner's answer, 2026-12-17 (#413))
+  2026-12-18: items 4 to 6 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): with no group stage the seed order is an audited random draw placed by RUL-011, the admin chooses only the mode, the third-place match exists as for any bracket; after the draw the admin may move or swap players by hand, each change audited, while no bracket match is started or finished (409 `MATCH_LOCKED`), the lock lifting by itself; item 2 stays retired for brackets seeded from group results. The reset action is an **Open:** line. Status back to accepted so items 4 to 6 are built and tested.
+  2026-12-18: owner's answer (#893): the drawn order is stored in a new nullable column `divisions.bracket_draw` (jsonb, seed and player ids in seed order, ids only), with its own migration; item 4 changed.
+  2026-12-18: Default under items 4 and 5: the preview opens at the start, the draw re-runs until the confirmation, a move fills an empty slot or a swap exchanges two, byes and play-in pairings follow the slots with no re-seeding, a manual change on a bracket seeded from group results is refused; a move into an empty (bye) slot is a swap with the seed whose slot it is. (settled by default, 2026-12-18)
 
 ### BRK-005 Winners advance
 - **Status:** accepted

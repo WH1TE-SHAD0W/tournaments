@@ -500,7 +500,7 @@ You should see:
 
 ```
 Written: /srv/tournaments/.env (mode 600), for the staging stack
-Generated: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET (values are not shown).
+Generated: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, REFEREE_COOKIE_SECRET, PIN_ENCRYPTION_KEY (values are not shown).
 Keep a copy of this file in a password manager. Nothing else holds the secrets.
 Next: sh /srv/tournaments/repo/compose/deploy.sh staging <full-commit-sha>
 ```
@@ -543,6 +543,7 @@ same tag (step 8.1). Do not run `init-env.sh` for a change: it never overwrites.
 | `DATABASE_URL` | Generated: `postgresql://<user>:<password>@postgres:5432/<db>`. | VM |
 | `BETTER_AUTH_SECRET` | Generated (64 hex characters). Signs admin sessions. | VM |
 | `REFEREE_COOKIE_SECRET` | Generated (64 hex characters). Signs referee sessions. | VM |
+| `PIN_ENCRYPTION_KEY` | Generated (64 hex characters). Encrypts the stored copy of the referee PIN so the console can show it (PLT-013). Required: the app does not start without it. A `.env` made before #1067 lacks it: add a line `PIN_ENCRYPTION_KEY='<openssl rand -hex 32>'`, then deploy. | VM |
 | `ADMIN_1_EMAIL`, `ADMIN_1_PASSWORD`, `ADMIN_1_NAME` | You choose. Password 12 to 128 characters. | VM |
 | `ADMIN_2_EMAIL`, `ADMIN_2_PASSWORD`, `ADMIN_2_NAME` | As above. | VM |
 | `TURNSTILE_SECRET_KEY` | Step 5. | VM |
@@ -577,6 +578,7 @@ old value until the site works. *Not tried yet.*
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `openssl rand -hex 32`, edit `.env`, deploy the same tag. | Admins are signed out. Stored replies cannot be replayed. Referees are not affected. |
 | `REFEREE_COOKIE_SECRET` | Same. | Every referee enters the PIN again. |
+| `PIN_ENCRYPTION_KEY` | Same. | The console can no longer show the referee PIN ("Uložený PIN sa nedá zobraziť") until an admin sets a new one. Referees keep signing in. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Cloudflare: the tunnel, refresh the token. Edit `.env`, deploy. | Site down until the new token runs. |
 | `TURNSTILE_SECRET_KEY` | Widget: rotate the secret. Edit `.env`, deploy. | Registration refused until both match. |
 | SMTP password | Mail provider, then `.env`, deploy. | No mail until both match. |

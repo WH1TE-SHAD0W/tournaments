@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { EnvValidationError, getRefereeCookieSecret, loadEnv, parseEnv } from './env.js';
+import { EnvValidationError, getPinEncryptionKey, getRefereeCookieSecret, loadEnv, parseEnv } from './env.js';
 
 const VALID_DATABASE_URL = 'postgres://tournaments:tournaments@localhost:5432/tournaments';
 
@@ -31,6 +31,7 @@ describe('server environment configuration', () => {
       APP_ORIGIN: 'https://rally.example.invalid',
       BETTER_AUTH_SECRET: 'local-dev-better-auth-secret-32-chars',
       REFEREE_COOKIE_SECRET: 'local-dev-referee-cookie-secret-32ch',
+      PIN_ENCRYPTION_KEY: 'e'.repeat(64),
       TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
       TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
       SENTRY_DSN: 'https://examplePublicKey@o0.ingest.sentry.io/0',
@@ -179,6 +180,7 @@ describe('server environment configuration', () => {
     DATABASE_URL: 'postgresql://tournaments:changeme@postgres:5432/tournaments',
     BETTER_AUTH_SECRET: 'test-secret-not-real-0123456789abcdef',
     REFEREE_COOKIE_SECRET: 'test-secret-not-real-fedcba9876543210',
+    PIN_ENCRYPTION_KEY: 'f'.repeat(64),
     TURNSTILE_SITE_KEY: '',
     TURNSTILE_SECRET_KEY: '',
     SENTRY_DSN: '',
@@ -319,5 +321,43 @@ describe('server environment configuration', () => {
     assert.equal(getRefereeCookieSecret({ NODE_ENV: 'test' }), dev);
     assert.notEqual(dev, 'tournaments-referee-secret-key');
     assert.equal(getRefereeCookieSecret({ REFEREE_COOKIE_SECRET: composeEnv.REFEREE_COOKIE_SECRET }), composeEnv.REFEREE_COOKIE_SECRET);
+  });
+
+  it('PLT-013 AC2: in production the server refuses to start without a 32-byte PIN_ENCRYPTION_KEY and never prints it', () => {
+    const missing: Record<string, string | undefined> = { ...composeEnv };
+    delete missing.PIN_ENCRYPTION_KEY;
+    for (const bad of [undefined, '', 'a'.repeat(62), 'a'.repeat(66), 'g'.repeat(64), 'c2hvcnQ=']) {
+      const env = { ...missing, ...(bad === undefined ? {} : { PIN_ENCRYPTION_KEY: bad }) };
+      assert.throws(
+        () => parseEnv(env),
+        (err: unknown) =>
+          err instanceof EnvValidationError &&
+          /\bPIN_ENCRYPTION_KEY\b/.test(err.message) &&
+          (bad === undefined || bad === '' || !err.message.includes(bad)),
+      );
+      assert.throws(() => getPinEncryptionKey(env), EnvValidationError);
+    }
+    // 64 hex characters or base64 of exactly 32 bytes are accepted.
+    assert.equal(getPinEncryptionKey({ NODE_ENV: 'production', PIN_ENCRYPTION_KEY: 'ab'.repeat(32) }).length, 32);
+    const base64 = Buffer.alloc(32, 7).toString('base64');
+    assert.equal(parseEnv({ ...composeEnv, PIN_ENCRYPTION_KEY: base64 }).PIN_ENCRYPTION_KEY, base64);
+    assert.deepEqual(getPinEncryptionKey({ NODE_ENV: 'production', PIN_ENCRYPTION_KEY: base64 }), Buffer.alloc(32, 7));
+  });
+
+  it('PLT-013 AC2: in development and tests a fixed non-production key is used when none is set', () => {
+    const dev = getPinEncryptionKey({ NODE_ENV: 'development' });
+    assert.equal(dev.length, 32);
+    assert.deepEqual(getPinEncryptionKey({ NODE_ENV: 'test' }), dev);
+    assert.notDeepEqual(getPinEncryptionKey({ NODE_ENV: 'test', PIN_ENCRYPTION_KEY: 'ab'.repeat(32) }), dev);
+  });
+
+  it('PLT-013 AC1: the key is documented in .env.example without a value and passed by every Compose stack', async () => {
+    const { readFileSync } = await import('node:fs');
+    const root = fileURLToPath(new URL('../../../../', import.meta.url));
+    const example = readFileSync(`${root}.env.example`, 'utf8');
+    assert.match(example, /^# PIN_ENCRYPTION_KEY=$/m);
+    for (const stack of ['compose.yml', 'staging.yml', 'production.yml']) {
+      assert.match(readFileSync(`${root}compose/${stack}`, 'utf8'), /PIN_ENCRYPTION_KEY: \$\{PIN_ENCRYPTION_KEY:\?/);
+    }
   });
 });
