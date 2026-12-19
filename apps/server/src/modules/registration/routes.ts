@@ -7,7 +7,7 @@ import { addPlayerSchema, deletePlayerSchema, editPlayerSchema, importPreviewSch
 import { getEventDataStatus, removeEventData } from './event-data.js';
 import { deletePlayerData } from './delete.js';
 import { mergePlayers, MergeRefusedError } from './merge.js';
-import { createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
+import { answerInTransaction, createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { MatchBusyError } from '../scoring/service.js';
 import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
@@ -82,8 +82,9 @@ export function createRegistrationRoutes(db: Db) {
       try {
         const body = addPlayerSchema.parse(await c.req.json());
         const actorWho = actorOf(c);
-        const result = await addPlayerByHand(db, body, actorWho, false, routeTournamentId(c));
-        return c.json(result, 201);
+        // PLT-001 item 2 (#758): the player and the stored reply commit together.
+        const out = await answerInTransaction(c, db, 201, (tx) => addPlayerByHand(tx, body, actorWho, false, routeTournamentId(c)), (result) => result);
+        return c.json(out.body, out.status);
       } catch (err) {
         // AC: REGISTRATION_FULL (409) and other AppErrors reach the admin with their status, code and field.
         if (err instanceof AppError) {
@@ -296,12 +297,16 @@ export function createPublicRegistrationRoutes(db: Db) {
         if (playerData.email != null && !enabled.email) {
           return errorResponse(c, 400, ERROR_CODES.VALIDATION_ERROR, 'email');
         }
-        const result = await registerPlayer(db, playerData, routeTournamentId(c));
-        // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.
-        const { isDuplicate: _flag, ...publicPlayer } = result.player;
-        // REG-003 item 1: the personal link lives under this tournament (`/t/<id>/player?token=`).
         const tournamentId = routeTournamentId(c);
-        return c.json({ ...result, player: publicPlayer, ...(tournamentId ? { tournamentId } : {}) }, 201);
+        // PLT-001 item 2 (#758): the player and the stored reply commit together, so a server that stops
+        // after the commit never registers the same request twice.
+        const out = await answerInTransaction(c, db, 201, (tx) => registerPlayer(tx, playerData, tournamentId), (result) => {
+          // REG-004: the duplicate flag is admin-only; never reveal it to the registrant.
+          const { isDuplicate: _flag, ...publicPlayer } = result.player;
+          // REG-003 item 1: the personal link lives under this tournament (`/t/<id>/player?token=`).
+          return { ...result, player: publicPlayer, ...(tournamentId ? { tournamentId } : {}) };
+        });
+        return c.json(out.body, out.status);
       } catch (err: unknown) {
         if (err instanceof AppError) {
           return errorResponse(c, err.status, err.code, err.field);
