@@ -25,10 +25,11 @@ const STANDINGS = [
 /**
  * `/` (DSH-008, DSH-013): a static showcase of the platform in full-screen sections, stepped through by
  * the previous and next buttons, the arrow keys, or normal scrolling and swiping. It has no login,
- * calls no endpoint and loads no tournament data. The hero carries the app's name and logo (PLT-012) from
- * the top bar's brand parts. The demo pictures are hidden from screen readers: the text beside them says it. No v0 design exists for it, so it is composed from
- * the public site's parts (ADR 0015): the top bar, the event strip, the dashboard panel, the table
- * card, the standings row and the outline action.
+ * calls no endpoint and loads no tournament data. The hero carries the app's name and logo (PLT-012)
+ * from the top bar's brand parts. The demo pictures are hidden from screen readers: the text beside
+ * them says it. No v0 design exists for it, so it is composed from the public site's parts (ADR 0015):
+ * the top bar and its brand, the event strip, the dashboard panel, the table card, the standings row
+ * and the outline action.
  */
 export function StartPage() {
   const { t } = useTranslation('start');

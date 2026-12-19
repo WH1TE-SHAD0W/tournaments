@@ -74,6 +74,8 @@ test('DSH-013 AC4: with prefers-reduced-motion the page moves between sections w
   await page.getByRole('button', { name: 'Sekcia 7 zo 7: Pozrite sa, ako to funguje' }).click();
   // Without animation the jump is done at once: the closing section is in view on the next frame.
   await expect(page.getByRole('heading', { level: 2, name: 'Pozrite sa, ako to funguje' })).toBeInViewport({ timeout: 500 });
+  // The live demo's pulse stands still too.
+  await expect(page.locator('.showcase .live-pulse')).toHaveCSS('animation-name', 'none');
 });
 
 test('DSH-013 AC5: the closing section links to /turnaje, /navod and /admin/sign-in, and has no registration button', async ({ page }) => {
@@ -137,4 +139,15 @@ test('DSH-013 AC2: the hero carries the app\'s name and logo', async ({ page }) 
   const hero = sections(page).first();
   await expect(hero.locator('.showcase-brand')).toHaveText('RALLY.');
   await expect(hero.locator('.showcase-brand .brand-mark')).toBeVisible();
+});
+
+test('DSH-013 AC6: the demo pictures are hidden from screen readers; the text beside them carries the meaning', async ({ page }) => {
+  await page.goto('/');
+  const demos = page.locator('.showcase-demo, .showcase-bracket');
+  await expect(demos).toHaveCount(6);
+  for (const demo of await demos.all()) {
+    expect(await demo.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]').count()).toBeGreaterThanOrEqual(1);
+  }
+  // Role queries skip aria-hidden content: the admin demo's list is not in the accessibility tree.
+  await expect(page.getByRole('region', { name: 'Čo Rally robí' }).getByRole('listitem')).toHaveCount(0);
 });
