@@ -7,6 +7,7 @@ import { pdfPages, rawPdf, SLOVAK_DIACRITICS } from '../../__tests__/pdf-text.js
 import {
   A4_PT,
   DIPLOMA_NAME_FONT_FILE,
+  SWASH_INSET,
   createDiplomaDocument,
   placeName,
   renderDiplomaPage,
@@ -69,7 +70,8 @@ describe('ADM-016: printing a name on an uploaded diploma', () => {
       // The largest size that fits: a quarter point more would not.
       const next = p.size + 0.25;
       if (p.size < STYLE.fontSize) {
-        expect(font.widthOfTextAtSize(name, next) > box.right - box.left || font.heightAtSize(next) > box.top - box.bottom).toBe(true);
+        const fitWidth = box.right - box.left - 2 * STYLE.slot.width * SWASH_INSET * PT_PER_MM;
+        expect(font.widthOfTextAtSize(name, next) > fitWidth || font.heightAtSize(next) > box.top - box.bottom).toBe(true);
       }
     }
     const longest = placeName(font, NAMES[2]!, STYLE);
@@ -80,6 +82,17 @@ describe('ADM-016: printing a name on an uploaded diploma', () => {
     // Still one line of text on the page with the whole name.
     const { bytes } = await printed({ contentType: 'application/pdf', bytes: await pdfBackground() }, [NAMES[2]!]);
     expect((await pdfPages(bytes.buffer as ArrayBuffer))[0]!.text.trim()).toBe(NAMES[2]);
+  });
+
+  it('ADM-016 AC2: a capital-heavy name keeps a side inset so script swashes stay inside the slot', async () => {
+    const { font } = await createDiplomaDocument('t');
+    const box = slotPt(STYLE);
+    const inset = STYLE.slot.width * SWASH_INSET * PT_PER_MM;
+    const capitals = 'ŽOFIA ĽUBICA ŤAŽKÁ-ŠŤASTNÁ ĎURČOVÁ';
+    const p = placeName(font, capitals, STYLE);
+    expect(p.size).toBeLessThan(STYLE.fontSize);
+    expect(p.x).toBeGreaterThanOrEqual(box.left + inset - 1e-6);
+    expect(p.x + p.width).toBeLessThanOrEqual(box.right - inset + 1e-6);
   });
 
   it('ADM-016 AC2, I18N-004 AC1: the bundled script font has every Slovak letter, small and capital', async () => {
