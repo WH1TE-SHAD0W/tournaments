@@ -57,8 +57,8 @@ const tapOk = (seq: number, points: [number, number]) => answer(200, {
 
 const requestIdOf = (call: unknown[]) => (call[1] as { headers: Record<string, string> }).headers['X-Request-ID'];
 const bodyOf = (call: unknown[]) => JSON.parse((call[1] as { body: string }).body) as { seq: number; player: 'A' | 'B'; version: number };
-const panelA = () => screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement;
-const panelB = () => screen.getByRole('button', { name: /Mária Kováčová/ }) as HTMLButtonElement;
+const panelA = () => screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }) as HTMLButtonElement;
+const panelB = () => screen.getByRole('button', { name: /panel_label.*Mária Kováčová/ }) as HTMLButtonElement;
 
 beforeEach(() => {
   // The waiting taps are kept per match and device (SCO-013 AC1): every test starts with nothing stored.
@@ -80,7 +80,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
   it('SCO-013 AC1: offline taps update the shown score at once and show the badge until the server answers', async () => {
     fetchMock.mockRejectedValue(offline());
     mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     fireEvent.click(panelA());
     expect(panelA().textContent).toContain('5');
     expect(await screen.findByText('score.not_synced')).toBeTruthy();
@@ -93,7 +93,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
     // The answer does not come yet and no send has failed: the phone is online, so the tap is not an offline tap.
     fetchMock.mockReturnValue(new Promise(() => undefined));
     mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await screen.findByText('score.pending{"count":1}')).toBeTruthy();
     expect(screen.queryByText('score.not_synced')).toBeNull();
   });
@@ -104,7 +104,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
       .mockImplementationOnce(() => new Promise((_resolve, reject) => (failFirst = reject)))
       .mockResolvedValue(tapOk(6, [4, 2]));
     mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(screen.queryByText('score.not_synced')).toBeNull();
     // The answer is lost: the same tap is sent again, and from then on the phone says it is not synced.
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -116,7 +116,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
   it('SCO-013 AC1: the badge is not shown when no tap waits', async () => {
     fetchMock.mockResolvedValue(tapOk(6, [4, 2]));
     mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     await waitFor(() => expect(screen.queryByText('score.not_synced')).toBeNull());
   });
 
@@ -127,7 +127,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
     mockBlocker.proceed = proceed;
     mockBlocker.reset = vi.fn();
     const first = mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     // The leave question is shown; Odísť leaves the screen and the tap stays stored on this phone.
     expect(await screen.findByText('score.leave_title')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'score.leave' }));
@@ -153,7 +153,7 @@ describe('SCO-013 AC1: taps made while the connection is down update the score a
   it('SCO-013 AC1, LIV-003 AC2: a reload (remount) keeps the waiting taps and the badge, and the taps are sent again', async () => {
     fetchMock.mockRejectedValue(offline());
     const first = mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     fireEvent.click(panelA());
     expect(await screen.findByText('score.not_synced')).toBeTruthy();
     expect(localStorage.getItem(tapStoreKey('m1', getDeviceId()))).not.toBeNull();
@@ -184,7 +184,7 @@ describe('LIV-003 AC2, AC3: the replay goes in order with the same request ids a
       return tapOk(sent.seq, points);
     });
     mountWith(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     fireEvent.click(panelB());
     expect(await screen.findByText('score.not_synced')).toBeTruthy();
 
@@ -213,7 +213,7 @@ describe('SCO-013 AC3: a conflict or an admin edit while taps wait drops them an
     }));
     mountWith(match());
     mockGet.mockImplementation(() => new Promise(() => undefined));
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await screen.findByText('score.stale')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('score.stale');
     expect(screen.queryByText('score.not_synced')).toBeNull();
@@ -226,7 +226,7 @@ describe('SCO-013 AC3: a conflict or an admin edit while taps wait drops them an
     fetchMock.mockRejectedValue(offline());
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     mountWith(match(), client);
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await screen.findByText('score.lost')).toBeTruthy();
     expect(await screen.findByText('score.not_synced')).toBeTruthy();
 

@@ -66,7 +66,7 @@ const bodyOf = (call: unknown[]) => JSON.parse((call[1] as { body: string }).bod
 /** Taps the phone's own panel once: the finishing tap of the set (10:9 to 11:9). */
 async function finishTheSet() {
   renderScreen(match());
-  fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
   return screen.findByRole('dialog');
 }
 const confirmButton = () => screen.getByRole('button', { name: 'score.confirm_set' }) as HTMLButtonElement;
@@ -106,7 +106,7 @@ describe('SCO-006 AC1: the question opens by itself as soon as the confirmed sco
     let answerTap: (v: unknown) => void = () => undefined;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerTap = resolve)));
     renderScreen(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await act(async () => answerTap(finishingTap()));
@@ -179,7 +179,7 @@ describe('SCO-006 AC2: Confirm sends the confirm-set through the same sender, an
     expect(requestId(fetchMock.mock.calls[1])).toMatch(/\S/);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('score.set_confirmed');
-    expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).textContent).toContain('0');
+    expect((screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }) as HTMLButtonElement).textContent).toContain('0');
   });
 
   it('SCO-006 AC2: while the confirm is out the dialog says it waits, Confirm and Cancel are off, and Undo is off', async () => {
@@ -230,7 +230,7 @@ describe('SCO-006 AC3: Cancel keeps the set open; the question is not put back b
     await finishTheSet();
     fireEvent.click(cancelButton());
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(undoButton().disabled).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -254,7 +254,7 @@ describe('SCO-006 AC3: Cancel keeps the set open; the question is not put back b
     fireEvent.click(cancelButton());
     fireEvent.click(undoButton());
     expect(await screen.findByText('score.undo_done')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
@@ -361,7 +361,7 @@ describe('SCO-005 AC4, SCO-006 AC1: the finish question and the leave question a
     let answerTap: (v: unknown) => void = () => undefined;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answerTap = resolve)));
     renderScreen(match());
-    fireEvent.click(await screen.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     mockBlocker.status = 'blocked';
     await act(async () => answerTap(finishingTap()));

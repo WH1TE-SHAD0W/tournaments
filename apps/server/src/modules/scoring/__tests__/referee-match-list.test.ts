@@ -300,7 +300,7 @@ describe('SCO-002: the referee match list', () => {
       const { app, cookie } = await setup(db);
       const live = ((await (await get(app, cookie)).json()) as RefereeMatchList).tables[1].matches[0];
       expect(live.score?.games).toEqual([]);
-      expect(Object.keys(live.score ?? {}).sort()).toEqual(['cards', 'currentSet', 'firstServer', 'games', 'lastTapSeq', 'matchStartedAt', 'pointsA', 'pointsB', 'setStartedAt', 'setsA', 'setsB', 'startLeft', 'timeoutEnd', 'timeoutUsed']);
+      expect(Object.keys(live.score ?? {}).sort()).toEqual(['cards', 'currentSet', 'firstServer', 'games', 'lastTapSeq', 'matchStartedAt', 'pointsA', 'pointsB', 'setStartedAt', 'setsA', 'setsB', 'startLeft', 'timeoutEnd', 'timeoutPlayer', 'timeoutUsed']);
     } finally {
       await cleanup();
     }

@@ -110,7 +110,7 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-const panel = (page: Page) => page.getByRole('button', { name: new RegExp(LONG_NAME) });
+const panel = (page: Page) => page.getByRole('button', { name: new RegExp(`^${LONG_NAME}, sety`) });
 // The Undo button is named "Späť" (the back link is "Späť na zápasy", so the name is exact).
 const undoButton = (page: Page) => page.getByRole('button', { name: 'Späť', exact: true });
 
@@ -261,7 +261,7 @@ test.describe('TV size', () => {
     await stubScoring(page);
     await page.goto('/t/e2e/referee/match/m1');
     const a = await panel(page).boundingBox();
-    const b = await page.getByRole('button', { name: /Mária Kováčová/ }).boundingBox();
+    const b = await page.getByRole('button', { name: /^Mária Kováčová, sety/ }).boundingBox();
     expect(a!.y).toBeCloseTo(b!.y, 0);
     expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
     expect(a!.height).toBeGreaterThan(400);

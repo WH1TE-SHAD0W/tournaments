@@ -38,6 +38,21 @@ export const TIMEOUT_ERROR_KEY = {
 } as const satisfies Record<string, string>;
 export type TimeoutError = keyof typeof TIMEOUT_ERROR_KEY;
 
+/**
+ * SCO-009 item 1: the notices that concern one player name that player when the phone knows who it is (the refused
+ * start of a used timeout, a start while one runs, a choice that could not be confirmed).
+ */
+const TIMEOUT_ERROR_NAMED_KEY = {
+  already_running: "timeout.already_running_named",
+  used: "timeout.used_refused_named",
+  unsure: "timeout.unsure_named",
+} as const;
+
+/** The key of a notice's text that names its player (`{{name}}`), or null when the notice names nobody. */
+export function namedTimeoutErrorKey(error: TimeoutError): (typeof TIMEOUT_ERROR_NAMED_KEY)[keyof typeof TIMEOUT_ERROR_NAMED_KEY] | null {
+  return error in TIMEOUT_ERROR_NAMED_KEY ? TIMEOUT_ERROR_NAMED_KEY[error as keyof typeof TIMEOUT_ERROR_NAMED_KEY] : null;
+}
+
 type Action = "start" | "cancel" | "remove";
 type Side = "A" | "B";
 /** Which player has used their one timeout of the match (SCO-009 item 4). */
@@ -50,6 +65,13 @@ function timeoutEndOf(body: Record<string, unknown> | undefined): string | null 
   const match = body?.match as { live?: { timeoutEnd?: unknown } | null } | undefined;
   const end = match?.live?.timeoutEnd;
   return typeof end === "string" ? end : null;
+}
+
+/** Whose timeout runs, from the match state a refusal carries (SCO-009 item 1); null when it does not say. */
+function timeoutPlayerOf(body: Record<string, unknown> | undefined): Side | null {
+  const match = body?.match as { live?: { timeoutPlayer?: unknown } | null } | undefined;
+  const player = match?.live?.timeoutPlayer;
+  return player === "A" || player === "B" ? player : null;
 }
 
 /** True while a countdown that ends at `endsAt` still runs on the server's clock. */
@@ -81,6 +103,7 @@ export function useTimeout({
   idle,
   seqUsed,
   listedEndsAt,
+  listedPlayer,
   listedUsed,
 }: {
   matchId: string;
@@ -96,6 +119,8 @@ export function useTimeout({
    * arrived, then the list's end or null. A phone reloaded during a timeout counts down from it; it is read once.
    */
   listedEndsAt?: string | null;
+  /** SCO-009 item 1: whose timeout runs as the list shows it (the server's `timeoutPlayer`); null when none runs. */
+  listedPlayer?: Side | null;
   /** SCO-009 item 4: the used timeouts as the list shows them; the replies of this phone's own choices go over them. */
   listedUsed?: TimeoutUsed | null;
 }) {
@@ -103,11 +128,18 @@ export function useTimeout({
   const tournamentId = useTournamentId();
   const queryClient = useQueryClient();
   const [endsAt, setEndsAt] = useState<string | null>(null);
+  // SCO-009 item 1: whose timeout runs, from this phone's own start or, after a reload or a takeover, from the list.
+  const [runningPlayer, setRunningPlayer] = useState<Side | null>(null);
+  // The player the last choice or its notice concerns (the start's or take-back's player, or the running timeout's).
+  const [subject, setSubject] = useState<Side | null>(null);
   // Read once, from the first list (the state is adjusted while rendering, not in an effect).
   const [resumed, setResumed] = useState(false);
   if (!resumed && listedEndsAt !== undefined) {
     setResumed(true);
-    if (listedEndsAt !== null) setEndsAt(listedEndsAt);
+    if (listedEndsAt !== null) {
+      setEndsAt(listedEndsAt);
+      setRunningPlayer(listedPlayer ?? null);
+    }
   }
   const [busy, setBusy] = useState<Action | null>(null);
   // The used timeouts from this phone's last applied choice; until then the list's (SCO-009 item 4).
@@ -143,6 +175,7 @@ export function useTimeout({
       busyRef.current = true;
       setBusy(action);
       setUnresolvedChoice(action);
+      setSubject(choice.player ?? runningPlayer);
       setError(null);
       const path: MatchOutcomePath = `timeout/${action}`;
       const answer: OutcomeAnswer<TimeoutReply> = await postMatchOutcome<TimeoutReply>(matchId, path, choice.requestId, {
@@ -181,6 +214,7 @@ export function useTimeout({
       if (answer.kind === "applied") {
         seqUsed(answer.body.timeout.seq);
         setEndsAt(answer.body.timeout.timeoutEndsAt);
+        setRunningPlayer(action === "start" && answer.body.timeout.timeoutEndsAt !== null ? (choice.player ?? null) : null);
         if (answer.body.timeout.timeoutUsed) setRepliedUsed(answer.body.timeout.timeoutUsed);
         return;
       }
@@ -193,11 +227,15 @@ export function useTimeout({
         // The state says what runs: a start while one runs shows it; a cancel with none closes the countdown.
         const running = timeoutEndOf(answer.body);
         if (action === "start" && timeoutRunning(running)) {
+          const runner = timeoutPlayerOf(answer.body);
           setEndsAt(running);
+          setRunningPlayer(runner);
+          setSubject(runner);
           setError("already_running");
           return;
         }
         setEndsAt(null);
+        setRunningPlayer(null);
         // A start of a used timeout, or a take-back of one not used: the list is read again and shows the state.
         setRepliedUsed(null);
         setError(action === "cancel" ? "nothing_to_cancel" : action === "start" ? "used" : "other");
@@ -207,7 +245,7 @@ export function useTimeout({
       else if (answer.code === "MATCH_LOCKED") setError("locked");
       else setError("other");
     },
-    [matchId, version, nextSeq, seqUsed, navigate, queryClient, tournamentId],
+    [matchId, version, nextSeq, seqUsed, navigate, queryClient, tournamentId, runningPlayer],
   );
 
   /**
@@ -217,6 +255,7 @@ export function useTimeout({
   const expire = useCallback(() => {
     pending.current = null;
     setEndsAt(null);
+    setRunningPlayer(null);
     setUnresolvedChoice(null);
     setCanRetry(false);
     setError(null);
@@ -257,6 +296,10 @@ export function useTimeout({
   return {
     endsAt,
     running: timeoutRunning(endsAt),
+    /** SCO-009 item 1: whose timeout runs; null when none runs or the server did not say. */
+    player: endsAt !== null ? runningPlayer : null,
+    /** The player the last choice or its notice concerns (the pending line, the refusals); null when not known. */
+    subject,
     busy,
     error,
     canRetry,

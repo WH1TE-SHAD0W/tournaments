@@ -169,7 +169,7 @@ describe('SCO-007 AC1 to AC3: a whole match from the scoring screen to the list,
   it('SCO-007 AC1, AC2, AC3: a best-of-3 match is finished from the question, stored as completed, and the list no longer shows it, with its notice once', async () => {
     const matchId = await createLiveMatch();
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let set = 0; set < 2; set += 1) {
       await rtl.waitFor(() => expect(panel.disabled).toBe(false));
       for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
