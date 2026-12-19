@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { groupTable, type FinishedMatch } from './groupTable';
+import { playerMatchResult } from './matchResult';
 import { calculateMatchPoints, rankGroup, resolveRankingCriteria, DEFAULT_RANKING_CRITERIA, GroupPlayerStats, RankingCriterion, StoredRankingCriterion } from './standings';
 
 describe('Standings points (RUL-007)', () => {
@@ -184,5 +186,38 @@ describe('Group ranking tie-breaks, owner revised order of 2026-12-19 (RUL-008)'
     const res = rankGroup([c, a, b]);
     expect(res.tiedGroups).toEqual([['C', 'A', 'B']]);
     expect(res.ranking).toEqual(['C', 'A', 'B']);
+  });
+
+  /** The stats `rankGroup` takes, from finished matches, counted as the server counts them (groupTable, playerMatchResult). */
+  const statsOf = (ids: string[], matches: FinishedMatch[]): GroupPlayerStats[] => {
+    const rows = new Map(groupTable(ids, matches).map((r) => [r.playerId, r]));
+    return ids.map((id) => {
+      const r = rows.get(id)!;
+      const h2h: Record<string, Rec> = {};
+      for (const m of matches) {
+        const mine = playerMatchResult(m, id);
+        if (!mine) continue;
+        const opp = m.player1Id === id ? m.player2Id : m.player1Id;
+        h2h[opp] = rec(mine.won, [mine.setsFor, mine.setsAgainst], [mine.pointsFor, mine.pointsAgainst]);
+      }
+      return { playerId: id, matchesWon: r.won, matchesPlayed: r.played, setsWon: r.setsFor, setsLost: r.setsAgainst, pointsWon: r.pointsFor, pointsLost: r.pointsAgainst, h2hAgainst: h2h };
+    });
+  };
+  const played = (w: string, l: string): FinishedMatch => ({ player1Id: w, player2Id: l, winnerId: w, sets: [{ player1Points: 11, player2Points: 5 }, { player1Points: 11, player2Points: 5 }] });
+  const walkover = (w: string, l: string): FinishedMatch => ({ player1Id: w, player2Id: l, winnerId: w, isWalkover: true, sets: [{ player1Points: 0, player2Points: 0 }, { player1Points: 0, player2Points: 0 }] });
+
+  it('RUL-008 AC1 Default: a walkover counts as a played match for both players and as a win for the one who got it', () => {
+    // A got a walkover from B; B beat C; C has played once. Win percentage: A 1/1, B 1/2, C 0/1.
+    const stats = statsOf(['C', 'B', 'A'], [walkover('A', 'B'), played('B', 'C')]);
+    expect(stats.map((p) => [p.playerId, p.matchesWon, p.matchesPlayed])).toEqual([['C', 0, 1], ['B', 1, 2], ['A', 1, 1]]);
+    expect(rankGroup(stats).ranking).toEqual(['A', 'B', 'C']);
+  });
+
+  it('RUL-008 AC3: in the mini-table a walkover counts as a won match', () => {
+    // A > B by walkover, B > C, C > A: level on win percentage (1/2 each). In the mini-table each has one win; sets are A +0
+    // (2-0 walkover, 0-2), B +0 (0-2, 2-0), C +0; points A -12, B +12, C 0 (a walkover counts no points). So B, C, A.
+    const stats = statsOf(['A', 'B', 'C'], [walkover('A', 'B'), played('B', 'C'), played('C', 'A')]);
+    expect(stats.find((p) => p.playerId === 'A')!.h2hAgainst!.B!.matchesWon).toBe(1);
+    expect(rankGroup(stats).ranking).toEqual(['B', 'C', 'A']);
   });
 });

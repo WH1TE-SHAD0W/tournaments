@@ -52,9 +52,10 @@ export function standingsOf(settings: unknown): StandingsSettings {
   // The server takes any list of the criteria (RUL-008 AC2) and ranks by the full list `resolveRankingCriteria` makes of it
   // (the earlier default reads as today's, "matches won" as win percentage, a shorter list is completed), so the screen
   // shows that list. A list with an
-  // unknown or repeated value is not a valid order: the default is shown.
+  // unknown value is not a valid order: the default is shown.
   const order = Array.isArray(record.tiebreakOrder) ? record.tiebreakOrder : null;
-  const valid = order !== null && order.length > 0 && order.every(isStoredCriterion) && new Set(order).size === order.length;
+  // A repeated criterion is dropped, as the server does (`resolveRankingCriteria`); an unknown value makes the list invalid.
+  const valid = order !== null && order.length > 0 && order.every(isStoredCriterion);
   const stored = valid ? (order as StoredRankingCriterion[]) : null;
   const tiebreakOrder = resolveRankingCriteria(stored);
   const orderPartial = stored !== null && (stored.length !== tiebreakOrder.length || stored.some((c, i) => c !== tiebreakOrder[i]));

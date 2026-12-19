@@ -71,8 +71,10 @@ describe('RUL-008: the order of the ranking criteria', () => {
     expect(standingsOf({ tiebreakOrder: [...order] }).orderPartial).toBe(false);
   });
 
-  it('RUL-008 AC2: a stored order with an unknown or repeated criterion is not a valid order; the default is shown', () => {
-    expect(standingsOf({ tiebreakOrder: ['set_diff', 'set_diff', 'point_diff', 'head_to_head'] }).tiebreakOrder).toEqual([...order]);
+  it('RUL-008 AC2: a repeated criterion is dropped, as the server does; a stored order with an unknown criterion shows the default', () => {
+    const repeated = standingsOf({ tiebreakOrder: ['set_diff', 'set_diff', 'point_diff', 'head_to_head'] });
+    expect(repeated.tiebreakOrder).toEqual(['set_diff', 'point_diff', 'head_to_head', 'win_pct']);
+    expect(repeated.orderPartial).toBe(true);
     expect(standingsOf({ tiebreakOrder: ['admin_decision'] }).tiebreakOrder).toEqual([...order]);
     expect(standingsOf({ tiebreakOrder: ['admin_decision'] }).orderPartial).toBe(false);
   });
