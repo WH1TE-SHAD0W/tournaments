@@ -14,6 +14,8 @@ import { PendingMovesPanel } from './PendingMovesPanel';
 import { pendingMovesKey } from './pending-moves-api';
 import { TableServiceControl } from './TableServiceControl';
 import { MatchTakeoverControl } from './MatchTakeoverControl';
+import { PlayerMarks } from '../dashboard/PlayerMarks';
+import { marksOf } from '../dashboard/player-marks';
 import { boardKey, fetchBoard, type BoardMatch, type BoardQueueItem, type BoardTable } from './board-api';
 import { cardState, liveMatch, needsReload, queueRows, type CardState } from './board-model';
 import { QueuePanel } from './QueuePanel';
@@ -193,12 +195,18 @@ export function ControlRoomBoard() {
   );
 }
 
-function Players({ a, b }: { a: string | null; b: string | null }) {
+/**
+ * The two players of a card. For the match in play, each name carries that player's cards and used-timeout icon
+ * (TAB-006 item 1, #1239), the public table's marks; the icon is always on here (the TV setting governs the TV only).
+ */
+function Players({ a, b, match }: { a: string | null; b: string | null; match?: BoardMatch }) {
   const { t } = useTranslation('control-room');
   const unknown = t('card.unknownPlayer');
   return (
     <strong>
-      {a ?? unknown} <i>{t('card.versus')}</i> {b ?? unknown}
+      {a ?? unknown}
+      {match && <PlayerMarks marks={marksOf(match, 'A')} />} <i>{t('card.versus')}</i> {b ?? unknown}
+      {match && <PlayerMarks marks={marksOf(match, 'B')} />}
     </strong>
   );
 }
@@ -246,7 +254,7 @@ function TableCard({
       </header>
       {current ? (
         <>
-          <Players a={current.playerA} b={current.playerB} />
+          <Players a={current.playerA} b={current.playerB} match={current} />
           <div className="admin-floor-score">
             {t('card.sets', { a: current.sets[0] ?? 0, b: current.sets[1] ?? 0 })}
             <span>

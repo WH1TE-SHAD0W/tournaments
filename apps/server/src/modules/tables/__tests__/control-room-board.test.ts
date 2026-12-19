@@ -106,6 +106,29 @@ describe('TAB-006 AC1: the control room board', () => {
     }
   });
 
+  it('TAB-006 AC1: the live match carries each player\'s cards and used timeout (#1239)', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const app = createApp({ db });
+      const cookie = await signIn(db, 'admin@example.test', 'platform_admin');
+      const read = async () => (await (await app.request('/api/admin/tables/board', { headers: { Cookie: cookie } })).json()) as { tables: AdminTableSnapshot[] };
+      expect((await read()).tables[0]!.current).toMatchObject({
+        cards: { A: { yellow: false, red: false }, B: { yellow: false, red: false } },
+        timeoutUsed: { A: false, B: false },
+      });
+      await db.update(matches).set({ yellowCardB: true, timeoutUsedA: true }).where(eq(matches.id, 'm-live'));
+      const body = await read();
+      expectPublicResponse(body, adminBoardSchema);
+      expect(body.tables[0]!.current).toMatchObject({
+        cards: { A: { yellow: false, red: false }, B: { yellow: true, red: false } },
+        timeoutUsed: { A: true, B: false },
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('TAB-006 AC1 / PRV-001 AC2: the board shows names only, never sex, age, contact details, tokens, referee or lock data', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
