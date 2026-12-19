@@ -118,17 +118,38 @@ server is the authority; the phone uses the same functions for prompts and offli
   retirement is a played match (its sets are kept, RUL-014). 2026-12-15: implemented via #223.
 
 ### RUL-008 Group ranking order
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #224; the order of the criteria on the setup screen: #267 (`apps/web/src/features/setup/StandingsPanel.tsx`)
 - **Acceptance:**
-  1. Players are ranked by matches won, then set difference, then point difference, then
-     head-to-head, then the admin's decision or a coin draw.
-  2. The order of these criteria is configurable per tournament.
-  3. Head-to-head between more than two tied players uses only the matches among them.
+  1. Players are ranked by standings points (RUL-007), then set difference, then point difference,
+     then head-to-head, then the points ratio (points won divided by points lost, higher first), then
+     the admin's decision or a draw.
+     Default: a player with points won and none lost has a higher ratio than any player who lost
+     points; 0:0 (for example only walkovers, which count no points) counts as a ratio of 1. Ratios
+     are compared exactly (no rounding).
+  2. The order of these criteria is configurable per tournament. Matches won stays a criterion the
+     admin can choose.
+     Default: when the stored order leaves out some criteria, they follow it in the default order of
+     item 1 (matches won is never added), so a tournament saved with an older list gets the new
+     criteria without a change to its data.
+  3. Head-to-head between more than two tied players uses only the matches among them (mini-table:
+     matches won, then set difference, then point difference). When the mini-table separates some of
+     them, the players still level are compared again on the matches among themselves only, until it
+     separates no one more.
   4. A tie the criteria cannot break is returned as a tie, flagged for the admin's decision or a draw;
      the function never breaks it silently.
+  5. The same ranking gives the order of every group table (the public Groups tab, TV mode, the
+     player's view and the admin preview), where the cut line falls (BRK-002 item 2) and the group
+     positions passed to the qualifiers (RUL-009). Players are shown sharing a position only when this
+     ranking, with the division's tie criterion tried on what it leaves level (RUL-010 item 4), cannot
+     separate them.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default (the usual
   mini-table rule). 2026-12-15: item 1 implemented via #224.
+  2026-12-19: owner's request (track 26, #1246): rank by standings points, sets, points, head-to-head,
+  then the points ratio ("points per each won ball"), instead of starting with matches won; item 3
+  repeats head-to-head for players the mini-table leaves level; item 5 added so the table, the cut line
+  and the qualifiers follow one ranking. Defaults under items 1 and 2 (ratio edge cases; a stored
+  shorter order is completed). (settled by default, 2026-12-19)
 
 ### RUL-009 Qualifiers and the cross-group ranking
 - **Status:** implemented
