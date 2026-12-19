@@ -1,0 +1,12 @@
+---
+# Install the self-hosted GitHub Actions runner on the STAGING VM (labels: self-hosted, staging).
+# Safe to run again: a configured runner is left alone. The registration token is short-lived and
+# secret: create it at GitHub (repository Settings > Actions > Runners > New self-hosted runner),
+# pass it on the command line, never commit it.
+# Usage: ansible-playbook -i <inventory> runner.yml -e github_runner_token=<token> --ask-become-pass
+- name: Install the staging deploy runner
+  hosts: tournaments_vms
+  gather_facts: true
+  become: true
+  roles:
+    - github_runner
