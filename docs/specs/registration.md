@@ -10,8 +10,8 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 ## Requirements
 
 ### REG-001 Registration opens and closes with a window
-- **Status:** accepted
-- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`)
+- **Status:** implemented
+- **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`); the keyless window of #1226 (all items: no key made, returned or checked, an old `?t=` ignored, the stable `/t/<id>/register` QR always shown and faded while closed, `registrationOpen` on the public summary) by #1238 (`apps/server/src/modules/registration/routes.ts`, `registration-key.ts`, `apps/server/src/modules/tournament/service.ts`, `apps/server/src/modules/public/service.ts`, `apps/web/src/features/setup/RegistrationPanel.tsx`)
 - **Acceptance:**
   1. Each tournament has one stable registration address, `/t/<id>/register`, with no key or other secret in it. The
      admin's setup screen always shows its QR code, its short URL and the print view, whenever the screen is opened
@@ -37,6 +37,7 @@ can add anyone by hand. Each player gets a personal link that shows their group,
   Items 1 to 5 rewritten, item 6 added, so a visitor can register from the header's "Registrácia" button
   (DSH-012 item 6). Turnstile, the per-address limit (REG-002 item 4, PLT-004) and the cap and waitlist (REG-005)
   are unchanged.
+  2026-12-19: items 1 to 6 delivered by #1238.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented
