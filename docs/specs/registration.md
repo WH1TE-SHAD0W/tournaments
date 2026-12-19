@@ -9,24 +9,34 @@ can add anyone by hand. Each player gets a personal link that shows their group,
 
 ## Requirements
 
-### REG-001 Registration opens and closes with a window key
+### REG-001 Registration opens and closes with a window
 - **Status:** accepted
 - **Delivered by:** item 1, the window panel on the setup screen: #244 (`apps/web/src/features/setup/RegistrationPanel.tsx`); items 2 and 3, the public form, its closed page and its refusals: #309 (`apps/server/src/modules/registration/routes.ts`, `apps/web/src/features/registration/PlayerRegistration.tsx`); item 4, a new key for each opening: #612 (`apps/server/src/modules/tournament/service.ts`); item 5 on the server (`/api/public/t/<id>/register`, a key checked against its own tournament only): #1027 (`apps/server/src/modules/registration/registration-key.ts`, `routes.ts`); item 1's `/t/<id>/register?t=<key>` address and the form under it: #1030 (`apps/web/src/features/setup/registration-model.ts`)
 - **Acceptance:**
-  1. When the admin opens registration, the app generates a new random key, stores only its hash on
-     the tournament, and shows a QR code and short URL for `/t/<id>/register?t=<key>` to print or
-     project.
-  2. The form loads and accepts a submission only while the window is open and the key matches.
-  3. When the admin closes the window, the key stops working at once: the page says registration is
-     closed and a submission is refused (`403`).
-  4. Reopening issues a new key; an old key never works again.
-  5. Each tournament has its own window and key. A key works only on its own tournament's form: on
-     another tournament's `/t/<id>/register` it is treated as a wrong key (the closed page; a
-     submission is refused, `403`), and the player is registered into that key's tournament only.
+  1. Each tournament has one stable registration address, `/t/<id>/register`, with no key or other secret in it. The
+     admin's setup screen always shows its QR code, its short URL and the print view, whenever the screen is opened
+     (also after a reload and while the window is closed); while the window is closed the QR is marked inactive and
+     the text says registration is closed.
+  2. The form loads and accepts a submission only while the window is open. Opening and closing the window is the only
+     gate: there is no key. A `?t=` parameter (on links printed before this change) is ignored, so the same form opens.
+  3. When the admin closes the window, registration stops at once: the page says registration is closed and a
+     submission is refused (`403`).
+  4. Reopening the window opens the same address again; nothing has to be printed anew.
+  5. Each tournament has its own window. A tournament's form (`/t/<id>/register`,
+     `POST /api/public/t/<id>/register`) registers into that tournament only, and only while that tournament's window
+     is open.
+  6. The public tournament summary (`GET /api/public/t/<id>/tournament`, PLT-002) says whether the window is open, as
+     a yes or no only (`registrationOpen`).
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.1, §4.4. Item 4 settled by default
   (a new key per window keeps a leaked link from reopening registration).
   2026-12-18: owner's decision (multi-tournament platform): item 1's URL moves under `/t/<id>/`; item 5 added (a window
   and key per tournament). Back to `accepted` so the change is built and tested again. 2026-12-18: item 1's address under `/t/<id>/` delivered by #1030.
+  2026-12-19: owner's decision (#1226): the window key is dropped. The QR code and short URL point to the stable
+  `/t/<id>/register`, which the setup screen always shows (also after a reload and while closed, marked inactive);
+  opening and closing the window is the only gate; an old `?t=` is ignored and the stale-key refusal is removed.
+  Items 1 to 5 rewritten, item 6 added, so a visitor can register from the header's "Registrácia" button
+  (DSH-012 item 6). Turnstile, the per-address limit (REG-002 item 4, PLT-004) and the cap and waitlist (REG-005)
+  are unchanged.
 
 ### REG-002 The registration form collects only what is needed
 - **Status:** implemented

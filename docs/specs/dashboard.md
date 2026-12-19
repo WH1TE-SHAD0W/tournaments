@@ -84,15 +84,21 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: settled by default (#1053): the sheet layout, the podium derived from the final and third-place results, and the third place at the bottom (the defaults in the Default line above).
 
 ### DSH-006 Player view
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
   2. When called (TAB-005), a banner shows the table and opponent.
+  3. Without a personal link, while the tournament's registration window is open (REG-001), the Hráč tab of the
+     public site shows a clear "Registrovať sa" button that opens the registration form (`/t/<id>/register`).
+     Default: while the window is closed it shows the small quiet text "Registrácia uzavretá" instead; with a
+     personal link it shows the player's summary as before, with neither.
 - **Default:** a playoff match shows no round number until the server names one; the page has no share button, QR card, match times, seed or player id.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §11.
   2026-12-17: settled by default (#331): the defaults in the Default line above.
+  2026-12-19: owner's decision (#1226): item 3 added (a register link in the Hráč tab while registration is open);
+  its closed text settled by default, 2026-12-19.
 
 ### DSH-007 TV mode
 - **Status:** implemented
@@ -225,8 +231,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
 
-### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
-- **Status:** implemented
+### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin, and a register button
+- **Status:** accepted
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
@@ -248,10 +254,25 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   5. Slovak labels come only from `apps/web/src/locales/sk/`; the header on the start page `/` and `/turnaje`, which
      belong to no tournament, shows none. Default: the TV page (`/t/<id>/tv`) shows none either (TV mode has no
      controls).
+  6. While the tournament's registration window is open (REG-001), the public site's header shows a big, prominent
+     orange "Registrácia" button in place of the live badge; it opens that tournament's registration form
+     (`/t/<tournament>/register`, REG-001). At 390 px it sits beside the "Prihlásenie" menu and
+     the theme toggle and the header does not overflow horizontally.
+  7. While the window is closed, the header shows the live badge as before, plus a small quiet text
+     "Registrácia uzavretá".
+  8. When the visitor is signed in, the header shows the live badge only and nothing about registration (neither item 6
+     nor item 7). Default: signed in means this browser holds a personal link of this tournament (REG-003), a referee
+     or buffet PIN session of this tournament (SCO-001, BUF-011) or any admin session (ADM-001).
+  9. Default: items 6 to 8 apply to the public site's header, the one with the live badge; the registration, player,
+     referee and buffet pages keep items 1 to 5 only. The open state comes with the tournament's public summary
+     (REG-001 item 6) and is at most a minute old.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (buttons for everyone, "Rozhodca" label, collapse on a
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
   merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: items 1, 2, 4 and 5 delivered by
   #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.
+  2026-12-19: owner's decision (#1226): items 6 to 8 added (the register button in place of the live badge while
+  registration is open, the closed text, nothing for a signed-in visitor). The meaning of signed in (item 8) and
+  item 9 settled by default, 2026-12-19.
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented
