@@ -6,7 +6,7 @@ import { currentTournamentId, generateTournamentId, NO_TOURNAMENT_ID } from '../
 import { auditService } from '../audit/service.js';
 import { divisionsService } from '../divisions/service.js';
 import { refillTableQueues, lockTableQueues } from '../tables/service.js';
-import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standingsPointsSchema, rankingCriterionEnum } from './validation.js';
+import { resolveQueueDepth, resolveTapToConfirm, resolveContactFields, standingsPointsSchema, storedRankingCriterionEnum } from './validation.js';
 import { AppError, ERROR_CODES } from '../../lib/errors.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
@@ -425,10 +425,11 @@ export async function getStandingsSettings(db: Db, tournamentId?: string): Promi
     raw = {};
   }
   const points = standingsPointsSchema.safeParse(raw.standingsPoints ?? {});
-  const criteria = rankingCriterionEnum.array().min(1).safeParse(raw.tiebreakOrder);
+  const criteria = storedRankingCriterionEnum.array().min(1).safeParse(raw.tiebreakOrder);
   return {
     points: points.success ? points.data : { winPoints: 2, playedLossPoints: 1, walkoverLossPoints: 0 },
-    // RUL-008 item 2 Default: a shorter stored order is completed in the default order; nothing valid is the default.
+    // RUL-008 item 2 Default: the earlier default reads as today's, "matches won" as win percentage, a shorter order is
+    // completed in the default order; nothing valid is the default.
     criteria: resolveRankingCriteria(criteria.success ? criteria.data : null),
   };
 }

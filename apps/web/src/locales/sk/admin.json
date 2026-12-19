@@ -408,11 +408,10 @@
       "walkoverLoss": "Prehra kontumáciou",
       "orderLegend": "Poradie kritérií v skupine",
       "criteria": {
-        "matches_won": "Počet výhier",
-        "set_diff": "Rozdiel setov",
-        "point_diff": "Rozdiel bodov",
+        "win_pct": "Percento výhier",
         "head_to_head": "Vzájomný zápas",
-        "points_won": "Získané body spolu"
+        "set_diff": "Rozdiel setov",
+        "point_diff": "Rozdiel bodov"
       },
       "lastDecision": "Rozhodnutie správcu alebo žreb",
       "orderHint": "Kritériá sa berú zhora nadol. Rozhodnutie správcu alebo žreb je vždy posledné.",

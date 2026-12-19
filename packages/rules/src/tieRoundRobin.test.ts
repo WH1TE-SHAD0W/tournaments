@@ -129,7 +129,7 @@ describe('mini round-robin result (RUL-010 items 1, 2)', () => {
     const results = [win('jana', 'peter', 2, 10), win('jana', 'martina', 0, 10), win('peter', 'martina', 0, 0)];
     const byDefault = okOf(settleMiniRoundRobin({ ...three, spots: 1 }, results));
     expect(byDefault.settled).toEqual([[p('jana', 'A')]]);
-    const byPoints = okOf(settleMiniRoundRobin({ ...three, spots: 1 }, results, ['point_diff', 'matches_won']));
+    const byPoints = okOf(settleMiniRoundRobin({ ...three, spots: 1 }, results, ['point_diff', 'win_pct']));
     expect(byPoints.settled).toEqual([[p('peter', 'B')]]);
   });
 

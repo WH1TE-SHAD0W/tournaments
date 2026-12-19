@@ -43,8 +43,8 @@ export function miniRoundRobinMatches(
 
 /**
  * Settles the spots from the finished matches of the mini round-robin, ranked on those matches alone
- * with the group ranking order (RUL-008; `criteria` as configured, default matches won, set difference,
- * point difference, head-to-head). A walkover counts as in RUL-014, so a withdrawn player's matches
+ * with the group ranking order (RUL-008; `criteria` as configured, default win percentage, head-to-head, set difference and
+ * point difference). A walkover counts as in RUL-014, so a withdrawn player's matches
  * (walkovers) are results like any other.
  *
  * Every fixture needs a finished result (`results_missing` otherwise); a result for other players or a
