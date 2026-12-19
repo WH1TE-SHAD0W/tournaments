@@ -45,6 +45,8 @@ and manage every tournament.
      used-timeout icon (SCO-009 item 6; on by default, the `tvTimeoutIcon` settings key).
   2. The tournament moves Draft → Running → Completed, each by an explicit admin action with a
      confirmation screen.
+     Default: the start confirmation warns, without blocking, when the event has fewer tables than
+     TAB-001 item 1's minimum of 2 (settled by default, 2026-12-19, #1214).
   3. Many tournaments exist at once. Each is owned by exactly one organiser account (no
      co-organisers; helpers share that login) and has a generated ID, never a readable slug, which
      its public URLs use (`/t/<id>/…`, DSH-001).
@@ -55,6 +57,7 @@ and manage every tournament.
   2026-12-18: owner's answer on #1001: item 4 added: the ID is 10 random lowercase letters and digits.
   2026-12-18: owner decisions on #1076: item 1 adds the TV timeout-icon setting, on by default
   (settled by default, 2026-12-18). 2026-12-18: the TV timeout icon of item 1 delivered by #1076.
+  2026-12-19: owner request 19 Dec 2026 (#1214): the start warning of item 2 counts against the minimum of 2 tables (TAB-001 item 1), not 4 (settled by default, 2026-12-19).
 
 ### ADM-003 Players list
 - **Status:** accepted
