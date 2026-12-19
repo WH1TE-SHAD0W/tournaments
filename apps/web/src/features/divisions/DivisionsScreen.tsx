@@ -11,11 +11,13 @@ import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rp
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
+import { AgeTimeline } from './AgeTimeline';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
 import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, updateDivisionRule, divisionsKey, membershipKey, playersKey } from './divisions-api';
 import { useStageMove } from './use-stage-move';
 import {
   checkDivisionForm,
+  divisionCardId,
   isDivisionClosed,
   membersByDivision,
   sortDivisions,
@@ -367,6 +369,20 @@ export function DivisionsScreen() {
       )}
 
       {divisionsLoaded && divisions.length === 0 && <EmptyState title={t('screen.empty.title')} detail={t('screen.empty.detail')} />}
+
+      {divisionsLoaded && divisions.length > 0 && (
+        <AgeTimeline
+          divisions={divisions}
+          players={membersLoaded ? membershipQuery.data : undefined}
+          countOf={(id) => (countKnown(id) ? members.get(id)?.active ?? 0 : undefined)}
+          activeTotal={(membershipQuery.data ?? []).filter((player) => player.status === 'active').length}
+          onSelect={(id) => {
+            const card = document.getElementById(divisionCardId(id));
+            card?.scrollIntoView({ block: 'nearest' });
+            card?.focus({ preventScroll: true });
+          }}
+        />
+      )}
 
       {divisionsLoaded && divisions.length > 0 && (
         <div id={LIST_ID} tabIndex={-1} className="admin-division-list">

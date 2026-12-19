@@ -2,6 +2,22 @@
 
 For the divisions screen (DIV-001, DIV-002, DIV-003): every division with its age range, sex rule and active players.
 
+## Age timeline
+Above the division cards, the **Časová os veku** shows every division as a block on an age axis (#1111):
+- Each block shows the division's name, its age range, its sex (**M**, **Ž** or **Všetci**), its active players and
+  their share of all active players with a known age, with a bar. Divisions for one sex sit on their own row:
+  **Muži** above, **Ženy** below; a division for any sex spans both rows. Each division keeps one colour from a
+  fixed list, by its place in the list.
+- Behind the blocks, bars show how many active players have each age, with a smoothed line over them. Only counts
+  are shown, never names.
+- Point at an age to see the players of that age (men and women), the running total up to it and the division that
+  covers it. An age of a sex that no division covers is hatched and labelled **Medzera (nepriradení)**.
+- A division that has started (its groups are generated) is drawn with a dashed edge and a lock.
+- **Max. vek** (60, 80, 90, 100 or 120) only changes how much of the axis is shown; a range that goes on past it reads
+  "18–100+". Nothing is saved.
+- Press a block (or focus it and press Enter) to go to its card. On a phone the axis scrolls sideways.
+Editing the divisions on the timeline comes later (#1112, #1114).
+
 ## Create
 1. Enter a name that no other division has (case does not matter), the lowest and highest age (0 to 120) and the sex rule.
 2. Press **Vytvoriť kategóriu**. The new division starts empty; players are not moved into it here.
