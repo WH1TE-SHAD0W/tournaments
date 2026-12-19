@@ -152,7 +152,7 @@ describe('ADM-015 items 3, 5 and 8: the Gemini adapter (contract test, no networ
 
     expect(requests).toHaveLength(1);
     const [request] = requests;
-    expect(request!.url).toMatch(/^https:\/\/generativelanguage\.googleapis\.com\/v[0-9a-z]+\/models\/gemini-2\.5-flash:generateContent$/);
+    expect(request!.url).toMatch(/^https:\/\/generativelanguage\.googleapis\.com\/v[0-9a-z]+\/models\/gemini-3\.5-flash:generateContent$/);
     expect(request!.headers.get('x-goog-api-key')).toBe(API_KEY);
     const body = JSON.parse(request!.body) as {
       contents: Array<{ role: string; parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> }>;
@@ -212,7 +212,7 @@ describe('ADM-015 items 3, 5 and 8: the Gemini adapter (contract test, no networ
   it('ADM-015 AC5: the key and model come from .env; without a key: the fake outside production, none in production', () => {
     expect(geminiEnvSchema.parse({})).toEqual({ GEMINI_API_KEY: undefined, GEMINI_MODEL: DEFAULT_GEMINI_MODEL });
     expect(geminiEnvSchema.parse({ GEMINI_API_KEY: ' ', GEMINI_MODEL: '' })).toEqual({ GEMINI_API_KEY: undefined, GEMINI_MODEL: DEFAULT_GEMINI_MODEL });
-    expect(geminiEnvSchema.parse({ GEMINI_API_KEY: API_KEY, GEMINI_MODEL: 'gemini-2.5-pro' }).GEMINI_MODEL).toBe('gemini-2.5-pro');
+    expect(geminiEnvSchema.parse({ GEMINI_API_KEY: API_KEY, GEMINI_MODEL: 'gemini-3.5-pro' }).GEMINI_MODEL).toBe('gemini-3.5-pro');
     expect(geminiEnvSchema.safeParse({ GEMINI_MODEL: 'models/../x' }).success).toBe(false);
 
     expect(createDiplomaAnalyzerFromEnv({ ...geminiEnvSchema.parse({}), NODE_ENV: 'test' })).not.toBeNull();
