@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -272,6 +272,8 @@ describe("run-tests worktree noise (#946)", () => {
       assert.ok(lines.includes(`linked ${join(wt, "node_modules")} -> ${join(root, "node_modules")}`));
       assert.ok(lines.some((l) => l.startsWith(`linked ${link} -> `)));
 
+      // The link names the real folder, not a path through the worktree, so it outlives the worktree.
+      assert.equal(readlinkSync(link), realpathSync(join(root, "node_modules", "vitest")));
       // Already linked: nothing more to do.
       assert.equal(ensureVitestLink(join(wt, "apps", "server"), [wt, root]), null);
     } finally {

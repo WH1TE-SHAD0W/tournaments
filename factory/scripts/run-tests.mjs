@@ -128,8 +128,11 @@ function rootCandidates(cwd) {
 export function ensureVitestLink(pkgDir, roots, { log = () => {} } = {}) {
   const link = join(pkgDir, "node_modules", "vitest");
   if (existsSync(join(link, "vitest.mjs"))) return null;
-  const target = roots.map((r) => join(r, "node_modules", "vitest")).find((t) => existsSync(join(t, "vitest.mjs")));
-  if (!target) return null;
+  const found = roots.map((r) => join(r, "node_modules", "vitest")).find((t) => existsSync(join(t, "vitest.mjs")));
+  if (!found) return null;
+  // Link to the real folder: the package's node_modules may itself be a link into the main
+  // checkout, and a link through this worktree's path would dangle once the worktree is removed.
+  const target = realpathSync(found);
   let present = false;
   try {
     lstatSync(link);
