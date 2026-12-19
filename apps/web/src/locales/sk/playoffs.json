@@ -142,7 +142,8 @@
       "confirmed": "Pavúk je už potvrdený.",
       "tooFew": "Na pavúk treba aspoň dvoch postupujúcich.",
       "invalid": "Nasadenie nie je platné. Obnovte náhľad.",
-      "loading": "Náhľad sa ešte načítava."
+      "loading": "Náhľad sa ešte načítava.",
+      "notDrawn": "Najprv vylosujte nasadenie."
     },
     "dialogTitle": "Potvrdiť pavúk v režime {{mode}}?",
     "dialogMatches": "Vytvoria sa zápasy pavúka a známe dvojice sa hneď zaradia do radov stolov.",
@@ -279,6 +280,23 @@
       "retired": "Skreč",
       "cancelled": "Zrušený"
     }
+  },
+  "straight": {
+    "title": "Rovno do pavúka",
+    "detail": "Kategória nemá skupiny. Nasadenie určí žreb, ktorý sa zapíše do záznamu zmien. Najlepší nasadený hrá s najslabším.",
+    "drawButton": "Vylosovať nasadenie",
+    "redrawButton": "Vylosovať znova",
+    "drawDone": "Nasadenie je vylosované. Skontrolujte pavúk a potvrďte ho.",
+    "order": "Poradie nasadenia",
+    "swapTitle": "Výmena nasadenia",
+    "swapDetail": "Uprav pozície hráčov pred zverejnením.",
+    "firstSeed": "Prvé nasadenie",
+    "secondSeed": "Druhé nasadenie",
+    "seedOption": "Nasadenie {{seed}} · {{name}}",
+    "swapButton": "Vymeniť nasadenie",
+    "swapDone": "Nasadenie je vymenené. Zmena sa zapísala do záznamu zmien.",
+    "locked": "Pavúk je zamknutý: niektorý jeho zápas sa už začal alebo skončil. Nasadenie už nemožno meniť.",
+    "dialogFinal": "Režim potom už nemožno zmeniť. Nasadenie možno vymeniť, kým sa nezačne žiadny zápas pavúka."
   },
   "overview": {
     "regionLabel": "Kategórie v play-off",

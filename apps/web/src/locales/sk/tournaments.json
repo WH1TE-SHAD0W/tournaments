@@ -76,8 +76,6 @@
     "notFound": {
       "title": "Turnaj sa nenašiel",
       "detail": "Turnaj s touto adresou neexistuje, bol vymazaný, alebo k nemu váš účet nemá prístup."
-    },
-    "loadFailed": "Turnaj sa nepodarilo načítať.",
-    "retry": "Skúsiť znova"
+    }
   }
 }

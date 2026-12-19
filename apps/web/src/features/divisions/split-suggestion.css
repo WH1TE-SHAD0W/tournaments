@@ -35,3 +35,5 @@
 @media (max-width: 760px) {
   .admin-divisions .admin-split-rows { max-height: none; overflow: visible; }
 }
+/* DIV-002 item 5 (#1114): a player who fits two divisions (overlapping ranges), as a small amber flag. */
+.admin-divisions .admin-split-fits-two { align-self: flex-start; border: 1px solid color-mix(in srgb, var(--warning), transparent 60%); border-radius: 4px; padding: 1px 6px; color: color-mix(in srgb, var(--warning), var(--foreground) 35%); background: color-mix(in srgb, var(--warning), transparent 90%); font-size: 12px; font-weight: 600; }

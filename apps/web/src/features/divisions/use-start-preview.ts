@@ -1,0 +1,84 @@
+import { useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminKey, adminRequest } from '../admin/admin-api';
+import { fetchGroups } from '../groups/api';
+import { sortSlovak } from '@/lib/sort';
+import type { AdminDivision } from './divisions-model';
+import { fetchStartPlayers, startPlayersKey, type StartPlayer } from './start-preview-api';
+import { fixedPlaces, groupPlan, keepsEveryPlace, redrawsGroups, seedGroups, type GroupPlan, type PreviewGroup } from './start-preview-model';
+
+export interface StartPreviewState {
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+  /** The division's active players in Slovak name order. */
+  players: StartPlayer[];
+  /** Players who keep their place (pinned, pre-assigned, pinned group): not seedable (DIV-011 item 4). */
+  fixedIds: ReadonlySet<string>;
+  /** The group each fixed player is in now, by index. */
+  fixedGroupOf: ReadonlyMap<string, number>;
+  plan: GroupPlan;
+  /** The picked seeds that are still valid (active, not fixed), best first: what the start sends. */
+  seeds: string[];
+  /** The group of each valid seed, by index; null where no place is free. */
+  seedGroupOf: (number | null)[];
+  /** Some seed has no free place: the start would be refused, so Confirm stays off. */
+  noRoom: boolean;
+  /** Seeds picked over drawn groups: the start redraws them (owner's decision, 18 Dec 2026). */
+  redraw: boolean;
+  /** No seeds and the division is drawn or fully placed: the start keeps every place (DIV-011 item 8). */
+  keep: boolean;
+  /** Players who keep their place in this start (all placed ones when `keep`), with their group index. */
+  keptGroupOf: ReadonlyMap<string, number>;
+}
+
+/** Reads what the start preview shows (#1113): the division's players and its groups as they are now. */
+export function useStartPreview(division: AdminDivision | undefined, picked: readonly string[], enabled: boolean): StartPreviewState {
+  const queryClient = useQueryClient();
+  const on = enabled && division !== undefined;
+  const divisionId = division?.id ?? '';
+  const players = useQuery({ queryKey: startPlayersKey, queryFn: () => adminRequest(queryClient, fetchStartPlayers), enabled: on, refetchOnMount: 'always', retry: false });
+  const groups = useQuery({ queryKey: adminKey('groups', divisionId), queryFn: () => fetchGroups(queryClient, divisionId), enabled: on, refetchOnMount: 'always', retry: false });
+  return useMemo(() => {
+    const active = sortSlovak(
+      (players.data ?? []).filter((player) => player.divisionId === divisionId && player.status === 'active'),
+      (player) => player.name,
+    );
+    const activeIds = new Set(active.map((player) => player.id));
+    const groupList = (groups.data ?? []) as unknown as PreviewGroup[];
+    // Pins always hold (they are never seedable); with no seed over a drawn division every place holds (keep-and-fill).
+    const fixed = fixedPlaces(groupList, activeIds);
+    const seeds = picked.filter((id) => activeIds.has(id) && !fixed.ids.has(id));
+    const keep = keepsEveryPlace(seeds.length, groupList, activeIds);
+    const kept = keep ? fixedPlaces(groupList, activeIds, true) : fixed;
+    const fixedGroupOf = new Map<string, number>();
+    const keptGroupOf = new Map<string, number>();
+    groupList.forEach((group, index) =>
+      group.members.forEach((member) => {
+        if (fixed.ids.has(member.playerId)) fixedGroupOf.set(member.playerId, index);
+        if (kept.ids.has(member.playerId)) keptGroupOf.set(member.playerId, index);
+      }),
+    );
+    const plan = groupPlan(division ?? {}, active.length, kept.perGroup, keep ? groupList.length : 0);
+    const seedGroupOf = plan.straightToBracket ? seeds.map(() => null) : seedGroups(seeds.length, plan.sizes, fixed.perGroup);
+    return {
+      loading: on && (players.isPending || groups.isPending),
+      failed: players.isError || groups.isError,
+      retry: () => {
+        void players.refetch();
+        void groups.refetch();
+      },
+      players: active,
+      fixedIds: fixed.ids,
+      fixedGroupOf,
+      plan,
+      seeds,
+      seedGroupOf,
+      noRoom: seedGroupOf.some((group) => group === null),
+      redraw: redrawsGroups(seeds.length, groupList),
+      keep,
+      keptGroupOf,
+    };
+  }, [division, divisionId, on, picked, players, groups]);
+}
+

@@ -301,6 +301,7 @@ and manage every tournament.
 
 ### ADM-015 The admin uploads the designer's diplomas and Gemini finds the name slot
 - **Status:** accepted
+- **Delivered by:** items 2 to 5 and 8 on the server by #1125 (`apps/server/src/modules/exports/diploma-templates/`: file checks in `diploma-file.ts`, the analyser interface, validation, 30-second timeout and fake in `analyzer.ts`, the Gemini adapter and its settings in `gemini-analyzer.ts`; error codes `DIPLOMA_FILE_INVALID`, `DIPLOMA_SLOT_NOT_FOUND`, `DIPLOMA_ANALYSIS_UNAVAILABLE`; tests `diploma-templates/__tests__/diploma-file.test.ts`, `analyzer.test.ts`); storing the result and the routes wait for #1127
 - **Acceptance:**
   1. In the export section the admin of a tournament uploads a diploma template: three finished
      diplomas made by any designer in any tool, one each for 1st, 2nd and 3rd place, each with its
@@ -327,9 +328,16 @@ and manage every tournament.
      (ADM-005) without file contents.
   8. Default: Gemini is called through a provider-neutral analyser interface; tests and CI use a fake
      analyser that returns a fixed slot and never call Google. The request times out after 30 seconds.
+  9. Default: a file is A4 portrait when its height ÷ width is within 2 % of A4's; an image narrower
+     than 595 pixels (about 72 dpi) or over 25 million pixels is refused (`DIPLOMA_FILE_INVALID`). A
+     PDF is kept as uploaded, so it stays vector (ADM-016 item 3); item 2's metadata strip applies to
+     PNG and JPEG, and a stored PDF is never served inline from the app's origin. The slot is kept
+     10 mm inside the page edges; a slot smaller than 30 × 6 mm after that counts as no slot
+     (`DIPLOMA_SLOT_NOT_FOUND`). The font size is kept between 6 and 144 pt.
 - **History:** 2026-12-18: added by owner's decisions on #1105 (three diplomas per tournament, the app
   places only the full name, Google Gemini reads the diploma, files in Cloudflare R2, one bundled
   font, low priority, after the event). Item 4's refusal and item 8 settled by default, 2026-12-18.
+  Item 9 settled by default, 2026-12-19 (#1125).
 
 ### ADM-016 Diplomas are printed on the uploaded template
 - **Status:** accepted
@@ -348,6 +356,7 @@ and manage every tournament.
 
 ### ADM-017 Diploma templates are kept in Postgres and their files in Cloudflare R2
 - **Status:** accepted
+- **Delivered by:** items 2 and 4, and item 3's file deletion (`deletePrefix`), by #1124 (`apps/server/src/lib/blob-store.ts`, settings in `apps/server/src/lib/env.ts`, test `apps/server/src/lib/blob-store.test.ts`); items 1 and 5 by #1123 (table `diploma_template`, migration 0024: `apps/server/src/modules/exports/schema.ts`; places validated in `apps/server/src/modules/exports/diploma-templates/places.ts`; save, read and delete in `diploma-templates/service.ts`; test `diploma-templates/__tests__/service.test.ts`); deleting the files when a template or tournament is deleted (item 3) waits for #1127
 - **Acceptance:**
   1. Postgres keeps each tournament's template: its three files' storage keys, their checksums and
      content types, and the slot, colour and font size Gemini found for each place.

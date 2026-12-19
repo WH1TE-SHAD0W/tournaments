@@ -8,7 +8,7 @@ import { DivisionsScreen } from '../DivisionsScreen';
 // Synthetic data only: Slovak sample names from docs/05-slovak.md and made-up division names.
 interface FakeDivision { id: string; name: string; minAge: number; maxAge: number; sexRule: 'any' | 'male' | 'female'; stage: string }
 interface FakePlayer { id: string; name: string; age: number | null; sex: string | null; status: string; divisionId: string | null; divisionManual: boolean; phone: null; email: null }
-interface Suggestion { assignments: Array<{ playerId: string; divisionId: string }>; counts: Array<{ divisionId: string; count: number }>; unplaced: string[]; flagged: string[] }
+interface Suggestion { assignments: Array<{ playerId: string; divisionId: string }>; counts: Array<{ divisionId: string; count: number }>; unplaced: string[]; flagged: string[]; fitsTwo?: string[] }
 interface Refusal { status: number; code: string; field?: string }
 interface Call { method: string; path: string; requestId: string; body?: unknown }
 interface SplitState {
@@ -190,6 +190,17 @@ describe('DIV-002 AC1: the card says how many players the suggestion covers, the
     renderScreen();
     const region = await card();
     expect(await within(region).findByText(/Kategória Deti má po potvrdení málo hráčov \(1\)/)).toBeInTheDocument();
+  });
+
+  it('DIV-002 AC5: a player who fits two divisions is marked on their row of the review (#1114)', async () => {
+    const state = freshState();
+    state.suggestion = { ...state.suggestion, fitsTwo: ['p-dusan'] };
+    fakeServer(state);
+    renderScreen();
+    const dialog = await openReview();
+    const marks = await within(dialog).findAllByText('Hodí sa do dvoch kategórií');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.closest('li')).toHaveTextContent('Dušan Hudák');
   });
 
   it('DIV-002 AC1: when there is nothing to suggest the card says so quietly and shows no dead button', async () => {

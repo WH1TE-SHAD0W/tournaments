@@ -167,10 +167,66 @@ describe('DIV-005 item 3: small-division choice', () => {
     }
   });
 
-  it('DIV-005 AC3: straight_to_bracket is refused through the start and leaves the division in pool', async () => {
+  it('DIV-005 item 4: straight_to_bracket starts the division with no groups and no group matches (#893)', async () => {
     const { db, cleanup, divId, app } = await setup(5);
     try {
       await patch(app, divId, 'req-small-start', { smallDivisionChoice: 'straight_to_bracket' });
+      const started = await createDivisionsService().startDivision(db, divId, {}, 'admin@example.test');
+      expect(started.groups).toEqual([]);
+      expect(started.memberships).toEqual([]);
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.stage).toBe('started');
+      expect(row.startTime).not.toBeNull();
+      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
+      const audits = await db.select().from(auditEntries).where(eq(auditEntries.what, 'division.start'));
+      expect(audits).toHaveLength(1);
+      // DIV-004: a division straight to its bracket never enters the group stage.
+      await expect(createDivisionsService().updateDivisionStage(db, divId, { stage: 'group_stage' }, 'admin@example.test')).rejects.toMatchObject({
+        status: 409,
+        code: 'INVALID_STATE',
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 item 4: a division that grew to 6 players with a saved straight_to_bracket choice starts into groups as before', async () => {
+    const { db, cleanup, divId } = await setup(6);
+    try {
+      // The choice was saved under 6 players; the PATCH refuses it from 6 on, so it is set here directly.
+      await db.update(divisions).set({ smallDivisionChoice: 'straight_to_bracket' }).where(eq(divisions.id, divId));
+      const started = await createDivisionsService().startDivision(db, divId, {}, 'admin@example.test');
+      expect(started.groups.length).toBeGreaterThan(0);
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.stage).toBe('started');
+      // The choice no longer applies, so the start clears it (the screens follow the groups).
+      expect(row.smallDivisionChoice).toBeNull();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 item 4: the stage route alone never moves a straight division to its playoffs without a bracket', async () => {
+    const { db, cleanup, divId, app } = await setup(4);
+    try {
+      await patch(app, divId, 'req-small-skip', { smallDivisionChoice: 'straight_to_bracket' });
+      await createDivisionsService().startDivision(db, divId, {}, 'admin@example.test');
+      await expect(createDivisionsService().updateDivisionStage(db, divId, { stage: 'playoffs' }, 'admin@example.test')).rejects.toMatchObject({
+        status: 409,
+        code: 'INVALID_STATE',
+        field: 'stage',
+      });
+      const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
+      expect(row.stage).toBe('started');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('DIV-005 item 4 Default: a straight_to_bracket start with fewer than 2 active players is refused and nothing changes', async () => {
+    const { db, cleanup, divId, app } = await setup(1);
+    try {
+      await patch(app, divId, 'req-small-start-one', { smallDivisionChoice: 'straight_to_bracket' });
       await expect(createDivisionsService().startDivision(db, divId, {}, 'admin@example.test')).rejects.toMatchObject({
         status: 409,
         code: 'INVALID_STATE',
@@ -178,7 +234,6 @@ describe('DIV-005 item 3: small-division choice', () => {
       });
       const [row] = await db.select().from(divisions).where(eq(divisions.id, divId));
       expect(row.stage).toBe('pool');
-      expect(await db.select().from(groups).where(eq(groups.divisionId, divId))).toHaveLength(0);
     } finally {
       await cleanup();
     }

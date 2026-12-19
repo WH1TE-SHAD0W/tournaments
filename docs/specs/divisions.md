@@ -10,8 +10,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 ## Requirements
 
 ### DIV-001 Default divisions with editable rules
-- **Status:** accepted
-- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning wait for #1114; item 5 ("Opraviť medzery") by #1112
+- **Status:** implemented
+- **Delivered by:** item 1 by the server's defaults (`createDefaultDivisions`, reached from `getOrCreateTournament`, with the Slovak names `Deti`, `Muži 18–35`, `Muži 36–65`, `Muži 65+`, `Ženy`; #272); item 2 by #272 (the divisions screen edits the age range and sex rule; `PATCH /api/admin/divisions/:id`), since #1116 in the division's rules pop-up; item 3 by the test that an age is stored as typed (`apps/server/src/modules/divisions/__tests__/division-edit-lock.test.ts`); item 4, the timeline itself (ranges per sex, hatched gaps), by #1111, the save of an overlapping range by #1110 (`__tests__/overlapping-divisions.test.ts`), and linked-mode editing on it (dragged and typed edges, gap → create, seam merges, quick splits) by #1112; free mode and the overlap warning by #1114 (`freeEdgeMove`, `AgeTimeline.tsx`); item 5 ("Opraviť medzery") by #1112
 - **Acceptance:**
   1. A new tournament has the divisions kids (everyone under 18, any sex), men 18–35, men 36–65,
      men 65+ and women (18 and over, not split by age), each with an age range and a sex rule.
@@ -30,12 +30,12 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   2026-12-17: the default divisions are named in Slovak (#272).
   2026-12-18: owner's decision on #1104, 2026-12-18: divisions of the same sex may overlap when the
   admin sets them in free mode (item 4); the defaults still do not overlap. Item 5 settled by
-  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested.
+  default, 2026-12-18, #1104. Status back to accepted so items 4 and 5 are built and tested. 2026-12-19: items 4 and 5 implemented via #1111, #1112, #1114; status implemented.
 - **Default:** Men 65+ starts at 66, not 65: 65 is already in men 36–65, and the default divisions do not overlap (settled by default, 2026-12-17, #272).
 
 ### DIV-002 The app suggests how to split the pool
-- **Status:** accepted
-- **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen waits for its issue
+- **Status:** implemented
+- **Delivered by:** #113 (suggestion), #289 (review screen), #1110 (item 5 on the server: `suggestSplit` returns `fitsTwo`, ties broken by name as the divisions screen lists them); the "fits two divisions" mark on the review screen by #1114 (`SplitReviewDialog.tsx`)
 - **Acceptance:**
   1. For the players in the pool, the app suggests a division for each from the age and sex rules and
      shows the count per division.
@@ -49,7 +49,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §4.4, §6.1. Threshold in item 4 settled by
   default from RUL-005. 2026-12-15: implemented via #113. 2026-12-18: item 5 added for overlapping
   divisions (owner's decision on #1104, 2026-12-18); the narrowest-range rule settled by default,
-  2026-12-18, #1104. Status back to accepted.
+  2026-12-18, #1104. Status back to accepted. 2026-12-19: item 5 implemented via #1110 and #1114; status implemented.
 
 ### DIV-003 The admin reshapes divisions until groups lock
 - **Status:** accepted
@@ -66,7 +66,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-004 Each division moves through its stages independently
 - **Status:** accepted
-- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation). The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
+- **Delivered by:** #273, items 1 and 2 (the stage moves with confirmation); the start confirmation's group plan (groups, matches, qualifiers, warnings) by #1113. The moves to the playoffs and to completed wait for the bracket (BRK-001); the status stays `accepted` until then.
 - **Acceptance:**
   1. A division's stage is one of `pool`, `started`, `group_stage`, `playoffs`, `completed`, and moves
      forward only by an explicit admin action.
@@ -78,7 +78,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 
 ### DIV-005 Groups are generated with balanced sizes
 - **Status:** accepted
-- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket is stored but refused by group generation until #893.
+- **Delivered by:** item 1 by #1116 (the division's rules pop-up, `apps/web/src/features/divisions/RulesDialog.tsx`: a target size or a group count, with the plan from `groupSizes`); item 3 partly by #206 and #279: storage, audit and the one-group layout; going straight to the bracket by #1150 (with item 4: `goesStraightToBracket` and the straight start in `apps/server/src/modules/divisions/service.ts`; the choice enabled in `SmallDivisionChoice.tsx`, **Otvoriť pavúk** in `StageControl.tsx`).
 - **Acceptance:**
   1. Per division, the admin sets a target group size (default 4) or a group count; sizes follow
      RUL-005.
@@ -97,6 +97,7 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.2. 2026-12-18: item 3 partly delivered by #206 and #279 on the owner's answer (option a): the choice is stored in the new nullable column `divisions.small_division_choice`. Going straight to the bracket refuses group generation until #893; the web choice is disabled until #893 builds the bracket without groups (seed order by random draw, owner's answer on #893).
   2026-12-18: item 4 added on the owner's answer on #893 (issue body and comments, 18 Dec 2026): a division of 2 to 5 players with `straight_to_bracket` starts straight into the bracket, with no groups and no group matches. 2026-12-18: Default under item 4: every active player is in the bracket; the start goes to the bracket preview without `group_stage`; a start with fewer than 2 active players is refused; from 6 on the choice no longer applies and the start clears it. (settled by default, 2026-12-18) 2026-12-18: item 1's input limits settled by default (#1116).
 - **Default:** (item 1) The rules pop-up takes a target group size from 2 to 16 or a group count from 1 to 24 (the server's minimums, the design's maximums); the group count, once set, decides until the admin switches back to the target size. (settled by default, 2026-12-18)
+  2026-12-18: item 3 (straight to the bracket) and item 4 implemented by #1150.
 
 ### DIV-006 Shuffle, pre-assign and pin
 - **Status:** implemented
@@ -167,8 +168,8 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
 - **History:** 2026-12-14: imported from Product Spec v0.3 §6.3. Item 3 settled by default.
 
 ### DIV-011 Seeds picked when a division starts
-- **Status:** accepted
-- **Delivered by:** #1109, items 2 to 8 on the server (`seedPlayerIds` on `POST /api/admin/divisions/:id/start`, `startDivision` and `generateDivisionGroupsAndDraw` in `apps/server/src/modules/divisions/service.ts`) with #1108 (the seeded draw); item 1, the picker in the start confirmation, waits for #1113, so the status stays `accepted`.
+- **Status:** implemented
+- **Delivered by:** #1109, items 2 to 8 on the server (`seedPlayerIds` on `POST /api/admin/divisions/:id/start`, `startDivision` and `generateDivisionGroupsAndDraw` in `apps/server/src/modules/divisions/service.ts`) with #1108 (the seeded draw); item 1 by #1113 (the seed picker in the start confirmation, `StartPreview.tsx`).
 - **Acceptance:**
   1. The start confirmation of a division (DIV-004 items 2 and 3) lists the division's players, and
      the admin may pick some of them, in order, as seeds. Picking none starts the division as before.
@@ -192,4 +193,4 @@ groups by draw with pinning and manual swaps, and locks them to generate the fix
   `context.md` §8 item 13 is now out of date and the owner updates it. Bracket seeds still come only
   from group results (BRK-004 unchanged). Items 3–7 settled by default, 2026-12-18, #1104.
   2026-12-18: item 8 is the owner's answer of 2026-12-18 (asked from #1109, option a): a seeded start
-  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109.
+  redraws around the seeds and pins, an exception to DIV-004 item 3 for seeded starts only. 2026-12-18: items 2 to 8 built on the server by #1109. 2026-12-19: item 1 implemented via #1113; status implemented.

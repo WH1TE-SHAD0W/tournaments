@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { translateErrorCode } from '@/lib/i18n';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { divisionsKey, lockDivisionStage, playersKey, startDivisionStage, type LockReply, type StartReply } from './divisions-api';
-import { moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
+import { goesStraight, moveFailureOf, nextStageMove, type MoveFailureInfo, type SentMove, type Stage } from './stage-model';
 import type { AdminDivision } from './divisions-model';
 
 /** A line a stage move shows on its page: the success text or a refusal (DIV-004 AC2, DIV-008 AC1). */
@@ -52,13 +52,19 @@ export function useStageMove({
     info.failure === 'other' ? translateErrorCode(info.code ?? 'INTERNAL_ERROR') : t(`screen.stage.error.${info.failure}`);
 
   const stageMutation = useMutation({
-    mutationFn: (input: { divisionId: string; move: SentMove; name: string }) =>
-      adminRequest<StartReply | LockReply>(queryClient, () => (input.move === 'start' ? startDivisionStage(input.divisionId) : lockDivisionStage(input.divisionId))),
+    mutationFn: (input: { divisionId: string; move: SentMove; name: string; seeds: readonly string[] }) =>
+      adminRequest<StartReply | LockReply>(queryClient, () =>
+        input.move === 'start' ? startDivisionStage(input.divisionId, input.seeds) : lockDivisionStage(input.divisionId),
+      ),
     onSuccess: async (reply, input) => {
       closeStageDialogFor(input.divisionId);
       const uneven = 'unevenWarning' in reply ? reply.unevenWarning : undefined;
       const matches: number = 'matchesCount' in reply ? reply.matchesCount : 0;
-      const done = input.move === 'start' ? t('screen.stage.started', { name: input.name }) : t('screen.stage.locked', { count: matches, name: input.name });
+      const straight = divisions.some((d) => d.id === input.divisionId && goesStraight(d));
+      const done =
+        input.move === 'start'
+          ? t(straight ? 'screen.stage.startedStraight' : 'screen.stage.started', { name: input.name })
+          : t('screen.stage.locked', { count: matches, name: input.name });
       notify({ tone: 'status', text: uneven ? `${done} ${t('screen.stage.unevenWarning')}` : done }, input.divisionId);
       await queryClient.invalidateQueries({ queryKey: divisionsKey });
       // The groups (and the schedule under them) and the players are read again: a start places players, a lock creates matches.
@@ -93,14 +99,15 @@ export function useStageMove({
 
   function openStage(divisionId: string, triggerId: string) {
     const division = divisions.find((item) => item.id === divisionId);
-    const move = division ? nextStageMove(division.stage) : null;
-    if (!division || !move || move.kind === 'bracket') return;
+    const move = division ? nextStageMove(division.stage, goesStraight(division)) : null;
+    if (!division || !move || (move.kind !== 'start' && move.kind !== 'lock')) return;
     notify(null, divisionId);
     stageReturnTo.current = triggerId;
     setStageDialog({ divisionId, move: move.kind, seenStage: division.stage, sent: false, failure: null });
   }
 
-  function confirmStage() {
+  /** `seeds`: the players picked in the start preview, best first (DIV-011); empty for a lock or no pick. */
+  function confirmStage(seeds: readonly string[] = []) {
     if (!stageDialog) return;
     const current = divisions.find((division) => division.id === stageDialog.divisionId);
     // The stage the admin saw must still be the stage: the check below closes the dialog for a changed stage; this one
@@ -108,7 +115,7 @@ export function useStageMove({
     if (!current || current.stage !== stageDialog.seenStage) return;
     notify(null, stageDialog.divisionId);
     setStageDialog({ ...stageDialog, sent: true, failure: null });
-    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move, name: current.name });
+    stageMutation.mutate({ divisionId: stageDialog.divisionId, move: stageDialog.move, name: current.name, seeds: stageDialog.move === 'start' ? seeds : [] });
   }
 
   function closeStageDialog() {

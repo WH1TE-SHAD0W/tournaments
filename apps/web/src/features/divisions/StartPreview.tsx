@@ -1,0 +1,219 @@
+import './start-preview.css';
+
+import { AlertTriangle, ChevronDown, ChevronUp, Lock, Pin, Plus, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { StartPlayer } from './start-preview-api';
+import { groupLetter, moveSeed, toggleSeed } from './start-preview-model';
+import type { StartPreviewState } from './use-start-preview';
+
+/**
+ * The start preview as the body of the start confirmation (#1113; DIV-004 item 2, DIV-006, DIV-011), ported from the
+ * design's launch preview drawer: groups, matches and qualifiers, the lock notice, warnings, pinned and pre-assigned
+ * players, and the seed picker (an ordered list of picked players; everyone else is drawn at random). The design's
+ * drag-to-reorder becomes up and down buttons (keyboard and touch); a row is picked with its own button.
+ */
+export function StartPreview({ preview, picked, onPick, busy }: { preview: StartPreviewState; picked: readonly string[]; onPick: (next: string[]) => void; busy: boolean }) {
+  const { t } = useTranslation('divisions');
+  const { plan, players, fixedIds, seeds } = preview;
+  const byId = new Map(players.map((player) => [player.id, player]));
+  const seeded = new Set(seeds);
+  const random = players.filter((player) => !seeded.has(player.id) && !fixedIds.has(player.id));
+  const fixed = players.filter((player) => fixedIds.has(player.id));
+  const meta = (player: StartPlayer) => {
+    const sex = t(player.sex === 'M' ? 'screen.stage.preview.sexM' : player.sex === 'F' ? 'screen.stage.preview.sexF' : 'screen.stage.preview.sexNone');
+    return player.age === null ? t('screen.stage.preview.playerMetaNoAge', { sex }) : t('screen.stage.preview.playerMeta', { age: player.age, sex });
+  };
+
+  if (preview.loading) {
+    return (
+      <p className="admin-field-hint" role="status">
+        {t('screen.stage.preview.loading')}
+      </p>
+    );
+  }
+  if (preview.failed) {
+    return (
+      <div className="start-preview-error" role="alert">
+        <p className="admin-form-error">{t('screen.stage.preview.loadError')}</p>
+        <button type="button" className="admin-text-button" onClick={preview.retry} disabled={busy}>
+          {t('screen.stage.preview.retry')}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="start-preview" data-testid="start-preview">
+      <dl className="start-preview-stats">
+        <div>
+          <dd>{plan.straightToBracket ? t('screen.stage.preview.none') : plan.sizes.length}</dd>
+          <dt>{t('screen.stage.preview.groups')}</dt>
+        </div>
+        <div>
+          <dd>{plan.straightToBracket ? t('screen.stage.preview.none') : plan.matches}</dd>
+          <dt>{t('screen.stage.preview.matches')}</dt>
+        </div>
+        <div>
+          <dd className="start-preview-accent">{plan.qualifiers ?? t('screen.stage.preview.none')}</dd>
+          <dt>{t('screen.stage.preview.qualifiers')}</dt>
+        </div>
+      </dl>
+
+      <p className="start-preview-notice">
+        <Lock aria-hidden="true" />
+        <span>{plan.straightToBracket ? t('screen.stage.preview.straight') : t('screen.stage.preview.lock', { count: players.length })}</span>
+      </p>
+
+      {preview.keep && !plan.straightToBracket && <p className="start-preview-notice start-preview-keep">{t('screen.stage.preview.keep')}</p>}
+
+      {(plan.uneven || preview.redraw || preview.noRoom || plan.blocked) && (
+        <ul className="start-preview-warnings" role="status">
+          {plan.uneven && (
+            <li>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.preview.uneven')}
+            </li>
+          )}
+          {preview.redraw && (
+            <li>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.preview.redraw')}
+            </li>
+          )}
+          {plan.blocked && (
+            <li>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.error.placedNoRoom')}
+            </li>
+          )}
+          {preview.noRoom && (
+            <li>
+              <AlertTriangle aria-hidden="true" />
+              {t('screen.stage.preview.noRoom')}
+            </li>
+          )}
+        </ul>
+      )}
+
+      {players.length === 0 ? (
+        <p className="start-preview-empty">{t('screen.stage.preview.empty')}</p>
+      ) : (
+        <>
+          <div className="start-preview-section-head">
+            <div>
+              <h3>{t('screen.stage.preview.seedsTitle', { count: seeds.length })}</h3>
+              <p>{t('screen.stage.preview.seedsHint')}</p>
+            </div>
+            {seeds.length > 0 && (
+              <button type="button" className="admin-text-button" onClick={() => onPick([])} disabled={busy}>
+                {t('screen.stage.preview.clearSeeds')}
+              </button>
+            )}
+          </div>
+          {seeds.length === 0 ? (
+            <p className="start-preview-empty">{t('screen.stage.preview.seedsNone')}</p>
+          ) : (
+            <ol className="start-preview-list start-preview-seeded" aria-label={t('screen.stage.preview.seedsTitle', { count: seeds.length })}>
+              {seeds.map((id, index) => {
+                const player = byId.get(id)!;
+                const group = preview.seedGroupOf[index];
+                return (
+                  <li key={id}>
+                    <span className={`start-preview-rank ${index < plan.sizes.length ? 'start-preview-top' : ''}`}>{t('screen.stage.preview.rank', { rank: index + 1 })}</span>
+                    <span className="start-preview-name">
+                      <strong>{player.name}</strong>
+                      <small>{meta(player)}</small>
+                    </span>
+                    <span className={`start-preview-group ${group === null ? 'start-preview-group-none' : ''}`}>
+                      {group === null || group === undefined ? t('screen.stage.preview.noPlace') : t('screen.stage.preview.group', { letter: groupLetter(group) })}
+                    </span>
+                    <span className="start-preview-moves">
+                      <button type="button" className="admin-icon-button" aria-label={t('screen.stage.preview.up', { name: player.name })} disabled={busy || index === 0} onClick={() => onPick(moveSeed(picked.filter((seed) => seeded.has(seed)), id, -1))}>
+                        <ChevronUp aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-icon-button"
+                        aria-label={t('screen.stage.preview.down', { name: player.name })}
+                        disabled={busy || index === seeds.length - 1}
+                        onClick={() => onPick(moveSeed(picked.filter((seed) => seeded.has(seed)), id, 1))}
+                      >
+                        <ChevronDown aria-hidden="true" />
+                      </button>
+                      <button type="button" className="admin-icon-button" aria-label={t('screen.stage.preview.unseedLabel', { name: player.name })} disabled={busy} onClick={() => onPick(toggleSeed(picked, id))}>
+                        <X aria-hidden="true" />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {random.length > 0 && (
+            <>
+              <div className="start-preview-section-head">
+                <h3>{preview.keep ? t('screen.stage.preview.poolTitle', { count: random.length }) : t('screen.stage.preview.randomTitle', { count: random.length })}</h3>
+              </div>
+              <ul className="start-preview-list" aria-label={preview.keep ? t('screen.stage.preview.poolTitle', { count: random.length }) : t('screen.stage.preview.randomTitle', { count: random.length })}>
+                {random.map((player) => (
+                  <li key={player.id}>
+                    <button
+                      type="button"
+                      className="start-preview-pick"
+                      aria-label={t('screen.stage.preview.seedLabel', { name: player.name })}
+                      disabled={busy || plan.straightToBracket}
+                      onClick={() => onPick(toggleSeed(picked, player.id))}
+                    >
+                      <span className="start-preview-rank" aria-hidden="true">
+                        {t('screen.stage.preview.unseeded')}
+                      </span>
+                      <span className="start-preview-name" aria-hidden="true">
+                        <strong>{player.name}</strong>
+                        <small>{meta(player)}</small>
+                      </span>
+                      {preview.keep && preview.keptGroupOf.has(player.id) && (
+                        <span className="start-preview-group" aria-hidden="true">
+                          {t('screen.stage.preview.group', { letter: groupLetter(preview.keptGroupOf.get(player.id)!) })}
+                        </span>
+                      )}
+                      <span className="start-preview-seed" aria-hidden="true">
+                        <Plus />
+                        {t('screen.stage.preview.seed')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {fixed.length > 0 && (
+            <>
+              <div className="start-preview-section-head">
+                <div>
+                  <h3>{t('screen.stage.preview.fixedTitle', { count: fixed.length })}</h3>
+                  <p>{t('screen.stage.preview.fixedHint')}</p>
+                </div>
+              </div>
+              <ul className="start-preview-list" aria-label={t('screen.stage.preview.fixedTitle', { count: fixed.length })}>
+                {fixed.map((player) => (
+                  <li key={player.id}>
+                    <span className="start-preview-rank" aria-hidden="true">
+                      <Pin />
+                    </span>
+                    <span className="start-preview-name">
+                      <strong>{player.name}</strong>
+                      <small>{meta(player)}</small>
+                    </span>
+                    <span className="start-preview-group">{t('screen.stage.preview.group', { letter: groupLetter(preview.fixedGroupOf.get(player.id) ?? 0) })}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

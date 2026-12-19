@@ -197,3 +197,15 @@ describe('DIV-002 AC2-3: every refusal of an accept has its own text, and the li
     expect(refusalOf(new RpcError(500, 'INTERNAL_ERROR'))).toEqual({ key: 'other', code: 'INTERNAL_ERROR', refresh: true });
   });
 });
+
+describe('DIV-002 AC5: a player who fits two divisions is flagged in the review (#1114)', () => {
+  it('DIV-002 AC5: the rows of the players the server lists in fitsTwo carry the flag; the others do not', () => {
+    const review = buildReview({ ...suggestion, fitsTwo: ['p-dusan'] }, players, divisions);
+    expect(review.rows.find((row) => row.playerId === 'p-dusan')?.fitsTwo).toBe(true);
+    expect(review.rows.find((row) => row.playerId === 'p-jozef')?.fitsTwo).toBe(false);
+  });
+
+  it('DIV-002 AC5: an answer without fitsTwo (an older server) flags nobody', () => {
+    expect(buildReview(suggestion, players, divisions).rows.every((row) => !row.fitsTwo)).toBe(true);
+  });
+});

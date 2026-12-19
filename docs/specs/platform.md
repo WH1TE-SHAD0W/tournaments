@@ -91,8 +91,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   database limit settled by default.
 
 ### PLT-006 Error reporting without personal data
-- **Status:** accepted
-- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half waits for #124. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; until #124 the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`
+- **Status:** implemented
+- **Delivered by:** SPA half (AC1 SPA, AC2 SPA filter, CSP ingest origin) by #123; server half (AC1 server, AC2 server filter) by #124: `createSentryReporter` and `scrubServerEvent` in `apps/server/src/lib/sentry.ts`, off unless `SENTRY_DSN` is set, wired in `apps/server/src/index.ts` next to the log reporter, test `apps/server/src/lib/sentry.test.ts`. #756 (item 1, server): unexpected errors in registration, the audit log and the admin export reach the shared handler, which reports each once through its report hook (`registerErrorHandlers` in `apps/server/src/lib/errors.ts`; the default `createLogReporter` in `apps/server/src/lib/logger.ts` writes one redacted log line), test `apps/server/src/lib/unexpected-errors.test.ts`
 - **Acceptance:**
   1. Sentry (free tier) receives errors from the SPA and the server.
   2. A `beforeSend` filter strips player names, tokens, query strings, cookies and request bodies
@@ -102,7 +102,9 @@ The conventions every module follows, and what it takes to run the app reliably 
 ### PLT-007 Backups on event day
 - **Status:** accepted
 - **Delivered by:** item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
-  `apps/server/src/lib/backup-script.test.ts`); item 2 waits for its issue
+  `apps/server/src/lib/backup-script.test.ts`); item 2 in part: the restore command `compose/restore.sh` by #748 (test
+  `apps/server/src/lib/restore-script.test.ts`) and the steps in `docs/development.md` by #228; the rehearsal test (#252)
+  waits for its issue
 - **Acceptance:**
   1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
   2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
@@ -112,7 +114,8 @@ The conventions every module follows, and what it takes to run the app reliably 
   reach the backup host only while the VM holds the full 96, so a lost folder on the VM never empties it. The run never starts the database, skips while a deploy runs, and exits 2 when the dump was made but not
   copied.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
-  line settled by default (#205).
+  line settled by default (#205). 2026-12-19: the restore command delivered by
+  #748. 2026-12-19: the restore steps written by #228 (not yet tried on staging).
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
