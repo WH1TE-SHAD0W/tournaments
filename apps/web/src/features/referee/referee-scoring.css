@@ -527,6 +527,24 @@
   opacity: 0.5;
 }
 
+/* SCO-016 item 1: a card not given is grey with diagonal stripes of its own colour, so the yellow and
+   the red card can be told apart before a tap; the stripes stay at full strength (the grey is dimmed by
+   the gradient's mix, not by opacity), and a disabled button dims the whole card as before. */
+.ref-card-yellow:not(.card-given) .ref-card-shape,
+.ref-card-red:not(.card-given) .ref-card-shape {
+  --ref-card-stripe: var(--warning);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--muted-foreground) 55%, transparent) 0 4px,
+    var(--ref-card-stripe) 4px 7px
+  );
+  opacity: 1;
+}
+
+.ref-card-red:not(.card-given) .ref-card-shape {
+  --ref-card-stripe: var(--danger);
+}
+
 .ref-card-yellow.card-given .ref-card-shape {
   background: var(--warning);
   opacity: 1;
