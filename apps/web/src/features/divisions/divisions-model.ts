@@ -17,6 +17,9 @@ export interface AdminDivision {
   groupCount?: number | null;
   /** DIV-010 AC2: the division's own best-of values (see setup-model.ts). */
   bestOfOverrides?: Record<string, unknown>;
+  /** The qualifier rule, for the start preview (#1113): how many reach the bracket, per group or in total. */
+  qualifiersCount?: number;
+  qualifiersMode?: 'per_group' | 'total';
 }
 
 /** The server's default target group size (DIV-005 AC1). */
