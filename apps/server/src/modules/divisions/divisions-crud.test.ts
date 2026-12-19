@@ -277,7 +277,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
     }
   });
 
-  it('DIV-002 AC1, AC4 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
+  it('DIV-002 AC1, AC4, AC5 & PLT-001: should return suggested pool split and flag divisions with < 3 players', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const tournamentId = 'current';
@@ -325,6 +325,7 @@ describe('DIV-003: Divisions CRUD and locking', () => {
         counts: Array<{ divisionId: string; count: number }>;
         unplaced: string[];
         flagged: string[];
+        fitsTwo: string[];
       };
 
       // Only 3 pool players should be suggested (Assigned Man excluded)
@@ -338,8 +339,13 @@ describe('DIV-003: Divisions CRUD and locking', () => {
       const kidsCount = data.counts.find((c) => c.divisionId === `${tournamentId}-kids`)?.count;
       expect(kidsCount).toBe(2);
 
+      // DIV-002 AC5: Peter (25) fits both 18–35 divisions; equal width, so the one listed first by
+      // name ("Assigned Div" before "Muži 18–35") gets him, and he is flagged as fitting two.
+      const peter = insertedPlayers.find((p) => p.name === 'Peter Men')!;
+      expect(data.assignments.find((a) => a.playerId === peter.id)?.divisionId).toBe('123e4567-e89b-12d3-a456-426614174000');
+      expect(data.fitsTwo).toEqual([peter.id]);
       const menCount = data.counts.find((c) => c.divisionId === `${tournamentId}-men-18-35`)?.count;
-      expect(menCount).toBe(1);
+      expect(menCount).toBe(0);
 
       // Assert unplaced
       expect(data.unplaced).toHaveLength(0);
