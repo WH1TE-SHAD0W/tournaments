@@ -108,7 +108,7 @@ module copies.
 |---|---|
 | Public | nothing; public fields only, each answer checked against its public zod schema and sent `no-store` (`modules/public/respond.ts`). No limit in the app on the public reads (see *Rate limits as built*). |
 | Organiser sign-up | `POST /api/auth/sign-up/email`: per-address limit in Postgres (`SIGNUP_RATE_LIMIT`, default 10 per hour, refused attempts count), zod-checked body (email, password 12–128, name, optional on-site `callbackURL`), always `{ status: true }` so it never says whether the email has an account (ADM-009, PLT-004 item 4) |
-| Registrant | `t` = registration key, compared with its hash; window open = a key hash is stored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
+| Registrant | no key (REG-001, #1226): the window must be open (a marker is stored in `registration_key_hash`); an old `?t=` is ignored; Turnstile; per-address limit (`REGISTRATION_RATE_LIMIT`, default 600 per 10 minutes) |
 | Player | `token` (personal link), compared with its hash; `no-store`; not rate-limited |
 | Referee | signed `referee_session` cookie (HMAC) naming its tournament, whose PIN version equals that tournament's (`modules/scoring/auth.ts`); a stale cookie is cleared and answered `401`. Each tournament has its own PIN and version: under `/api/referee/t/:tournamentId/…` the PIN, the cookie and the match list are that tournament's, a cookie of another tournament and a match of another tournament are `401` (the cookie is kept), an unknown tournament `404` (SCO-001 item 6, #1029). A cookie from before #1029 (no tournament) counts for the current tournament only |
 | Buffet | signed `buffet_session` cookie (HMAC with a key derived from `REFEREE_COOKIE_SECRET`) naming its tournament, the typed name and the tournament's buffet PIN version (`modules/buffet/service.ts`); another tournament's cookie is `401` and kept, an old version or a forged one is `401` and cleared. Signing in as buffet clears the referee cookie and the other way round (BUF-011) |
@@ -136,7 +136,7 @@ answers `404 NOT_FOUND`; a plain (non-upgrade) request to `/ws` answers `400`.
 | `GET /api/public/matches` | matches and results (query filters) |
 | `GET /api/public/bracket?divisionId=` | one division's bracket (DSH-005) |
 | `GET /api/player?token=` | the player's own page by personal link (REG-003 items 3–4, DSH-006) |
-| `GET /api/register?t=` | whether the window is open and the key valid, and which contact fields the form shows (REG-001, REG-002) |
+| `GET /api/register` | whether the window is open (`open`) and which contact fields the form shows (`fields`) (REG-001, REG-002); `?t=` is ignored |
 | `POST /api/register` | register (body includes `t` and the Turnstile token); rate-limited per address (REG-002, PLT-004) |
 | `GET /api/public/t/:tournamentId/player?token=` | the same page, but only for a token of that tournament; any other is `404` (REG-003 item 5) |
 | `GET`, `POST /api/public/t/:tournamentId/register` | the same as `/api/register`, for that tournament's window and key only; another tournament's key is a wrong key (`403`) and an unknown tournament `404` (REG-001 item 5) |

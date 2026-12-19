@@ -84,8 +84,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-18: settled by default (#1053): the sheet layout, the podium derived from the final and third-place results, and the third place at the bottom (the defaults in the Default line above).
 
 ### DSH-006 Player view
-- **Status:** accepted
-- **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`)
+- **Status:** implemented
+- **Delivered by:** items 1 and 2 by #331 and #350 (the player page in `apps/web/src/features/player/`, reached from the personal link); the server part by #313 (`GET /api/player?token=`: group position, matches, next match, called block); the Player view tab on the public site by #351 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`); item 3, the register link in the Hráč tab, by #1238 (`apps/web/src/features/dashboard/PlayerViewTab.tsx`)
 - **Acceptance:**
   1. From a personal link (REG-003), the player sees their group position, their matches with
      results, their next match and table.
@@ -99,6 +99,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-17: settled by default (#331): the defaults in the Default line above.
   2026-12-19: owner's decision (#1226): item 3 added (a register link in the Hráč tab while registration is open);
   its closed text settled by default, 2026-12-19.
+  2026-12-19: item 3 delivered by #1238.
 
 ### DSH-007 TV mode
 - **Status:** implemented
@@ -197,8 +198,8 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **Delivered by:** #914 (`/navod`, `apps/web/src/features/start/GuidePage.tsx`; the start page's link in `StartPage.tsx`)
 - **Acceptance:**
   1. `/navod` is a static page for the whole site, not one tournament's: it needs no login, loads no
-     tournament data and calls no endpoint. It never shows the referee PIN, the registration key or
-     any personal data.
+     tournament data and calls no endpoint. It never shows the referee PIN or any personal data
+     (registration has no key, REG-001).
   2. It has three walkthroughs, each a numbered list of steps in Slovak, in this order:
      - **Organiser** (the admin who runs the event): sign in to the admin console with email and
        password; set up the tournament (name, date, venue, tables, match formats); open
@@ -230,15 +231,16 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 - **History:** 2026-12-18: added by owner's decision on #914 ("Use the defaults"): the path is
   `/navod`, the walkthroughs follow the outline in #914 as written, and the start page links to the
   page once #1031 has merged. Items 4 and 5 settled by default, 2026-12-18.
+  2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin, and a register button
-- **Status:** accepted
+- **Status:** implemented
 - **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
   (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
   the player page, the referee pages and the buffet page; tests
   `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
   session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen by #1090
-  (`apps/web/src/features/buffet/BuffetSignIn.tsx`)
+  (`apps/web/src/features/buffet/BuffetSignIn.tsx`); items 6 to 9, the register button in the public header, by #1238 (`apps/web/src/features/dashboard/PublicShell.tsx`, `apps/web/src/features/tournament-site/use-signed-in.ts`, `apps/web/src/lib/pin-session-marker.ts`; tests `apps/web/src/features/dashboard/__tests__/PublicShell.test.tsx`, `e2e/header-register.spec.ts`)
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
@@ -273,6 +275,7 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
   2026-12-19: owner's decision (#1226): items 6 to 8 added (the register button in place of the live badge while
   registration is open, the closed text, nothing for a signed-in visitor). The meaning of signed in (item 8) and
   item 9 settled by default, 2026-12-19.
+  2026-12-19: items 6 to 9 delivered by #1238. Item 8's PIN sessions are known from a note this browser keeps on a PIN sign-in (the role only), so the header asks the server nothing that fails for a visitor without a session (settled by default, 2026-12-19).
 
 ### DSH-013 The start page presents the platform in arrow-navigated sections
 - **Status:** implemented

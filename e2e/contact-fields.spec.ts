@@ -9,10 +9,10 @@ test('REG-002 AC1: phone and email show as optional fields at 390 x 844 without 
     route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.turnstile = { render: function(_c, o) { o.callback('mock-cf-token'); return 'w1'; }, reset: function() {} };` }),
   );
   await page.route((url) => url.pathname === '/api/public/t/e2e/register', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: true, valid: true, fields: { phone: true, email: true } }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: true, fields: { phone: true, email: true } }) }),
   );
 
-  await page.goto('/t/e2e/register?t=e2e-key-not-real');
+  await page.goto('/t/e2e/register');
   const phone = page.getByLabel('Telefón');
   const email = page.getByLabel('E-mail');
   await expect(phone).toBeVisible();

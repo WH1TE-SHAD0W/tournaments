@@ -163,6 +163,8 @@ async function readScreen(page: Page): Promise<ScreenText> {
 function englishIn(strings: string[]): string[] {
   const found: string[] = [];
   for (const s of strings) {
+    // A whole web address (the registration panel's `…/t/<id>/register`, REG-001 item 1) is an address, not copy.
+    if (/^https?:\/\/\S+$/.test(s.trim())) continue;
     // Words are runs of letters, Slovak ones included, so "Stôl" is one word and never "st" and "l".
     const words = s.toLowerCase().match(/\p{L}+/gu) ?? [];
     const english = words.filter((w) => ENGLISH_WORDS.has(w) && !(w in ALLOWED_WORDS));
@@ -191,6 +193,9 @@ test('I18N-001 AC1: the sweep names every route of the router tree, or skips it 
 
 test('I18N-001 AC1: the English word list catches English and lets Slovak and the allow-list through', () => {
   expect(englishIn(['Save', 'Loading…', 'Sign in'])).toHaveLength(3);
+  // A web address is not copy; English words inside a sentence with an address still count.
+  expect(englishIn(['http://127.0.0.1:4173/t/current/register'])).toEqual([]);
+  expect(englishIn(['Register at http://127.0.0.1/t/x/register'])).toHaveLength(1);
   expect(
     englishIn(['Uložiť', 'Načítava sa…', 'Prihlásiť sa', 'TV', 'Set 1', 'Rally — Slovenský pohár']),
   ).toEqual([]);

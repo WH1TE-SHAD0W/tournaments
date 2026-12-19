@@ -10,7 +10,7 @@
 - Every user record has a `role` column. All accounts are `admin` for now; an Organiser role comes later (ADM-001 AC2).
 
 ## Registration (public)
-1. The admin opens registration. The QR code and short URL encode `/register?t=<registration key>`. The key stops working when the window closes; the link can be kept private. Reopening issues a new key (REG-001).
+1. The admin opens registration. The QR code and short URL encode the tournament's stable `/t/<id>/register` (no key); the setup screen always shows them. While the window is open the public header shows a **Registrácia** button to the same form. Closing the window stops registrations at once; reopening uses the same address (REG-001, DSH-012).
 2. The form asks for name, age and sex, plus phone or email only if the admin turns them on (both optional). It states why the data is collected, that names and results are kept for the tournament history, and how to ask for deletion. Under 16, a parent or guardian must confirm with a checkbox (REG-002 AC1, AC2, AC6). Cloudflare Turnstile and per-IP rate limiting protect it (REG-002 AC3, AC4).
 3. The player lands on a confirmation page with a personal link `/player?token=...` (128-bit token, only its hash stored), shown as URL and QR code. It shows group, matches and table calls, and a banner when called (REG-003, DSH-006).
 4. Duplicate guard: a registration with the same name (ignoring case and diacritics), age and sex is accepted but flagged; the admin can merge the pair (keeping one record, the earlier one preset) or delete one (REG-004). Optional player cap, waitlist and approval mode (default instant entry) (REG-005).

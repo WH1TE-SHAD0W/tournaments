@@ -3,13 +3,13 @@ import { expect as baseExpect, test, type Page } from '@playwright/test';
 // The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
 const expect = baseExpect.configure({ timeout: 15000 });
 
-// REG-001 items 1-4 on the setup screen, against a fake of the admin answers (no server). Keys are made-up and say so.
+// REG-001 items 1-4 on the setup screen, against a fake of the admin answers (no server). There is no key (#1226): one
+// stable /t/<id>/register address for the tournament.
 // The phone and TV projects both run this file: the projected view is checked at both sizes, the print sheet by print media.
 interface State {
   open: boolean;
   version: string;
-  keys: number;
-  currentKey: string | null;
+  changes: number;
 }
 
 const view = (state: State) => ({
@@ -24,18 +24,13 @@ const view = (state: State) => ({
   version: state.version,
 });
 
-// The session, the tournament and the window answer from `state`, the way the server does: an opening makes a new key and
-// the old one stops; a close stops the key; each change moves the version.
+// The session, the tournament and the window answer from `state`, the way the server does: opening and closing move the
+// version; no reply carries a key.
 async function fakeAdmin(page: Page, state: State) {
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ session: { id: 's' }, user: { id: 'u', name: 'Správca Test' } }) }),
   );
   await page.route('**/api/admin/t/*/divisions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  // The public check: a key opens the window only while it is the current one (the server answers the same).
-  await page.route(/\/api\/register(\?|$)/, (route) => {
-    const t = new URL(route.request().url()).searchParams.get('t') ?? '';
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } }) });
-  });
   await page.route('**/api/admin/t/*/tables', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   // ADM-002 item 2: the start and complete answers. These specs never press them, so a refusal is the answer if they are asked.
   await page.route('**/api/admin/t/*/tournament/*', (route) =>
@@ -48,32 +43,29 @@ async function fakeAdmin(page: Page, state: State) {
     if (body.expectedVersion !== state.version) {
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'STALE_VERSION', current: view(state) }) });
     }
-    if (body.registrationAction === 'open') {
-      state.keys += 1;
-      state.currentKey = `e2e-key-not-real-${state.keys}`;
-      state.open = true;
-      state.version = `v${state.keys + 1}`;
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...view(state), registrationKey: state.currentKey }) });
-    }
-    state.open = false;
-    state.currentKey = null;
-    state.version = `c${state.version}`;
+    state.changes += 1;
+    state.open = body.registrationAction === 'open';
+    state.version = `v${state.changes + 1}`;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) });
   });
 }
 
-const freshState = (): State => ({ open: false, version: 'v1', keys: 0, currentKey: null });
+const freshState = (): State => ({ open: false, version: 'v1', changes: 0 });
 
-test('REG-001 AC1: opening shows the QR code and the full address of this site, with copy and print', async ({ page }) => {
+test('REG-001 AC1: while closed the QR code and address are shown, marked inactive; opening makes them active, with copy and print', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
   await page.goto('/admin/t/t1/setup');
   await expect(page.getByRole('heading', { name: 'Registrácia hráčov' })).toBeVisible();
-  await expect(page.getByText('Registrácia je zatvorená.')).toBeVisible();
-  await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
+  await expect(page.getByText(/^Registrácia je zatvorená\. Hráči/)).toBeVisible();
   const origin = new URL(page.url()).origin;
   const address = page.locator('.registration-address');
-  await expect(address).toHaveText(`${origin}/t/e2e/register?t=e2e-key-not-real-1`);
+  // REG-001 AC1, AC2: the stable address, no key, shown also while closed.
+  await expect(address).toHaveText(`${origin}/t/e2e/register`);
+  await expect(page.getByRole('img', { name: /teraz neaktívny/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
+  await expect(page.getByText('Registrácia je otvorená. QR kód a adresa fungujú.')).toBeVisible();
+  await expect(address).toHaveText(`${origin}/t/e2e/register`);
   await expect(page.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();
   // Opened on localhost (this test runs there): the screen says that phones cannot open this address.
   await expect(page.getByText(/Telefóny túto adresu z localhostu neotvoria/)).toBeVisible();
@@ -82,7 +74,7 @@ test('REG-001 AC1: opening shows the QR code and the full address of this site, 
   // A phone screen does not scroll sideways; every control is at least 44 px high.
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sideways).toBeLessThanOrEqual(0);
-  for (const name of ['Kopírovať adresu', 'Vytlačiť', 'Zobraziť na celú obrazovku', 'Vytvoriť nový kód', 'Zavrieť registráciu']) {
+  for (const name of ['Kopírovať adresu', 'Vytlačiť', 'Zobraziť na celú obrazovku', 'Zavrieť registráciu']) {
     const box = await page.getByRole('button', { name }).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
@@ -143,30 +135,31 @@ test('REG-001 AC1: in print media only one A4 page with the name, the code, the 
 test('REG-001 AC1: printing a page without the sheet is unaffected: the admin frame prints as before', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
-  await page.goto('/admin/t/t1/setup');
-  await expect(page.getByRole('button', { name: 'Otvoriť registráciu' })).toBeVisible();
+  // The setup screen always holds the sheet now (REG-001 item 1, #1226); another console page has none.
+  await page.goto('/admin/t/t1/audit');
+  await expect(page.locator('.admin-header')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.admin-header')).toBeVisible();
   await expect(page.locator('body > .registration-print-portal')).toHaveCount(0);
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('REG-001 AC4: a new code asks first and names that the old code stops; after the confirmation the address changes', async ({ page }) => {
+test('REG-001 AC4: reopening after a close shows the same address again; there is no "new code" action', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
   await page.goto('/admin/t/t1/setup');
+  const origin = new URL(page.url()).origin;
   await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
-  await expect(page.locator('.registration-address')).toHaveText(/e2e-key-not-real-1$/);
-  await page.getByRole('button', { name: 'Vytvoriť nový kód' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Vytvoriť nový kód?' });
-  await expect(dialog.getByText('Starý kód prestane fungovať hneď.')).toBeVisible();
-  await expect(page.locator('.registration-address')).toHaveText(/e2e-key-not-real-1$/);
-  await dialog.getByRole('button', { name: 'Áno, vytvoriť nový kód' }).click();
-  await expect(page.locator('.registration-address')).toHaveText(/e2e-key-not-real-2$/);
-  await expect(page.getByText('Nový kód je vytvorený. Starý kód prestal fungovať; vytlačte nový.')).toBeVisible();
+  await expect(page.locator('.registration-address')).toHaveText(`${origin}/t/e2e/register`);
+  await expect(page.getByRole('button', { name: 'Vytvoriť nový kód' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zavrieť registráciu' }).click();
+  await page.getByRole('dialog', { name: 'Zavrieť registráciu?' }).getByRole('button', { name: 'Áno, zavrieť registráciu' }).click();
+  await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
+  await expect(page.getByText('Registrácia je otvorená. QR kód a adresa fungujú.')).toBeVisible();
+  await expect(page.locator('.registration-address')).toHaveText(`${origin}/t/e2e/register`);
 });
 
-test('REG-001 AC3: closing asks first; after the confirmation the page says closed and the code is gone', async ({ page }) => {
+test('REG-001 AC3: closing asks first; after the confirmation the page says closed and the code stays, marked inactive', async ({ page }) => {
   const state = freshState();
   await fakeAdmin(page, state);
   await page.goto('/admin/t/t1/setup');
@@ -176,7 +169,8 @@ test('REG-001 AC3: closing asks first; after the confirmation the page says clos
   const dialog = page.getByRole('dialog', { name: 'Zavrieť registráciu?' });
   await expect(dialog.getByRole('button', { name: 'Zrušiť' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Áno, zavrieť registráciu' }).click();
-  await expect(page.getByText('Registrácia je zatvorená. Kód prestal fungovať.')).toBeVisible();
-  await expect(page.locator('.registration-address')).toHaveCount(0);
+  await expect(page.getByText('Registrácia je zatvorená. Nové prihlášky sa už neprijímajú.')).toBeVisible();
+  await expect(page.locator('.registration-address')).toBeVisible();
+  await expect(page.getByRole('img', { name: /teraz neaktívny/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Otvoriť registráciu' })).toBeVisible();
 });

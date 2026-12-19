@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { getDeviceId } from '@/lib/device';
+import { clearPinSession, markPinSession } from '@/lib/pin-session-marker';
 
 /** One row of the buffet table (BUF-004 item 1, BUF-007 item 2): the id, full name and the received state only. */
 export interface BuffetPlayer {
@@ -34,9 +35,12 @@ export async function fetchBuffetSession(tournamentId: string): Promise<{ name: 
 /** BUF-002 item 1: the PIN plus the typed name; a wrong PIN is a `401`, too many a `429` (RpcError). */
 export async function signInBuffet(tournamentId: string, input: { pin: string; name: string }): Promise<void> {
   await route().signin.$post(withInput({ param: { tournamentId }, json: input }), { headers: deviceHeaders() });
+  // DSH-012 item 8: this browser now holds a buffet session of this tournament (it replaces a referee one, BUF-011).
+  markPinSession(tournamentId, 'buffet');
 }
 
 export async function signOutBuffet(tournamentId: string): Promise<void> {
+  clearPinSession(tournamentId);
   await route().signout.$post({ param: { tournamentId } });
 }
 

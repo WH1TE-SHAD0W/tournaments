@@ -24,7 +24,6 @@ interface State {
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const TEST_KEY = 'test-key-not-real';
 
 function view(state: State) {
   return {
@@ -71,8 +70,8 @@ function fakeServer(state: State, options: FakeOptions = {}) {
       );
     }
     if (url.pathname === '/api/register') {
-      const key = url.searchParams.get('t');
-      return json(200, { open: state.registrationOpen, valid: state.registrationOpen && key === TEST_KEY, fields: { phone: false, email: false } });
+      // REG-001 (#1226): the public check says only whether the window is open; there is no key.
+      return json(200, { open: state.registrationOpen, fields: { phone: false, email: false } });
     }
     if (url.pathname === '/api/admin/tournament' && method === 'GET') return json(200, view(state));
     if (url.pathname === '/api/admin/tournament' && method === 'PATCH') {
@@ -81,7 +80,7 @@ function fakeServer(state: State, options: FakeOptions = {}) {
       if (body.registrationAction === 'open') {
         state.registrationOpen = true;
         state.version += 1;
-        return json(200, { ...view(state), registrationKey: TEST_KEY });
+        return json(200, view(state));
       }
       if (body.name !== undefined) state.name = body.name;
       state.version += 1;

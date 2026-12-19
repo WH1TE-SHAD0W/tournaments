@@ -14,6 +14,10 @@ import { decryptSecretCopy, encryptSecretCopy } from '../../lib/secret-copy.js';
 
 const scryptAsync = promisify(scrypt);
 
+/**
+ * Test and seed helper only since #1226 (REG-001 has no key): e2e seeds use it to store a non-null open marker in
+ * `registration_key_hash`. The app never calls it.
+ */
 export async function hashRegistrationKey(key: string): Promise<string> {
   return createHash('sha256').update(key).digest('hex');
 }
@@ -24,23 +28,13 @@ export async function getContactFields(db: Db): Promise<{ phone: boolean; email:
   return resolveContactFields(tournament.settings);
 }
 
-export async function verifyRegistrationKey(db: Db, rawKey?: string): Promise<{ open: boolean; valid: boolean }> {
+/**
+ * REG-001 items 2 and 3 (#1226): whether the current tournament's registration window is open (the old fixed
+ * `/api/register` mount). There is no key any more: the window is the only gate.
+ */
+export async function isRegistrationOpen(db: Db): Promise<boolean> {
   const tournament = await getOrCreateTournament(db);
-  const open = tournament.registrationKeyHash !== null;
-  if (!open || !rawKey || !tournament.registrationKeyHash) {
-    return { open, valid: false };
-  }
-  const inputHash = createHash('sha256').update(rawKey).digest('hex');
-  const storedHashBuf = Buffer.from(tournament.registrationKeyHash, 'hex');
-  const inputHashBuf = Buffer.from(inputHash, 'hex');
-
-  if (storedHashBuf.length !== inputHashBuf.length) {
-    timingSafeEqual(storedHashBuf, storedHashBuf); // constant time fallback
-    return { open, valid: false };
-  }
-
-  const valid = timingSafeEqual(storedHashBuf, inputHashBuf);
-  return { open, valid };
+  return tournament.registrationKeyHash !== null;
 }
 /**
  * Checks a PIN against a stored `salt:key` scrypt hash in constant time (BUF-002 item 3, as SCO-001 checks the referee
@@ -131,6 +125,7 @@ export interface TournamentInput {
   /** A change of some settings keys, as an object or JSON text of one; keys not named keep their stored value. */
   settings?: string | Record<string, unknown>;
   expectedVersion?: string;
+  /** Tests and seeds only: sets the window's open marker directly (null-able column, REG-001). Not in the route's schema. */
   registrationKeyHash?: string;
   registrationAction?: 'open' | 'close';
   refereePin?: string;
@@ -197,7 +192,6 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     }
 
     const updateData: Record<string, unknown> = {};
-    let rawRegistrationKey: string | undefined = undefined;
 
     if (input.name !== undefined) updateData.name = input.name;
     if (input.date !== undefined) updateData.date = input.date;
@@ -212,9 +206,9 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
     if (input.registrationKeyHash !== undefined) updateData.registrationKeyHash = input.registrationKeyHash;
 
     if (input.registrationAction === 'open') {
-      const randomKeyBuffer = randomBytes(16); // 128 bits of randomness
-      rawRegistrationKey = randomKeyBuffer.toString('hex');
-      updateData.registrationKeyHash = await hashRegistrationKey(rawRegistrationKey);
+      // REG-001 (#1226): there is no key. The old key-hash column (kept, no migration) only marks the window open:
+      // a random marker that is never shown, sent or compared. Opening an open window keeps its marker.
+      updateData.registrationKeyHash = beforeState.registrationKeyHash ?? randomBytes(32).toString('hex');
     } else if (input.registrationAction === 'close') {
       updateData.registrationKeyHash = null;
     }
@@ -287,10 +281,7 @@ export async function updateTournamentDetails(db: Db, input: TournamentInput, ac
       await refillTableQueues(tx, { tournamentId: afterState.id, actorWho });
     }
 
-    return {
-      ...afterState,
-      rawRegistrationKey,
-    };
+    return afterState;
   });
 }
 
@@ -400,9 +391,17 @@ export async function completeTournament(db: Db, actorWho = 'admin@tournaments.s
 export async function getTournamentSummary(
   db: Db,
   tournamentId?: string,
-): Promise<{ id: string; name: string; date: string; venue: string; settings: string | null } | null> {
+): Promise<{ id: string; name: string; date: string; venue: string; settings: string | null; registrationOpen: boolean } | null> {
   const [row] = await db
-    .select({ id: tournaments.id, name: tournaments.name, date: tournaments.date, venue: tournaments.venue, settings: tournaments.settings })
+    .select({
+      id: tournaments.id,
+      name: tournaments.name,
+      date: tournaments.date,
+      venue: tournaments.venue,
+      settings: tournaments.settings,
+      // REG-001 item 6: yes or no only; the column's value itself never leaves this query.
+      registrationOpen: sql<boolean>`${tournaments.registrationKeyHash} is not null`,
+    })
     .from(tournaments)
     .where(eq(tournaments.id, tournamentId ?? (await currentTournamentId(db))))
     .limit(1);

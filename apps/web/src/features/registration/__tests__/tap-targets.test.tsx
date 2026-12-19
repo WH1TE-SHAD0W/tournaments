@@ -42,7 +42,7 @@ describe('PLT-010 AC3: tap targets on the registration form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.history.pushState({}, '', '/register?t=test-key-not-real');
-    mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, valid: true, fields: { phone: true, email: true } }) }));
+    mockRegisterGet.mockImplementation(async () => ({ json: async () => ({ open: true, fields: { phone: true, email: true } }) }));
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })));
   });
   afterEach(() => {

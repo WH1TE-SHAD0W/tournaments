@@ -33,6 +33,7 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
   const tokenB = secret();
   let ownerA = '';
   let ownerB = '';
+  let ownerBId = '';
   let platformAdmin = '';
   const ids = { a: '', b: '' };
   const playerA = { id: '' };
@@ -49,11 +50,12 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     return { id: row!.id, cookie };
   }
 
-  async function tournament(ownerId: string, key: string): Promise<string> {
+  /** A tournament whose window is open (a stored marker) or closed (`null`). */
+  async function tournament(ownerId: string, key: string | null): Promise<string> {
     const id = randomUUID().replace(/-/g, '').slice(0, 10);
     await db.insert(tournaments).values({
       id, name: 'Pohár Kováčovej', date: '2026-12-29', venue: 'Telocvičňa', status: 'Draft',
-      settings: '{}', registrationKeyHash: sha(key), refereePinHash: 'x', ownerId,
+      settings: '{}', registrationKeyHash: key === null ? null : sha(key), refereePinHash: 'x', ownerId,
     });
     return id;
   }
@@ -72,6 +74,7 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     const b = await account('peter.horvath', 'organiser');
     ownerA = a.cookie;
     ownerB = b.cookie;
+    ownerBId = b.id;
     platformAdmin = (await account('admin.jedna', 'platform_admin')).cookie;
     ids.a = await tournament(a.id, keyA);
     ids.b = await tournament(b.id, keyB);
@@ -85,25 +88,25 @@ describe('Registration and players per tournament (REG-001 item 5, REG-003 item 
     await cleanup();
   });
 
-  it('REG-001 AC5: each tournament has its own window and key: a key opens only its own tournament\'s form', async () => {
-    const own = await app.request(`/api/public/t/${ids.a}/register?t=${encodeURIComponent(keyA)}`);
+  it('REG-001 AC5: each tournament has its own window: one tournament\'s closed window does not close another\'s form', async () => {
+    const own = await app.request(`/api/public/t/${ids.a}/register`);
     expect(own.status).toBe(200);
-    expect(await own.json()).toEqual({ open: true, valid: true, fields: { phone: false, email: false } });
-    // A's key on B's form is a wrong key: the closed page.
-    const other = await app.request(`/api/public/t/${ids.b}/register?t=${encodeURIComponent(keyA)}`);
-    expect(await other.json()).toEqual({ open: true, valid: false, fields: { phone: false, email: false } });
-    // An unknown tournament is not found and reveals nothing.
-    expect((await app.request(`/api/public/t/neznamy123/register?t=${encodeURIComponent(keyA)}`)).status).toBe(404);
-  });
-
-  it('REG-001 AC5: a submission with another tournament\'s key is refused (403); with its own key the player joins only that tournament', async () => {
+    expect(await own.json()).toEqual({ open: true, fields: { phone: false, email: false } });
+    // A closed window on C, while A stays open: C's form is the closed page, its submission refused.
+    const closedId = await tournament(ownerBId, null);
+    expect(await (await app.request(`/api/public/t/${closedId}/register`)).json()).toEqual({ open: false, fields: { phone: false, email: false } });
     const body = { name: 'Ján Mrkvička', age: 25, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token' };
-    const refused = await app.request(`/api/public/t/${ids.b}/register`, json({ ...body, t: keyA }));
+    const refused = await app.request(`/api/public/t/${closedId}/register`, json(body));
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ code: 'REGISTRATION_CLOSED' });
     expect(await db.select().from(players).where(eq(players.name, 'Ján Mrkvička'))).toHaveLength(0);
+    // An unknown tournament is not found and reveals nothing.
+    expect((await app.request('/api/public/t/neznamy123/register')).status).toBe(404);
+  });
 
-    const ok = await app.request(`/api/public/t/${ids.b}/register`, json({ ...body, t: keyB }));
+  it('REG-001 AC5: a tournament\'s form registers into that tournament only, and an old key of another tournament is ignored', async () => {
+    const body = { name: 'Ján Mrkvička', age: 25, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token' };
+    const ok = await app.request(`/api/public/t/${ids.b}/register`, json({ ...body, t: keyA }));
     expect(ok.status).toBe(201);
     const answer = (await ok.json()) as { player: { id: string }; personalToken: string; tournamentId: string };
     // REG-003 item 1: the answer names the tournament the personal link lives under.

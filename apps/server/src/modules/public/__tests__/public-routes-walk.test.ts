@@ -193,9 +193,9 @@ function queries({ seeded }: Ctx): Record<string, string[]> {
  */
 const EXACT_SHAPES: Record<string, (body: unknown) => void> = {
   // REG-002 AC1: which optional contact fields the form shows (booleans), never a value.
-  '/api/register': (body) => expect(body).toEqual({ open: expect.any(Boolean), valid: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
+  '/api/register': (body) => expect(body).toEqual({ open: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
   '/api/public/t/:tournamentId/register': (body) =>
-    expect(body).toEqual({ open: expect.any(Boolean), valid: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
+    expect(body).toEqual({ open: expect.any(Boolean), fields: { phone: expect.any(Boolean), email: expect.any(Boolean) } }),
   // PLT-002 AC3: the two public settings, each a text or null.
   '/api/config': (body) => {
     expect(Object.keys(body as object).sort()).toEqual(['sentryDsn', 'turnstileSiteKey']);

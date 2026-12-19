@@ -10,20 +10,21 @@ import { mergePlayers, MergeRefusedError } from './merge.js';
 import { answerInTransaction, createIdempotencyMiddleware, createReplayMiddleware, routeKey, type IdempotencyService } from '../idempotency/service.js';
 import { ERROR_CODES, errorResponse, AppError } from '../../lib/errors.js';
 import { MatchBusyError } from '../scoring/service.js';
-import { verifyRegistrationKey, getContactFields } from '../tournament/service.js';
-import { checkRegistrationKey, contactFieldsOf } from './registration-key.js';
+import { isRegistrationOpen, getContactFields } from '../tournament/service.js';
+import { registrationWindowOpen, contactFieldsOf } from './registration-key.js';
 import { routeTournament, routeTournamentId, scopeConsoleToTournament, scopePublicToTournament } from '../../lib/tournament-scope.js';
 import { verifyTurnstileToken } from './turnstile.js';
 import { createRateLimitMiddleware } from '../rate-limit/service.js';
 import { registrationRateLimitSchema, EnvValidationError } from '../../lib/env.js';
 import type { Db } from '../../lib/db.js';
 
+// REG-001 item 2 (#1226): there is no key. A `t` from a link printed before the change is accepted and ignored.
 const publicCheckQuerySchema = z.object({
-  t: z.string().optional(),
+  t: z.string().max(200).optional(),
 });
 
 const publicRegisterBodySchema = addPlayerSchema.extend({
-  t: z.string().min(1, 'Registration key is required'),
+  t: z.string().max(200).optional(),
   cfTurnstileToken: z.string().min(1, 'Turnstile token is required'),
 });
 
@@ -250,13 +251,13 @@ export function createPublicRegistrationRoutes(db: Db) {
   const rateLimit = createRateLimitMiddleware(db, { max: registrationRateLimit(), windowMs: 10 * 60 * 1000 });
   const replayFirst = createReplayMiddleware(db);
 
-  // REG-001 item 5, REG-003 item 5 (#1027): under `/api/public/t/:tournamentId/register` the window, the key, the
-  // contact fields and the new player all belong to that tournament; a key of another tournament is a wrong key.
+  // REG-001 item 5, REG-003 item 5 (#1027): under `/api/public/t/:tournamentId/register` the window, the contact
+  // fields and the new player all belong to that tournament. There is no key (#1226): the window is the only gate.
   // The old `/api/register` mount (no id) still acts on the current tournament until #1026 removes it.
-  const keyCheck = async (c: Context, key: string | undefined) => {
+  const windowOpen = async (c: Context) => {
     const tournament = routeTournament(c);
-    if (!tournament) return verifyRegistrationKey(db, key);
-    return checkRegistrationKey(tournament, key);
+    if (!tournament) return isRegistrationOpen(db);
+    return registrationWindowOpen(tournament);
   };
   const fieldsOf = async (c: Context) => {
     const tournament = routeTournament(c);
@@ -266,16 +267,16 @@ export function createPublicRegistrationRoutes(db: Db) {
   return new Hono()
     .use('*', scopePublicToTournament(db))
     .get('/', validateRequest({ query: publicCheckQuerySchema }), async (c) => {
-      const { t } = validQuery(c, publicCheckQuerySchema);
-      const { open, valid } = await keyCheck(c, t);
-      // REG-002 AC1: the form learns which optional contact fields are on, only for a valid key.
-      const fields = valid ? await fieldsOf(c) : { phone: false, email: false };
-      return c.json({ open, valid, fields });
+      validQuery(c, publicCheckQuerySchema);
+      const open = await windowOpen(c);
+      // REG-002 AC1: the form learns which optional contact fields are on, only while the window is open.
+      const fields = open ? await fieldsOf(c) : { phone: false, email: false };
+      return c.json({ open, fields });
     })
     .post('/', replayFirst, rateLimit, idempotency, validateRequest({ body: publicRegisterBodySchema }), async (c) => {
       try {
         const parsedBody = validBody(c, publicRegisterBodySchema);
-        const { t: registrationKey, cfTurnstileToken, ...playerData } = parsedBody;
+        const { t: _ignoredOldKey, cfTurnstileToken, ...playerData } = parsedBody;
 
         const remoteIp = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip');
         const turnstileValid = await verifyTurnstileToken(cfTurnstileToken, remoteIp);
@@ -283,8 +284,7 @@ export function createPublicRegistrationRoutes(db: Db) {
           return errorResponse(c, 403, ERROR_CODES.TURNSTILE_FAILED);
         }
 
-        const { open, valid } = await keyCheck(c, registrationKey);
-        if (!open || !valid) {
+        if (!(await windowOpen(c))) {
           return errorResponse(c, 403, ERROR_CODES.REGISTRATION_CLOSED);
         }
         // REG-002 AC1: a contact field the admin has not enabled is refused with its name.

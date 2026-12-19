@@ -54,6 +54,7 @@ describe('PLT-002 public tournament summary', () => {
           { id: 'd-ch', name: 'Chlapci', stage: 'playoffs' },
         ],
         tvTimeoutIcon: true,
+        registrationOpen: true,
       });
       expect(res.headers.get('cache-control')).toBe('no-store');
     } finally {
@@ -68,6 +69,21 @@ describe('PLT-002 public tournament summary', () => {
       expect(((await (await appFor(db).request(URL)).json()) as { tvTimeoutIcon: boolean }).tvTimeoutIcon).toBe(true);
       await db.update(tournaments).set({ settings: '{"tvTimeoutIcon":false}' }).where(eq(tournaments.id, 'current'));
       expect(((await (await appFor(db).request(URL)).json()) as { tvTimeoutIcon: boolean }).tvTimeoutIcon).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('REG-001 AC6: the summary says whether the registration window is open, a yes or no only, never the stored value', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      await seed(db);
+      const open = await (await appFor(db).request(URL)).text();
+      expect((JSON.parse(open) as { registrationOpen: unknown }).registrationOpen).toBe(true);
+      expect(open).not.toContain('reg-hash-secret');
+      await db.update(tournaments).set({ registrationKeyHash: null }).where(eq(tournaments.id, 'current'));
+      const closed = (await (await appFor(db).request(URL)).json()) as { registrationOpen: unknown };
+      expect(closed.registrationOpen).toBe(false);
     } finally {
       await cleanup();
     }
@@ -100,14 +116,14 @@ describe('PLT-002 public tournament summary', () => {
       for (const secret of ['reg-hash-secret', 'pin-hash-secret', 'secretSetting', 'pinVersion', 'minAge', 'sexRule', 'status']) {
         expect(text).not.toContain(secret);
       }
-      expect(Object.keys(body as object).sort()).toEqual(['date', 'divisions', 'name', 'tvTimeoutIcon', 'venue']);
+      expect(Object.keys(body as object).sort()).toEqual(['date', 'divisions', 'name', 'registrationOpen', 'tvTimeoutIcon', 'venue']);
     } finally {
       await cleanup();
     }
   });
 
   it('PRV-001 AC2: the field check fails on an unknown field and on a private-looking key', () => {
-    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true };
+    const ok = { name: 'a', date: 'b', venue: 'c', divisions: [], tvTimeoutIcon: true, registrationOpen: false };
     expect(() => expectPublicResponse({ ...ok, settings: {} }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse({ ...ok, divisions: [{ id: 'x', name: 'y', stage: 'pool', age: 3 }] }, publicTournamentSchema)).toThrow();
     expect(() => expectPublicResponse(ok, publicTournamentSchema)).not.toThrow();

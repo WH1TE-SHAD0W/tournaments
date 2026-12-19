@@ -11,7 +11,7 @@ wins over this outline. Where each planned entity lives:
 
 | Entity | Table(s) as built |
 |---|---|
-| Tournament | `tournaments` (settings as JSON; registration key and referee PIN as hashes; PIN version) |
+| Tournament | `tournaments` (settings as JSON; the registration window's open marker; referee PIN as a hash; PIN version) |
 | Division | `divisions` |
 | Player | `players` (with `player_status` and `player_source`) |
 | Group, GroupMembership | `groups`, `group_memberships`. No seeds (RUL-006 AC2) |
@@ -41,7 +41,7 @@ The venue is in Slovakia and the server in Ireland, so GDPR applies; some player
 - Collect only what is needed; the form states the purpose, that names and results are kept for the tournament history, and how to ask for deletion (REG-002, PRV-002).
 - Names and results are kept until a player asks for deletion. Once the tournament and all its divisions are completed, an admin action, run only after confirmation, removes every player's age, sex, phone and email (PRV-003).
 - A "delete this player" admin action, after a confirmation that names the player, removes or anonymises everything about that player, including audit entries. Backups taken afterwards do not hold their data (PRV-004).
-- Personal-link tokens, the registration key and the referee PIN are stored only as hashes (PRV-005). Pages send `Referrer-Policy: no-referrer`. Names, tokens, keys and the PIN are kept out of logs and error reports (PRV-005 AC2, AC3; PLT-006).
+- Personal-link tokens and the referee PIN are stored only as hashes (PRV-005); registration has no key (REG-001). Pages send `Referrer-Policy: no-referrer`. Names, tokens, keys and the PIN are kept out of logs and error reports (PRV-005 AC2, AC3; PLT-006).
 
 ## Export
 CSV of final placings per division, and CSV of all matches with set scores, players and winner; PDF results per division; printable diplomas (ADM-007, ADM-008, BRK-006). Exports hold names and results only, never age, sex, phone or email (ADM-007 AC3).

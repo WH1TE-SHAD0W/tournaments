@@ -18,6 +18,6 @@
     "candidatesTokenCount": 41,
     "totalTokenCount": 1383
   },
-  "modelVersion": "gemini-2.5-flash",
+  "modelVersion": "gemini-3.5-flash",
   "responseId": "synthetic-response-0001"
 }

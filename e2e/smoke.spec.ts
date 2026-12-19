@@ -34,6 +34,8 @@ test('PLT-009 AC2: app renders at phone and TV WebKit viewports without errors',
   await page.route('**/api/public/tournaments/e2e', (route) =>
     route.fulfill({ json: { id: 'e2e', name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' } }),
   );
+  // The header asks once whether an admin is signed in (DSH-012 item 8, #1226): signed out.
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
   // The Tables tab (DSH-002) reads every table at start-up; with no tables there is nothing more to load.
   await page.route(/\/api\/public\/t\/e2e\/tables(\?|$)/, (route) => route.fulfill({ json: { tables: [] } }));
 
