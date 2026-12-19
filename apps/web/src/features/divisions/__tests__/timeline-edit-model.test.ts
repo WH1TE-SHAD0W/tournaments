@@ -105,7 +105,7 @@ describe('timeline editing model (#1112)', () => {
   it('DIV-003 AC1: "Rozdeliť vek" cuts the range in half and moves the older players with a split', () => {
     const players = [player(1, 'm36', 40, 'M'), player(2, 'm36', 55, 'M'), player(3, 'm36', 60, 'M', 'withdrawn'), player(4, 'm18', 60, 'M')];
     expect(planAgeSplit(defaults, muzi36, players, 100, 'new')).toEqual([
-      { kind: 'split', id: 'new', body: { sourceDivisionId: 'm36', newName: 'Muži 51–65', minAge: 51, maxAge: 65, sexRule: 'male', playerIds: ['p2'] } },
+      { kind: 'split', id: 'new', body: { sourceDivisionId: 'm36', newName: 'Muži 51–65', minAge: 51, maxAge: 65, sexRule: 'male', playerIds: ['p2'], byAge: true } },
       { kind: 'patch', id: 'm36', change: { maxAge: 50, name: 'Muži 36–50' } },
     ]);
   });
@@ -127,7 +127,7 @@ describe('timeline editing model (#1112)', () => {
   it('DIV-003 AC1: "Rozdeliť M/Ž" makes the source the men\'s division and moves the women to a new one', () => {
     const players = [player(1, 'deti', 10, 'M'), player(2, 'deti', 11, 'F'), player(3, 'deti', 12, 'other')];
     expect(planSexSplit(defaults, deti, players, words, 'new')).toEqual([
-      { kind: 'split', id: 'new', body: { sourceDivisionId: 'deti', newName: 'Deti · Ženy', minAge: 0, maxAge: 17, sexRule: 'female', playerIds: ['p2'] } },
+      { kind: 'split', id: 'new', body: { sourceDivisionId: 'deti', newName: 'Deti · Ženy', minAge: 0, maxAge: 17, sexRule: 'female', playerIds: ['p2'], byAge: true } },
       { kind: 'patch', id: 'deti', change: { sexRule: 'male', name: 'Deti · Muži' } },
     ]);
     expect(planSexSplit(defaults, muzi18, players, words, 'new')).toBeNull();

@@ -229,7 +229,7 @@ export type EditStep =
   | {
       kind: 'split';
       id: string;
-      body: { sourceDivisionId: string; newName: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; playerIds: string[] };
+      body: { sourceDivisionId: string; newName: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule']; playerIds: string[]; byAge: true };
     }
   | { kind: 'merge'; source: string; target: string };
 
@@ -255,7 +255,7 @@ function namesBut(divisions: readonly Named[], ...ids: string[]): string[] {
 function splitSteps(source: Named, newId: string, newDivision: { name: string; minAge: number; maxAge: number; sexRule: AdminDivision['sexRule'] }, playerIds: string[], sourceChange: EditStep & { kind: 'patch' }): EditStep[] {
   const first: EditStep =
     playerIds.length > 0
-      ? { kind: 'split', id: newId, body: { sourceDivisionId: source.id, newName: newDivision.name, minAge: newDivision.minAge, maxAge: newDivision.maxAge, sexRule: newDivision.sexRule, playerIds } }
+      ? { kind: 'split', id: newId, body: { sourceDivisionId: source.id, newName: newDivision.name, minAge: newDivision.minAge, maxAge: newDivision.maxAge, sexRule: newDivision.sexRule, playerIds, byAge: true } }
       : { kind: 'create', id: newId, input: newDivision };
   return [first, sourceChange];
 }

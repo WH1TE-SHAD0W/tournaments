@@ -246,7 +246,7 @@ test('DIV-003 AC1: "Rozdeliť vek" splits the range and moves the older players 
   expect(split).toMatchObject({
     method: 'POST',
     path: '/divisions/split',
-    body: { sourceDivisionId: 'deti', newDivision: { name: 'Deti 9–17', minAge: 9, maxAge: 17, sexRule: 'any' }, playerIds: [data.players[1]!.id, data.players[2]!.id] },
+    body: { sourceDivisionId: 'deti', newDivision: { name: 'Deti 9–17', minAge: 9, maxAge: 17, sexRule: 'any' }, playerIds: [data.players[1]!.id, data.players[2]!.id], byAge: true },
   });
   expect(patch).toEqual({ method: 'PATCH', path: '/divisions/deti', body: { maxAge: 8 } });
 });

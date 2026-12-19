@@ -57,6 +57,11 @@ beforeAll(async () => {
       bestOfOverrides: '{}',
       stage: 'pool',
     });
+  }
+  // The players come after every division: a new division reassigns players by age (DIV-001 item 6), and these
+  // divisions share one range on purpose.
+  for (const count of [3, 4, 5]) {
+    const id = divisionIds[count]!;
     await database.db.insert(players).values(
       names.slice(0, count).map((name, i) => ({ tournamentId: theTournamentId,
         name,

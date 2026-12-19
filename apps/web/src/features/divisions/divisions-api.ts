@@ -111,6 +111,8 @@ export async function splitDivision(id: string, input: {
   maxAge: number;
   sexRule: AdminDivision['sexRule'];
   playerIds: string[];
+  /** DIV-001 item 6: a timeline split places players by age, so the server does not mark them as moved by hand. */
+  byAge?: boolean;
 }) {
   const res = await divisionsRoutes.split.$post({
     json: {
@@ -123,6 +125,7 @@ export async function splitDivision(id: string, input: {
         sexRule: input.sexRule,
       },
       playerIds: input.playerIds,
+      ...(input.byAge ? { byAge: true } : {}),
     },
   });
   return res.json();

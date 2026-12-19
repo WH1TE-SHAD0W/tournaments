@@ -164,7 +164,8 @@ export function DivisionsScreen() {
       setNewSex('any');
       setCreateProblem(null);
       returnFocusTo.current = 'new-division';
-      return succeeded(t('screen.create.created'), false);
+      // DIV-001 item 6: a new division can take players by age, so the players are refreshed too.
+      return succeeded(t('screen.create.created'), true);
     },
     onError: failed,
   });

@@ -10,6 +10,7 @@ export const AUDIT_KINDS = [
   'division.split',
   'division.delete',
   'division.accept_split',
+  'division.reassign_by_age',
   'division.update_stage',
   'division.start',
   'division.draw',
