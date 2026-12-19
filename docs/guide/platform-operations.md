@@ -27,6 +27,13 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<staging-host>/health
 The expected output is `200`. The deploy script's own check is weaker (#820): trust `/health`, not the script's
 "healthy" line.
 
+## Error reports (Sentry)
+When the server's `.env` has `SENTRY_DSN`, errors go to that Sentry project: the browser's errors, and every server
+error that answered `500` (one report each, next to its log line). Without it nothing is sent. A server report holds the
+error's class, its database code (for example `42P01`), the stack frames, the method and the path with tokens masked.
+It never holds the error's message, the request body, the query string, cookies, headers or the host name, so look up
+the details in the server's log by the time and the path.
+
 ## Rehearse with fake players
 - `pnpm seed` fills a development database with synthetic Slovak players ([quick-start.md](quick-start.md)).
 - `pnpm auto-play` plays the called matches through the real referee pages so the TV, standings and bracket move
@@ -63,5 +70,5 @@ runs it every 15 minutes (`compose/backup.crontab`).
 ## Not built yet
 - The backup target (#91), the restore runbook (#228) and its test at the rehearsal (#252). Until they are merged and
   tried, do not restore a dump yourself.
-- The external uptime monitor (PLT-005 item 2: #282) and server error reports to Sentry (#124).
+- The external uptime monitor (PLT-005 item 2: #282).
 - The runbooks for backups and monitoring (#680) and for the event day (#682).

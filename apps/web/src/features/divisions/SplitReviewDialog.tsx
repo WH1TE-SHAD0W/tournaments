@@ -189,6 +189,7 @@ function SplitRow({
       <div className="admin-split-player">
         <strong>{row.name}</strong>
         <span className="admin-muted-count">{`${ageText} · ${sexText}`}</span>
+        {row.fitsTwo && <span className="admin-split-fits-two">{t('suggestion.fitsTwo')}</span>}
         {row.reason && <span className="admin-split-reason">{t('suggestion.unplacedLine', { name: row.name, reason: t(`suggestion.reason.${row.reason}`) })}</span>}
       </div>
       <label className="admin-field admin-split-choice">

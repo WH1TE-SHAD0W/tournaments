@@ -89,7 +89,8 @@ export function requestLogger(logger: Logger = createLogger()): MiddlewareHandle
 }
 
 /**
- * The default reporter until Sentry is wired in (#124): one `error` log line per unexpected error with
+ * The log reporter (PLT-006 item 1): the app's default, and in `index.ts` it runs next to the Sentry
+ * reporter (`lib/sentry.ts`, #124) when `SENTRY_DSN` is set. One `error` log line per unexpected error with
  * the error's class name and, for a database error, its SQLSTATE code; the method and the path without
  * its query string. Never the message, which can hold names or the connection string.
  */

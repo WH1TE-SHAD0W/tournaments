@@ -25,6 +25,9 @@ export const divisions = pgTable('divisions', {
   startTime: timestamp('start_time', { withTimezone: true }),
   // DIV-005 item 3: the admin's choice for a division under 6 players (null = not chosen yet). No default, no index.
   smallDivisionChoice: text('small_division_choice', { enum: ['one_group', 'straight_to_bracket'] }),
+  // BRK-004 item 4 (#893, owner's answer 2026-12-18): a division straight to its bracket keeps its random seed draw here,
+  // `{ seed, order }` (the RNG seed and the player ids in seed order; ids only, no names). Null until drawn. No index.
+  bracketDraw: jsonb('bracket_draw'),
 });
 
 export type Division = typeof divisions.$inferSelect;
