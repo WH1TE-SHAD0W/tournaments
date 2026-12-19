@@ -117,8 +117,9 @@ and manage every tournament.
      email, or "referee" with the name typed on the match and the device id), what, before, after,
      when.
   2. The admin can view the log, newest first, filtered by match, player or kind.
-  3. The log never holds tokens, the PIN or the registration key.
+  3. The log never holds tokens or the PIN (registration has no key, REG-001).
 - **History:** 2026-12-14: imported from `docs/03-data-and-api.md` and `CLAUDE.md`.
+  2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
 
 ### ADM-006 The admin can edit any match
 - **Status:** accepted
@@ -266,7 +267,8 @@ and manage every tournament.
 - **Acceptance:**
   1. A migration gives the existing tournament (ID `current`) a new generated ID (ADM-002 item 3) and
      keeps all its data: settings, divisions, players, groups, matches, tables, queues, audit
-     entries, the referee PIN hash and version, and the registration key hash.
+     entries, the referee PIN hash and version, and the registration window's state (the `registration_key_hash`
+     column, which since REG-001 has no key only marks the window open).
   2. After the migration the tournament is owned by the first account listed in the `.env` (a
      platform admin, ADM-001 item 3) and every one of its records is reachable under the new ID; a test over a seeded tournament checks the counts
      before and after.
@@ -284,6 +286,7 @@ and manage every tournament.
   Item 5 settled by owner, 2026-12-18 (#1024). 2026-12-18: item 4 delivered by #1030; implemented.
   2026-12-19: item 4's default narrowed by the later owner decision PLT-014 (#1088, #1095): `/referee`,
   `/register` and `/player` now redirect to the one active tournament or open `/turnaje` (#1093).
+  2026-12-19: wording follows REG-001 (#1226, #1243): registration has no key any more; no change in behaviour.
 
 ### ADM-014 Each console section explains itself in a help message
 - **Status:** implemented
