@@ -15,15 +15,15 @@ move a whole group before it starts and rearrange single matches at any time.
 - **Status:** accepted
 - **Delivered by:** item 1 by #269 (the tables panel on the setup screen, `apps/web/src/features/setup/TablesPanel.tsx`, `tables-api.ts`, `tables-model.ts`), and as changed on 2026-12-19 (the numbered picker, the minimum of 2, the legacy-label Default) by #1219 (`TablesPanel.tsx`, `tables-model.ts`; limits in `packages/rules/src/tableLimits.ts`, used by `createTable` and `deleteTable` in `apps/server/src/modules/tables/service.ts`); items 2 and 3 (for group matches) server side by #301 (`updateTable` in `apps/server/src/modules/tables/service.ts`; this delivered the earlier rule for group matches, back to the pool); item 2 on the screen by #346 (the out-of-service control on each board card, `apps/web/src/features/control-room/TableServiceControl.tsx`, `table-status-api.ts`); item 3 as changed on 2026-12-18 (groups move whole, a started group's remaining matches with it, one by one to the least busy table; playoff matches back to the pool; a table back in service takes work as one that runs out) by #930 (`planDeal` in `apps/server/src/modules/tables/deal-plan.ts`, through `updateTable`)
 - **Acceptance:**
-  1. The admin defines 2 to 10 tables, each labelled with its number. In the setup screen's tables
-     section the admin picks them from a row of square, equal-size number buttons 1 to 10, each
+  1. The admin defines 2 to 12 tables, each labelled with its number. In the setup screen's tables
+     section the admin picks them from a row of square, equal-size number buttons 1 to 12, each
      number centred; the rows wrap to the section's width with no sideways scroll. A selected button
      (the orange primary button style, `aria-pressed`) means table "k" exists; selecting button k adds
      the table labelled "k", deselecting it removes that table. The count line above the buttons
      counts the selected tables. A table that cannot be removed (it has a scheduled, called or
      in-play match, or the event is at the minimum of 2) keeps its button selected, marked
      `aria-disabled`, with the reason in a bubble on hover and focus. Tables are not renamed.
-     Default: a table whose label is not a whole number from 1 to 10 (made before this change, or a
+     Default: a table whose label is not a whole number from 1 to 12 (made before this change, or a
      second table with the same number) shows as an extra outline button after the number row, with
      its label, and can be removed under the same rules; it is never renamed automatically, so the
      TV, queues and referee list keep the name they show (settled by default, 2026-12-19, #1214).
@@ -45,7 +45,7 @@ move a whole group before it starts and rearrange single matches at any time.
   2026-12-17: Default: a table's waiting matches return to the pool and are dealt again; a match in play stays (settled by default, 2026-12-17). 2026-12-17: Default: back in service with a match in play gives `in_play` (settled by default).
   2026-12-18: owner's decision, 2026-12-18: item 3 changed: the out-of-service table's unstarted groups move whole, and a started group's remaining matches move with it, to the least busy in-service table; a match in play stays. The 2026-12-17 Default (back to the pool) now applies to playoff matches only. Status back to accepted.
   2026-12-18: Default under item 3: least busy is the lowest load, worked out per group; moved groups go last on their new table; a table back in service takes work as a table that runs out. (settled by default, 2026-12-18)
-  2026-12-19: owner request 19 Dec 2026 (#1214): item 1 changed: the minimum is 2 tables, not 4; tables are picked from numbered buttons and labelled with their number; renaming is removed. Default under item 1: labels that are not a number 1 to 10 show as extra removable buttons (settled by default, 2026-12-19).
+  2026-12-19: owner request 19 Dec 2026: max 12, supersedes 10 (item 1 and its Default: buttons and labels 1 to 12). 2026-12-19: owner request 19 Dec 2026 (#1214): item 1 changed: the minimum is 2 tables, not 4; tables are picked from numbered buttons and labelled with their number; renaming is removed. Default under item 1: labels that are not a number 1 to 12 show as extra removable buttons (settled by default, 2026-12-19).
   2026-12-19: item 1 as changed delivered by #1219.
 
 ### TAB-002 Matches are dealt into per-table queues
