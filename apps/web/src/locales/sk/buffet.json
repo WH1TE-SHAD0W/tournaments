@@ -57,6 +57,7 @@
     "undoYes": "Áno, zrušiť",
     "undoing": "Ruší sa…",
     "undone": "Posledné potvrdenie je zrušené.",
+    "undoNothing": "Potvrdenie už medzitým zrušil niekto iný. Skontroluj časy hráča.",
     "close": "Zavrieť",
     "notFound": "Tento hráč už nie je v zozname turnaja.",
     "noAnswer": "Server neodpovedal. Skontroluj stav hráča a skús to znova.",

@@ -62,7 +62,11 @@ export function BuffetPlayerDialog({
     mutationFn: () => confirmBuffetPlayer(tournamentId, playerId),
     onSuccess: (updated) => {
       settle(updated);
-      setNotice({ tone: 'ok', text: t('dialog.confirmed', { time: receivedTime(updated.receivedAt) }) });
+      // The time of this confirm: the newest serving added since the popup last read the player (another volunteer's
+      // confirm a moment later would otherwise show their time).
+      const before = new Set(player?.receivedTimes ?? []);
+      const mine = updated.receivedTimes.find((iso) => !before.has(iso)) ?? updated.receivedAt;
+      setNotice({ tone: 'ok', text: t('dialog.confirmed', { time: receivedTime(mine) }) });
     },
     onError: failed,
   });
@@ -76,7 +80,12 @@ export function BuffetPlayerDialog({
     onError: (error) => {
       setAsking(false);
       if (error instanceof RpcError && error.status === 404) {
-        void query.refetch().then((fresh) => fresh.data && settle(fresh.data));
+        // Nothing left to undo (another volunteer undid it a moment before): show the player as they are now.
+        void query.refetch().then((fresh) => {
+          if (fresh.data) settle(fresh.data);
+          setNotice({ tone: 'error', text: fresh.data ? t('dialog.undoNothing') : t('dialog.notFound') });
+        });
+        return;
       }
       failed(error);
     },

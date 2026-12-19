@@ -16,6 +16,8 @@ interface Call { method: string; path: string; search: string; body?: unknown; h
 
 let signedIn = false;
 let rows: Row[] = [];
+/** Another volunteer undoes the latest serving just before this page's undo arrives. */
+let undoRace = false;
 const calls: Call[] = [];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -23,6 +25,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 beforeEach(() => {
   signedIn = false;
   calls.length = 0;
+  undoRace = false;
   rows = [
     { id: '11111111-1111-4111-8111-111111111111', name: 'Čech Peter', received: false, receivedAt: null, receivedTimes: [] },
     {
@@ -68,6 +71,10 @@ beforeEach(() => {
       }
       if (method === 'DELETE') {
         if (!row.received) return json({ code: 'NOT_FOUND' }, 404);
+        if (undoRace) {
+          settle(row.receivedTimes.slice(0, -1));
+          return json({ code: 'NOT_FOUND' }, 404);
+        }
         settle(row.receivedTimes.slice(0, -1));
         return json({ player: row });
       }
@@ -211,6 +218,18 @@ describe('BUF-005 and BUF-006: the popup confirms another serving and undoes the
     expect(await within(dialog).findByText('Jedlo ešte nedostal.')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Zrušiť posledné potvrdenie' })).toBeNull();
     expect(await within(dialog).findByRole('button', { name: /Potvrdiť jedlo/ })).toBeTruthy();
+  });
+
+  it('BUF-006 AC3: an undo that finds nothing left (another volunteer was first) says so and shows the player as now', async () => {
+    rows[1]!.receivedTimes = [rows[1]!.receivedAt!];
+    await signInAs();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť: Cyril Hudák' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cyril Hudák' });
+    undoRace = true;
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Zrušiť posledné potvrdenie' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Áno, zrušiť' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Potvrdenie už medzitým zrušil niekto iný. Skontroluj časy hráča.');
+    expect(await within(dialog).findByText('Jedlo ešte nedostal.')).toBeTruthy();
   });
 
   it('BUF-002 AC2: a session that ends (the PIN changed) sends the page back to the PIN screen and says so', async () => {
