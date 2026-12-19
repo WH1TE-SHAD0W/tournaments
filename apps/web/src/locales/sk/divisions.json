@@ -393,7 +393,6 @@
     "unchosen": "Zatiaľ nevybraté.",
     "chosen": "Vybraté: {{choice}}",
     "loadError": "Voľbu sa nepodarilo načítať. Skúste to znova.",
-    "saveError": "Voľbu sa nepodarilo uložiť. Voľba zostáva bez zmeny.",
     "noAnswer": "Odpoveď nepríšla. Voľba zostáva bez zmeny; skúste to znova.",
     "saving": "Ukladá sa…",
     "straightHint": "Rovno do pavúka: bez skupín, nasadenie určí žreb. Po spustení kategórie pokračujete v pavúku.",
