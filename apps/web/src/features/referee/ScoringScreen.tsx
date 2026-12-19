@@ -15,8 +15,9 @@ import { servingIndex } from "./serve";
 import { panelOrder } from "./sides";
 import { MatchTimers } from "./match-timers";
 import { IssueSheet } from "./IssueSheet";
-import { useTimeout, TIMEOUT_ERROR_KEY } from "./use-timeout";
+import { useTimeout } from "./use-timeout";
 import { TimeoutCountdown } from "./TimeoutCountdown";
+import { timeoutNotice } from "./timeout-notice";
 import { RetireSheet } from "./RetireSheet";
 import { TakeoverSheet } from "./TakeoverSheet";
 import { ControlSheet } from "./ControlSheet";
@@ -92,6 +93,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
     idle: s.actionIdle,
     seqUsed: s.seqUsed,
     listedEndsAt: s.loaded ? (match?.score?.timeoutEnd ?? null) : undefined,
+    listedPlayer: match?.score?.timeoutPlayer ?? null,
     listedUsed: match?.score?.timeoutUsed ?? null,
   });
   // SCO-016 item 1: the cards given; this phone's last card answer goes over the list until the list has it too.
@@ -101,6 +103,9 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const [control, setControl] = useState<{ kind: ControlKind; side: "A" | "B"; seq: number; version: number } | null>(null);
   // While a timeout choice is unresolved its sequence number is not known to be free: nothing else takes a live action.
   const frozen = tmo.unresolved;
+  // SCO-009 item 1: every timeout view names the player whose timeout it is (full names, as on every referee screen).
+  const nameOf = (side: "A" | "B" | null): string | null => (side === null || !match ? null : side === "A" ? match.playerA.name : match.playerB.name);
+  const subjectName = nameOf(tmo.subject);
   const pendingCount = state.queue.length;
   const stopText = state.stop ? t(STOP_KEY[state.stop]) : null;
   const panelsShown = match !== null && match.status === "in_play" && confirmed !== null;
@@ -224,7 +229,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                           className={`ref-control-button ref-control-timeout${used ? " control-used" : ""}`}
                           aria-pressed={used}
                           disabled={controlsOff || tmo.running}
-                          aria-label={t(used ? "control.timeout_used_label" : "control.timeout_label")}
+                          aria-label={t(used ? "control.timeout_used_label" : "control.timeout_label", { name })}
                           onClick={() => ask(used ? "timeout-remove" : "timeout")}
                         >
                           <Timer />
@@ -306,8 +311,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                 </button>
               </div>
               {issueNotice && <p className="ref-score-pending" role="status">{issueNotice}</p>}
-              {frozen && !tmo.running && <p className="ref-score-pending" role="status">{t("timeout.unresolved")}</p>}
-              {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{t(TIMEOUT_ERROR_KEY[tmo.error])}</p>}
+              {frozen && !tmo.running && (
+                <p className="ref-score-pending" role="status">
+                  {subjectName ? t("timeout.unresolved_named", { name: subjectName }) : t("timeout.unresolved")}
+                </p>
+              )}
+              {tmo.error && !tmo.running && <p className="ref-sheet-error" role="alert">{timeoutNotice(t, tmo.error, subjectName)}</p>}
               {tmo.canRetry && !tmo.running && (
                 <button type="button" className="ref-primary-button" disabled={tmo.busy !== null} onClick={tmo.retry}>
                   {t("timeout.retry")}
@@ -403,6 +412,7 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
         {tmo.running && tmo.endsAt && confirmed && (
           <TimeoutCountdown
             endsAt={tmo.endsAt}
+            playerName={nameOf(tmo.player)}
             busy={tmo.busy}
             error={tmo.error}
             canRetry={tmo.canRetry}

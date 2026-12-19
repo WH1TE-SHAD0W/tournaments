@@ -209,7 +209,7 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-const panelA = (page: Page, name = NAME_A) => page.getByRole('button', { name: new RegExp(name) });
+const panelA = (page: Page, name = NAME_A) => page.getByRole('button', { name: new RegExp(`^${name}, sety`) });
 const finishDialog = (page: Page) => page.getByRole('dialog', { name: 'Potvrdiť výsledok zápasu', exact: true });
 const finishConfirm = (page: Page) => page.getByRole('button', { name: 'Potvrdiť výsledok', exact: true });
 const finishCancel = (page: Page) => page.getByRole('button', { name: 'Pokračovať v zápase', exact: true });

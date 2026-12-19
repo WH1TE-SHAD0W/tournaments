@@ -59,7 +59,7 @@ function renderScoring(m: ReturnType<typeof inPlay>) {
 
 /** The panels' players in screen order (left first), from their accessible names. */
 async function panels(): Promise<string[]> {
-  await screen.findByRole('button', { name: /Jozef Horváth/ });
+  await screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
   return Array.from(document.querySelectorAll('.ref-player-panels .ref-score-player')).map((b) =>
     (b.getAttribute('aria-label') ?? '').includes('Jozef Horváth') ? 'A' : 'B');
 }

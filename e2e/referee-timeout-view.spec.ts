@@ -380,7 +380,7 @@ test.describe('SCO-009: the timeout view on the referee phone, the public table 
       // The referee opens the match and taps player A's timeout; the confirmation names the player (SCO-009 item 1).
       await page.goto(`${s.web}/t/current/referee/match/${match.id}`);
       const rowA = page.getByRole('group', { name: `Oddychový čas a karty: ${nameA}`, exact: true });
-      const timeoutA = rowA.getByRole('button', { name: 'Oddychový čas', exact: true });
+      const timeoutA = rowA.getByRole('button', { name: `Oddychový čas: ${nameA}`, exact: true });
       await expect(timeoutA).toBeEnabled({ timeout: 30_000 });
       await timeoutA.click();
       const confirm = page.getByRole('dialog').filter({ hasText: `pre hráča ${nameA}?` });
@@ -388,8 +388,10 @@ test.describe('SCO-009: the timeout view on the referee phone, the public table 
       await confirm.getByRole('button', { name: 'Spustiť oddychový čas', exact: true }).click();
 
       // The full-screen countdown of one minute shows on the phone and ticks down from the server's end time.
-      const countdown = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
+      // #1236: the countdown names the player whose timeout it is (SCO-009 item 1).
+      const countdown = page.getByRole('dialog', { name: `Oddychový čas: ${nameA}`, exact: true });
       await expect(countdown).toBeVisible();
+      await expect(countdown).toContainText(`Zápas je pozastavený, oddychový čas má ${nameA}.`);
       const clock = countdown.getByTestId('timeout-clock');
       await expect(clock).toHaveText(ONE_MINUTE_OR_LESS);
       const first = (await clock.textContent()) ?? '';
@@ -408,8 +410,14 @@ test.describe('SCO-009: the timeout view on the referee phone, the public table 
       await expect(card.current).toHaveClass(/table-current-timeout/);
       await expectTimeoutPlayer(request, s, 'A');
 
+      // #1236 AC2: after a reload the countdown comes back from the server's list and still names player A.
+      await page.reload();
+      await expect(countdown).toBeVisible({ timeout: 30_000 });
+      await expect(countdown.getByTestId('timeout-clock')).toHaveText(ONE_MINUTE_OR_LESS);
+      await expect(countdown).toContainText(`oddychový čas má ${nameA}`);
+
       // Cancelled early (SCO-009 item 2): the phone is back on the scoring screen and the public card on its normal view.
-      await countdown.getByRole('button', { name: 'Ukončiť oddychový čas' }).click();
+      await countdown.getByRole('button', { name: `Ukončiť oddychový čas hráča ${nameA}`, exact: true }).click();
       await expect(countdown).toBeHidden();
       await expect(page.getByRole('button', { name: new RegExp(`^${nameA}, sety`) })).toBeVisible();
       await expect(card.timeoutView).toHaveCount(0, { timeout: LIVE_MS });
@@ -418,9 +426,9 @@ test.describe('SCO-009: the timeout view on the referee phone, the public table 
       await expectTimeoutPlayer(request, s, null);
 
       // A timeout cancelled early is still used (SCO-009 item 4): A's button is greyed, B's is not.
-      await expect(rowA.getByRole('button', { name: /^Oddychový čas využitý/ })).toHaveAttribute('aria-pressed', 'true');
+      await expect(rowA.getByRole('button', { name: `Oddychový čas hráča ${nameA} využitý, ťuknutím ho vrátiš`, exact: true })).toHaveAttribute('aria-pressed', 'true');
       const rowB = page.getByRole('group', { name: `Oddychový čas a karty: ${nameB}`, exact: true });
-      await expect(rowB.getByRole('button', { name: 'Oddychový čas', exact: true })).toHaveAttribute('aria-pressed', 'false');
+      await expect(rowB.getByRole('button', { name: `Oddychový čas: ${nameB}`, exact: true })).toHaveAttribute('aria-pressed', 'false');
     } finally {
       await spectator.close();
     }

@@ -49,7 +49,7 @@ function mountWith(m: Record<string, unknown> | null) {
 }
 
 const answer = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => body });
-const panelA = () => screen.getByRole('button', { name: /Jozef Horváth/ }) as HTMLButtonElement;
+const panelA = () => screen.getByRole('button', { name: /panel_label.*Jozef Horváth/ }) as HTMLButtonElement;
 const seqOf = (call: unknown[]) => (JSON.parse((call[1] as { body: string }).body) as { seq: number }).seq;
 const tapCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('/tap'));
 

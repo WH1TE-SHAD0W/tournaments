@@ -165,6 +165,11 @@ export interface RefereeListMatch {
      */
     timeoutEnd: string | null;
     /**
+     * SCO-009 item 1: whose timeout runs ('A' or 'B'), from the live state, so a phone reloaded or taken over during a
+     * timeout names that player on its countdown. Null when no timeout runs.
+     */
+    timeoutPlayer: 'A' | 'B' | null;
+    /**
      * The finished sets of the match (SCO-007 AC1): the points of each one, in order. The same data the sets count
      * above is counted from, so a phone can take both from one list. Empty when no set is finished yet.
      */
@@ -291,6 +296,7 @@ async function listRefereeMatchesIn(
       pointsB: liveMatchStates.pointsB,
       lastTapSeq: liveMatchStates.lastTapSeq,
       timeoutEnd: liveMatchStates.timeoutEnd,
+      timeoutPlayer: liveMatchStates.timeoutPlayer,
       setsA: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_a > g.points_b and ${matches.status} = 'in_play')`,
       setsB: sql<number>`(select count(*)::int from ${games} g where g.match_id = ${matches.id} and g.ended_at is not null and g.points_b > g.points_a and ${matches.status} = 'in_play')`,
     })
@@ -382,6 +388,7 @@ async function listRefereeMatchesIn(
               setsB: r.setsB,
               lastTapSeq: lock === 'own' ? r.lastTapSeq : null,
               timeoutEnd: r.timeoutEnd ? r.timeoutEnd.toISOString() : null,
+              timeoutPlayer: r.timeoutEnd && (r.timeoutPlayer === 'A' || r.timeoutPlayer === 'B') ? r.timeoutPlayer : null,
               games: gamesByMatch.get(r.id) ?? [],
               firstServer: r.firstServer === 'B' ? 'B' : 'A',
               startLeft: r.startLeft === 'A' || r.startLeft === 'B' ? r.startLeft : null,

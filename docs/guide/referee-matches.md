@@ -105,10 +105,11 @@ of every set, the deciding one included.
   the organisers. There is no note field. A match that is over cannot be flagged.
 
 - **Oddychový čas** (in each player's row under their panel, when no point waits): asks **Spustiť oddychový čas** for
-  that player, then starts a one-minute countdown that fills the phone. **Ukončiť oddychový čas** ends it early. When
+  that player, then starts a one-minute countdown that fills the phone and names the player whose timeout it is
+  (**Oddychový čas: <name>**). **Ukončiť oddychový čas hráča <name>** ends it early. When
   the minute is over the screen goes back to scoring by itself. The countdown runs on the server's clock, so a phone
   clock that is minutes off does not change it. Each player has one timeout per match: once used, their button is
-  greyed (**Oddychový čas využitý**), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
+  greyed (**Oddychový čas hráča <name> využitý** to a screen reader), and tapping it asks **Vrátiť oddychový čas** to give it back (SCO-009).
 - **Žltá karta** and **Červená karta** (in the same row): each asks a confirmation naming the player. A yellow card
   changes nothing but shows in colour on the phone, the Tables tab and the TV; tapping it again takes it back. A red
   card ends the match at once as a walkover for the opponent, whom the confirmation names, and returns to the list
@@ -150,7 +151,8 @@ the line that says how many points wait for the server's answer.
   posledný bod započítal. Skontroluj skóre.** Look at the score before you tap on.
 
 **After a reload or a lost connection (SCO-013, LIV-005).** The scoring screen rebuilds from the server's state: the
-score, the sets, who serves, and a timeout that is still running. A running timeout counts down again from its end.
+score, the sets, who serves, and a timeout that is still running. A running timeout counts down again from its end
+and still names its player, also on a phone that took the match over.
 When the connection is back, the screen reads the match again; the score is the server's.
 
 **Not on this screen yet:** the countdown on the TV.

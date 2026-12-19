@@ -170,13 +170,17 @@ panels, never by typing numbers. One device scores a match at a time; every chan
 
 ### SCO-009 Timeout
 - **Status:** implemented
-- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 by #1076 (`player` on start, `timeout_used_a/b`, `/timeout/remove` with audit `timeout.remove`; the per-player button and its confirmations in `ScoringScreen.tsx`, `ControlSheet.tsx`, `use-timeout.ts`; the used timeout on the public table and the TV, `PlayerMarks.tsx`, `TvTableCard.tsx`; the `tvTimeoutIcon` setting, `TvSettingsPanel.tsx`); the timeout view of item 1 on the TV card and the public table page, and item 8, by #1152 (`live_match_states.timeout_player` set and cleared in `timeout.ts`, `confirm-set.ts`, `start-match.ts`; `current.timeoutPlayer` on the public table snapshot; `TvTableCard.tsx`, `TablesTab.tsx`)
+- **Delivered by:** items 2 and 3 server side by #365 (`POST /api/referee/matches/:id/timeout/start` and `/timeout/cancel`, `apps/server/src/modules/scoring/timeout.ts`, audit `timeout.start` and `timeout.cancel`); item 1 on the phone by #389 (the timeout button and the full-screen countdown, `apps/web/src/features/referee/use-timeout.ts`, `TimeoutCountdown.tsx`); item 1 on the TV by #384 (the countdown on the table's card, `apps/web/src/features/tv/TvTableCard.tsx`, `tv-clock.ts`); items 1 (per player) and 4 to 7 by #1076 (`player` on start, `timeout_used_a/b`, `/timeout/remove` with audit `timeout.remove`; the per-player button and its confirmations in `ScoringScreen.tsx`, `ControlSheet.tsx`, `use-timeout.ts`; the used timeout on the public table and the TV, `PlayerMarks.tsx`, `TvTableCard.tsx`; the `tvTimeoutIcon` setting, `TvSettingsPanel.tsx`); the timeout view of item 1 on the TV card and the public table page, and item 8, by #1152 (`live_match_states.timeout_player` set and cleared in `timeout.ts`, `confirm-set.ts`, `start-match.ts`; `current.timeoutPlayer` on the public table snapshot; `TvTableCard.tsx`, `TablesTab.tsx`); the player's name on every timeout view of the referee's phone (item 1) by #1236 (`score.timeoutPlayer` on the referee match list and `live.timeoutPlayer` on a refusal's match state, `service.ts`, `match-version.ts`; `TimeoutCountdown.tsx`, `timeout-notice.ts`, `use-timeout.ts`, `ScoringScreen.tsx`)
 - **Acceptance:**
   1. Each player's card has its own timeout button (SCO-005 item 5). After a confirmation that names
      the player, it starts a one-minute countdown for that player, shown full-screen on the referee's
      phone. While it runs, that table's TV card (DSH-007 item 2) and its public table card on the
      Tables tab (DSH-002 item 3) switch to a timeout view; they return to the normal view when the
-     countdown ends, is cancelled (item 2) or the timeout is taken back (item 5).
+     countdown ends, is cancelled (item 2) or the timeout is taken back (item 5). Every timeout view on
+     the referee's phone names, with the full name, the player whose timeout it is: the countdown (its
+     title, text and cancel, also after a reload or a takeover, from the server's `timeoutPlayer`), the
+     line shown while a timeout choice is being confirmed, the notices about one player's timeout, and
+     the label of each player's timeout button.
   2. The countdown can be cancelled early.
   3. The timeout's end time exists only in the live state, set from the server clock.
   4. Each player has one timeout per match. Once it is started, the button is greyed and the server
@@ -218,6 +222,9 @@ panels, never by typing numbers. One device scores a match at a time; every chan
   (item 8 added), migrated before the 27 Dec freeze. Status back to accepted. Sound and how a
   timeout is started or cancelled are unchanged (out of scope).
   2026-12-18: the timeout view of item 1 and item 8 implemented by #1152.
+  2026-12-19: owner's decision, #1236: item 1 changed: every timeout view on the referee's phone
+  names the player whose timeout it is (the countdown, also after a reload or a takeover; the pending
+  line; the notices about one player; the button labels). Implemented by #1236.
 
 ### SCO-010 Walkover, retirement and flagging an issue
 - **Status:** accepted

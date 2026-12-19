@@ -158,8 +158,9 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
   });
 
   await page.goto('/t/e2e/referee/match/m1');
-  // SCO-009 item 1: each player card has its own timeout button; the first is the left player's.
-  const timeouts = page.getByRole('button', { name: 'Oddychový čas', exact: true });
+  // SCO-009 item 1: each player card has its own timeout button, named for its player; the first is the left player's.
+  const timeouts = page.getByRole('button', { name: /^Oddychový čas: / });
+  await expect(page.getByRole('button', { name: `Oddychový čas: ${NAME_A}`, exact: true })).toBeVisible();
   await expect(timeouts).toHaveCount(2);
   await timeouts.first().click();
   const confirm = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
@@ -167,10 +168,12 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
   await noOverflow(page);
   await confirm.getByRole('button', { name: 'Spustiť oddychový čas', exact: true }).click();
 
-  const countdown = page.getByRole('dialog', { name: 'Oddychový čas', exact: true });
+  // #1236: the countdown names the player whose timeout it is.
+  const countdown = page.getByRole('dialog', { name: `Oddychový čas: ${NAME_A}`, exact: true });
   await expect(countdown).toBeVisible();
+  await expect(countdown).toContainText(`oddychový čas má ${NAME_A}`);
   await expect(countdown.getByTestId('timeout-clock')).toHaveText(/^0[01]:[0-5]\d$/);
-  const cancel = countdown.getByRole('button', { name: 'Ukončiť oddychový čas', exact: true });
+  const cancel = countdown.getByRole('button', { name: `Ukončiť oddychový čas hráča ${NAME_A}`, exact: true });
   const box = await cancel.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await noOverflow(page);
@@ -178,11 +181,11 @@ test('SCO-009 AC1, AC2, AC4: the referee starts a player\'s timeout after its co
   await cancel.click();
   await expect(countdown).toBeHidden();
   // SCO-009 item 4: the cancel ends the countdown, and the timeout stays used (greyed) on that player's card only.
-  await expect(page.getByRole('button', { name: 'Oddychový čas využitý, ťuknutím ho vrátiš', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Oddychový čas', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: `Oddychový čas hráča ${NAME_A} využitý, ťuknutím ho vrátiš`, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Oddychový čas: / })).toHaveCount(1);
   expect(sent.map((s) => s.path)).toEqual(['start', 'cancel']);
   expect(sent[0].body).toMatchObject({ version: 7, seq: 13 });
-  expect(['A', 'B']).toContain(sent[0].body.player);
+  expect(sent[0].body.player).toBe('A');
   expect(sent[1].body).toMatchObject({ version: 7, seq: 14 });
   await noOverflow(page);
 });

@@ -185,7 +185,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     faults = ['apply-then-lose'];
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     // Confirmed only when the server has answered the last tap: the announcement is written once no tap waits.
     expect(await screen_.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
@@ -202,7 +202,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     faults = ['apply-then-lose'];
     const first = mountScreen(matchId);
-    fireEvent.click(await first.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await first.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     await waitForCalls(matchId, 1);
     first.unmount(); // the page is reloaded before the retry
     await sleep(1200);
@@ -219,7 +219,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     faults = ['lose-before-apply'];
     const first = mountScreen(matchId);
-    fireEvent.click(await first.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await first.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     await waitForCalls(matchId, 1);
     first.unmount();
     // The tap is stored on this device, so the reloaded page shows it as waiting, not as counted (SCO-013 AC1).
@@ -239,8 +239,8 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     const tabOne = mountScreen(matchId);
     const tabTwo = mountScreen(matchId);
-    const panelOne = (await tabOne.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
-    const panelTwo = (await tabTwo.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panelOne = (await tabOne.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
+    const panelTwo = (await tabTwo.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     fireEvent.click(panelOne);
     fireEvent.click(panelOne);
     expect(await tabOne.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
@@ -256,7 +256,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     const versionBefore = await versionOf(matchId);
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     fireEvent.click(panel);
     fireEvent.click(panel);
     expect(await screen_.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
@@ -272,7 +272,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     const versionBefore = await versionOf(matchId);
     const first = mountScreen(matchId);
-    const panel = (await first.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await first.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     expect(await first.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
     first.unmount();
@@ -295,7 +295,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     // The reopened set is finished (11:0), so a tap waits: one point undone first, then the tap carries the raised version.
     fireEvent.click(await second.findByRole('button', { name: 'score.undo' }));
     expect(await second.findByText('score.announce{"a":10,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
-    fireEvent.click(await second.findByRole('button', { name: /Jozef Horváth/ }));
+    fireEvent.click(await second.findByRole('button', { name: /panel_label.*Jozef Horváth/ }));
     expect(await second.findByText('score.announce{"a":11,"b":0}', {}, { timeout: 15_000 })).toBeTruthy();
     expect(await liveOf(matchId)).toMatchObject({ pointsA: 11, lastTapSeq: 15 });
     expect(await versionOf(matchId)).toBe(versionBefore + 2);
@@ -306,7 +306,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
   it('LIV-003 AC3, SCO-008 AC1: a lost undo answer is sent again with the same id and seq, and the point is taken back once', async () => {
     const matchId = await createLiveMatch();
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     fireEvent.click(panel);
     fireEvent.click(panel);
     expect(await screen_.findByText('score.announce{"a":2,"b":0}', {}, { timeout: 10_000 })).toBeTruthy();
@@ -332,7 +332,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const matchId = await createLiveMatch();
     const versionBefore = await versionOf(matchId);
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     expect(await screen_.findByRole('dialog', {}, { timeout: 15_000 })).toBeTruthy();
     const confirm = screen_.getByRole('button', { name: 'score.confirm_set' }) as HTMLButtonElement;
@@ -351,7 +351,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
   it('SCO-006 AC2, SCO-007 AC1: the set that wins the match is stored, opens no next set and the screen says the match is won', async () => {
     const matchId = await createLiveMatch();
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let set = 0; set < 2; set += 1) {
       await rtl.waitFor(() => expect(panel.disabled).toBe(false));
       for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
@@ -372,7 +372,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
   it('SCO-008 AC1, SCO-006 AC1: undo after a confirmed set reopens it on the real server, and the question asks the set again', async () => {
     const matchId = await createLiveMatch();
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirm.disabled).toBe(false));
@@ -392,7 +392,7 @@ describe('SCO-005, LIV-003: the scoring screen against the real server', () => {
     const versionBefore = await versionOf(matchId);
     faults = [...Array.from({ length: 11 }, () => 'pass' as Fault), 'apply-then-lose'];
     const screen_ = mountScreen(matchId);
-    const panel = (await screen_.findByRole('button', { name: /Jozef Horváth/ })) as HTMLButtonElement;
+    const panel = (await screen_.findByRole('button', { name: /panel_label.*Jozef Horváth/ })) as HTMLButtonElement;
     for (let i = 0; i < 11; i += 1) fireEvent.click(panel);
     const confirm = (await screen_.findByRole('button', { name: 'score.confirm_set' }, { timeout: 15_000 })) as HTMLButtonElement;
     await rtl.waitFor(() => expect(confirm.disabled).toBe(false));

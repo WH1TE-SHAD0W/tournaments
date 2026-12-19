@@ -42,7 +42,7 @@ async function setup(db: TestDb) {
 
 const listFor = async (f: Awaited<ReturnType<typeof setup>>, device: string) => {
   const res = await f.app.request('/api/referee/matches', { headers: { cookie: f.cookie, 'x-device-id': device } });
-  const body = (await res.json()) as { tables: { matches: { id: string; score: { timeoutEnd: string | null } | null }[] }[]; rest: { id: string; score: { timeoutEnd: string | null } | null }[] };
+  const body = (await res.json()) as { tables: { matches: { id: string; score: { timeoutEnd: string | null; timeoutPlayer: 'A' | 'B' | null } | null }[] }[]; rest: { id: string; score: { timeoutEnd: string | null; timeoutPlayer: 'A' | 'B' | null } | null }[] };
   return [...body.tables.flatMap((tb) => tb.matches), ...body.rest].find((m) => m.id === f.id)!;
 };
 
@@ -60,12 +60,26 @@ describe('SCO-013 AC4 & LIV-005 AC3: a reloaded referee phone resumes a running 
     }
   });
 
+  it('SCO-009 AC1: the list names whose timeout runs, so a reloaded or taken-over phone names that player on its countdown', async () => {
+    const { db, cleanup } = await createTestDatabase();
+    try {
+      const f = await setup(db);
+      await db.update(liveMatchStates).set({ timeoutEnd: new Date(Date.now() + 45_000), timeoutPlayer: 'B' }).where(eq(liveMatchStates.matchId, f.id));
+      expect((await listFor(f, 'device-1')).score?.timeoutPlayer).toBe('B');
+      // Another phone (a takeover) reads the same player.
+      expect((await listFor(f, 'device-2')).score?.timeoutPlayer).toBe('B');
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('LIV-005 AC3: with no timeout running the list says null', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const f = await setup(db);
       const match = await listFor(f, 'device-1');
       expect(match.score?.timeoutEnd).toBeNull();
+      expect(match.score?.timeoutPlayer).toBeNull();
     } finally {
       await cleanup();
     }
