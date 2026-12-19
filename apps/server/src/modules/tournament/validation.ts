@@ -138,7 +138,8 @@ export const tournamentSettingsPatchSchema = z
         walkoverLossPoints: z.number().int().min(0).optional(),
       })
       .optional(),
-    tiebreakOrder: z.array(rankingCriterionEnum).optional(),
+    // RUL-008 item 2: an order names each criterion once (the setup screen refuses a repeat too).
+    tiebreakOrder: z.array(rankingCriterionEnum).refine((order) => new Set(order).size === order.length).optional(),
     queueDepth: z.number().int().min(MIN_QUEUE_DEPTH).max(MAX_QUEUE_DEPTH).optional(),
     noShowMinutes: noShowMinutesSchema.optional(),
     tapToConfirm: z.boolean().optional(),

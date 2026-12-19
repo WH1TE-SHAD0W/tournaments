@@ -284,6 +284,9 @@ export function computeQualifiers(input: ComputeInput): { view: QualifiersView; 
       const fm = toFinishedMatch(m, gamesByMatch.get(m.id) ?? []);
       if (fm && inGroup.has(fm.player1Id) && inGroup.has(fm.player2Id)) finished.push(fm);
     }
+    // RUL-008 item 5: the same ranking as the public table (`settings.criteria` is always the full order, item 2 Default), so the
+    // division's criterion below (RUL-010 item 4) is tried only on players already level on set and point difference and
+    // head-to-head; in practice it separates no one more, and the table and the cut line agree.
     const result = rankGroup(statsFor(members, finished, settings.points), settings.criteria);
     // BRK-002 Default: a withdrawn player takes no qualifying place (the next one moves up) but still counts for
     // the size of the group and for who is last-placed; every result against him, walkovers included, stands.

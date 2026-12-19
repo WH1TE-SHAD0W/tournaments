@@ -15,7 +15,7 @@ const ROOT = resolve(__dirname, '..');
 const DIVISION = 'e2e-poradie';
 const GROUP = 'e2e-poradie-a';
 // In seed order: a, b, c, d.
-const NAMES = ['Ján Mrkvička', 'Žofia Kováčová', 'Eva Hudáková', 'Peter Novák'];
+const NAMES = ['Jozef Hruška', 'Martin Tomčík', 'Ján Vlček', 'Peter Novák'];
 
 /** The part of Vite's API this spec uses (Vite is a dependency of apps/web, not of e2e/). */
 interface ViteModule {

@@ -66,7 +66,7 @@ async function standingsOf(db: Db) {
 }
 
 // Synthetic Slovak names only (docs/05-slovak.md).
-const NAMES = ['Ján Mrkvička', 'Žofia Kováčová', 'Eva Hudáková', 'Peter Novák'];
+const NAMES = ['Jozef Hruška', 'Martin Tomčík', 'Ján Vlček', 'Peter Novák'];
 
 describe('RUL-008: the public group table and its cut line follow one ranking (owner answer of 2026-12-19)', () => {
   it('RUL-008 AC1 / AC2 / AC5: total points won separate equal wins, sets and point difference, and the cut line takes the first two of the table', async () => {
@@ -84,9 +84,9 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
         await addMatch(db, { divisionId: 'd-m', groupId: 'g-a', a: a!, b: b!, status: 'scheduled' }); // still to play
         const { rows, qualifiers } = await standingsOf(db);
         expect(rows.map((r) => [r.name, r.position, r.tied]), settings).toEqual([
-          ['Ján Mrkvička', 1, false],
-          ['Žofia Kováčová', 2, false],
-          ['Eva Hudáková', 3, false],
+          ['Jozef Hruška', 1, false],
+          ['Martin Tomčík', 2, false],
+          ['Ján Vlček', 3, false],
           ['Peter Novák', 4, false],
         ]);
         expect(qualifiers.status).toBe('provisional');
@@ -117,9 +117,9 @@ describe('RUL-008: the public group table and its cut line follow one ranking (o
       await match(c!, d!, [[11, 9], [11, 9], [11, 9]]);
       const { rows } = await standingsOf(db);
       expect(rows.map((r) => [r.name, r.position, r.tied])).toEqual([
-        ['Eva Hudáková', 1, false],
-        ['Ján Mrkvička', 2, false],
-        ['Žofia Kováčová', 3, false],
+        ['Ján Vlček', 1, false],
+        ['Jozef Hruška', 2, false],
+        ['Martin Tomčík', 3, false],
         ['Peter Novák', 4, false],
       ]);
     } finally {
