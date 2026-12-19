@@ -10,8 +10,13 @@ venue and date, the tables (see `admin-tables.md`), the shared referee PIN and t
 
 ## Set or change the referee PIN
 1. In **SPOLOČNÝ PIN ROZHODCOV** type 4 to 8 digits; leading zeros stay. **Zobraziť PIN** shows what you typed; **Vygenerovať PIN** makes a random 6-digit one.
-2. Press **Uložiť PIN**. A change asks you to confirm, because it signs every referee out at once.
+2. Press **Uložiť PIN**. Once a PIN is set the button reads **Zmeniť PIN** (ADM-004 item 11). Pointing at it, or
+   moving the keyboard focus to it, shows the warning that a change signs every referee out at once; on a phone the
+   first tap shows the warning and the second tap goes on. A change then asks you to confirm.
 3. Change the PIN before play starts: the phones then sign in without the quick path.
+
+On a wide screen the referee PIN panel and the buffet PIN panel sit side by side, the referee PIN on the left; on a
+phone the buffet PIN panel comes below.
 
 ## Show the current referee PIN
 Once a PIN is set, **Zobraziť aktuálny PIN** shows it under **AKTUÁLNY PIN ROZHODCOV** (ADM-004 item 5); **Skryť
@@ -22,7 +27,8 @@ whose key is `PIN_ENCRYPTION_KEY` in the server's `.env` (PLT-013).
   key in `.env` changed. Referees can still sign in with it; set a new PIN to be able to show it again.
 
 ## Set, change or show the buffet PIN
-Below the referee PIN, **SPOLOČNÝ PIN BUFETU** works the same way (BUF-001): 4 to 8 digits, **Uložiť PIN bufetu**, and
+Next to the referee PIN (below it on a phone), **SPOLOČNÝ PIN BUFETU** works the same way (BUF-001): 4 to 8 digits,
+**Uložiť PIN bufetu** (**Zmeniť PIN bufetu** with the warning on it once one is set, BUF-001 item 7), and
 **Zobraziť aktuálny PIN bufetu** once one is set. It is independent: the referee PIN never opens the buffet and the
 buffet PIN never opens the referees' sign-in. Changing it signs every buffet volunteer of this tournament out; referees
 stay signed in. A volunteer signs in at `/api/buffet/t/<id>/signin` with the PIN and their name (the buffet page comes

@@ -571,6 +571,15 @@ export async function signInOnPinScreen(page: Page, web: string, role: 'referee'
     .toBe(role);
 }
 
+/** Signs the page's context in as the seeded admin through the real Better Auth route (no fake, #733). */
+export async function signInAdminPage(page: Page, web: string): Promise<void> {
+  const res = await page.context().request.post(`${web}/api/auth/sign-in/email`, {
+    headers: { origin: web },
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  expect(res.status(), 'admin sign-in').toBe(200);
+}
+
 /** Opens `route` as its audience on a fresh page and waits until it has loaded; returns everything that went wrong. */
 export async function openRoute(
   page: Page,
@@ -630,13 +639,7 @@ export async function openRoute(
     }
   }
   if (route.audience === 'buffet') await signInBuffetPage(page, f.web);
-  if (route.audience === 'admin') {
-    const res = await page.context().request.post(`${f.web}/api/auth/sign-in/email`, {
-      headers: { origin: f.web },
-      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-    });
-    expect(res.status(), 'admin sign-in').toBe(200);
-  }
+  if (route.audience === 'admin') await signInAdminPage(page, f.web);
 
   const response = await page.goto(`${f.web}${route.url(f)}`);
   expect(response?.ok(), `${route.path}: the page answers`).toBe(true);

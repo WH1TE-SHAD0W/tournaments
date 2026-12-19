@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Eye, EyeOff, KeyRound, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RpcError, RpcNetworkError } from '@/lib/rpc';
 import { translateErrorCode } from '@/lib/i18n';
@@ -8,6 +8,7 @@ import { adminRequest } from '../admin/admin-api';
 import { PanelHeading } from '../admin/shared';
 import { fetchSharedPin, saveSharedPin, setupKey, type SetupRecord, type SharedPinKind } from './setup-api';
 import { checkRefereePin, generateRefereePin, sanitizeRefereePin, type PinProblem } from './setup-model';
+import { PinChangeWarning } from './PinChangeWarning';
 
 /** What the page shows after a result: the same shape as the details form's notice. */
 export type PinNotice = { tone: 'status' | 'error' | 'stale'; text: string } | null;
@@ -42,8 +43,9 @@ type Restore = 'save' | null;
  *
  * With `kind="buffet"` the same panel sets the buffet PIN (BUF-001 item 1) with its own copy and ids.
  *
- * A change signs every referee (or buffet volunteer) out (SCO-001 item 2, BUF-001 item 3), so the screen warns first and asks for a confirmation when a PIN is
- * already set. The focus moves to the question when it opens and comes back to the form when it closes or a save ends.
+ * A change signs every referee (or buffet volunteer) out (SCO-001 item 2, BUF-001 item 3), so when a PIN is already set
+ * the save button reads "Zmeniť PIN", carries the warning as a popup (ADM-004 item 11, BUF-001 item 7, #1264) and asks for
+ * a confirmation. The focus moves to the question when it opens and comes back to the form when it closes or a save ends.
  */
 export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange, onSaved, onNotice, kind = 'referee' }: RefereePinPanelProps) {
   const { t } = useTranslation('admin');
@@ -169,7 +171,7 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
   return (
     <section className="admin-panel admin-setup-pin">
       <PanelHeading eyebrow={t(`${copy}.eyebrow`)} title={t(`${copy}.title`)} />
-      <p className="admin-field-hint">{pinSet ? t(`${copy}.isSet`) : t(`${copy}.notSet`)}</p>
+      <p className="admin-field-hint admin-setup-pin-status">{pinSet ? t(`${copy}.isSet`) : t(`${copy}.notSet`)}</p>
       {pinSet && (
         <div className="admin-setup-pin-current">
           {currentPin !== null && (
@@ -201,10 +203,6 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
           )}
         </div>
       )}
-      <p className="admin-notice admin-notice-warning">
-        <TriangleAlert aria-hidden="true" />
-        {t(`${copy}.warning`)}
-      </p>
       <form className="admin-setup-form" onSubmit={submit} noValidate>
         <div className="admin-form-grid">
           <label className="admin-field admin-field-wide">
@@ -281,10 +279,20 @@ export function RefereePinPanel({ record, detailsBusy, pending, onPendingChange,
             </button>
           </div>
         ) : (
-          <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
-            {pending ? t(`${copy}.saving`) : t(`${copy}.save`)}
-            <Check aria-hidden="true" />
-          </button>
+          // ADM-004 item 11 d and e: with a PIN set the button reads "Zmeniť PIN" and the warning is its popup.
+          pinSet ? (
+            <PinChangeWarning tipId={`${ids}-warning`} warning={t(`${copy}.warning`)}>
+              <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy} aria-describedby={`${ids}-warning`}>
+                {pending ? t(`${copy}.saving`) : t(`${copy}.change`)}
+                <Check aria-hidden="true" />
+              </button>
+            </PinChangeWarning>
+          ) : (
+            <button ref={saveRef} className="admin-primary-button" type="submit" disabled={busy}>
+              {pending ? t(`${copy}.saving`) : t(`${copy}.save`)}
+              <Check aria-hidden="true" />
+            </button>
+          )
         )}
       </form>
     </section>

@@ -35,7 +35,7 @@ function versionedServer(stored: Stored) {
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const fresh = (refereePinSet = false): Stored => ({ name: 'Rally — Slovenský pohár', venue: 'Bratislava', date: '2026-12-29', status: 'Draft', refereePinSet, version: 'v1' });
 const pinInput = () => screen.getByLabelText(/SPOLOČNÝ PIN ROZHODCOV/) as HTMLInputElement;
-const savePin = () => fireEvent.click(screen.getByRole('button', { name: /^Uložiť PIN$/ }));
+const savePin = () => fireEvent.click(screen.getByRole('button', { name: /^(Uložiť|Zmeniť) PIN$/ }));
 
 function renderScreen() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -111,7 +111,7 @@ describe('ADM-004 AC1-AC2: the PIN save and the details form, against one versio
     await waitFor(() => expect(confirm).toHaveFocus());
     expect(screen.getByRole('alert')).toHaveTextContent('Naozaj zmeniť PIN?');
     fireEvent.click(screen.getByRole('button', { name: 'Zrušiť' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Uložiť PIN$/ })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Zmeniť PIN$/ })).toHaveFocus());
     savePin();
     fireEvent.click(await screen.findByRole('button', { name: 'Áno, zmeniť PIN' }));
     // The result notice takes the focus, so it is announced and the focus does not fall to the body.

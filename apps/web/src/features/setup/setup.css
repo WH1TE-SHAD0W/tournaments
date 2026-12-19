@@ -37,12 +37,22 @@
 .admin-setup .admin-notice:focus { outline: 2px solid color-mix(in srgb, var(--primary), transparent 60%); outline-offset: 2px; }
 .admin-setup .admin-notice-error { border-color: var(--danger); color: var(--danger); }
 .admin-setup .admin-notice-stale { border-color: var(--warning); }
-/* The referee PIN panel (ADM-004): the warning above the field, and the show/hide and generate buttons on one row. */
+/* The referee PIN panel (ADM-004): the show/hide and generate buttons on one row; the warning notice style is still used
+   by the confirmation question and the tables panel. */
 .admin-setup .admin-notice-warning { border-color: var(--warning); }
 .admin-setup .admin-notice-warning svg { width: 16px; height: 16px; flex: none; color: var(--warning); }
 .admin-setup .admin-pin-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-setup .admin-setup-pin-current { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .admin-setup .admin-setup-pin-value { font-family: var(--font-mono, monospace); font-size: 1.5rem; letter-spacing: 0.2em; }
+/* ADM-004 item 11, BUF-001 item 7 (#1264): the two PIN panels side by side on a wide screen and stacked on the phone,
+   referee first. The status line stands 23 px under the heading: the usual 13 px (the hint's own top margin) plus 10. */
+.admin-setup .admin-setup-pin-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+@media (min-width: 900px) { .admin-setup .admin-setup-pin-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.admin-setup .admin-setup-pin .admin-panel-heading { margin-bottom: 0; }
+.admin-setup .admin-setup-pin .admin-setup-pin-status { margin: 23px 0 13px; }
+/* The warning popup on "Zmeniť PIN": the console help card (console.css) under the button, kept inside the screen. */
+.admin-setup .admin-pin-change { position: relative; display: inline-flex; align-self: flex-start; }
+.admin-setup .admin-pin-change-tip { top: calc(100% + 4px); left: 0; width: min(320px, calc(100vw - 64px)); max-width: none; text-align: left; }
 .admin-setup .admin-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .admin-setup .admin-loading { margin: 0; color: var(--muted-foreground); font: 500 14px 'Geist', sans-serif; }
 

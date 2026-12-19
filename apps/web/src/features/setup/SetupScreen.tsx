@@ -261,6 +261,8 @@ export function SetupScreen() {
       )}
       {form && <TablesPanel />}
       {form && record && (
+        // ADM-004 item 11 a, BUF-001 item 7: the two PIN panels side by side on a wide screen, stacked on the phone.
+        <div className="admin-setup-pin-pair">
         <RefereePinPanel
           record={record}
           detailsBusy={saving || buffetPinPending || formatPending || registrationPending || lifecyclePending || settingsPending || standingsPending || queuePending || tvPending}
@@ -273,9 +275,7 @@ export function SetupScreen() {
           }}
           onNotice={setNotice}
         />
-      )}
-      {form && record && (
-        // BUF-001 item 1: the buffet PIN, its own field next to the referee PIN (the same panel, composed, ADR 0015).
+        {/* BUF-001 item 1: the buffet PIN, its own field next to the referee PIN (the same panel, composed, ADR 0015). */}
         <RefereePinPanel
           kind="buffet"
           record={record}
@@ -287,6 +287,7 @@ export function SetupScreen() {
           }}
           onNotice={setNotice}
         />
+        </div>
       )}
       {form && record && (
         <MatchFormatPanel
