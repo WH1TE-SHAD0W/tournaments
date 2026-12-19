@@ -76,12 +76,12 @@ const SCHEDULE_REFRESH_MS = 30_000;
  * Tap: a move or a swap from the controls above the cards. Drag: a player onto a card (move) or onto another
  * player (swap). Every change goes through the server, then the groups of that division are read again.
  */
-export function GroupsScreen() {
+export function GroupsScreen({ initialDivision }: { /** The division to open first (`?division=`, #1118). */ initialDivision?: string } = {}) {
   const { t } = useTranslation('groups');
   const { t: tDivisions } = useTranslation('divisions');
   const { t: tAdmin } = useTranslation('admin');
   const queryClient = useQueryClient();
-  const [chosenDivision, setChosenDivision] = useState<string | null>(null);
+  const [chosenDivision, setChosenDivision] = useState<string | null>(initialDivision ?? null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [movePick, setMovePick] = useState(NO_PICK);
   const [swapPick, setSwapPick] = useState(NO_SWAP);

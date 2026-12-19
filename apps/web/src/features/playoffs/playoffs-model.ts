@@ -234,3 +234,43 @@ export function sheetRounds(bracket: Bracket, numberOf: Map<string, number>): Ar
   }
   return [...rounds.entries()].sort(([a], [b]) => a - b).map(([round, matches]) => ({ round, matches }));
 }
+
+/** A division card's play-off state in the bracket section (#1118, ported from the AI Studio `BracketView`). */
+export type OverviewState = 'generated' | 'ready' | 'blocked' | 'waiting';
+
+/** One pairing of the bracket's first round as a division card shows it (BRK-004: seeds from the group results). */
+export interface OverviewPair {
+  id: string;
+  number: number;
+  playerA: string | null;
+  playerB: string | null;
+}
+
+/**
+ * The state a division card shows (#1118; BRK-001, BRK-004 read only). `generated`: the bracket is confirmed (its
+ * matches exist, or the division has moved on to the play-offs or completed). `ready`: the group stage is complete and
+ * the qualifiers are known, so the preview can draw the bracket (a tie or a seed draw may still be open there).
+ * `blocked`: the group stage is complete but the qualifiers cannot make a bracket (too few or not valid).
+ * `waiting`: anything earlier, the groups are still playing or not locked.
+ */
+export function overviewState(
+  stage: string,
+  preview: Pick<BracketPreviewView, 'status' | 'blocker'> | null | undefined,
+  pairCount: number,
+): OverviewState {
+  if (pairCount > 0 || stage === 'playoffs' || stage === 'completed' || preview?.status === 'confirmed') return 'generated';
+  if (stage !== 'group_stage' || !preview) return 'waiting';
+  if (preview.blocker === 'group_stage_incomplete') return 'waiting';
+  // The groups are done but the qualifiers cannot make a bracket (too few, or not valid): the preview says why.
+  if (preview.blocker === 'too_few_qualifiers' || preview.blocker === 'invalid_qualifiers') return 'blocked';
+  return preview.status === 'settled' || preview.status === 'ties_to_settle' || preview.status === 'seed_draw_pending' ? 'ready' : 'waiting';
+}
+
+/** The first-round pairings of a confirmed bracket, in drawing order (the public bracket's first round). */
+export function overviewPairs(
+  rounds: ReadonlyArray<{ round: number; matches: ReadonlyArray<{ id: string; playerA: { name: string } | null; playerB: { name: string } | null }> }>,
+): OverviewPair[] {
+  const first = [...rounds].sort((a, b) => a.round - b.round)[0];
+  if (!first) return [];
+  return first.matches.map((m, i) => ({ id: m.id, number: i + 1, playerA: m.playerA?.name ?? null, playerB: m.playerB?.name ?? null }));
+}

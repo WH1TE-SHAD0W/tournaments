@@ -31,3 +31,4 @@ export * from './bracketPreview.js';
 export * from './groupStage.js';
 export * from './sides.js';
 export * from './bracketDraw.js';
+export * from './tableOrder.js';

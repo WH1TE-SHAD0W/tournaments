@@ -297,5 +297,29 @@
     "swapDone": "Nasadenie je vymenené. Zmena sa zapísala do záznamu zmien.",
     "locked": "Pavúk je zamknutý: niektorý jeho zápas sa už začal alebo skončil. Nasadenie už nemožno meniť.",
     "dialogFinal": "Režim potom už nemožno zmeniť. Nasadenie možno vymeniť, kým sa nezačne žiadny zápas pavúka."
+  },
+  "overview": {
+    "regionLabel": "Kategórie v play-off",
+    "empty": "Zatiaľ nie sú žiadne kategórie.",
+    "loading": "Načítavam kategórie…",
+    "failed": "Prehľad pavúkov sa nepodarilo načítať.",
+    "state": {
+      "generated": "Vygenerované",
+      "ready": "Pripravené",
+      "waiting": "Čaká na skupiny",
+      "blocked": "Nedá sa vygenerovať"
+    },
+    "readyText": "Všetky skupiny sú dokončené. Môžete vygenerovať vyraďovací pavúk.",
+    "waitingText": "Dokončite všetky zápasy v skupinách, aby sa odomklo generovanie pavúka.",
+    "blockedText": "Skupiny sú dokončené, ale z postupujúcich sa pavúk zatiaľ nedá vytvoriť. Dôvod nájdete v náhľade pavúka.",
+    "generatedText": "Pavúk je potvrdený. Dvojice sa ukážu, keď budú známe.",
+    "pairsFailed": "Dvojice pavúka sa nepodarilo načítať.",
+    "pair": "Zápas {{number}}",
+    "versus": "vs",
+    "unknown": "Zatiaľ neznámy",
+    "openGroups": "Otvoriť skupiny",
+    "openBracket": "Otvoriť pavúk",
+    "openGroupsLabel": "Otvoriť skupiny kategórie {{name}}",
+    "openBracketLabel": "Otvoriť pavúk kategórie {{name}}"
   }
 }

@@ -29,6 +29,9 @@ export interface PlayerMembership {
   id: string;
   divisionId: string | null;
   status: string;
+  /** Admin-only fields for the age timeline's histogram (#1111); never shown per player there, only counted. */
+  age: number | null;
+  sex: string | null;
 }
 
 /** The players of one division as this screen counts them. */
@@ -59,7 +62,7 @@ export function hasLockedGroups(division: Pick<AdminDivision, 'stage'>): boolean
 }
 
 /** Members of each division, in the server's order (name order). Withdrawn players count only in `everyone`. */
-export function membersByDivision(players: readonly PlayerMembership[]): Map<string, DivisionMembers> {
+export function membersByDivision(players: readonly Pick<PlayerMembership, 'id' | 'divisionId' | 'status'>[]): Map<string, DivisionMembers> {
   const map = new Map<string, DivisionMembers>();
   for (const player of players) {
     if (player.divisionId === null) continue;
@@ -180,4 +183,9 @@ export function ruleChange(typed: RuleValues, seen: RuleValues): RuleChange {
  */
 export function isSmallChoiceRefusal(error: unknown): boolean {
   return error instanceof RpcError && error.status === 409 && error.code === 'INVALID_STATE' && error.field === 'smallDivisionChoice';
+}
+
+/** The id of a division's card: the age timeline's blocks take the admin there (#1111). */
+export function divisionCardId(divisionId: string): string {
+  return `division-card-${divisionId}`;
 }

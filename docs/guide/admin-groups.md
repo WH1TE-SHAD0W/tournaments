@@ -2,7 +2,7 @@
 
 For drawing the groups, placing and pinning players before the draw (DIV-006), moving and swapping players between
 the groups of one division (DIV-007), and for locking the groups and reading the schedule (DIV-008). Open it from
-**Skupiny**, then pick the division in the **Kategória** list.
+**Skupiny**, then pick the division in the **Kategória** list. **Otvoriť skupiny** on a division card of the **Pavúk** section opens the board on that division (`?division=<division>`).
 
 ## Small divisions (under 6 players)
 - When a division has fewer than 6 active players, the board shows **Malá kategória** with two choices:

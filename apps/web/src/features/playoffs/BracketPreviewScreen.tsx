@@ -42,10 +42,19 @@ const MODES: readonly BracketMode[] = ['byes', 'play_in'];
  * confirmed, the final placings and completing the division follow it (BRK-006 item 1, FinalPlacingsPanel). While the
  * group stage is not complete, the unplayed group matches can be forced (BRK-001 item 2, UnplayedMatchesPanel).
  */
-export function BracketPreviewScreen() {
+export function BracketPreviewScreen({
+  division: shownDivision,
+  onChooseDivision,
+}: {
+  /** The division to show (the bracket section's `?division=`, #1118); the screen's own choice when not given. */
+  division?: string | null;
+  onChooseDivision?: (divisionId: string) => void;
+} = {}) {
   const { t } = useTranslation('playoffs');
   const queryClient = useQueryClient();
-  const [chosenDivision, setChosenDivision] = useState<string | null>(null);
+  const [ownChoice, setOwnChoice] = useState<string | null>(null);
+  const chosenDivision = shownDivision !== undefined ? shownDivision : ownChoice;
+  const setChosenDivision = (id: string) => (onChooseDivision ? onChooseDivision(id) : setOwnChoice(id));
 
   const divisionsQuery = useQuery({ queryKey: adminKey('divisions'), queryFn: () => fetchDivisions(queryClient) });
   const divisions = divisionsQuery.data ?? [];
@@ -53,7 +62,7 @@ export function BracketPreviewScreen() {
   const division = divisions.find((d) => d.id === divisionId);
 
   return (
-    <div className="admin-screen-content bracket-screen">
+    <div id="bracket-preview" tabIndex={-1} className="admin-screen-content bracket-screen outline-none">
       <section className="admin-bracket-toolbar">
         <div>
           <span className="admin-muted-count">{t('preview.toolbarCount')}</span>
@@ -133,6 +142,11 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
   const qualifiersQuery = useQuery({ queryKey: qualifiersKey(divisionId), queryFn: () => fetchQualifiers(queryClient, divisionId) });
   const previewQuery = useQuery({ queryKey: previewKey(divisionId), queryFn: () => fetchBracketPreview(queryClient, divisionId) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', divisionId) });
+  // A confirmed bracket also changes the division cards above (#1118): their pairings and the division's stage.
+  const refreshCards = () => {
+    void queryClient.invalidateQueries({ queryKey: adminKey('playoffs', 'overview') });
+    void queryClient.invalidateQueries({ queryKey: adminKey('divisions') });
+  };
 
   const confirmMutation = useMutation({
     mutationFn: (input: { mode: BracketMode; version: string }) => confirmBracket(queryClient, divisionId, input),
@@ -140,6 +154,7 @@ function DivisionPreview({ divisionId, divisionName }: { divisionId: string; div
       setConfirmOpen(false);
       setNotice({ tone: 'ok', text: t('confirm.done') });
       refresh();
+      refreshCards();
     },
     onError: (error) => {
       // A lost answer keeps the dialog open, so the same confirmation is sent again with the same request id.

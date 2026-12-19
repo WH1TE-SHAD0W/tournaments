@@ -301,5 +301,39 @@
     "saving": "Ukladá sa…",
     "straightHint": "Rovno do pavúka: bez skupín, nasadenie určí žreb. Po spustení kategórie pokračujete v pavúku.",
     "refused": "Pri voľbe Rovno do pavúka sa skupiny nevytvárajú. Kategóriu spustite a nasadenie vylosujte v pavúku, alebo vyberte Jedna skupina."
+  },
+  "timeline": {
+    "label": "Časová os veku",
+    "maxAge": "Max. vek",
+    "laneMen": "Muži",
+    "laneWomen": "Ženy",
+    "lane": {
+      "all": "Všetci",
+      "M": "Muži",
+      "F": "Ženy"
+    },
+    "sexShort": {
+      "any": "Všetci",
+      "male": "M",
+      "female": "Ž"
+    },
+    "range": "{{min}}–{{max}}",
+    "rangeOpen": "{{min}}–{{max}}+",
+    "countShare": "{{players}}, {{pct}} % hráčov",
+    "countUnknown": "Počet hráčov nie je k dispozícii",
+    "locked": "kategória už začala, je zamknutá",
+    "gap": "Medzera (nepriradení): vek {{min}}–{{max}}, {{lane}}",
+    "tooltip": {
+      "age": "Vek {{age}}",
+      "sexes": "Muži / Ženy",
+      "sexCounts": "{{men}} M · {{women}} Ž",
+      "cumulative": "Kumulatívne",
+      "cumulativeValue": "{{count}} / {{total}} ({{pct}} %)",
+      "gap": "Medzera (nepriradení)",
+      "ageOpen": "Vek {{age}}+"
+    },
+    "pct": "{{pct}} %",
+    "track": "Vekové rozloženie hráčov. Šípkami vľavo a vpravo zvolíte vek.",
+    "small": "málo hráčov na skupinovú fázu"
   }
 }
