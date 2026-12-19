@@ -1,11 +1,14 @@
 /* The age timeline (#1111), ported from the turnajový manažér design (index.css: .timeline-gap-pattern) with the
    design's hex colours replaced by theme variables. A block's colour is set per block in --block-colour. */
+/* The track lets the drag readout and the M/Ž seam stick out above and below, but clips sideways, so an outer edge
+   handle never widens the page. */
+.age-timeline-track { overflow-x: clip; overflow-y: visible; }
 .age-timeline-hairline { background: color-mix(in srgb, var(--border), transparent 45%); }
 .age-timeline-bar { background: linear-gradient(to top, color-mix(in srgb, var(--primary), transparent 78%), color-mix(in srgb, var(--foreground), transparent 86%)); }
 .age-timeline-bar-hover { background: color-mix(in srgb, var(--primary), transparent 28%); }
 .age-timeline-crosshair { background: color-mix(in srgb, var(--foreground), transparent 65%); }
 .age-timeline-accent { color: var(--accent-text); }
-.age-timeline-warning-text { color: var(--warning); }
+.age-timeline-warning-text { color: color-mix(in srgb, var(--warning), var(--foreground) 35%); }
 
 .age-timeline-gap {
   border-color: color-mix(in srgb, var(--warning), transparent 50%);
@@ -17,7 +20,7 @@
     color-mix(in srgb, var(--warning), transparent 98.5%) 10px
   );
 }
-.age-timeline-gap-text { color: var(--warning); }
+.age-timeline-gap-text { color: color-mix(in srgb, var(--warning), var(--foreground) 35%); }
 
 .age-timeline-block {
   min-height: 44px;
@@ -27,7 +30,6 @@
 }
 .age-timeline-block:hover,
 .age-timeline-block:focus-visible {
-  z-index: 20;
   border-color: color-mix(in srgb, var(--block-colour), transparent 8%);
   background: color-mix(in srgb, var(--block-colour), transparent 76%);
 }
@@ -38,6 +40,96 @@
 .age-timeline-share-track { background: color-mix(in srgb, var(--background), transparent 65%); }
 .age-timeline-share { background: var(--block-colour); }
 
+/* Editing on the track (#1112). The block itself is not a button any more: a full-size button inside it opens the card,
+   and the split chips, seam buttons and edge handles sit on top of it. */
+.age-timeline-block-main { background: transparent; border: 0; padding: 0; }
+.age-timeline-block-main:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* Blocks set no z-index, so they make no stacking context: the seam buttons (z 50 and 40) sit above every block's edge
+   handles (z 30), and a gap button (z 35) above the neighbours' handles. */
+.age-timeline-block:focus-within,
+.age-timeline-block-active {
+  border-color: color-mix(in srgb, var(--block-colour), transparent 8%);
+  background: color-mix(in srgb, var(--block-colour), transparent 76%);
+}
+
+/* The chips, seams and edge lines show on hover or keyboard focus (as in the design); on a touch screen they always show,
+   so nothing is hover-only. Each control's hit area is grown to 44 px with an invisible ::after. */
+.age-timeline-actions,
+.age-timeline-seam { opacity: 0; transition: opacity 150ms; }
+.age-timeline-block:hover .age-timeline-actions,
+.age-timeline-block:focus-within .age-timeline-actions,
+.age-timeline-block:hover .age-timeline-seam,
+.age-timeline-block:focus-within .age-timeline-seam { opacity: 1; }
+@media (hover: none) {
+  .age-timeline-actions,
+  .age-timeline-seam { opacity: 1; }
+}
+.age-timeline-chip,
+.age-timeline-seam { position: relative; height: 24px; color: var(--foreground); }
+.age-timeline-chip::after,
+.age-timeline-seam::after { content: ''; position: absolute; inset: -10px; }
+.age-timeline-chip {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--background), transparent 5%);
+}
+.age-timeline-chip:hover,
+.age-timeline-chip:focus-visible { border-color: var(--primary); color: var(--accent-text); }
+.age-timeline-seam {
+  position: absolute;
+  border-color: color-mix(in srgb, var(--primary), transparent 20%);
+  color: var(--accent-text);
+  background: var(--background);
+}
+.age-timeline-seam:hover,
+.age-timeline-seam:focus-visible { color: var(--primary-foreground); background: var(--primary); }
+.age-timeline-seam-below { bottom: -18px; }
+.age-timeline-seam-above { top: -18px; }
+.age-timeline-seam-age { right: -13px; width: 24px; }
+
+/* Edge handles: a 2 px line in a hit area centred on the edge: 16 px with a mouse (as narrow as the design's 13 px, so
+   the block stays clickable), 44 px on a touch screen. */
+.age-timeline-edge { width: 16px; }
+.age-timeline-edge-left { left: -8px; }
+.age-timeline-edge-right { right: -8px; }
+@media (pointer: coarse) {
+  .age-timeline-edge { width: 44px; }
+  .age-timeline-edge-left { left: -22px; }
+  .age-timeline-edge-right { right: -22px; }
+}
+[aria-disabled='true'].age-timeline-edge,
+[aria-disabled='true'].age-timeline-chip,
+[aria-disabled='true'].age-timeline-seam { cursor: progress; }
+.age-timeline-edge:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 4px; }
+.age-timeline-edge-line { opacity: 0; background: color-mix(in srgb, var(--foreground), transparent 40%); transition: opacity 100ms; }
+.age-timeline-block:hover .age-timeline-edge-line,
+.age-timeline-edge:focus-visible .age-timeline-edge-line { opacity: 1; }
+@media (hover: none) {
+  .age-timeline-edge-line { opacity: 1; }
+}
+.age-timeline-edge-line-active { opacity: 1; background: var(--primary); }
+
+/* The snap line and live readout of a dragged edge (in the runway above the track). */
+.age-timeline-snap { background: var(--primary); }
+.age-timeline-readout { border-color: color-mix(in srgb, var(--primary), transparent 20%); background: var(--surface); }
+
+.age-timeline-gap-button { cursor: pointer; }
+.age-timeline-gap-button:hover,
+.age-timeline-gap-button:focus-visible { border-color: var(--primary); background-color: color-mix(in srgb, var(--primary), transparent 88%); }
+.age-timeline-gap-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.age-timeline-fix {
+  border-color: color-mix(in srgb, var(--warning), transparent 60%);
+  /* Mixed toward the text colour so it reads at 4.5:1 or more in both themes (the light theme's warning alone does not). */
+  color: color-mix(in srgb, var(--warning), var(--foreground) 35%);
+  background: color-mix(in srgb, var(--warning), transparent 90%);
+}
+.age-timeline-fix:hover { background: color-mix(in srgb, var(--warning), transparent 80%); }
+.age-timeline-fix:disabled { cursor: not-allowed; opacity: .5; }
+.age-timeline-note { margin: 4px 0 0; color: color-mix(in srgb, var(--warning), var(--foreground) 35%); }
+
 @media (prefers-reduced-motion: reduce) {
-  .age-timeline-block { transition: none; }
+  .age-timeline-block,
+  .age-timeline-actions,
+  .age-timeline-seam,
+  .age-timeline-edge-line { transition: none; }
 }

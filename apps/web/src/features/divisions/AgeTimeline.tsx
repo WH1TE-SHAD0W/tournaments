@@ -1,7 +1,7 @@
 import './age-timeline.css';
 
-import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { CircleAlert, Lock, SlidersHorizontal } from 'lucide-react';
+import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { AlertTriangle, CircleAlert, Columns2, Combine, GitMerge, Lock, Plus, Rows2, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isTooSmall, type AdminDivision } from './divisions-model';
 import {
@@ -18,9 +18,24 @@ import {
   placeBlocks,
   sharePercent,
   usesDualLanes,
+  type AgeSegment,
   type Lane,
   type TimelinePlayer,
 } from './timeline-model';
+import { applyRanges, closeGaps, linkedEdgeMove, rightAgeNeighbour, sexPartner, type EdgeSide, type RangeChange } from './timeline-edit-model';
+
+/** What the screen does with an edit made on the timeline (#1112); every call saves through the divisions API. */
+export interface TimelineEditing {
+  /** A save is running: nothing else can be edited until it ends. */
+  busy: boolean;
+  onRanges: (changes: RangeChange[]) => void;
+  onGap: (gap: AgeSegment) => void;
+  onSplitAge: (divisionId: string, axisMax: number) => void;
+  onSplitSex: (divisionId: string) => void;
+  onMergeAge: (leftId: string, rightId: string) => void;
+  onMergeSex: (divisionId: string, partnerId: string) => void;
+  onCloseGaps: (changes: RangeChange[]) => void;
+}
 
 interface AgeTimelineProps {
   /** The divisions in the screen's order; a division's place in it gives its colour. */
@@ -33,11 +48,15 @@ interface AgeTimelineProps {
   activeTotal: number;
   /** Clicking a block takes the admin to the division's card. */
   onSelect: (divisionId: string) => void;
+  /** Editing on the track; without it the timeline only shows. */
+  edit?: TimelineEditing;
 }
 
 /** The tooltip's width (the design's w-56) and how far it stays from the crosshair (owner's note on #1104: about 20 px). */
 const TOOLTIP_WIDTH = 224;
 const TOOLTIP_GAP = 20;
+/** Pixels a handle must move before it counts as a drag (a tap saves nothing). */
+const DRAG_THRESHOLD = 4;
 
 /** Vertical place of a lane in the track (design: 10 px padding, a 12 px gap between the two rows). */
 function laneStyle(lane: Lane, dual: boolean): CSSProperties {
@@ -49,19 +68,28 @@ function laneStyle(lane: Lane, dual: boolean): CSSProperties {
  * The age timeline of the Kategórie screen (#1111; DIV-001, DIV-002 items 1 and 4, DIV-003), ported from the
  * turnajový manažér design (`App.tsx`, the `#timeline` section): a track with hairlines and ticks, one block per
  * division, the age histogram and density line of the active players, Muži / Ženy lanes, a hover crosshair with a
- * tooltip, hatched gaps and the view-only max-age select. Editing on the track comes with #1112 and #1114.
+ * tooltip, hatched gaps and the view-only max-age select. With `edit` (#1112) the admin drags edges (linked mode), splits,
+ * merges at the seams, creates a division in a gap and closes the gaps; free mode comes with #1114.
  */
-export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect }: AgeTimelineProps) {
+export function AgeTimeline({ divisions: saved, players, countOf, activeTotal, onSelect, edit }: AgeTimelineProps) {
   const { t } = useTranslation('divisions');
   const [maxAge, setMaxAge] = useState<number>(DEFAULT_MAX_AGE);
   // The age under the pointer (or chosen with the arrow keys) and the lane it is on: with two rows the tooltip names
   // only the divisions of that row's sex.
   const [hover, setHover] = useState<{ age: number; lane: Lane } | null>(null);
   const hoverAge = hover?.age ?? null;
+  // A dragged edge (#1112): the ranges it would save and the edge's age, shown live until the pointer lets go.
+  // `startX` and `moved`: a tap on a handle (no move past a few pixels) saves nothing.
+  const [drag, setDrag] = useState<{ id: string; side: EdgeSide; changes: RangeChange[]; age: number; startX: number; moved: boolean } | null>(null);
+  const [edgeNote, setEdgeNote] = useState<string | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const divisions = useMemo(() => (drag ? applyRanges(saved, drag.changes) : saved), [saved, drag]);
+  const canEdit = edit !== undefined && !edit.busy;
+  const gapFix = useMemo(() => (edit ? closeGaps(saved) : []), [edit, saved]);
   const selectId = useId();
   const gradientId = `${useId()}-density`;
 
-  const colourOf = useMemo(() => new Map(divisions.map((division, index) => [division.id, divisionColour(index)])), [divisions]);
+  const colourOf = useMemo(() => new Map(saved.map((division, index) => [division.id, divisionColour(index)])), [saved]);
   const blocks = useMemo(() => placeBlocks([...divisions], maxAge), [divisions, maxAge]);
   const histogram = useMemo(() => buildHistogram(players ?? [], maxAge), [players, maxAge]);
   const density = useMemo(() => densityPaths(histogram), [histogram]);
@@ -73,7 +101,72 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
   // A range that goes on past the visible axis reads "66–100+" (the design's "+" at the end of the axis).
   const rangeText = (min: number, max: number) => (max > maxAge ? t('timeline.rangeOpen', { min, max: maxAge }) : t('timeline.range', { min, max }));
 
+  // A dragged edge snaps to the age boundary nearest the pointer: a left edge takes the age after it as its lower age,
+  // a right edge the age before it as its upper age. Both handles of a shared seam therefore give the same result.
+  function edgeTarget(clientX: number, side: EdgeSide): number {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return 0;
+    const boundary = Math.min(maxAge + 1, Math.max(0, Math.round(((clientX - rect.left) / rect.width) * (maxAge + 1))));
+    return side === 'left' ? boundary : boundary - 1;
+  }
+
+  // An edge is dragged with the pointer captured on its handle; the save happens once, when the pointer lets go.
+  function startDrag(event: PointerEvent<HTMLDivElement>, id: string, side: EdgeSide) {
+    if (!canEdit) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const division = saved.find((d) => d.id === id)!;
+    setHover(null);
+    setEdgeNote(null);
+    setDrag({ id, side, changes: [], age: side === 'left' ? division.minAge : Math.min(division.maxAge, maxAge), startX: event.clientX, moved: false });
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!drag) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_THRESHOLD) return;
+    const move = linkedEdgeMove(saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
+    if (!move) return;
+    if (move.locked) {
+      setEdgeNote(t('timeline.edit.lockedEdge'));
+      return;
+    }
+    setDrag({ ...drag, changes: move.changes, age: move.age, moved: true });
+  }
+
+  // The release is read again from where the pointer lets go, so a last move not yet drawn is not lost.
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!drag) return;
+    const moved = drag.moved || Math.abs(event.clientX - drag.startX) >= DRAG_THRESHOLD;
+    if (!moved) {
+      setDrag(null);
+      return;
+    }
+    const move = linkedEdgeMove(saved, drag.id, drag.side, edgeTarget(event.clientX, drag.side), maxAge);
+    setDrag(null);
+    if (move && !move.locked && move.changes.length > 0) edit?.onRanges(move.changes);
+  }
+
+  // DIV-001 item 4 with the keyboard: the arrow keys move a focused edge by one year, saved at once.
+  function edgeKey(event: KeyboardEvent<HTMLDivElement>, id: string, side: EdgeSide) {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    if (!canEdit) return;
+    const division = saved.find((d) => d.id === id)!;
+    const from = side === 'left' ? division.minAge : Math.min(division.maxAge, maxAge);
+    const move = linkedEdgeMove(saved, id, side, from + step, maxAge);
+    if (!move) return;
+    if (move.locked) {
+      setEdgeNote(t('timeline.edit.lockedEdge'));
+      return;
+    }
+    setEdgeNote(null);
+    if (move.changes.length > 0) edit?.onRanges(move.changes);
+  }
+
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (drag) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const lane: Lane = !dual ? 'all' : event.clientY - rect.top < rect.height / 2 ? 'M' : 'F';
     setHover({ age: ageAtPointer(event.clientX - rect.left, rect.width, maxAge), lane });
@@ -101,6 +194,17 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
   return (
     <section className="age-timeline rounded-lg border border-border bg-card p-4 sm:p-6" aria-label={t('timeline.label')}>
       <div className="mb-1 flex flex-wrap items-center justify-end gap-2.5">
+        {edit && gapFix.length > 0 && (
+          <button
+            type="button"
+            onClick={() => edit?.onCloseGaps(gapFix)}
+            disabled={!canEdit}
+            className="age-timeline-fix inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('timeline.edit.closeGaps')}</span>
+          </button>
+        )}
         <label
           htmlFor={selectId}
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs text-muted-foreground"
@@ -125,6 +229,12 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
         </label>
       </div>
 
+      {edgeNote && (
+        <p className="age-timeline-note text-xs" role="status">
+          {edgeNote}
+        </p>
+      )}
+
       {/* The runway above the track is kept for the drag readout of #1112; on a phone the track scrolls sideways. */}
       <div className="age-timeline-scroll relative overflow-x-auto pb-1 pt-9">
         <div className="min-w-[720px]">
@@ -137,6 +247,7 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
             )}
 
             <div
+              ref={trackRef}
               data-testid="age-timeline-track"
               onPointerMove={onPointerMove}
               onPointerLeave={() => setHover(null)}
@@ -145,7 +256,7 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
               tabIndex={0}
               role="group"
               aria-label={t('timeline.track')}
-              className="relative h-[268px] flex-1 select-none overflow-visible rounded-md border border-border bg-background"
+              className="age-timeline-track relative h-[268px] flex-1 select-none rounded-md border border-border bg-background"
             >
               {ticks.map((tick) =>
                 tick === 0 || tick === maxAge ? null : (
@@ -183,23 +294,45 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
 
               {dual && <div className="age-timeline-hairline pointer-events-none absolute inset-x-0 top-1/2 h-px" />}
 
-              {/* Ages of a sex that no division covers (DIV-002 item 1: those players get no suggestion). */}
+              {/* Ages of a sex that no division covers (DIV-002 item 1: those players get no suggestion); with editing on, a
+                  click creates a division over the gap (#1112). */}
               {gaps.map((gap) => {
                 const label = t('timeline.gap', { min: gap.start, max: gap.end, lane: t(`timeline.lane.${gap.lane}`) });
                 const widthPct = agePercent(gap.end - gap.start + 1, maxAge);
-                return (
-                  <div
-                    key={`gap-${gap.lane}-${gap.start}`}
-                    data-testid="age-timeline-gap"
-                    className="age-timeline-gap pointer-events-none absolute z-[5] flex flex-col items-center justify-center gap-1 overflow-hidden rounded border border-dashed"
-                    style={{ left: `calc(${agePercent(gap.start, maxAge)}% + 1px)`, width: `calc(${widthPct}% - 2px)`, ...laneStyle(gap.lane, dual) }}
-                  >
+                const style = { left: `calc(${agePercent(gap.start, maxAge)}% + 1px)`, width: `calc(${widthPct}% - 2px)`, ...laneStyle(gap.lane, dual) };
+                const content = (
+                  <>
+                    {canEdit && (
+                      <span className="age-timeline-gap-text inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold" aria-hidden="true">
+                        <Plus className="h-3 w-3 shrink-0" />
+                        {widthPct >= 11 && <span>{t('timeline.edit.newShort')}</span>}
+                      </span>
+                    )}
                     {widthPct >= 6 && (
                       <span className="age-timeline-gap-text truncate px-1 font-mono text-[10px] font-medium tabular-nums" aria-hidden="true">
                         {t('timeline.range', { min: gap.start, max: gap.end })}
                       </span>
                     )}
                     <span className="sr-only">{label}</span>
+                  </>
+                );
+                // A gap button sits above the neighbours' edge handles (which keep their inner half), so a narrow gap stays clickable.
+                const className = 'age-timeline-gap absolute z-[35] flex flex-col items-center justify-center gap-1 overflow-hidden rounded border border-dashed';
+                return canEdit ? (
+                  <button
+                    key={`gap-${gap.lane}-${gap.start}`}
+                    type="button"
+                    data-testid="age-timeline-gap"
+                    aria-label={t('timeline.edit.createInGap', { name: label })}
+                    onClick={() => edit?.onGap(gap)}
+                    className={`${className} age-timeline-gap-button`}
+                    style={style}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={`gap-${gap.lane}-${gap.start}`} data-testid="age-timeline-gap" className={`${className} pointer-events-none`} style={style}>
+                    {content}
                   </div>
                 );
               })}
@@ -224,16 +357,24 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
                 ]
                   .filter(Boolean)
                   .join(', ');
+                // Editing (#1112): only a division still in the pool (DIV-003), and nothing while a save runs or an edge moves.
+                const source = saved.find((d) => d.id === division.id)!;
+                // The controls stay in place while a save runs (so the keyboard focus is kept); they only ignore input then.
+                const editable = edit !== undefined && !block.locked;
+                const dragging = drag?.id === division.id;
+                const actions = editable && drag === null;
+                const neighbour = actions ? rightAgeNeighbour(saved, source) : null;
+                // One M/Ž seam button per pair, drawn from the men's block (it sits in the gap between the two rows).
+                const partner = actions && dual && division.sexRule === 'male' && block.widthPct >= 8 ? sexPartner(saved, source) : null;
+                const canSplitAge = actions && division.minAge < division.maxAge && division.minAge < maxAge;
+                const canSplitSex = actions && division.sexRule === 'any';
                 return (
-                  <button
+                  <div
                     key={division.id}
-                    type="button"
                     data-testid={`age-timeline-block-${division.id}`}
                     data-locked={block.locked ? 'true' : undefined}
                     data-small={small ? 'true' : undefined}
-                    aria-label={label}
-                    onClick={() => onSelect(division.id)}
-                    className={`age-timeline-block group absolute z-10 flex flex-col justify-between overflow-hidden rounded-md border text-left ${block.locked ? 'age-timeline-block-locked' : ''}`}
+                    className={`age-timeline-block group absolute rounded-md border ${block.locked ? 'age-timeline-block-locked' : ''} ${dragging ? 'age-timeline-block-active' : ''}`}
                     style={{
                       left: `calc(${block.leftPct}% + 1px)`,
                       width: `calc(${block.widthPct}% - 2px)`,
@@ -241,8 +382,9 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
                       ['--block-colour' as string]: colour,
                     }}
                   >
-                    <div className="flex h-full w-full flex-col justify-between overflow-hidden px-3 py-2" aria-hidden="true">
-                      <div className="flex items-start justify-between gap-2">
+                    <button type="button" aria-label={label} onClick={() => onSelect(division.id)} className="age-timeline-block-main absolute inset-0 rounded-md" />
+                    <div className="pointer-events-none relative flex h-full w-full flex-col justify-between overflow-hidden px-3 py-2">
+                      <div className="flex items-start justify-between gap-2" aria-hidden="true">
                         <div className="min-w-0">
                           {!tiny && (
                             <div className="flex items-center gap-1.5">
@@ -262,23 +404,124 @@ export function AgeTimeline({ divisions, players, countOf, activeTotal, onSelect
                         )}
                       </div>
                       {!tiny && (
-                        <div className="age-timeline-share-track h-[3px] w-full overflow-hidden rounded-full">
-                          <div className="age-timeline-share h-full rounded-full" style={{ width: `${Math.min(100, (pct ?? 0) * 2.2)}%` }} />
+                        <div className="space-y-1.5">
+                          {block.widthPct >= 8 && (canSplitAge || canSplitSex) && (
+                            <div className="age-timeline-actions pointer-events-auto flex items-center justify-center gap-1.5">
+                              {canSplitSex && (
+                                <button
+                                  type="button"
+                                  title={t('timeline.edit.splitSexTitle')}
+                                  aria-label={t('timeline.edit.splitSexLabel', { name: division.name })}
+                                  aria-disabled={canEdit ? undefined : true}
+                                  onClick={() => canEdit && edit?.onSplitSex(division.id)}
+                                  className="age-timeline-chip inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold"
+                                >
+                                  <Rows2 className="age-timeline-accent h-3 w-3 shrink-0" aria-hidden="true" />
+                                  {block.widthPct >= 22 && <span aria-hidden="true">{t('timeline.edit.splitSex')}</span>}
+                                </button>
+                              )}
+                              {canSplitAge && (
+                                <button
+                                  type="button"
+                                  title={t('timeline.edit.splitAgeTitle')}
+                                  aria-label={t('timeline.edit.splitAgeLabel', { name: division.name })}
+                                  aria-disabled={canEdit ? undefined : true}
+                                  onClick={() => canEdit && edit?.onSplitAge(division.id, maxAge)}
+                                  className="age-timeline-chip inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold"
+                                >
+                                  <Columns2 className="age-timeline-accent h-3 w-3 shrink-0" aria-hidden="true" />
+                                  {(division.sexRule === 'any' ? block.widthPct >= 22 : block.widthPct >= 14) && (
+                                    <span aria-hidden="true">{t('timeline.edit.splitAge')}</span>
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          <div className="age-timeline-share-track h-[3px] w-full overflow-hidden rounded-full" aria-hidden="true">
+                            <div className="age-timeline-share h-full rounded-full" style={{ width: `${Math.min(100, (pct ?? 0) * 2.2)}%` }} />
+                          </div>
                         </div>
                       )}
                     </div>
-                  </button>
+
+                    {partner && (
+                      <button
+                        type="button"
+                        title={t('timeline.edit.mergeSexTitle')}
+                        aria-label={t('timeline.edit.mergeSexLabel', { a: division.name, b: partner.name })}
+                        aria-disabled={canEdit ? undefined : true}
+                        onClick={() => canEdit && edit?.onMergeSex(division.id, partner.id)}
+                        className={`age-timeline-seam absolute left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded border px-2 text-[10px] font-semibold ${
+                          division.sexRule === 'male' ? 'age-timeline-seam-below' : 'age-timeline-seam-above'
+                        }`}
+                      >
+                        <Combine className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        {block.widthPct >= 14 && <span aria-hidden="true">{t('timeline.edit.mergeSex')}</span>}
+                      </button>
+                    )}
+
+                    {neighbour && (
+                      <button
+                        type="button"
+                        title={t('timeline.edit.mergeAgeTitle')}
+                        aria-label={t('timeline.edit.mergeAgeLabel', { a: division.name, b: neighbour.name })}
+                        aria-disabled={canEdit ? undefined : true}
+                        onClick={() => canEdit && edit?.onMergeAge(division.id, neighbour.id)}
+                        className="age-timeline-seam age-timeline-seam-age absolute top-1/2 z-50 inline-flex -translate-y-1/2 items-center justify-center rounded-full border"
+                      >
+                        <GitMerge className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    )}
+
+                    {editable &&
+                      (['left', 'right'] as const).map((side) => (
+                        <div
+                          key={side}
+                          role="slider"
+                          tabIndex={0}
+                          data-testid={`age-timeline-edge-${division.id}-${side}`}
+                          aria-label={t(side === 'left' ? 'timeline.edit.edgeMin' : 'timeline.edit.edgeMax', { name: division.name })}
+                          aria-valuemin={side === 'left' ? 0 : division.minAge}
+                          aria-valuemax={side === 'left' ? division.maxAge : Math.max(maxAge, division.maxAge)}
+                          aria-valuenow={side === 'left' ? division.minAge : division.maxAge}
+                          aria-disabled={canEdit ? undefined : true}
+                          onPointerDown={(event) => startDrag(event, division.id, side)}
+                          onPointerMove={moveDrag}
+                          onPointerUp={endDrag}
+                          onPointerCancel={() => setDrag(null)}
+                          onKeyDown={(event) => edgeKey(event, division.id, side)}
+                          className={`age-timeline-edge absolute bottom-0 top-0 z-30 flex cursor-ew-resize touch-none items-center justify-center ${
+                            side === 'left' ? 'age-timeline-edge-left' : 'age-timeline-edge-right'
+                          }`}
+                        >
+                          <div className={`age-timeline-edge-line h-full w-[2px] ${dragging && drag?.side === side ? 'age-timeline-edge-line-active' : ''}`} />
+                        </div>
+                      ))}
+                  </div>
                 );
               })}
 
-              {hoverAge !== null && hoveredBin && (
+              {drag && (
+                <div className="age-timeline-snap pointer-events-none absolute bottom-0 top-0 z-[60] w-[2px]" style={{ left: `${agePercent(drag.side === 'left' ? drag.age : drag.age + 1, maxAge)}%` }}>
+                  <div
+                    data-testid="age-timeline-readout"
+                    className={`age-timeline-readout absolute -top-[30px] whitespace-nowrap rounded border px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-foreground shadow-lg ${
+                      drag.age < 8 ? 'left-0' : drag.age > maxAge - 8 ? 'right-0' : 'left-1/2 -translate-x-1/2'
+                    }`}
+                  >
+                    {t('timeline.edit.readout', { age: drag.age })}
+                  </div>
+                </div>
+              )}
+
+              {hoverAge !== null && hoveredBin && !drag && (
                 <>
-                  <div className="age-timeline-crosshair pointer-events-none absolute bottom-0 top-0 z-30 w-px" style={{ left: `${hoverPct}%` }} />
+                  <div className="age-timeline-crosshair pointer-events-none absolute bottom-0 top-0 z-[60] w-px" style={{ left: `${hoverPct}%` }} />
                   <div
                     role="tooltip"
                     aria-live="polite"
                     data-testid="age-timeline-tooltip"
-                    className="pointer-events-none absolute top-2.5 z-30 w-56 rounded-md border border-border bg-card px-3 py-2.5 shadow-xl"
+                    className="pointer-events-none absolute top-2.5 z-[60] w-56 rounded-md border border-border bg-card px-3 py-2.5 shadow-xl"
                     style={{
                       left: hoverPct > 64 ? `calc(${hoverPct}% - ${TOOLTIP_WIDTH + TOOLTIP_GAP}px)` : `calc(${hoverPct}% + ${TOOLTIP_GAP}px)`,
                     }}

@@ -3,7 +3,7 @@ import '../admin/admin-dialog.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, Plus, RefreshCw } from 'lucide-react';
+import { CircleAlert, GitMerge, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { adminKey, adminRequest } from '../admin/admin-api';
 import { EmptyState } from '../admin/shared';
@@ -11,9 +11,11 @@ import { RpcError, RpcNetworkError, isNoAnswer, randomRequestId } from '@/lib/rp
 import { translateErrorCode } from '@/lib/i18n';
 import { DivisionCard, type ActionKind } from './DivisionCard';
 import { StageDialog } from './StageDialog';
-import { AgeTimeline } from './AgeTimeline';
+import { AgeTimeline, type TimelineEditing } from './AgeTimeline';
+import { ConfirmDialog } from './ConfirmDialog';
 import { SplitSuggestionCard } from './SplitSuggestionCard';
-import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { createDivision, fetchDivisions, fetchMembership, mergeDivisions, patchDivision, renameDivision, splitDivision, updateDivisionRules, divisionsKey, membershipKey, playersKey } from './divisions-api';
+import { planAgeMerge, planAgeSplit, planGapDivision, planSexMerge, planSexSplit, rangeName, rangeSteps, type EditStep, type NameWords } from './timeline-edit-model';
 import { useStageMove } from './use-stage-move';
 import {
   checkDivisionForm,
@@ -215,7 +217,38 @@ export function DivisionsScreen() {
       if (failure.refresh) await invalidateDivisions();
     },
   });
-  const busy = createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending || ruleMutation.isPending;
+  // Edits made on the age timeline (#1112): the requests of one edit are sent in order. A refusal or a lost answer part
+  // way through reloads the list, so the screen shows what the server kept.
+  const timelineMutation = useMutation({
+    mutationFn: async (input: { steps: EditStep[]; done: string }) => {
+      for (const [index, step] of input.steps.entries()) {
+        try {
+          await adminRequest(queryClient, () => sendStep(step));
+        } catch (error) {
+          // Steps already saved stay saved (there is no undo on the server): the screen says the edit is half done.
+          throw index > 0 ? new PartialEdit(error) : error;
+        }
+      }
+    },
+    onSuccess: (_data, input) => {
+      setPendingMerge(null);
+      return succeeded(input.done, true);
+    },
+    onError: async (error) => {
+      setPendingMerge(null);
+      if (error instanceof PartialEdit) {
+        const { key, code } = failureOf(error.cause);
+        setNotice({ tone: 'error', text: `${t('timeline.edit.partial')} ${key ? t(key) : translateErrorCode(code ?? 'INTERNAL_ERROR')}` });
+        await invalidateDivisions();
+        void queryClient.invalidateQueries({ queryKey: playersKey });
+        return;
+      }
+      await showFailure({ ...failureOf(error), refresh: true });
+    },
+  });
+  const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+  const busy =
+    createMutation.isPending || renameMutation.isPending || splitMutation.isPending || mergeMutation.isPending || ruleMutation.isPending || timelineMutation.isPending;
 
   // Focus goes back once the form has closed and no request is running: to the opener, or to the list when the
   // opener has gone (a merge removes its source).
@@ -243,6 +276,77 @@ export function DivisionsScreen() {
   const countKnown = (id: string) => membersLoaded && !settlingNow(id);
   const activeTotal = divisions.reduce((sum, division) => sum + (countKnown(division.id) ? members.get(division.id)?.active ?? 0 : 0), 0);
 
+
+  const words: NameWords = {
+    men: t('timeline.names.men'),
+    women: t('timeline.names.women'),
+    division: t('timeline.names.division'),
+    mixed: t('timeline.names.mixed'),
+  };
+  const byId = (id: string) => divisions.find((division) => division.id === id);
+  const runEdit = (steps: EditStep[] | null, done: string) => {
+    if (!steps || steps.length === 0) return;
+    setNotice(null);
+    timelineMutation.mutate({ steps, done });
+  };
+  /** A merge from the timeline is confirmed first: it moves every player and removes a division (no undo). */
+  const askMerge = (steps: EditStep[] | null, target: AdminDivision, source: AdminDivision) => {
+    if (!steps) return;
+    const patch = steps.find((step): step is EditStep & { kind: 'patch' } => step.kind === 'patch');
+    const change = patch?.change ?? {};
+    setNotice(null);
+    setPendingMerge({
+      steps,
+      source: source.name,
+      target: target.name,
+      name: change.name ?? target.name,
+      range: rangeName(change.minAge ?? target.minAge, change.maxAge ?? target.maxAge),
+      sexRule: change.sexRule ?? target.sexRule,
+    });
+  };
+  // A split moves players by age or sex, so editing waits until the players are loaded and current.
+  const timelineEdit: TimelineEditing | undefined =
+    membersLoaded && !membershipQuery.isError && !anySettling
+      ? {
+          busy,
+          onRanges: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.ranges')),
+          onGap: (gap) => {
+            const step = planGapDivision(divisions, gap, words, newDivisionId());
+            runEdit([step], t('timeline.edit.saved.created', { name: step.kind === 'create' ? step.input.name : '' }));
+          },
+          onSplitAge: (id, axisMax) => {
+            const source = byId(id);
+            if (!source) return;
+            const steps = planAgeSplit(divisions, source, membershipQuery.data ?? [], axisMax, newDivisionId());
+            runEdit(steps, splitDone(steps, source));
+          },
+          onSplitSex: (id) => {
+            const source = byId(id);
+            if (!source) return;
+            const steps = planSexSplit(divisions, source, membershipQuery.data ?? [], words, newDivisionId());
+            runEdit(steps, splitDone(steps, source));
+          },
+          onMergeAge: (leftId, rightId) => {
+            const left = byId(leftId);
+            const right = byId(rightId);
+            if (left && right) askMerge(planAgeMerge(divisions, left, right, words), left, right);
+          },
+          onMergeSex: (id, partnerId) => {
+            const division = byId(id);
+            const partner = byId(partnerId);
+            if (division && partner) askMerge(planSexMerge(divisions, division, partner, words), division, partner);
+          },
+          onCloseGaps: (changes) => runEdit(rangeSteps(divisions, changes), t('timeline.edit.saved.gaps')),
+        }
+      : undefined;
+
+  function splitDone(steps: EditStep[] | null, source: AdminDivision): string {
+    const first = steps?.[0];
+    const patch = steps?.[1];
+    const newName = first?.kind === 'split' ? first.body.newName : first?.kind === 'create' ? first.input.name : '';
+    const sourceName = patch?.kind === 'patch' ? patch.change.name ?? source.name : source.name;
+    return t('timeline.edit.saved.split', { a: sourceName, b: newName });
+  }
 
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -398,6 +502,7 @@ export function DivisionsScreen() {
           players={membersLoaded ? membershipQuery.data : undefined}
           countOf={(id) => (countKnown(id) ? members.get(id)?.active ?? 0 : undefined)}
           activeTotal={(membershipQuery.data ?? []).filter((player) => player.status === 'active').length}
+          edit={timelineEdit}
           onSelect={(id) => {
             const card = document.getElementById(divisionCardId(id));
             card?.scrollIntoView({ block: 'nearest' });
@@ -466,6 +571,24 @@ export function DivisionsScreen() {
         </div>
       )}
 
+      {pendingMerge && (
+        <ConfirmDialog
+          icon={<GitMerge aria-hidden="true" />}
+          title={t('timeline.edit.confirm.mergeTitle')}
+          lines={[
+            t('timeline.edit.confirm.mergeText', { source: pendingMerge.source, target: pendingMerge.target }),
+            t('timeline.edit.confirm.mergeResult', { name: pendingMerge.name, range: pendingMerge.range, sex: t(`screen.sex.${pendingMerge.sexRule}`) }),
+            t('timeline.edit.confirm.noUndo'),
+          ]}
+          confirmLabel={t('timeline.edit.confirm.confirm')}
+          cancelLabel={t('timeline.edit.confirm.cancel')}
+          closeLabel={t('timeline.edit.confirm.close')}
+          busy={timelineMutation.isPending}
+          onCancel={() => setPendingMerge(null)}
+          onConfirm={() => timelineMutation.mutate({ steps: pendingMerge.steps, done: t('timeline.edit.saved.merged', { name: pendingMerge.name }) })}
+        />
+      )}
+
       {stage.stageDialog && stage.stageDivision && (
         <StageDialog
           divisionId={stage.stageDivision.id}
@@ -488,6 +611,42 @@ export function DivisionsScreen() {
 }
 
 const EMPTY_MEMBERS: DivisionMembers = { active: 0, movable: [], everyone: 0 };
+
+/** A timeline edit that failed after some of its requests were saved (#1112). */
+class PartialEdit extends Error {
+  constructor(readonly cause: unknown) {
+    super('partial timeline edit');
+  }
+}
+
+/** A merge from the timeline waiting for the admin's confirmation, with what the dialog says about it. */
+interface PendingMerge {
+  steps: EditStep[];
+  source: string;
+  target: string;
+  name: string;
+  range: string;
+  sexRule: AdminDivision['sexRule'];
+}
+
+/** The id of a division a timeline edit creates (made by the client, as for a create or split on this screen). */
+function newDivisionId(): string {
+  return `div-${randomRequestId()}`;
+}
+
+/** Sends one request of a timeline edit (#1112). */
+async function sendStep(step: EditStep): Promise<unknown> {
+  switch (step.kind) {
+    case 'patch':
+      return patchDivision(step.id, step.change);
+    case 'create':
+      return createDivision(step.id, step.input);
+    case 'split':
+      return splitDivision(step.id, step.body);
+    case 'merge':
+      return mergeDivisions(step.source, step.target);
+  }
+}
 
 /** Text for a failed load (the list of divisions): the same mapping as the actions. */
 function failureText(error: unknown, t: (key: ErrorKey) => string): string {
