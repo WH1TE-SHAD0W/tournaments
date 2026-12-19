@@ -22,6 +22,8 @@ export const publicTournamentSchema = z.strictObject({
   divisions: z.array(publicDivisionSchema),
   /** SCO-009 item 6, ADM-002 item 1: whether the TV card shows the used-timeout icon (on unless the admin turned it off). */
   tvTimeoutIcon: z.boolean(),
+  /** REG-001 item 6: whether the registration window is open (DSH-012 items 6-8, DSH-006 item 3); never a key or hash. */
+  registrationOpen: z.boolean(),
 });
 
 export type PublicTournament = z.infer<typeof publicTournamentSchema>;

@@ -16,19 +16,19 @@ const LAST = ['Horváth', 'Kováčová', 'Novák', 'Szabová', 'Tóth', 'Baláž
 async function openRegistration(db: Awaited<ReturnType<typeof createTestDatabase>>['db']) {
   await getOrCreateTournament(db);
   const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
-  const res = await admin.request('/api/tournament', {
+  // REG-001 (#1226): opening the window is the only gate; there is no key.
+  await admin.request('/api/tournament', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-crowd' },
     body: JSON.stringify({ registrationAction: 'open' }),
   });
-  return ((await res.json()) as { registrationKey: string }).registrationKey;
 }
 
-function submit(app: ReturnType<typeof createApp>, key: string, id: string, name: string, age: number) {
+function submit(app: ReturnType<typeof createApp>, id: string, name: string, age: number) {
   return app.request('/api/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-request-id': id, 'cf-connecting-ip': '198.51.100.77' },
-    body: JSON.stringify({ name, age, sex: 'M', t: key, cfTurnstileToken: 'test-valid-turnstile-token', parentConsent: true }),
+    body: JSON.stringify({ name, age, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token', parentConsent: true }),
   });
 }
 
@@ -38,7 +38,7 @@ describe('PLT-004 AC1: a crowd registering from one IP address', () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
     try {
       process.env.DATABASE_URL = connectionString;
-      const key = await openRegistration(db);
+      await openRegistration(db);
       const app = createApp({ db });
 
       const people = Array.from({ length: 200 }, (_v, i) => ({
@@ -57,7 +57,7 @@ describe('PLT-004 AC1: a crowd registering from one IP address', () => {
       const reader = (async () => {
         while (registering) {
           const t0 = performance.now();
-          const res = await app.request(`/api/register?t=${key}`);
+          const res = await app.request('/api/register');
           reads.push(performance.now() - t0);
           readerStatuses.push(res.status);
           await new Promise((r) => setTimeout(r, 25));
@@ -69,7 +69,7 @@ describe('PLT-004 AC1: a crowd registering from one IP address', () => {
         const settled = await Promise.all(
           batch.map(async (person) => {
             const t0 = performance.now();
-            const res = await submit(app, key, person.id, person.name, person.age);
+            const res = await submit(app, person.id, person.name, person.age);
             return { person, status: res.status, ms: performance.now() - t0, body: (await res.json()) as { player?: { id: string }; personalToken?: string } };
           }),
         );
@@ -113,21 +113,21 @@ describe('PLT-004 AC1: a crowd registering from one IP address', () => {
     const { db, connectionString, cleanup } = await createTestDatabase();
     try {
       process.env.DATABASE_URL = connectionString;
-      const key = await openRegistration(db);
+      await openRegistration(db);
       const app = createApp({ db });
       const ip = 'ratelimit:198.51.100.77';
       // Put the counter at 599 for this address, window just started.
       await db.insert(rateLimits).values({ key: ip, count: 599, windowStart: new Date() });
 
-      const first = await submit(app, key, 'req-600', 'Jozef Horváth', 30); // attempt 600: allowed
+      const first = await submit(app, 'req-600', 'Jozef Horváth', 30); // attempt 600: allowed
       expect(first.status).toBe(201);
-      const replay = await submit(app, key, 'req-600', 'Jozef Horváth', 30); // same id: replay, free
+      const replay = await submit(app, 'req-600', 'Jozef Horváth', 30); // same id: replay, free
       expect(replay.status).toBe(201);
       expect(replay.headers.get('X-Idempotent-Replay')).toBe('true');
       const [afterReplay] = await db.select().from(rateLimits).where(eq(rateLimits.key, ip));
       expect(afterReplay.count).toBe(600);
 
-      const refused = await submit(app, key, 'req-601', 'Mária Kováčová', 31); // attempt 601
+      const refused = await submit(app, 'req-601', 'Mária Kováčová', 31); // attempt 601
       expect(refused.status).toBe(429);
       const body = (await refused.json()) as { code: string; retryAfter: number };
       expect(body.code).toBe('RATE_LIMITED');
@@ -137,7 +137,7 @@ describe('PLT-004 AC1: a crowd registering from one IP address', () => {
       const stored = await db.select().from(idempotencyRequests).where(eq(idempotencyRequests.requestId, 'req-601'));
       expect(stored).toHaveLength(0);
       await db.update(rateLimits).set({ windowStart: new Date(Date.now() - 11 * 60 * 1000) }).where(eq(rateLimits.key, ip));
-      const retry = await submit(app, key, 'req-601', 'Mária Kováčová', 31);
+      const retry = await submit(app, 'req-601', 'Mária Kováčová', 31);
       expect(retry.status).toBe(201);
       expect(await db.select().from(players)).toHaveLength(2);
     } finally {

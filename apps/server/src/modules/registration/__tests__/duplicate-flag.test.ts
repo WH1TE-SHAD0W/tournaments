@@ -53,18 +53,17 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
       await getOrCreateTournament(db);
       const app = createApp({ db });
       const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
-      const open = await admin.request('/api/tournament', {
+      await admin.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-dup' },
         body: JSON.stringify({ registrationAction: 'open' }),
       });
-      const key = ((await open.json()) as { registrationKey?: string }).registrationKey;
 
       const register = async (id: string, name: string) =>
         app.request('/api/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-request-id': id, 'cf-connecting-ip': '198.51.100.7' },
-          body: JSON.stringify({ name, age: 22, sex: 'F', t: key, cfTurnstileToken: 'test-valid-turnstile-token' }),
+          body: JSON.stringify({ name, age: 22, sex: 'F', cfTurnstileToken: 'test-valid-turnstile-token' }),
         });
 
       expect((await register('req-dup-1', 'Žofia Hrušková')).status).toBe(201);
@@ -122,17 +121,16 @@ describe('REG-004 AC1: possible duplicates are accepted but flagged', () => {
       await getOrCreateTournament(db);
       const app = createApp({ db });
       const admin = new Hono().route('/api/tournament', createTournamentRoutes(db));
-      const open = await admin.request('/api/tournament', {
+      await admin.request('/api/tournament', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-open-replay' },
         body: JSON.stringify({ registrationAction: 'open' }),
       });
-      const key = ((await open.json()) as { registrationKey?: string }).registrationKey;
       const register = (id: string) =>
         app.request('/api/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-request-id': id, 'cf-connecting-ip': '198.51.100.9' },
-          body: JSON.stringify({ name: 'Ľubomír Štefánik', age: 33, sex: 'M', t: key, cfTurnstileToken: 'test-valid-turnstile-token' }),
+          body: JSON.stringify({ name: 'Ľubomír Štefánik', age: 33, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token' }),
         });
       await register('req-rp-1');
       const flagged = await register('req-rp-2');

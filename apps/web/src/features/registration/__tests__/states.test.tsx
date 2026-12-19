@@ -31,7 +31,7 @@ function stubGet(reply: unknown | 'offline') {
     vi.fn(async () => new Response(JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29' }), { status: 200 })),
   );
 }
-const open = { open: true, valid: true, fields: { phone: false, email: false } };
+const open = { open: true, fields: { phone: false, email: false } };
 
 function fillRequired() {
   fireEvent.change(screen.getByLabelText(/nameLabel/), { target: { value: 'Jakub Kováč' } });
@@ -65,22 +65,21 @@ let widgetDrawn = 0;
     vi.unstubAllGlobals();
   });
 
-  it('REG-001 AC3: a closed window (or a wrong or old key) shows the closed page before anyone types, with no form', async () => {
-    for (const reply of [{ open: false, valid: true, fields: {} }, { open: true, valid: false, fields: {} }]) {
-      stubGet(reply);
-      render(<PlayerRegistration />);
-      await screen.findByText('closedTitle');
-      expect(screen.getByText('closedText')).toBeTruthy();
-      expect(document.querySelector('form')).toBeNull();
-      cleanup();
-    }
-  });
-
-  it('REG-001 AC3: a wrong key says nothing more than a closed window does', async () => {
-    stubGet({ open: true, valid: false, fields: {} });
+  it('REG-001 AC3: a closed window shows the closed page before anyone types, with no form', async () => {
+    stubGet({ open: false, fields: {} });
     render(<PlayerRegistration />);
     await screen.findByText('closedTitle');
-    expect(document.body.textContent).not.toMatch(/key|kľúč/i);
+    expect(screen.getByText('closedText')).toBeTruthy();
+    expect(document.querySelector('form')).toBeNull();
+  });
+
+  it('REG-001 AC2: an old printed `?t=` is ignored: the form asks without it and opens while the window is open', async () => {
+    stubGet(open);
+    render(<PlayerRegistration />);
+    await waitFor(() => expect(mockRegisterGet).toHaveBeenCalled());
+    expect(mockRegisterGet).toHaveBeenCalledWith({ query: {} });
+    expect(document.querySelector('form')).not.toBeNull();
+    expect(screen.queryByText('closedTitle')).toBeNull();
   });
 
   it('REG-001 AC3: an open window shows the form and no closed page', async () => {
@@ -133,7 +132,7 @@ let widgetDrawn = 0;
   });
 
   it('REG-001 AC3: the closed and full pages carry no form step line and ask to go to the desk once', async () => {
-    stubGet({ open: false, valid: true, fields: {} });
+    stubGet({ open: false, fields: {} });
     render(<PlayerRegistration />);
     await screen.findByText('closedTitle');
     expect(screen.queryByText('step')).toBeNull();

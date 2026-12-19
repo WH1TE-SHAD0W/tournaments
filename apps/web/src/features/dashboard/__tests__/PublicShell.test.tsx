@@ -22,6 +22,7 @@ import '@/lib/i18n';
 const fetchMock = vi.fn();
 const bracketMock = vi.fn();
 const tablesMock = vi.fn();
+const adminSessionMock = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -36,6 +37,8 @@ vi.mock('@/lib/api', () => ({
     },
   },
 }));
+
+vi.mock('../../admin/auth-api', () => ({ hasSession: () => adminSessionMock() }));
 
 function okJson(body: unknown) {
   return { ok: true, json: async () => body } as unknown as Response;
@@ -102,6 +105,8 @@ beforeEach(() => {
   );
   bracketMock.mockReset().mockResolvedValue(okJson({ divisions: [] }));
   tablesMock.mockReset().mockResolvedValue(okJson({ tables: [] }));
+  // No session anywhere: no personal link or PIN note in this browser, and the admin check says no.
+  adminSessionMock.mockReset().mockResolvedValue(false);
   localStorage.clear();
   document.documentElement.className = '';
 });
@@ -182,8 +187,10 @@ describe('DSH-001 AC3: public fields only', () => {
     const { result } = renderHook(() => useTournament(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     // The TV timeout-icon setting (ADM-002 item 1) is not personal; absent from the answer, it reads as on.
-    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'tvTimeoutIcon', 'venue']);
+    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['date', 'name', 'registrationOpen', 'tvTimeoutIcon', 'venue']);
     expect(result.current.data?.tvTimeoutIcon).toBe(true);
+    // REG-001 item 6: absent means closed.
+    expect(result.current.data?.registrationOpen).toBe(false);
   });
 
   it('DSH-001 AC3: the header shows the event place and date and no age or sex', async () => {
@@ -216,5 +223,86 @@ describe('PLT-012 items 1 and 4: dark by default, light on the toggle, kept', ()
     renderShell('/tables');
     await screen.findByText('Bratislava');
     expect(document.documentElement.classList.contains('light')).toBe(true);
+  });
+});
+
+describe('DSH-012 items 6-8 and DSH-006 item 3: registering from the public site (#1226)', () => {
+  const tournament = (registrationOpen: boolean) =>
+    okJson({ name: 'Rally — Slovenský pohár', date: '2026-12-29', venue: 'Bratislava', registrationOpen });
+
+  it('DSH-012 AC6: while registration is open, a "Registrácia" button to the form replaces the live badge', async () => {
+    fetchMock.mockResolvedValue(tournament(true));
+    renderShell('/tables');
+    const button = await screen.findByRole('link', { name: 'Registrácia' });
+    await waitFor(() => expect(document.querySelector('[data-header-register]')).not.toBeNull());
+    expect(document.querySelector('[data-header-register]')?.getAttribute('href')).toBe('/t/t1/register');
+    expect(button).toBeTruthy();
+    expect(document.querySelector('.event-date')).toBeNull();
+    expect(screen.queryByText('Registrácia uzavretá')).toBeNull();
+  });
+
+  it('DSH-012 AC7: while registration is closed, the live badge stays with a quiet "Registrácia uzavretá"', async () => {
+    fetchMock.mockResolvedValue(tournament(false));
+    renderShell('/tables');
+    expect(await screen.findByText('Registrácia uzavretá')).toBeTruthy();
+    expect(document.querySelector('.event-date')?.textContent).toContain('NAŽIVO');
+    expect(document.querySelector('[data-header-register]')).toBeNull();
+  });
+
+  it.each([
+    ['a stored personal link', () => localStorage.setItem('rally_player_link:t1', '/t/t1/player?token=tok-synthetic-1')],
+    ['a referee PIN session', () => localStorage.setItem('rally_pin_session:t1', 'referee')],
+    ['a buffet PIN session', () => localStorage.setItem('rally_pin_session:t1', 'buffet')],
+    ['an admin session', () => adminSessionMock.mockResolvedValue(true)],
+  ])('DSH-012 AC8: with %s the header shows the live badge only, nothing about registration', async (_label, arrange) => {
+    arrange();
+    fetchMock.mockResolvedValue(tournament(true));
+    renderShell('/matches');
+    await waitFor(() => expect(document.querySelector('.event-date')?.textContent).toContain('NAŽIVO'));
+    // Give the session checks time to answer: the button must not appear afterwards either.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('[data-header-register]')).toBeNull();
+    expect(screen.queryByText('Registrácia uzavretá')).toBeNull();
+  });
+
+  it.each([
+    ['another tournament\'s personal link', () => localStorage.setItem('rally_player_link', '/t/t2/player?token=tok-synthetic-2')],
+    ['another tournament\'s PIN session', () => localStorage.setItem('rally_pin_session:t2', 'referee')],
+  ])('DSH-012 AC8: %s does not count as signed in here: the button shows', async (_label, arrange) => {
+    arrange();
+    fetchMock.mockResolvedValue(tournament(true));
+    renderShell('/tables');
+    await waitFor(() => expect(document.querySelector('[data-header-register]')).not.toBeNull());
+  });
+
+  it('DSH-012 AC9: the header reads the registration state again within a minute, so a close shows without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fetchMock.mockResolvedValue(tournament(true));
+      renderShell('/tables');
+      await waitFor(() => expect(document.querySelector('[data-header-register]')).not.toBeNull());
+      fetchMock.mockResolvedValue(tournament(false));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      await waitFor(() => expect(screen.getByText('Registrácia uzavretá')).toBeTruthy());
+      expect(document.querySelector('[data-header-register]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('DSH-006 AC3: without a personal link, the Hráč tab links to the form while registration is open', async () => {
+    fetchMock.mockResolvedValue(tournament(true));
+    renderShell('/player-view');
+    const link = await screen.findByRole('link', { name: 'Registrovať sa' });
+    expect(link.getAttribute('href')).toBe('/t/t1/register');
+  });
+
+  it('DSH-006 AC3 (Default): while registration is closed, the Hráč tab shows only the quiet closed text', async () => {
+    fetchMock.mockResolvedValue(tournament(false));
+    renderShell('/player-view');
+    await waitFor(() => expect(document.querySelector('.player-tab-registration-closed')?.textContent).toBe('Registrácia uzavretá'));
+    expect(screen.queryByRole('link', { name: 'Registrovať sa' })).toBeNull();
   });
 });

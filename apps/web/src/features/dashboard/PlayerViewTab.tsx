@@ -2,7 +2,7 @@ import { useTournamentId } from '@/lib/tournament-path';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, CircleAlert, MapPin, User } from 'lucide-react';
+import { ArrowRight, CircleAlert, MapPin, User, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '@/lib/api';
@@ -19,6 +19,7 @@ import {
   type PlayerPageData,
   type PlayerPageMatch,
 } from '@/features/player/player-model';
+import { useTournament } from './useTournament';
 
 /** The tab asks again every 30 s, like the player page (a match with no table yet is not on the live feed). */
 export const PLAYER_TAB_POLL_MS = 30_000;
@@ -38,15 +39,36 @@ export function PlayerViewTab() {
   return gone ? <NoLink gone /> : <NoLink />;
 }
 
+/**
+ * No personal link on this phone. DSH-006 item 3 (#1226): while the registration window is open, a clear "Registrovať sa"
+ * button to the form (the prototype's orange primary button); while it is closed, the quiet "Registrácia uzavretá" text.
+ */
 function NoLink({ gone = false }: { gone?: boolean }) {
   const { t } = useTranslation('player');
   const { t: td } = useTranslation('dashboard');
+  const tournamentId = useTournamentId();
+  const info = useTournament().data;
   return (
     <section className="tab-state" aria-labelledby="player-tab-title" data-tab="player">
       <span className="coming-soon-icon" aria-hidden="true"><User /></span>
       <span className="eyebrow">{td('playerView.eyebrow')}</span>
       <h2 id="player-tab-title">{gone ? td('playerView.goneTitle') : t('needLinkTitle')}</h2>
       <p>{gone ? td('playerView.goneText') : t('needLinkText')}</p>
+      {info?.registrationOpen === true && (
+        <>
+          <p>{td('playerView.registerText')}</p>
+          <Link
+            className="player-tab-register inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            to="/t/$tournamentId/register"
+            params={{ tournamentId }}
+            data-player-tab-register=""
+          >
+            <UserPlus aria-hidden="true" className="h-5 w-5" />
+            {td('playerView.register')}
+          </Link>
+        </>
+      )}
+      {info?.registrationOpen === false && <p className="player-tab-registration-closed">{td('playerView.registrationClosed')}</p>}
     </section>
   );
 }

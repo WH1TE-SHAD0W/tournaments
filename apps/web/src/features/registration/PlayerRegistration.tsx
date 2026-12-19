@@ -34,18 +34,18 @@ const PHONE_PATTERN = /^[0-9 +()-]{6,20}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // A field is shown only when the server says exactly `true`; anything else (an error, a reply without the key) is off.
-// `closed` is true only when the server says so (`open` or `valid` is exactly false): a wrong or old key looks
-// the same as a closed window. No answer at all (offline) is "unknown": the form stays and a send tells.
+// `closed` is true only when the server says so (`open` is exactly false). There is no key (REG-001, #1226): a `?t=` on
+// an old printed link is ignored. No answer at all (offline) is "unknown": the form stays and a send tells.
 type FormState = { fields: ContactFields; closed: boolean };
 // `null` means no answer: the caller keeps what it has.
-async function loadFormState(registrationKey: string): Promise<FormState | null> {
+async function loadFormState(): Promise<FormState | null> {
   try {
     // The typed client: same timeout as every other call, and a non-2xx answer throws (treated as no answer).
-    const res = await api.api.register.$get({ query: registrationKey ? { t: registrationKey } : {} });
-    const data = (await res.json()) as { open?: unknown; valid?: unknown; fields?: { phone?: unknown; email?: unknown } } | null;
+    const res = await api.api.register.$get({ query: {} });
+    const data = (await res.json()) as { open?: unknown; fields?: { phone?: unknown; email?: unknown } } | null;
     return {
       fields: { phone: data?.fields?.phone === true, email: data?.fields?.email === true },
-      closed: data?.open === false || data?.valid === false,
+      closed: data?.open === false,
     };
   } catch (_err) {
     return null;
@@ -115,7 +115,7 @@ export function PlayerRegistration({
       })
       .catch(() => {});
 
-    void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+    void loadFormState().then((state) => {
       if (cancelled || !state) return;
       setContactFields(state.fields);
       if (state.closed) setClosed(true);
@@ -217,9 +217,6 @@ export function PlayerRegistration({
     // A second tap while the first attempt is on its way must not send a second request.
     if (submittingRef.current) return;
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const registrationKey = urlParams.get("t") || "";
-
     submittingRef.current = true;
     setSubmitting(true);
     // Turnstile tokens work once: whatever the answer, ask the widget for a new one.
@@ -235,7 +232,6 @@ export function PlayerRegistration({
       const serverSex = sex === "Muž" ? "M" : sex === "Žena" ? "F" : "other";
       const res = await api.api.register.$post({
         json: {
-          t: registrationKey,
           name: cleanName,
           age: numericAge,
           sex: serverSex,
@@ -302,7 +298,7 @@ export function PlayerRegistration({
           // The server names the field: show it next to the field. It also refuses a field the admin switched
           // off meanwhile, so ask again which fields are on; a field that is gone cannot carry the message.
           const named = err.field;
-          void loadFormState(new URLSearchParams(window.location.search).get("t") || "").then((state) => {
+          void loadFormState().then((state) => {
             // No answer: keep the fields as they are, so that what was typed is still sent on the next try.
             if (!state) return;
             setContactFields(state.fields);

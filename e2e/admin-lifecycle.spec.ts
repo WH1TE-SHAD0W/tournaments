@@ -13,7 +13,6 @@ interface State {
   refereePinSet: boolean;
   divisionStages: string[];
   open: boolean;
-  currentKey: string | null;
   applied: number;
   /** Requests seen by id: a repeated id gets the first answer back, as the server replays it. */
   seen: Map<string, unknown>;
@@ -53,11 +52,6 @@ async function fakeAdmin(page: Page, state: State) {
       body: JSON.stringify(Array.from({ length: state.tables }, (_, i) => ({ id: `t${i + 1}`, tournamentId: 'current', label: `Stôl ${i + 1}`, status: 'free', eventSeq: 0 }))),
     }),
   );
-  // The public check of a shown key (the registration panel asks it): a key opens the window only while it is the current one.
-  await page.route(/\/api\/register(\?|$)/, (route) => {
-    const t = new URL(route.request().url()).searchParams.get('t') ?? '';
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } }) });
-  });
   await page.route(/\/api\/admin\/t\/[^/]+\/tournament\/?$/, async (route) => {
     const req = route.request();
     if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) });
@@ -66,10 +60,9 @@ async function fakeAdmin(page: Page, state: State) {
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'STALE_VERSION', current: view(state) }) });
     }
     if (body.registrationAction === 'open') {
-      state.currentKey = 'e2e-key-not-real-1';
       state.open = true;
       state.version += 1;
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...view(state), registrationKey: state.currentKey }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) });
     }
     return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'VALIDATION_ERROR' }) });
   });
@@ -109,7 +102,6 @@ const fresh = (over: Partial<State> = {}): State => ({
   refereePinSet: true,
   divisionStages: ['started'],
   open: false,
-  currentKey: null,
   applied: 0,
   seen: new Map(),
   loseNext: false,
@@ -152,16 +144,16 @@ test('ADM-002 AC2: start and complete each need a confirmation; the open registr
   const state = fresh();
   await fakeAdmin(page, state);
   await page.goto('/admin/t/t1/setup');
-  // The code is shown in the tab that opened the window: open it here, then start the tournament.
+  // Open the window (the stable /t/<id>/register code, REG-001 #1226), then start the tournament.
   await page.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   const address = page.locator('.registration-address');
-  await expect(address).toHaveText(/register\?t=e2e-key-not-real-1$/);
+  await expect(address).toHaveText(/\/t\/[^/]+\/register$/);
   await page.getByRole('button', { name: 'Spustiť turnaj' }).click();
   await page.getByRole('button', { name: 'Áno, spustiť turnaj' }).click();
   await expect(page.getByText('Stav: Prebieha', { exact: true })).toBeVisible();
   await expect(page.getByText('Turnaj je spustený. Stav: „Prebieha“.')).toBeVisible();
   // The code is the same after the start: the change does not touch the registration window.
-  await expect(address).toHaveText(/register\?t=e2e-key-not-real-1$/);
+  await expect(address).toHaveText(/\/t\/[^/]+\/register$/);
   await expect(page.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();
   await page.getByRole('button', { name: 'Ukončiť turnaj' }).click();
   const complete = page.getByRole('dialog', { name: 'Ukončiť turnaj?' });

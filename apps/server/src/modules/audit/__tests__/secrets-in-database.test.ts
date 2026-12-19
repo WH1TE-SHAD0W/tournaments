@@ -9,7 +9,6 @@ import { createTournamentRoutes } from '../../tournament/routes.js';
 import { tournaments } from '../../tournament/schema.js';
 import { players } from '../../registration/schema.js';
 import { hashPersonalToken } from '../../registration/service.js';
-import { hashRegistrationKey } from '../../tournament/service.js';
 import { auditEntries } from '../schema.js';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
@@ -97,7 +96,7 @@ function tokensIn(body: unknown): string[] {
 }
 
 describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () => {
-  it('PRV-005 AC1 / ADM-005 AC3: after changing the PIN, opening and rotating the key, registering and signing in, no plain PIN, key, personal token or password is in any text or jsonb column, and no hash is in the audit log', async () => {
+  it('PRV-005 AC1 / ADM-005 AC3: after changing the PIN, opening the registration window, registering and signing in, no plain PIN, key, personal token or password is in any text or jsonb column, and no hash is in the audit log', async () => {
     const { db, cleanup } = await createTestDatabase();
     try {
       const app = createApp({ db });
@@ -120,16 +119,15 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       const cookie = signIn.headers.get('set-cookie') ?? '';
       expect(cookie).not.toBe('');
 
-      // PIN change, key opened and rotated
+      // PIN change and the registration window opened (no key any more, REG-001 #1226: the reply carries none)
       await patch('req-pin', { refereePin: PIN });
-      const keys = [(await patch('req-open', { registrationAction: 'open' })).registrationKey, (await patch('req-rotate', { registrationAction: 'open' })).registrationKey];
-      expect(keys.every((k) => typeof k === 'string' && k.length >= 32)).toBe(true);
+      expect(await patch('req-open', { registrationAction: 'open' })).not.toHaveProperty('registrationKey');
 
-      // a player registers with the current key, and the admin adds one by hand
+      // a player registers without a key, and the admin adds one by hand
       const registered = await app.request('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-register', 'cf-connecting-ip': '198.51.100.7' },
-        body: JSON.stringify({ name: 'Ján Mrkvička', age: 30, sex: 'M', t: keys[1], cfTurnstileToken: 'test-valid-turnstile-token' }),
+        body: JSON.stringify({ name: 'Ján Mrkvička', age: 30, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token' }),
       });
       expect(registered.status).toBe(201);
       const registeredTokens = tokensIn(await registered.json());
@@ -154,8 +152,6 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       const secrets: Record<string, string> = {
         ...forms('referee PIN', PIN),
         ...forms('admin password', ADMIN_PASSWORD),
-        ...forms('registration key 1', keys[0]!),
-        ...forms('registration key 2', keys[1]!),
       };
       [...registeredTokens, ...addedTokens].forEach((t, i) => Object.assign(secrets, forms(`personal token ${i + 1}`, t)));
 
@@ -175,9 +171,8 @@ describe('PRV-005 AC1 and ADM-005 AC3: no secret is stored in plain text', () =>
       const [t] = await db.select().from(tournaments);
       const hashes: Record<string, string> = {
         'PIN hash': t!.refereePinHash,
-        'registration key hash': t!.registrationKeyHash!,
-        // the FIRST key was rotated away, but its hash must not be in the audit log either
-        'first registration key hash': await hashRegistrationKey(keys[0]!),
+        // the window's stored open marker (the old key-hash column)
+        'registration window marker': t!.registrationKeyHash!,
       };
       (await db.select({ h: players.personalTokenHash }).from(players)).forEach((p, i) => { hashes[`personal token hash ${i + 1}`] = p.h; });
       [...registeredTokens, ...addedTokens].forEach((tok, i) => { hashes[`sha256 of token ${i + 1}`] = hashPersonalToken(tok); });

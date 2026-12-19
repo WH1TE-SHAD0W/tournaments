@@ -22,8 +22,6 @@ export type Audience = 'public' | 'player' | 'referee' | 'buffet' | 'admin';
 
 export interface SweepFixture {
   web: string;
-  /** The raw registration key of the open window (`/register?t=<key>`). */
-  registrationKey: string;
   /** The raw personal token of the first seeded player (`/player?token=<token>`). */
   playerToken: string;
   /** A match this run's referee device has started (`/referee/match/<id>`). */
@@ -71,7 +69,7 @@ export const SWEEP_ROUTES: SweepRoute[] = [
   {
     path: '/t/$tournamentId/register',
     audience: 'player',
-    url: (f) => `/t/current/register?t=${encodeURIComponent(f.registrationKey)}`,
+    url: () => '/t/current/register',
     phoneTapScreen: true,
     ready: (p) => p.locator('form'),
   },
@@ -432,6 +430,25 @@ async function playInto(web: string): Promise<string> {
   }
 }
 
+/**
+ * Opens or closes the seeded tournament's registration window through the real admin route (REG-001, #1226), for specs
+ * that check the open and the closed state on one stack.
+ */
+export async function setSweepRegistration(web: string, action: 'open' | 'close'): Promise<void> {
+  const api = await playwrightRequest.newContext({ baseURL: web, extraHTTPHeaders: { origin: web } });
+  try {
+    const signIn = await api.post('/api/auth/sign-in/email', { data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+    expect(signIn.status(), 'admin sign-in').toBe(200);
+    const res = await api.patch('/api/admin/t/current/tournament', {
+      headers: { 'x-request-id': randomUUID() },
+      data: { registrationAction: action },
+    });
+    expect(res.status(), `registration ${action}`).toBe(200);
+  } finally {
+    await api.dispose();
+  }
+}
+
 /** A fresh migrated database, the real server on a free port, a Vite dev server proxying /api and /ws, and the seed. */
 export async function startSweepStack(): Promise<SweepStack> {
   const stops: Array<() => Promise<void>> = [];
@@ -493,7 +510,7 @@ export async function startSweepStack(): Promise<SweepStack> {
     await dev.listen();
     const matchId = await playInto(web);
     return {
-      fixture: { web, registrationKey: REGISTRATION_KEY, playerToken: PLAYER_TOKEN, matchId },
+      fixture: { web, playerToken: PLAYER_TOKEN, matchId },
       stop,
     };
   } catch (err) {
@@ -531,6 +548,27 @@ export async function signInBuffetPage(page: Page, web: string, name = 'Zuzana B
   } finally {
     await api.dispose();
   }
+}
+
+/**
+ * Signs in on the real PIN screen of the referee or the buffet (DSH-012 item 8, #1226), as a person does, and waits for
+ * the browser's PIN-session note. WebKit keeps no Secure cookie on this run's plain http, so the page may not stay signed
+ * in; the specs that need the session itself use `openRoute`'s audiences.
+ */
+export async function signInOnPinScreen(page: Page, web: string, role: 'referee' | 'buffet'): Promise<void> {
+  if (role === 'referee') {
+    await page.goto(`${web}/t/current/referee/pin`);
+    await page.locator('#ref-pin').fill(PIN);
+    await page.locator('#ref-pin').press('Enter');
+  } else {
+    await page.goto(`${web}/t/current/buffet`);
+    await page.getByLabel('PIN BUFETU').fill(BUFFET_PIN);
+    await page.getByLabel('TVOJE MENO').fill('Zuzana Balážová');
+    await page.getByRole('button', { name: /Prihlásiť sa/ }).click();
+  }
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('rally_pin_session:current')), { timeout: 15_000 })
+    .toBe(role);
 }
 
 /** Opens `route` as its audience on a fresh page and waits until it has loaded; returns everything that went wrong. */
