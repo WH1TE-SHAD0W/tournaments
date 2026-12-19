@@ -15,10 +15,12 @@ import {
   extractBodyBlockers,
   fetchIssuesGraphql,
   renderRoadmapStatus,
+  verifyOnlyMarkersChanged,
 } from "./refresh-roadmap.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT_PATH = join(HERE, "refresh-roadmap.mjs");
+const WORKFLOW_PATH = join(HERE, "..", "..", ".github", "workflows", "roadmap-refresh.yml");
 
 function withTempWorkspace(fn) {
   const root = mkdtempSync(join(tmpdir(), "refresh-roadmap-test-"));
@@ -418,5 +420,57 @@ describe("refresh-roadmap (FAC-015)", () => {
       assert.throws(() => applyStatusToRoadmap("# No markers", "ok"), /Missing start marker/);
       assert.throws(() => checkRoadmapStatus(`${END_MARKER}\n${START_MARKER}`, "ok"), /appears before/);
     });
+  });
+
+  it("FAC-015 AC6: --verify-markers-only passes a change between the markers and refuses any change outside them (#1198)", () => {
+    const base = `# Roadmap\n\nProse.\n${START_MARKER}\nold\n${END_MARKER}\n\nMore prose.\n`;
+    const inside = base.replace("\nold\n", "\nnew status\nwith lines\n");
+    assert.deepEqual(verifyOnlyMarkersChanged(base, inside), { ok: true, reason: null });
+    assert.equal(verifyOnlyMarkersChanged(base, base).ok, true);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace("Prose.", "Prose!")).reason, /before/);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace("More prose.", "More prose!")).reason, /after/);
+    assert.match(verifyOnlyMarkersChanged(base, inside.replace(END_MARKER, "")).reason, /Missing end marker/);
+    assert.match(
+      verifyOnlyMarkersChanged(base, inside.replace(START_MARKER, `${START_MARKER}\n${START_MARKER}`)).reason,
+      /Duplicate start marker/,
+    );
+
+    withTempWorkspace(({ root }) => {
+      const basePath = join(root, "base.md");
+      const roadmapPath = join(root, "roadmap.md");
+      writeFileSync(basePath, base, "utf8");
+      writeFileSync(roadmapPath, inside, "utf8");
+      const ok = spawnSync(process.execPath, [SCRIPT_PATH, "--verify-markers-only", "--base", basePath, "--roadmap", roadmapPath], { encoding: "utf8" });
+      assert.equal(ok.status, 0, ok.stderr);
+
+      writeFileSync(roadmapPath, inside.replace("More prose.", "Edited."), "utf8");
+      const refused = spawnSync(process.execPath, [SCRIPT_PATH, "--verify-markers-only", "--base", basePath, "--roadmap", roadmapPath], { encoding: "utf8" });
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /Refusing the refresh/);
+
+      const noBase = spawnSync(process.execPath, [SCRIPT_PATH, "--verify-markers-only", "--roadmap", roadmapPath], { encoding: "utf8" });
+      assert.equal(noBase.status, 1);
+      assert.match(noBase.stderr, /needs --base/);
+    });
+  });
+
+  it("FAC-015 AC6: the refresh workflow commits to main with contents: write and issues: read only, and opens no branch or pull request (#1198)", () => {
+    const wf = readFileSync(WORKFLOW_PATH, "utf8");
+    assert.doesNotMatch(wf, /gh pr\b|pulls|pull-requests:\s*write|chore\/roadmap-refresh/, "no refresh branch or pull request");
+    for (const pushLine of wf.split("\n").filter((l) => /\bgit push\b/.test(l))) {
+      assert.doesNotMatch(pushLine, /\s-f\b|--force|\s\+/, "never force-pushes");
+    }
+    assert.match(wf, /git push origin HEAD:main\b/);
+    assert.match(wf, /--verify-markers-only --base/);
+    const refreshJob = wf.slice(wf.indexOf("\n  refresh:"));
+    const perms = /\n    permissions:\n((?:      .+\n)+)/.exec(refreshJob);
+    assert.ok(perms, "refresh job declares its permissions");
+    assert.deepEqual(
+      perms[1].trim().split("\n").map((l) => l.trim()).sort(),
+      ["contents: write", "issues: read"],
+    );
+    // Its own commit cannot start it again: GITHUB_TOKEN pushes start no workflow, and the
+    // push trigger also skips the bot's own pushes.
+    assert.match(wf, /github\.actor != 'github-actions\[bot\]'/);
   });
 });

@@ -65,6 +65,7 @@ export function parseArgs(argv) {
   let roadmapPath = DEFAULT_ROADMAP_PATH;
   let specsDir = DEFAULT_SPECS_DIR;
   let repo = null;
+  let basePath = null;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -82,6 +83,20 @@ export function parseArgs(argv) {
       }
       mode = "check";
       modeSet = true;
+      continue;
+    }
+    if (arg === "--verify-markers-only") {
+      if (modeSet && mode !== "verify") {
+        throw new Error("Use only one of --write, --check and --verify-markers-only.");
+      }
+      mode = "verify";
+      modeSet = true;
+      continue;
+    }
+    if (arg === "--base") {
+      const next = argv[++i];
+      if (!next) throw new Error("Missing value for --base.");
+      basePath = next;
       continue;
     }
     if (arg === "--input") {
@@ -111,7 +126,10 @@ export function parseArgs(argv) {
     throw new Error(`Unknown option: ${arg}`);
   }
 
-  return { mode, inputPath, roadmapPath, specsDir, repo };
+  if (mode === "verify" && !basePath) {
+    throw new Error("--verify-markers-only needs --base <path to the roadmap before the refresh>.");
+  }
+  return { mode, inputPath, roadmapPath, specsDir, repo, basePath };
 }
 
 /**
@@ -868,6 +886,31 @@ export function checkRoadmapStatus(roadmapContent, statusMarkdown) {
 }
 
 /**
+ * Check that `after` differs from `before` only strictly between the status markers
+ * (ADR 0014: the refresh commit to `main` may change nothing else).
+ * @param {string} before
+ * @param {string} after
+ * @returns {{ ok: boolean, reason: string | null }}
+ */
+export function verifyOnlyMarkersChanged(before, after) {
+  let b;
+  let a;
+  try {
+    b = locateMarkers(before);
+    a = locateMarkers(after);
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+  if (before.slice(0, b.contentStart) !== after.slice(0, a.contentStart)) {
+    return { ok: false, reason: `Content before ${START_MARKER} changed.` };
+  }
+  if (before.slice(b.contentEnd) !== after.slice(a.contentEnd)) {
+    return { ok: false, reason: `Content after ${END_MARKER} changed.` };
+  }
+  return { ok: true, reason: null };
+}
+
+/**
  * Fetch all issues from GitHub GraphQL API using `GITHUB_TOKEN` + `fetch`,
  * falling back to `gh api graphql` when no token is provided.
  */
@@ -972,6 +1015,19 @@ export function loadIssuesFromFile(inputPath) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+
+  if (opts.mode === "verify") {
+    const result = verifyOnlyMarkersChanged(
+      readFileSync(opts.basePath, "utf8"),
+      readFileSync(opts.roadmapPath, "utf8"),
+    );
+    if (!result.ok) {
+      console.error(`Refusing the refresh: ${result.reason} Only the status view between the markers may change (ADR 0014).`);
+      process.exit(1);
+    }
+    console.log("Only the status view between the roadmap markers changed.");
+    return;
+  }
   const repo = opts.repo || process.env.GITHUB_REPOSITORY || resolveRepo();
   const issues = opts.inputPath
     ? loadIssuesFromFile(opts.inputPath)
