@@ -227,20 +227,27 @@ projector. Each tournament has its own site under `/t/<id>/`; the start page `/`
 
 ### DSH-012 The header has sign-in buttons for the buffet, the referee and the admin
 - **Status:** accepted
-- **Delivered by:** waits for its issue (#1093)
+- **Delivered by:** #1093 for items 1, 2, 4 (referee and admin) and 5, and item 3's links staying after sign-in
+  (`apps/web/src/features/tournament-site/SignInLinks.tsx` in the headers of the public site, the registration pages,
+  the player page, the referee pages and the buffet page; tests
+  `apps/web/src/features/tournament-site/__tests__/tournament-site.test.tsx`, `e2e/sign-in-links.spec.ts`); the PIN
+  session's replacement is BUF-011 (server side #1089); item 4's buffet PIN screen waits for #1090
 - **Acceptance:**
   1. The header of each tournament page (`/t/<tournament>/…`) shows three small buttons, "Bufet", "Rozhodca" and
      "Admin", on the right before the live badge, visible to everyone, and visually quieter than the two main tabs;
      each opens that tournament's sign-in (`/t/<tournament>/buffet`, `/referee`, `/admin`, PLT-014).
   2. At 390 px width the three collapse into one "Prihlásenie" menu holding the same three entries; the header does not
-     overflow horizontally.
+     overflow horizontally. Default: below 400 px the menu shows its icon only, its name kept for screen readers; it
+     closes when an entry is picked or on Escape.
   3. The buttons are always shown, also when a session exists; a signed-in visitor opening the matching button lands on
      that role's own page. Signing in as the other PIN role replaces the current PIN session (BUF-011); the admin
      session is separate.
   4. The buttons are links only: a visitor without a session sees the PIN or password screen and no data (BUF-004
      item 4, SCO-001); the PIN or password is the lock, not the link.
   5. Slovak labels come only from `apps/web/src/locales/sk/`; the header on the start page `/` and `/turnaje`, which
-     belong to no tournament, shows none.
+     belong to no tournament, shows none. Default: the TV page (`/t/<id>/tv`) shows none either (TV mode has no
+     controls).
 - **History:** 2026-12-18: new, owner decision on epic #1088 (buttons for everyone, "Rozhodca" label, collapse on a
   phone, buttons stay after sign-in). Item 5's start-page exclusion settled by default, 2026-12-18. PR #1077 (not
-  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only.
+  merged) changes DSH-002 and DSH-007; this requirement refers to them by ID only. 2026-12-19: items 1, 2, 4 and 5 delivered by
+  #1093; the Defaults of items 2 and 5 settled by default, 2026-12-19.
