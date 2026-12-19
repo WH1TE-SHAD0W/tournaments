@@ -58,32 +58,33 @@ field, a buffet report for organisers.
 ### BUF-003 Refreshments are stored one row per serving
 - **Status:** accepted
 - **Delivered by:** #1089 (`apps/server/src/modules/buffet/schema.ts`, migration 0021); the one-row-per-serving change
-  is #1252
+  waits for #1252
 - **Acceptance:**
   1. Table `refreshments`: `id` (uuid, primary key), `tournament_id` (references the tournament, not null),
      `player_id` (references the player, not null), `received_at` (timestamp with time zone, not null). Each row is one
      serving: a player has had food exactly when at least one row exists, and each `received_at` is when that serving
      was confirmed. There is no limit on rows per player.
   2. There is no unique constraint on (`tournament_id`, `player_id`): a new migration before the 27 Dec freeze drops
-     the one migration 0021 created and nothing else; rows that exist when it runs are kept unchanged.
+     the constraint `refreshments_tournament_player_unique` (created by migration 0021) and changes nothing else; rows
+     that exist when it runs are kept unchanged.
   3. Deleting a player (PRV-004) deletes all their refreshments rows; deleting a tournament deletes its rows.
   4. The table holds no name, sex, age, contact or buffet server's name.
   5. Default: when a duplicate merge (REG-004) removes a record, all of that record's rows move to the kept record, so
-     no confirmed serving is lost.
+     no confirmed serving is lost (before #1252 a row moved only when the kept record had none).
 - **History:** 2026-12-18: new, owner decision on epic #1088. Default: undo (BUF-006) deletes the row, the audit log
   keeps the history; row removal on player and tournament delete by cascade, settled by default, 2026-12-18. Migration
   before the 27 Dec freeze.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: one row per serving, no limit; the unique constraint is
-  dropped by a new migration before the freeze and existing rows stay (items 1 and 2). Item 5 settled by default,
-  2026-12-19.
+  dropped by a new migration before the freeze and existing rows stay (items 1 and 2). Item 5 (the REG-004 merge moves
+  all rows) settled by default, 2026-12-19.
 
 ### BUF-004 The buffet page lists the tournament's players with all their serving times
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times by #1252
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); all serving times wait for #1252
 - **Acceptance:**
   1. Page `/t/<id>/buffet` shows, to a signed-in buffet session, a table of every player of the tournament with the
-     full name and the player's servings only: every serving's time as `hh:mm`, oldest first, or "not received" when
-     there is none. It shows no sex, age, division, group, contact, token or personal link, and the endpoint behind it
+     full name and the player's servings only: every serving's time as `hh:mm`, or "not received" when there is none
+     (Default: oldest first). It shows no sex, age, division, group, contact, token or personal link, and the endpoint behind it
      returns only the player id, the full name, the received flag and the serving times.
   2. Rows are sorted by `Intl.Collator('sk')` on the name (`Čech` after `Cyril`, as Slovak collation orders them).
   3. A search box filters the rows while typing; matching ignores diacritics and case (`stefan` finds `Štefan`), using
@@ -97,18 +98,17 @@ field, a buffet report for organisers.
   settled by default, 2026-12-18.
   2026-12-19: delivered by #1090; item 5's Default (waitlisted and pending listed, 200 ms search delay) settled by default, 2026-12-19.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: the row shows all the player's serving times, not one
-  received flag (item 1).
+  received flag (item 1); its oldest-first order settled by default, 2026-12-19.
 
 ### BUF-005 Clicking a player opens a popup that confirms another serving
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings by #1252
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); several servings wait for #1252
 - **Acceptance:**
   1. Clicking a row, or a decoded QR (BUF-009), opens a popup with the player's full name, every serving's time as
-     `hh:mm` (oldest first, or "not received") and one Confirm button, shown whether or not the player already had food.
+     `hh:mm` (in BUF-004's order, or "not received") and one Confirm button, shown whether or not the player already had food.
   2. Confirm sends a request id; the server always inserts a new row with `received_at` now, keeps the earlier rows,
      and the table and popup show the new time with the earlier ones. There is no limit per player.
-  3. A confirm for a player who already had food is not refused: it adds another serving (the earlier
-     `409 ALREADY_RECEIVED` answer is gone).
+  3. A confirm for a player who already had food is not refused: it adds another serving and never answers `409`.
   4. The same request id sent twice answers the first result (`200`) and leaves one new row and one audit entry
      (idempotent, ADR 0006); two different request ids for one player make two rows.
   5. A player id that is not a player of this tournament is `404`; a confirm without a buffet session is `401`.
@@ -116,28 +116,29 @@ field, a buffet report for organisers.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (only once a `received_at`; reject another).
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: every confirm adds a serving with its own time, no limit;
-  no `409` for a second serving (items 1 to 4).
+  the `409 ALREADY_RECEIVED` answer for a second serving is gone (items 1 to 4).
 
 ### BUF-006 The latest serving can be undone with confirmation, and is audited
 - **Status:** accepted
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only by #1252
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`; `apps/web/src/features/buffet/`; tests `apps/web/src/features/buffet/__tests__/BuffetPage.test.tsx`, `e2e/buffet-page.spec.ts`); latest serving only waits for #1252
 - **Acceptance:**
   1. A player with at least one serving shows an Undo action in the popup; it asks "are you sure" (a second explicit
      tap) before sending anything.
-  2. Confirmed undo removes only the latest serving's row (the newest `received_at`, BUF-003); the earlier servings
-     stay. When it was the only one, the player shows "not received" again. The player can be confirmed again.
+  2. Confirmed undo removes only the latest serving's row (the newest `received_at`, BUF-003; Default: a tie removes
+     one of the tied rows only); the earlier servings stay. When it was the only one, the player shows "not received" again. The player can be confirmed again.
   3. Undo of a player who has no row is `404` and changes nothing; undo without a buffet session is `401`. The same
-     request id sent twice removes one row only (ADR 0006).
+     request id sent twice answers the first result (`200`), removes no further row and writes no second audit entry
+     (ADR 0006).
   4. Each undo writes an audit entry with the player id, the time the removed serving had been received and the
      server's name.
 - **History:** 2026-12-18: new, owner decision on epic #1088 (undo with confirmation, audited).
   2026-12-19: delivered by #1090.
   2026-12-19: changed, owner's answers on #1252, 2026-12-19: undo removes only the latest serving (items 1, 2 and 4);
-  item 3's idempotent repeat recorded.
+  item 3's idempotent repeat recorded; item 2's tie rule settled by default, 2026-12-19.
 
 ### BUF-007 Two routes by player id accept only a buffet session
-- **Status:** implemented
-- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`)
+- **Status:** accepted
+- **Delivered by:** #1090 (`apps/server/src/modules/buffet/routes.ts`, `service.ts`; test `apps/server/src/modules/buffet/__tests__/buffet-page.test.ts`); serving times wait for #1252
 - **Acceptance:**
   1. Exactly two routes take a player id from a buffet session: look up one player (`GET
      /api/buffet/t/<id>/players/<playerId>`) and confirm that player (`POST` on it, BUF-005). Undo (BUF-006) acts on
