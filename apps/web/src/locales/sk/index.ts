@@ -1,6 +1,7 @@
 import accounts from './accounts.json' assert { type: 'json' };
 import admin from './admin.json' assert { type: 'json' };
 import audit from './audit.json' assert { type: 'json' };
+import buffet from './buffet.json' assert { type: 'json' };
 import common from './common.json' assert { type: 'json' };
 import confirmation from './confirmation.json' assert { type: 'json' };
 import controlRoom from './control-room.json' assert { type: 'json' };
@@ -25,6 +26,7 @@ export const skResources = {
   registration,
   confirmation,
   player,
+  buffet,
 
   players,
   referee,

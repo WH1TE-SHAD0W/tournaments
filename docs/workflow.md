@@ -33,7 +33,7 @@ on staging, then production (ADR 0004)
 | Who merges | **the owner only**; agents never merge |
 | Merge method | squash, then delete the branch |
 | `main` | changed through PRs, except the roadmap refresh workflow may commit only its generated status block directly to `main` (FAC-012, FAC-015, ADR 0014); the initial import of the specs and factory is also exempt |
-| CI | must be green before merging (GitHub Actions; arrives with the scaffold in wave 1) |
+| CI | must be green before merging (GitHub Actions, `.github/workflows/ci.yml`) |
 | Undecided design | routine gaps are settled at the recommendation and listed under **Decisions taken**; the owner vetoes in a PR comment. Only product, contradiction, gated, schema or privacy gaps are asked, once, in one batch on the issue |
 | Freeze | from 27 December 2026: fixes only, no migrations; anything else waits until after the event |
 
@@ -108,15 +108,15 @@ A docs or spec PR whose issue must stay open (an epic, or a feature whose code c
 
 ## Verification commands
 
-The app commands exist once the scaffold issue (wave 1) has landed. Until then, the scaffold issue you are working on defines them.
-
 ```bash
 pnpm install --frozen-lockfile
 pnpm lint && pnpm typecheck
-pnpm db:up && pnpm test           # Vitest: packages/rules + apps/server against Postgres
+pnpm --filter web run check:i18n  # Slovak keys and code agree both ways (I18N-001)
+pnpm db:up && pnpm test           # Vitest: packages/rules + apps/server + apps/web; the server tests need Postgres and DATABASE_URL
 node factory/scripts/run-tests.mjs server   # one package's suite, recorded for HEAD; in a linked worktree on its own
                                             # database tournaments_<folder> (the role needs CREATEDB), see docs/development.md
 pnpm --filter server db:generate && git status --porcelain apps/server/migrations   # must print nothing
+pnpm exec vitest run --dir load   # the load test's report arithmetic, a CI step
 pnpm build
 pnpm e2e                          # when apps/web changed: Playwright WebKit, phone and TV size
 ```

@@ -292,12 +292,16 @@ answers (ADR 0013).
      only the content between the roadmap markers and matches the generator output. It creates no
      refresh branch or pull request. The workflow retains only the permissions needed to read issues
      and write repository contents.
+- **Default:** an issue closed as not planned or as a duplicate is dropped work: it is in no group
+  and no count, and no box in the dependency graph; it is listed on one "Not planned" line by wave.
+  As a blocker it counts as closed.
 - **History:** 2026-12-14: carried over from the source factory, where ADRs recorded CI's write
   access; this repository has no such ADR yet, so building it needs one. 2026-12-14: ADR 0014
   (requested by #79) proposed for owner acceptance to record the refresh branch, pull request,
   marker boundary, and minimal workflow permissions.
   2026-12-15: the owner chose the direct-to-`main` exception for this generated status view; ADR
   0014 records the updated boundary.
+  2026-12-19: not-planned and duplicate closures leave the counts (settled by default, 2026-12-19; #1196).
 
 FAC-010 and FAC-011 were retired in the source factory before this repository existed; their
 IDs are not reused.

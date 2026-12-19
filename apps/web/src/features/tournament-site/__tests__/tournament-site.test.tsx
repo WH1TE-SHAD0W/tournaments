@@ -161,8 +161,9 @@ describe('PLT-014 items 1, 3 and 5: each tournament has its buffet and admin sig
   it('PLT-014 AC1, AC5: /t/<id>/buffet opens the buffet page of that tournament and shows no data', async () => {
     renderAt('/t/t-archived/buffet');
     expect(await screen.findByRole('heading', { level: 1, name: 'Prihlásenie do bufetu' })).toBeTruthy();
-    // Only the tournament's existence is asked; no player, match or refreshment data.
-    expect(requests).toEqual(['/api/public/tournaments/t-archived']);
+    // Only the tournament's existence and the buffet session are asked; without a session no player or refreshment
+    // data is read (BUF-004 item 4).
+    expect(requests).toEqual(['/api/public/tournaments/t-archived', '/api/buffet/t/t-archived/session']);
   });
 
   it('PLT-014 AC1, AC5: /t/<id>/admin is the admin sign-in with that tournament chosen', async () => {

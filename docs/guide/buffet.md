@@ -1,0 +1,40 @@
+# Buffet: confirming a player's food
+
+For the buffet volunteers (BUF-002, BUF-004 to BUF-006, BUF-010). Open **Bufet** in the header of the tournament's
+pages, or `/t/<id>/buffet`.
+
+## Sign in
+1. Enter the **PIN BUFETU** the organiser gave you (4 to 8 digits; it is not the referee PIN) and **TVOJE MENO**, your
+   name. Press **Prihlásiť sa**.
+2. Your name stays with this sign-in until you sign out or the sign-in ends (12 hours); the next person on this phone
+   types their own. It is saved with every confirmation in the admin's audit log; it is not shown in the table.
+3. A wrong PIN says so. After 5 wrong tries in 10 minutes this phone has to wait until the 10 minutes are over.
+4. Signing in at the buffet signs this browser out of the referee pages, and the other way round. When the organiser
+   changes the buffet PIN, the page goes back to the PIN screen and says the sign-in ended.
+
+## Find a player
+- **Hráči a jedlo** lists every player of the tournament in alphabetical (Slovak) order with **Dostal o hh:mm** or
+  **Nedostal**. Withdrawn registrations are not listed.
+- Type part of a name in **Meno hráča**: the list narrows as you type, and accents do not matter (`stefan` finds
+  `Štefan`).
+
+## Scan the player's QR code
+- Press **Skenovať QR** and point the phone's camera at the QR code on the player's page ("Tvoj QR kód"). The
+  player's popup opens by itself.
+- A code that is not one of this tournament's players says "Neznámy kód"; nothing is confirmed. Close the scanner with
+  the cross or Escape; the camera turns off.
+- If the phone has no camera or you did not allow it, the page says so and puts you in the search box.
+
+## Confirm the food
+1. Tap the player's name. The popup shows the name and whether they have had food.
+2. Press **Potvrdiť jedlo**. The popup says "Jedlo je potvrdené o hh:mm" and the table shows the time.
+3. A player who already had food shows the time and no confirm button. If someone else confirmed the same player a
+   moment before you, the popup says "Hráč už dostal jedlo o hh:mm. Nič sa nezmenilo."
+
+## Undo a confirmation
+Open the player, press **Zrušiť potvrdenie**, then **Áno, zrušiť**. The player shows **Nedostal** again and can be
+confirmed again. Both the confirmation and the undo are in the audit log with your name.
+
+## Sign out
+**Odhlásiť sa** at the top of the table ends the buffet sign-in on this phone. Any buffet volunteer can confirm any
+player of the tournament (BUF-010); the name in the audit log says who did it.
