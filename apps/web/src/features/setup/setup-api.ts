@@ -1,3 +1,4 @@
+import type { RankingCriterion } from '@tournaments/rules';
 import { api } from '@/lib/api';
 import { adminKey } from '../admin/admin-api';
 import { divisionsKey } from '../divisions/divisions-api';
@@ -133,7 +134,7 @@ export interface TournamentSettingsChange {
   phoneEnabled?: boolean;
   emailEnabled?: boolean;
   standingsPoints?: { winPoints?: number; playedLossPoints?: number; walkoverLossPoints?: number };
-  tiebreakOrder?: Array<'matches_won' | 'set_diff' | 'point_diff' | 'head_to_head'>;
+  tiebreakOrder?: RankingCriterion[];
   /** TAB-003 item 4: refills and blocked-head swaps wait for the admin's confirmation on the board. */
   tapToConfirm?: boolean;
   /** ADM-002 item 1: whether the TV card shows a player's used timeout (on when absent). */

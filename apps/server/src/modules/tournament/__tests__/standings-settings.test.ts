@@ -91,6 +91,15 @@ describe('RUL-007 AC2, RUL-008 AC2, ADM-002 AC1 & PLT-001: Standings points and 
       expect(errBody.code).toBe('VALIDATION_ERROR');
       expect(errBody.field).toBeDefined();
 
+      // RUL-008 AC2: an order that names a criterion twice is refused, so the server never ranks by an order the screen cannot show
+      const repeatRes = await app.request('/api/tournament', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-settings-repeat' },
+        body: JSON.stringify({ settings: { tiebreakOrder: ['set_diff', 'set_diff', 'matches_won'] } }),
+      });
+      expect(repeatRes.status).toBe(400);
+      expect(((await repeatRes.json()) as { code: string }).code).toBe('VALIDATION_ERROR');
+
       // Idempotency replay (PLT-001 AC2)
       const idemRes = await app.request('/api/tournament', {
         method: 'PATCH',
