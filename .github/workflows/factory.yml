@@ -23,23 +23,8 @@ jobs:
         run: node factory/scripts/check-factory-drift.mjs
       - name: Every implemented requirement is named by a test (FAC-002)
         run: node factory/scripts/check-requirement-tests.mjs
-      - name: Requirement test check tests pass (FAC-002)
-        run: node --test factory/scripts/check-requirement-tests.test.mjs
-      - name: Factory drift checker tests
-        run: node --test factory/scripts/check-factory-drift.test.mjs
       - name: Factory agents, skills, guards and rules are described in spec
         run: node factory/scripts/check-factory-docs.mjs
-      - name: Factory docs check tests pass
-        run: node --test factory/scripts/check-factory-docs.test.mjs
-      - name: PR body check tests pass
-        run: node --test factory/scripts/check-pr-body.test.mjs
-      - name: Roadmap refresh tests pass
-        run: node --test factory/scripts/refresh-roadmap.test.mjs
-      - name: Test-run record tests pass (#772)
-        run: node --test factory/scripts/run-tests.test.mjs
-      - name: Branch check tests pass (#772)
-        run: node --test factory/scripts/check-branch.test.mjs
-      - name: Squashed-base merge tests pass (#760)
-        run: node --test factory/scripts/merge-squashed-base.test.mjs
-      - name: Ticket gatherer tests pass (FAC-013)
-        run: node --test factory/scripts/gather-ticket.test.mjs
+      # One glob, so a new factory/scripts/*.test.mjs runs without editing this file (#620).
+      - name: Factory script tests pass (FAC-002, FAC-013, #620)
+        run: node --test factory/scripts/*.test.mjs

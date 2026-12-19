@@ -180,6 +180,15 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
+      # Fails when a file in e2e/ fakes an address under /api/ (#733). The base branch's
+      # exception list is fetched so the list can only get shorter.
+      - name: No end-to-end test fakes our own server (#733)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node factory/scripts/check-e2e-fakes.mjs --base FETCH_HEAD
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

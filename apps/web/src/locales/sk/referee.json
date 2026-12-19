@@ -135,7 +135,6 @@
     "leave_undo": "Vrátenie posledného kroku ešte nepotvrdil server.",
     "notice_ok": "Rozumiem",
     "sets_sep": "—",
-    "points_sep": "/",
     "pending": "Čaká na potvrdenie servera: {{count}} bodov.",
     "dropped": "{{count}} čakajúcich bodov sa nezapočítalo.",
     "conflict_unknown": "Nevieme, či sa posledný bod započítal. Skontroluj skóre.",
@@ -262,7 +261,6 @@
     "other": "Hlásenie sa nepodarilo odoslať. Skús to znova."
   },
   "timeout": {
-    "open": "Oddychový čas",
     "kicker": "ROZHODCOVSKÝ PULT",
     "title": "Oddychový čas",
     "text": "Zápas je pozastavený. Po uplynutí minúty sa vrátiš k bodovaniu.",
@@ -344,7 +342,6 @@
     "no_answer": "Odpoveď servera neprišla. Výber ostal; odošli to znova.",
     "stale": "Zápas sa medzitým zmenil. Skús to znova.",
     "not_possible": "Zápas sa už nedá prevziať: nie je v hre alebo neexistuje. Zoznam sa obnovil.",
-    "other": "Zápas sa nepodarilo prevziať. Skús to znova.",
-    "done": "Zápas je tvoj. Pokračuj v zapisovaní."
+    "other": "Zápas sa nepodarilo prevziať. Skús to znova."
   }
 }

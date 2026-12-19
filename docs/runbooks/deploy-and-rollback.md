@@ -269,8 +269,9 @@ git -C /srv/tournaments/repo diff <last-good-sha> <new-sha> -- 'apps/server/migr
   - **29 December (event day):** do not roll back and do not restore. Leave the new version running and open the
     issue the same way.
 
-There is no restore script yet: the command is built by #748, the steps are written by #228 and tested by
-#252. Until all three are merged and tested, do not restore a dump yourself.
+The restore command is `compose/restore.sh` (#748, what it does: [platform-operations.md](../guide/platform-operations.md#restore-a-backup)).
+The steps are in [development.md](../development.md#restore-a-dump-into-an-empty-database-plt-007-item-2) (#228) and are
+tried at the rehearsal by #252. Until then, do not restore a dump yourself.
 
 ---
 
@@ -297,7 +298,7 @@ Problems in the scripts are reported, not changed here.
 | What you will see or risk | Where | Issue |
 |---|---|---|
 | `previous` after a failed pull or backup goes one version too far. Use the SHA instead (section 5). | `compose/deploy.sh:162`, `:283`, `:286` | none yet |
-| Restore steps are not written and not tested, and there is no restore command. | `docs/development.md`, Event day | #748 (command), #228 (write), #252 (test) |
+| The restore steps are written but not tried yet. | `docs/development.md`, Restore a dump | #252 (test) |
 | Backups hold personal data. The script keeps the 10 newest per stack; nothing removes a deleted player from them. | `compose/deploy.sh:240-261` | none yet |
 | The Compose files follow the clone, not the tag; the script only prints a reminder. | `compose/deploy.sh:187` | none yet |
 | No script blocks a migration after 27 December. | `compose/deploy.sh:307` | none yet |
