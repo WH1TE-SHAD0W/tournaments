@@ -16,6 +16,8 @@ import { DEVICE_ID_HEADER } from './device-id.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { routeTournament, scopePublicToTournament, TOURNAMENT_PARAM } from '../../lib/tournament-scope.js';
 import type { tournaments } from '../tournament/schema.js';
+import { REFEREE_COOKIE_NAME } from './session-cookie.js';
+import { replaceBuffetSession } from '../buffet/service.js';
 
 /**
  * The tournament a referee request is about (SCO-001 item 6, #1029): the route's under
@@ -32,7 +34,7 @@ const pinSigninSchema = z.object({
   pin: z.string().min(1, 'PIN is required'),
 });
 
-const COOKIE_NAME = 'referee_session';
+const COOKIE_NAME = REFEREE_COOKIE_NAME;
 
 function signCookieValue(value: string): string {
   const hmac = createHmac('sha256', getRefereeCookieSecret()).update(value).digest('hex');
@@ -233,6 +235,8 @@ export function createRefereeAuthRoutes(db: Db, options: { slowDownMs?: number }
         };
         const signedPayload = signCookieValue(JSON.stringify(payload));
 
+        // BUF-011 items 1 and 2: the PIN is accepted, so a buffet session in this browser is replaced.
+        replaceBuffetSession(c);
         setAppCookie(c, COOKIE_NAME, signedPayload, {
           maxAge: 12 * 60 * 60, // 12 hours
         });

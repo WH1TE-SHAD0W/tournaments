@@ -244,6 +244,42 @@
         "keep": "Skupiny už sú rozlosované. Bez nasadenia zostane každý hráč vo svojej skupine a noví hráči sa do skupín doplnia.",
         "poolTitle": "Hráči ({{count}})"
       }
+    },
+    "rules": {
+      "eyebrow": "Pravidlá kategórie",
+      "subtitle": "{{caption}} · {{players}}",
+      "close": "Zavrieť",
+      "players_one": "{{count}} aktívny hráč",
+      "players_few": "{{count}} aktívni hráči",
+      "players_many": "{{count}} aktívneho hráča",
+      "players_other": "{{count}} aktívnych hráčov",
+      "players": "{{count}} aktívnych hráčov",
+      "sizing": {
+        "title": "Rozdelenie do skupín",
+        "auto": "Automaticky",
+        "count": "Počet skupín",
+        "target": "Cieľová veľkosť",
+        "exactCount": "Presný počet skupín",
+        "countHint": "Hráči sa rozdelia čo najrovnomernejšie."
+      },
+      "validation": {
+        "groupSize": "Zadajte celé číslo od {{min}} do {{max}}.",
+        "groupCount": "Zadajte celé číslo od {{min}} do {{max}}."
+      },
+      "playoff": {
+        "title": "Play-off fáza",
+        "hint": "Počet setov v každom kole pavúka."
+      },
+      "format": {
+        "loading": "Formát turnaja sa načítava…",
+        "loadError": "Formát turnaja sa nepodarilo načítať, preto sa počet setov nedá zmeniť.",
+        "retry": "Skúsiť znova"
+      },
+      "preview": {
+        "title": "Náhľad výsledného rozdelenia",
+        "groups": "Skupín",
+        "matches": "Zápasov"
+      }
     }
   },
   "suggestion": {

@@ -143,7 +143,7 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
       const player = state.players[0];
       if (!player || token !== state.personalToken) return json(route, 404, { code: 'NOT_FOUND' });
       return json(route, 200, {
-        player: { name: player.name, withdrawn: false },
+        player: { id: 'p-self', name: player.name, withdrawn: false },
         division: null,
         group: null,
         matches: [],

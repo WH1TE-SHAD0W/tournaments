@@ -58,7 +58,7 @@ function playerMatch(over: Record<string, unknown> = {}) {
 function pageData(over: Record<string, unknown> = {}) {
   const next = playerMatch({ id: 'm2', status: 'scheduled', tableLabel: '4', tableId: 't4', opponent: { id: 'p3', name: 'Lucia Szabová' } });
   return {
-    player: { name: 'Mária Kováčová', withdrawn: false },
+    player: { id: 'p-self', name: 'Mária Kováčová', withdrawn: false },
     division: { id: 'd1', name: 'Ženy', stage: 'group_stage' },
     group: {
       id: 'g1',
@@ -118,6 +118,14 @@ describe('DSH-006 AC1: from the personal link the player sees group position, ma
     expect(m1.textContent).toContain('Prehra 1:2 · Sety 11:9, 7:11, 8:11');
     const link = screen.getByRole('link', { name: 'Otvoriť kartu hráča' });
     expect(link.getAttribute('href')).toBe(`/t/t1/player?token=${TOKEN}`);
+  });
+
+  it('BUF-008 AC5: the public dashboard\'s player view never shows the buffet QR card', async () => {
+    storePersonalLink(TOKEN);
+    renderInRouter();
+    expect(await screen.findByRole('heading', { name: 'Mária Kováčová' })).toBeTruthy();
+    expect(screen.queryByText('Tvoj QR kód')).toBeNull();
+    expect(document.querySelector('[data-testid="player-qr"]')).toBeNull();
   });
 
   it('DSH-006 AC1: a tied place and a group not shown yet are said as such', async () => {
@@ -196,7 +204,7 @@ describe('DSH-001 AC3 / PRV-001: the Player view tab shows names and never age o
   it('DSH-001 AC3: fields the public answer must not carry never reach the screen', async () => {
     storePersonalLink(TOKEN);
     playerGet.mockResolvedValue(
-      okJson(pageData({ player: { name: 'Mária Kováčová', withdrawn: false, age: 13, sex: 'F', birthYear: 2013, phone: '+421900000000' } })),
+      okJson(pageData({ player: { id: 'p-self', name: 'Mária Kováčová', withdrawn: false, age: 13, sex: 'F', birthYear: 2013, phone: '+421900000000' } })),
     );
     const { container } = renderInRouter();
     await screen.findByRole('heading', { name: 'Mária Kováčová' });

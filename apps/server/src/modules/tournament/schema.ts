@@ -27,6 +27,12 @@ export const tournaments = pgTable('tournaments', {
    */
   refereePinEncrypted: text('referee_pin_encrypted'),
   pinVersion: integer('pin_version').notNull().default(1),
+  /** BUF-001: the buffet PIN, separate from the referee PIN; null until an admin sets one (every buffet sign-in is then 401). */
+  buffetPinHash: text('buffet_pin_hash'),
+  /** BUF-001 item 2: the AES-256-GCM copy of the buffet PIN (lib/secret-copy.ts, purpose `buffet-pin`), as for the referee PIN. */
+  buffetPinEncrypted: text('buffet_pin_encrypted'),
+  /** BUF-001 item 3: raised on every buffet PIN change; older buffet cookies of this tournament stop working. */
+  buffetPinVersion: integer('buffet_pin_version').notNull().default(1),
   ownerId: text('owner_id').references(() => user.id, { onDelete: 'restrict' }),
 });
 
