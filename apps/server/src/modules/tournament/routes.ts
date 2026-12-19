@@ -85,12 +85,7 @@ export function createTournamentRoutes(db: Db) {
       const input = validBody(c, updateTournamentSchema);
       try {
         const updated = await updateTournamentDetails(db, input, actorOf(c), routeTournamentId(c));
-        const body = view(updated);
-        // The key is shown once, to the admin who opened the window (REG-001); it is in no audit entry and not stored.
-        if (typeof updated.rawRegistrationKey === 'string' && updated.rawRegistrationKey) {
-          return c.json({ ...body, registrationKey: updated.rawRegistrationKey }, 200);
-        }
-        return c.json(body, 200);
+        return c.json(view(updated), 200);
       } catch (error) {
         if (error instanceof StaleTournamentError) {
           // PLT-001 AC3: a stale version gets 409 with the current state, so the screen can show it.

@@ -22,6 +22,9 @@
 .event-date { color: var(--foreground); font: 700 10px/1 'Geist Mono', monospace; letter-spacing: .04em; white-space: nowrap; }
 .live-pulse { width: 7px; height: 7px; flex: 0 0 auto; display: inline-block; border-radius: 50%; background: var(--primary); box-shadow: 0 0 10px #ff6a1380; animation: live 1.8s ease-out infinite; }
 .event-date .live-pulse { margin-right: 7px; }
+/* DSH-012 item 7 (#1226): the quiet "Registrácia uzavretá" under the live badge, in the header's secondary text. */
+.event-date-block { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.header-registration-closed { color: var(--muted-foreground); font-size: 10px; font-weight: 500; line-height: 1; white-space: nowrap; }
 .icon-button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 8px; color: var(--muted-foreground); background: transparent; }
 .icon-button:hover { border-color: var(--border); color: var(--foreground); background: var(--surface-2); }
 .icon-button svg, .outline-action svg, .event-meta svg { width: 16px; height: 16px; }

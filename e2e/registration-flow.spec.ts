@@ -3,9 +3,9 @@ import { expect as baseExpect, test, type BrowserContext, type Route } from '@pl
 // The first visit to a route makes the dev server compile it; allow for that on a loaded machine.
 const expect = baseExpect.configure({ timeout: 15000 });
 
-// One flow across three screens: the admin opens the window (setup), a phone registers with the key from the address
+// One flow across three screens: the admin opens the window (setup), a phone registers from the stable address
 // (public form, confirmation, personal link) and the admin sees the new player in the pool (players list).
-// The API is faked on the browser context, so both pages share one state: the key the admin got is the key the form
+// The API is faked on the browser context, so both pages share one state: the window the admin opened is the one the form
 // sends, and the player the form saved is the one the pool lists. The fake answers the way the server does.
 // Names and contacts are synthetic (docs/05-slovak.md); the keys and the token are made-up and say so.
 
@@ -30,7 +30,6 @@ interface Shared {
   open: boolean;
   version: string;
   keys: number;
-  currentKey: string | null;
   players: FakePlayer[];
   personalToken: string | null;
 }
@@ -52,7 +51,7 @@ const json = (route: Route, status: number, body: unknown) =>
 
 /** One fake for the whole browser context: the admin page and the phone page read and write the same state. */
 async function fakeServer(context: BrowserContext): Promise<{ state: Shared; patches: Record<string, unknown>[]; registrations: Record<string, unknown>[] }> {
-  const state: Shared = { open: false, version: 'v1', keys: 0, currentKey: null, players: [], personalToken: null };
+  const state: Shared = { open: false, version: 'v1', keys: 0, players: [], personalToken: null };
   const patches: Record<string, unknown>[] = [];
   const registrations: Record<string, unknown>[] = [];
 
@@ -96,27 +95,20 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
       if (body.expectedVersion !== state.version) {
         return json(route, 409, { code: 'STALE_VERSION', current: view(state) });
       }
-      if (body.registrationAction === 'open') {
-        state.keys += 1;
-        state.currentKey = `e2e-key-not-real-${state.keys}`;
-        state.open = true;
-        state.version = `v${state.keys + 1}`;
-        return json(route, 200, { ...view(state), registrationKey: state.currentKey });
-      }
-      state.open = false;
-      state.currentKey = null;
-      state.version = `c${state.version}`;
+      // REG-001 (#1226): opening and closing move the version; no reply carries a key.
+      state.keys += 1;
+      state.open = body.registrationAction === 'open';
+      state.version = `v${state.keys + 1}`;
       return json(route, 200, view(state));
     }
     if (path === '/api/public/t/e2e/register') {
-      const key = method === 'GET' ? url.searchParams.get('t') ?? '' : '';
       if (method === 'GET') {
-        return json(route, 200, { open: state.open, valid: state.open && key === state.currentKey, fields: { phone: false, email: false } });
+        return json(route, 200, { open: state.open, fields: { phone: false, email: false } });
       }
       if (method === 'POST') {
         const body = request.postDataJSON() as Record<string, unknown>;
         registrations.push(body);
-        if (!state.open || body.t !== state.currentKey) {
+        if (!state.open) {
           return json(route, 403, { code: 'REGISTRATION_CLOSED' });
         }
         // The server stores the player in the shared pool with no division (REG-006 AC1) and only the hash of the token.
@@ -156,24 +148,23 @@ async function fakeServer(context: BrowserContext): Promise<{ state: Shared; pat
   return { state, patches, registrations };
 }
 
-test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window and gets a key; a phone registers with that key and gets its personal link; the admin sees the new player in the pool with no division', async ({ context }) => {
+test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window; a phone registers from the QR address without a key and gets its personal link; the admin sees the new player in the pool with no division', async ({ context }) => {
   const { state, patches, registrations } = await fakeServer(context);
   const admin = await context.newPage();
   const phone = await context.newPage();
 
-  // REG-001 AC1: the admin opens the window on the setup screen; the screen shows the QR code and the address with the key.
+  // REG-001 AC1: the admin opens the window on the setup screen; the screen shows the QR code and the stable address.
   await admin.goto('/admin/t/t1/setup');
   await admin.getByRole('button', { name: 'Otvoriť registráciu' }).click();
   const address = admin.locator('.registration-address');
-  await expect(address).toHaveText(/\/register\?t=e2e-key-not-real-1$/);
+  await expect(address).toHaveText(/\/t\/e2e\/register$/);
   await expect(admin.getByRole('img', { name: 'QR kód na registráciu. Adresa je napísaná pod ním.' })).toBeVisible();
   expect(patches[0]).toMatchObject({ registrationAction: 'open', expectedVersion: 'v1' });
   const addressText = ((await address.textContent()) ?? '').trim();
-  const key = new URL(addressText).searchParams.get('t');
-  expect(key).toBe('e2e-key-not-real-1');
-  expect(key).toBe(state.currentKey);
+  // REG-001 AC2: no key in the address.
+  expect(new URL(addressText).search).toBe('');
 
-  // REG-001 AC2: a phone opens the address from the QR; the form loads and accepts a submission with that key.
+  // REG-001 AC2: a phone opens the address from the QR; the form loads and accepts a submission without a key.
   await phone.goto(addressText);
   await expect(phone.getByLabel('Meno a priezvisko')).toBeVisible();
   // REG-002 AC2 / PRV-002 AC1: the data-use notice with the deletion link is on the form, after the submit button.
@@ -183,10 +174,10 @@ test('REG-001 AC1/AC2, REG-003 AC1/AC3, REG-006 AC1: the admin opens the window 
   await phone.getByLabel('Pohlavie').selectOption('Žena');
   await phone.getByRole('button', { name: 'Prihlásiť do žrebu' }).click();
 
-  // The request the form sent carries the key from the address, the form fields and the check token.
+  // The request the form sent carries the form fields and the check token, and no key.
   await expect.poll(() => registrations.length).toBe(1);
+  expect(registrations[0]).not.toHaveProperty('t');
   expect(registrations[0]).toMatchObject({
-    t: key,
     name: PLAYER_NAME,
     age: PLAYER_AGE,
     sex: 'F',

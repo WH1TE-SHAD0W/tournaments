@@ -21,13 +21,12 @@ describe('PLT-001 AC2 (#758): registration and adding a player store their reply
     const { db, cleanup } = await createTestDatabase();
     try {
       await getOrCreateTournament(db);
-      const open = await new Hono()
+      await new Hono()
         .route('/api/tournament', createTournamentRoutes(db))
         .request('/api/tournament', { ...json('req-758-open', { registrationAction: 'open' }), method: 'PATCH' });
-      const { registrationKey } = (await open.json()) as { registrationKey: string };
 
       const app = registerErrorHandlers(new Hono().route('/api/register', createPublicRegistrationRoutes(answerLostAfterCommit(db))));
-      const body = { name: 'Peter Malý', age: 30, sex: 'M', t: registrationKey, cfTurnstileToken: 'test-valid-turnstile-token' };
+      const body = { name: 'Peter Malý', age: 30, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token' };
 
       const first = await app.request('/api/register', json('req-758-reg', body));
       expect(first.status).toBe(201);

@@ -2,7 +2,7 @@ import { useTournamentId } from "@/lib/tournament-path";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, MapPin, Play } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
@@ -255,7 +255,7 @@ export function RefereeMatchList() {
         {model.tables.map((tb) => (
           <section key={tb.id} className="ref-table-section" aria-label={t("list.table", { label: tb.label })}>
             <div className="ref-table-section-head">
-              <span className="ref-table-number"><MapPin size={14} /> {tb.label}</span>
+              <span className="ref-table-number">{tb.label}</span>
               <h2>{t("list.table", { label: tb.label })}</h2>
               <span className={`ref-table-state ${tb.status === "free" ? "free" : tb.status === "in_play" ? "taken" : ""}`}>
                 <i />{tb.status === "free" ? t("list.table_free") : tb.status === "in_play" ? t("list.table_in_play") : t("list.table_out")}

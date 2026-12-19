@@ -19,25 +19,24 @@ async function setup(settings?: Record<string, unknown>) {
       body: JSON.stringify(body),
     });
   if (settings) await patch('req-settings', { settings });
-  const open = await patch('req-open', { registrationAction: 'open' });
-  const key = ((await open.json()) as { registrationKey: string }).registrationKey;
+  await patch('req-open', { registrationAction: 'open' });
   const app = createApp({ db });
   const register = (id: string, extra: Record<string, unknown>) =>
     app.request('/api/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-request-id': id, 'cf-connecting-ip': '198.51.100.5' },
-      body: JSON.stringify({ name: 'Jozef Horváth', age: 30, sex: 'M', t: key, cfTurnstileToken: 'test-valid-turnstile-token', ...extra }),
+      body: JSON.stringify({ name: 'Jozef Horváth', age: 30, sex: 'M', cfTurnstileToken: 'test-valid-turnstile-token', ...extra }),
     });
-  return { db, app, key, register, cleanup };
+  return { db, app, register, cleanup, patch };
 }
 
 describe('REG-002 AC1 & ADM-002 AC1: optional contact fields the admin enabled', () => {
-  it('REG-002 AC1: GET /api/register tells the form which fields are on, only for a valid key; stored settings without the keys mean off', async () => {
+  it('REG-002 AC1: GET /api/register tells the form which fields are on, only while the window is open; stored settings without the keys mean off', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
-    const { app, key, cleanup } = await setup();
+    const { app, cleanup } = await setup();
     try {
-      const off = (await (await app.request(`/api/register?t=${key}`)).json()) as { open: boolean; valid: boolean; fields: { phone: boolean; email: boolean } };
-      expect(off).toEqual({ open: true, valid: true, fields: { phone: false, email: false } });
+      const off = (await (await app.request('/api/register')).json()) as { open: boolean; fields: { phone: boolean; email: boolean } };
+      expect(off).toEqual({ open: true, fields: { phone: false, email: false } });
       expect(resolveContactFields('{"playerCap":5}')).toEqual({ phone: false, email: false });
       expect(resolveContactFields('not json')).toEqual({ phone: false, email: false });
       expect(resolveContactFields('{"phoneEnabled":"yes"}')).toEqual({ phone: false, email: false });
@@ -47,17 +46,17 @@ describe('REG-002 AC1 & ADM-002 AC1: optional contact fields the admin enabled',
     }
   });
 
-  it('REG-002 AC1: with phone and email enabled the form sees both, but never for a wrong key', async () => {
+  it('REG-002 AC1: with phone and email enabled the form sees both while open (an old key is ignored), never while closed', async () => {
     const oldDbUrl = process.env.DATABASE_URL;
-    const { app, key, cleanup } = await setup({ phoneEnabled: true, emailEnabled: true });
+    const { app, patch, cleanup } = await setup({ phoneEnabled: true, emailEnabled: true });
     try {
-      const on = (await (await app.request(`/api/register?t=${key}`)).json()) as { fields: unknown };
+      const on = (await (await app.request('/api/register')).json()) as { fields: unknown };
       expect(on.fields).toEqual({ phone: true, email: true });
-      const wrong = (await (await app.request('/api/register?t=wrong-key-not-real')).json()) as { valid: boolean; fields: unknown };
-      expect(wrong.valid).toBe(false);
-      expect(wrong.fields).toEqual({ phone: false, email: false });
-      const none = (await (await app.request('/api/register')).json()) as { fields: unknown };
-      expect(none.fields).toEqual({ phone: false, email: false });
+      const oldKey = (await (await app.request('/api/register?t=old-printed-key')).json()) as { fields: unknown };
+      expect(oldKey.fields).toEqual({ phone: true, email: true });
+      await patch('req-close', { registrationAction: 'close' });
+      const closed = (await (await app.request('/api/register')).json()) as { open: boolean; fields: unknown };
+      expect(closed).toEqual({ open: false, fields: { phone: false, email: false } });
     } finally {
       if (oldDbUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = oldDbUrl;
       await cleanup();

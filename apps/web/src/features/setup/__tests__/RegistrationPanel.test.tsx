@@ -5,19 +5,17 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import '@testing-library/jest-dom/vitest';
 import i18n from '@/lib/i18n';
 import { RegistrationPanel } from '../RegistrationPanel';
-import { registrationKeyKey } from '../registration-api';
 import { fetchSetup, setupKey, type SetupRecord } from '../setup-api';
 
-// Synthetic values only. The fake answers like the real server: a window flag, a version that moves with every opening (a new
-// code) and every close, one key per opening, the first answer replayed for a request id it has seen, and the public check
-// that says whether a key still opens the window. Keys are made-up and say so.
+// Synthetic values only. The fake answers like the real server (#1226): a window flag and a version that moves with every
+// change, opening an open window changes nothing, and the first answer is replayed for a request id it has seen. There is no
+// key: the answer never carries one.
 
 interface FakeState {
   name: string;
   open: boolean;
   version: string;
-  keys: number;
-  currentKey: string | null;
+  changes: number;
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -29,26 +27,21 @@ function view(state: FakeState) {
 interface FakeOptions {
   /** Every PATCH is refused with this status (no change made). */
   refuse?: { status: number; code: string };
-  /** The public check answers with this status instead of the window's state. */
-  checkStatus?: number;
 }
 
 function fakeServer(state: FakeState, options: FakeOptions = {}) {
   const patches: Array<{ requestId: string; body: Record<string, unknown> }> = [];
-  const checks: string[] = [];
+  const others: string[] = [];
   const replies = new Map<string, Response>();
   let lose = false;
   let refuse: { status: number; code: string } | null = null;
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://localhost');
-    if (url.pathname === '/api/register') {
-      const t = url.searchParams.get('t') ?? '';
-      checks.push(t);
-      if (options.checkStatus) return json(options.checkStatus, { code: 'INTERNAL_ERROR' });
-      return json(200, { open: state.open, valid: state.open && t === state.currentKey, fields: { phone: false, email: false } });
+    if (url.pathname !== '/api/admin/tournament') {
+      others.push(url.pathname + url.search);
+      return json(404, { code: 'NOT_FOUND' });
     }
-    if (url.pathname !== '/api/admin/tournament') return json(404, { code: 'NOT_FOUND' });
     if ((init?.method ?? 'GET').toUpperCase() === 'GET') return json(200, view(state));
     const requestId = new Headers(init?.headers).get('X-Request-ID') ?? '';
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
@@ -66,17 +59,13 @@ function fakeServer(state: FakeState, options: FakeOptions = {}) {
       reply = json(options.refuse.status, { code: options.refuse.code });
     } else if (body.expectedVersion !== state.version) {
       reply = json(409, { code: 'STALE_VERSION', current: view(state) });
-    } else if (body.registrationAction === 'open') {
-      // Opening while open is a renew: a new code, the old one stops, the version moves (as on the server).
-      state.keys += 1;
-      state.currentKey = `test-key-${state.keys}`;
-      state.open = true;
-      state.version = `v${state.keys + 1}`;
-      reply = json(200, { ...view(state), registrationKey: state.currentKey });
     } else {
-      state.open = false;
-      state.currentKey = null;
-      state.version = `c${state.version}`;
+      const next = body.registrationAction === 'open';
+      if (next !== state.open) {
+        state.open = next;
+        state.changes += 1;
+        state.version = `v${state.changes + 1}`;
+      }
       reply = json(200, view(state));
     }
     replies.set(requestId, reply.clone());
@@ -90,7 +79,7 @@ function fakeServer(state: FakeState, options: FakeOptions = {}) {
   vi.stubGlobal('fetch', mock);
   return {
     patches,
-    checks,
+    others,
     loseNextAnswer: () => {
       lose = true;
     },
@@ -107,10 +96,9 @@ function PanelHarness() {
   return <RegistrationPanel record={record as SetupRecord} busy={false} onPendingChange={() => undefined} onSaved={() => undefined} />;
 }
 
-/** `seed` is the key this tab holds in memory (by default the one the window has); a check tests it against the server state. */
-function renderPanel(state: FakeState, seed: string | null = state.open ? state.currentKey : null) {
+/** A fresh query cache each time: the same as a reload of the setup screen. */
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (seed) client.setQueryData(registrationKeyKey, seed);
   render(
     <QueryClientProvider client={client}>
       <PanelHarness />
@@ -121,13 +109,16 @@ function renderPanel(state: FakeState, seed: string | null = state.open ? state.
 
 const button = (name: RegExp | string) => screen.getByRole('button', { name });
 const queryButton = (name: RegExp | string) => screen.queryByRole('button', { name });
+const ADDRESS = () => `${window.location.origin}/t/t1/register`;
 /** The address as the screen prints it (the print sheet holds a copy, hidden from the accessibility tree). */
 const findAddress = (text: string) => waitFor(() => expect(document.querySelector('.registration-address')?.textContent).toBe(text));
 const notice = () => document.querySelector('.admin-notice') as HTMLElement | null;
 const qrImage = () => screen.queryAllByRole('img', { name: /QR kód na registráciu/ });
+/** The panel's own QR (not the large view's, not the print sheet's). */
+const panelQr = () => document.querySelector('.admin-setup-registration .registration-qr') as HTMLElement | null;
 
-const openState = (): FakeState => ({ name: 'Rally — Slovenský pohár', open: true, version: 'v2', keys: 1, currentKey: 'test-key-1' });
-const closedState = (): FakeState => ({ name: 'Rally — Slovenský pohár', open: false, version: 'v1', keys: 0, currentKey: null });
+const openState = (): FakeState => ({ name: 'Rally — Slovenský pohár', open: true, version: 'v2', changes: 1 });
+const closedState = (): FakeState => ({ name: 'Rally — Slovenský pohár', open: false, version: 'v1', changes: 0 });
 
 describe('REG-001: the registration window panel', () => {
   beforeEach(async () => {
@@ -139,153 +130,160 @@ describe('REG-001: the registration window panel', () => {
     vi.restoreAllMocks();
   });
 
-  it('REG-001 AC1: closed, the panel says so and offers the button that opens it, with no code shown', async () => {
+  it('REG-001 AC1: the QR and address of /t/<id>/register are shown after a reload and while closed, marked inactive', async () => {
     fakeServer(closedState());
-    renderPanel(closedState());
+    renderPanel();
     expect(await screen.findByText(/Registrácia je zatvorená/)).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
+    await findAddress(ADDRESS());
+    expect(screen.getByRole('img', { name: /neaktívny: registrácia je zatvorená/ })).toBeTruthy();
+    expect(panelQr()?.className).toContain('registration-qr-inactive');
+    expect(button(/^Kopírovať adresu$/)).toBeTruthy();
+    expect(button(/^Vytlačiť$/)).toBeTruthy();
+    expect(button(/^Zobraziť na celú obrazovku$/)).toBeTruthy();
     expect(button(/^Otvoriť registráciu$/)).toBeTruthy();
+    expect(queryButton(/^Zavrieť registráciu$/)).toBeNull();
+    expect(document.querySelector('body > .registration-print-portal')).not.toBeNull();
   });
 
-  it('REG-001 AC1: opening sends one request with a new random key, shows the QR and the full address, and keeps the key out of storage and the setup record', async () => {
+  it('REG-001 AC1: open after a reload (a fresh cache), the same QR and address are shown, active, with the close button', async () => {
+    fakeServer(openState());
+    renderPanel();
+    expect(await screen.findByText(/^Registrácia je otvorená/)).toBeTruthy();
+    await findAddress(ADDRESS());
+    expect(panelQr()?.className).not.toContain('registration-qr-inactive');
+    expect(screen.queryByRole('img', { name: /neaktívny/ })).toBeNull();
+    expect(button(/^Zavrieť registráciu$/)).toBeTruthy();
+    expect(queryButton(/^Otvoriť registráciu$/)).toBeNull();
+  });
+
+  it('REG-001 AC2: the address has no ?t= key, and the panel asks no public key check', async () => {
+    const state = closedState();
+    const { others } = fakeServer(state);
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
+    expect(await screen.findByText('Registrácia je otvorená. QR kód a adresa fungujú.')).toBeTruthy();
+    await findAddress(ADDRESS());
+    const address = document.querySelector('.registration-address')?.textContent ?? '';
+    expect(new URL(address).search).toBe('');
+    expect(document.body.innerHTML).not.toContain('?t=');
+    expect(others).toEqual([]);
+  });
+
+  it('REG-001 AC1: opening sends one request, the QR turns active, and nothing lands in storage or the page URL', async () => {
     const state = closedState();
     const { patches } = fakeServer(state);
-    const client = renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ })).toBeTruthy();
     expect(patches).toHaveLength(1);
     expect(patches[0].body).toEqual({ registrationAction: 'open', expectedVersion: 'v1' });
     expect(patches[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(qrImage().length).toBeGreaterThan(0);
-    expect(client.getQueryData(registrationKeyKey)).toBe('test-key-1');
-    expect(JSON.stringify(client.getQueryData(setupKey))).not.toContain('test-key-1');
+    await waitFor(() => expect(panelQr()?.className).not.toContain('registration-qr-inactive'));
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
-    expect(window.location.href).not.toContain('test-key-1');
+    expect(window.location.search).toBe('');
   });
 
   it('ADM-002 AC2: an open answered as still in progress keeps the attempt: the retry sends the same request id and then opens', async () => {
     const state = closedState();
     const { patches, refuseNext } = fakeServer(state);
-    renderPanel(state);
+    renderPanel();
     refuseNext(409, 'REQUEST_IN_PROGRESS');
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ })).toBeTruthy();
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
-    expect(qrImage().length).toBeGreaterThan(0);
+    expect(state.open).toBe(true);
   });
 
   it('PLT-001 AC2: a gateway answer from 520 up keeps the attempt the same way: the retry sends the same request id and then opens', async () => {
     const state = closedState();
     const { patches, refuseNext } = fakeServer(state);
-    renderPanel(state);
+    renderPanel();
     refuseNext(521, 'INTERNAL_ERROR');
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Skúsiť znova/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ })).toBeTruthy();
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
-    expect(state.keys).toBe(1);
-  });
-
-  it("REG-001 AC1: the address is this site's origin with /t/<tournament>/register?t=<key>", async () => {
-    const state = closedState();
-    fakeServer(state);
-    renderPanel(state);
-    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(state.changes).toBe(1);
   });
 
   it('REG-001 AC1: on localhost the screen says next to the QR that phones cannot open this address', async () => {
     fakeServer(openState());
-    renderPanel(openState());
+    renderPanel();
     expect(await screen.findByText(/Telefóny túto adresu z localhostu neotvoria/)).toBeTruthy();
   });
 
-  it('REG-001 AC3: closing asks first, names the consequence, and sends the close only after the confirmation', async () => {
+  it('REG-001 AC3: closing asks first, says new registrations stop at once and the QR stays, and sends the close only after the confirmation', async () => {
     const state = openState();
     const { patches } = fakeServer(state);
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' });
-    expect(within(dialog).getByText(/prestane prijímať prihlášky/)).toBeTruthy();
+    expect(within(dialog).getByText(/hneď prestane prijímať nové prihlášky/)).toBeTruthy();
+    expect(within(dialog).getByText(/nič netreba tlačiť nanovo/)).toBeTruthy();
     expect(patches).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
-    expect(await screen.findByText(/Registrácia je zatvorená\. Kód prestal fungovať\./)).toBeTruthy();
+    expect(await screen.findByText('Registrácia je zatvorená. Nové prihlášky sa už neprijímajú.')).toBeTruthy();
     expect(patches[0].body).toEqual({ registrationAction: 'close', expectedVersion: 'v2' });
-    expect(qrImage()).toHaveLength(0);
+    // The same QR stays, now marked inactive.
+    await waitFor(() => expect(panelQr()?.className).toContain('registration-qr-inactive'));
+    await findAddress(ADDRESS());
+    expect(button(/^Otvoriť registráciu$/)).toBeTruthy();
   });
 
-  it('REG-001 AC4: a new code asks first, the old code stops at once, and the new one replaces the shown one', async () => {
-    const state = openState();
-    const { patches } = fakeServer(state);
-    const client = renderPanel(state);
-    fireEvent.click(await screen.findByRole('button', { name: /^Vytvoriť nový kód$/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Vytvoriť nový kód?' });
-    expect(within(dialog).getByText(/Starý kód prestane fungovať hneď/)).toBeTruthy();
-    expect(patches).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: /Áno, vytvoriť nový kód/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-2`);
-    expect(patches[0].body).toEqual({ registrationAction: 'open', expectedVersion: 'v2' });
-    expect(client.getQueryData(registrationKeyKey)).toBe('test-key-2');
-    expect(document.body.textContent).not.toContain('test-key-1');
-  });
-
-  it("REG-001 AC4: open without this tab's key says the last code still works, and offers a new code and a close", async () => {
-    const state = openState();
-    state.currentKey = 'test-key-1';
-    fakeServer(state);
-    // Mounted without the key: a reload (the key is not in the cache).
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <PanelHarness />
-      </QueryClientProvider>,
-    );
-    expect(await screen.findByText('Registrácia je otvorená. Tento kód sa tu už nedá zobraziť znova; naposledy vytvorený kód funguje ďalej.')).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
-    expect(button(/^Vytvoriť nový kód$/)).toBeTruthy();
-    expect(button(/^Zavrieť registráciu$/)).toBeTruthy();
-  });
-
-  it('REG-001 AC3: when the window is closed while this screen shows a code, the code is dropped and the closed text shows', async () => {
+  it('REG-001 AC4: reopening shows the same address', async () => {
     const state = openState();
     fakeServer(state);
-    const client = renderPanel(state);
-    await waitFor(() => expect(qrImage().length).toBeGreaterThan(0));
-    // Another admin closes it: the page's record and the server say so.
+    renderPanel();
+    await findAddress(ADDRESS());
+    fireEvent.click(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' })).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
+    expect(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ })).toBeTruthy();
+    await findAddress(ADDRESS());
+    await waitFor(() => expect(panelQr()?.className).not.toContain('registration-qr-inactive'));
+  });
+
+  it('REG-001 AC3: when another admin closes the window, the same QR is shown inactive and the closed text shows', async () => {
+    const state = openState();
+    fakeServer(state);
+    const client = renderPanel();
+    await waitFor(() => expect(panelQr()?.className).not.toContain('registration-qr-inactive'));
     state.open = false;
-    state.currentKey = null;
-    state.version = 'c2';
+    state.version = 'v3';
     await client.invalidateQueries({ queryKey: setupKey });
-    await waitFor(() => expect(client.getQueryData(registrationKeyKey)).toBeNull());
-    expect(qrImage()).toHaveLength(0);
+    await waitFor(() => expect(panelQr()?.className).toContain('registration-qr-inactive'));
+    expect(screen.getByText(/^Registrácia je zatvorená/)).toBeTruthy();
+    await findAddress(ADDRESS());
   });
 
-  it('REG-001 AC1: a lost answer shows only the retry, which sends the same request again: the key is replayed, never made twice', async () => {
+  it('REG-001 AC1: a lost answer offers only the retry, which sends the same request again and opens once', async () => {
     const state = closedState();
     const server = fakeServer(state);
     const { patches } = server;
-    renderPanel(state);
+    renderPanel();
     server.loseNextAnswer();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     expect(await screen.findByText(/Spojenie zlyhalo a nevieme, či sa zmena uložila/)).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
     expect(queryButton(/^Otvoriť registráciu$/)).toBeNull();
+    expect(queryButton(/^Zavrieť registráciu$/)).toBeNull();
+    // The stable address stays on screen: nothing about it depends on the lost answer.
+    await findAddress(ADDRESS());
     fireEvent.click(await screen.findByRole('button', { name: /^Skúsiť znova$/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ })).toBeTruthy();
     expect(patches).toHaveLength(2);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(patches[1].body).toEqual(patches[0].body);
-    expect(state.keys).toBe(1);
+    expect(state.changes).toBe(1);
   });
 
   it('REG-001 AC3: a lost close shows only the retry; the retry closes once and no second press reopens the window', async () => {
     const state = openState();
     const server = fakeServer(state);
     const { patches } = server;
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Zavrieť registráciu$/ }));
     server.loseNextAnswer();
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' })).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
@@ -297,53 +295,36 @@ describe('REG-001: the registration window panel', () => {
     // The retry is the same close; the server answers its first answer; the window stays closed.
     server.loseNextAnswer();
     fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
-    expect(await screen.findByText(/Registrácia je zatvorená\. Kód prestal fungovať\./)).toBeTruthy();
+    expect(await screen.findByText('Registrácia je zatvorená. Nové prihlášky sa už neprijímajú.')).toBeTruthy();
     expect(patches.map((p) => p.body.registrationAction)).toEqual(['close', 'close']);
     expect(patches[1].requestId).toBe(patches[0].requestId);
     expect(state.open).toBe(false);
-    expect(state.keys).toBe(1);
+    expect(state.changes).toBe(2);
     expect(button(/^Otvoriť registráciu$/)).toBeTruthy();
   });
 
-  it('REG-001 AC4: a lost renew shows only the retry; the retry makes exactly one new code, and the old code is gone', async () => {
-    const state = openState();
-    const server = fakeServer(state);
-    const { patches } = server;
-    renderPanel(state);
-    server.loseNextAnswer();
-    fireEvent.click(await screen.findByRole('button', { name: /^Vytvoriť nový kód$/ }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Vytvoriť nový kód?' })).getByRole('button', { name: /Áno, vytvoriť nový kód/ }));
-    expect(await screen.findByRole('button', { name: /^Skúsiť znova$/ })).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
-    expect(queryButton(/^Zavrieť registráciu$/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Skúsiť znova$/ }));
-    await findAddress(`${window.location.origin}/t/t1/register?t=test-key-2`);
-    expect(patches).toHaveLength(2);
-    expect(patches[1].requestId).toBe(patches[0].requestId);
-    expect(state.keys).toBe(2);
-  });
-
-  it('REG-001 AC1: a refused change (another admin changed the tournament) says so, keeps nothing, and makes no key', async () => {
+  it('REG-001 AC1: a refused change (another admin changed the tournament) says so and keeps nothing', async () => {
     const state = closedState();
     fakeServer(state, { refuse: { status: 409, code: 'STALE_VERSION' } });
-    const client = renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     expect(await screen.findByText(/Údaje medzitým zmenil iný správca\. Nič sa neuložilo/)).toBeTruthy();
     expect(notice()).toHaveAttribute('role', 'alert');
-    expect(client.getQueryData(registrationKeyKey)).toBeUndefined();
+    expect(state.open).toBe(false);
+    expect(button(/^Otvoriť registráciu$/)).toBeTruthy();
   });
 
   it('REG-001 AC1: a server refusal with an error code shows its Slovak text, and the session ending shows the sign-in text', async () => {
     const state = closedState();
     fakeServer(state, { refuse: { status: 500, code: 'INTERNAL_ERROR' } });
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     await waitFor(() => expect(notice()?.textContent).toBeTruthy());
     expect(notice()?.textContent).not.toMatch(/INTERNAL_ERROR/);
     cleanup();
     vi.unstubAllGlobals();
     fakeServer(closedState(), { refuse: { status: 401, code: 'UNAUTHORIZED' } });
-    renderPanel(closedState());
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
     expect(await screen.findByText('Relácia skončila. Prihláste sa znova.')).toBeTruthy();
   });
@@ -353,23 +334,23 @@ describe('REG-001: the registration window panel', () => {
     fakeServer(state);
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Kopírovať adresu$/ }));
     expect(await screen.findByText('Adresa je skopírovaná.')).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/t/t1/register?t=test-key-1`);
+    expect(writeText).toHaveBeenCalledWith(ADDRESS());
     cleanup();
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Kopírovať adresu$/ }));
     expect(await screen.findByText(/Adresu sa nepodarilo skopírovať/)).toBeTruthy();
   });
 
-  it('REG-001 AC1: print opens the browser print; the sheet is a portal on the body with only the name, the code, the address and one instruction', async () => {
-    const state = openState();
+  it('REG-001 AC1: print works while closed too; the sheet is a portal on the body with only the name, the code, the address and one instruction', async () => {
+    const state = closedState();
     fakeServer(state);
     const print = vi.fn();
     vi.stubGlobal('print', print);
-    renderPanel(state);
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Vytlačiť$/ }));
     expect(print).toHaveBeenCalledTimes(1);
     const portal = document.querySelector('body > .registration-print-portal') as HTMLElement;
@@ -377,43 +358,42 @@ describe('REG-001: the registration window panel', () => {
     const sheet = portal.querySelector('.registration-print-sheet') as HTMLElement;
     expect(within(sheet).getByText('Rally — Slovenský pohár')).toBeTruthy();
     expect(within(sheet).getByText('Naskenujte QR kód telefónom a vyplňte prihlášku.')).toBeTruthy();
-    expect(within(sheet).getByText(`${window.location.origin}/t/t1/register?t=test-key-1`)).toBeTruthy();
+    expect(within(sheet).getByText(ADDRESS())).toBeTruthy();
     expect(sheet.querySelector('button')).toBeNull();
+    // The printed code is never the faded one: it may be printed before the window opens.
+    expect(sheet.querySelector('.registration-qr-inactive')).toBeNull();
   });
 
   it('REG-001 AC1: the large view is a dialog that covers the screen, closes with Escape, and gives the focus back to the button that opened it', async () => {
     fakeServer(openState());
-    renderPanel(openState());
+    renderPanel();
     const opener = await screen.findByRole('button', { name: /^Zobraziť na celú obrazovku$/ });
     opener.focus();
     fireEvent.click(opener);
     const dialog = await screen.findByRole('dialog');
     expect(dialog.className).toContain('registration-large');
     expect(within(dialog).getByRole('img', { name: /QR kód na registráciu/ })).toBeTruthy();
-    expect(within(dialog).getByText(`${window.location.origin}/t/t1/register?t=test-key-1`)).toBeTruthy();
+    expect(within(dialog).getByText(ADDRESS())).toBeTruthy();
+    expect(within(dialog).getByText('Naskenujte QR kód telefónom a vyplňte prihlášku.')).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 
-  it('REG-001 AC1: the large view does not come back when the window is closed and opened again', async () => {
-    const state = openState();
-    fakeServer(state);
-    renderPanel(state);
+  it('REG-001 AC1: while closed the large view shows the same QR marked inactive and says registration is closed', async () => {
+    fakeServer(closedState());
+    renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Zobraziť na celú obrazovku$/ }));
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: /^Zavrieť registráciu$/ }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' })).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    await screen.findByRole('button', { name: /^Zobraziť na celú obrazovku$/ });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('img', { name: /neaktívny/ }).className).toContain('registration-qr-inactive');
+    expect(within(dialog).getByText('Registrácia je zatvorená.')).toBeTruthy();
+    expect(within(dialog).getByText(ADDRESS())).toBeTruthy();
   });
 
   it('REG-001 AC3: the confirmation keeps the focus inside, starts on Cancel, and Escape closes it without a change', async () => {
     const state = openState();
     const { patches } = fakeServer(state);
-    renderPanel(state);
+    renderPanel();
     const opener = await screen.findByRole('button', { name: /^Zavrieť registráciu$/ });
     opener.focus();
     fireEvent.click(opener);
@@ -425,43 +405,11 @@ describe('REG-001: the registration window panel', () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it('REG-001 AC3: the server check says a newer code exists: this code is dropped and the screen says so', async () => {
-    const state = openState();
-    fakeServer(state);
-    renderPanel(state);
-    await waitFor(() => expect(qrImage().length).toBeGreaterThan(0));
-    // Another admin makes a new code: the version moves, the shown code no longer opens the window.
-    state.keys = 2;
-    state.currentKey = 'test-key-2';
-    state.version = 'v3';
-    // The check runs on mount and every 30 seconds: a remount with the old code in memory asks the server.
-    cleanup();
-    renderPanel(state, 'test-key-1');
-    expect(await screen.findByText('Iný správca medzitým vytvoril nový kód. Tento kód už nefunguje.')).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
-  });
-
-  it('REG-001 AC3: the server check says the window was closed: this code is dropped and the screen says so', async () => {
-    const state = openState();
-    fakeServer(state);
-    renderPanel(state);
-    await waitFor(() => expect(qrImage().length).toBeGreaterThan(0));
-    cleanup();
-    state.open = false;
-    state.currentKey = null;
-    state.version = 'c2';
-    renderPanel(state, 'test-key-1');
-    expect(await screen.findByText('Registráciu medzitým zatvoril iný správca. Tento kód už nefunguje.')).toBeTruthy();
-    expect(qrImage()).toHaveLength(0);
-  });
-
-  it('REG-001 AC3: a failed check (the server is not answering) keeps the QR', async () => {
-    const state = openState();
-    const server = fakeServer(state, { checkStatus: 503 });
-    renderPanel(state);
-    await waitFor(() => expect(server.checks.length).toBeGreaterThan(0));
+  it('REG-001 AC4: there is no "new code" action any more, open or closed', async () => {
+    fakeServer(openState());
+    renderPanel();
+    await screen.findByRole('button', { name: /^Zavrieť registráciu$/ });
+    expect(queryButton(/nový kód/)).toBeNull();
     expect(qrImage().length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Tento kód už nefunguje/)).toBeNull();
   });
 });
-

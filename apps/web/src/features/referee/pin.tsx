@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "@tanstack/react-router"
 import { ShieldCheck, ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { markPinSession } from "@/lib/pin-session-marker"
 import { SignInLinks } from "../tournament-site/SignInLinks"
 import { getDeviceId } from "../../lib/device"
 import { useTournament } from "../dashboard/useTournament"
@@ -57,6 +58,8 @@ export function RefereePinScreen() {
         return
       }
 
+      // DSH-012 item 8: this browser now holds a referee session of this tournament.
+      markPinSession(tournamentId, "referee")
       navigate({ to: "/t/$tournamentId/referee", params: { tournamentId } })
     } catch {
       setError(t("pin.error_general", "Pri prihlásení došlo k chybe. Skúste to znova."))

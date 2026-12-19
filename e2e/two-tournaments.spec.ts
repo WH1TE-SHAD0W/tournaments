@@ -471,13 +471,12 @@ test.describe('#1034: two tournaments of two organisers stay apart', () => {
     const s = stack!;
     await stubTurnstile(page);
 
-    // A's key under B is a wrong key: the closed page, no form (REG-001 item 5).
+    // REG-001 items 2 and 5 (#1226): there is no key; an old `?t=` is ignored, so B's open window shows B's form.
     await page.goto(`${s.web}/t/${B.id}/register?t=${encodeURIComponent(A.key)}`);
-    await expect(page.getByRole('heading', { name: 'Registrácia je uzavretá' })).toBeVisible();
-    await expect(page.getByLabel('Meno a priezvisko')).toHaveCount(0);
+    await expect(page.getByLabel('Meno a priezvisko')).toBeVisible();
 
-    // Under A the same key opens the form; the new player lands in A's pool and gets a link under A.
-    await page.goto(`${s.web}/t/${A.id}/register?t=${encodeURIComponent(A.key)}`);
+    // A's form registers into A only: the new player lands in A's pool and gets a link under A.
+    await page.goto(`${s.web}/t/${A.id}/register`);
     await page.getByLabel('Meno a priezvisko').fill(NEW_PLAYER);
     await page.getByLabel('Vek').fill('24');
     await page.getByLabel('Pohlavie').selectOption('Žena');

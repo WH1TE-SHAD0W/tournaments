@@ -4,17 +4,22 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDialogBehaviour } from './dialog-behaviour';
 
-/** The window's code on the whole screen, for a projector (REG-001 item 1). White, so the code reads from the back. */
+/**
+ * The tournament's registration QR on the whole screen, for a projector (REG-001 item 1). White, so the code reads from the
+ * back. While the window is closed the QR is faded and the line under it says registration is closed.
+ */
 export function RegistrationLargeView({
   name,
   address,
   instruction,
+  inactive = false,
   onClose,
   returnTo,
 }: {
   name: string;
   address: string;
   instruction: string;
+  inactive?: boolean;
   onClose: () => void;
   returnTo: HTMLElement | null;
 }) {
@@ -38,8 +43,13 @@ export function RegistrationLargeView({
         <h2 id="registration-large-name" className="registration-large-name">
           {name}
         </h2>
-        <QrCode address={address} label={t('setup.registration.qrLabel')} className="registration-large-qr" size={1024} />
-        <p className="registration-large-instruction">{instruction}</p>
+        <QrCode
+          address={address}
+          label={inactive ? t('setup.registration.qrInactiveLabel') : t('setup.registration.qrLabel')}
+          className={inactive ? 'registration-large-qr registration-qr-inactive' : 'registration-large-qr'}
+          size={1024}
+        />
+        <p className="registration-large-instruction">{inactive ? t('setup.registration.large.closed') : instruction}</p>
         <p className="registration-large-address">{address}</p>
       </section>
     </div>

@@ -1,21 +1,24 @@
 # Registration
 
 **What it is for.** Getting about 70 players into the tournament before the groups are drawn. Players register
-themselves from a QR code on their own phone; the admin can add, import, review, merge and withdraw players by
+themselves on their own phone, from a QR code or the **Registrácia** button in the tournament's header; the admin can add, import, review, merge and withdraw players by
 hand. Everyone who registers goes into one shared pool and gets a division later
 ([divisions-and-groups.md](divisions-and-groups.md)).
 
 ## Open registration and show the QR code
-1. On **Nastavenie**, in **Registrácia hráčov**, press **Otvoriť registráciu**. A QR code and its address appear.
-2. Press **Vytlačiť** to print it on A4, or **Zobraziť na celú obrazovku** to put it on the projector.
-3. Print or save it at once: after a page reload the screen cannot show the same code again (the code keeps
-   working).
-4. To stop registering, press **Zavrieť registráciu**. To make a printed code useless, press **Vytvoriť nový kód**.
+1. On **Nastavenie**, in **Registrácia hráčov**, the tournament's QR code and its address are always shown (faded while
+   registration is closed). Press **Otvoriť registráciu** to open it.
+2. Press **Vytlačiť** to print it on A4, or **Zobraziť na celú obrazovku** to put it on the projector. The code never
+   changes, so it can be printed once, before the day.
+3. While registration is open, the public site's header shows a big orange **Registrácia** button instead of the
+   **NAŽIVO** badge, and the **Hráč** tab shows **Registrovať sa**: players can register without the QR code.
+4. To stop registering, press **Zavrieť registráciu**. The header then shows **NAŽIVO** again with a small
+   **Registrácia uzavretá**.
 
 Details: [admin-registration.md](admin-registration.md).
 
 ## What a player does
-1. Scans the QR code and fills in name, age and sex (phone and e-mail only if you turned them on). Under 16, a
+1. Scans the QR code (or taps **Registrácia** in the header) and fills in name, age and sex (phone and e-mail only if you turned them on). Under 16, a
    parent or guardian ticks the consent box. The form explains how the data is used
    ([player-registration.md](player-registration.md)).
 2. Gets a personal link on the confirmation page. The link opens the player's own page with their group, next

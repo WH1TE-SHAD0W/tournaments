@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } 
 import type { createApp as CreateApp } from '../../../../../server/src/app';
 import type { createTestDatabase as CreateTestDatabase } from '../../../../../server/src/lib/test-db';
 
-// REG-001 items 1-4 against the real server: the real registration panel, the real typed client, the real admin route
+// REG-001 items 1-4 (#1226, no key) against the real server: the real registration panel, the real typed client, the real admin route
 // (createApp, /api/admin/tournament), the real public form check (/api/register), a real Postgres database and a real
 // admin session (Better Auth, signed cookie). Only the browser's DOM is simulated. Synthetic names and keys only.
 
@@ -27,18 +27,26 @@ const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as ty
 const within = (el: HTMLElement) => rtl.within(el);
 const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.waitFor(...a);
 
-const keyOf = (address: string) => new URL(address).searchParams.get('t') ?? '';
-
-async function publicCheck(key: string) {
-  const res = await app.request(`/api/register?t=${encodeURIComponent(key)}`);
-  return (await res.json()) as { open: boolean; valid: boolean };
+async function publicCheck(query = '') {
+  const res = await app.request(`/api/register${query}`);
+  return (await res.json()) as Record<string, unknown>;
 }
 
-async function publicSubmit(key: string) {
+/** A submission to the public form; `oldKey` stands for a `?t=` from a link printed before #1226, which is ignored. */
+async function publicSubmit(oldKey?: string) {
   return app.request('/api/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '198.51.100.7', 'x-request-id': globalThis.crypto.randomUUID() },
-    body: JSON.stringify({ name: 'Zuzana Kováčová', age: 20, sex: 'F', t: key, cfTurnstileToken: 'test-valid-turnstile-token' }),
+    body: JSON.stringify({ name: 'Zuzana Kováčová', age: 20, sex: 'F', ...(oldKey ? { t: oldKey } : {}), cfTurnstileToken: 'test-valid-turnstile-token' }),
+  });
+}
+
+/** The address the panel shows. */
+function shownAddress(): Promise<string> {
+  return waitFor(() => {
+    const el = document.querySelector('.registration-address');
+    if (!el?.textContent) throw new Error('no address yet');
+    return el.textContent;
   });
 }
 
@@ -140,69 +148,81 @@ describe('REG-001 items 1-4: the registration window against the real server', (
     rtl.cleanup();
     await renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
-    const address = await waitFor(() => {
-      const el = document.querySelector('.registration-address');
-      if (!el?.textContent) throw new Error('no address yet');
-      return el.textContent;
-    });
-    return address;
+    await screen.findByRole('button', { name: /^Zavrieť registráciu$/ });
+    return shownAddress();
   }
 
-  it30('REG-001 AC1 & AC2: the shown address opens the public form on the real server, and a wrong key is refused the same way as a closed window', async () => {
-    const address = await openFromPanel();
-    // #1030: the address is the tournament's own form, `/t/<id>/register?t=<key>`.
-    const { id: tournamentId } = await fetchSetup();
-    expect(tournamentId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
-    expect(address).toBe(`${window.location.origin}/t/${tournamentId}/register?t=${keyOf(address)}`);
-    expect(await publicCheck(keyOf(address))).toMatchObject({ open: true, valid: true });
-    expect(await publicCheck('test-key-not-real-0000')).toMatchObject({ open: true, valid: false });
-  });
-
-  it30('REG-001 AC3: closing from the panel makes the shown key stop working at once: the form says closed and a submission is refused with 403', async () => {
-    const address = await openFromPanel();
-    const key = keyOf(address);
+  async function closeFromPanel(): Promise<void> {
     fireEvent.click(screen.getByRole('button', { name: /^Zavrieť registráciu$/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' });
     fireEvent.click(within(dialog).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
-    expect(await screen.findByText(/Registrácia je zatvorená\. Kód prestal fungovať\./)).toBeTruthy();
-    expect(await publicCheck(key)).toMatchObject({ open: false, valid: false });
-    const res = await publicSubmit(key);
+    await screen.findByText('Registrácia je zatvorená. Nové prihlášky sa už neprijímajú.');
+  }
+
+  it30('REG-001 AC1: while closed, after a reload, the panel shows the QR and the /t/<id>/register address, marked inactive', async () => {
+    await renderPanel();
+    const address = await shownAddress();
+    const { id: tournamentId } = await fetchSetup();
+    expect(address).toBe(`${window.location.origin}/t/${tournamentId}/register`);
+    expect(document.querySelector('.admin-setup-registration .registration-qr')?.className).toContain('registration-qr-inactive');
+    expect(screen.getByRole('button', { name: /^Otvoriť registráciu$/ })).toBeTruthy();
+    expect(await publicCheck()).toMatchObject({ open: false });
+  });
+
+  it30('REG-001 AC2: the address has no ?t= key; the public form opens while the window is open and ignores an old ?t=', async () => {
+    const address = await openFromPanel();
+    const { id: tournamentId } = await fetchSetup();
+    expect(tournamentId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    expect(address).toBe(`${window.location.origin}/t/${tournamentId}/register`);
+    expect(new URL(address).search).toBe('');
+    const check = await publicCheck();
+    expect(check).toMatchObject({ open: true });
+    expect(check).not.toHaveProperty('valid');
+    expect(await publicCheck('?t=test-key-not-real-0000')).toMatchObject({ open: true });
+    // The reply to the open carries no key.
+    expect(JSON.stringify(await fetchSetup())).not.toContain('registrationKey');
+  });
+
+  it30('REG-001 AC3: closing from the panel stops registration at once: the form says closed and a submission is refused with 403', async () => {
+    await openFromPanel();
+    await closeFromPanel();
+    expect(await publicCheck()).toMatchObject({ open: false });
+    const res = await publicSubmit();
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: 'REGISTRATION_CLOSED' });
+    // The same QR stays on screen, now inactive.
+    expect(document.querySelector('.admin-setup-registration .registration-qr')?.className).toContain('registration-qr-inactive');
   });
 
-  it30('REG-001 AC4: reopening issues a new key, and the old key never works again while the new one does', async () => {
-    const first = keyOf(await openFromPanel());
-    // Close and reopen through the real route (the panel's own close is covered above).
-    await updateTournamentDetails(database.db, { registrationAction: 'close' }, 'admin.registration@example.test');
-    const second = keyOf(await openFromPanel());
-    expect(second).not.toBe(first);
-    expect(await publicCheck(first)).toMatchObject({ open: true, valid: false });
-    expect(await publicCheck(second)).toMatchObject({ open: true, valid: true });
-    const res = await publicSubmit(first);
-    expect(res.status).toBe(403);
+  it30('REG-001 AC4: reopening shows the same address, and the form under it works again', async () => {
+    const first = await openFromPanel();
+    await closeFromPanel();
+    expect(await shownAddress()).toBe(first);
+    fireEvent.click(await screen.findByRole('button', { name: /^Otvoriť registráciu$/ }));
+    await screen.findByRole('button', { name: /^Zavrieť registráciu$/ });
+    expect(await shownAddress()).toBe(first);
+    expect(await publicCheck()).toMatchObject({ open: true });
+    const res = await publicSubmit('test-key-printed-before-0000');
+    expect(res.status).toBe(201);
   });
 
-  it30('REG-001 AC1: a lost answer sent again with the same request id gets the same key, and only one key is made', async () => {
+  it30('REG-001 AC1: a lost answer sent again with the same request id gets the same answer, and opening an open window changes nothing', async () => {
     const before = await fetchSetup();
     const requestId = '6f1c2a8e-3b7d-4e9a-8c10-2d5f7b9e4a11';
     const first = await sendRegistrationAction('open', before.version, requestId);
     const again = await sendRegistrationAction('open', before.version, requestId);
-    expect(first.registrationKey).toBeTruthy();
-    expect(again.registrationKey).toBe(first.registrationKey);
-    expect(await publicCheck(first.registrationKey as string)).toMatchObject({ open: true, valid: true });
+    expect(first.registrationOpen).toBe(true);
+    expect(again).toEqual(first);
+    expect(first).not.toHaveProperty('registrationKey');
+    const reopened = await sendRegistrationAction('open', first.version, globalThis.crypto.randomUUID());
+    expect(reopened.registrationOpen).toBe(true);
+    expect(await publicCheck()).toMatchObject({ open: true });
   });
 
-  it30('REG-001 AC1: the key appears in no audit entry, and the open and close entries say what changed without it', async () => {
-    const address = await openFromPanel();
-    const key = keyOf(address);
-    fireEvent.click(screen.getByRole('button', { name: /^Zavrieť registráciu$/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Zavrieť registráciu?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: /Áno, zavrieť registráciu/ }));
-    await screen.findByText(/Kód prestal fungovať/);
+  it30('REG-001 AC1: the open and close audit entries say what changed', async () => {
+    await openFromPanel();
+    await closeFromPanel();
     const rows = await database.db.select().from(auditEntries);
-    const text = JSON.stringify(rows);
-    expect(text).not.toContain(key);
     expect(rows.some((r) => r.what === 'tournament.update')).toBe(true);
   });
 });

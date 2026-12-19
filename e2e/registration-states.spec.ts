@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // REG-001 AC3, REG-005 AC1 and AC3: the closed, full and status states.
-async function stubPage(page: Page, formState: { open: boolean; valid: boolean }) {
+async function stubPage(page: Page, formState: { open: boolean }) {
   await page.route('**/api/public/t/e2e/tournament', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Rally Open', venue: 'Bratislava', date: '2026-12-29', divisions: [] }) }),
   );
@@ -20,8 +20,8 @@ async function noOverflow(page: Page) {
 }
 
 test('REG-001 AC3: a closed window shows the closed page, with focus on its heading and no form', async ({ page }) => {
-  await stubPage(page, { open: false, valid: true });
-  await page.goto('/t/e2e/register?t=e2e-key-not-real');
+  await stubPage(page, { open: false });
+  await page.goto('/t/e2e/register');
   const heading = page.getByRole('heading', { name: 'Registrácia je uzavretá' });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
@@ -30,13 +30,13 @@ test('REG-001 AC3: a closed window shows the closed page, with focus on its head
 });
 
 test('REG-005 AC1: a full registration shows the full page and "try again" returns to the form with the input kept', async ({ page }) => {
-  await stubPage(page, { open: true, valid: true });
+  await stubPage(page, { open: true });
   await page.route((url) => url.pathname === '/api/public/t/e2e/register', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'REGISTRATION_FULL' }) })
       : route.fallback(),
   );
-  await page.goto('/t/e2e/register?t=e2e-key-not-real');
+  await page.goto('/t/e2e/register');
   await page.getByLabel('Meno a priezvisko').fill('Jakub Kováč');
   await page.getByLabel('Vek').fill('24');
   await page.getByLabel('Pohlavie').selectOption('Muž');
@@ -51,13 +51,13 @@ test('REG-005 AC1: a full registration shows the full page and "try again" retur
 
 for (const [status, text] of [['active', 'V žrebe'], ['waitlist', 'Na čakacej listine'], ['pending', 'Čaká na schválenie']] as const) {
   test(`REG-005 AC3: the confirmation page says "${text}" for ${status}`, async ({ page }) => {
-    await stubPage(page, { open: true, valid: true });
+    await stubPage(page, { open: true });
     await page.route((url) => url.pathname === '/api/public/t/e2e/register', (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ player: { id: 'p1', name: 'Jakub Kováč', status }, personalToken: 'e2e_status_token_1234' }) })
         : route.fallback(),
     );
-    await page.goto('/t/e2e/register?t=e2e-key-not-real');
+    await page.goto('/t/e2e/register');
     await page.getByLabel('Meno a priezvisko').fill('Jakub Kováč');
     await page.getByLabel('Vek').fill('24');
     await page.getByLabel('Pohlavie').selectOption('Muž');

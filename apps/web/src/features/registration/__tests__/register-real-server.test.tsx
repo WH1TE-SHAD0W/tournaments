@@ -32,7 +32,6 @@ const screen = new Proxy({}, { get: (_t, k) => (rtl.screen as never)[k] }) as ty
 const waitFor: typeof import('@testing-library/react').waitFor = (...a) => rtl.waitFor(...a);
 const cleanup = () => rtl.cleanup();
 const render = (ui: React.ReactElement) => rtl.render(ui);
-let key = '';
 let patchTournament: (id: string, body: unknown) => Response | Promise<Response>;
 let tokensToIssue: string[] = [];
 const requestIds: string[] = [];
@@ -115,13 +114,13 @@ describe('REG-002 AC4: the form registers people on the real server', () => {
         headers: { 'Content-Type': 'application/json', 'x-request-id': id },
         body: JSON.stringify(body),
       });
-    const open = await patchTournament('req-open-form-test', { registrationAction: 'open', name: 'Rally Košice', venue: 'Košice' });
-    key = ((await open.json()) as { registrationKey: string }).registrationKey;
+    // REG-001 (#1226): no key; the window is the only gate.
+    await patchTournament('req-open-form-test', { registrationAction: 'open', name: 'Rally Košice', venue: 'Košice' });
 
     const jsdomName: string = 'jsdom';
     const { JSDOM } = (await import(jsdomName)) as { JSDOM: new (html: string, options: object) => { window: Record<string, unknown> } };
     const dom = new JSDOM('<!doctype html><html><body></body></html>', {
-      url: `http://localhost/register?t=${key}`,
+      url: 'http://localhost/register',
       pretendToBeVisual: true,
     });
     for (const name of ['window', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLFormElement', 'MutationObserver', 'getComputedStyle']) {
@@ -371,7 +370,7 @@ describe('REG-002 AC4: lost connection', () => {
       if (String(input).includes('/api/config')) return app.request(String(input), init);
       if (!String(input).includes('/api/register')) return new Response('{}', { status: 404 });
       // The form's question about the optional fields (a GET) is not an attempt to register.
-      if (init?.method !== 'POST') return new Response(JSON.stringify({ open: true, valid: true, fields: { phone: false, email: false } }), { status: 200 });
+      if (init?.method !== 'POST') return new Response(JSON.stringify({ open: true, fields: { phone: false, email: false } }), { status: 200 });
       calls += 1;
       seen.push(new Headers(init?.headers).get('x-request-id') ?? '');
       if (calls === 1) throw new TypeError('Failed to fetch');
