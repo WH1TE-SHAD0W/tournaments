@@ -1,3 +1,4 @@
+import { playerStatusEnum } from './schema.js';
 import { z } from 'zod';
 
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -66,7 +67,7 @@ const queryTextSchema = z.string().refine((v) => !v.includes('\u0000'));
  * #1191; a status outside the player statuses is invalid input (it used to reach Postgres and answer 500).
  */
 export const adminPlayersQuerySchema = z.object({
-  status: z.union([z.enum(['active', 'withdrawn', 'waitlist', 'pending']), z.literal('')]).optional(),
+  status: z.union([z.enum(playerStatusEnum.enumValues), z.literal('')]).optional(),
   divisionId: queryTextSchema.optional(),
   q: queryTextSchema.optional(),
 });
