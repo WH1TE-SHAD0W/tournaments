@@ -72,7 +72,7 @@ and manage every tournament.
 - **History:** 2026-12-14: imported from Product Spec v0.3 §10 and `docs/02-flows.md`.
 
 ### ADM-004 Referee PIN
-- **Status:** implemented
+- **Status:** accepted
 - **Delivered by:** #268 (items 1 to 3: the PIN field, the warning and confirmation, and the audit entry without the PIN on the setup screen; the server's change, version and audit in `apps/server/src/modules/tournament/`); per tournament by #1029 (`/api/admin/t/<id>/tournament`: the PIN and version of the chosen tournament, its audit entry carries that tournament); items 4 to 10 by #1067 (the copy in `lib/secret-copy.ts`, `GET /api/admin/t/<id>/tournament/pin` in `modules/tournament/`, "Zobraziť aktuálny PIN" on the setup screen); item 11 by #1264 (`apps/web/src/features/setup/PinChangeWarning.tsx`, `RefereePinPanel.tsx`, `SetupScreen.tsx`, `setup.css`; tests `apps/web/src/features/setup/__tests__/PinPanels.test.tsx`, `e2e/admin-pin-panels.spec.ts`)
 - **Acceptance:**
   1. The admin sets and changes the shared referee PIN (4 to 8 digits); only its hash is stored.
@@ -114,6 +114,11 @@ and manage every tournament.
       e. The panel shows no warning box. The warning ("Zmena PIN-u odhlási všetkých rozhodcov naraz…")
          shows instead as a popup while the pointer hovers over **Zmeniť PIN**; with no PIN set (the
          button reads **Uložiť PIN**) there is no popup.
+      f. The action buttons (**Zobraziť PIN**, **Vygenerovať PIN**, **Zmeniť PIN** / **Uložiť PIN**, and their
+         buffet equivalents) form one group that wraps as needed, and every line of the group is centred
+         horizontally in its panel, on both viewports of item 11 a, in both panels and both states (PIN set
+         or not). Nothing else moves: the heading, the status line, "Zobraziť aktuálny PIN", the field and
+         the hints keep their alignment, and the button order and the popup of item 11 e are unchanged.
 - **Default:** (item 11) the popup also shows while **Zmeniť PIN** has the keyboard focus (focus from a tap
   does not count), and the button names it as its description, so a screen reader reads it. On a touch
   screen (a tap, told apart by the pointer type, not by focus) the first tap on **Zmeniť PIN** shows the popup
@@ -136,6 +141,9 @@ and manage every tournament.
   as a popup on hover instead of a box). Its Default (focus, touch, a tooltip card on a wrapper) settled by default,
   2026-12-19. Back to `accepted` until the build delivers item 11.
   2026-12-19: item 11 delivered by #1264.
+  2026-12-19: changed, owner's request, 2026-12-19, #1276 (annotated screenshot): item 11 f added (the
+  action buttons centred, every wrapped line, in both PIN panels). Back to `accepted` until the build
+  delivers item 11 f.
 
 ### ADM-005 Audit log
 - **Status:** accepted
