@@ -9,11 +9,13 @@
 //
 // Worktree noise is handled without a manual step (#946): a `routeTree.gen.ts` that Vitest rewrote
 // with line-ending or end-of-line whitespace changes only is restored before the clean check and
-// after the run, and a package with no `node_modules/vitest` gets a link to the root's Vitest.
+// after the run; in a linked worktree, missing root and package `node_modules` folders are linked
+// to the main checkout's; and a package with no `node_modules/vitest` gets a link to the root's.
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { linkWorktreeDeps } from "./link-worktree-deps.mjs";
 
 export const CRASH_EXIT_CODES = [3221226505, -1073740791]; // 0xC0000409, as unsigned and signed
 export const RECORD_NAME = "run-tests.json";
@@ -135,11 +137,29 @@ export function ensureVitestLink(pkgDir, roots, { log = () => {} } = {}) {
   } catch {
     present = false;
   }
-  if (present) return null; // something is there but broken: leave it for a person
+  if (present) {
+    // Something is there but broken: leave it for a person, and say what to do.
+    log(`${link} exists but has no vitest.mjs; remove it or run pnpm install`);
+    return null;
+  }
   mkdirSync(dirname(link), { recursive: true });
   symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
   log(`linked ${link} -> ${target}`);
   return target;
+}
+
+/**
+ * In a linked worktree, links the root's and the package's missing `node_modules` folders to the
+ * main checkout's (link-worktree-deps.mjs), so a fresh worktree needs no install (#946).
+ * @returns {string[]} the folders linked
+ */
+export function linkMissingDeps(cwd, pkgDir, { log = () => {}, link = linkWorktreeDeps } = {}) {
+  const [worktreeRoot, mainRoot] = rootCandidates(cwd);
+  if (!mainRoot) return [];
+  const pkg = relative(worktreeRoot, pkgDir).split(sep).join("/");
+  const { linked } = link({ worktreeRoot, mainRoot, packages: [".", pkg] });
+  for (const item of linked) log(`linked ${item.target} -> ${item.source}`);
+  return linked.map((item) => item.target);
 }
 
 /** Runs vitest in the package folder with node directly, so no shell is needed on Windows. */
@@ -182,6 +202,7 @@ export function runTests({ cwd = DEFAULT_ROOT, pkg, runVitest = defaultRunVitest
   if (!pkg || String(pkg).trim() === "") throw new Error("Usage: node factory/scripts/run-tests.mjs <package>");
   const pkgDir = packageDir(cwd, pkg);
   restoreRouteTreeNoise(cwd, { log });
+  linkMissingDeps(cwd, pkgDir, { log });
   ensureVitestLink(pkgDir, rootCandidates(cwd), { log });
 
   const dirty = gitOut(cwd, ["status", "--porcelain", "--untracked-files=no"]);

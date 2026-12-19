@@ -10,6 +10,7 @@ import {
   crashedFiles,
   ensureVitestLink,
   hasOtherFailure,
+  linkMissingDeps,
   parseTotals,
   readTestRecord,
   restoreRouteTreeNoise,
@@ -267,13 +268,48 @@ describe("run-tests worktree noise (#946)", () => {
       const link = join(wt, "apps", "server", "node_modules", "vitest");
       assert.ok(existsSync(join(link, "vitest.mjs")));
       assert.equal(realpathSync(link), realpathSync(join(root, "node_modules", "vitest")));
-      assert.equal(lines.filter((l) => l.startsWith("linked ")).length, 1);
+      // The worktree's root node_modules is linked to the main checkout's, then the package's Vitest.
+      assert.ok(lines.includes(`linked ${join(wt, "node_modules")} -> ${join(root, "node_modules")}`));
+      assert.ok(lines.some((l) => l.startsWith(`linked ${link} -> `)));
 
       // Already linked: nothing more to do.
       assert.equal(ensureVitestLink(join(wt, "apps", "server"), [wt, root]), null);
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("links a worktree's missing package node_modules to the main checkout's", () => {
+    const root = makeRepo();
+    const wt = join(mkdtempSync(join(tmpdir(), "run-tests-wt-")), "wt");
+    try {
+      mkdirSync(join(root, "apps", "server", "node_modules", "hono"), { recursive: true });
+      git(root, "worktree", "add", "-b", "chore/946-y", wt, "main");
+      const lines = [];
+      const linked = linkMissingDeps(wt, join(wt, "apps", "server"), { log: (l) => lines.push(l) });
+      assert.deepEqual(linked, [join(wt, "apps", "server", "node_modules")]);
+      assert.ok(existsSync(join(wt, "apps", "server", "node_modules", "hono")));
+      assert.equal(lines.length, 1);
+      // The main checkout itself links nothing.
+      assert.deepEqual(linkMissingDeps(root, join(root, "apps", "server")), []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(wt), { recursive: true, force: true });
+    }
+  });
+
+  it("says what to do when the package Vitest is there but broken", () => {
+    const root = makeRepo();
+    try {
+      mkdirSync(join(root, "node_modules", "vitest"), { recursive: true });
+      writeFileSync(join(root, "node_modules", "vitest", "vitest.mjs"), "// fake\n", "utf8");
+      mkdirSync(join(root, "apps", "server", "node_modules", "vitest"), { recursive: true });
+      const lines = [];
+      assert.equal(ensureVitestLink(join(root, "apps", "server"), [root], { log: (l) => lines.push(l) }), null);
+      assert.match(lines[0], /exists but has no vitest\.mjs; remove it or run pnpm install/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
