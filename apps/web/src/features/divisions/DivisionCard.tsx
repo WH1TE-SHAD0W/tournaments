@@ -37,7 +37,6 @@ export interface QuickActions {
 
 /** The text of each reason the card's delete is off (#1211). */
 const DELETE_REASON = {
-  started: 'screen.quick.deleteStarted',
   loading: 'screen.quick.deleteLoading',
   failed: 'screen.quick.deleteFailed',
   players: 'screen.quick.deleteBlocked',
@@ -99,7 +98,7 @@ export function DivisionCard({ division, members, membersFailed, otherNames, tar
   const deleteBlocked = quick !== undefined && !quick.canDelete && members !== undefined && members.everyone > 0;
   // #1211: why each quick action is off, shown in a small bubble on hover and focus. A busy card (a save on its way)
   // only greys the buttons out for a moment and gives no reason.
-  const deleteBlock = quick === undefined || quick.canDelete ? null : (deleteBlockReason(division, members, membersFailed) ?? 'loading');
+  const deleteBlock = quick === undefined || quick.canDelete ? null : (deleteBlockReason(members, membersFailed) ?? 'loading');
   // (The screen's count may lag this card's: an off bin always has a reason, so it never becomes clickable here.)
   const deleteReason = deleteBlock === null ? null : t(DELETE_REASON[deleteBlock]);
   const mergeSexReason = quick?.sexPartnerName === undefined ? t('screen.quick.noPartner') : null;

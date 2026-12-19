@@ -81,9 +81,9 @@ While the division has not started, a row at the bottom of the card offers:
   after a confirmation; the result is one division for any sex. Off when there is no such division.
 - The bin: deletes the division after a confirmation. Only an empty division (no players at all, withdrawn ones
   included) can be deleted; a division with players is merged into another instead.
-- When **Zlúčiť M+Ž** or the bin is off, pointing at it or moving to it with the keyboard (a tap on a phone) shows a
-  small bubble saying why: no division of the other sex with the same ages, players in the division, or the player
-  count still loading or not loaded. Escape hides it; a click on an off button does nothing (#1211).
+- When **Zlúčiť M+Ž** or the bin is off, pointing at it, moving to it with the keyboard or tapping it shows a small
+  bubble saying why: no division of the other sex with the same ages, players in the division, or the player count
+  still loading or not loaded. Escape, a second tap or a tap elsewhere hides it; an off button does nothing else (#1211).
 
 ## Divisions with too few players
 A division with fewer than 3 active players shows a warning. Merge it with another division.

@@ -143,30 +143,15 @@
 .admin-divisions .admin-danger-icon:disabled { cursor: not-allowed; opacity: .45; }
 .admin-divisions .admin-division-quick-hint { flex-basis: 100%; margin: 0; color: var(--muted-foreground); font-size: 11px; }
 /*
- * #1211: the small bubble saying why a quick action is off, composed (ADR 0015) from the prototype's admin surface
- * parts (the `admin-info-strip` border, surface and muted text). The off button is `aria-disabled` so it keeps hover
- * and focus; it looks like the `:disabled` one and never takes the hover colour.
+ * #1211: why a quick action is off. The off button is `aria-disabled` so it keeps hover and focus; it looks like the
+ * `:disabled` one and never takes the hover colour. Its bubble is the console help's `admin-help-bubble` (console.css),
+ * placed on the whole quick row (right-aligned, under the row's last line, never wider than the row) so it stays inside
+ * the card and the screen wherever the buttons wrap at phone width.
  */
 .admin-divisions .admin-action-button[aria-disabled='true'] { cursor: not-allowed; opacity: .6; }
 .admin-divisions .admin-danger-icon[aria-disabled='true'] { cursor: not-allowed; opacity: .45; }
 .admin-divisions .admin-action-button[aria-disabled='true']:hover { border-color: var(--border); color: var(--foreground); }
 .admin-divisions .admin-danger-icon[aria-disabled='true']:hover { border-color: var(--border); color: var(--muted-foreground); }
-/*
- * The bubble opens just under the action buttons, the last line of the quick row, aligned to the row's right edge and
- * never wider than it: wherever the buttons wrap at phone width, it stays inside the card and the screen.
- */
 .admin-divisions .admin-division-quick { position: relative; }
 .admin-divisions .admin-off-reason { display: inline-flex; }
-.admin-divisions .admin-off-reason-tip {
-  position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; width: max-content; max-width: min(260px, 100%);
-  border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; color: var(--muted-foreground); background: var(--surface);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--background), transparent 40%);
-  font-size: 11px; font-weight: 500; line-height: 1.35; text-align: left; white-space: normal;
-  visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .12s ease;
-}
-.admin-divisions .admin-off-reason:hover .admin-off-reason-tip,
-.admin-divisions .admin-off-reason:focus-within .admin-off-reason-tip { visibility: visible; opacity: 1; }
-.admin-divisions .admin-off-reason[data-dismissed='true'] .admin-off-reason-tip { visibility: hidden; opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .admin-divisions .admin-off-reason-tip { transition: none; }
-}
+.admin-divisions .admin-off-reason-tip { top: calc(100% + 4px); right: 0; left: auto; max-width: min(300px, 100%); text-align: left; }

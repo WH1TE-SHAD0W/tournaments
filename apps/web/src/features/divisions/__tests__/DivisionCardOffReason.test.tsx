@@ -95,22 +95,40 @@ describe('#1211 the reason a division quick action is off', () => {
     expect(bin()).toHaveAccessibleDescription(FAILED);
   });
 
-  it('DIV-003 AC1: Escape hides the bubble until focus leaves', () => {
+  it('DIV-003 AC1: the bubble opens on mouse hover, keyboard focus and a tap; Escape, a second tap or a tap outside closes it', () => {
     renderCard({ members: { active: 1, movable: [], everyone: 1 }, partner: 'Muži 36+', canDelete: false });
+    const tip = screen.getByRole('tooltip', { hidden: true });
     const wrapper = bin().parentElement as HTMLElement;
-    bin().focus();
-    fireEvent.keyDown(bin(), { key: 'Escape' });
-    expect(wrapper).toHaveAttribute('data-dismissed', 'true');
+    expect(tip).not.toBeVisible();
+
+    // Mouse hover alone, with focus elsewhere: Escape anywhere on the page still closes it (WCAG 1.4.13).
+    fireEvent.pointerEnter(wrapper, { pointerType: 'mouse' });
+    expect(tip).toBeVisible();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tip).not.toBeVisible();
+    fireEvent.pointerLeave(wrapper, { pointerType: 'mouse' });
+
+    // Keyboard focus.
+    fireEvent.focus(bin());
+    expect(tip).toBeVisible();
     fireEvent.blur(bin());
-    expect(wrapper).not.toHaveAttribute('data-dismissed');
+    expect(tip).not.toBeVisible();
+
+    // A tap opens it, a second tap or a tap outside closes it.
+    fireEvent.click(bin());
+    expect(tip).toBeVisible();
+    fireEvent.click(bin());
+    expect(tip).not.toBeVisible();
+    fireEvent.click(bin());
+    fireEvent.pointerDown(document.body);
+    expect(tip).not.toBeVisible();
   });
 
-  it('DIV-003 AC1: the delete reason follows the stage and the player count', () => {
-    const pool = { stage: 'pool' } as const;
-    expect(deleteBlockReason({ stage: 'started' }, { active: 0, movable: [], everyone: 0 }, false)).toBe('started');
-    expect(deleteBlockReason(pool, undefined, false)).toBe('loading');
-    expect(deleteBlockReason(pool, undefined, true)).toBe('failed');
-    expect(deleteBlockReason(pool, { active: 0, movable: [], everyone: 1 }, false)).toBe('players');
-    expect(deleteBlockReason(pool, { active: 0, movable: [], everyone: 0 }, false)).toBeNull();
+  it('DIV-003 AC1: the delete reason follows the player count', () => {
+    expect(deleteBlockReason(undefined, false)).toBe('loading');
+    expect(deleteBlockReason(undefined, true)).toBe('failed');
+    expect(deleteBlockReason({ active: 0, movable: [], everyone: 1 }, false)).toBe('players');
+    expect(deleteBlockReason({ active: 0, movable: [], everyone: 0 }, false)).toBeNull();
   });
 });
