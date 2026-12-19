@@ -474,7 +474,8 @@ test.describe('a best-of-3 match on a phone', () => {
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     // While it is open a tap on the panels adds no point.
-    await panelB(page).click({ force: true }).catch(() => undefined);
+    await expect(panelA(page)).toBeDisabled();
+    await expect(panelB(page)).toBeDisabled();
     expect(s.points).toEqual([5, 0]);
     await ok.click();
     await expect(ends).toHaveCount(0);

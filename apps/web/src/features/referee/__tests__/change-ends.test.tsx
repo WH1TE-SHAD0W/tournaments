@@ -98,10 +98,14 @@ describe('SCO-015 AC8: the change-of-ends popup on the scoring screen', () => {
       const panels = Array.from(document.querySelectorAll<HTMLButtonElement>('.ref-score-player'));
       expect(panels.every((p) => p.disabled)).toBe(true);
       const ok = within(popup()!).getByRole('button', { name: /score.change_ends_ok/ }) as HTMLButtonElement;
-      // The first moment is ignored (the finger that made the 5th point).
-      expect(ok.disabled).toBe(true);
+      // Focus starts on Rozumiem, never on Späť; the first moment is ignored (the finger that made the 5th point).
+      expect(document.activeElement).toBe(ok);
+      expect(ok.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(ok);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(popup()).not.toBeNull();
       await act(async () => { vi.advanceTimersByTime(700); });
-      expect(ok.disabled).toBe(false);
+      expect(ok.getAttribute('aria-disabled')).toBe('false');
       fireEvent.click(ok);
       expect(popup()).toBeNull();
       expect((await panelA()).getAttribute('aria-label')).toContain('"points":5');

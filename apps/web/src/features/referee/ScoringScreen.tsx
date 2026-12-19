@@ -138,10 +138,12 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
   const [endsOpen, setEndsOpen] = useState(false);
   const endsKey = ends ? `${ends.startLeft ?? ""}|${ends.setNumber}|${ends.bestOf ?? ""}|${ends.points[0]}|${ends.points[1]}` : "";
   // The score the popup last read, updated while rendering when the score changes (React's state-on-change pattern).
-  const [lastEnds, setLastEnds] = useState<{ key: string; ends: EndsScore | null }>({ key: "", ends: null });
+  // Only this phone's tap opens it (SCO-015 Default): a list refresh that brings 5 (a stale list on opening) does not.
+  const [localTaps, setLocalTaps] = useState(0);
+  const [lastEnds, setLastEnds] = useState<{ key: string; ends: EndsScore | null; taps: number }>({ key: "", ends: null, taps: 0 });
   if (lastEnds.key !== endsKey) {
-    setLastEnds({ key: endsKey, ends });
-    if (ends !== null && reachesChangeOfEnds(lastEnds.ends, ends)) setEndsOpen(true);
+    setLastEnds({ key: endsKey, ends, taps: localTaps });
+    if (ends !== null && localTaps !== lastEnds.taps && reachesChangeOfEnds(lastEnds.ends, ends)) setEndsOpen(true);
     else if (endsOpen && (ends === null || !pastChangeOfEnds(ends))) setEndsOpen(false);
   }
 
@@ -215,7 +217,10 @@ export function ScoringScreen({ matchId }: { matchId: string }) {
                         className="ref-score-player"
                         disabled={!canTap || frozen || endsOpen}
                         aria-label={t("score.panel_label", { name, sets: confirmed.sets[i], points })}
-                        onClick={() => tap(side)}
+                        onClick={() => {
+                          setLocalTaps((n) => n + 1);
+                          tap(side);
+                        }}
                       >
                         <strong>{name}</strong>
                         <span className="ref-score-side">{t(side === "A" ? "score.side_a" : "score.side_b")}</span>
