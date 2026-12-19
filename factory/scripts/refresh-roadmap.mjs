@@ -27,6 +27,7 @@ const GRAPHQL_QUERY = `query($owner: String!, $name: String!, $endCursor: String
         number
         title
         state
+        stateReason
         url
         body
         milestone {
@@ -159,6 +160,8 @@ export function normalizeIssue(raw) {
     throw new Error(`Invalid issue number: ${raw?.number}`);
   }
   const state = String(raw?.state ?? "OPEN").toUpperCase() === "CLOSED" ? "CLOSED" : "OPEN";
+  const rawReason = raw?.stateReason ?? raw?.state_reason ?? null;
+  const stateReason = rawReason ? String(rawReason).toUpperCase() : null;
   const milestone = raw?.milestone
     ? {
         number: Number.isInteger(raw.milestone.number) ? raw.milestone.number : null,
@@ -171,6 +174,7 @@ export function normalizeIssue(raw) {
     number,
     title: String(raw?.title ?? ""),
     state,
+    stateReason,
     url: raw?.url ? String(raw.url) : null,
     body: typeof raw?.body === "string" ? raw.body : "",
     milestone,
@@ -180,6 +184,17 @@ export function normalizeIssue(raw) {
       ? { number: Number(raw.parent.number), title: String(raw.parent.title ?? "") }
       : null,
   };
+}
+
+/** GitHub close reasons that mean the work was dropped, not delivered. */
+const NOT_PLANNED_REASONS = new Set(["NOT_PLANNED", "DUPLICATE"]);
+
+/**
+ * Whether a normalized issue was closed without being delivered (not planned or duplicate).
+ * @param {{ state: string, stateReason?: string | null }} issue
+ */
+export function isNotPlanned(issue) {
+  return issue.state === "CLOSED" && NOT_PLANNED_REASONS.has(issue.stateReason ?? "");
 }
 
 /**
@@ -583,9 +598,16 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
   const issuesByNumber = new Map(normalized.map((i) => [i.number, i]));
 
   const classifiedTasks = [];
+  const notPlanned = [];
   for (const issue of normalized) {
     const wave = classifyWave(issue);
     if (!wave) continue;
+    // Dropped work is neither done nor pending: keep it out of the counts and the graph.
+    // As a blocker it still counts as closed (see openBlockers below).
+    if (isNotPlanned(issue)) {
+      notPlanned.push({ ...issue, wave });
+      continue;
+    }
 
     const nativeBlockers = issue.blockedBy.map((b) => b.number);
     const bodyBlockers = extractBodyBlockers(issue.body);
@@ -629,6 +651,7 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
   }
 
   classifiedTasks.sort((a, b) => a.wave.order - b.wave.order || a.number - b.number);
+  notPlanned.sort((a, b) => a.wave.order - b.wave.order || a.number - b.number);
 
   const waveMap = new Map();
   for (const task of classifiedTasks) {
@@ -662,6 +685,7 @@ export function computeRoadmapStatus({ issues, openRequirements = new Set(), rep
     startable: classifiedTasks.filter((t) => t.group === "startable"),
     needsOwner: classifiedTasks.filter((t) => t.group === "needs-owner"),
     locked: classifiedTasks.filter((t) => t.group === "locked"),
+    notPlanned,
   };
 
   const totals = {
@@ -786,6 +810,19 @@ export function renderRoadmapStatus(status) {
       return `${waveTag} (${items.length})`;
     });
     lines.push(`- **Locked (${groups.locked.length}):** ${byWave.join(", ")}`);
+  }
+
+  // Not planned: closed as not planned or duplicate; outside every count above
+  const notPlanned = groups.notPlanned ?? [];
+  if (notPlanned.length === 0) {
+    lines.push("- **Not planned (0, not counted):** none");
+  } else {
+    const byWave = groupByWave(notPlanned).map(({ wave, items }) => {
+      const waveTag = wave.label === "—" ? "Factory" : `Wave ${wave.label}`;
+      const links = items.map((t) => issueLink(t, repo)).join(", ");
+      return `${waveTag} (${items.length}): ${links}`;
+    });
+    lines.push(`- **Not planned (${notPlanned.length}, not counted):** ${byWave.join("; ")}`);
   }
 
   if (mermaidGraph) {
