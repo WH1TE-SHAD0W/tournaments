@@ -101,12 +101,18 @@ The conventions every module follows, and what it takes to run the app reliably 
 
 ### PLT-007 Backups on event day
 - **Status:** accepted
-- **Delivered by:** waits for its issue
+- **Delivered by:** item 1 by #205 (`compose/backup.sh`, `compose/backup.crontab`, test
+  `apps/server/src/lib/backup-script.test.ts`); item 2 waits for its issue
 - **Acceptance:**
   1. On event day, `pg_dump` runs every 15 minutes and copies the dump to another host of the cluster.
   2. Restoring a dump into an empty database is tested at the rehearsal, and the steps are in
      `docs/development.md`.
-- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4.
+- **Default:** item 1: one run of `compose/backup.sh` is one dump; cron runs it every 15 minutes. The newest 96 dumps
+  of a stack (24 hours) are kept, and the backup host holds exactly the same set (copied with rsync over SSH); deletions
+  reach the backup host only while the VM holds the full 96, so a lost folder on the VM never empties it. The run never starts the database, skips while a deploy runs, and exits 2 when the dump was made but not
+  copied.
+- **History:** 2026-12-14: imported from Product Spec v0.3 §17.4. 2026-12-19: item 1 delivered by #205; the Default
+  line settled by default (#205).
 
 ### PLT-008 Build and deploy
 - **Status:** accepted
