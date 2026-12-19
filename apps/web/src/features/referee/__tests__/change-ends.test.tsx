@@ -46,7 +46,7 @@ function renderScoring(m: ReturnType<typeof inPlay>) {
   );
 }
 
-const panelA = () => screen.findByRole('button', { name: /Jozef Horváth/ });
+const panelA = () => screen.findByRole('button', { name: /panel_label.*Jozef Horváth/ });
 const popup = () => screen.queryByRole('dialog', { name: 'score.change_ends_title' });
 const at = (setNumber: number, bestOf: number, points: [number, number], startLeft: 'A' | 'B' | null = 'A'): EndsScore => ({ startLeft, setNumber, bestOf, points });
 
@@ -125,13 +125,13 @@ describe('SCO-015 AC8: the change-of-ends popup on the scoring screen', () => {
       .mockResolvedValueOnce(answer({ undo: { seq: 7, points: [2, 4], reopened: false, ...state } }))
       .mockResolvedValueOnce(answer({ tap: { seq: 8, points: [2, 5], ...state } })));
     renderScoring(inPlay(3, 3, [2, 4]));
-    fireEvent.click(await screen.findByRole('button', { name: /Mária Kováčová/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /panel_label.*Mária Kováčová/ }));
     expect(popup()).not.toBeNull();
     const back = within(popup()!).getByRole('button', { name: /score.undo/ }) as HTMLButtonElement;
     await waitFor(() => expect(back.disabled).toBe(false));
     fireEvent.click(back);
     await waitFor(() => expect(popup()).toBeNull());
-    const panelB = await screen.findByRole('button', { name: /Mária Kováčová/ });
+    const panelB = await screen.findByRole('button', { name: /panel_label.*Mária Kováčová/ });
     await waitFor(() => expect((panelB as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(panelB);
     expect(popup()).not.toBeNull();
